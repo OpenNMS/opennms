@@ -177,9 +177,13 @@ public class HaConfigSyncer {
         String baseUrl = config.getPartnerRestUrl().replaceAll("/$", "");
         List<String> excludes = config.getSyncExcludes();
 
-        String manifestText = fetchManifest(baseUrl, authHeader);
-        if (manifestText == null) {
-            return; // already logged
+        String manifestText;
+        try {
+            manifestText = fetchManifest(baseUrl, authHeader);
+        } catch (Exception e) {
+            LOG.warn("HA sync: failed to fetch manifest from {}: {}", baseUrl, e.getMessage());
+            recorder.syncFailed("manifest fetch failed: " + e.getMessage());
+            return;
         }
         if (!HaSyncFiles.isManifest(manifestText)) {
             LOG.warn("HA sync: response from {} is not an HA manifest; skipping cycle "
@@ -189,7 +193,18 @@ public class HaConfigSyncer {
         }
         String partnerVersion = HaSyncFiles.parseManifestVersion(manifestText);
         String localVersion = HaSyncFiles.localVersion();
-        if (partnerVersion != null && localVersion != null && !partnerVersion.equals(localVersion)) {
+        if (partnerVersion == null || localVersion == null) {
+            // A manifest without a version comes from a release that predates the
+            // guard — exactly the rolling upgrade it exists to stop.
+            LOG.warn("HA sync: cannot compare releases (partner {}, local {}); skipping cycle",
+                    partnerVersion == null ? "did not advertise a version" : partnerVersion,
+                    localVersion == null ? "unknown" : localVersion);
+            recorder.syncFailed("release could not be compared: partner "
+                    + (partnerVersion == null ? "unversioned" : partnerVersion)
+                    + ", local " + (localVersion == null ? "unknown" : localVersion));
+            return;
+        }
+        if (!partnerVersion.equals(localVersion)) {
             LOG.warn("HA sync: partner runs {} but this node runs {}; skipping cycle until both nodes match "
                     + "(configuration formats can differ between releases)", partnerVersion, localVersion);
             recorder.syncFailed("version mismatch: partner " + partnerVersion + ", local " + localVersion);
@@ -207,7 +222,25 @@ public class HaConfigSyncer {
         boolean bootConfigChanged = false;
         Set<String> manifestPaths = new HashSet<>();
 
+        List<String> localRoots = config.getSyncRoots();
+        Set<String> unconfiguredRoots = new HashSet<>();
+        List<String> partnerRoots = HaSyncFiles.parseManifestRoots(manifestText);
+        Set<String> advertisedRoots = new HashSet<>();
+        if (partnerRoots != null) {
+            advertisedRoots.addAll(partnerRoots);
+        }
+
         for (HaSyncFiles.Entry entry : manifest) {
+            if (partnerRoots == null) {
+                advertisedRoots.add(entry.root());
+            }
+            // Roots are per-node: ha-configuration.xml never syncs, so the partner
+            // may advertise one this node does not replicate. Deletion propagation
+            // walks local roots only, so accepting it would also strand its files.
+            if (!localRoots.contains(entry.root()) || !advertisedRoots.contains(entry.root())) {
+                unconfiguredRoots.add(entry.root());
+                continue;
+            }
             manifestPaths.add(entry.root() + '/' + entry.relativePath());
             // The serving side applies exclusions too, but the local list may
             // legitimately be stricter — never let the partner overwrite an
@@ -248,7 +281,18 @@ public class HaConfigSyncer {
         if (excludes != null) {
             deletionExcludes.addAll(excludes);
         }
-        int deleted = propagateDeletions(config.getSyncRoots(), manifestPaths, deletionExcludes);
+        // Absence of a whole root is not evidence of deletion: prune only roots the
+        // partner says it replicates, or one it simply does not serve would be
+        // emptied here.
+        List<String> prunableRoots = localRoots.stream().filter(advertisedRoots::contains).toList();
+        Deletions deletions = propagateDeletions(prunableRoots, manifestPaths, deletionExcludes);
+        int deleted = deletions.count();
+        bootConfigChanged |= deletions.bootConfigChanged();
+
+        if (!unconfiguredRoots.isEmpty()) {
+            LOG.warn("HA sync: partner also replicates {} which this node does not list in "
+                    + "<sync-roots>; those files were skipped", unconfiguredRoots);
+        }
 
         if (fetched > 0 || failed > 0 || deleted > 0) {
             LOG.info("HA sync complete: {} files fetched, {} deleted, {} failed", fetched, deleted, failed);
@@ -256,12 +300,25 @@ public class HaConfigSyncer {
             LOG.debug("HA sync complete: no changes");
         }
         if (bootConfigChanged) {
-            LOG.warn("HA sync: replaced configuration that is only read at startup; this node must be "
+            LOG.warn("HA sync: changed configuration that is only read at startup; this node must be "
                     + "restarted before those values take effect");
             recorder.bootConfigChanged();
         }
-        recorder.syncSucceeded();
+        if (failed > 0) {
+            // Partially mirrored is not mirrored: promoting here would start from
+            // configuration that differs from the active node's.
+            recorder.syncFailed(failed + " file(s) failed to sync");
+        } else if (deletions.failure() != null) {
+            recorder.syncFailed(deletions.failure());
+        } else {
+            recorder.syncSucceeded();
+        }
     }
+
+    /** Outcome of a deletion pass. {@code failure} is non-null when files that
+     * the partner removed could not be removed here, which leaves this node
+     * holding configuration the active node no longer has. */
+    private record Deletions(int count, boolean bootConfigChanged, String failure) {}
 
     /** True if the entry is read once at JVM startup (so syncing it leaves the
      * running process behind its own files until restarted). */
@@ -277,26 +334,21 @@ public class HaConfigSyncer {
     // Manifest + transfer
     // -------------------------------------------------------------------------
 
-    /** @return the raw manifest text, or null if it could not be fetched. */
-    private String fetchManifest(String baseUrl, String authHeader) {
-        try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(baseUrl + "/rest/ha/sync/manifest"))
-                    .header("Authorization", authHeader)
-                    .GET()
-                    .timeout(Duration.ofSeconds(30))
-                    .build();
-            HttpResponse<String> response =
-                    httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
-                LOG.warn("HA sync: manifest request returned HTTP {}", response.statusCode());
-                return null;
-            }
-            return response.body();
-        } catch (Exception e) {
-            LOG.warn("HA sync: failed to fetch manifest from {}: {}", baseUrl, e.getMessage());
-            return null;
+    /** @return the raw manifest text; throws if it could not be fetched, so the
+     * caller records the reason instead of leaving the last status untouched. */
+    private String fetchManifest(String baseUrl, String authHeader) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(baseUrl + "/rest/ha/sync/manifest"))
+                .header("Authorization", authHeader)
+                .GET()
+                .timeout(Duration.ofSeconds(30))
+                .build();
+        HttpResponse<String> response =
+                httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new IOException("manifest request returned HTTP " + response.statusCode());
         }
+        return response.body();
     }
 
     private boolean localMatches(Path etcRoot, HaSyncFiles.Entry entry) throws IOException {
@@ -354,8 +406,9 @@ public class HaConfigSyncer {
 
     /** Deletes local in-scope files that no longer exist on the partner.
      * {@code excludes} must already be the union of both nodes' exclusions. */
-    private int propagateDeletions(List<String> roots, Set<String> manifestPaths, List<String> excludes) {
+    private Deletions propagateDeletions(List<String> roots, Set<String> manifestPaths, List<String> excludes) {
         int deleted = 0;
+        boolean bootConfigChanged = false;
         try {
             for (HaSyncFiles.Entry local : HaSyncFiles.buildManifest(roots, excludes)) {
                 if (manifestPaths.contains(local.root() + '/' + local.relativePath())) {
@@ -364,17 +417,23 @@ public class HaConfigSyncer {
                 Path etcRoot = HaSyncFiles.root(local.root());
                 if (stateSupplier.get() == HaInstanceState.ACTIVE) {
                     LOG.warn("HA sync: this instance became ACTIVE mid-cycle; aborting deletion propagation");
-                    return deleted;
+                    return new Deletions(deleted, bootConfigChanged, null);
                 }
                 Path p = HaSyncFiles.resolveSafe(etcRoot, local.relativePath());
                 Files.deleteIfExists(p);
                 deleted++;
+                // Removing a startup-only file leaves the running JVM on the value
+                // it booted with, exactly as replacing one does.
+                if (isBootOnly(local)) {
+                    bootConfigChanged = true;
+                }
                 LOG.info("HA sync: deleted {} (removed on partner)", local.relativePath());
             }
         } catch (Exception e) {
             LOG.warn("HA sync: deletion propagation failed: {}", e.getMessage());
+            return new Deletions(deleted, bootConfigChanged, "deletion propagation failed: " + e.getMessage());
         }
-        return deleted;
+        return new Deletions(deleted, bootConfigChanged, null);
     }
 
     // -------------------------------------------------------------------------

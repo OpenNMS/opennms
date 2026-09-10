@@ -168,16 +168,29 @@ public final class HaSyncFiles {
     /** Introduces the entries belonging to one sync root. */
     static final String ROOT_HEADER_PREFIX = "#root ";
 
+    /** Advertises the roots the serving node replicates, so a peer can scope
+     * itself to the mutually enabled set. A configured root that happens to be
+     * empty has no #root section, which this distinguishes from a disabled one. */
+    static final String ROOTS_HEADER_PREFIX = "#roots ";
+
     /** First line of every manifest. Entry lines are permissive enough that
      * arbitrary text can parse as one, so a response without this marker is
      * never treated as a manifest — least of all as authority to delete. */
     public static final String MANIFEST_MARKER = "#ha-manifest 1";
 
     public static String toManifestText(List<Entry> entries, List<String> configuredExcludes, String version) {
+        return toManifestText(entries, configuredExcludes, version, null);
+    }
+
+    public static String toManifestText(List<Entry> entries, List<String> configuredExcludes,
+                                        String version, List<String> configuredRoots) {
         StringBuilder sb = new StringBuilder();
         sb.append(MANIFEST_MARKER).append('\n');
         if (version != null) {
             sb.append(VERSION_HEADER_PREFIX).append(version).append('\n');
+        }
+        if (configuredRoots != null && !configuredRoots.isEmpty()) {
+            sb.append(ROOTS_HEADER_PREFIX).append(String.join(",", configuredRoots)).append('\n');
         }
         List<String> all = new ArrayList<>(BUILTIN_EXCLUSIONS);
         if (configuredExcludes != null) {
@@ -248,6 +261,23 @@ public final class HaSyncFiles {
     }
 
     /** Parses the serving node's exclusion patterns from a manifest. */
+    /** @return the roots the serving node replicates, or null when it did not
+     * advertise them (a release predating the header). */
+    public static List<String> parseManifestRoots(String text) {
+        for (String line : text.split("\n", -1)) {
+            if (line.startsWith(ROOTS_HEADER_PREFIX)) {
+                List<String> roots = new ArrayList<>();
+                for (String r : line.substring(ROOTS_HEADER_PREFIX.length()).trim().split(",")) {
+                    if (!r.isBlank()) {
+                        roots.add(r.trim());
+                    }
+                }
+                return roots;
+            }
+        }
+        return null;
+    }
+
     public static List<String> parseManifestExcludes(String text) {
         List<String> excludes = new ArrayList<>();
         for (String line : text.split("\n")) {

@@ -162,6 +162,7 @@ public class HaRestServiceImpl implements HaRestService {
         c.setPartnerRestUrl(src.getPartnerRestUrl());
         c.setSyncUsername(src.getSyncUsername());
         c.setSyncPassword(src.getSyncPassword() != null ? PASSWORD_MASK : null);
+        c.setSyncRoots(src.getSyncRoots());
         c.setSyncExcludes(src.getSyncExcludes());
         return c;
     }
@@ -280,10 +281,10 @@ public class HaRestServiceImpl implements HaRestService {
         }
         try {
             List<String> excludes = coord.getConfig().getSyncExcludes();
-            List<HaSyncFiles.Entry> manifest =
-                    HaSyncFiles.buildManifest(coord.getConfig().getSyncRoots(), excludes);
-            return Response.ok(
-                    HaSyncFiles.toManifestText(manifest, excludes, HaSyncFiles.localVersion())).build();
+            List<String> roots = coord.getConfig().getSyncRoots();
+            List<HaSyncFiles.Entry> manifest = HaSyncFiles.buildManifest(roots, excludes);
+            return Response.ok(HaSyncFiles.toManifestText(
+                    manifest, excludes, HaSyncFiles.localVersion(), roots)).build();
         } catch (Exception e) {
             LOG.error("HA sync: failed to build manifest", e);
             return Response.serverError().entity("Failed to build manifest: " + e.getMessage()).build();

@@ -23,6 +23,10 @@ package org.opennms.netmgt.ha;
 
 import org.junit.Rule;
 import org.junit.Test;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.util.Map;
 import java.io.IOException;
 import org.junit.rules.TemporaryFolder;
 
@@ -310,5 +314,267 @@ public class HaConfigSyncerTest {
         // When this instance is ACTIVE it must not attempt to sync from the partner
         HaConfigSyncer syncer = new HaConfigSyncer(cfg, () -> HaInstanceState.ACTIVE);
         syncer.sync(); // would throw/fail if HTTP was attempted against a non-existent partner
+    }
+
+    // -------------------------------------------------------------------------
+    // Sync status reporting (drives sync() against a stub partner)
+    // -------------------------------------------------------------------------
+
+    /** Records what sync() reported, so a cycle's outcome can be asserted. */
+    private static final class Recording implements HaConfigSyncer.StatusRecorder {
+        String failure;
+        boolean succeeded;
+        boolean bootChanged;
+        @Override public void syncSucceeded()            { succeeded = true; }
+        @Override public void syncFailed(String reason)  { failure = reason; }
+        @Override public void bootConfigChanged()        { bootChanged = true; }
+    }
+
+    /** A partner that serves the given manifest, and file bodies by path. */
+    private static final class StubPartner implements AutoCloseable {
+        private final HttpServer server;
+        StubPartner(String manifest, Map<String, String> files) throws IOException {
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            server.createContext("/opennms/rest/ha/sync/manifest", ex -> respond(ex, 200, manifest));
+            server.createContext("/opennms/rest/ha/sync/file", ex -> {
+                String q = ex.getRequestURI().getQuery();
+                String body = files.get(q);
+                if (body == null) {
+                    respond(ex, 500, "no such file");
+                } else {
+                    respond(ex, 200, body);
+                }
+            });
+            server.start();
+        }
+        private static void respond(HttpExchange ex, int code, String body) throws IOException {
+            byte[] b = body.getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(code, b.length);
+            ex.getResponseBody().write(b);
+            ex.close();
+        }
+        String url() { return "http://127.0.0.1:" + server.getAddress().getPort() + "/opennms"; }
+        @Override public void close() { server.stop(0); }
+    }
+
+    private HaConfiguration syncingConfig(String partnerUrl) {
+        HaConfiguration cfg = new HaConfiguration();
+        cfg.setSyncEnabled(true);
+        cfg.setPartnerRestUrl(partnerUrl);
+        cfg.setSyncUsername("hasync");
+        cfg.setSyncPassword("secret");
+        return cfg;
+    }
+
+    private Recording runSync(HaConfiguration cfg) {
+        Recording rec = new Recording();
+        new HaConfigSyncer(() -> cfg, () -> HaInstanceState.STANDBY, rec).sync();
+        return rec;
+    }
+
+    @Test
+    public void unreachablePartnerIsRecordedAsAFailedCycle() {
+        // Port 1 refuses immediately; the point is that a transport error must not
+        // leave the previous cycle's status standing.
+        Recording rec = runSync(syncingConfig("http://127.0.0.1:1/opennms"));
+
+        assertFalse("a cycle that never got a manifest is not a success", rec.succeeded);
+        assertNotNull("the transport failure must be recorded", rec.failure);
+        assertTrue(rec.failure, rec.failure.contains("manifest fetch failed"));
+    }
+
+    @Test
+    public void versionlessManifestBlocksTheCycle() throws Exception {
+        // A pre-guard release serves the same marker with no #version header.
+        String manifest = HaSyncFiles.toManifestText(
+                List.of(new HaSyncFiles.Entry("etc", "poller-configuration.xml", "aa", 5L)), null, null);
+        try (StubPartner partner = new StubPartner(manifest, Map.of())) {
+            Recording rec = runSync(syncingConfig(partner.url()));
+
+            assertFalse("an unversioned partner must not be synced from", rec.succeeded);
+            assertNotNull(rec.failure);
+            assertTrue(rec.failure, rec.failure.contains("unversioned"));
+        }
+    }
+
+    @Test
+    public void fileFailuresMakeTheCycleFail() throws Exception {
+        Path home = tmp.newFolder("home").toPath();
+        Files.createDirectories(home.resolve("etc"));
+        String manifest = HaSyncFiles.toManifestText(
+                List.of(new HaSyncFiles.Entry("etc", "wanted.xml", "aa", 5L)),
+                null, HaSyncFiles.localVersion());
+        System.setProperty("opennms.home", home.toString());
+        try (StubPartner partner = new StubPartner(manifest, Map.of())) { // serves 500 for the file
+            Recording rec = runSync(syncingConfig(partner.url()));
+
+            assertFalse("a partially mirrored node must not report success", rec.succeeded);
+            assertNotNull(rec.failure);
+            assertTrue(rec.failure, rec.failure.contains("failed to sync"));
+        } finally {
+            System.clearProperty("opennms.home");
+        }
+    }
+
+    @Test
+    public void deletingStartupOnlyConfigRequiresARestart() throws Exception {
+        Path home = tmp.newFolder("home").toPath();
+        Path etc = Files.createDirectories(home.resolve("etc"));
+        Files.writeString(etc.resolve("keep.xml"), "keep");
+        Files.createDirectories(etc.resolve("opennms.properties.d"));
+        Files.writeString(etc.resolve("opennms.properties.d/local.properties"), "a=1");
+
+        System.setProperty("opennms.home", home.toString());
+        try {
+            // The partner advertises only keep.xml, so the boot-only file is gone there.
+            List<HaSyncFiles.Entry> served = HaSyncFiles.buildManifest(List.of("etc"), null).stream()
+                    .filter(e -> e.relativePath().equals("keep.xml"))
+                    .toList();
+            String manifest = HaSyncFiles.toManifestText(served, null, HaSyncFiles.localVersion());
+            try (StubPartner partner = new StubPartner(manifest, Map.of())) {
+                Recording rec = runSync(syncingConfig(partner.url()));
+
+                assertFalse("the deleted startup file must be gone locally",
+                        Files.exists(etc.resolve("opennms.properties.d/local.properties")));
+                assertTrue("deleting startup-only config still needs a restart to take effect",
+                        rec.bootChanged);
+            }
+        } finally {
+            System.clearProperty("opennms.home");
+        }
+    }
+
+    @Test
+    public void rootsThisNodeDoesNotConfigureAreSkipped() throws Exception {
+        // The control case proves the stub, the URL and the hash all line up, so
+        // the file's absence in the second case can only be the root check.
+        assertTrue("control: a configured root must be replicated",
+                deployFileLandsWithLocalRoots(List.of("etc", "deploy")));
+        assertFalse("a root absent from local <sync-roots> must not be written",
+                deployFileLandsWithLocalRoots(List.of("etc")));
+    }
+
+    private boolean deployFileLandsWithLocalRoots(List<String> localRoots) throws Exception {
+        Path home = tmp.newFolder().toPath();
+        Files.createDirectories(home.resolve("etc"));
+        Path deploy = Files.createDirectories(home.resolve("deploy"));
+
+        String payload = "plugin bytes";
+        Path probe = Files.writeString(tmp.newFile().toPath(), payload);
+        String manifest = HaSyncFiles.toManifestText(
+                List.of(new HaSyncFiles.Entry("deploy", "plugin.kar",
+                        HaSyncFiles.sha256(probe), payload.length())),
+                null, HaSyncFiles.localVersion());
+
+        System.setProperty("opennms.home", home.toString());
+        try (StubPartner partner =
+                     new StubPartner(manifest, Map.of("root=deploy&f=plugin.kar", payload))) {
+            HaConfiguration cfg = syncingConfig(partner.url());
+            cfg.setSyncRoots(localRoots);
+            runSync(cfg);
+            return Files.exists(deploy.resolve("plugin.kar"));
+        } finally {
+            System.clearProperty("opennms.home");
+        }
+    }
+
+    @Test
+    public void aRootThePartnerStoppedServingIsNotEmptied() throws Exception {
+        Path home = tmp.newFolder().toPath();
+        Path etc = Files.createDirectories(home.resolve("etc"));
+        Files.createDirectories(home.resolve("deploy"));
+        Files.writeString(etc.resolve("poller-configuration.xml"), "local config");
+
+        // The partner replicates deploy only; etc is missing from the manifest
+        // because it is not a root there, not because its files were deleted.
+        String payload = "plugin bytes";
+        Path probe = Files.writeString(tmp.newFile().toPath(), payload);
+        String manifest = HaSyncFiles.toManifestText(
+                List.of(new HaSyncFiles.Entry("deploy", "plugin.kar",
+                        HaSyncFiles.sha256(probe), payload.length())),
+                null, HaSyncFiles.localVersion());
+
+        System.setProperty("opennms.home", home.toString());
+        try (StubPartner partner =
+                     new StubPartner(manifest, Map.of("root=deploy&f=plugin.kar", payload))) {
+            HaConfiguration cfg = syncingConfig(partner.url());
+            cfg.setSyncRoots(List.of("etc", "deploy"));
+            runSync(cfg);
+
+            assertTrue("a root the partner does not serve must not be pruned",
+                    Files.exists(etc.resolve("poller-configuration.xml")));
+        } finally {
+            System.clearProperty("opennms.home");
+        }
+    }
+
+    @Test
+    public void manifestAdvertisesTheServingRootSet() {
+        String text = HaSyncFiles.toManifestText(
+                List.of(new HaSyncFiles.Entry("etc", "ok.xml", "aa", 5L)),
+                null, "36.0.4", List.of("etc", "deploy"));
+        assertEquals(List.of("etc", "deploy"), HaSyncFiles.parseManifestRoots(text));
+        assertNull("a manifest without the header must read as unknown, not empty",
+                HaSyncFiles.parseManifestRoots(
+                        HaSyncFiles.toManifestText(List.of(), null, "36.0.4")));
+    }
+
+    @Test
+    public void anEmptyButConfiguredRootStillPrunes() throws Exception {
+        // The partner replicates deploy and has nothing in it, so its manifest has
+        // no #root deploy section. Inferring roots from entries would leave this
+        // node's stale plugin in place forever.
+        Path home = tmp.newFolder().toPath();
+        Path etc = Files.createDirectories(home.resolve("etc"));
+        Path deploy = Files.createDirectories(home.resolve("deploy"));
+        Files.writeString(etc.resolve("keep.xml"), "keep");
+        Files.writeString(deploy.resolve("stale.kar"), "stale plugin");
+
+        System.setProperty("opennms.home", home.toString());
+        try {
+            List<HaSyncFiles.Entry> served = HaSyncFiles.buildManifest(List.of("etc"), null).stream()
+                    .filter(e -> e.relativePath().equals("keep.xml"))
+                    .toList();
+            String manifest = HaSyncFiles.toManifestText(
+                    served, null, HaSyncFiles.localVersion(), List.of("etc", "deploy"));
+            try (StubPartner partner = new StubPartner(manifest, Map.of())) {
+                HaConfiguration cfg = syncingConfig(partner.url());
+                cfg.setSyncRoots(List.of("etc", "deploy"));
+                runSync(cfg);
+
+                assertFalse("a root the partner replicates but has emptied must be pruned",
+                        Files.exists(deploy.resolve("stale.kar")));
+                assertTrue(Files.exists(etc.resolve("keep.xml")));
+            }
+        } finally {
+            System.clearProperty("opennms.home");
+        }
+    }
+
+    @Test
+    public void aRootThePartnerInventsIsRefused() throws Exception {
+        // #root lib must not write into lib/ just because the partner named it.
+        Path home = tmp.newFolder().toPath();
+        Files.createDirectories(home.resolve("etc"));
+        Path lib = Files.createDirectories(home.resolve("lib"));
+
+        String payload = "jar bytes";
+        Path probe = Files.writeString(tmp.newFile().toPath(), payload);
+        String manifest = HaSyncFiles.toManifestText(
+                List.of(new HaSyncFiles.Entry("lib", "evil.jar",
+                        HaSyncFiles.sha256(probe), payload.length())),
+                null, HaSyncFiles.localVersion(), List.of("etc", "lib"));
+
+        System.setProperty("opennms.home", home.toString());
+        try (StubPartner partner = new StubPartner(manifest, Map.of("root=lib&f=evil.jar", payload))) {
+            HaConfiguration cfg = syncingConfig(partner.url());
+            cfg.setSyncRoots(List.of("etc"));
+            runSync(cfg);
+
+            assertFalse("only locally configured roots may be written",
+                    Files.exists(lib.resolve("evil.jar")));
+        } finally {
+            System.clearProperty("opennms.home");
+        }
     }
 }

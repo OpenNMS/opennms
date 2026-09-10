@@ -140,6 +140,7 @@ public class HaConfigCommand implements Action {
         c.setPartnerRestUrl(src.getPartnerRestUrl());
         c.setSyncUsername(src.getSyncUsername());
         c.setSyncPassword(src.getSyncPassword());
+        c.setSyncRoots(src.getSyncRoots());
         c.setSyncExcludes(src.getSyncExcludes());
         return c;
     }
