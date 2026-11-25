@@ -213,7 +213,7 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
      * is equivalent: an empty request means the defaults ({@code GET}, no parameters or headers), and so does a
      * missing one.</p>
      */
-    static JSONObject withoutEmptyContainers(final JSONObject json) {
+    public static JSONObject withoutEmptyContainers(final JSONObject json) {
         for (final String key : new ArrayList<>(json.keySet())) {
             final Object value = json.get(key);
             if (value instanceof JSONObject) {
