@@ -21,7 +21,7 @@
 ///
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { refreshOptions, timeframeOptions, timeframeRange } from '@/lib/dashboardTimeframe'
+import { refreshOptions, timeAxisLabels, timeframeOptions, timeframeRange } from '@/lib/dashboardTimeframe'
 import { TimeframePreset } from '@/types/dashboard'
 
 const DAY = 24 * 3_600_000
@@ -140,5 +140,22 @@ describe('timeframe and refresh option lists', () => {
     expect(refreshOptions[0].value).toBe(0)
     const rest = refreshOptions.slice(1).map(o => o.value)
     expect([...rest].sort((a, b) => a - b)).toEqual(rest)
+  })
+})
+
+describe('timeAxisLabels', () => {
+  const t0 = Date.parse('2026-07-15T03:30:00Z')
+
+  it('labels times in the given zone, not the browser zone', () => {
+    expect(timeAxisLabels([t0, t0 + 3_600_000], 'UTC')).toEqual(['03:30', '04:30'])
+    expect(timeAxisLabels([t0, t0 + 3_600_000], 'America/New_York')).toEqual(['23:30', '00:30'])
+  })
+
+  it('adds the date when the series spans more than two days', () => {
+    expect(timeAxisLabels([t0, t0 + 3 * DAY], 'Asia/Tokyo')).toEqual(['Jul 15 12:30', 'Jul 18 12:30'])
+  })
+
+  it('returns no labels for an empty series', () => {
+    expect(timeAxisLabels([], 'UTC')).toEqual([])
   })
 })

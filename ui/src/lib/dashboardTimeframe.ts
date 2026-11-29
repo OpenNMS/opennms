@@ -22,7 +22,7 @@
 
 import { startOfDay, startOfMonth, startOfWeek, subDays, subMonths, subWeeks } from 'date-fns'
 import { fromZonedTime, toZonedTime } from 'date-fns-tz'
-import { displayTimeZone } from '@/lib/displayTimeZone'
+import { displayTimeZone, formatInDisplayZone } from '@/lib/displayTimeZone'
 import { TimeframePreset, type Timeframe } from '@/types/dashboard'
 
 export const timeframeOptions: { label: string; value: TimeframePreset }[] = [
@@ -82,4 +82,15 @@ export const timeframeRange = (
     default:
       return { start: now - day, end: now }
   }
+}
+
+/**
+ * Chart x-axis labels for a series' timestamps, in the display time zone, so they name the same
+ * clock as the timeframe presets: time only within about two days, date and time beyond.
+ */
+export const timeAxisLabels = (timestamps: number[], zone: string = displayTimeZone()): string[] => {
+  const span = (timestamps[timestamps.length - 1] ?? 0) - (timestamps[0] ?? 0)
+  const pattern = span <= 48 * 3_600_000 ? 'HH:mm' : 'MMM d HH:mm'
+
+  return timestamps.map(t => formatInDisplayZone(t, pattern, zone))
 }

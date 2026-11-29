@@ -57,8 +57,8 @@ License.
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Chart from 'chart.js/auto'
-import { format } from 'date-fns'
 import type { PanelComponentProps } from '@/types/dashboard'
+import { timeAxisLabels } from '@/lib/dashboardTimeframe'
 import { findKpi } from '@/services/topnService'
 import {
   DEFAULT_CHART_METRIC,
@@ -100,13 +100,8 @@ const textColor = (): string => {
 }
 const gridColor = () => 'rgba(128, 128, 128, 0.2)'
 
-// No chart.js date adapter in this app — use a category axis with labels
-// formatted by range (time-only within ~2 days, date+time beyond).
-const timeLabels = (s: MetricSeries): string[] => {
-  const span = (s.timestamps[s.timestamps.length - 1] ?? 0) - (s.timestamps[0] ?? 0)
-  const fmt = span <= 48 * 3_600_000 ? 'HH:mm' : 'MMM d HH:mm'
-  return s.timestamps.map(t => format(new Date(t), fmt))
-}
+// No chart.js date adapter in this app — use a category axis with labels in the display time zone.
+const timeLabels = (s: MetricSeries): string[] => timeAxisLabels(s.timestamps)
 
 const render = () => {
   const canvas = canvasRef.value
