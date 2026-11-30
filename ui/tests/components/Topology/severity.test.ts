@@ -23,9 +23,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   DEFAULT_NODE_COLOR,
-  severityColor,
-  highestSeverity,
-  aggregateNodeSeverities
+  severityColor
 } from '@/components/Topology/severity'
 
 describe('topology severity utilities', () => {
@@ -41,58 +39,5 @@ describe('topology severity utilities', () => {
       expect(severityColor('')).toBe(DEFAULT_NODE_COLOR)
       expect(severityColor('BOGUS')).toBe(DEFAULT_NODE_COLOR)
     })
-  })
-
-  describe('highestSeverity', () => {
-    it('returns the most severe by OpenNMS rank', () => {
-      expect(highestSeverity(['NORMAL', 'MAJOR', 'MINOR'])).toBe('MAJOR')
-      expect(highestSeverity(['WARNING', 'CRITICAL', 'NORMAL'])).toBe('CRITICAL')
-    })
-
-    it('ignores empty entries and returns undefined for none', () => {
-      expect(highestSeverity([undefined, '', undefined])).toBeUndefined()
-      expect(highestSeverity([])).toBeUndefined()
-    })
-  })
-
-  describe('aggregateNodeSeverities', () => {
-    it('rolls alarms up to the highest severity per node id', () => {
-      const result = aggregateNodeSeverities([
-        { nodeId: 1, severity: 'WARNING' },
-        { nodeId: 1, severity: 'MAJOR' },
-        { nodeId: 1, severity: 'MINOR' },
-        { nodeId: 2, severity: 'NORMAL' }
-      ])
-      expect(result).toEqual({ 1: 'MAJOR', 2: 'NORMAL' })
-    })
-
-    it('skips alarms with no node id or no severity', () => {
-      const result = aggregateNodeSeverities([
-        { severity: 'CRITICAL' },
-        { nodeId: 3 },
-        { nodeId: 4, severity: 'MINOR' }
-      ])
-      expect(result).toEqual({ 4: 'MINOR' })
-    })
-  })
-})
-
-// A cleared alarm is history, not a state. Its level is 0 and the first alarm
-// seen for a node was taken unconditionally, so a node whose only alarms were
-// cleared painted grey instead of keeping its default color.
-describe('aggregateNodeSeverities and cleared alarms', () => {
-  it('ignores a cleared alarm entirely', () => {
-    expect(aggregateNodeSeverities([{ nodeId: 7, severity: 'CLEARED' }])).toEqual({})
-  })
-
-  it('is case-insensitive about it', () => {
-    expect(aggregateNodeSeverities([{ nodeId: 7, severity: 'Cleared' }])).toEqual({})
-  })
-
-  it('still reports a real severity alongside a cleared one', () => {
-    expect(aggregateNodeSeverities([
-      { nodeId: 7, severity: 'CLEARED' },
-      { nodeId: 7, severity: 'MINOR' }
-    ])).toEqual({ 7: 'MINOR' })
   })
 })

@@ -35,7 +35,7 @@ import type {
   TopologyViewSummary
 } from '@/types/topology'
 import type { NodeApiResponse, QueryParameters } from '@/types'
-import { aggregateNodeSeverities } from '@/components/Topology/severity'
+import { aggregateNodeSeverities } from '@/lib/severity'
 import { deviceIconForSysObjectId, type DeviceIconId } from '@/components/Topology/deviceIcons'
 
 /**

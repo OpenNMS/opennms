@@ -20,8 +20,6 @@
 /// License.
 ///
 
-import { numericSeverityLevel } from '@/components/Map/utils'
-
 /**
  * Node color when no alarm status applies (no severity, or status hasn't
  * been fetched). Matches the default placed-node color on the canvas.
@@ -35,9 +33,8 @@ import { numericSeverityLevel } from '@/components/Map/utils'
 export const DEFAULT_NODE_COLOR = '#1f5fb0'
 
 /**
- * OpenNMS severity -> canvas node color. WebGL nodes need a concrete hex
- * (the geomap colors its markers via CSS classes instead), so this is the
- * topology canvas's own mapping, keyed by upper-cased severity name.
+ * OpenNMS severity -> canvas node color. WebGL nodes need a concrete hex, so
+ * this is the topology canvas's own mapping, keyed by upper-cased severity name.
  */
 const SEVERITY_COLORS: Record<string, string> = {
   CRITICAL: '#c9292c',
@@ -55,59 +52,4 @@ export const severityColor = (severity?: string): string => {
     return DEFAULT_NODE_COLOR
   }
   return SEVERITY_COLORS[severity.toUpperCase()] ?? DEFAULT_NODE_COLOR
-}
-
-/**
- * The most severe of a list of severity names (by OpenNMS severity rank),
- * or undefined for an empty list. Used to roll a node's alarms up to a
- * single status color.
- */
-export const highestSeverity = (severities: Array<string | undefined>): string | undefined => {
-  let best: string | undefined
-  let bestLevel = -1
-  for (const s of severities) {
-    if (!s) {
-      continue
-    }
-    const level = numericSeverityLevel(s)
-    if (level > bestLevel) {
-      bestLevel = level
-      best = s
-    }
-  }
-  return best
-}
-
-/** Minimal alarm shape needed to roll severities up per node. */
-export interface NodeSeverityAlarm {
-  nodeId?: number
-  severity?: string
-}
-
-/**
- * Reduce a flat list of alarms to a map of node id -> highest severity.
- * Alarms without a node id are ignored. Pure (no I/O) so it can be tested
- * directly and reused regardless of how the alarms were fetched.
- */
-export const aggregateNodeSeverities = (
-  alarms: NodeSeverityAlarm[]
-): Record<number, string> => {
-  const byNode: Record<number, string> = {}
-  for (const alarm of alarms) {
-    if (alarm.nodeId == null || !alarm.severity) {
-      continue
-    }
-    // A cleared alarm is not a state the node is in. It used to stick, because
-    // its level is 0 and the first alarm seen for a node is taken unconditionally,
-    // so a node whose only alarms were cleared painted grey rather than keeping
-    // its default color.
-    if (alarm.severity.toUpperCase() === 'CLEARED') {
-      continue
-    }
-    const current = byNode[alarm.nodeId]
-    if (!current || numericSeverityLevel(alarm.severity) > numericSeverityLevel(current)) {
-      byNode[alarm.nodeId] = alarm.severity
-    }
-  }
-  return byNode
 }

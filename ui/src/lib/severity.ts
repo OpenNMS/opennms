@@ -92,6 +92,42 @@ export const highestSeverity = (severities: Iterable<string | null | undefined>)
   return highest
 }
 
+/**
+ * The highest severity of a group that is a state to show: Cleared is skipped, like a severity OpenNMS
+ * does not have; undefined when nothing is left. Used to roll a node's alarms up to one color.
+ */
+export const rollUpSeverity = (severities: Iterable<string | null | undefined>): OnmsSeverityName | undefined =>
+  highestSeverity([...severities].filter(severity => nameOf(severity) !== 'CLEARED'))
+
+/** The part of an alarm that rolls up per node. */
+export interface NodeSeverityAlarm {
+  nodeId?: number
+  severity?: string
+}
+
+/** Node id -> the alarms' rolled-up severity; alarms with no node id, and nodes with nothing to show, are left out. */
+export const aggregateNodeSeverities = (alarms: NodeSeverityAlarm[]): Record<number, OnmsSeverityName> => {
+  const byNode = new Map<number, string[]>()
+
+  for (const { nodeId, severity } of alarms) {
+    if (nodeId != null && severity) {
+      byNode.set(nodeId, [...(byNode.get(nodeId) ?? []), severity])
+    }
+  }
+
+  const result: Record<number, OnmsSeverityName> = {}
+
+  for (const [nodeId, severities] of byNode) {
+    const rolled = rollUpSeverity(severities)
+
+    if (rolled !== undefined) {
+      result[nodeId] = rolled
+    }
+  }
+
+  return result
+}
+
 /** Whether the severity is Warning or above. */
 export const isProblemSeverity = (severity: string | null | undefined): boolean => {
   const name = nameOf(severity)
