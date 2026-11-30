@@ -269,6 +269,7 @@ import { PALETTE_DRAG_MIME, type PaletteDragPayload } from '@/components/Topolog
 import { useTopologyStore } from '@/stores/topologyStore'
 import { useAppStore } from '@/stores/appStore'
 import { DEFAULT_NODE_COLOR, severityColor } from '@/components/Topology/severity'
+import { readCssColor } from '@/lib/themeColors'
 import {
   DEVICE_ICON_SVG,
   deviceIconImage,
@@ -2725,10 +2726,7 @@ const onShapeDrawEnd = () => {
  * cannot use a CSS variable. Presentation only; persisted colors stay
  * theme-independent (see DEFAULT_NODE_COLOR).
  */
-const themeColor = (token: string, fallback: string): string => {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(token).trim()
-  return value || fallback
-}
+const themeColor = (token: string, fallback: string): string => readCssColor(token) || fallback
 
 const accentColor = (): string => themeColor('--onms-topology-accent', DEFAULT_NODE_COLOR)
 

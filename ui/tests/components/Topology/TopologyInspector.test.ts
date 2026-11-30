@@ -233,6 +233,13 @@ describe('TopologyInspector node details', () => {
     expect(wrapper.text()).not.toMatch(/(?<!Highest Alarm )Severity/)
   })
 
+  it('draws the severity dot from the theme token', async () => {
+    const { wrapper, store } = await mountWithNode({ id: 7, label: 'core-sw1' })
+    store.severities = { 7: 'MAJOR' } as never
+    await flushPromises()
+    expect(wrapper.find('.ti-severity-dot').attributes('style')).toContain('var(--onms-major)')
+  })
+
   // The legacy map calls sysObjectId the Enterprise OID, and omits the row
   // entirely for a node with no SNMP data rather than showing a blank.
   it('shows the Enterprise OID when the node has one', async () => {

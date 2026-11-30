@@ -20,24 +20,67 @@
 /// License.
 ///
 
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import {
   DEFAULT_NODE_COLOR,
-  severityColor
+  severityColor,
+  severityDotBackground
 } from '@/components/Topology/severity'
 
+const root = document.documentElement
+
 describe('topology severity utilities', () => {
+  afterEach(() => {
+    root.style.removeProperty('--onms-major')
+    root.classList.remove('open-light', 'open-dark')
+    // Reset the module cache by switching class once with nothing defined.
+    root.className = 'reset'
+    severityColor('MAJOR')
+    root.className = ''
+  })
+
   describe('severityColor', () => {
-    it('maps known severities to distinct colors (case-insensitive)', () => {
-      expect(severityColor('CRITICAL')).toBe('#c9292c')
-      expect(severityColor('major')).toBe('#ff8d00')
-      expect(severityColor('Normal')).toBe('#3bb44a')
+    it('reads the token for the severity', () => {
+      root.classList.add('open-light')
+      root.style.setProperty('--onms-major', '#112233')
+      expect(severityColor('MAJOR')).toBe('#112233')
+      expect(severityColor('major')).toBe('#112233')
     })
 
-    it('falls back to the default node color for missing/unknown severities', () => {
-      expect(severityColor(undefined)).toBe(DEFAULT_NODE_COLOR)
-      expect(severityColor('')).toBe(DEFAULT_NODE_COLOR)
-      expect(severityColor('BOGUS')).toBe(DEFAULT_NODE_COLOR)
+    it('re-reads after the theme class changes', () => {
+      root.classList.add('open-light')
+      root.style.setProperty('--onms-major', '#112233')
+      expect(severityColor('MAJOR')).toBe('#112233')
+
+      root.style.setProperty('--onms-major', '#445566')
+      root.classList.replace('open-light', 'open-dark')
+      expect(severityColor('MAJOR')).toBe('#445566')
+    })
+
+    it('serves the cached value while the class is unchanged', () => {
+      root.classList.add('open-light')
+      root.style.setProperty('--onms-major', '#112233')
+      expect(severityColor('MAJOR')).toBe('#112233')
+
+      root.style.setProperty('--onms-major', '#445566')
+      expect(severityColor('MAJOR')).toBe('#112233')
+    })
+
+    it('returns the default node color for a missing severity', () => {
+      expect(severityColor()).toBe('#1f5fb0')
+      expect(severityColor('')).toBe('#1f5fb0')
+      expect(DEFAULT_NODE_COLOR).toBe('#1f5fb0')
+    })
+
+    it('returns the default node color when no token is defined', () => {
+      expect(severityColor('MAJOR')).toBe('#1f5fb0')
+    })
+  })
+
+  describe('severityDotBackground', () => {
+    it('is a var() reference for a severity and the default otherwise', () => {
+      expect(severityDotBackground('MAJOR')).toBe('var(--onms-major)')
+      expect(severityDotBackground(undefined)).toBe(DEFAULT_NODE_COLOR)
     })
   })
 })

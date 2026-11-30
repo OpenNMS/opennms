@@ -245,7 +245,7 @@ License.
         <div v-if="nodeLoading" class="ti-empty">Loading node…</div>
         <template v-else-if="nodeDetail">
           <div class="ti-node-header">
-            <span class="ti-severity-dot" :style="{ background: severityColor(nodeSeverity) }" />
+            <span class="ti-severity-dot" :style="{ background: severityDotBackground(nodeSeverity) }" />
             <span class="ti-node-label">{{ nodeDetail.label }}</span>
           </div>
           <h4 class="ti-section-title">Node Details</h4>
@@ -448,7 +448,7 @@ import { OnmsButton, OnmsCard, OnmsColorPicker, OnmsInputNumber, OnmsInputText, 
 import { useTopologyStore } from '@/stores/topologyStore'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import { isLabelId, isShapeId, nodeIdFromPlacedId } from '@/components/Topology/nodeIds'
-import { severityColor } from '@/components/Topology/severity'
+import { severityDotBackground } from '@/components/Topology/severity'
 import TopologyInfoTip from '@/components/Topology/TopologyInfoTip.vue'
 import TopologyLocationMap from '@/components/Topology/TopologyLocationMap.vue'
 import {

@@ -20,6 +20,9 @@
 /// License.
 ///
 
+import { severityColorVar } from '@/lib/severity'
+import { readCssColor } from '@/lib/themeColors'
+
 /**
  * Node color when no alarm status applies (no severity, or status hasn't
  * been fetched). Matches the default placed-node color on the canvas.
@@ -32,24 +35,33 @@
  */
 export const DEFAULT_NODE_COLOR = '#1f5fb0'
 
-/**
- * OpenNMS severity -> canvas node color. WebGL nodes need a concrete hex, so
- * this is the topology canvas's own mapping, keyed by upper-cased severity name.
- */
-const SEVERITY_COLORS: Record<string, string> = {
-  CRITICAL: '#c9292c',
-  MAJOR: '#ff8d00',
-  MINOR: '#ffcc00',
-  WARNING: '#fff200',
-  NORMAL: '#3bb44a',
-  INDETERMINATE: '#999999',
-  CLEARED: '#bdbdbd'
-}
+// Resolved colors, cleared when the theme class on <html> changes, so the sigma
+// reducer does not call getComputedStyle for every node on every frame.
+const colorCache = new Map<string, string>()
+let cacheClassName: string | null = null
 
-/** Color for a single severity, falling back to the default node color. */
+/**
+ * Canvas color for a severity, read from the theme token (WebGL needs a concrete
+ * color, not a CSS variable). Falls back to the default node color.
+ */
 export const severityColor = (severity?: string): string => {
   if (!severity) {
     return DEFAULT_NODE_COLOR
   }
-  return SEVERITY_COLORS[severity.toUpperCase()] ?? DEFAULT_NODE_COLOR
+  const className = document.documentElement.className
+  if (className !== cacheClassName) {
+    colorCache.clear()
+    cacheClassName = className
+  }
+  const token = severityColorVar(severity)
+  let color = colorCache.get(token)
+  if (color === undefined) {
+    color = readCssColor(token) || DEFAULT_NODE_COLOR
+    colorCache.set(token, color)
+  }
+  return color
 }
+
+/** CSS background for a severity dot: follows the theme without a store. */
+export const severityDotBackground = (severity?: string): string =>
+  severity ? `var(${severityColorVar(severity)})` : DEFAULT_NODE_COLOR
