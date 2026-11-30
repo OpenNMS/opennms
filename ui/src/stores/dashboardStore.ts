@@ -23,6 +23,8 @@
 import { defineStore } from 'pinia'
 import type { DashboardFilter, DashboardLayout, DashboardPanel, PanelHeightMode, Timeframe } from '@/types/dashboard'
 import { createDefaultLayout, ROW_PX } from '@/lib/dashboardLayout'
+// The panel registry is the panel component catalog: the one documented exception to the layering rule.
+// eslint-disable-next-line no-restricted-imports -- see above
 import { getPanelDefinition } from '@/components/Dashboard/registry'
 import { getSystemDashboard, saveSystemDashboard } from '@/services/dashboardService'
 import { invalidateKpiSources } from '@/services/topnService'

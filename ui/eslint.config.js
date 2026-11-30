@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint'
 
 const UI_FEEDBACK_MESSAGE = 'UI feedback belongs in components; return a result instead (see ui/CLAUDE.md "UI feedback").'
 
-const LAYERING_MESSAGE = 'services, stores, lib and composables must not import from components/ — move the helper to lib/ or types/.'
+const LAYERING_MESSAGE = 'services, stores, lib, types and composables must not import from components/ — move the helper to lib/ or types/.'
 
 const PRIMEVUE_WRAPPER_PATHS = [
   { name: 'primevue/autocomplete', message: 'Use OnmsAutoComplete from @opennms/onms-ui.' },
@@ -74,7 +74,9 @@ const UI_FEEDBACK_PATTERN = {
   message: UI_FEEDBACK_MESSAGE
 }
 
-// gitignore-style globs: * stops at /, so ** is needed to match nested paths
+// gitignore-style globs: * stops at /, so ** is needed to match nested paths.
+// no-restricted-imports sees static imports and re-exports only, not a dynamic
+// import('@/components/...'), so the guard is not complete on its own.
 const LAYERING_PATTERN = { group: ['@/components/**', '**/components/**'], message: LAYERING_MESSAGE }
 
 const __filename = fileURLToPath(import.meta.url)
@@ -183,8 +185,10 @@ export default tseslint.config(
 
   // ── UI feedback seam and layering ─────────────────────────────────────────
   // Services and stores return results; the component that started the user
-  // action decides what to show. Services, stores, lib and composables must not
-  // import from components/ (move the helper to lib/ or types/). A flat-config
+  // action decides what to show. Services, stores, lib, types and composables must
+  // not import from components/ (move the helper to lib/ or types/); the one
+  // exception, dashboardStore's import of the panel registry, is an inline
+  // eslint-disable on that import alone. A flat-config
   // rule's options are replaced per matching file, so each block below repeats
   // the PrimeVue wrapper paths. For the same reason, a later block that sets
   // no-restricted-imports for any of these files replaces these options: it must
@@ -201,22 +205,11 @@ export default tseslint.config(
     }
   },
   {
-    files: ['src/lib/**/*.ts', 'src/composables/**/*.ts'],
+    files: ['src/lib/**/*.ts', 'src/types/**/*.ts', 'src/composables/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', {
         paths: PRIMEVUE_WRAPPER_PATHS,
         patterns: [LAYERING_PATTERN]
-      }]
-    }
-  },
-  // The dashboard store resolves panel definitions through the panel registry in
-  // components/Dashboard/registry.ts: the one documented layering exception.
-  {
-    files: ['src/stores/dashboardStore.ts'],
-    rules: {
-      'no-restricted-imports': ['error', {
-        paths: [...PRIMEVUE_WRAPPER_PATHS, ...UI_FEEDBACK_PATHS],
-        patterns: [UI_FEEDBACK_PATTERN]
       }]
     }
   },
