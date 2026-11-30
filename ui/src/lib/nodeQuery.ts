@@ -663,7 +663,7 @@ const buildMaclikeQuery = (macAddress?: string) => {
   // Strip separators/whitespace and lowercase to match the format stored in snmpinterface.snmpphysaddr.
   // The backend maclike behavior does a case-insensitive ANYWHERE match, so a partial MAC is fine.
   // normalizeMacSearch strips every non-hex character, not just legacy's '[:-]' -- see its doc
-  // comment in useInterfaceListing.ts for why that's a deliberate improvement, not parity. Shared
+  // comment in lib/macAddress.ts for why that's a deliberate improvement, not parity. Shared
   // with useInterfaceListing.ts's client-side maclike match and components/Nodes/utils.ts's buildSnmpNarrowing
   // so all three normalize a MAC-like value identically.
   const stripped = normalizeMacSearch(macAddress)
