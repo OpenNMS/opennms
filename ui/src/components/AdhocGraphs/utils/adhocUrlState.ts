@@ -29,7 +29,7 @@ import {
 } from '@/types/adhocGraph'
 import { ConsolidationFunctionType } from '@/types/timeSeries'
 import { RelativeTimeRange, StartEndTime } from '@/types'
-import { RANGE_UNITS } from '@/components/Common/utils/timeRangeOptions'
+import { RANGE_UNITS } from '@/lib/timeRangeOptions'
 import { datasourceKey, nodeCriteriaOf, splitDatasourceKey } from './adhocIds'
 import { DEFAULT_RESOLUTION } from './adhocQuery'
 

@@ -22,15 +22,9 @@
 
 import { NodeAvailability } from '@/types'
 import { AvailabilityClass } from '@/types/availability'
-import { NodeOutageTimeline, NodeOutageTimelineEntry } from '@/types/nodeAvailabilityTimeline'
+import { NodeOutageTimeline, NodeOutageTimelineEntry, TimelineWindow } from '@/types/nodeAvailabilityTimeline'
 import { formatInDisplayZone } from '@/lib/displayTimeZone'
 import { ipInterfaceStatus, monitoredServiceStatus } from './utils'
-
-/** The window the panel is showing, in epoch milliseconds. */
-export interface TimelineWindow {
-  start: number
-  end: number
-}
 
 /** One outage, already clamped to the window and expressed as percentages of it. */
 export interface TimelineSegment {

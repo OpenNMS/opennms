@@ -6,7 +6,7 @@ import {
   relativeRangeOf,
   resolveRelativeRange,
   TIME_RANGE_OPTIONS
-} from '@/components/Common/utils/timeRangeOptions'
+} from '@/lib/timeRangeOptions'
 
 // A date well away from a DST boundary or month end, so the arithmetic below is
 // unambiguous.

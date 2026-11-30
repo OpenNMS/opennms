@@ -100,7 +100,7 @@ import {
   resolveRelativeRange,
   TIME_RANGE_OPTIONS,
   TimeOption
-} from './utils/timeRangeOptions'
+} from '@/lib/timeRangeOptions'
 
 // The label lives here rather than in each consumer because aria-labelledby
 // applied from outside would fall through to this component's plain root div,
