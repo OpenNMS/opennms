@@ -59,14 +59,14 @@
 
       <!-- user notifications -->
       <div
-        v-for="item in notificationSummary.userUnacknowledgedNotifications.notification.slice(0, maxNotifications)"
+        v-for="item in (notificationSummary.userUnacknowledgedNotifications?.notification ?? []).slice(0, maxNotifications)"
         :key="item.id || ''"
         class="menubar-dropdown-item-content notification-dropdown-item"
         @click="onNotificationItemClick(item)"
       >
         <div class="notification-dropdown-item-content dropdown-menu-wrapper">
           <div class="notification-dropdown-item-content-button">
-            <i :class="`notification-badge-pill badge-severity-${severityKey(item?.severity)}`" />
+            <i :class="`notification-badge-pill badge-severity-${severityKey(item?.severity ?? 'INDETERMINATE')}`" />
             <div class="full-width-left">
               <div>
                 <span class="font-weight-bold">{{ formatPageTime(item.pageTime) }}</span>
@@ -234,15 +234,12 @@ const userNotificationBadgeClass = computed<string>(() => {
     return 'badge-severity-none'
   }
 
-  const list = notificationSummary.value.userUnacknowledgedNotifications?.notification
-
-  if (!list) {
-    return 'badge-severity-none'
-  }
-
+  // Unacknowledged notifications with nothing to tell their severity (no list, or no known severity
+  // in it) are Indeterminate: something is waiting, its severity unknown. Grey means none waiting.
+  const list = notificationSummary.value.userUnacknowledgedNotifications?.notification ?? []
   const highest = highestSeverity(list.map(n => n.severity))
 
-  return `badge-severity-${severityKey(highest)}`
+  return `badge-severity-${severityKey(highest ?? 'INDETERMINATE')}`
 })
 
 const teamNotificationBadgeClass = computed<string>(() =>

@@ -108,8 +108,18 @@ describe('UserNotificationsMenuItem.vue', () => {
     expect(badgeClasses().user).toContain('badge-severity-indeterminate')
   })
 
-  it('colors each notification in the list by its own severity', async () => {
-    await mountWith(summary(2, 1, ['INDETERMINATE', 'CLEARED']))
+  it('shows Indeterminate, not Cleared, for a mix of the two', async () => {
+    await mountWith(summary(2, 1, ['CLEARED', 'INDETERMINATE']))
+    expect(badgeClasses().user).toContain('badge-severity-indeterminate')
+  })
+
+  it('shows none when every notification is Cleared', async () => {
+    await mountWith(summary(1, 1, ['CLEARED']))
+    expect(badgeClasses().user).toContain('badge-severity-none')
+  })
+
+  it('colors each notification in the list by its own severity, a missing one as Indeterminate', async () => {
+    await mountWith(summary(2, 1, [undefined, 'CLEARED']))
     const pills = wrapper.findAll('i.notification-badge-pill').map(p => p.classes())
     expect(pills).toEqual([
       expect.arrayContaining(['badge-severity-indeterminate']),
@@ -117,14 +127,20 @@ describe('UserNotificationsMenuItem.vue', () => {
     ])
   })
 
-  it('shows none when the severity is missing', async () => {
+  it('shows Indeterminate when the severity is missing', async () => {
     await mountWith(summary(1, 1, [undefined]))
-    expect(badgeClasses().user).toContain('badge-severity-none')
+    expect(badgeClasses().user).toContain('badge-severity-indeterminate')
   })
 
-  it('shows none when the severity is unrecognized', async () => {
+  it('shows Indeterminate when the severity is unrecognized', async () => {
     await mountWith(summary(1, 1, ['FOO']))
-    expect(badgeClasses().user).toContain('badge-severity-none')
+    expect(badgeClasses().user).toContain('badge-severity-indeterminate')
+  })
+
+  it('shows Indeterminate when there are notifications but no list', async () => {
+    await mountWith({ userUnacknowledgedCount: 2, teamUnacknowledgedCount: 0, totalUnacknowledgedCount: 2 } as unknown as NotificationSummary)
+    expect(badgeClasses().user).toContain('badge-severity-indeterminate')
+    expect(wrapper.findAll('i.notification-badge-pill')).toHaveLength(0)
   })
 
   it('shows none when the user count is 0', async () => {

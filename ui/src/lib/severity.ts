@@ -70,14 +70,21 @@ export const severityId = (severity: string | null | undefined): number | undefi
 /** The OnmsSeverity id (1-7) for a severity name, in any case; 0 for an unknown or missing one. */
 export const severityRank = (severity: string | null | undefined): number => severityId(severity) ?? 0
 
-/** The highest of the severities, as an upper-case name; undefined when none is a severity OpenNMS has. */
+// The order highestSeverity picks in: Cleared is a resolved state, so it ranks below Indeterminate,
+// unlike in the OnmsSeverity ids (Indeterminate 1, Cleared 2). A mix of the two shows Indeterminate.
+const showRank = (name: OnmsSeverityName): number => (name === 'CLEARED' ? 0 : severityRank(name))
+
+/**
+ * The highest of the severities to show for a group (a node's alarms, a user's notifications), as an
+ * upper-case name; undefined when none is a severity OpenNMS has. Cleared ranks lowest.
+ */
 export const highestSeverity = (severities: Iterable<string | null | undefined>): OnmsSeverityName | undefined => {
   let highest: OnmsSeverityName | undefined
 
   for (const severity of severities) {
     const name = nameOf(severity)
 
-    if (name !== undefined && (highest === undefined || severityRank(name) > severityRank(highest))) {
+    if (name !== undefined && (highest === undefined || showRank(name) > showRank(highest))) {
       highest = name
     }
   }

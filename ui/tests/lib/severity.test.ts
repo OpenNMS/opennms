@@ -101,7 +101,10 @@ describe('severity', () => {
   describe('highestSeverity', () => {
     it('picks the highest, upper-case', () => {
       expect(highestSeverity(['normal', 'MAJOR', 'warning'])).toBe('MAJOR')
-      expect(highestSeverity(['INDETERMINATE', 'CLEARED'])).toBe('CLEARED')
+      expect(highestSeverity(['INDETERMINATE', 'CLEARED'])).toBe('INDETERMINATE')
+      expect(highestSeverity(['CLEARED', 'INDETERMINATE'])).toBe('INDETERMINATE')
+      expect(highestSeverity(['CLEARED', 'cleared'])).toBe('CLEARED')
+      expect(highestSeverity(['CLEARED', 'NORMAL'])).toBe('NORMAL')
       expect(highestSeverity(['INDETERMINATE'])).toBe('INDETERMINATE')
       expect(highestSeverity(new Set(['minor', 'critical']))).toBe('CRITICAL')
     })
