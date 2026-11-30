@@ -105,34 +105,47 @@ export interface NodeSeverityAlarm {
   severity?: string
 }
 
-/** Node id -> the alarms' rolled-up severity; alarms with no node id, and nodes with nothing to show, are left out. */
-export const aggregateNodeSeverities = (alarms: NodeSeverityAlarm[]): Record<number, OnmsSeverityName> => {
-  const byNode = new Map<number, string[]>()
+/**
+ * Each key's rolled-up severity, grouping the alarms by `keyOf` (a node id, a node label): the one place
+ * a group of alarms becomes one severity. Alarms with no key or no severity, and keys with nothing to
+ * show, are left out.
+ */
+export const aggregateSeveritiesBy = <A extends { severity?: string | null }, K>(
+  alarms: Iterable<A>,
+  keyOf: (alarm: A) => K | null | undefined
+): Map<K, OnmsSeverityName> => {
+  const severitiesByKey = new Map<K, string[]>()
 
-  for (const { nodeId, severity } of alarms) {
-    if (nodeId != null && severity) {
-      const list = byNode.get(nodeId)
+  for (const alarm of alarms) {
+    const key = keyOf(alarm)
+
+    if (key != null && alarm.severity) {
+      const list = severitiesByKey.get(key)
 
       if (list) {
-        list.push(severity)
+        list.push(alarm.severity)
       } else {
-        byNode.set(nodeId, [severity])
+        severitiesByKey.set(key, [alarm.severity])
       }
     }
   }
 
-  const result: Record<number, OnmsSeverityName> = {}
+  const result = new Map<K, OnmsSeverityName>()
 
-  for (const [nodeId, severities] of byNode) {
+  for (const [key, severities] of severitiesByKey) {
     const rolled = rollUpSeverity(severities)
 
     if (rolled !== undefined) {
-      result[nodeId] = rolled
+      result.set(key, rolled)
     }
   }
 
   return result
 }
+
+/** Node id -> the alarms' rolled-up severity; alarms with no node id, and nodes with nothing to show, are left out. */
+export const aggregateNodeSeverities = (alarms: NodeSeverityAlarm[]): Record<number, OnmsSeverityName> =>
+  Object.fromEntries(aggregateSeveritiesBy(alarms, alarm => alarm.nodeId))
 
 /** Whether the severity is Warning or above. */
 export const isProblemSeverity = (severity: string | null | undefined): boolean => {

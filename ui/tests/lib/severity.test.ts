@@ -22,6 +22,7 @@
 
 import {
   aggregateNodeSeverities,
+  aggregateSeveritiesBy,
   highestSeverity,
   isProblemSeverity,
   PROBLEM_SEVERITIES,
@@ -170,6 +171,21 @@ describe('rollUpSeverity', () => {
     [[], undefined]
   ])('rolls %j up to %s', (severities, expected) => {
     expect(rollUpSeverity(severities)).toBe(expected)
+  })
+})
+
+describe('aggregateSeveritiesBy', () => {
+  it('groups by any key and rolls each group up with the shared rule', () => {
+    const result = aggregateSeveritiesBy([
+      { label: 'a', severity: 'minor' },
+      { label: 'a', severity: 'CRITICAL' },
+      { label: 'b', severity: 'CLEARED' },
+      { label: 'c', severity: 'INDETERMINATE' },
+      { label: undefined, severity: 'MAJOR' },
+      { label: 'd', severity: null }
+    ], alarm => alarm.label)
+
+    expect([...result]).toEqual([['a', 'CRITICAL'], ['c', 'INDETERMINATE']])
   })
 })
 

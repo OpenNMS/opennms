@@ -42,9 +42,9 @@ const LMapStub = defineComponent({
     return h('div', this.$slots.default?.())
   }
 })
-// The stub renders the divIcon class the real marker would put on its icon element.
-const LMarkerStub = defineComponent({ props: ['icon'], render() {
-  return h('div', { class: ['marker', this.icon.options.className] })
+// The stub renders the divIcon class and the title option the real marker would put on its icon element.
+const LMarkerStub = defineComponent({ props: ['icon', 'options'], render() {
+  return h('div', { class: ['marker', this.icon.options.className], title: this.options?.title })
 } })
 
 const node = (id: number, label: string) => ({ id: String(id), label, assetRecord: { latitude: '10', longitude: '10' }})
@@ -68,5 +68,7 @@ describe('Dashboard RegionalMapPanel', () => {
     const classes = wrapper.findAll('.marker').map(m => m.classes().filter(c => c.startsWith('severity-marker--')))
 
     expect(classes).toEqual([['severity-marker--major'], ['severity-marker--normal'], ['severity-marker--normal'], ['severity-marker--indeterminate']])
+    // each marker is named for its node (the severity icon alone doesn't say which node it is)
+    expect(wrapper.findAll('.marker').map(m => m.attributes('title'))).toEqual(['A', 'B', 'C', 'D'])
   })
 })

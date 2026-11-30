@@ -20,148 +20,60 @@
 /// License.
 ///
 
-// Severity marks for the Map: a left edge for grid rows and a filled badge for popups and cluster
-// icons, both drawn from the --onms-severity-<key>-bg/-fg tokens (see severityKey in lib/severity).
-// Global, because LeafletMap copies the cluster popup's innerHTML and the cluster divIcon HTML into
-// Leaflet, which scoped component styles do not reach.
+// Severity marks for the Map: a left edge for grid rows, a filled badge for popups and cluster icons,
+// and the SVG node marker (lib/mapMarkers), all drawn from the --onms-severity-<key>-bg/-fg tokens and
+// keyed by severityKey in lib/severity (`none` for Cleared and unknown). The dashboard row tints in
+// _severity-tints.scss are keyed by the OnmsSeverity name instead (`cleared`), via severityTintClass.
+// Global, because Leaflet's marker and cluster HTML, and the cluster popup's copied innerHTML, are
+// outside every component's scoped styles.
 // Loaded from themes.scss, so main SPA only: the menu bundle (src/menu/main.ts) loads onms-theme.scss
 // directly and does not get these classes.
 
-.severity-edge--critical {
-  border-left: 4px solid var(--onms-severity-critical-bg);
+@each $key in critical, major, minor, warning, normal, indeterminate, none {
+  .severity-edge--#{$key} {
+    border-left: 4px solid var(--onms-severity-#{$key}-bg);
+  }
+
+  .severity-badge--#{$key} {
+    background: var(--onms-severity-#{$key}-bg);
+    color: var(--onms-severity-#{$key}-fg);
+  }
+
+  .severity-marker--#{$key} .marker-body {
+    fill: var(--onms-severity-#{$key}-bg);
+    stroke: var(--onms-severity-#{$key}-fg);
+    stroke-width: 1px;
+  }
+
+  .severity-marker--#{$key} .marker-dot {
+    fill: var(--onms-severity-#{$key}-fg);
+  }
 }
 
-.severity-badge--critical {
-  background: var(--onms-severity-critical-bg);
-  color: var(--onms-severity-critical-fg);
-}
-
-.severity-edge--major {
-  border-left: 4px solid var(--onms-severity-major-bg);
-}
-
-.severity-badge--major {
-  background: var(--onms-severity-major-bg);
-  color: var(--onms-severity-major-fg);
-}
-
-.severity-edge--minor {
-  border-left: 4px solid var(--onms-severity-minor-bg);
-}
-
-.severity-badge--minor {
-  background: var(--onms-severity-minor-bg);
-  color: var(--onms-severity-minor-fg);
-}
-
-.severity-edge--warning {
-  border-left: 4px solid var(--onms-severity-warning-bg);
-}
-
-.severity-badge--warning {
-  background: var(--onms-severity-warning-bg);
-  color: var(--onms-severity-warning-fg);
-}
-
-.severity-edge--normal {
-  border-left: 4px solid var(--onms-severity-normal-bg);
-}
-
-.severity-badge--normal {
-  background: var(--onms-severity-normal-bg);
-  color: var(--onms-severity-normal-fg);
-}
-
-.severity-edge--indeterminate {
-  border-left: 4px solid var(--onms-severity-indeterminate-bg);
-}
-
-.severity-badge--indeterminate {
-  background: var(--onms-severity-indeterminate-bg);
-  color: var(--onms-severity-indeterminate-fg);
-}
-
-.severity-edge--none {
-  border-left: 4px solid var(--onms-severity-none-bg);
-}
-
-.severity-badge--none {
-  background: var(--onms-severity-none-bg);
-  color: var(--onms-severity-none-fg);
-}
-
-// SVG map markers (lib/mapMarkers): className on the Leaflet divIcon replaces its white default box.
+// The SVG node marker replaces Leaflet's white .leaflet-div-icon box (lib/mapMarkers).
 .severity-marker {
   background: none;
   border: none;
 }
 
-.severity-marker--critical .marker-body {
-  fill: var(--onms-severity-critical-bg);
-  stroke: var(--onms-severity-critical-fg);
-  stroke-width: 1px;
-}
+// The Map's cluster badge (clusterBadgeIcon in lib/mapMarkers): a solid severity circle holding the
+// count. Only the dedicated class: the node markers are divs in the marker pane too, and this
+// !important box would override Leaflet's inline size and anchor on them.
+.leaflet-marker-pane .map-cluster-icon {
+  width: 30px !important;
+  height: 30px !important;
+  margin-left: -15px !important;
+  margin-top: -15px !important;
+  text-align: center;
+  font: 12px "Helvetica Neue", Arial, Helvetica, sans-serif;
+  background: none;
+  border: none;
+  border-radius: 15px;
 
-.severity-marker--critical .marker-dot {
-  fill: var(--onms-severity-critical-fg);
-}
-
-.severity-marker--major .marker-body {
-  fill: var(--onms-severity-major-bg);
-  stroke: var(--onms-severity-major-fg);
-  stroke-width: 1px;
-}
-
-.severity-marker--major .marker-dot {
-  fill: var(--onms-severity-major-fg);
-}
-
-.severity-marker--minor .marker-body {
-  fill: var(--onms-severity-minor-bg);
-  stroke: var(--onms-severity-minor-fg);
-  stroke-width: 1px;
-}
-
-.severity-marker--minor .marker-dot {
-  fill: var(--onms-severity-minor-fg);
-}
-
-.severity-marker--warning .marker-body {
-  fill: var(--onms-severity-warning-bg);
-  stroke: var(--onms-severity-warning-fg);
-  stroke-width: 1px;
-}
-
-.severity-marker--warning .marker-dot {
-  fill: var(--onms-severity-warning-fg);
-}
-
-.severity-marker--normal .marker-body {
-  fill: var(--onms-severity-normal-bg);
-  stroke: var(--onms-severity-normal-fg);
-  stroke-width: 1px;
-}
-
-.severity-marker--normal .marker-dot {
-  fill: var(--onms-severity-normal-fg);
-}
-
-.severity-marker--indeterminate .marker-body {
-  fill: var(--onms-severity-indeterminate-bg);
-  stroke: var(--onms-severity-indeterminate-fg);
-  stroke-width: 1px;
-}
-
-.severity-marker--indeterminate .marker-dot {
-  fill: var(--onms-severity-indeterminate-fg);
-}
-
-.severity-marker--none .marker-body {
-  fill: var(--onms-severity-none-bg);
-  stroke: var(--onms-severity-none-fg);
-  stroke-width: 1px;
-}
-
-.severity-marker--none .marker-dot {
-  fill: var(--onms-severity-none-fg);
+  span {
+    border-radius: 15px;
+    line-height: 30px;
+    width: 100%;
+    display: block;
+  }
 }

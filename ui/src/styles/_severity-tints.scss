@@ -21,6 +21,8 @@
 ///
 
 // A translucent tint of the severity color for dashboard panel rows (see severityTintClass in lib/severity).
+// Keyed by the OnmsSeverity name (`cleared`); the Map's marks in _severity-marks.scss are keyed by
+// severityKey instead (`none` for Cleared and unknown).
 // Loaded from themes.scss, so main SPA only: the menu bundle (src/menu/main.ts) loads onms-theme.scss
 // directly and does not get these classes. NodeDetailsBanner has its own tints.
 

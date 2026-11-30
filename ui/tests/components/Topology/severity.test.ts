@@ -32,11 +32,9 @@ const root = document.documentElement
 describe('topology severity utilities', () => {
   afterEach(() => {
     root.style.removeProperty('--onms-major')
-    root.classList.remove('open-light', 'open-dark')
-    // Reset the module cache by switching class once with nothing defined.
-    root.className = 'reset'
+    root.classList.remove('open-light', 'open-dark', 'unrelated')
+    // reset the module cache: with no theme class the next read starts a fresh one
     severityColor('MAJOR')
-    root.className = ''
   })
 
   describe('severityColor', () => {
@@ -63,6 +61,24 @@ describe('topology severity utilities', () => {
       expect(severityColor('MAJOR')).toBe('#112233')
 
       root.style.setProperty('--onms-major', '#445566')
+      expect(severityColor('MAJOR')).toBe('#112233')
+    })
+
+    it('keeps the cache across a class change that is not the theme', () => {
+      root.classList.add('open-light')
+      root.style.setProperty('--onms-major', '#112233')
+      expect(severityColor('MAJOR')).toBe('#112233')
+
+      root.style.setProperty('--onms-major', '#445566')
+      root.classList.add('unrelated')
+      expect(severityColor('MAJOR')).toBe('#112233')
+    })
+
+    it('does not cache a token it could not read yet', () => {
+      root.classList.add('open-light')
+      expect(severityColor('MAJOR')).toBe('#1f5fb0')
+
+      root.style.setProperty('--onms-major', '#112233')
       expect(severityColor('MAJOR')).toBe('#112233')
     })
 

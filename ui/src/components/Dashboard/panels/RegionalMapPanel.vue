@@ -49,6 +49,7 @@ License.
           :key="m.id"
           :lat-lng="[m.lat, m.lng]"
           :icon="severityMarkerIcon(m.severity, 'dot')"
+          :options="{ title: m.label }"
         />
       </template>
     </LMap>

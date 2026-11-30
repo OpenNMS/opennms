@@ -24,7 +24,7 @@ import { defineStore } from 'pinia'
 import { SORT } from '@/types'
 import { latLng, LatLngBounds } from 'leaflet'
 import { compareBy } from '@/lib/sorting'
-import { rollUpSeverity, severityRank } from '@/lib/severity'
+import { aggregateSeveritiesBy, severityRank } from '@/lib/severity'
 import API from '@/services'
 import { ref } from 'vue'
 import {
@@ -49,31 +49,9 @@ export const useMapStore = defineStore('mapStore', () => {
   const alarmSortObject = ref({ property: 'id', value: SORT.DESCENDING } as ISortObject)
   const nodeSearchTerm = ref('')
 
-  const getNodeAlarmSeverityMap = () => {
-    const severitiesByLabel = new Map<string, string[]>()
-
-    for (const alarm of alarms.value) {
-      const list = severitiesByLabel.get(alarm.nodeLabel)
-
-      if (list) {
-        list.push(alarm.severity)
-      } else {
-        severitiesByLabel.set(alarm.nodeLabel, [alarm.severity])
-      }
-    }
-
-    const map: { [x: string]: string } = {}
-
-    for (const [label, severities] of severitiesByLabel) {
-      const severity = rollUpSeverity(severities)
-
-      if (severity !== undefined) {
-        map[label] = severity
-      }
-    }
-
-    return map
-  }
+  // node label -> the node's rolled-up severity; a label with nothing to show has no entry
+  const getNodeAlarmSeverityMap = (): { [label: string]: string } =>
+    Object.fromEntries(aggregateSeveritiesBy(alarms.value, alarm => alarm.nodeLabel))
 
   // Get current list of filtered and sorted nodes, does NOT make API call
   // previously getters: getNodes

@@ -44,6 +44,7 @@
             :lat-lng="[node.assetRecord.latitude, node.assetRecord.longitude]"
             :name="node.label"
             :icon="severityMarkerIcon(nodeLabelAlarmSeverityMap[node.label], 'pin')"
+            :options="{ title: node.label }"
           >
             <MarkerPopup
               :baseHref="mainMenu.baseHref"
@@ -332,10 +333,11 @@ const onLeafletReady = async () => {
 
     // Open popups below the marker. Leaflet has no popup "direction", so once a
     // popup is in the DOM (popupopen fires synchronously, before paint) push it
-    // down by its own height plus 40px — the popup anchors at the marker's
-    // vertical centre, so the extra clears the marker icon's lower half and
-    // leaves a small gap below it. See mapPopupOptions (autoPan off,
-    // .onms-popup-below hides the tip).
+    // down by its own height plus 40px. A node marker's popup anchors at the
+    // pin's tip (the pin icon has no popupAnchor) and a cluster popup at the
+    // cluster's centre; .leaflet-popup's 20px bottom margin takes half the 40px,
+    // so the popup opens 20px below that point. See mapPopupOptions (autoPan
+    // off, .onms-popup-below hides the tip).
     leafletObject.value.on('popupopen', (e) => {
       const el = e.popup.getElement()
       if (!el) {
@@ -534,27 +536,6 @@ defineExpose({ invalidateSizeFn })
   left: 0;
   right: 0;
   height: 5px;
-}
-
-// Cluster badges only. Node markers are also divs in the marker pane, and this
-// !important box would override Leaflet's inline size and anchor on them.
-.leaflet-marker-pane .map-cluster-icon {
-  width: 30px !important;
-  height: 30px !important;
-  margin-left: -15px !important;
-  margin-top: -15px !important;
-  text-align: center;
-  font: 12px "Helvetica Neue", Arial, Helvetica, sans-serif;
-  border-radius: 15px;
-  border: none;
-
-  span {
-    border-radius: 15px;
-    line-height: 30px;
-    width: 100%;
-    display: block;
-    opacity: 0.7;
-  }
 }
 
 .leaflet-popup-content-wrapper {

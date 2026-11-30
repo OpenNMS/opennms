@@ -20,8 +20,6 @@
 /// License.
 ///
 
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { clusterBadgeIcon, severityMarkerIcon } from '@/lib/mapMarkers'
 
@@ -32,7 +30,9 @@ describe('severityMarkerIcon', () => {
     expect(icon.options.className).toContain('severity-marker--major')
     expect(icon.options.iconSize).toEqual([25, 42])
     expect(icon.options.iconAnchor).toEqual([12, 42])
-    expect(icon.options.popupAnchor).toEqual([1, -34])
+    // Leaflet's default [0, 0]: the popup opens from the pin's tip, where LeafletMap's popupopen offset expects it
+    expect(icon.options.popupAnchor).toEqual([0, 0])
+    expect(icon.options.html).toContain('overflow="visible"')
     expect(icon.options.html).toContain('role="img"')
     expect(icon.options.html).toContain('aria-label="Major severity"')
     expect(icon.options.html).toContain('class="marker-body"')
@@ -80,22 +80,5 @@ describe('clusterBadgeIcon', () => {
     expect(icon.options.className).toContain('map-cluster-icon')
     expect(icon.options.className).not.toContain('severity-marker')
     expect(icon.options.html).toBe('<span class="severity-badge--major">7</span>')
-  })
-})
-
-// happy-dom does no layout, so the realistic guard against the cluster rule's !important box
-// moving the SVG markers is to check the unscoped CSS text of LeafletMap.vue.
-describe('LeafletMap unscoped styles', () => {
-  const source = readFileSync(resolve(__dirname, '../../src/components/Map/LeafletMap.vue'), 'utf8')
-  const unscoped = source.slice(source.indexOf('<style lang="scss">'))
-
-  it('has no bare .leaflet-marker-pane div rule', () => {
-    expect(unscoped).not.toMatch(/\.leaflet-marker-pane\s*\{\s*div/)
-    expect(unscoped).not.toMatch(/\.leaflet-marker-pane\s+div/)
-  })
-
-  it('scopes the cluster rule to .map-cluster-icon and never matches .severity-marker', () => {
-    expect(unscoped).toContain('.map-cluster-icon')
-    expect(unscoped).not.toContain('.severity-marker')
   })
 })

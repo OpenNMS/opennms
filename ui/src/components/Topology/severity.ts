@@ -22,6 +22,7 @@
 
 import { severityColorVar } from '@/lib/severity'
 import { readCssColor } from '@/lib/themeColors'
+import { DARK_THEME, LIGHT_THEME } from '@/services/themeService'
 
 /**
  * Node color when no alarm status applies (no severity, or status hasn't
@@ -35,10 +36,15 @@ import { readCssColor } from '@/lib/themeColors'
  */
 export const DEFAULT_NODE_COLOR = '#1f5fb0'
 
-// Resolved colors, cleared when the theme class on <html> changes, so the sigma
-// reducer does not call getComputedStyle for every node on every frame.
+// Resolved colors, so the sigma reducer does not call getComputedStyle for every
+// node on every frame. Keyed on the theme class on <html> (applyThemeClass), not
+// the whole class list, so an unrelated class change keeps the cache; the
+// canvas's theme watcher repaints, and the next read starts a fresh cache.
 const colorCache = new Map<string, string>()
-let cacheClassName: string | null = null
+let cacheTheme: string | null = null
+
+const currentTheme = (): string =>
+  [LIGHT_THEME, DARK_THEME].find(theme => document.documentElement.classList.contains(theme)) ?? ''
 
 /**
  * Canvas color for a severity, read from the theme token (WebGL needs a concrete
@@ -48,17 +54,22 @@ export const severityColor = (severity?: string): string => {
   if (!severity) {
     return DEFAULT_NODE_COLOR
   }
-  const className = document.documentElement.className
-  if (className !== cacheClassName) {
+  const theme = currentTheme()
+  if (theme !== cacheTheme) {
     colorCache.clear()
-    cacheClassName = className
+    cacheTheme = theme
   }
   const token = severityColorVar(severity)
-  let color = colorCache.get(token)
-  if (color === undefined) {
-    color = readCssColor(token) || DEFAULT_NODE_COLOR
-    colorCache.set(token, color)
+  const cached = colorCache.get(token)
+  if (cached !== undefined) {
+    return cached
   }
+  // a token that can't be read yet (theme CSS not loaded) isn't cached, so the next read retries it
+  const color = readCssColor(token)
+  if (!color) {
+    return DEFAULT_NODE_COLOR
+  }
+  colorCache.set(token, color)
   return color
 }
 

@@ -32,14 +32,13 @@ const PIN_PATH = 'M12.5 0C5.6 0 0 5.6 0 12.5C0 21.9 12.5 42 12.5 42S25 21.9 25 1
 const SHAPES = {
   pin: {
     iconSize: [25, 42] as [number, number],
+    // the tip marks the node; a popup opens from the tip too (see the popupopen handler in LeafletMap.vue)
     iconAnchor: [12, 42] as [number, number],
-    popupAnchor: [1, -34] as [number, number],
     shapes: `<path d="${PIN_PATH}" class="marker-body"/><circle cx="12.5" cy="12.5" r="5" class="marker-dot"/>`
   },
   dot: {
     iconSize: [16, 16] as [number, number],
     iconAnchor: [8, 8] as [number, number],
-    popupAnchor: undefined,
     shapes: '<circle cx="8" cy="8" r="7" class="marker-body"/>'
   }
 }
@@ -57,15 +56,15 @@ export const severityMarkerIcon = (severity: string | undefined, shape: MarkerSh
   let icon = cache.get(cacheKey)
 
   if (!icon) {
-    const { iconSize, iconAnchor, popupAnchor, shapes } = SHAPES[shape]
+    const { iconSize, iconAnchor, shapes } = SHAPES[shape]
     const [width, height] = iconSize
 
     icon = divIcon({
       className: `severity-marker severity-marker--${key}`,
-      html: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${name} severity">${shapes}</svg>`,
+      // overflow visible: the shapes touch the viewBox edges, and an inline svg would clip half their stroke
+      html: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="visible" role="img" aria-label="${name} severity">${shapes}</svg>`,
       iconSize,
-      iconAnchor,
-      popupAnchor
+      iconAnchor
     })
     cache.set(cacheKey, icon)
   }
