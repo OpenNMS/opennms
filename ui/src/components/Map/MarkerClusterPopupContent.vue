@@ -16,9 +16,11 @@
       <div id="wrap">
         <table>
           <thead>
-            <th>Node</th>
-            <th>IP Address</th>
-            <th>Status</th>
+            <tr>
+              <th>Node</th>
+              <th>IP Address</th>
+              <th>Status</th>
+            </tr>
           </thead>
           <tbody>
             <template v-for="info of getItems()" :key="info.name">
