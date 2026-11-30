@@ -113,6 +113,39 @@ describe('severity theme tokens', () => {
       }
     }
   })
+
+  // The rule onms-theme.scss states: each glyph is whichever of white and near-black contrasts more
+  // with its circle. PrimeVue's own tokens are set at runtime, so their values are given here.
+  const PRIMEVUE = new Map([['var(--p-red-500)', '#ef4444']])
+  const GLYPHS = ['#ffffff', '#0a0c1b']
+
+  const luminance = (hex: string): number => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  }
+
+  const contrast = (a: string, b: string): number => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+
+    return (hi! + 0.05) / (lo! + 0.05)
+  }
+
+  it.each(themes)('%s theme draws each severity glyph in the higher-contrast of white and near-black', (_name, selector) => {
+    const value = resolver(spa, selector)
+
+    for (const key of ['critical', 'major', 'minor', 'warning', 'normal', 'indeterminate', 'none']) {
+      const raw = value(`--onms-severity-${key}-bg`)
+      const bg = PRIMEVUE.get(raw) ?? raw
+
+      expect(bg, `${key} circle`).toMatch(/^#[0-9a-f]{6}$/i)
+
+      const best = [...GLYPHS].sort((a, b) => contrast(bg, b) - contrast(bg, a))[0]
+
+      expect(value(`--onms-severity-${key}-fg`).toLowerCase(), `${key} glyph on ${bg}`).toBe(best)
+    }
+  })
 })
 
 describe('severity classes', () => {
