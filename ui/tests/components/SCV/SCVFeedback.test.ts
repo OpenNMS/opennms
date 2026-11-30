@@ -109,14 +109,24 @@ describe('SCV feedback', () => {
     expect(showSnackBarMock).toHaveBeenLastCalledWith({ msg: 'Failed to update credentials.', error: true })
   })
 
-  it('reports load failures as errors when the page opens', async () => {
+  it('reports one error when both loads fail as the page opens (one outage, one message)', async () => {
     api.getAliases.mockResolvedValue(fail('Failed to return aliases.'))
     api.getAllCredentials.mockResolvedValue(fail('Failed to retrieve credentials.'))
 
     mountWith(SCV)
     await flushPromises()
 
+    expect(showSnackBarMock).toHaveBeenCalledTimes(1)
     expect(showSnackBarMock).toHaveBeenCalledWith({ msg: 'Failed to return aliases.', error: true })
+  })
+
+  it('reports the credentials failure when only that load fails', async () => {
+    api.getAllCredentials.mockResolvedValue(fail('Failed to retrieve credentials.'))
+
+    mountWith(SCV)
+    await flushPromises()
+
+    expect(showSnackBarMock).toHaveBeenCalledTimes(1)
     expect(showSnackBarMock).toHaveBeenCalledWith({ msg: 'Failed to retrieve credentials.', error: true })
   })
 

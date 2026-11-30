@@ -44,10 +44,7 @@ onMounted(async () => {
   store.resetState()
   store.fetchMonitoringLocations()
   store.populateSnmpConfig()
-  await withSpinner(async () => {
-    report(await scvStore.getAliases())
-    report(await scvStore.populate())
-  })
+  report(await withSpinner(() => scvStore.load()))
 })
 </script>
 

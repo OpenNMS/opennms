@@ -35,10 +35,7 @@ const breadcrumbs = computed<BreadCrumb[]>(() => {
 })
 
 onMounted(async () => {
-  await withSpinner(async () => {
-    report(await scvStore.getAliases())
-    report(await scvStore.populate())
-  })
+  report(await withSpinner(() => scvStore.load()))
 })
 </script>
 

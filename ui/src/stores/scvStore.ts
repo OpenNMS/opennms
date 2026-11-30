@@ -80,6 +80,14 @@ export const useScvStore = defineStore('scvStore', () => {
     return resp
   }
 
+  // The aliases and all credentials, as the SCV and SNMP configuration pages read them on open. The
+  // first failure, if any: when the backend is down both reads fail, and that is one problem to report.
+  const load = async (): Promise<ValidationResult> => {
+    const [aliasesResult, credentialsResult] = await Promise.all([getAliases(), populate()])
+
+    return aliasesResult.success ? credentialsResult : aliasesResult
+  }
+
   const addCredentials = async (): Promise<ValidationResult> => {
     if (!credentials.value.alias) {
       throw new Error('Alias is required to add new credentials.')
@@ -221,6 +229,7 @@ export const useScvStore = defineStore('scvStore', () => {
     getAllCredentials,
     getCredentialsByAlias,
     isEditing,
+    load,
     populate,
     queryCredentials,
     removeAttribute,
