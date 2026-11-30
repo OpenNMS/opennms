@@ -78,7 +78,7 @@ export const getInterfaceListMode = (filter: NodeQueryFilter): InterfaceListMode
   // Gate on the NORMALIZED value, not just a non-blank trim(): a value that trims non-empty but
   // normalizes to '' (e.g. '--', '::', punctuation-only) must fall through to default mode. If it
   // entered maclike mode instead, filterMaclikeModeSnmp's `physAddr.includes('')` would match every
-  // (non-deleted) SNMP interface on every node, while buildMaclikeQuery (useNodeQuery.ts) already
+  // (non-deleted) SNMP interface on every node, while buildMaclikeQuery (lib/nodeQuery.ts) already
   // guards on the same normalized-empty check and applies no node-narrowing filter at all — the
   // client-side panel and the server-side node list would disagree about which nodes qualify.
   if (filter.macAddress && normalizeMacSearch(filter.macAddress).length > 0) {
@@ -374,7 +374,7 @@ const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
 
 /**
  * Build the regex for a snmpParm value with the same rules as the v2 REST search that selected
- * the node (useNodeQuery.ts's buildSnmpQuery):
+ * the node (lib/nodeQuery.ts's buildSnmpQuery):
  * - '*' is a wildcard. The server has no escape for '*' (see @/lib/fiql).
  * - All other characters are literal, also '%', '_' and '\'. The server escapes them.
  * - Case is ignored (the server uses ilike).
