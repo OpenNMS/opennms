@@ -75,6 +75,10 @@ const CENTER_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 // A theme color read off the panel root (follows light/dark mode), or the fallback before mount.
 const themeColor = (varName: string, fallback: string): string => readCssColor(varName, rootRef.value ?? undefined) || fallback
 
+// A slice whose severity token cannot be read yet (the theme CSS has not loaded) is drawn in a neutral
+// grey rather than Chart.js's default; the next theme read recolors it.
+const UNRESOLVED_SLICE_COLOR = '#9e9e9e'
+
 // Draws the total + caption at the doughnut's exact centre, sized proportionally
 // to the hole (innerRadius). Centre-on-the-donut (not the canvas) keeps it aligned
 // even though the legend sits at the bottom, and it scales as the panel resizes.
@@ -139,7 +143,7 @@ const renderDonut = (
   const filtered = entries.filter(e => e.count > 0)
   const labels = filtered.map(e => e.label)
   const data = filtered.map(e => e.count)
-  const colors = filtered.map(e => readCssColor(severityColorVar(e.label)))
+  const colors = filtered.map(e => readCssColor(severityColorVar(e.label)) || UNRESOLVED_SLICE_COLOR)
 
   if (existing) {
     existing.data.labels = labels

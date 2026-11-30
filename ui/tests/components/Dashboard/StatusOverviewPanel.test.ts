@@ -78,4 +78,17 @@ describe('Dashboard StatusOverviewPanel', () => {
     expect(charts[1].colors()).toContain('#ef4444')
     wrapper.unmount()
   })
+
+  it('draws a slice in a neutral grey when its severity token cannot be read', async () => {
+    document.documentElement.style.setProperty('--onms-major', '#e35302')
+    const pinia = createTestingPinia({ stubActions: false })
+    const wrapper = mount(StatusOverviewPanel, {
+      props: { panelId: 'p1', options: {}, filter: {}, timeframe: { preset: TimeframePreset.Last24h, from: null, to: null }, refreshTick: 0 } as never,
+      global: { plugins: [pinia] }
+    })
+    await flushPromises()
+
+    expect(charts[0].colors()).toEqual(['#e35302', '#9e9e9e'])
+    wrapper.unmount()
+  })
 })
