@@ -38,7 +38,7 @@ const compile = (file: string): string => sass.compile(resolve(SRC, file), {
 
 // The declarations of the first rule with exactly this selector (after a rule or a comment).
 const rule = (css: string, selector: string): string => {
-  const match = new RegExp(`(^|\\}|\\*/)\\s*${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)
+  const match = new RegExp(`(^|\\}|\\*/)\\s*${selector.replaceAll('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)
 
   expect(match, `${selector} rule`).not.toBeNull()
 
@@ -167,5 +167,13 @@ describe('severity classes', () => {
 
     expect(badge).toContain(`var(--onms-severity-${key}-bg)`)
     expect(badge).toContain(`var(--onms-severity-${key}-fg)`)
+  })
+
+  it.each(['critical', 'major', 'minor', 'warning', 'normal', 'indeterminate', 'none'])('ships the .severity-marker--%s SVG marker rules in the SPA stylesheet', (key) => {
+    const body = rule(spa, `.severity-marker--${key} .marker-body`)
+
+    expect(body).toContain(`fill: var(--onms-severity-${key}-bg)`)
+    expect(body).toContain(`stroke: var(--onms-severity-${key}-fg)`)
+    expect(rule(spa, `.severity-marker--${key} .marker-dot`)).toContain(`fill: var(--onms-severity-${key}-fg)`)
   })
 })

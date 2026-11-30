@@ -48,12 +48,8 @@ License.
           v-for="m in markers"
           :key="m.id"
           :lat-lng="[m.lat, m.lng]"
-        >
-          <LIcon
-            :icon-url="iconFor(m.severity)"
-            :icon-size="[16, 16]"
-          />
-        </LMarker>
+          :icon="severityMarkerIcon(m.severity, 'dot')"
+        />
       </template>
     </LMap>
     <div
@@ -74,7 +70,7 @@ License.
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import 'leaflet/dist/leaflet.css'
-import { LMap, LTileLayer, LMarker, LIcon } from '@vue-leaflet/vue-leaflet'
+import { LMap, LTileLayer, LMarker } from '@vue-leaflet/vue-leaflet'
 import type { Map as LeafletMapType } from 'leaflet'
 import API from '@/services'
 import { SORT } from '@/types'
@@ -83,12 +79,8 @@ import type { PanelComponentProps } from '@/types/dashboard'
 import { useGeolocationStore } from '@/stores/geolocationStore'
 import { filterFiqlClauses } from '@/lib/dashboardFilter'
 import { resolveFilterNodeIds } from '@/services/dashboardFilterService'
-import { rollUpSeverity } from '@/lib/severity'
-import CriticalIcon from '@/assets/Critical-icon.png'
-import MajorIcon from '@/assets/Major-icon.png'
-import MinorIcon from '@/assets/Minor-icon.png'
-import WarningIcon from '@/assets/Warning-icon.png'
-import NormalIcon from '@/assets/Normal-icon.png'
+import { aggregateNodeSeverities } from '@/lib/severity'
+import { severityMarkerIcon } from '@/lib/mapMarkers'
 
 const props = defineProps<PanelComponentProps>()
 
@@ -155,21 +147,6 @@ const saveView = () => {
   }
 }
 
-const iconFor = (severity: string) => {
-  switch ((severity || '').toUpperCase()) {
-    case 'CRITICAL':
-      return CriticalIcon
-    case 'MAJOR':
-      return MajorIcon
-    case 'MINOR':
-      return MinorIcon
-    case 'WARNING':
-      return WarningIcon
-    default:
-      return NormalIcon
-  }
-}
-
 const onReady = (mapObject: LeafletMapType) => {
   leaflet = mapObject
   ready.value = true
@@ -202,14 +179,8 @@ const load = async () => {
   const nodes: Node[] = nodesResp ? nodesResp.node : []
   const alarms: Alarm[] = alarmsResp ? alarmsResp.alarm : []
 
-  // every alarm severity per node id
-  const sevsByNode = new Map<number, string[]>()
-  for (const a of alarms) {
-    if (a.nodeId == null) {
-      continue
-    }
-    sevsByNode.set(a.nodeId, [...(sevsByNode.get(a.nodeId) ?? []), a.severity])
-  }
+  // each node's rolled-up severity; a node without an entry is Normal
+  const severities = aggregateNodeSeverities(alarms)
 
   const result: MapMarker[] = []
   for (const n of nodes) {
@@ -220,7 +191,7 @@ const load = async () => {
       continue
     }
     const id = Number(n.id)
-    result.push({ id, lat, lng, severity: rollUpSeverity(sevsByNode.get(id) ?? []) ?? 'NORMAL', label: n.label })
+    result.push({ id, lat, lng, severity: severities[id] ?? 'NORMAL', label: n.label })
   }
   markers.value = result
   loading.value = false

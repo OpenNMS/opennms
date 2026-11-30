@@ -25,9 +25,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TimeframePreset } from '@/types/dashboard'
 import API from '@/services'
 import RegionalMapPanel from '@/components/Dashboard/panels/RegionalMapPanel.vue'
-import CriticalIcon from '@/assets/Critical-icon.png'
-import MajorIcon from '@/assets/Major-icon.png'
-import NormalIcon from '@/assets/Normal-icon.png'
 
 vi.mock('@/services', () => ({ default: { getNodes: vi.fn(), getAlarms: vi.fn() }}))
 vi.mock('@/services/dashboardFilterService', () => ({ resolveFilterNodeIds: vi.fn().mockResolvedValue(undefined) }))
@@ -45,11 +42,9 @@ const LMapStub = defineComponent({
     return h('div', this.$slots.default?.())
   }
 })
-const LMarkerStub = defineComponent({ render() {
-  return h('div', { class: 'marker' }, this.$slots.default?.())
-} })
-const LIconStub = defineComponent({ props: ['iconUrl'], render() {
-  return h('i')
+// The stub renders the divIcon class the real marker would put on its icon element.
+const LMarkerStub = defineComponent({ props: ['icon'], render() {
+  return h('div', { class: ['marker', this.icon.options.className] })
 } })
 
 const node = (id: number, label: string) => ({ id: String(id), label, assetRecord: { latitude: '10', longitude: '10' }})
@@ -57,23 +52,21 @@ const alarm = (nodeId: number, severity: string) => ({ nodeId, severity })
 
 describe('Dashboard RegionalMapPanel', () => {
   beforeEach(() => {
-    vi.mocked(API.getNodes).mockResolvedValue({ node: [node(1, 'A'), node(2, 'B'), node(3, 'C')] } as never)
+    vi.mocked(API.getNodes).mockResolvedValue({ node: [node(1, 'A'), node(2, 'B'), node(3, 'C'), node(4, 'D')] } as never)
     vi.mocked(API.getAlarms).mockResolvedValue({
-      alarm: [alarm(1, 'WARNING'), alarm(1, 'MAJOR'), alarm(2, 'CLEARED'), alarm(2, 'CLEARED')]
+      alarm: [alarm(1, 'WARNING'), alarm(1, 'MAJOR'), alarm(2, 'CLEARED'), alarm(2, 'CLEARED'), alarm(4, 'INDETERMINATE')]
     } as never)
   })
 
-  it('rolls each node\'s alarms up to one severity, Normal when only cleared', async () => {
+  it('rolls each node\'s alarms up to one severity: Normal when none or only cleared, Indeterminate kept', async () => {
     const wrapper = mount(RegionalMapPanel, {
       props: { panelId: 'p', options: {}, filter: {}, timeframe: { preset: TimeframePreset.Last24h, from: null, to: null }, refreshTick: 0 } as never,
-      global: { stubs: { LMap: LMapStub, LTileLayer: true, LMarker: LMarkerStub, LIcon: LIconStub }}
+      global: { stubs: { LMap: LMapStub, LTileLayer: true, LMarker: LMarkerStub }}
     })
     await flushPromises()
 
-    // Task 5 moves the markers to SVG; update this to read the severity the markers draw.
-    const urls = wrapper.findAllComponents(LIconStub).map(i => i.props('iconUrl'))
+    const classes = wrapper.findAll('.marker').map(m => m.classes().filter(c => c.startsWith('severity-marker--')))
 
-    expect(urls).toEqual([MajorIcon, NormalIcon, NormalIcon])
-    expect(urls).not.toContain(CriticalIcon)
+    expect(classes).toEqual([['severity-marker--major'], ['severity-marker--normal'], ['severity-marker--normal'], ['severity-marker--indeterminate']])
   })
 })

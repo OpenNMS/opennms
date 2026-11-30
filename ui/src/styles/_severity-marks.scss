@@ -87,3 +87,79 @@
   background: var(--onms-severity-none-bg);
   color: var(--onms-severity-none-fg);
 }
+
+// SVG map markers (lib/mapMarkers): className on the Leaflet divIcon replaces its white default box.
+.severity-marker {
+  background: none;
+  border: none;
+}
+
+.severity-marker--critical .marker-body {
+  fill: var(--onms-severity-critical-bg);
+  stroke: var(--onms-severity-critical-fg);
+  stroke-width: 1px;
+}
+
+.severity-marker--critical .marker-dot {
+  fill: var(--onms-severity-critical-fg);
+}
+
+.severity-marker--major .marker-body {
+  fill: var(--onms-severity-major-bg);
+  stroke: var(--onms-severity-major-fg);
+  stroke-width: 1px;
+}
+
+.severity-marker--major .marker-dot {
+  fill: var(--onms-severity-major-fg);
+}
+
+.severity-marker--minor .marker-body {
+  fill: var(--onms-severity-minor-bg);
+  stroke: var(--onms-severity-minor-fg);
+  stroke-width: 1px;
+}
+
+.severity-marker--minor .marker-dot {
+  fill: var(--onms-severity-minor-fg);
+}
+
+.severity-marker--warning .marker-body {
+  fill: var(--onms-severity-warning-bg);
+  stroke: var(--onms-severity-warning-fg);
+  stroke-width: 1px;
+}
+
+.severity-marker--warning .marker-dot {
+  fill: var(--onms-severity-warning-fg);
+}
+
+.severity-marker--normal .marker-body {
+  fill: var(--onms-severity-normal-bg);
+  stroke: var(--onms-severity-normal-fg);
+  stroke-width: 1px;
+}
+
+.severity-marker--normal .marker-dot {
+  fill: var(--onms-severity-normal-fg);
+}
+
+.severity-marker--indeterminate .marker-body {
+  fill: var(--onms-severity-indeterminate-bg);
+  stroke: var(--onms-severity-indeterminate-fg);
+  stroke-width: 1px;
+}
+
+.severity-marker--indeterminate .marker-dot {
+  fill: var(--onms-severity-indeterminate-fg);
+}
+
+.severity-marker--none .marker-body {
+  fill: var(--onms-severity-none-bg);
+  stroke: var(--onms-severity-none-fg);
+  stroke-width: 1px;
+}
+
+.severity-marker--none .marker-dot {
+  fill: var(--onms-severity-none-fg);
+}

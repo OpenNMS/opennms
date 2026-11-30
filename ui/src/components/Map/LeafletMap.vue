@@ -43,6 +43,7 @@
             :key="node.label"
             :lat-lng="[node.assetRecord.latitude, node.assetRecord.longitude]"
             :name="node.label"
+            :icon="severityMarkerIcon(nodeLabelAlarmSeverityMap[node.label], 'pin')"
           >
             <MarkerPopup
               :baseHref="mainMenu.baseHref"
@@ -50,7 +51,6 @@
               :ipAddress="ipAddressForNode(node)"
               :nodeLabelToAlarmSeverity="nodeLabelToAlarmSeverity"
             />
-            <LIcon :icon-url="setIcon(node)" :icon-size="iconSize" />
           </LMarker>
           <!-- Disable polylines until they work -->
           <!-- <LPolyline
@@ -84,15 +84,9 @@ import {
   LMap,
   LTileLayer,
   LMarker,
-  LIcon,
   LControlLayers
   // LPolyline,
 } from '@vue-leaflet/vue-leaflet'
-import CriticalIcon from '@/assets/Critical-icon.png'
-import MinorIcon from '@/assets/Minor-icon.png'
-import MajorIcon from '@/assets/Major-icon.png'
-import NormalIcon from '@/assets/Normal-icon.png'
-import WarninglIcon from '@/assets/Warning-icon.png'
 
 import MarkerCluster from './MarkerCluster.vue'
 import MapSearch from './MapSearch.vue'
@@ -100,6 +94,7 @@ import MarkerPopup from './MarkerPopup.vue'
 import MarkerClusterPopupContents from './MarkerClusterPopupContent.vue'
 import SeverityFilter from './SeverityFilter.vue'
 import { highestSeverity, severityKey } from '@/lib/severity'
+import { severityMarkerIcon } from '@/lib/mapMarkers'
 import { mapPopupOptions } from './utils'
 
 import { isNumber } from '@/lib/utils'
@@ -127,9 +122,6 @@ const clusterPopupContent = ref()
 const popupCluster = ref<Cluster>()
 
 const zoom = ref<number>(2)
-const iconWidth = 25
-const iconHeight = 42
-const iconSize = [iconWidth, iconHeight]
 
 const numberOrStringToFloat = (n: number | string) => {
   return isNumber(n) ? Number(n) : parseFloat('' + n)
@@ -234,28 +226,6 @@ const launchClusterPopup = (cluster: Cluster) => {
     .setLatLng(cluster.getLatLng())
     .setContent(content)
     .openOn(map.value.leafletObject)
-}
-
-const setIcon = (node: Node) => setMarkerColor(nodeLabelAlarmSeverityMap.value[node.label])
-
-const setMarkerColor = (severity: string | undefined) => {
-  if (severity) {
-    switch (severity.toUpperCase()) {
-      case 'NORMAL':
-        return NormalIcon
-      case 'WARNING':
-        return WarninglIcon
-      case 'MINOR':
-        return MinorIcon
-      case 'MAJOR':
-        return MajorIcon
-      case 'CRITICAL':
-        return CriticalIcon
-      default:
-        return NormalIcon
-    }
-  }
-  return NormalIcon
 }
 
 // const edges = computed(() => {
