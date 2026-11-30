@@ -105,7 +105,7 @@
 <% Bootstrap.with(pageContext)
           .headTitleText(ipAddr)
           .headTitle("Interface")
-          .breadcrumb("Search", "element/index.jsp")
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", ElementConstants.NODE_DETAILS_URI + nodeId)
           .breadcrumb("Interface")
           .build(request);
