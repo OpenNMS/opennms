@@ -25,8 +25,13 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
+import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.ClassRule;
 import org.junit.Test;
@@ -84,12 +89,28 @@ public class PingerSelectionIT {
                 1, result.getExitCode());
     }
 
-    @Test
-    public void minionOpensFfmSockets() throws Exception {
-        awaitPingReply("opennms:ping -l " + stack.minion().getLocation() + " 127.0.0.1");
+    /** What BestMatchPingerFactory logs once it has scanned. */
+    private static final String SELECTION = "Best available pinger is: class ";
 
-        // The Minion container does not write the result of the scan to karaf.log,
-        // so the reader threads are the only evidence here.
+    @Test
+    public void minionSelectsTheFfmPinger() throws Exception {
+        awaitPingReply("opennms:ping -l " + stack.minion().getLocation() + " 127.0.0.1");
         awaitFfmReaderThread(stack.minion());
+
+        // The scan logs its result at INFO. CI showed that /opt/minion/data/log/karaf.log holds only the
+        // Karaf launcher, so search the console and every text file the Minion may write its log to.
+        final Container.ExecResult files = stack.minion().execInContainer("sh", "-c",
+                "grep -rhI '" + SELECTION + "' /opt/minion/data /tmp /var/log 2>/dev/null;"
+                + " find /opt/minion/data /tmp /var/log -type f -name '*.log*' 2>/dev/null | head -20 >&2");
+        final List<String> selections = Stream.concat(stack.minion().getLogs().lines(), files.getStdout().lines())
+                .filter(line -> line.contains(SELECTION))
+                .collect(Collectors.toList());
+
+        final String where = "Log files in the Minion container:\n" + files.getStderr();
+        assertFalse("The Minion logged no pinger selection. " + where, selections.isEmpty());
+        for (final String line : selections) {
+            assertTrue("The Minion selected another pinger: " + line,
+                    line.contains(SELECTION + "org.opennms.netmgt.icmp.ffm.FfmPinger"));
+        }
     }
 }
