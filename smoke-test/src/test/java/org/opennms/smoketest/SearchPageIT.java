@@ -35,9 +35,20 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class SearchPageIT extends OpenNMSSeleniumIT {
-    private static final String[] CRITERIA = {
-        "name", "iplike", "system", "interface", "location", "service",
-        "mac", "fs", "flows", "category", "topology", "field"
+    // each criterion's form and the controls inside it: "input:" an InputText, "select:" a Select
+    private static final String[][] CRITERIA = {
+        { "name", "input:nodename-input" },
+        { "iplike", "input:iplike-input" },
+        { "system", "select:mib2-parm", "select:mib2-match", "input:mib2-value" },
+        { "interface", "select:snmp-parm", "select:snmp-match", "input:snmp-value" },
+        { "location", "select:location-select" },
+        { "service", "select:service-select" },
+        { "mac", "input:mac-input" },
+        { "fs", "input:fs-input" },
+        { "flows", "select:flows-select" },
+        { "category", "select:category-select" },
+        { "topology", "input:topology-input" },
+        { "field", "select:field-select", "input:field-value" }
     };
 
     private static final By NODES_PAGE = By.xpath("//div[contains(@class, 'card')]//span[contains(@class, 'title') and text()='Nodes']");
@@ -62,8 +73,14 @@ public class SearchPageIT extends OpenNMSSeleniumIT {
     public void testAllFormsArePresent() throws Exception {
         await().atMost(20, SECONDS).pollInterval(1, SECONDS).until(() -> countElementsMatchingCss("form[data-test^='criterion-']") == CRITERIA.length);
 
-        for (final String criterion : CRITERIA) {
-            findElementByXpath("//form[@data-test='criterion-" + criterion + "']//button[@data-test='" + criterion + "-search']");
+        for (final String[] criterion : CRITERIA) {
+            final String form = "//form[@data-test='criterion-" + criterion[0] + "']";
+            findElementByXpath(form + "//button[@data-test='" + criterion[0] + "-search']");
+            for (int i = 1; i < criterion.length; i++) {
+                final String[] control = criterion[i].split(":");
+                final String element = "input".equals(control[0]) ? "input" : "div[contains(@class, 'p-select')]";
+                findElementByXpath(form + "//" + element + "[@data-test='" + control[1] + "']");
+            }
         }
     }
 
