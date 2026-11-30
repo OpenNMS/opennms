@@ -9,6 +9,7 @@ const mountTable = () => {
   const wrapper = mount(CategoriesTable, {
     global: {
       plugins: [PrimeVue, createTestingPinia({ createSpy: vi.fn, stubActions: true })],
+      directives: { 'onms-tooltip': {}},
       stubs: {
         CategoryEditorDialog: true, CategoryNodesDialog: true, OnmsConfirmationDialog: true, AboutDialogButton: true,
         TableCard: { template: '<div><slot /></div>' }

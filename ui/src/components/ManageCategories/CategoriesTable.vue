@@ -46,7 +46,7 @@
           <span
             v-if="!isPathAddressable(data.name)"
             class="unaddressable"
-            v-tooltip.top="'This category name contains / \\ or %, which the API cannot address; rename it through the requisition or the database.'"
+            v-onms-tooltip.top="'This category name contains / \\ or %, which the API cannot address; rename it through the requisition or the database.'"
             data-test="unaddressable-note"
           >not editable here</span>
           <div v-else class="action-container">

@@ -83,7 +83,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { debounce } from 'lodash'
+import { useDebounceFn } from '@vueuse/core'
 
 import {
   OnmsButton,
@@ -182,7 +182,7 @@ const load = async () => {
   loading.value = false
 }
 
-const debouncedSearch = debounce(() => {
+const debouncedSearch = useDebounceFn(() => {
   first.value = 0
   load()
 }, 300)
