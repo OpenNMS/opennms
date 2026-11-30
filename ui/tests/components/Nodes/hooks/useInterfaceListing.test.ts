@@ -26,10 +26,10 @@ import {
   countInterfacesForNodes,
   getInterfaceListMode,
   getInterfaceRowsForNode,
-  InterfaceListMode,
-  normalizeMacSearch
+  InterfaceListMode
 } from '@/components/Nodes/hooks/useInterfaceListing'
-import { useNodeQuery } from '@/components/Nodes/NodeList/hooks/useNodeQuery'
+import { normalizeMacSearch } from '@/lib/macAddress'
+import { useNodeQuery } from '@/lib/nodeQuery'
 import { IpInterface, MatchType, NodeQueryFilter, SnmpInterface } from '@/types'
 
 const { getDefaultNodeQueryFilter } = useNodeQuery()

@@ -24,7 +24,7 @@ import { encodeFiqlPattern } from '@/lib/fiql'
 import { parsePositiveIntegerId } from '@/lib/ids'
 import { isConvertibleToInteger } from '@/lib/utils'
 import { LocationQuery } from 'vue-router'
-import { normalizeMacSearch } from '@/components/Nodes/hooks/useInterfaceListing'
+import { normalizeMacSearch } from '@/lib/macAddress'
 import {
   AssetFilter,
   Category,
@@ -61,7 +61,7 @@ import {
   parseSnmpParams,
   parseSnmpParmParams,
   parseSysParams
-} from './queryStringParser'
+} from '@/lib/nodeQueryStringParser'
 import { isIP } from 'is-ip'
 
 export const useNodeQuery = () => {
