@@ -27,7 +27,7 @@
     <div class="flex">
       <div>Severity:</div>
       <div>
-        <span :class="['alarm-severity', `severity-badge--${severityKey(nodeLabelToAlarmSeverity(node.label) ?? 'NORMAL')}`]">
+        <span :class="['alarm-severity', `severity-badge--${severityKey(nodeLabelToAlarmSeverity(node.label))}`]">
           {{ nodeLabelToAlarmSeverity(node.label) }}
         </span>
       </div>

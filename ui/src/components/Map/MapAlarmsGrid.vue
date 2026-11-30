@@ -70,7 +70,7 @@
       </thead>
       <tbody>
         <tr v-for="alarm in alarms" :key="alarm.id">
-          <td :class="`severity-edge--${severityKey(alarm.severity ?? 'NORMAL')}`" class="first-td">
+          <td :class="`severity-edge--${severityKey(alarm.severity ?? 'NORMAL')}`">
             <OnmsCheckbox
               aria-label="Alarm"
               @update:modelValue="selectCheckbox(alarm)"

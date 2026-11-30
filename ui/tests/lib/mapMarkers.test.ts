@@ -20,8 +20,10 @@
 /// License.
 ///
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { severityMarkerIcon } from '@/lib/mapMarkers'
+import { clusterBadgeIcon, severityMarkerIcon } from '@/lib/mapMarkers'
 
 describe('severityMarkerIcon', () => {
   it('draws a pin in the severity class with an accessible label', () => {
@@ -58,5 +60,42 @@ describe('severityMarkerIcon', () => {
   it('returns the same icon for the same key and shape', () => {
     expect(severityMarkerIcon('MINOR', 'pin')).toBe(severityMarkerIcon('minor', 'pin'))
     expect(severityMarkerIcon('MINOR', 'pin')).not.toBe(severityMarkerIcon('MINOR', 'dot'))
+  })
+
+  it('labels CLEARED and unknown severities separately although they share a key', () => {
+    const cleared = severityMarkerIcon('CLEARED', 'pin')
+    const bogus = severityMarkerIcon('BOGUS', 'pin')
+
+    expect(cleared.options.html).toContain('aria-label="Cleared severity"')
+    expect(bogus.options.html).toContain('aria-label="Unknown severity"')
+    expect(cleared.options.className).toContain('severity-marker--none')
+    expect(bogus.options.className).toContain('severity-marker--none')
+  })
+})
+
+describe('clusterBadgeIcon', () => {
+  it('uses a dedicated class and a severity badge span holding the count', () => {
+    const icon = clusterBadgeIcon('MAJOR', 7)
+
+    expect(icon.options.className).toContain('map-cluster-icon')
+    expect(icon.options.className).not.toContain('severity-marker')
+    expect(icon.options.html).toBe('<span class="severity-badge--major">7</span>')
+  })
+})
+
+// happy-dom does no layout, so the realistic guard against the cluster rule's !important box
+// moving the SVG markers is to check the unscoped CSS text of LeafletMap.vue.
+describe('LeafletMap unscoped styles', () => {
+  const source = readFileSync(resolve(__dirname, '../../src/components/Map/LeafletMap.vue'), 'utf8')
+  const unscoped = source.slice(source.indexOf('<style lang="scss">'))
+
+  it('has no bare .leaflet-marker-pane div rule', () => {
+    expect(unscoped).not.toMatch(/\.leaflet-marker-pane\s*\{\s*div/)
+    expect(unscoped).not.toMatch(/\.leaflet-marker-pane\s+div/)
+  })
+
+  it('scopes the cluster rule to .map-cluster-icon and never matches .severity-marker', () => {
+    expect(unscoped).toContain('.map-cluster-icon')
+    expect(unscoped).not.toContain('.severity-marker')
   })
 })

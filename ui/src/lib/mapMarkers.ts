@@ -48,12 +48,12 @@ const cache = new Map<string, DivIcon>()
 
 /**
  * A Leaflet divIcon holding an SVG marker drawn in the severity's theme colors (no severity means Normal).
- * Memoized per severity key and shape, so every marker of a kind shares one icon.
+ * Memoized per severity name and shape, so every marker of a kind shares one icon.
  */
 export const severityMarkerIcon = (severity: string | undefined, shape: MarkerShape): DivIcon => {
-  const normalized = severity ?? 'NORMAL'
-  const key = severityKey(normalized)
-  const cacheKey = `${key}:${shape}`
+  const name = severityName(severity ?? 'NORMAL')
+  const key = severityKey(severity ?? 'NORMAL')
+  const cacheKey = `${name}:${shape}`
   let icon = cache.get(cacheKey)
 
   if (!icon) {
@@ -62,7 +62,7 @@ export const severityMarkerIcon = (severity: string | undefined, shape: MarkerSh
 
     icon = divIcon({
       className: `severity-marker severity-marker--${key}`,
-      html: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${severityName(normalized)} severity">${shapes}</svg>`,
+      html: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${name} severity">${shapes}</svg>`,
       iconSize,
       iconAnchor,
       popupAnchor
@@ -72,3 +72,13 @@ export const severityMarkerIcon = (severity: string | undefined, shape: MarkerSh
 
   return icon
 }
+
+/**
+ * The Map's marker-cluster icon: a severity badge holding the child count. The dedicated class scopes
+ * the cluster box rules in LeafletMap.vue so they never touch the SVG node markers.
+ */
+export const clusterBadgeIcon = (severity: string, count: number): DivIcon =>
+  divIcon({
+    className: 'leaflet-div-icon map-cluster-icon',
+    html: `<span class="severity-badge--${severityKey(severity)}">${count}</span>`
+  })

@@ -53,7 +53,13 @@ export const useMapStore = defineStore('mapStore', () => {
     const severitiesByLabel = new Map<string, string[]>()
 
     for (const alarm of alarms.value) {
-      severitiesByLabel.set(alarm.nodeLabel, [...(severitiesByLabel.get(alarm.nodeLabel) ?? []), alarm.severity])
+      const list = severitiesByLabel.get(alarm.nodeLabel)
+
+      if (list) {
+        list.push(alarm.severity)
+      } else {
+        severitiesByLabel.set(alarm.nodeLabel, [alarm.severity])
+      }
     }
 
     const map: { [x: string]: string } = {}

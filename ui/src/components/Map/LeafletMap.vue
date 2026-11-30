@@ -79,7 +79,7 @@ import { useRoute } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
 
 import 'leaflet/dist/leaflet.css'
-import { Map as LeafletMap, divIcon, LatLngTuple, MarkerCluster as Cluster, PopupOptions } from 'leaflet'
+import { Map as LeafletMap, LatLngTuple, MarkerCluster as Cluster, PopupOptions } from 'leaflet'
 import {
   LMap,
   LTileLayer,
@@ -93,8 +93,8 @@ import MapSearch from './MapSearch.vue'
 import MarkerPopup from './MarkerPopup.vue'
 import MarkerClusterPopupContents from './MarkerClusterPopupContent.vue'
 import SeverityFilter from './SeverityFilter.vue'
-import { highestSeverity, severityKey } from '@/lib/severity'
-import { severityMarkerIcon } from '@/lib/mapMarkers'
+import { highestSeverity } from '@/lib/severity'
+import { clusterBadgeIcon, severityMarkerIcon } from '@/lib/mapMarkers'
 import { mapPopupOptions } from './utils'
 
 import { isNumber } from '@/lib/utils'
@@ -197,7 +197,7 @@ const iconCreateFunction = (cluster: Cluster) => {
   }
 
   const clusterSeverity = getHighestSeverity(severities)
-  return divIcon({ html: `<span class="severity-badge--${severityKey(clusterSeverity)}">` + cluster.getChildCount() + '</span>' })
+  return clusterBadgeIcon(clusterSeverity, cluster.getChildCount())
 }
 
 // display the Marker Cluster / node group popup
@@ -536,24 +536,24 @@ defineExpose({ invalidateSizeFn })
   height: 5px;
 }
 
-.leaflet-marker-pane {
-  div {
-    width: 30px !important;
-    height: 30px !important;
-    margin-left: -15px !important;
-    margin-top: -15px !important;
-    text-align: center;
-    font: 12px "Helvetica Neue", Arial, Helvetica, sans-serif;
-    border-radius: 15px;
-    border: none;
+// Cluster badges only. Node markers are also divs in the marker pane, and this
+// !important box would override Leaflet's inline size and anchor on them.
+.leaflet-marker-pane .map-cluster-icon {
+  width: 30px !important;
+  height: 30px !important;
+  margin-left: -15px !important;
+  margin-top: -15px !important;
+  text-align: center;
+  font: 12px "Helvetica Neue", Arial, Helvetica, sans-serif;
+  border-radius: 15px;
+  border: none;
 
-    span {
-      border-radius: 15px;
-      line-height: 30px;
-      width: 100%;
-      display: block;
-      opacity: 0.7;
-    }
+  span {
+    border-radius: 15px;
+    line-height: 30px;
+    width: 100%;
+    display: block;
+    opacity: 0.7;
   }
 }
 

@@ -111,7 +111,13 @@ export const aggregateNodeSeverities = (alarms: NodeSeverityAlarm[]): Record<num
 
   for (const { nodeId, severity } of alarms) {
     if (nodeId != null && severity) {
-      byNode.set(nodeId, [...(byNode.get(nodeId) ?? []), severity])
+      const list = byNode.get(nodeId)
+
+      if (list) {
+        list.push(severity)
+      } else {
+        byNode.set(nodeId, [severity])
+      }
     }
   }
 
