@@ -27,6 +27,8 @@
 @import "@/styles/onms-tokens";
 // Global (unscoped) severity tint classes used by the dashboard panels.
 @import "@/styles/severity-tints";
+// Global severity edge and badge classes used by the Map grids, popups and cluster icons.
+@import "@/styles/severity-marks";
 
 body {
   background: var($background);

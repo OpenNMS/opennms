@@ -99,7 +99,7 @@ import MapSearch from './MapSearch.vue'
 import MarkerPopup from './MarkerPopup.vue'
 import MarkerClusterPopupContents from './MarkerClusterPopupContent.vue'
 import SeverityFilter from './SeverityFilter.vue'
-import { highestSeverity } from '@/lib/severity'
+import { highestSeverity, severityKey } from '@/lib/severity'
 import { mapPopupOptions } from './utils'
 
 import { isNumber } from '@/lib/utils'
@@ -205,7 +205,7 @@ const iconCreateFunction = (cluster: Cluster) => {
   }
 
   const clusterSeverity = getHighestSeverity(severities)
-  return divIcon({ html: `<span class=${clusterSeverity}>` + cluster.getChildCount() + '</span>' })
+  return divIcon({ html: `<span class="severity-badge--${severityKey(clusterSeverity)}">` + cluster.getChildCount() + '</span>' })
 }
 
 // display the Marker Cluster / node group popup
@@ -582,17 +582,6 @@ defineExpose({ invalidateSizeFn })
       line-height: 30px;
       width: 100%;
       display: block;
-      &.NORMAL {
-        background: var($success);
-      }
-      &.WARNING,
-      &.MINOR,
-      &.MAJOR {
-        background: var($warning);
-      }
-      &.CRITICAL {
-        background: var($error);
-      }
       opacity: 0.7;
     }
   }
@@ -624,20 +613,6 @@ defineExpose({ invalidateSizeFn })
       font-weight: var($font-semibold);
       text-align: center;
       padding: 2px;
-
-      &.NORMAL {
-        background: var($success);
-        color: var($state-text-color-on-surface-dark);
-      }
-      &.WARNING,
-      &.MINOR,
-      &.MAJOR {
-        background: var($warning);
-      }
-      &.CRITICAL {
-        background: var($error);
-        color: var($state-text-color-on-surface-dark);
-      }
     }
   }
 }

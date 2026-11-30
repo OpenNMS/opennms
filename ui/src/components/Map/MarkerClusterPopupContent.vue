@@ -26,7 +26,7 @@
                 <td><a :href="info.link">{{ info.name }}</a></td>
                 <td>{{ info.ipAddress }}</td>
                 <td>
-                  <div :class="['alarm-severity', `${info.severity || 'NORMAL'}`]">
+                  <div :class="['alarm-severity', `severity-badge--${severityKey(info.severity ?? 'NORMAL')}`]">
                     <span>{{ info.severity || 'NORMAL' }}</span>
                   </div>
                 </td>
@@ -42,6 +42,7 @@
 <script setup lang ="ts">
 import { PropType, computed } from 'vue'
 import { compareBy } from '@/lib/sorting'
+import { severityKey } from '@/lib/severity'
 import { Marker, MarkerCluster as Cluster } from 'leaflet'
 import { OnmsIcon } from '@opennms/onms-ui'
 import Location from '@opennms/onms-ui/icons/action/Location.vue'
@@ -163,20 +164,6 @@ const getItems = () => {
       padding: 4px;
       text-align: center;
       font-weight: var($font-semibold);
-
-      &.NORMAL {
-        background: var($success);
-        color: var($state-text-color-on-surface-dark);
-      }
-      &.WARNING,
-      &.MINOR,
-      &.MAJOR {
-        background: var($warning);
-      }
-      &.CRITICAL {
-        background: var($error);
-        color: var($state-text-color-on-surface-dark);
-      }
     }
    }
 }
