@@ -130,6 +130,12 @@ const router = createRouter({
       redirect: { path: '/distributed-monitoring', query: { tab: 'locations' }}
     },
     {
+      path: '/admin/surveillance-categories',
+      name: 'Surveillance Categories',
+      component: () => import('@/containers/ManageCategories.vue'),
+      beforeEnter: requireRole('adminRole', 'Must be admin to manage surveillance categories.')
+    },
+    {
       path: '/configuration',
       name: 'Configuration',
       component: () => import('@/containers/ProvisionDConfig.vue'),
@@ -221,6 +227,11 @@ const router = createRouter({
       path: '/nodes',
       name: 'Nodes',
       component: () => import('@/containers/Nodes.vue')
+    },
+    {
+      path: '/inventory-search',
+      name: 'Search Inventory',
+      component: () => import('@/containers/InventorySearch.vue')
     },
     {
       // :id is a node id or foreignSource:foreignId, as the legacy element/node.jsp?node= took.

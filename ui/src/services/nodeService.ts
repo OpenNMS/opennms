@@ -35,6 +35,7 @@ import {
 } from '@/types'
 import { queryParametersHandler } from './serviceHelpers'
 import { createResultWithPayload, ValidationResultWithPayload } from '@/types/validation'
+import { encodeFiqlPattern } from '@/lib/fiql'
 
 const endpoint = '/nodes'
 
@@ -306,6 +307,34 @@ const getNodeNotificationStatus = async (id: string): Promise<ValidationResultWi
   }
 }
 
+/**
+ * Ids of the nodes matched by a FIQL clause. Unlike getNodes this THROWS on failure, so callers
+ * can tell "no matches" from "could not look up" (a 204/empty body is no matches).
+ */
+// The FIQL goes into the URL as is, like the other v2 searches (queryParametersHandler): its values
+// must already be encoded with encodeFiqlValue/encodeFiqlPattern, so a ',' or ';' in a value
+// reaches the server as text rather than splitting the expression.
+const getNodeIdsByFiql = async (fiql: string): Promise<number[]> => {
+  const resp = await v2.get(`${endpoint}?_s=${fiql}&limit=0`)
+  const ids: number[] = []
+
+  for (const node of resp.data?.node ?? []) {
+    if (node?.id != null) {
+      ids.push(Number(node.id))
+    }
+  }
+
+  return ids
+}
+
+/** Ids of the nodes in a surveillance category. Throws on failure. */
+const getNodeIdsInCategory = (category: string): Promise<number[]> =>
+  getNodeIdsByFiql(`category.name==${encodeFiqlPattern(category)}`)
+
+/** Ids of the nodes with an interface matching the IP address (or wildcard pattern). Throws on failure. */
+const getNodeIdsByIpAddress = (ip: string): Promise<number[]> =>
+  getNodeIdsByFiql(`ipInterface.ipAddress==${encodeFiqlPattern(ip)}`)
+
 export {
   getNodes,
   getNodesByFilterRule,
@@ -317,5 +346,7 @@ export {
   resolveNodeId,
   getNodeIpInterfaces,
   getNodeSnmpInterfaces,
-  getNodeAvailabilityPercentage
+  getNodeAvailabilityPercentage,
+  getNodeIdsInCategory,
+  getNodeIdsByIpAddress
 }
