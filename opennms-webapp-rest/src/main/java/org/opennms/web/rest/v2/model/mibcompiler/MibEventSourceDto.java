@@ -23,19 +23,31 @@ package org.opennms.web.rest.v2.model.mibcompiler;
 
 import java.util.Objects;
 
-/** An event source that already defines a generated UEI. */
+/**
+ * An event source with a definition that conflicts with a generated one: it defines the same UEI, or
+ * it matches the same traps under another UEI.
+ */
 public class MibEventSourceDto {
 
     private String name;
     /** Whether the source has an enabled definition of the UEI. Disabled definitions are not loaded. */
     private boolean enabled;
+    /** The UEI of the existing definition: the generated UEI itself, or another UEI that matches the same traps. */
+    private String uei;
+    /**
+     * Whether the existing definition matches only some instances of the traps, because it also requires
+     * varbinds, a host or a community, for example.
+     */
+    private boolean partial;
 
     public MibEventSourceDto() {
     }
 
-    public MibEventSourceDto(String name, boolean enabled) {
+    public MibEventSourceDto(String name, boolean enabled, String uei, boolean partial) {
         this.name = name;
         this.enabled = enabled;
+        this.uei = uei;
+        this.partial = partial;
     }
 
     public String getName() {
@@ -54,6 +66,22 @@ public class MibEventSourceDto {
         this.enabled = enabled;
     }
 
+    public String getUei() {
+        return uei;
+    }
+
+    public void setUei(String uei) {
+        this.uei = uei;
+    }
+
+    public boolean isPartial() {
+        return partial;
+    }
+
+    public void setPartial(boolean partial) {
+        this.partial = partial;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -63,16 +91,17 @@ public class MibEventSourceDto {
             return false;
         }
         final MibEventSourceDto that = (MibEventSourceDto) o;
-        return enabled == that.enabled && Objects.equals(name, that.name);
+        return enabled == that.enabled && partial == that.partial && Objects.equals(name, that.name)
+                && Objects.equals(uei, that.uei);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(name, enabled);
+        return Objects.hash(name, enabled, uei, partial);
     }
 
     @Override
     public String toString() {
-        return name + (enabled ? "" : " (disabled)");
+        return name + ": " + uei + (enabled ? "" : " (disabled)") + (partial ? " (partial)" : "");
     }
 }

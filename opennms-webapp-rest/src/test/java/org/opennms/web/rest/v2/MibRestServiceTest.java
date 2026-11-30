@@ -26,6 +26,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.opennms.netmgt.config.api.EventConfDao;
 
 import javax.ws.rs.core.Response;
 import java.io.ByteArrayInputStream;
@@ -60,6 +61,7 @@ public class MibRestServiceTest {
         fileService.setGraphTemplatesDir(tempFolder.newFolder("graphs"));
         // a Mockito mock returns an empty map: no other source defines any UEI
         fileService.setEventConfPersistenceService(mock(EventConfPersistenceService.class));
+        fileService.setEventConfDao(mock(EventConfDao.class));
         restService = new MibRestService();
         restService.setMibFileService(fileService);
     }

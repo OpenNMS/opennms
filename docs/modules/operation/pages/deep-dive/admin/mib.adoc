@@ -69,25 +69,35 @@ The default is `uei.opennms.org/traps/<MIB module name>`.
 . Click *Generate Preview*.
 . Review the generated event definitions and edit the XML if needed.
 +
-If other event sources already define some of the generated UEIs, a warning lists those UEIs and the sources that define them.
+If definitions in other event sources conflict with some of the generated events, a warning lists those UEIs and the conflicting definitions (see <<mib-conflicting-definitions>>).
 A source with only disabled definitions of a UEI is marked *disabled*.
 . Click *Save Events*.
 +
 The events are stored in the database as the event source `<MIB module name>.events`.
 If that source already exists, you are asked to confirm that you want to replace all of its event definitions.
-If other event sources define some of the UEIs, you are asked to confirm the effect on their definitions (see <<mib-duplicate-ueis>>).
+If definitions in other event sources conflict with the new ones, you are asked to confirm the effect on those definitions (see <<mib-conflicting-definitions>>).
 . To fine-tune the events, click *Go to Event Configuration*.
 
 If you were getting unformatted events, they will now be formatted.
 
-[[mib-duplicate-ueis]]
-=== UEIs that other event sources define
+[[mib-conflicting-definitions]]
+=== Definitions that other event sources already have
+
+A definition in another event source conflicts with a generated definition in either of these cases:
+
+* It has the same UEI.
+UEIs are compared without surrounding whitespace.
+Disabled definitions count too, and are marked *disabled*.
+* It matches the same traps under another UEI.
+Traps are matched by the mask (enterprise ID, generic type, and specific type), not by the UEI.
+A vendor event source with its own UEI base often covers the same traps as a MIB, for example.
+The warning shows the UEI of such a definition after the name of its source.
 
 {page-component-title} uses only the definition from the event source that it evaluates first.
 The xref:deep-dive/events/event-configuration.adoc[event configuration] page sets the source order.
 
 * A new event source is evaluated before all existing sources.
-The new definitions replace the existing definitions of the same UEIs, and {page-component-title} no longer uses the existing ones.
+The new definitions replace the conflicting definitions, and {page-component-title} no longer uses them.
 * An existing `<MIB module name>.events` source keeps its position when you replace it.
 The new definitions replace only the definitions of sources that are evaluated after it.
 Sources that are evaluated before it keep their definitions, and {page-component-title} does not use the new ones.
@@ -96,13 +106,7 @@ Sources that are evaluated before it keep their definitions, and {page-component
 If you enable a disabled definition again, these rules apply to it.
 
 Before the save, a confirmation lists the UEIs in each of these groups.
-The save checks the UEIs of the edited XML again, so the confirmation also shows duplicates that your edits add.
-
-NOTE: The check compares only UEIs, without surrounding whitespace.
-Trap matching uses the mask (enterprise ID, generic type, and specific type), not the UEI.
-An existing definition for the same trap with a different UEI is not reported, for example from a vendor event source with its own UEI base.
-The new source still receives that trap if it is evaluated first.
-If a vendor event source already covers the MIB, review its definitions on the xref:deep-dive/events/event-configuration.adoc[event configuration] page before you save.
+The save checks the edited XML again, so the confirmation also shows conflicts that your edits add, for example to a UEI or a mask.
 To continue, click *Save Anyway* or *Replace Events*.
 To go back to the XML, click *Back*.
 
@@ -111,6 +115,33 @@ If a replaced definition creates or clears alarms, the traps for that UEI no lon
 To keep the existing behavior, remove those events from the XML before you save, or add the alarm data to them.
 The confirmation tells you how many of the replaced UEIs have new definitions without alarm data.
 You can also change the source order on the event configuration page after the save.
+
+[[mib-trap-check]]
+==== How the trap check works
+
+For each generated definition, {page-component-title} builds a trap from the enterprise ID, generic type, and specific type of its mask.
+It then looks for the definitions in each other event source that match this trap, with the same rules that it uses for a received trap.
+These rules include patterns in the existing masks, such as a regular expression for the specific type, and definitions that match by trap OID.
+The trap is checked with the trap OID of an SNMPv1 trap and with the trap OID of an SNMPv2 notification.
+
+* Some definitions also need certain varbinds, a host, or a community, for example.
+Such a definition matches only some instances of the trap, and it is tagged *some traps*.
+It is listed when its mask names the same enterprise ID and its other trap elements match.
+A new source that is evaluated before it still takes over all instances of the trap.
+* Within one source, only the definitions before its first definition that matches the whole trap are listed.
+{page-component-title} never uses the later ones for that trap.
+
+The check leaves out these definitions:
+
+* The definitions of the target source `<MIB module name>.events`, because the save replaces them.
+* The catch-all source `opennms.catch-all.events`, because it matches every trap by design.
+* Disabled definitions, because {page-component-title} does not load them.
+* A generated definition is not checked if its mask has no single enterprise ID, generic type, and specific type, for example after you change one of them to a pattern.
+
+NOTE: The trap check uses the event configuration that {page-component-title} has loaded.
+After another change to the event configuration, it can take a moment until the check includes that change.
+A definition with a priority is used before the definitions of all sources, whatever the order of its source.
+For such a definition, the confirmation may show the wrong group.
 
 [[mib-generate-data-collection]]
 == Generate data collection

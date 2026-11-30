@@ -26,7 +26,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.opennms.core.xml.JaxbUtils;
+import org.opennms.netmgt.config.api.EventConfDao;
 import org.opennms.netmgt.config.datacollection.DatacollectionGroup;
+import org.opennms.netmgt.xml.eventconf.EnterpriseIdPartition;
+import org.opennms.netmgt.xml.eventconf.EventOrdering;
 import org.opennms.netmgt.xml.eventconf.Events;
 import org.opennms.web.rest.v2.model.mibcompiler.MibCompileResultDto;
 import org.opennms.web.rest.v2.model.mibcompiler.MibDataCollectionPreviewDto;
@@ -87,6 +90,8 @@ public class MibFileServiceTest {
         service.setGraphTemplatesDir(graphDir);
         // a Mockito mock returns an empty map: no other source defines any UEI
         service.setEventConfPersistenceService(mock(EventConfPersistenceService.class));
+        // and no loaded configuration: no other source matches any trap
+        service.setEventConfDao(mock(EventConfDao.class));
         // seed the compiled directory with the standard MIBs IF-MIB depends on
         compiledDir.mkdirs();
         for (final String mib : DEPENDENCY_MIBS) {
@@ -273,7 +278,28 @@ public class MibFileServiceTest {
         assertTrue(result.isSuccess());
         final Events events = JaxbUtils.unmarshal(Events.class, result.getEventsXml());
         final String firstUei = events.getEvents().get(0).getUei();
-        assertEquals(Map.of(firstUei, List.of(new MibEventSourceDto("acme.events", true), new MibEventSourceDto("old.events", false))),
+        assertEquals(Map.of(firstUei, List.of(new MibEventSourceDto("acme.events", true, firstUei, false),
+                        new MibEventSourceDto("old.events", false, firstUei, false))),
+                result.getExistingUeis());
+    }
+
+    @Test
+    public void testGenerateEventsReportsDefinitionsOfTheSameTraps() throws Exception {
+        compileIfMib();
+        final org.opennms.netmgt.xml.eventconf.Event first = JaxbUtils.unmarshal(Events.class,
+                service.generateEvents("IF-MIB.mib", null).getEventsXml()).getEvents().get(0);
+        // a vendor source defines the first generated trap under its own UEI
+        final org.opennms.netmgt.xml.eventconf.Event vendorEvent = JaxbUtils.unmarshal(
+                org.opennms.netmgt.xml.eventconf.Event.class, JaxbUtils.marshal(first));
+        vendorEvent.setUei("uei.opennms.org/vendor/acme/linkDown");
+        final Events vendor = new Events();
+        vendor.addEvent(vendorEvent);
+        service.setEventConfDao(eventConfDao(Map.of("acme.events", vendor)));
+
+        final MibEventsPreviewDto result = service.generateEvents("IF-MIB.mib", null);
+
+        assertEquals(Map.of(first.getUei(), List.of(
+                new MibEventSourceDto("acme.events", true, "uei.opennms.org/vendor/acme/linkDown", false))),
                 result.getExistingUeis());
     }
 
@@ -351,8 +377,50 @@ public class MibFileServiceTest {
                 eventsXml(" uei.opennms.org/edited ", "uei.opennms.org/own", " ", "uei.opennms.org/edited"));
 
         // the target source is left out
-        assertEquals(Map.of("uei.opennms.org/edited", List.of(new MibEventSourceDto("acme.events", false))), result);
+        assertEquals(Map.of("uei.opennms.org/edited",
+                List.of(new MibEventSourceDto("acme.events", false, "uei.opennms.org/edited", false))), result);
         verify(persistence).findSourcesByUei(Set.of("uei.opennms.org/edited", "uei.opennms.org/own"));
+    }
+
+    @Test
+    public void testFindExistingUeisAddsDefinitionsOfTheSameTraps() throws Exception {
+        final String uei = "uei.opennms.org/traps/ACME-MIB/acmeLinkDown";
+        final EventConfPersistenceService persistence = mock(EventConfPersistenceService.class);
+        when(persistence.findSourcesByUei(anyCollection())).thenReturn(Map.of(uei, Map.of("acme.events", true)));
+        service.setEventConfPersistenceService(persistence);
+        // acme.events defines the UEI for the same trap, so it is listed once; vendor.events uses its own UEI
+        final Map<String, Events> sources = new LinkedHashMap<>();
+        sources.put("acme.events",
+                JaxbUtils.unmarshal(Events.class, trapEventsXml(uei, ".1.3.6.1.4.1.99999", "6", "3")));
+        sources.put("vendor.events", JaxbUtils.unmarshal(Events.class,
+                trapEventsXml("uei.opennms.org/vendor/acme/linkDown", ".1.3.6.1.4.1.99999", "6", "3")));
+        service.setEventConfDao(eventConfDao(sources));
+
+        final Map<String, List<MibEventSourceDto>> result = service.findExistingUeis("ACME-MIB.events",
+                trapEventsXml(uei, ".1.3.6.1.4.1.99999", "6", "3"));
+
+        assertEquals(Map.of(uei, List.of(new MibEventSourceDto("acme.events", true, uei, false),
+                new MibEventSourceDto("vendor.events", true, "uei.opennms.org/vendor/acme/linkDown", false))), result);
+    }
+
+    /** An event configuration DAO whose loaded configuration holds the sources, in the given order. */
+    private static EventConfDao eventConfDao(Map<String, Events> sources) {
+        final Events root = new Events();
+        sources.forEach(root::addLoadedEventFile);
+        root.initialize(new EnterpriseIdPartition(), new EventOrdering());
+        final EventConfDao dao = mock(EventConfDao.class);
+        when(dao.getRootEvents()).thenReturn(root);
+        return dao;
+    }
+
+    /** An events document with one trap definition. */
+    private static String trapEventsXml(String uei, String id, String generic, String specific) {
+        return "<events xmlns=\"http://xmlns.opennms.org/xsd/eventconf\"><event><mask>"
+                + "<maskelement><mename>id</mename><mevalue>" + id + "</mevalue></maskelement>"
+                + "<maskelement><mename>generic</mename><mevalue>" + generic + "</mevalue></maskelement>"
+                + "<maskelement><mename>specific</mename><mevalue>" + specific + "</mevalue></maskelement>"
+                + "</mask><uei>" + uei + "</uei><event-label>label</event-label><descr>descr</descr>"
+                + "<logmsg dest=\"logndisplay\">msg</logmsg><severity>Warning</severity></event></events>";
     }
 
     @Test

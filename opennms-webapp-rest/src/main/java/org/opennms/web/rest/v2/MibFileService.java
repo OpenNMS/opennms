@@ -26,6 +26,7 @@ import org.opennms.core.xml.JaxbUtils;
 import org.opennms.features.mibcompiler.api.MibParser;
 import org.opennms.features.mibcompiler.services.JsmiMibParser;
 import org.opennms.features.mibcompiler.services.PrefabGraphDumper;
+import org.opennms.netmgt.config.api.EventConfDao;
 import org.opennms.netmgt.config.datacollection.DatacollectionGroup;
 import org.opennms.netmgt.model.PrefabGraph;
 import org.opennms.netmgt.xml.eventconf.Events;
@@ -95,6 +96,10 @@ public class MibFileService {
 
     @Autowired
     private EventConfPersistenceService eventConfPersistenceService;
+
+    /** The loaded event configuration, for the trap check; it holds only enabled definitions. */
+    @Autowired
+    private EventConfDao eventConfDao;
 
     /** Thrown when a generated file with the same name already exists and overwrite was not requested. */
     public static class MibExistsException extends RuntimeException {
@@ -261,7 +266,7 @@ public class MibFileService {
         result.setEventCount(events.getEvents().size());
         result.setSuggestedFileName(suggestedFileName);
         result.setEventsXml(JaxbUtils.marshal(events));
-        result.setExistingUeis(findExistingUeis(ueisOf(events), eventsSourceName(mibName)));
+        result.setExistingUeis(findConflicts(events, eventsSourceName(mibName)));
         return result;
     }
 
@@ -270,8 +275,9 @@ public class MibFileService {
      * configuration: the preview's {@code existingUeis} only covers the generated events as they were when
      * the preview was made. The source the events will be saved as is left out, as in the preview.
      * <p>
-     * The whole document is taken, not only its UEIs, so that a later check of the trap masks can use the
-     * same request. The compiled MIB is not needed, so a save still works after the MIB was deleted.
+     * The whole document is taken, not only its UEIs, because the trap check uses the masks: an edited mask
+     * matters as much as an edited UEI. The compiled MIB is not needed, so a save still works after the MIB
+     * was deleted.
      *
      * @param sourceName the event source the events will be saved as; its own definitions are left out
      * @param eventsXml the events document, at most {@link #MAX_MIB_FILE_SIZE} bytes in UTF-8 and
@@ -281,12 +287,38 @@ public class MibFileService {
         if (sourceName == null || sourceName.isBlank()) {
             throw new IllegalArgumentException("The name of the target event source is required.");
         }
-        final Set<String> ueis = eventUeis(eventsXml);
-        return findExistingUeis(ueis, sourceName);
+        return findConflicts(parseEventsToCheck(eventsXml), sourceName);
     }
 
-    /** The distinct, trimmed, non-blank UEIs of an events document; rejects a missing, oversized or invalid one. */
-    private static Set<String> eventUeis(String eventsXml) {
+    /**
+     * The definitions of other sources that conflict with the events, by generated UEI in the order of the
+     * events: first the sources that define the same UEI (from the database, so disabled definitions count),
+     * then the loaded definitions that match the same traps under another UEI (see {@link MibTrapConflicts}).
+     * A definition found both ways is listed once.
+     */
+    private Map<String, List<MibEventSourceDto>> findConflicts(Events events, String targetSourceName) {
+        final Set<String> ueis = ueisOf(events);
+        final Map<String, List<MibEventSourceDto>> sameUei = findExistingUeis(ueis, targetSourceName);
+        final Map<String, List<MibEventSourceDto>> sameTraps =
+                MibTrapConflicts.find(events, eventConfDao.getRootEvents(), targetSourceName);
+        final Map<String, List<MibEventSourceDto>> conflicts = new LinkedHashMap<>();
+        for (final String uei : ueis) {
+            final List<MibEventSourceDto> sources = new ArrayList<>(sameUei.getOrDefault(uei, List.of()));
+            for (final MibEventSourceDto source : sameTraps.getOrDefault(uei, List.of())) {
+                if (sources.stream().noneMatch(known -> known.getName().equals(source.getName())
+                        && known.getUei().equals(source.getUei()))) {
+                    sources.add(source);
+                }
+            }
+            if (!sources.isEmpty()) {
+                conflicts.put(uei, sources);
+            }
+        }
+        return conflicts;
+    }
+
+    /** Parses an events document to check; rejects a missing, oversized or invalid one, or one with too many UEIs. */
+    private static Events parseEventsToCheck(String eventsXml) {
         if (eventsXml == null || eventsXml.isBlank()) {
             throw new IllegalArgumentException("An events XML document is required.");
         }
@@ -300,11 +332,10 @@ public class MibFileService {
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("The events XML is not valid: " + e.getMessage(), e);
         }
-        final Set<String> ueis = ueisOf(events);
-        if (ueis.size() > MAX_UEIS_TO_CHECK) {
+        if (ueisOf(events).size() > MAX_UEIS_TO_CHECK) {
             throw new IllegalArgumentException("At most " + MAX_UEIS_TO_CHECK + " UEIs can be checked at once.");
         }
-        return ueis;
+        return events;
     }
 
     /**
@@ -339,7 +370,7 @@ public class MibFileService {
             final List<MibEventSourceDto> others = new ArrayList<>();
             sources.forEach((name, enabled) -> {
                 if (!name.equals(targetSourceName)) {
-                    others.add(new MibEventSourceDto(name, enabled));
+                    others.add(new MibEventSourceDto(name, enabled, uei, false));
                 }
             });
             if (!others.isEmpty()) {
@@ -510,6 +541,10 @@ public class MibFileService {
 
     public void setGraphTemplatesDir(File graphTemplatesDir) {
         this.graphTemplatesDir = graphTemplatesDir;
+    }
+
+    public void setEventConfDao(EventConfDao eventConfDao) {
+        this.eventConfDao = eventConfDao;
     }
 
     public void setEventConfPersistenceService(EventConfPersistenceService eventConfPersistenceService) {
