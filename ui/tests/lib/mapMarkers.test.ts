@@ -21,7 +21,7 @@
 ///
 
 import { describe, expect, it } from 'vitest'
-import { clusterBadgeIcon, severityMarkerIcon } from '@/lib/mapMarkers'
+import { clusterBadgeIcon, clusterSeverity, severityMarkerIcon } from '@/lib/mapMarkers'
 
 describe('severityMarkerIcon', () => {
   it('draws a pin in the severity class with an accessible label', () => {
@@ -80,5 +80,26 @@ describe('clusterBadgeIcon', () => {
     expect(icon.options.className).toContain('map-cluster-icon')
     expect(icon.options.className).not.toContain('severity-marker')
     expect(icon.options.html).toBe('<span class="severity-badge--major">7</span>')
+  })
+})
+
+// a cluster shows the highest of what its markers show, and a node with no alarms shows a Normal pin
+describe('clusterSeverity', () => {
+  it('counts a node without alarms as Normal, which ranks above Indeterminate', () => {
+    expect(clusterSeverity([undefined, 'INDETERMINATE'])).toBe('NORMAL')
+    expect(clusterSeverity(['NORMAL', 'INDETERMINATE'])).toBe('NORMAL')
+  })
+
+  it('shows Indeterminate when every node is Indeterminate', () => {
+    expect(clusterSeverity(['INDETERMINATE', 'INDETERMINATE'])).toBe('INDETERMINATE')
+  })
+
+  it('shows the highest severity of its nodes', () => {
+    expect(clusterSeverity([undefined, 'MINOR', 'MAJOR', 'INDETERMINATE'])).toBe('MAJOR')
+  })
+
+  it('shows Normal when no node has alarms, or for an empty cluster', () => {
+    expect(clusterSeverity([undefined, undefined])).toBe('NORMAL')
+    expect(clusterSeverity([])).toBe('NORMAL')
   })
 })

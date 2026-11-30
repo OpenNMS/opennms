@@ -94,8 +94,7 @@ import MapSearch from './MapSearch.vue'
 import MarkerPopup from './MarkerPopup.vue'
 import MarkerClusterPopupContents from './MarkerClusterPopupContent.vue'
 import SeverityFilter from './SeverityFilter.vue'
-import { highestSeverity } from '@/lib/severity'
-import { clusterBadgeIcon, severityMarkerIcon } from '@/lib/mapMarkers'
+import { clusterBadgeIcon, clusterSeverity, severityMarkerIcon } from '@/lib/mapMarkers'
 import { mapPopupOptions } from './utils'
 
 import { isNumber } from '@/lib/utils'
@@ -181,24 +180,12 @@ const nodeLabelToAlarmSeverity = (label: string) => {
   return nodeLabelAlarmSeverityMap.value[label] || 'NORMAL'
 }
 
-const getHighestSeverity = (severities: string[]) => highestSeverity(severities) ?? 'NORMAL'
-
-// for custom marker cluster icon
+// for custom marker cluster icon: the highest severity its node markers show
 const iconCreateFunction = (cluster: Cluster) => {
-  const childMarkers = cluster.getAllChildMarkers()
-  // find highest level of severity
-  const severities = []
+  const severities = cluster.getAllChildMarkers()
+    .map(marker => nodeLabelAlarmSeverityMap.value[(marker as any).options.name])
 
-  for (const marker of childMarkers) {
-    const markerSeverity = nodeLabelAlarmSeverityMap.value[(marker as any).options.name]
-
-    if (markerSeverity) {
-      severities.push(markerSeverity)
-    }
-  }
-
-  const clusterSeverity = getHighestSeverity(severities)
-  return clusterBadgeIcon(clusterSeverity, cluster.getChildCount())
+  return clusterBadgeIcon(clusterSeverity(severities), cluster.getChildCount())
 }
 
 // display the Marker Cluster / node group popup

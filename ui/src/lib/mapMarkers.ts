@@ -22,7 +22,8 @@
 
 import { divIcon } from 'leaflet'
 import type { DivIcon } from 'leaflet'
-import { severityKey, severityName } from '@/lib/severity'
+import { highestSeverity, severityKey, severityName } from '@/lib/severity'
+import type { OnmsSeverityName } from '@/lib/severity'
 
 export type MarkerShape = 'pin' | 'dot'
 
@@ -73,8 +74,16 @@ export const severityMarkerIcon = (severity: string | undefined, shape: MarkerSh
 }
 
 /**
+ * A marker cluster's severity: the highest of what its node markers show. A node with no rolled-up
+ * severity (no open alarms, or only Cleared ones) shows a Normal pin, so it counts as Normal here too,
+ * and Normal ranks above Indeterminate, as it does across one node's alarms.
+ */
+export const clusterSeverity = (nodeSeverities: Iterable<string | undefined>): OnmsSeverityName =>
+  highestSeverity([...nodeSeverities].map(severity => severity ?? 'NORMAL')) ?? 'NORMAL'
+
+/**
  * The Map's marker-cluster icon: a severity badge holding the child count. The dedicated class scopes
- * the cluster box rules in LeafletMap.vue so they never touch the SVG node markers.
+ * the cluster box rules in styles/_severity-marks.scss so they never touch the SVG node markers.
  */
 export const clusterBadgeIcon = (severity: string, count: number): DivIcon =>
   divIcon({
