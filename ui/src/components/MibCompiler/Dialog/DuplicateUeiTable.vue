@@ -7,7 +7,7 @@
             UEI
           </th>
           <th scope="col">
-            Defined in
+            Existing definitions
           </th>
         </tr>
       </thead>
@@ -23,11 +23,22 @@
           <td>
             <span
               v-for="source in item.sources"
-              :key="source.name"
+              :key="`${source.name} ${source.uei ?? ''}`"
               class="source"
               data-test="duplicate-uei-source"
             >
               {{ source.name }}
+              <span
+                v-if="source.uei && source.uei !== item.uei"
+                class="existing-uei"
+                data-test="existing-uei"
+              >as <code>{{ source.uei }}</code></span>
+              <OnmsTag
+                v-if="source.partial"
+                value="some traps"
+                severity="warn"
+                data-test="partial-tag"
+              />
               <OnmsTag
                 v-if="!source.enabled"
                 value="disabled"
@@ -39,16 +50,27 @@
         </tr>
       </tbody>
     </table>
+    <p
+      v-if="hasPartialMatches"
+      class="partial-hint"
+      data-test="partial-matches-hint"
+    >
+      A definition tagged <em>some traps</em> also needs certain varbinds, a host or a community, for example,
+      so it matches only some instances of the trap.
+    </p>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
 import { OnmsTag } from '@opennms/onms-ui'
 import { MibDuplicateUei } from '@/types/mibCompiler'
 
-defineProps<{
+const props = defineProps<{
   items: MibDuplicateUei[]
 }>()
+
+const hasPartialMatches = computed(() => props.items.some(item => item.sources.some(source => source.partial)))
 </script>
 
 <style lang="scss" scoped>
@@ -73,12 +95,20 @@ defineProps<{
     word-break: break-all;
   }
 
+  // one existing definition per line: its source, and its UEI when that differs
   .source {
-    display: inline-flex;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.25em;
-    margin-right: 0.75em;
-    white-space: nowrap;
+  }
+
+  .existing-uei {
+    word-break: break-all;
+  }
+
+  .partial-hint {
+    margin: 0.5em 0 0;
   }
 }
 </style>

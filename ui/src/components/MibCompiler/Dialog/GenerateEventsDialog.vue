@@ -50,9 +50,9 @@
         data-test="duplicate-ueis"
       >
         <p>
-          <strong>{{ ueiCount(duplicateUeis.length) }}</strong> {{ duplicateUeis.length === 1 ? 'is' : 'are' }}
-          already defined in other event sources.
-          OpenNMS uses only the definition from the source that it evaluates first.
+          <strong>{{ ueiCount(duplicateUeis.length) }}</strong> {{ duplicateUeis.length === 1 ? 'conflicts' : 'conflict' }}
+          with definitions in other event sources. Those definitions use the same UEI, or they match the same
+          traps under another UEI. OpenNMS uses only the definition from the source that it evaluates first.
           Before the save, the dialog shows which definitions OpenNMS will use.
         </p>
         <p
@@ -80,7 +80,7 @@
       </p>
     </div>
 
-    <!-- Step 3 (conditional): confirm the replacement of the source and the effect on duplicate UEIs -->
+    <!-- Step 3 (conditional): confirm the replacement of the source and the effect on conflicting definitions -->
     <div
       v-if="step === 'confirm'"
       class="confirm-step"
@@ -105,7 +105,7 @@
           <template v-else>
             A new event source is evaluated before all existing sources,
           </template>
-          so OpenNMS will no longer use their definitions of the
+          so OpenNMS will no longer use their definitions for the
           <strong>{{ ueiCount(overriddenUeis.length) }}</strong> below:
         </p>
         <DuplicateUeiTable :items="overriddenUeis" />
@@ -122,7 +122,7 @@
         data-test="confirm-shadowed-ueis"
       >
         <p>
-          Sources that are evaluated before <strong>{{ sourceName }}</strong> also define the
+          Sources that are evaluated before <strong>{{ sourceName }}</strong> also have definitions for the
           <strong>{{ ueiCount(shadowedUeis.length) }}</strong> below. OpenNMS will continue to use their definitions
           and will not use the new ones:
         </p>
@@ -227,7 +227,8 @@ const eventsXml = ref('')
 const validationError = ref('')
 // the sources in evaluation order (first entry evaluated first), read when the user saves
 const orderedSources = ref<EventConfigSource[]>([])
-// UEIs that other sources define: from the preview, then checked again for the edited XML on each save
+// Definitions of other sources that conflict with the generated UEIs: the same UEI, or the same traps under
+// another UEI. From the preview, then checked again for the edited XML on each save.
 const existingUeis = ref<Record<string, MibEventSource[]>>({})
 // the (trimmed) XML that existingUeis was computed for
 const checkedXml = ref('')
@@ -384,8 +385,8 @@ const save = async () => {
     return
   }
   // The upload replaces an existing source wholesale, and the new definitions can override the
-  // definitions of other sources for the same UEIs. Both need the user's explicit consent first,
-  // so the duplicates are checked again for the UEIs of the edited XML.
+  // definitions of other sources for the same UEIs or the same traps. Both need the user's explicit
+  // consent first, so the conflicts are checked again for the edited XML.
   const requestId = requestSeq.value
   isLoading.value = true
   try {
@@ -410,7 +411,8 @@ const save = async () => {
       return
     }
     isLoading.value = false
-    validationError.value = getGeneralErrorMessage(error, 'Failed to check for an existing event source or duplicate UEIs. Try again.')
+    validationError.value = getGeneralErrorMessage(error,
+      'Failed to check for an existing event source or conflicting definitions. Try again.')
     return
   }
   await doSave()

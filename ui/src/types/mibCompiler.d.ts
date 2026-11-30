@@ -44,18 +44,25 @@ export interface MibEventsPreview extends MibParseResult {
   eventCount?: number
   suggestedFileName?: string
   eventsXml?: string
-  /** generated UEIs that other event sources already define, mapped to those sources in evaluation order */
+  /**
+   * generated UEIs mapped to the conflicting definitions of other event sources: first those that define the
+   * same UEI, then those that match the same traps under another UEI; by source in evaluation order
+   */
   existingUeis?: Record<string, MibEventSource[]>
 }
 
-/** an event source that already defines a generated UEI */
+/** an event source with a definition that conflicts with a generated one */
 export interface MibEventSource {
   name: string
   /** whether the source has an enabled definition of the UEI; disabled definitions are not loaded */
   enabled: boolean
+  /** the UEI of the existing definition: the generated UEI itself, or another UEI that matches the same traps */
+  uei?: string
+  /** the existing definition also needs varbinds, a host or a community, for example, so it matches only some traps */
+  partial?: boolean
 }
 
-/** a generated UEI and the other event sources that define it */
+/** a generated UEI and the conflicting definitions of other event sources */
 export interface MibDuplicateUei {
   uei: string
   sources: MibEventSource[]

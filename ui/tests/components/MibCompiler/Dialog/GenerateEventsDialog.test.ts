@@ -151,10 +151,90 @@ describe('GenerateEventsDialog', () => {
 
     const warning = wrapper.find('[data-test="duplicate-ueis"]')
     expect(warning.exists()).toBe(true)
-    expect(warning.text()).toContain('1 UEI is already defined')
+    expect(warning.text()).toContain('1 UEI conflicts with definitions in other event sources')
     expect(rowsOf(warning)).toEqual([['uei.opennms.org/traps/IF-MIB/linkDown', 'acme.events vendor.events']])
     expect(warning.find('[data-test="disabled-tag"]').exists()).toBe(false)
     expect(warning.find('[data-test="disabled-duplicates-hint"]').exists()).toBe(false)
+  })
+
+  it('shows the UEI of a definition that matches the same traps under another UEI', async () => {
+    mockGenerateEvents.mockResolvedValue({
+      ...preview,
+      existingUeis: {
+        'uei.opennms.org/traps/IF-MIB/linkDown': [
+          { name: 'acme.events', enabled: true, uei: 'uei.opennms.org/traps/IF-MIB/linkDown', partial: false },
+          { name: 'vendor.events', enabled: true, uei: 'uei.opennms.org/vendor/acme/linkDown', partial: false }
+        ]
+      }
+    })
+    wrapper = await createWrapper()
+    await wrapper.find('[data-test="generate-button"]').trigger('click')
+    await flushPromises()
+
+    const warning = wrapper.find('[data-test="duplicate-ueis"]')
+    expect(warning.text()).toContain('match the same traps under another UEI')
+    // the same UEI is not repeated; another UEI is shown with its source
+    expect(rowsOf(warning)).toEqual([[
+      'uei.opennms.org/traps/IF-MIB/linkDown',
+      'acme.events vendor.events as uei.opennms.org/vendor/acme/linkDown'
+    ]])
+    expect(warning.findAll('[data-test="existing-uei"]').map(item => item.text()))
+      .toEqual(['as uei.opennms.org/vendor/acme/linkDown'])
+    expect(warning.find('[data-test="partial-tag"]').exists()).toBe(false)
+    expect(warning.find('[data-test="partial-matches-hint"]').exists()).toBe(false)
+  })
+
+  it('tags definitions that match only some instances of the traps', async () => {
+    mockGenerateEvents.mockResolvedValue({
+      ...preview,
+      existingUeis: {
+        'uei.opennms.org/traps/IF-MIB/linkDown': [
+          { name: 'vendor.events', enabled: true, uei: 'uei.opennms.org/vendor/acme/linkDownPort1', partial: true },
+          { name: 'vendor.events', enabled: true, uei: 'uei.opennms.org/vendor/acme/linkDown', partial: false }
+        ]
+      }
+    })
+    wrapper = await createWrapper()
+    await wrapper.find('[data-test="generate-button"]').trigger('click')
+    await flushPromises()
+
+    const warning = wrapper.find('[data-test="duplicate-ueis"]')
+    const sources = warning.findAll('[data-test="duplicate-uei-source"]')
+    expect(sources.map(source => source.find('[data-test="existing-uei"]').text())).toEqual([
+      'as uei.opennms.org/vendor/acme/linkDownPort1',
+      'as uei.opennms.org/vendor/acme/linkDown'
+    ])
+    expect(sources[0].find('[data-test="partial-tag"]').text()).toBe('some traps')
+    expect(sources[0].find('[data-test="partial-tag"]').exists()).toBe(true)
+    expect(sources[1].find('[data-test="partial-tag"]').exists()).toBe(false)
+    expect(warning.find('[data-test="partial-matches-hint"]').text())
+      .toContain('matches only some instances of the trap')
+  })
+
+  it('asks for confirmation before a new source takes over the traps of another UEI', async () => {
+    mockGenerateEvents.mockResolvedValue({
+      ...preview,
+      existingUeis: {
+        'uei.opennms.org/traps/IF-MIB/linkDown': [
+          { name: 'vendor.events', enabled: true, uei: 'uei.opennms.org/vendor/acme/linkDown', partial: false }
+        ]
+      }
+    })
+    mockGetOrderedEventConfigSources.mockResolvedValue([{ name: 'vendor.events' }])
+    mockUploadEventConfigFiles.mockResolvedValue({ success: [{ file: 'IF-MIB.events' }], errors: [] })
+    wrapper = await createWrapper()
+    await wrapper.find('[data-test="generate-button"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-test="save-button"]').trigger('click')
+    await flushPromises()
+
+    expect(mockUploadEventConfigFiles).not.toHaveBeenCalled()
+    const overridden = wrapper.find('[data-test="confirm-overridden-ueis"]')
+    expect(rowsOf(overridden)).toEqual([[
+      'uei.opennms.org/traps/IF-MIB/linkDown',
+      'vendor.events as uei.opennms.org/vendor/acme/linkDown'
+    ]])
+    expect(wrapper.find('[data-test="confirm-save-button"]').text()).toBe('Save Anyway')
   })
 
   it('asks for confirmation before a new source overrides the definitions of other sources', async () => {
@@ -262,14 +342,14 @@ describe('GenerateEventsDialog', () => {
     wrapper = await createWrapper()
     await wrapper.find('[data-test="generate-button"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="duplicate-ueis"]').text()).toContain('2 UEIs are already defined')
+    expect(wrapper.find('[data-test="duplicate-ueis"]').text()).toContain('2 UEIs conflict with definitions in other event sources')
     await wrapper.find('[data-test="save-button"]').trigger('click')
     await flushPromises()
 
     expect(wrapper.find('[data-test="confirm-replace"]').exists()).toBe(true)
     const overridden = wrapper.find('[data-test="confirm-overridden-ueis"]')
     expect(overridden.text()).toContain('IF-MIB.events is evaluated before the listed sources')
-    expect(overridden.text()).toContain('their definitions of the 1 UEI below')
+    expect(overridden.text()).toContain('their definitions for the 1 UEI below')
     expect(rowsOf(overridden)).toEqual([['uei.opennms.org/traps/IF-MIB/linkUp', 'late.events']])
     const shadowed = wrapper.find('[data-test="confirm-shadowed-ueis"]')
     expect(rowsOf(shadowed)).toEqual([['uei.opennms.org/traps/IF-MIB/linkDown', 'early.events']])
@@ -418,7 +498,7 @@ describe('GenerateEventsDialog', () => {
     await flushPromises()
 
     expect(mockUploadEventConfigFiles).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-test="validation-error"]').text()).toContain('duplicate UEIs')
+    expect(wrapper.find('[data-test="validation-error"]').text()).toContain('conflicting definitions')
   })
 
   it('drops a duplicate from the warning once its UEI is edited away', async () => {
