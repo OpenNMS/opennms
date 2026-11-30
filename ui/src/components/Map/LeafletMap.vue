@@ -99,7 +99,8 @@ import MapSearch from './MapSearch.vue'
 import MarkerPopup from './MarkerPopup.vue'
 import MarkerClusterPopupContents from './MarkerClusterPopupContent.vue'
 import SeverityFilter from './SeverityFilter.vue'
-import { mapPopupOptions, numericSeverityLevel } from './utils'
+import { highestSeverity } from '@/lib/severity'
+import { mapPopupOptions } from './utils'
 
 import { isNumber } from '@/lib/utils'
 import { useGeolocationStore } from '@/stores/geolocationStore'
@@ -187,16 +188,7 @@ const nodeLabelToAlarmSeverity = (label: string) => {
   return nodeLabelAlarmSeverityMap.value[label] || 'NORMAL'
 }
 
-const getHighestSeverity = (severities: string[]) => {
-  let highestSeverity = 'NORMAL'
-
-  for (const severity of severities) {
-    if (numericSeverityLevel(severity) > numericSeverityLevel(highestSeverity)) {
-      highestSeverity = severity
-    }
-  }
-  return highestSeverity
-}
+const getHighestSeverity = (severities: string[]) => highestSeverity(severities) ?? 'NORMAL'
 
 // for custom marker cluster icon
 const iconCreateFunction = (cluster: Cluster) => {
@@ -212,8 +204,8 @@ const iconCreateFunction = (cluster: Cluster) => {
     }
   }
 
-  const highestSeverity = getHighestSeverity(severities)
-  return divIcon({ html: `<span class=${highestSeverity}>` + cluster.getChildCount() + '</span>' })
+  const clusterSeverity = getHighestSeverity(severities)
+  return divIcon({ html: `<span class=${clusterSeverity}>` + cluster.getChildCount() + '</span>' })
 }
 
 // display the Marker Cluster / node group popup

@@ -83,7 +83,7 @@ import type { PanelComponentProps } from '@/types/dashboard'
 import { useGeolocationStore } from '@/stores/geolocationStore'
 import { filterFiqlClauses } from '@/lib/dashboardFilter'
 import { resolveFilterNodeIds } from '@/services/dashboardFilterService'
-import { highestSeverity } from '@/lib/severity'
+import { rollUpSeverity } from '@/lib/severity'
 import CriticalIcon from '@/assets/Critical-icon.png'
 import MajorIcon from '@/assets/Major-icon.png'
 import MinorIcon from '@/assets/Minor-icon.png'
@@ -202,14 +202,13 @@ const load = async () => {
   const nodes: Node[] = nodesResp ? nodesResp.node : []
   const alarms: Alarm[] = alarmsResp ? alarmsResp.alarm : []
 
-  // highest alarm severity per node id
-  const sevByNode = new Map<number, string>()
+  // every alarm severity per node id
+  const sevsByNode = new Map<number, string[]>()
   for (const a of alarms) {
     if (a.nodeId == null) {
       continue
     }
-    const cur = sevByNode.get(a.nodeId)
-    sevByNode.set(a.nodeId, cur ? (highestSeverity([cur, a.severity]) ?? a.severity) : a.severity)
+    sevsByNode.set(a.nodeId, [...(sevsByNode.get(a.nodeId) ?? []), a.severity])
   }
 
   const result: MapMarker[] = []
@@ -221,7 +220,7 @@ const load = async () => {
       continue
     }
     const id = Number(n.id)
-    result.push({ id, lat, lng, severity: sevByNode.get(id) ?? 'NORMAL', label: n.label })
+    result.push({ id, lat, lng, severity: rollUpSeverity(sevsByNode.get(id) ?? []) ?? 'NORMAL', label: n.label })
   }
   markers.value = result
   loading.value = false

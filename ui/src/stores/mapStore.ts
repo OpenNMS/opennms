@@ -24,7 +24,7 @@ import { defineStore } from 'pinia'
 import { SORT } from '@/types'
 import { latLng, LatLngBounds } from 'leaflet'
 import { compareBy } from '@/lib/sorting'
-import { numericSeverityLevel } from '@/components/Map/utils'
+import { rollUpSeverity, severityRank } from '@/lib/severity'
 import API from '@/services'
 import { ref } from 'vue'
 import {
@@ -50,13 +50,21 @@ export const useMapStore = defineStore('mapStore', () => {
   const nodeSearchTerm = ref('')
 
   const getNodeAlarmSeverityMap = () => {
+    const severitiesByLabel = new Map<string, string[]>()
+
+    for (const alarm of alarms.value) {
+      severitiesByLabel.set(alarm.nodeLabel, [...(severitiesByLabel.get(alarm.nodeLabel) ?? []), alarm.severity])
+    }
+
     const map: { [x: string]: string } = {}
 
-    alarms.value.forEach((alarm: Alarm) => {
-      if (numericSeverityLevel(alarm.severity) > numericSeverityLevel(map[alarm.nodeLabel])) {
-        map[alarm.nodeLabel] = alarm.severity.toUpperCase()
+    for (const [label, severities] of severitiesByLabel) {
+      const severity = rollUpSeverity(severities)
+
+      if (severity !== undefined) {
+        map[label] = severity
       }
-    })
+    }
 
     return map
   }
@@ -65,7 +73,7 @@ export const useMapStore = defineStore('mapStore', () => {
   // previously getters: getNodes
   const getNodes = (): Node[] => {
     const severityMap = getNodeAlarmSeverityMap()
-    const selectedNumericSeverityLevel = numericSeverityLevel(selectedSeverity.value)
+    const selectedRank = severityRank(selectedSeverity.value)
 
     // copy the nodes from the store
     let nodes: Node[] = JSON.parse(JSON.stringify(nodesWithCoordinates.value))
@@ -89,8 +97,7 @@ export const useMapStore = defineStore('mapStore', () => {
     // filter for nodes that meet selected severity
     if (selectedSeverity.value !== 'NORMAL') {
       nodes = nodes.filter((node) => {
-        const nodeNumericSeverityLevel = numericSeverityLevel(severityMap[node.label])
-        return selectedSeverity.value === 'NORMAL' || nodeNumericSeverityLevel >= selectedNumericSeverityLevel
+        return severityRank(severityMap[node.label]) >= selectedRank
       })
     }
 
