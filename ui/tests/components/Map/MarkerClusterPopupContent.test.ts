@@ -29,7 +29,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ resolve: () => ({ href: '/node/1' }) }) }))
 
-const mountContent = (severities: Record<string, string>) => {
+const mountContent = (severities: Record<string, string>, ipAddresses: string[] = []) => {
   const pinia = createTestingPinia()
   const store = useMapStore(pinia)
 
@@ -44,7 +44,7 @@ const mountContent = (severities: Record<string, string>) => {
   }
 
   return mount(MarkerClusterPopupContent, {
-    props: { cluster: cluster as any, ipListForNode: () => [] },
+    props: { cluster: cluster as any, ipListForNode: () => ipAddresses.map(ipAddress => ({ ipAddress })) as any },
     global: {
       plugins: [pinia],
       stubs: { OnmsIcon: true }
@@ -59,5 +59,22 @@ describe('MarkerClusterPopupContent', () => {
 
   it('draws a node with no alarm severity with the normal badge', () => {
     expect(mountContent({}).find('.alarm-severity').classes()).toContain('severity-badge--normal')
+  })
+
+  // one line per address, so a node with several doesn't widen the column and push Status out of view
+  it('lists each of a node\'s IP addresses on its own line', () => {
+    const lines = mountContent({}, ['192.0.2.3', '192.86.1.2']).findAll('[data-test="ip-address"]')
+
+    expect(lines.map(line => line.text())).toEqual(['192.0.2.3', '192.86.1.2'])
+  })
+
+  it('lists an address that sits on two interfaces once', () => {
+    const lines = mountContent({}, ['192.0.2.3', '192.0.2.3']).findAll('[data-test="ip-address"]')
+
+    expect(lines.map(line => line.text())).toEqual(['192.0.2.3'])
+  })
+
+  it('shows N/A for a node with no IP address', () => {
+    expect(mountContent({}).findAll('[data-test="ip-address"]').map(line => line.text())).toEqual(['N/A'])
   })
 })

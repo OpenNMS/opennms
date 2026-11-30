@@ -26,7 +26,10 @@
             <template v-for="info of getItems()" :key="info.name">
               <tr>
                 <td><a :href="info.link">{{ info.name }}</a></td>
-                <td>{{ info.ipAddress }}</td>
+                <td>
+                  <!-- one line per address: joined on one line, several widened the column and pushed Status out of view -->
+                  <div v-for="ip in info.ipAddresses" :key="ip" data-test="ip-address">{{ ip }}</div>
+                </td>
                 <td>
                   <div :class="['alarm-severity', `severity-badge--${severityKey(info.severity ?? 'NORMAL')}`]">
                     <span>{{ info.severity || 'NORMAL' }}</span>
@@ -58,7 +61,7 @@ import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 interface ClusterInfo {
   description: string
   id: string
-  ipAddress: string
+  ipAddresses: string[]
   link: string
   name: string
   severity: string
@@ -81,9 +84,10 @@ const nodeLabelAlarmSeverityMap = computed(() => mapStore.getNodeAlarmSeverityMa
 const latitude = computed(() => props.cluster.getLatLng().lat.toFixed(6))
 const longitude = computed(() => props.cluster.getLatLng().lng.toFixed(6))
 
-const ipAddressesForNode = (node: Node | null) => {
-  const ifList = props.ipListForNode(node)
-  return ifList.map(ip => ip?.ipAddress).join(', ') || 'N/A'
+const ipAddressesForNode = (node: Node | null): string[] => {
+  // the same address can sit on two interfaces; list it once
+  const addresses = [...new Set(props.ipListForNode(node).map(ip => ip?.ipAddress).filter(ip => !!ip))]
+  return addresses.length ? addresses : ['N/A']
 }
 
 const nodeFromMarker = (marker: Marker<any>) => {
@@ -110,13 +114,13 @@ const getItems = () => {
     const nodeLink = (nodeId && router.resolve(nodeDetailsRoute(nodeId)).href) || '#'
     const description = node?.assetRecord?.description || 'N/A'
     const severity = nodeLabelAlarmSeverityMap.value[node?.label || '']
-    const ipAddress = ipAddressesForNode(node)
+    const ipAddresses = ipAddressesForNode(node)
 
     return {
       name: node?.label || '',
       description,
       id: nodeId,
-      ipAddress,
+      ipAddresses,
       link: nodeLink,
       severity
     } as ClusterInfo
