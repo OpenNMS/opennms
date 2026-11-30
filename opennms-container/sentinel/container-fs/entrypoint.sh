@@ -44,7 +44,7 @@ if [[ "${PROM_JMX_EXPORTER_ENABLED,,}" == "true" ]]; then
   export JAVA_OPTS="${JAVA_OPTS} -javaagent:${PROM_JMX_EXPORTER_JAR}=${PROM_JMX_EXPORTER_PORT}:${PROM_JMX_EXPORTER_CONFIG}"
 fi
 
-export JAVA_OPTS="$JAVA_OPTS -Djava.locale.providers=CLDR,COMPAT"
+export JAVA_OPTS="-XX:-UseBASE64Intrinsics $JAVA_OPTS -Djava.locale.providers=CLDR,COMPAT"
 export JAVA_OPTS="$JAVA_OPTS $("${SENTINEL_HOME}/bin/_module_opts.sh")"
 export JAVA_OPTS="$JAVA_OPTS -Dopennms.home=${SENTINEL_HOME}"
 export JAVA_OPTS="$JAVA_OPTS -Djdk.util.zip.disableZip64ExtraFieldValidation=true"
@@ -177,6 +177,12 @@ applyKarafDebugLogging() {
 
 start() {
     export KARAF_EXEC="exec"
+    # karaf.clean.cache removes data/cache but not data/kar, so the deployer would skip the .kar files
+    if [ -x "${SENTINEL_HOME}/bin/_clean-kar-storage.sh" ]; then
+      "${SENTINEL_HOME}/bin/_clean-kar-storage.sh" "${SENTINEL_HOME}" || true
+    else
+      echo "WARNING: ${SENTINEL_HOME}/bin/_clean-kar-storage.sh not found, the .kar files in data/kar will not be installed again" >&2
+    fi
     cd ${SENTINEL_HOME}/bin
     exec ./karaf server ${SENTINEL_DEBUG}
 }

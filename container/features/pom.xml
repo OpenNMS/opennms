@@ -104,6 +104,75 @@
               </artifactItems>
             </configuration>
           </execution>
+          <execution>
+            <id>copy-jaxrs-feature</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>com.eclipsesource.jaxrs</groupId>
+                  <artifactId>features</artifactId>
+                  <version>${osgiJaxRsVersion}</version>
+                  <classifier>features</classifier>
+                  <type>xml</type>
+                  <overWrite>false</overWrite>
+                  <outputDirectory>${project.build.directory}/downloaded-features</outputDirectory>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+          <execution>
+            <id>copy-newts-feature</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.opennms.newts</groupId>
+                  <artifactId>newts-karaf</artifactId>
+                  <version>${newtsVersion}</version>
+                  <classifier>features</classifier>
+                  <type>xml</type>
+                  <overWrite>false</overWrite>
+                  <outputDirectory>${project.build.directory}/downloaded-features</outputDirectory>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+          <execution>
+            <id>copy-activemq-features</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.apache.activemq</groupId>
+                  <artifactId>activemq-karaf</artifactId>
+                  <version>${activemqVersion}</version>
+                  <classifier>features</classifier>
+                  <type>xml</type>
+                  <overWrite>false</overWrite>
+                  <outputDirectory>${project.build.directory}/downloaded-features</outputDirectory>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.apache.activemq</groupId>
+                  <artifactId>activemq-karaf</artifactId>
+                  <version>${activemqVersion}</version>
+                  <classifier>features-core</classifier>
+                  <type>xml</type>
+                  <overWrite>false</overWrite>
+                  <outputDirectory>${project.build.directory}/downloaded-features</outputDirectory>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
       <plugin>
@@ -134,6 +203,139 @@
                 <replacement>
                   <token>org.apache.geronimo.specs/geronimo-jms_2.0_spec/1.0-alpha-2</token>
                   <value>javax.jms/javax.jms-api/${jmsApiVersion}</value>
+                </replacement>
+                <!-- Netty moved the kqueue classes out of the native artifact after 4.1.22,
+                     so point at the classes artifact. Must precede the generic rule below. -->
+                <replacement>
+                  <token>io\.netty/netty-transport-native-kqueue/4\.[0-9]+\.[0-9]+\.Final</token>
+                  <value>io.netty/netty-transport-classes-kqueue/${netty4Version}</value>
+                </replacement>
+                <replacement>
+                  <token>io\.netty/([a-zA-Z0-9._-]+)/4\.[0-9]+\.[0-9]+\.Final</token>
+                  <value>io.netty/$1/${netty4Version}</value>
+                </replacement>
+                <!-- upstream Camel typo: the property is never interpolated -->
+                <replacement>
+                  <token>com\.fasterxml\.jackson\.core/jackson-databind/\$\{jackson2-databind-ersion\}</token>
+                  <value>com.fasterxml.jackson.core/jackson-databind/${jackson2Version}</value>
+                </replacement>
+                <replacement>
+                  <token>com\.fasterxml\.jackson\.([a-z]+)/([a-zA-Z0-9._-]+)/2\.[0-9]+[0-9.]*</token>
+                  <value>com.fasterxml.jackson.$1/$2/${jackson2Version}</value>
+                </replacement>
+                <replacement>
+                  <token>com\.fasterxml\.jackson\.core/jackson-annotations/2\.[0-9]+[0-9.]*</token>
+                  <value>com.fasterxml.jackson.core/jackson-annotations/${jackson2AnnotationsVersion}</value>
+                </replacement>
+              </replacements>
+            </configuration>
+          </execution>
+          <execution>
+            <id>exec-jaxrs</id>
+            <phase>package</phase>
+            <goals>
+              <goal>replace</goal>
+            </goals>
+            <configuration>
+              <file>${project.build.directory}/downloaded-features/features-${osgiJaxRsVersion}-features.xml</file>
+              <replacements>
+                <replacement>
+                  <token>com\.fasterxml\.jackson\.([a-z]+)/([a-zA-Z0-9._-]+)/2\.[0-9]+[0-9.]*</token>
+                  <value>com.fasterxml.jackson.$1/$2/${jackson2Version}</value>
+                </replacement>
+                <replacement>
+                  <token>com\.fasterxml\.jackson\.core/jackson-annotations/2\.[0-9]+[0-9.]*</token>
+                  <value>com.fasterxml.jackson.core/jackson-annotations/${jackson2AnnotationsVersion}</value>
+                </replacement>
+                <!-- keep the "jackson" feature version and its consumers in step with the bundles above -->
+                <replacement>
+                  <token>name="jackson" version="2\.9\.8"</token>
+                  <value>name="jackson" version="${jackson2Version}"</value>
+                </replacement>
+                <replacement>
+                  <token><![CDATA[<feature version="2\.9\.8">jackson</feature>]]></token>
+                  <value><![CDATA[<feature version="${jackson2Version}">jackson</feature>]]></value>
+                </replacement>
+              </replacements>
+            </configuration>
+          </execution>
+          <execution>
+            <id>exec-newts</id>
+            <phase>package</phase>
+            <goals>
+              <goal>replace</goal>
+            </goals>
+            <configuration>
+              <file>${project.build.directory}/downloaded-features/newts-karaf-${newtsVersion}-features.xml</file>
+              <replacements>
+                <replacement>
+                  <token>com\.fasterxml\.jackson\.([a-z]+)/([a-zA-Z0-9._-]+)/2\.[0-9]+[0-9.]*</token>
+                  <value>com.fasterxml.jackson.$1/$2/${jackson2Version}</value>
+                </replacement>
+                <replacement>
+                  <token>com\.fasterxml\.jackson\.core/jackson-annotations/2\.[0-9]+[0-9.]*</token>
+                  <value>com.fasterxml.jackson.core/jackson-annotations/${jackson2AnnotationsVersion}</value>
+                </replacement>
+                <replacement>
+                  <token>(name="fastxml-jackson"[^>]*version=)"2\.[0-9]+[0-9.]*"</token>
+                  <value>$1"${jackson2Version}"</value>
+                </replacement>
+                <replacement>
+                  <token><![CDATA[<feature version="2\.[0-9]+[0-9.]*">fastxml-jackson</feature>]]></token>
+                  <value><![CDATA[<feature version="${jackson2Version}">fastxml-jackson</feature>]]></value>
+                </replacement>
+                <replacement>
+                  <token>io\.netty/([a-zA-Z0-9._-]+)/4\.[0-9]+\.[0-9]+\.Final</token>
+                  <value>io.netty/$1/${netty4Version}</value>
+                </replacement>
+                <!-- Lock Guava to our version -->
+                <replacement>
+                  <token>com\.google\.guava/guava/[0-9][0-9.]*(?:-jre|-android)?</token>
+                  <value>com.google.guava/guava/${guavaVersion}</value>
+                </replacement>
+                <replacement>
+                  <token>com\.google\.guava/failureaccess/[0-9][0-9.]*</token>
+                  <value>com.google.guava/failureaccess/${guavaFailureaccessVersion}</value>
+                </replacement>
+                <replacement>
+                  <token>com\.datastax\.oss/(java-driver-core|java-driver-query-builder)/[0-9][0-9.]*</token>
+                  <value>com.datastax.oss/$1/${cassandraVersion}</value>
+                </replacement>
+              </replacements>
+            </configuration>
+          </execution>
+          <execution>
+            <id>exec-activemq-core</id>
+            <phase>package</phase>
+            <goals>
+              <goal>replace</goal>
+            </goals>
+            <configuration>
+              <file>${project.build.directory}/downloaded-features/activemq-karaf-${activemqVersion}-features-core.xml</file>
+              <replacements>
+                <replacement>
+                  <token>com\.fasterxml\.jackson\.([a-z]+)/([a-zA-Z0-9._-]+)/2\.[0-9]+[0-9.]*</token>
+                  <value>com.fasterxml.jackson.$1/$2/${jackson2Version}</value>
+                </replacement>
+                <replacement>
+                  <token>com\.fasterxml\.jackson\.core/jackson-annotations/2\.[0-9]+[0-9.]*</token>
+                  <value>com.fasterxml.jackson.core/jackson-annotations/${jackson2AnnotationsVersion}</value>
+                </replacement>
+              </replacements>
+            </configuration>
+          </execution>
+          <execution>
+            <id>exec-activemq</id>
+            <phase>package</phase>
+            <goals>
+              <goal>replace</goal>
+            </goals>
+            <configuration>
+              <file>${project.build.directory}/downloaded-features/activemq-karaf-${activemqVersion}-features.xml</file>
+              <replacements>
+                <replacement>
+                  <token>mvn:org\.apache\.activemq/activemq-karaf/${activemqVersion}/xml/features-core</token>
+                  <value>mvn:${project.groupId}/${project.artifactId}/${project.version}/xml/activemq-core</value>
                 </replacement>
               </replacements>
             </configuration>
@@ -192,6 +394,26 @@
                   <type>xml</type>
                   <classifier>camel</classifier>
                 </artifact>
+                <artifact>
+                  <file>${project.build.directory}/downloaded-features/features-${osgiJaxRsVersion}-features.xml</file>
+                  <type>xml</type>
+                  <classifier>jaxrs</classifier>
+                </artifact>
+                <artifact>
+                  <file>${project.build.directory}/downloaded-features/newts-karaf-${newtsVersion}-features.xml</file>
+                  <type>xml</type>
+                  <classifier>newts</classifier>
+                </artifact>
+                <artifact>
+                  <file>${project.build.directory}/downloaded-features/activemq-karaf-${activemqVersion}-features.xml</file>
+                  <type>xml</type>
+                  <classifier>activemq</classifier>
+                </artifact>
+                <artifact>
+                  <file>${project.build.directory}/downloaded-features/activemq-karaf-${activemqVersion}-features-core.xml</file>
+                  <type>xml</type>
+                  <classifier>activemq-core</classifier>
+                </artifact>
               </artifacts>
             </configuration>
           </execution>
@@ -216,13 +438,16 @@
                       <descriptors>
                           <descriptor>mvn:org.apache.karaf.features/framework/${karafVersion}/xml/features</descriptor>
                           <descriptor>mvn:org.apache.karaf.features/standard/${karafVersion}/xml/features</descriptor>
-                          <descriptor>mvn:org.opennms.newts/newts-karaf/${newtsVersion}/xml/features</descriptor>
+                          <descriptor>file:${project.build.directory}/downloaded-features/newts-karaf-${newtsVersion}-features.xml</descriptor>
                           <descriptor>file:${project.build.directory}/classes/features.xml</descriptor>
                           <descriptor>file:${project.build.directory}/classes/features-core.xml</descriptor>
                           <descriptor>file:${project.build.directory}/classes/features-experimental.xml</descriptor>
                           <descriptor>file:${project.build.directory}/classes/features-minion.xml</descriptor>
                           <descriptor>file:${project.build.directory}/classes/features-sentinel.xml</descriptor>
                           <descriptor>file:${project.build.directory}/downloaded-features/apache-camel-${camelVersion}-features.xml</descriptor>
+                          <descriptor>file:${project.build.directory}/downloaded-features/features-${osgiJaxRsVersion}-features.xml</descriptor>
+                          <descriptor>file:${project.build.directory}/downloaded-features/activemq-karaf-${activemqVersion}-features.xml</descriptor>
+                          <descriptor>file:${project.build.directory}/downloaded-features/activemq-karaf-${activemqVersion}-features-core.xml</descriptor>
                           <descriptor>file:${project.build.directory}/classes/karaf-extensions.xml</descriptor>
                           <descriptor>file:${project.build.directory}/classes/spring-legacy.xml</descriptor>
                       </descriptors>
@@ -259,9 +484,6 @@
                           <feature>fst</feature>
                           <feature>guava</feature>
                           <feature>guava-dependencies</feature>
-                          <feature>guava17</feature>
-                          <feature>guava18</feature>
-                          <feature>guava21</feature>
                           <feature>jackson-core</feature>
                           <feature>jackson-dataformat-xml</feature>
                           <feature>jackson-dataformat-yaml</feature>
@@ -289,6 +511,7 @@
                           <feature>opennms-alarm-history-elastic</feature>
                           <feature>opennms-camel-amqp</feature>
                           <feature>opennms-core-camel</feature>
+                          <feature>opennms-core-camel-hardening</feature>
                           <feature>opennms-core-daemon</feature>
                           <feature>opennms-core-ipc-jms</feature>
                           <feature>opennms-core-ipc-rpc-api</feature>

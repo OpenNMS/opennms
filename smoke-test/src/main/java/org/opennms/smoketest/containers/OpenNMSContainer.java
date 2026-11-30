@@ -185,6 +185,8 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
                     TestContainerUtils.setGlobalMemAndCpuLimits(createCmd);
                     // The framework doesn't support exposing UDP ports directly, so we use this hook to map some of the exposed ports to UDP
                     TestContainerUtils.exposePortsAsUdp(createCmd, exposedUdpPorts);
+                    // Telemetry listeners and the Karaf RMI server
+                    TestContainerUtils.reserveEphemeralPorts(createCmd, "44444,50000-50002");
                     // Use the generated UID and known GID when simulating OpenShift
                     if (model.isSimulateRestricedOpenShiftEnvironment()) {
                         createCmd.withUser(generatedUserId + ":" + TestContainerUtils.OPENSHIFT_CONTAINER_GID);
@@ -466,23 +468,6 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
 
         @Override
         protected void waitUntilReady() {
-            try {
-                waitUntilReadyWrapped();
-            } catch (Exception e) {
-                var logs =
-                        "\n\t\t----------------------------------------------------------\n"
-                                + container.getLogs()
-                                .replaceFirst(
-                                        "(?ms).*?(^An error occurred while attempting to start the .*?)\\s*^\\[INFO\\].*",
-                                        "$1\n")
-                                .replaceAll("(?m)^", "\t\t")
-                                + "\t\t----------------------------------------------------------";
-
-                throw e;
-            }
-        }
-
-        protected void waitUntilReadyWrapped() {
             LOG.info("Waiting for startup to begin.");
             final Path managerLog = CONTAINER_LOG_DIR.resolve("manager.log");
             await("waiting for startup to begin")

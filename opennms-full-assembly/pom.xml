@@ -161,7 +161,9 @@
               </artifactItems>
             </configuration>
           </execution>
-          <!-- Unpack hawtio, excluding the vulnerable org.json version bundled by hawtio -->
+          <!-- Unpack hawtio, excluding vulnerable versions of org.json and jackson-core bundled by hawtio.
+               Guava (and its failureaccess/listenablefuture companions) is dropped entirely: nothing in the
+               hawtio webapp references com.google.common, and the bundled guava-30.1-jre is vulnerable. -->
           <execution>
             <id>unpack-hawtio</id>
             <phase>process-resources</phase>
@@ -176,7 +178,7 @@
                   <artifactId>hawtio-default</artifactId>
                   <version>${hawtio.version}</version>
                   <type>war</type>
-                  <excludes>WEB-INF/lib/json-2*.jar</excludes>
+                  <excludes>WEB-INF/lib/json-2*.jar,WEB-INF/lib/jackson-*.jar,WEB-INF/lib/guava-*.jar,WEB-INF/lib/failureaccess-*.jar,WEB-INF/lib/listenablefuture-*.jar</excludes>
                 </artifactItem>
               </artifactItems>
             </configuration>
@@ -194,6 +196,36 @@
                   <groupId>org.json</groupId>
                   <artifactId>json</artifactId>
                   <version>${jsonVersion}</version>
+                  <outputDirectory>${project.build.directory}/hawtio-webapp/WEB-INF/lib</outputDirectory>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+          <!-- Replace hawtio's outdated jackson-core with the project's version -->
+          <execution>
+            <id>copy-jackson-for-hawtio</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>com.fasterxml.jackson.core</groupId>
+                  <artifactId>jackson-core</artifactId>
+                  <version>${jackson2Version}</version>
+                  <outputDirectory>${project.build.directory}/hawtio-webapp/WEB-INF/lib</outputDirectory>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>com.fasterxml.jackson.core</groupId>
+                  <artifactId>jackson-annotations</artifactId>
+                  <version>${jackson2AnnotationsVersion}</version>
+                  <outputDirectory>${project.build.directory}/hawtio-webapp/WEB-INF/lib</outputDirectory>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>com.fasterxml.jackson.core</groupId>
+                  <artifactId>jackson-databind</artifactId>
+                  <version>${jackson2Version}</version>
                   <outputDirectory>${project.build.directory}/hawtio-webapp/WEB-INF/lib</outputDirectory>
                 </artifactItem>
               </artifactItems>
@@ -265,7 +297,6 @@
                 <feature>kar</feature>
                 <feature>log</feature>
                 <feature>management</feature>
-                <feature>minimal</feature>
                 <feature>obr</feature>
                 <feature>package</feature>
                 <!-- Replaced by opennms-bridge-http-service -->
@@ -279,7 +310,6 @@
                 <feature>shell-compat</feature>
                 <feature>shell</feature>
                 <feature>ssh/${karafSshdVersion}</feature>
-                <feature>standard</feature>
                 <feature>system</feature>
                 <feature>war</feature>
                 <feature>wrap</feature>
@@ -303,7 +333,6 @@
                 <feature>spring-tx/${springVersion}</feature>
                 <feature>spring-web/${springVersion}</feature>
                 <feature>spring-web-portlet/${springVersion}</feature>
-                <feature>spring-websocket/${springVersion}</feature>
 
                 <!-- All of the OpenNMS features -->
                 <feature>activemq-broker-noweb</feature>
@@ -330,7 +359,6 @@
                 <feature>kar</feature>
                 <feature>log</feature>
                 <feature>management</feature>
-                <feature>minimal</feature>
                 <feature>obr</feature>
                 <feature>opennms-bridge-http-service</feature>
                 <feature>package</feature>
@@ -342,12 +370,11 @@
                 <feature>service-wrapper</feature>
                 <feature>shell-compat</feature>
                 <feature>shell</feature>
-                <feature>standard</feature>
                 <feature>system</feature>
                 <feature>war</feature>
                 <feature>wrap</feature>
                 <feature>wrapper</feature>
-                <feature>pax-http</feature>
+                <feature>pax-web-http-jetty</feature>
                 <feature>atomikos</feature>
                 <feature>batik</feature>
                 <feature>c3p0</feature>
@@ -366,7 +393,6 @@
                 <feature>dnsjava</feature>
                 <feature>dropwizard-metrics</feature>
                 <feature>fop</feature>
-                <feature>guava17</feature>
                 <feature>guava</feature>
                 <feature>hibernate36</feature>
                 <feature>hibernate-validator4</feature>
@@ -694,6 +720,23 @@
         <artifactId>maven-antrun-plugin</artifactId>
         <executions>
           <execution>
+            <id>remove-superseded-jline</id>
+            <phase>process-classes</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <delete includeemptydirs="true">
+                  <fileset dir="${project.build.directory}/opennms-repo/org/jline/jline"
+                           excludes="${jlineVersion}/**" erroronmissingdir="false"/>
+                  <fileset dir="${project.build.directory}/experimental-repo/org/jline/jline"
+                           excludes="${jlineVersion}/**" erroronmissingdir="false"/>
+                </delete>
+              </target>
+            </configuration>
+          </execution>
+          <execution>
             <phase>verify</phase>
             <goals>
               <goal>run</goal>
@@ -851,6 +894,10 @@
       <version>${project.version}</version>
       <type>tar.gz</type>
       <classifier>etc</classifier>
+    </dependency>
+    <dependency>
+      <groupId>com.github.mwiede</groupId>
+      <artifactId>jsch</artifactId>
     </dependency>
     <dependency>
       <groupId>com.ximpleware</groupId>
