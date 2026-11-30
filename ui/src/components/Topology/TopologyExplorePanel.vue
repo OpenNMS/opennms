@@ -138,7 +138,7 @@ import { computed, ref, watch } from 'vue'
 import { OnmsColumn, OnmsTable } from '@opennms/onms-ui'
 import { useTopologyStore } from '@/stores/topologyStore'
 import { severityDotBackground } from '@/components/Topology/severity'
-import { nodeIdFromPlacedId } from '@/components/Topology/nodeIds'
+import { nodeIdFromPlacedId } from '@/lib/topology/nodeIds'
 import { getNodes } from '@/services/nodeService'
 import { getAlarms } from '@/services/alarmService'
 import {

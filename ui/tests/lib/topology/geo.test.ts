@@ -32,7 +32,7 @@ import {
   parkingPages,
   tileZoomFor,
   unwrapLongitudes
-} from '@/components/Topology/geo'
+} from '@/lib/topology/geo'
 
 describe('geo', () => {
   it('reads a location only when both coordinates are set', () => {

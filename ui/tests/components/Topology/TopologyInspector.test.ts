@@ -26,7 +26,7 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import TopologyInspector from '@/components/Topology/TopologyInspector.vue'
-import { powerStateColor } from '@/components/Topology/deviceIcons'
+import { powerStateColor } from '@/lib/topology/deviceIcons'
 import { getInterfaceState } from '@/services/topologyService'
 import { useTopologyStore } from '@/stores/topologyStore'
 

@@ -275,7 +275,7 @@ import {
   deviceIconImage,
   powerStateForIconKey,
   resolveDeviceIcon
-} from '@/components/Topology/deviceIcons'
+} from '@/lib/topology/deviceIcons'
 import {
   LABEL_PREFIX,
   SHAPE_PREFIX,
@@ -284,7 +284,7 @@ import {
   placedIdFor,
   paletteIdFromPlacedId,
   nodeIdFromPlacedId
-} from '@/components/Topology/nodeIds'
+} from '@/lib/topology/nodeIds'
 import { computeEdgeCurvatures, layoutDiscoveredGraph, layoutHierarchyGraph,
   clampToRect
 } from '@/components/Topology/layout'
@@ -304,7 +304,7 @@ import {
   DARK_TILE_FILTER,
   type ExportMapResult,
   type GraphPoint
-} from '@/components/Topology/geo'
+} from '@/lib/topology/geo'
 import DOMPurify from 'dompurify'
 import { OnmsIconButton } from '@opennms/onms-ui'
 import ChevronLeft from '@opennms/onms-ui/icons/navigation/ChevronLeft.vue'
@@ -3243,7 +3243,7 @@ const applyGeoLayout = () => {
   }
   const g = graph
   const locatedIds: string[] = []
-  const locations: import('@/components/Topology/geo').GeoPoint[] = []
+  const locations: import('@/lib/topology/geo').GeoPoint[] = []
   const parked: string[] = []
   g.forEachNode((id) => {
     const nodeId = nodeIdFromPlacedId(id)
