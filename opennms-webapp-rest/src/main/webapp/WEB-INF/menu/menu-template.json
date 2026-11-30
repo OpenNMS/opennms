@@ -241,7 +241,6 @@
           "id": "pluginManagement",
           "name": "Plugin Management",
           "url": "ui/index.html#/admin/plugin-management",
-          "locationMatch": "",
           "roles": ["ROLE_ADMIN"]
         },
         {

@@ -91,12 +91,15 @@ public class KarDownloaderTest {
         server.createContext("/broken", exchange -> send(exchange, 500, new byte[0]));
         server.createContext("/huge", exchange -> {
             exchange.sendResponseHeaders(200, KarInspector.MAX_SIZE_BYTES + 1);
+            // newer JDKs buffer the headers until the body is flushed
+            exchange.getResponseBody().flush();
             exchange.close();
         });
         server.createContext("/short", exchange -> {
             exchange.sendResponseHeaders(200, 1000);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(payload, 0, 400);
+                out.flush();
             }
         });
         server.createContext("/endless", exchange -> {
