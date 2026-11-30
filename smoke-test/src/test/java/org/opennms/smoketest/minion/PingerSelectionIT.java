@@ -26,12 +26,9 @@ import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.junit.ClassRule;
 import org.junit.Test;
@@ -68,9 +65,9 @@ public class PingerSelectionIT {
      * A pinger starts its FFM-ICMP reader threads only after the FFM sockets opened.
      * The JVM prints a thread dump to the console on SIGQUIT.
      */
-    private static void awaitFfmReaderThread(final GenericContainer<?> container) throws Exception {
+    private static String awaitFfmReaderThread(final GenericContainer<?> container) throws Exception {
         container.execInContainer("kill", "-3", "1");
-        await("FFM reader thread in the thread dump of " + container.getDockerImageName()).atMost(30, SECONDS)
+        return await("FFM reader thread in the thread dump of " + container.getDockerImageName()).atMost(30, SECONDS)
                 .until(container::getLogs, containsString("\"FFM-ICMP-"));
     }
 
@@ -89,28 +86,22 @@ public class PingerSelectionIT {
                 1, result.getExitCode());
     }
 
-    /** What BestMatchPingerFactory logs once it has scanned. */
-    private static final String SELECTION = "Best available pinger is: class ";
+    /** Thread name prefixes of the deprecated pingers: JICMP, JICMP6 and JNA. */
+    private static final List<String> OTHER_PINGER_THREADS = List.of("\"JNI-ICMP-", "\"JNI-ICMPv6-", "\"JNA-ICMP-");
 
     @Test
     public void minionSelectsTheFfmPinger() throws Exception {
+        // The ping goes through the Minion's pinger factory, which creates and initialises the
+        // pinger the scan selected, so that pinger's threads must exist after it.
         awaitPingReply("opennms:ping -l " + stack.minion().getLocation() + " 127.0.0.1");
-        awaitFfmReaderThread(stack.minion());
 
-        // The scan logs its result at INFO. CI showed that /opt/minion/data/log/karaf.log holds only the
-        // Karaf launcher, so search the console and every text file the Minion may write its log to.
-        final Container.ExecResult files = stack.minion().execInContainer("sh", "-c",
-                "grep -rhI '" + SELECTION + "' /opt/minion/data /tmp /var/log 2>/dev/null;"
-                + " find /opt/minion/data /tmp /var/log -type f -name '*.log*' 2>/dev/null | head -20 >&2");
-        final List<String> selections = Stream.concat(stack.minion().getLogs().lines(), files.getStdout().lines())
-                .filter(line -> line.contains(SELECTION))
-                .collect(Collectors.toList());
-
-        final String where = "Log files in the Minion container:\n" + files.getStderr();
-        assertFalse("The Minion logged no pinger selection. " + where, selections.isEmpty());
-        for (final String line : selections) {
-            assertTrue("The Minion selected another pinger: " + line,
-                    line.contains(SELECTION + "org.opennms.netmgt.icmp.ffm.FfmPinger"));
+        // The Minion does not log the result of the scan: CI found no "Best available pinger" line
+        // on its console or in any log file. So the threads are the evidence. FFM threads and no
+        // thread of another pinger mean the scan selected FFM, because selecting another pinger
+        // would have started that pinger's threads.
+        final String dump = awaitFfmReaderThread(stack.minion());
+        for (final String prefix : OTHER_PINGER_THREADS) {
+            assertFalse("The Minion runs a thread of another pinger, " + prefix + "...", dump.contains(prefix));
         }
     }
 }
