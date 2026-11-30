@@ -116,7 +116,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { OnmsConfirmationDialog, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
@@ -179,20 +179,15 @@ const breadcrumbs = computed<BreadCrumb[]>(() => [
   { label: 'Manage WS-Man', to: '#', position: 'last' }
 ])
 
+// Every visit reports a failed read, also when the last visit failed too (the
+// store outlives the page). The re-reads after a save are not toasted: the save's
+// own result is, and the inline load error shows if the re-read failed.
 onMounted(async () => {
-  await withSpinner(() => Promise.all([store.getConfig(), store.getDataCollection()]))
-})
-
-// The store only flags a failed read; the toast belongs to the page. This also
-// covers the re-reads the store does after a save.
-watch(() => store.loadError, (failed) => {
-  if (failed) {
+  const [configLoaded, collectionLoaded] = await withSpinner(() => Promise.all([store.getConfig(), store.getDataCollection()]))
+  if (!configLoaded) {
     showError('Failed to load the WS-Man configuration.')
   }
-})
-
-watch(() => store.dataCollectionError, (failed) => {
-  if (failed) {
+  if (!collectionLoaded) {
     showError('Failed to load the WS-Man data collection configuration.')
   }
 })

@@ -40,10 +40,15 @@ const CONFIG = { version: 'v1', defaults: SETTINGS, definitions: [] }
 
 const mounted: VueWrapper<any>[] = []
 
-const mountPage = async (state: Record<string, unknown>) => {
+// loads: what the stubbed getConfig / getDataCollection answer (both load by default)
+const mountPage = async (state: Record<string, unknown>, loads = { config: true, dataCollection: true }) => {
+  const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: true, initialState: { wsmanAdminStore: state }})
+  const store = useWsmanAdminStore(pinia)
+  vi.mocked(store.getConfig).mockResolvedValue(loads.config)
+  vi.mocked(store.getDataCollection).mockResolvedValue(loads.dataCollection)
   const wrapper = mount(ManageWsman, {
     global: {
-      plugins: [PrimeVue, createTestingPinia({ createSpy: vi.fn, stubActions: true, initialState: { wsmanAdminStore: state }})],
+      plugins: [PrimeVue, pinia],
       stubs: { WsmanHelpPanel: true, WsmanReadinessBanner: true, WsmanDefaultsCard: true, WsmanDefinitionsTable: true, WsmanDataCollectionPanel: true, WsmanDefaultsDialog: true, WsmanDefinitionDialog: true, WsmanCollectionDialog: true, WsmanSystemDefinitionDialog: true, WsmanGroupDialog: true, OnmsConfirmationDialog: true, BreadCrumbs: true }
     }
   })
@@ -144,19 +149,35 @@ describe('ManageWsman.vue (container)', () => {
     expect(wrapper.find('[data-test="tab-defaults"]').exists()).toBe(false)
   })
 
-  it('toasts each load failure once when its flag turns true', async () => {
-    await mountPage({ config: CONFIG, loadError: false, dataCollectionError: false })
-    const store = useWsmanAdminStore()
-    expect(showSnackBar).not.toHaveBeenCalled()
+  it('toasts each failed load on every visit, also when the last visit failed too', async () => {
+    const failed = { config: null, loadError: true, dataCollectionError: true }
 
-    store.loadError = true
-    await flushPromises()
-    store.dataCollectionError = true
-    await flushPromises()
-
+    await mountPage(failed, { config: false, dataCollection: false })
     expect(showSnackBar).toHaveBeenCalledTimes(2)
     expect(showSnackBar).toHaveBeenCalledWith({ msg: 'Failed to load the WS-Man configuration.', error: true })
     expect(showSnackBar).toHaveBeenCalledWith({ msg: 'Failed to load the WS-Man data collection configuration.', error: true })
+
+    // the store kept its error flags from the last visit, so they don't change
+    mounted.splice(0).forEach(w => w.unmount())
+    showSnackBar.mockClear()
+    await mountPage(failed, { config: false, dataCollection: false })
+    expect(showSnackBar).toHaveBeenCalledTimes(2)
+  })
+
+  it('stays quiet when both load', async () => {
+    await mountPage({ config: CONFIG, loadError: false, dataCollectionError: false })
+    expect(showSnackBar).not.toHaveBeenCalled()
+  })
+
+  it('does not toast a failed re-read after a save; the inline error shows instead', async () => {
+    const wrapper = await mountPage({ config: CONFIG, loadError: false, dataCollectionError: false })
+    const store = useWsmanAdminStore()
+
+    store.loadError = true
+    await flushPromises()
+
+    expect(showSnackBar).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="load-error"]').exists()).toBe(true)
   })
 
   it('wraps the initial load and its own store actions in the spinner', async () => {
