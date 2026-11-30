@@ -90,6 +90,17 @@ describe('exportGraphsToPdf', () => {
     expect(pdf.text).toHaveBeenCalledTimes(2)
   })
 
+  it('prints the graph title from the page, below any caption, since the chart image no longer carries it', () => {
+    vi.mocked(Chart.getChart).mockImplementation((c: any) => ({ id: c.id }) as any)
+    const el = document.createElement('div')
+    el.innerHTML = '<div data-pdf-title="Bits In/Out"><canvas id="g1"></canvas></div><div data-pdf-title="CPU"><canvas id="g2"></canvas></div>'
+
+    exportGraphsToPdf(el, 'Collection', c => (c.id === 'g1' ? 'Cell heading' : undefined))
+
+    expect(pdf.text).toHaveBeenCalledWith(['Cell heading', 'Bits In/Out'], 40, expect.any(Number))
+    expect(pdf.text).toHaveBeenCalledWith(['CPU'], 40, expect.any(Number))
+  })
+
   it('skips canvases with no chart but still exports the ones that have one', () => {
     vi.mocked(Chart.getChart).mockImplementation(
       (c: any) => (c.id === 'live' ? ({ options: { plugins: { title: { text: 'Live' }}}}) : undefined) as any

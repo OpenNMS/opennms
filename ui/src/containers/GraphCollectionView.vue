@@ -19,6 +19,7 @@
             v-if="collection?.graphs.length"
             variant="outlined"
             :icon="PdfIcon"
+            iconSize="1rem"
             tooltip="Download the graphs of this collection as a PDF"
             tooltipPosition="bottom"
             data-test="gc-pdf-download"

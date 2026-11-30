@@ -103,10 +103,10 @@ const canvasToPngOnWhite = (canvas: HTMLCanvasElement): string => {
   return flattened.toDataURL('image/png')
 }
 
-// Render each live chart inside `container` into a single landscape PDF. The chart
-// image already carries the graph title (Chart.js bakes it in), so only the legend
-// stats are added as text. `captionFor` may supply text printed above a graph,
-// for headings the page shows outside the chart. Returns the number of graphs
+// Render each live chart inside `container` into a single landscape PDF. The graph
+// title (the nearest `data-pdf-title`, since the page shows it outside the chart)
+// and the legend stats are added as text. `captionFor` may supply text printed
+// above the title, for headings the page shows around the graph. Returns the number of graphs
 // exported (0 = nothing saved). Note: only DOM-mounted graphs are captured — with
 // infinite scroll the caller may not have loaded them all.
 export const exportGraphsToPdf = (
@@ -137,7 +137,8 @@ export const exportGraphsToPdf = (
       const legend = (document.getElementById(`${canvas.id}-lc`)?.innerText ?? '').trim()
       const legendLines = legend ? (doc.splitTextToSize(legend, contentWidth) as string[]) : []
       const legendHeight = legendLines.length * 12
-      const caption = (captionFor?.(canvas) ?? '').trim()
+      const graphTitle = canvas.closest<HTMLElement>('[data-pdf-title]')?.dataset.pdfTitle ?? ''
+      const caption = [captionFor?.(canvas) ?? '', graphTitle].map(t => t.trim()).filter(Boolean).join('\n')
       const captionLines = caption ? (doc.splitTextToSize(caption, contentWidth) as string[]) : []
       const captionHeight = captionLines.length * 14
 
