@@ -227,6 +227,27 @@ runConfd() {
   "$CONFD_BIN" -onetime -config-file "$CONFD_CONFIG_FILE"
 }
 
+# Print the entries of a line-based config file: one per line, without CR line endings,
+# skipping blank and whitespace-only lines and comments. A last line without a trailing newline is included
+# (e.g. from kubectl create configmap --from-literal).
+readConfigEntries() {
+  local line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    printf '%s\n' "$line"
+  done < "$1"
+}
+
+# readConfigEntries runs in a process substitution, so a read failure there would not stop
+# the entrypoint. Check readability up front instead.
+requireReadable() {
+  if [[ ! -r "$1" ]]; then
+    echo "[Startup][ERROR] ${1} exists but is not readable by uid $(id -u)."
+    exit 1
+  fi
+}
+
 # Order of precedence is (later overwrites former):
 # 1. Config set via environment variable
 # 2. Config set via overlayed keystore (confd)
@@ -240,14 +261,15 @@ configure() {
     export JAVA_OPTS="$JAVA_OPTS -javaagent:${MINION_HOME}/agent/jacoco-agent.jar=output=none,jmx=true,excludes=org.drools.*"
   fi
   if [[ -f "$MINION_PROCESS_ENV_CFG" ]]; then
-    while read assignment; do
-      [[ $assignment =~ ^#.* ]] && continue
+    requireReadable "$MINION_PROCESS_ENV_CFG"
+    while read -r assignment; do
       export "$assignment"
-    done < "$MINION_PROCESS_ENV_CFG"
+    done < <(readConfigEntries "$MINION_PROCESS_ENV_CFG")
     export JAVA_OPTS="$CUSTOM_JAVA_OPTS $JAVA_OPTS"
   fi
   export JAVA_OPTS="-XX:-UseBASE64Intrinsics $JAVA_OPTS"
   if [[ -f "$MINION_SERVER_CERTS_CFG" ]]; then
+    requireReadable "$MINION_SERVER_CERTS_CFG"
     # cacerts is a symlink to a file, so *do not* put /. on the target, and
     # use -L to copy the file it points to; without it rsync skips the
     # symlink and keytool creates a new truststore with no default CAs.
@@ -255,12 +277,7 @@ configure() {
     rsync -L --out-format="%n %C" "$JAVA_HOME/lib/security/cacerts" "$CACERTS" || exit ${E_INIT_CONFIG}
     chmod u+w "$CACERTS" || exit ${E_INIT_CONFIG}
     export JAVA_OPTS="$JAVA_OPTS -Djavax.net.ssl.trustStore=$CACERTS -Djavax.net.ssl.trustStorePassword=changeit"
-    # A last line without a trailing newline is still read.
-    while read -r certid || [[ -n $certid ]]; do
-      # Accept a file with Windows (CRLF) line endings.
-      certid=${certid%$'\r'}
-      [[ $certid =~ ^#.* ]] && continue
-      [[ -z $certid ]] && continue
+    while read -r certid; do
       certfile="/opt/minion/server-certs/$certid"
       if [[ ! -f "$certfile" || ! -r "$certfile" ]]; then
         echo "Server certificate $certfile listed in $MINION_SERVER_CERTS_CFG is missing or not readable" >&2
@@ -276,7 +293,7 @@ configure() {
         echo "Failed to import $certfile into $CACERTS as alias \"$certid\"; check that it is a valid certificate" >&2
         exit ${E_INIT_CONFIG}
       fi
-    done < "$MINION_SERVER_CERTS_CFG"
+    done < <(readConfigEntries "$MINION_SERVER_CERTS_CFG")
   fi
 }
 
