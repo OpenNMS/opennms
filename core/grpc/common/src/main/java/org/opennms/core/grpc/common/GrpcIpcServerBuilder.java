@@ -116,7 +116,7 @@ public class GrpcIpcServerBuilder implements GrpcIpcServer {
                 builder.sslContext(buildSslContext());
             } catch (IllegalStateException e) {
                 tlsSetupFailure = e;
-                LOG.error(e.getMessage());
+                LOG.error(e.getMessage(), e);
                 throw e;
             }
             LOG.info("TLS enabled for Grpc IPC Server");
