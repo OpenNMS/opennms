@@ -76,11 +76,11 @@ describe('DaemonManagementTable.vue', () => {
     expect(wrapper.findAll('[data-test^="reload-"]')).toHaveLength(RELOADABLE_DAEMONS.length)
   })
 
-  it('tags each daemon with whether it reports the reload result', async () => {
+  it('shows the daemon, reload behavior and action columns', async () => {
     const wrapper = await mountTable()
-    expect(wrapper.find('[data-test="outcome-Pollerd"]').text()).toBe('Reported')
-    expect(wrapper.find('[data-test="outcome-Enlinkd"]').text()).toBe('Not reported, check the log')
-    expect(wrapper.find('[data-test="outcome-PerspectivePoller"]').text()).toBe('Success only, check the log')
+    const headers = wrapper.findAll('[data-test="daemons-table"] th').map(th => th.text())
+    expect(headers).toEqual(['Daemon', 'Reload Behavior', 'Actions'])
+    expect(wrapper.find('[data-test^="outcome-"]').exists()).toBe(false)
   })
 
   it('points to the log when the daemon does not report the outcome', async () => {
