@@ -22,6 +22,7 @@
 package org.opennms.web.rest.v1;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
@@ -49,8 +50,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.opennms.netmgt.dao.api.CategoryDao;
+import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.events.api.EventProxy;
+import org.opennms.netmgt.events.api.EventProxyException;
 import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.model.OnmsCategoryCollection;
+import org.opennms.netmgt.model.OnmsNode;
+import org.opennms.netmgt.model.events.EventUtils;
+import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.v2.UserMgmtRestSupport;
@@ -60,6 +67,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.PropertyAccessorFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -89,6 +97,13 @@ public class CategoryRestService extends OnmsRestService {
 
     @Autowired
     private CategoryDao m_categoryDao;
+
+    @Autowired
+    private NodeDao m_nodeDao;
+
+    @Autowired
+    @Qualifier("eventProxy")
+    private EventProxy m_eventProxy;
 
     @Autowired
     private GroupService m_groupService;
@@ -515,7 +530,11 @@ public class CategoryRestService extends OnmsRestService {
             if (!category.getAuthorizedGroups().isEmpty()) {
                 m_support.assertAdmin(securityContext, "Deleting a category that has group authorizations");
             }
+            final List<OnmsNode> members = m_nodeDao.findByCategory(category);
             m_categoryDao.delete(category);
+            for (final OnmsNode node : members) {
+                sendEvent(EventUtils.createNodeCategoryMembershipChangedEvent("ReST", node.getId(), node.getLabel(), null, new String[] { categoryName }));
+            }
             return Response.noContent().build();
         }
         throw getException(Response.Status.BAD_REQUEST, "A category with name '{}' does not exist.", categoryName);
@@ -633,5 +652,13 @@ public class CategoryRestService extends OnmsRestService {
                                                          @Parameter(description = "Group name.", example = "Admin")
                                                          @PathParam("groupName") final String groupName) {
         return context.getResource(GroupRestService.class).listCategories(groupName);
+    }
+
+    private void sendEvent(final Event event) {
+        try {
+            m_eventProxy.send(event);
+        } catch (final EventProxyException e) {
+            throw getException(Response.Status.INTERNAL_SERVER_ERROR, "Cannot send event {} : {}", event.getUei(), e.getMessage());
+        }
     }
 }
