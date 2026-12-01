@@ -26,7 +26,6 @@ import {
   SnmpIfStatus,
   SnmpInterface
 } from '@/types'
-import type { OnmsTagSeverity } from '@opennms/onms-ui'
 import { encodeFiqlPattern } from '@/lib/fiql'
 import { isNumber } from '@/lib/utils'
 import { normalizeMacSearch, type InterfaceListMode } from './hooks/useInterfaceListing'
@@ -251,6 +250,32 @@ export const ipInterfaceStatus = (isManaged?: string | null) => {
 }
 
 /**
+ * The ifservices status codes, as the legacy availability box worded them. Only 'A' has a figure;
+ * every other code is a reason there is none.
+ *
+ * The source of truth is OnmsMonitoredService.STATUS_MAP (opennms-model). Keep these in step with it.
+ */
+export const MONITORED_SERVICE_STATUS_LABELS: Record<string, string> = {
+  A: 'Managed',
+  U: 'Unmanaged',
+  D: 'Deleted',
+  F: 'Forced Unmanaged',
+  N: 'Not Monitored',
+  R: 'Rescan to Resume',
+  S: 'Rescan to Suspend',
+  X: 'Remotely Monitored'
+}
+
+/** The label for one ifservices status code; an unrecognised code reads 'Unknown (X)' as above. */
+export const monitoredServiceStatus = (code?: string | null) => {
+  if (!code) {
+    return 'Unknown'
+  }
+
+  return MONITORED_SERVICE_STATUS_LABELS[code] ?? `Unknown (${code})`
+}
+
+/**
  * Which directions of flow data an interface carries, as a label that doubles as the Flows
  * column's sort key -- '' (none) < 'Egress' < 'Ingress' < 'Ingress/Egress' sorts the interfaces
  * with flows together at one end, which is the point of sorting that column.
@@ -352,17 +377,3 @@ export const formatIfSpeed = (ifSpeed: number | null | undefined) => {
 
   return `${ifSpeed} bps`
 }
-
-// The tag colour for an event or alarm severity (any case); grey for one it does not know.
-const SEVERITY_TAGS: Record<string, OnmsTagSeverity> = {
-  critical: 'danger',
-  major: 'danger',
-  minor: 'warn',
-  warning: 'warn',
-  normal: 'success',
-  cleared: 'success',
-  indeterminate: 'secondary'
-}
-
-export const severityTag = (severity: string | undefined): OnmsTagSeverity =>
-  SEVERITY_TAGS[(severity ?? '').toLowerCase()] ?? 'secondary'

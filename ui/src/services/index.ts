@@ -27,16 +27,27 @@ import {
   lookupNodeById,
   resolveNodeId,
   getNodeAlarmStatus,
+  getNodeNotificationStatus,
   getNodeCriticalPath,
   getNodeIpInterfaces,
   getNodeSnmpInterfaces,
-  getNodeAvailabilityPercentage
+  getNodeAvailabilityPercentage,
+  getNodeIdsInCategory,
+  getNodeIdsByIpAddress
 } from './nodeService'
 import { getNodeOutageTimeline } from './nodeAvailabilityTimelineService'
 import { getNodeOutages, getOutages } from './outageService'
 import { nodeExistsInRequisition } from './requisitionService'
 import { getNodeEnlinkdElements } from './enlinkdService'
 import { getCategories } from './categoryService'
+import {
+  addNodeToCategory,
+  createCategory,
+  deleteCategory,
+  listCategories,
+  removeNodeFromCategory,
+  updateCategoryDescription
+} from './categoryAdminService'
 import { getMonitoringLocations } from './monitoringLocationService'
 import {
   createMonitoringLocation,
@@ -222,6 +233,8 @@ export default {
   getInfo,
   getNodes,
   getNodesByFilterRule,
+  getNodeIdsInCategory,
+  getNodeIdsByIpAddress,
   getAlarms,
   getEvents,
   modifyAlarm,
@@ -229,6 +242,7 @@ export default {
   lookupNodeById,
   resolveNodeId,
   getNodeAlarmStatus,
+  getNodeNotificationStatus,
   getNodeCriticalPath,
   getNodeOutages,
   getOutages,
@@ -247,6 +261,12 @@ export default {
   getNodeAvailabilityPercentage,
   getNodeOutageTimeline,
   getCategories,
+  addNodeToCategory,
+  createCategory,
+  deleteCategory,
+  listCategories,
+  removeNodeFromCategory,
+  updateCategoryDescription,
   getMonitoringLocations,
   createMonitoringLocation,
   deleteMonitoringLocation,

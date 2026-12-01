@@ -83,7 +83,7 @@
 <%@ page import="org.opennms.web.api.ElementConstants" %>
 <% Bootstrap.with(pageContext)
           .headTitleText(headTitle)
-          .breadcrumb("Search", "element/index.jsp")
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", "${nodeLink}")
           .breadcrumb("Interface", "${interfaceLink}")
           .breadcrumb("Service Deleted")

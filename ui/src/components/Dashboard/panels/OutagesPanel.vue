@@ -66,8 +66,8 @@ import { onMounted, ref, watch } from 'vue'
 import type { PanelComponentProps } from '@/types/dashboard'
 import { getCurrentOutages, outageServiceName } from '@/services/outageService'
 import { Outage } from '@/types'
-import { nodeDetailsRoute } from '@/components/Nodes/nodeDetailsRoute'
-import { buildFilterClauses } from '../filter'
+import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import { buildFilterClauses } from '@/services/dashboardFilterService'
 
 const props = defineProps<PanelComponentProps>()
 

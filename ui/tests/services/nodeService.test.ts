@@ -21,7 +21,7 @@
 ///
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getNodeAlarmStatus, getNodeAvailabilityPercentage, getNodeCriticalPath, lookupNodeById, resolveNodeId } from '@/services/nodeService'
+import { getNodeAlarmStatus, getNodeIdsByIpAddress, getNodeIdsInCategory, getNodeAvailabilityPercentage, getNodeCriticalPath, getNodeNotificationStatus, lookupNodeById, resolveNodeId } from '@/services/nodeService'
 import { rest, v2 } from '@/services/axiosInstances'
 
 vi.mock('@/services/axiosInstances', () => ({
@@ -66,7 +66,7 @@ describe('nodeService.getNodeAlarmStatus', () => {
   })
 
   it('asks v2 for the node\'s alarm summary', async () => {
-    const status = { severity: 'MAJOR', nodeDown: false, interfacesDown: 0, servicesDown: 1, acknowledgedCount: 0, unacknowledgedCount: 1 }
+    const status = { severity: 'MAJOR', unacknowledgedCount: 1, unacknowledgedBySeverity: { CRITICAL: 0, MAJOR: 1, MINOR: 0, WARNING: 0 }}
     vi.mocked(v2.get).mockResolvedValue({ status: 200, data: status })
 
     const result = await getNodeAlarmStatus('144')
@@ -79,6 +79,28 @@ describe('nodeService.getNodeAlarmStatus', () => {
     vi.mocked(v2.get).mockRejectedValue(new Error('boom'))
 
     expect((await getNodeAlarmStatus('144')).success).toBe(false)
+  })
+})
+
+describe('nodeService.getNodeNotificationStatus', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('asks v2 for the node\'s notification counts', async () => {
+    const status = { user: 'admin', yourOutstanding: 2, allOutstanding: 5, total: 40 }
+    vi.mocked(v2.get).mockResolvedValue({ status: 200, data: status })
+
+    const result = await getNodeNotificationStatus('144')
+
+    expect(v2.get).toHaveBeenCalledWith('/nodes/144/notificationStatus')
+    expect(result).toEqual(expect.objectContaining({ success: true, payload: status }))
+  })
+
+  it('answers a failed result when the request fails', async () => {
+    vi.mocked(v2.get).mockRejectedValue(new Error('boom'))
+
+    expect((await getNodeNotificationStatus('144')).success).toBe(false)
   })
 })
 
@@ -282,5 +304,56 @@ describe('nodeService.lookupNodeById', () => {
     const result = await lookupNodeById('42')
 
     expect(result.success).toBe(false)
+  })
+})
+
+describe('nodeService node id lookups', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('getNodeIdsInCategory searches by category name and returns numeric ids', async () => {
+    vi.mocked(v2.get).mockResolvedValue({ status: 200, data: { node: [{ id: 3 }, { id: '7' }, { id: null }] }})
+
+    expect(await getNodeIdsInCategory('Routers')).toEqual([3, 7])
+    expect(v2.get).toHaveBeenCalledWith('/nodes?_s=category.name==Routers&limit=0')
+  })
+
+  it('getNodeIdsByIpAddress searches by interface address', async () => {
+    vi.mocked(v2.get).mockResolvedValue({ status: 200, data: { node: [{ id: 5 }] }})
+
+    expect(await getNodeIdsByIpAddress('10.0.0.1')).toEqual([5])
+    expect(v2.get).toHaveBeenCalledWith('/nodes?_s=ipInterface.ipAddress==10.0.0.1&limit=0')
+  })
+
+  // the value is encoded twice (see lib/fiql), so the server's split on , ; ( ) can't see it
+  it('getNodeIdsInCategory encodes FIQL and URL characters in the category name', async () => {
+    vi.mocked(v2.get).mockResolvedValue({ status: 200, data: { node: [] }})
+
+    await getNodeIdsInCategory('Routers,Switches;(Core) & Edge')
+
+    expect(v2.get).toHaveBeenCalledWith('/nodes?_s=category.name==Routers%252CSwitches%253B%2528Core%2529%2520%2526%2520Edge&limit=0')
+  })
+
+  it('getNodeIdsByIpAddress keeps * as a wildcard and encodes the rest', async () => {
+    vi.mocked(v2.get).mockResolvedValue({ status: 200, data: { node: [] }})
+
+    await getNodeIdsByIpAddress('10.0.*.1,2')
+
+    expect(v2.get).toHaveBeenCalledWith('/nodes?_s=ipInterface.ipAddress==10.0.*.1%252C2&limit=0')
+  })
+
+  it('both reject when the request fails', async () => {
+    vi.mocked(v2.get).mockRejectedValue(new Error('boom'))
+
+    await expect(getNodeIdsInCategory('Routers')).rejects.toThrow('boom')
+    await expect(getNodeIdsByIpAddress('10.0.0.1')).rejects.toThrow('boom')
+  })
+
+  it('both answer no ids for an empty body', async () => {
+    vi.mocked(v2.get).mockResolvedValue({ status: 204, data: '' })
+
+    expect(await getNodeIdsInCategory('Routers')).toEqual([])
+    expect(await getNodeIdsByIpAddress('10.0.0.1')).toEqual([])
   })
 })

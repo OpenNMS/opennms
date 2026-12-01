@@ -524,7 +524,7 @@ describe('useEventConfigDetailStore', () => {
     store.selectedSource = mockSource
     const error = new Error('Network error')
     vi.mocked(filterEventConfigEvents).mockRejectedValue(error)
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const initialEvents = [...store.events]
     const initialPagination = { ...store.eventsPagination }
@@ -534,6 +534,7 @@ describe('useEventConfigDetailStore', () => {
     expect(store.events).toEqual(initialEvents)
     expect(store.eventsPagination).toEqual(initialPagination)
     expect(store.isLoading).toBe(false)
+    expect(consoleError).toHaveBeenCalled()
   })
 
   it('should handle changing source and fetching events', async () => {
@@ -563,12 +564,23 @@ describe('useEventConfigDetailStore', () => {
       { id: 8, uei: 'uei.opennms.org/b', eventLabel: 'B', severity: 'Major', enabled: true, eventOrder: 2 }
     ]
 
+    it('startEventsReorder says so when no source has loaded', async () => {
+      store.selectedSource = null
+
+      const result = await store.startEventsReorder()
+
+      expect(result).toEqual({ success: false, message: 'The event source has not loaded, so its events cannot be reordered.' })
+      expect(getOrderedEventConfigEvents).not.toHaveBeenCalled()
+      expect(store.eventsReorderMode).toBe(false)
+    })
+
     it('startEventsReorder enters the mode and fetches the ordered list', async () => {
       store.selectedSource = mockSource
       vi.mocked(getOrderedEventConfigEvents).mockResolvedValue(orderedEvents)
 
-      await store.startEventsReorder()
+      const result = await store.startEventsReorder()
 
+      expect(result.success).toBe(true)
       expect(store.eventsReorderMode).toBe(true)
       expect(getOrderedEventConfigEvents).toHaveBeenCalledWith(mockSource.id)
       expect(store.orderedEvents).toEqual(orderedEvents)
@@ -577,16 +589,19 @@ describe('useEventConfigDetailStore', () => {
       expect(store.eventsReorderMode).toBe(false)
     })
 
-    it('fetchOrderedEvents failure leaves the reorder mode and says why', async () => {
+    it('fetchOrderedEvents failure leaves the reorder mode and returns the message', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       store.selectedSource = mockSource
       vi.mocked(getOrderedEventConfigEvents).mockRejectedValue(new Error('boom'))
 
-      await store.startEventsReorder()
+      const result = await store.startEventsReorder()
 
+      expect(result).toEqual({ success: false, message: 'Failed to load the event order. Try again.' })
       expect(store.orderedEvents).toEqual([])
       // an empty reorder view with no explanation is worse than no reorder view
       expect(store.eventsReorderMode).toBe(false)
-      expect(mockShowSnackBar).toHaveBeenCalledWith({ msg: 'Failed to load the event order. Try again.', error: true })
+      expect(mockShowSnackBar).not.toHaveBeenCalled()
+      expect(consoleError).toHaveBeenCalled()
     })
 
     it('saveEventsOrder refreshes the table page on success', async () => {
@@ -613,12 +628,14 @@ describe('useEventConfigDetailStore', () => {
     })
 
     it('saveEventsOrder without a selected source fails fast', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       store.selectedSource = null
 
       const result = await store.saveEventsOrder([7, 8])
 
       expect(result.ok).toBe(false)
       expect(updateEventConfigEventsOrder).not.toHaveBeenCalled()
+      expect(consoleError).toHaveBeenCalled()
     })
 
     it('loading a source drops reorder state left over from another source', async () => {
