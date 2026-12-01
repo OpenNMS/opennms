@@ -28,7 +28,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -120,17 +119,8 @@ public class KarDependencyHandler implements Runnable {
         }
 
         // All set, install the features
-        final Set<String> featuresToInstall = features.stream()
-                .map(Feature::toInstallString)
-                .collect(Collectors.toSet());
-        try {
-            LOG.info("Installing features: {}", featuresToInstall);
-            featuresService.installFeatures(featuresToInstall, EnumSet.noneOf(FeaturesService.Option.class));
-        } catch (Exception e) {
-            extenderStatus.error("Failed to install one or more features", e);
-        }
-
-        extenderStatus.karsDone(String.format("%s KAR features installed", featuresToInstall.size()));
+        final int installed = new BootFeatureInstaller(featuresService, extenderStatus).install(features, "KAR");
+        extenderStatus.karsDone(String.format("%s KAR features installed", installed));
     }
 
     private List<URI> getFeaturesUrisForKar(String kar) {

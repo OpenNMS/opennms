@@ -21,6 +21,7 @@
  */
 package org.opennms.karaf.extender;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -31,11 +32,9 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Dictionary;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -45,7 +44,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.apache.karaf.features.FeaturesService;
-import org.apache.karaf.features.FeaturesService.Option;
 import org.apache.karaf.kar.KarService;
 import org.opennms.core.health.api.DefaultPassiveHealthCheck;
 import org.opennms.core.health.api.Response;
@@ -174,10 +172,9 @@ public class KarafExtender {
             LOG.debug("No repositories to install.");
         }
 
-        final Set<String> featuresToInstall = featuresBoot.stream()
+        final List<Feature> featuresToInstall = featuresBoot.stream()
                 .filter(f -> f.getKarDependency() == null) // Exclude any features depending on .kars
-                .map(Feature::toInstallString)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+                .collect(Collectors.toList());
 
         if (!featuresToInstall.isEmpty()) {
             // Because of the fix for the following issue, we need to call the
@@ -189,13 +186,9 @@ public class KarafExtender {
             // https://github.com/apache/karaf/pull/138
             //
             m_installThread = new Thread(() -> {
-                try {
-                    LOG.info("Installing features: {}", featuresToInstall);
-                    m_featuresService.installFeatures(featuresToInstall, EnumSet.noneOf(Option.class));
-                    m_extenderStatus.featuresDone(String.format("%s non-KAR features installed", featuresToInstall.size()));
-                } catch (Exception e) {
-                    m_extenderStatus.error("Failed to install one or more features", e);
-                }
+                final int installed = new BootFeatureInstaller(m_featuresService, m_extenderStatus)
+                        .install(featuresToInstall, "non-KAR");
+                m_extenderStatus.featuresDone(String.format("%s non-KAR features installed", installed));
             });
             m_installThread.setName("Karaf-Extender-Feature-Install");
             m_installThread.start();
@@ -298,6 +291,7 @@ public class KarafExtender {
     }
 
     public List<Feature> getFeaturesIn(Path featuresBootFile) throws IOException {
+        final String source = describe(featuresBootFile);
         final List<Feature> features = Lists.newLinkedList();
         for (String line : getLinesIn(featuresBootFile)) {
             final Matcher m = FEATURE_VERSION_PATTERN.matcher(line);
@@ -309,10 +303,22 @@ public class KarafExtender {
                     .withName(m.group("name"))
                     .withVersion(m.group("version"))
                     .withKarDependency(attributes.get(WAIT_FOR_KAR_ATTRIBUTE))
+                    .withSource(source)
                     .build();
             features.add(feature);
         }
         return features;
+    }
+
+    /**
+     * Names a file for log and health check messages: relative to Karaf home
+     * (for example {@code etc/featuresBoot.d/kafka.boot}) when it is inside it.
+     */
+    private String describe(Path file) {
+        final Path home = m_karafHome.toAbsolutePath().normalize();
+        final Path absolute = file.toAbsolutePath().normalize();
+        final Path path = absolute.startsWith(home) ? home.relativize(absolute) : absolute;
+        return path.toString().replace(File.separatorChar, '/');
     }
 
     public List<Feature> getFeaturesBoot() throws IOException {
@@ -439,49 +445,79 @@ public class KarafExtender {
         m_defaultPassiveHealthCheck = defaultPassiveHealthCheck;
     }
 
+    /**
+     * Reports progress to the "Karaf extender" health check.
+     * <p>
+     * Errors are sticky: once one is reported, the health check stays at {@link Status#Failure}
+     * and lists every error, even after both install threads are done. The two install threads
+     * share this object, so its methods are synchronized.
+     */
     public class ExtenderStatus {
         private String featuresToInstallDone = null;
         private String karDependencyInstallDone = null;
+        private final List<String> errors = new ArrayList<>();
 
         public void info(String messagePattern, Object... argArray) {
             LOG.info(messagePattern, argArray);
-            setResponse(Status.Starting, messagePattern, argArray);
+            setResponse(Status.Starting, format(messagePattern, argArray));
         }
 
         public void warn(String messagePattern, Object... argArray) {
             LOG.warn(messagePattern, argArray);
-            setResponse(Status.Starting, messagePattern, argArray);
+            setResponse(Status.Starting, format(messagePattern, argArray));
         }
 
-        public void error(String messagePattern, Object... argArray) {
+        public synchronized void error(String messagePattern, Object... argArray) {
             LOG.error(messagePattern, argArray);
-            setResponse(Status.Failure, messagePattern, argArray);
+            errors.add(format(messagePattern, argArray));
+            setResponse(Status.Failure, null);
         }
 
-        private void setResponse(Status status, String messagePattern, Object[] argArray) {
+        private String format(String messagePattern, Object[] argArray) {
             var formattingTuple = MessageFormatter.arrayFormat(messagePattern, argArray);
-            var failureMessage = new StringBuffer(formattingTuple.getMessage());
+            var message = new StringBuilder(formattingTuple.getMessage());
             var throwable = formattingTuple.getThrowable();
             if (throwable != null) {
-                failureMessage.append(": ");
-                failureMessage.append(throwable.getMessage());
+                message.append(": ");
+                message.append(throwable.getMessage());
             }
-            m_defaultPassiveHealthCheck.setResponse(new Response(status, failureMessage.toString()), false);
+            return message.toString();
         }
 
-        public void featuresDone(String message) {
+        /**
+         * Sets the health check response. When any error has been reported, the status is
+         * {@link Status#Failure} and the message ends with the list of errors.
+         */
+        private synchronized void setResponse(Status status, String message) {
+            final StringBuilder sb = new StringBuilder();
+            if (message != null && !message.isEmpty()) {
+                sb.append(message);
+            }
+            if (!errors.isEmpty()) {
+                status = Status.Failure;
+                if (sb.length() > 0 && !message.endsWith(" ")) {
+                    sb.append(". ");
+                }
+                sb.append(errors.size() == 1 ? "Problem: " : errors.size() + " problems: ");
+                sb.append(String.join("; ", errors));
+            }
+            final Response response = sb.length() > 0 ? new Response(status, sb.toString()) : new Response(status);
+            m_defaultPassiveHealthCheck.setResponse(response, false);
+        }
+
+        public synchronized void featuresDone(String message) {
             featuresToInstallDone = Objects.requireNonNull(message);
             areWeCompletelyDone();
         }
 
-        public void karsDone(String message) {
+        public synchronized void karsDone(String message) {
             karDependencyInstallDone = Objects.requireNonNull(message);
             areWeCompletelyDone();
         }
 
         private void areWeCompletelyDone() {
             if (featuresToInstallDone != null && karDependencyInstallDone != null) {
-                StringBuffer message = new StringBuffer();
+                StringBuilder message = new StringBuilder();
                 if (!featuresToInstallDone.isEmpty()) {
                     message.append(featuresToInstallDone);
                     message.append(". ");
@@ -490,11 +526,7 @@ public class KarafExtender {
                     message.append(karDependencyInstallDone);
                     message.append(". ");
                 }
-                if (message.length() > 0) {
-                    m_defaultPassiveHealthCheck.setResponse(new Response(Status.Success, message.toString()), false);
-                } else {
-                    m_defaultPassiveHealthCheck.setResponse(new Response(Status.Success), false);
-                }
+                setResponse(Status.Success, message.toString());
             }
         }
     }
