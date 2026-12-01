@@ -28,8 +28,6 @@ import org.junit.rules.TemporaryFolder;
 import org.opennms.core.xml.JaxbUtils;
 import org.opennms.netmgt.config.api.EventConfDao;
 import org.opennms.netmgt.config.datacollection.DatacollectionGroup;
-import org.opennms.netmgt.xml.eventconf.EnterpriseIdPartition;
-import org.opennms.netmgt.xml.eventconf.EventOrdering;
 import org.opennms.netmgt.xml.eventconf.Events;
 import org.opennms.web.rest.v2.model.mibcompiler.MibCompileResultDto;
 import org.opennms.web.rest.v2.model.mibcompiler.MibDataCollectionPreviewDto;
@@ -388,10 +386,12 @@ public class MibFileServiceTest {
         final EventConfPersistenceService persistence = mock(EventConfPersistenceService.class);
         when(persistence.findSourcesByUei(anyCollection())).thenReturn(Map.of(uei, Map.of("acme.events", true)));
         service.setEventConfPersistenceService(persistence);
-        // acme.events defines the UEI for the same trap, so it is listed once; vendor.events uses its own UEI
+        // acme.events defines the UEI for some instances of the same trap, so it is listed once, as a UEI
+        // duplicate; vendor.events, evaluated next, defines the trap under its own UEI
         final Map<String, Events> sources = new LinkedHashMap<>();
-        sources.put("acme.events",
-                JaxbUtils.unmarshal(Events.class, trapEventsXml(uei, ".1.3.6.1.4.1.99999", "6", "3")));
+        final String community = "<maskelement><mename>community</mename><mevalue>private</mevalue></maskelement>";
+        sources.put("acme.events", JaxbUtils.unmarshal(Events.class,
+                trapEventsXml(uei, ".1.3.6.1.4.1.99999", "6", "3").replace("</mask>", community + "</mask>")));
         sources.put("vendor.events", JaxbUtils.unmarshal(Events.class,
                 trapEventsXml("uei.opennms.org/vendor/acme/linkDown", ".1.3.6.1.4.1.99999", "6", "3")));
         service.setEventConfDao(eventConfDao(sources));
@@ -405,9 +405,7 @@ public class MibFileServiceTest {
 
     /** An event configuration DAO whose loaded configuration holds the sources, in the given order. */
     private static EventConfDao eventConfDao(Map<String, Events> sources) {
-        final Events root = new Events();
-        sources.forEach(root::addLoadedEventFile);
-        root.initialize(new EnterpriseIdPartition(), new EventOrdering());
+        final Events root = MibTrapConflictsTest.configuration(sources);
         final EventConfDao dao = mock(EventConfDao.class);
         when(dao.getRootEvents()).thenReturn(root);
         return dao;

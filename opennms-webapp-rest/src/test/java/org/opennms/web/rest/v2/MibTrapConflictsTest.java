@@ -23,15 +23,17 @@ package org.opennms.web.rest.v2;
 
 import static org.junit.Assert.assertEquals;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
 import org.opennms.core.xml.JaxbUtils;
+import org.opennms.netmgt.config.DefaultEventConfDao;
+import org.opennms.netmgt.model.EventConfEvent;
 import org.opennms.netmgt.model.EventConfSource;
-import org.opennms.netmgt.xml.eventconf.EnterpriseIdPartition;
-import org.opennms.netmgt.xml.eventconf.EventOrdering;
+import org.opennms.netmgt.xml.eventconf.Event;
 import org.opennms.netmgt.xml.eventconf.Events;
 import org.opennms.web.rest.v2.model.mibcompiler.MibEventSourceDto;
 
@@ -138,37 +140,140 @@ public class MibTrapConflictsTest {
     @Test
     public void onlyDefinitionsBeforeTheFirstFullMatchOfASourceAreReported() {
         final String conditional = trapMask(ENTERPRISE, "6", "3", element("community", "private"));
-        final String full = trapMask(ENTERPRISE, "6", "3");
-        final Map<String, Events> sources = new LinkedHashMap<>();
-        sources.put("conditional-first.events",
-                events(event("uei.example/a/conditional", conditional), event("uei.example/a/full", full)));
-        sources.put("full-first.events",
-                events(event("uei.example/b/full", full), event("uei.example/b/conditional", conditional)));
+        final Events configuration = configuration(Map.of(VENDOR, events(
+                event("uei.example/conditional", conditional),
+                event("uei.example/full", trapMask(ENTERPRISE, "6", "3")),
+                event("uei.example/later", conditional))));
 
         assertEquals(Map.of(NEW_UEI, List.of(
-                conflict("conditional-first.events", "uei.example/a/conditional", true),
-                conflict("conditional-first.events", "uei.example/a/full", false),
-                conflict("full-first.events", "uei.example/b/full", false))), find(configuration(sources)));
+                conflict(VENDOR, "uei.example/conditional", true),
+                conflict(VENDOR, "uei.example/full", false))), find(configuration));
     }
 
     @Test
-    public void sourcesAreReportedInEvaluationOrder() {
+    public void sourcesAreReportedInEvaluationOrderUpToTheFirstFullMatch() {
+        // the third source never sees the trap today: the second one takes it
         final Map<String, Events> sources = new LinkedHashMap<>();
-        sources.put("first.events", events(event("uei.example/first", trapMask(ENTERPRISE, "6", "3"))));
+        sources.put("first.events", events(event("uei.example/first",
+                trapMask(ENTERPRISE, "6", "3", element("community", "private")))));
         sources.put("second.events", events(event("uei.example/second", trapMask(ENTERPRISE, "6", "3"))));
+        sources.put("third.events", events(event("uei.example/third", trapMask(ENTERPRISE, "6", "3"))));
 
         assertEquals(Map.of(NEW_UEI, List.of(
-                conflict("first.events", "uei.example/first", false),
+                conflict("first.events", "uei.example/first", true),
                 conflict("second.events", "uei.example/second", false))), find(configuration(sources)));
     }
 
     @Test
-    public void enterpriseIdPrefixIsNotReported() {
-        // OpenNMS looks a trap's definitions up by its exact enterprise ID, so a definition whose enterprise ID
-        // is a prefix pattern never receives the trap
-        final Events configuration = vendor(trapMask(".1.3.6.1.4.1.99999%", "6", "3"));
+    public void targetThatMatchesTheTrapTodayHidesTheSourcesAfterIt() {
+        // re-saving a source: the sources after it do not have the trap today, so they lose nothing
+        final Map<String, Events> sources = new LinkedHashMap<>();
+        sources.put("before.events", events(event("uei.example/before",
+                trapMask(ENTERPRISE, "6", "3", element("community", "private")))));
+        sources.put(TARGET, events(event(NEW_UEI, trapMask(ENTERPRISE, "6", "3"))));
+        sources.put("after.events", events(event("uei.example/after", trapMask(ENTERPRISE, "6", "3"))));
+
+        assertEquals(Map.of(NEW_UEI, List.of(conflict("before.events", "uei.example/before", true))),
+                find(configuration(sources)));
+    }
+
+    @Test
+    public void definitionsOfOneUeiInASourceAreListedOnceAndAFullMatchWins() {
+        final Events configuration = configuration(Map.of(VENDOR, events(
+                event(VENDOR_UEI, trapMask(ENTERPRISE, "6", "3", element("community", "private"))),
+                event(VENDOR_UEI, trapMask(ENTERPRISE, "6", "3")))));
+
+        assertEquals(Map.of(NEW_UEI, List.of(conflict(VENDOR, VENDOR_UEI, false))), find(configuration));
+    }
+
+    @Test
+    public void definitionForEventsFromTrapdIsAFullMatch() {
+        // trapd is the source of every event it creates from a trap
+        final Events configuration = vendor(trapMask(ENTERPRISE, "6", "3", element("source", "trapd")));
+
+        assertEquals(Map.of(NEW_UEI, List.of(conflict(VENDOR, VENDOR_UEI, false))), find(configuration));
+    }
+
+    @Test
+    public void definitionForEventsFromAnotherDaemonIsNotReported() {
+        final Events configuration = vendor(trapMask(ENTERPRISE, "6", "3", element("source", "syslogd")));
 
         assertEquals(Map.of(), find(configuration));
+    }
+
+    @Test
+    public void genericTrapIsCheckedWithTheEnterpriseIdAsTrapOid() {
+        // an SNMPv2 generic trap that carries snmpTrapEnterprise has the enterprise ID as its trap OID
+        final Events configuration = vendor("<mask>" + element("trapoid", ENTERPRISE) + "</mask>");
+        final Events newEvents = events(event(NEW_UEI, trapMask(ENTERPRISE, "2", "0")));
+
+        assertEquals(Map.of(NEW_UEI, List.of(conflict(VENDOR, VENDOR_UEI, false))),
+                MibTrapConflicts.find(newEvents, configuration, TARGET));
+    }
+
+    @Test
+    public void enterpriseIdPatternIsReported() {
+        final Events configuration = vendor(trapMask(".1.3.6.1.4.1.99999.%", "6", "3"));
+
+        assertEquals(Map.of(NEW_UEI, List.of(conflict(VENDOR, VENDOR_UEI, false))), find(configuration));
+    }
+
+    @Test
+    public void enterpriseIdPatternWithAVarbindIsAPartialMatch() {
+        // OpenNMS tests a definition with an enterprise ID pattern against every trap
+        final Events configuration = configuration(Map.of(VENDOR, events(
+                event(VENDOR_UEI + "/prefix", trapMask(".1.3.6.1.4.1.99999.%", "6", "3", VARBIND)),
+                event(VENDOR_UEI + "/regex", trapMask("~^\\.1\\.3\\.6\\.1\\.4\\.1\\.99999\\..*", "6", "3", VARBIND)),
+                event(VENDOR_UEI + "/otherPrefix", trapMask(".1.3.6.1.4.1.88888.%", "6", "3", VARBIND)))));
+
+        assertEquals(Map.of(NEW_UEI, List.of(
+                conflict(VENDOR, VENDOR_UEI + "/prefix", true),
+                conflict(VENDOR, VENDOR_UEI + "/regex", true))), find(configuration));
+    }
+
+    @Test
+    public void vendorFallbackIsNotReported() {
+        // like the shipped .../EnterpriseDefault definitions: every trap of a vendor that has no own definition
+        final Events configuration = vendor("<mask>" + element("id", ".1.3.6.1.4.1.99999.%")
+                + element("generic", "6") + "</mask>");
+
+        assertEquals(Map.of(), find(configuration));
+    }
+
+    @Test
+    public void vendorFallbackBeforeAnExistingTargetIsReported() {
+        // the fallback keeps the traps: the new definitions never receive them
+        final String fallback = "<mask>" + element("id", ".1.3.6.1.4.1.99999.%") + element("generic", "6") + "</mask>";
+        final Map<String, Events> sources = new LinkedHashMap<>();
+        sources.put("fallback.events", events(
+                event("uei.example/fallback/lab", fallback.replace("</mask>", element("community", "lab") + "</mask>")),
+                event("uei.example/fallback", fallback)));
+        sources.put(TARGET, events(event(NEW_UEI, trapMask(ENTERPRISE, "6", "3"))));
+
+        assertEquals(Map.of(NEW_UEI, List.of(
+                conflict("fallback.events", "uei.example/fallback/lab", true),
+                conflict("fallback.events", "uei.example/fallback", false))), find(configuration(sources)));
+    }
+
+    @Test
+    public void vendorDefinitionOfAGenericTrapIsReported() {
+        // like the shipped Cisco SNMP_Link_Down: a real definition with alarm data, not a fallback
+        final Events configuration = vendor("<mask>" + element("id", ".1.3.6.1.4.1.99999.%")
+                + element("generic", "2") + "</mask>");
+        final Events newEvents = events(event(NEW_UEI, trapMask(ENTERPRISE, "2", "0")));
+
+        assertEquals(Map.of(NEW_UEI, List.of(conflict(VENDOR, VENDOR_UEI, false))),
+                MibTrapConflicts.find(newEvents, configuration, TARGET));
+    }
+
+    @Test
+    public void vendorFallbackHidesTheSourcesAfterIt() {
+        final Map<String, Events> sources = new LinkedHashMap<>();
+        sources.put("fallback.events", events(event("uei.example/fallback",
+                "<mask>" + element("id", ".1.3.6.1.4.1.99999.%") + element("generic", "6") + "</mask>")));
+        sources.put(VENDOR, events(event(VENDOR_UEI, trapMask(ENTERPRISE, "6", "3"))));
+
+        assertEquals(Map.of(), find(configuration(sources)));
     }
 
     @Test
@@ -215,14 +320,30 @@ public class MibTrapConflictsTest {
     }
 
     /**
-     * The in-memory configuration as DefaultEventConfDao.loadEventsFromDB builds it,
-     * one entry per source, in order.
+     * The in-memory configuration, built by the loader OpenNMS uses (DefaultEventConfDao.loadEventsFromDB),
+     * with the sources in the given evaluation order.
      */
-    private static Events configuration(final Map<String, Events> sources) {
-        final Events root = new Events();
-        sources.forEach(root::addLoadedEventFile);
-        root.initialize(new EnterpriseIdPartition(), new EventOrdering());
-        return root;
+    static Events configuration(final Map<String, Events> sources) {
+        final List<EventConfEvent> rows = new ArrayList<>();
+        int fileOrder = sources.size();
+        for (final Map.Entry<String, Events> entry : sources.entrySet()) {
+            final EventConfSource source = new EventConfSource();
+            source.setName(entry.getKey());
+            // the loader evaluates the source with the highest file order first
+            source.setFileOrder(fileOrder--);
+            int eventOrder = 0;
+            for (final Event event : entry.getValue().getEvents()) {
+                final EventConfEvent row = new EventConfEvent();
+                row.setSource(source);
+                row.setUei(event.getUei());
+                row.setEventOrder(eventOrder++);
+                row.setXmlContent(JaxbUtils.marshal(event));
+                rows.add(row);
+            }
+        }
+        final DefaultEventConfDao dao = new DefaultEventConfDao();
+        dao.loadEventsFromDB(rows, null);
+        return dao.getRootEvents();
     }
 
     private static Events events(final String... events) {

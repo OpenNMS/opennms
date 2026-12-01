@@ -169,10 +169,13 @@ public interface MibRestApi {
                     + "First come the sources that define the same UEI, compared without surrounding whitespace; "
                     + "disabled definitions count. Then come the enabled definitions that match the same traps "
                     + "under another UEI: the trap built from the enterprise ID, generic type and specific type "
-                    + "of each definition is matched as OpenNMS matches a received trap. A partial definition also "
-                    + "requires varbinds, a host or a community, for example, so it matches only some instances "
-                    + "of the trap. The source the events are saved as (the source query parameter, for example "
-                    + "IF-MIB.events) and the catch-all source are left out. The compiled MIB is not needed. "
+                    + "of each definition is matched as OpenNMS matches a received trap, source by source in "
+                    + "evaluation order up to the first source that matches the whole trap. A partial definition "
+                    + "also requires varbinds, a host or a community, for example, so it matches only some "
+                    + "instances of the trap; a source is partial for a UEI only if all its definitions of that UEI "
+                    + "are. The source the events are saved as (the source query parameter, for example "
+                    + "IF-MIB.events), the catch-all source, and vendor fallbacks (an enterprise ID pattern with "
+                    + "no specific type or trap OID) are left out. The compiled MIB is not needed. "
                     + "At most 10 MB and 10000 distinct UEIs per request.",
             operationId = "findMibExistingUeis"
     )

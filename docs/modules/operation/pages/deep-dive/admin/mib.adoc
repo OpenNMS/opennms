@@ -101,6 +101,7 @@ The new definitions replace the conflicting definitions, and {page-component-tit
 * An existing `<MIB module name>.events` source keeps its position when you replace it.
 The new definitions replace only the definitions of sources that are evaluated after it.
 Sources that are evaluated before it keep their definitions, and {page-component-title} does not use the new ones.
+If such a definition matches only some instances of a trap (tagged *some traps*, see <<mib-trap-check>>), the new definition receives the other instances, and the sources after it lose them.
 
 {page-component-title} does not load disabled event definitions, so they are not in these groups.
 If you enable a disabled definition again, these rules apply to it.
@@ -120,21 +121,30 @@ You can also change the source order on the event configuration page after the s
 ==== How the trap check works
 
 For each generated definition, {page-component-title} builds a trap from the enterprise ID, generic type, and specific type of its mask.
-It then looks for the definitions in each other event source that match this trap, with the same rules that it uses for a received trap.
-These rules include patterns in the existing masks, such as a regular expression for the specific type, and definitions that match by trap OID.
-The trap is checked with the trap OID of an SNMPv1 trap and with the trap OID of an SNMPv2 notification.
+It then looks for the definitions that match this trap in the event sources, in evaluation order, with the same rules that it uses for a received trap.
+These rules include patterns in the existing masks, such as a regular expression for the specific type or an enterprise ID pattern like `.1.3.6.1.4.1.9.%`, and definitions that match by trap OID.
+The trap is checked with each trap OID that it can have, for example the trap OID of an SNMPv1 trap and that of an SNMPv2 notification.
 
+* The first source with a definition that matches the whole trap is the one that handles the trap today.
+The sources after it are not listed, because they do not receive the trap now and lose nothing.
+If that first source is `<MIB module name>.events` itself, nothing after it is listed.
 * Some definitions also need certain varbinds, a host, or a community, for example.
 Such a definition matches only some instances of the trap, and it is tagged *some traps*.
-It is listed when its mask names the same enterprise ID and its other trap elements match.
-A new source that is evaluated before it still takes over all instances of the trap.
+It is listed when {page-component-title} tests it against the trap, which means that its enterprise ID is the same or a pattern that matches, and its other trap elements match.
+A new source that is evaluated before it still takes over all instances of the trap, unless the new definition also has such conditions.
 * Within one source, only the definitions before its first definition that matches the whole trap are listed.
 {page-component-title} never uses the later ones for that trap.
+* If several definitions of one source have the same UEI, the source is listed once for that UEI.
+It is tagged *some traps* only if all of these definitions match only some instances.
 
 The check leaves out these definitions:
 
 * The definitions of the target source `<MIB module name>.events`, because the save replaces them.
 * The catch-all source `opennms.catch-all.events`, because it matches every trap by design.
+* A vendor's fallback for the enterprise-specific traps that it has no own definition for, such as the `.../EnterpriseDefault` definitions of the shipped vendor event files.
+Such a definition has an enterprise ID pattern, no specific type or trap OID, and the generic type 6 or none.
+Like the catch-all, it exists to be replaced by more specific definitions, so the save takes these traps over without a confirmation.
+If its source is evaluated before an existing `<MIB module name>.events` source, it is listed, because it keeps these traps and the new definitions do not receive them.
 * Disabled definitions, because {page-component-title} does not load them.
 * A generated definition is not checked if its mask has no single enterprise ID, generic type, and specific type, for example after you change one of them to a pattern.
 
@@ -142,6 +152,7 @@ NOTE: The trap check uses the event configuration that {page-component-title} ha
 After another change to the event configuration, it can take a moment until the check includes that change.
 A definition with a priority is used before the definitions of all sources, whatever the order of its source.
 For such a definition, the confirmation may show the wrong group.
+The check also ignores the varbinds and other conditions that you add to the new definitions, so it can list a conflict for instances of a trap that the new definition does not take.
 
 [[mib-generate-data-collection]]
 == Generate data collection

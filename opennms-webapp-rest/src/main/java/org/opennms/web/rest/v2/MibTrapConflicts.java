@@ -25,11 +25,14 @@ import static org.opennms.netmgt.xml.eventconf.Maskelement.TAG_SNMP_EID;
 import static org.opennms.netmgt.xml.eventconf.Maskelement.TAG_SNMP_GENERIC;
 import static org.opennms.netmgt.xml.eventconf.Maskelement.TAG_SNMP_SPECIFIC;
 import static org.opennms.netmgt.xml.eventconf.Maskelement.TAG_SNMP_TRAPOID;
+import static org.opennms.netmgt.xml.eventconf.Maskelement.TAG_SOURCE;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,27 +52,36 @@ import org.opennms.web.rest.v2.model.mibcompiler.MibEventSourceDto;
  * whatever their UEIs. Traps are matched by the mask, not by the UEI, so a vendor source that defines a
  * trap under its own UEI loses that trap to a new source that is evaluated before it.
  * <p>
- * For each new definition, a trap is built from its enterprise ID, generic type and specific type, and
- * each source's own matcher looks for the first definition that matches it, with the same rules as
- * when OpenNMS receives the trap. The trap is built twice, once with the trap OID that an SNMPv1 trap
- * has and once with the one that an SNMPv2 notification has, so that definitions which match the trap
- * OID are found too.
+ * For each new definition, a trap is built from its enterprise ID, generic type and specific type, once
+ * for each trap OID such a trap can have (SNMPv1 and SNMPv2). The sources are asked in evaluation order
+ * for the first definition that matches it, each with its own matcher and so with the rules OpenNMS uses
+ * when it receives the trap. The first source with a match is the one that handles the trap today, so
+ * the sources after it are not asked. If that is the target source, which the save replaces, nothing
+ * after it changes either.
  * <p>
- * The built trap has no varbinds, host or community. A definition that also requires one of those
- * matches only some instances of the trap, but a new source evaluated before it still takes all of them.
- * Such a definition is reported as a partial match when it names the trap's enterprise ID and its other
- * trap elements (generic, specific, trap OID) match. Within a source only the definitions that come
- * before its first full match are reported, since the later ones never see the trap.
+ * The built trap comes from trapd and has no varbinds, host or community. A definition that also requires
+ * one of those matches only some instances of the trap, but a source evaluated before it still takes all
+ * of them. Such a definition is reported as a partial match when OpenNMS tests it against the trap (its
+ * enterprise ID is the trap's, or a pattern) and its other trap elements match. Only the partial matches
+ * that come before the first full match are reported, since the later ones never see the trap.
  * <p>
  * Left out: the target source (saving replaces it), the catch-all source (it matches every trap by
- * design), disabled definitions (they are not loaded), and new definitions whose enterprise ID, generic
- * type or specific type is missing, has several values or is a pattern.
+ * design), a vendor's fallback for its enterprise-specific traps without a definition (an enterprise ID
+ * pattern with no specific type or trap OID; like the catch-all, replacing it is what a new definition is
+ * for) unless its source is evaluated before an existing target source, disabled
+ * definitions (they are not loaded), and new definitions whose enterprise ID, generic type or specific type
+ * is missing, has several values or is a pattern.
  */
 final class MibTrapConflicts {
 
-    /** The mask elements that a trap alone decides; every other element and every varbind is an extra condition. */
+    /**
+     * The mask elements that a trap from trapd alone decides; every other element and every varbind is an
+     * extra condition.
+     */
     private static final Set<String> TRAP_ELEMENTS =
-            Set.of(TAG_SNMP_EID, TAG_SNMP_GENERIC, TAG_SNMP_SPECIFIC, TAG_SNMP_TRAPOID);
+            Set.of(TAG_SNMP_EID, TAG_SNMP_GENERIC, TAG_SNMP_SPECIFIC, TAG_SNMP_TRAPOID, TAG_SOURCE);
+    /** The source of the events that trapd creates from traps. */
+    private static final String TRAPD = "trapd";
     /** snmpTraps (RFC 3418): the trap OIDs of the generic traps 0 to 5 are .1 to .6 below it. */
     private static final String SNMP_TRAPS_OID = ".1.3.6.1.6.3.1.1.5.";
     private static final int ENTERPRISE_SPECIFIC = 6;
@@ -83,7 +95,7 @@ final class MibTrapConflicts {
      *                      {@code null} finds nothing
      * @param targetSourceName the source the new definitions are saved as
      * @return for each UEI of a new definition, the definitions of other sources that match its traps,
-     *         by source in evaluation order, and in evaluation order within a source
+     *         in evaluation order; one entry per source and UEI, partial only if all its definitions are
      */
     static Map<String, List<MibEventSourceDto>> find(final Events newEvents, final Events configuration,
                                                      final String targetSourceName) {
@@ -93,33 +105,50 @@ final class MibTrapConflicts {
         }
         final List<Source> sources = new ArrayList<>();
         configuration.getLoadedEventFiles().forEach((name, events) -> {
-            if (!name.equals(targetSourceName) && !EventConfSource.CATCH_ALL_SOURCE_NAME.equals(name)) {
-                sources.add(new Source(name, events));
+            if (!EventConfSource.CATCH_ALL_SOURCE_NAME.equals(name)) {
+                sources.add(new Source(sources.size(), name, events, name.equals(targetSourceName)));
             }
         });
+        final boolean targetLoaded = sources.stream().anyMatch(source -> source.target);
+        // per UEI: the definitions found, in evaluation order, each mapped to whether it is a partial match
+        final Map<String, Map<Found, Boolean>> found = new LinkedHashMap<>();
         for (final Event newEvent : newEvents.getEvents()) {
             final String uei = newEvent.getUei() == null ? "" : newEvent.getUei().trim();
-            final List<org.opennms.netmgt.xml.event.Event> traps = trapsOf(newEvent);
-            if (uei.isEmpty() || traps.isEmpty()) {
+            if (uei.isEmpty()) {
                 continue;
             }
-            for (final Source source : sources) {
-                source.definitionsTakingOver(traps).forEach((existing, partial) -> {
-                    final MibEventSourceDto conflict = new MibEventSourceDto(source.name, true,
-                            existing.getUei() == null ? "" : existing.getUei().trim(), partial);
-                    final List<MibEventSourceDto> list = conflicts.computeIfAbsent(uei, key -> new ArrayList<>());
-                    if (!list.contains(conflict)) {
-                        list.add(conflict);
+            for (final org.opennms.netmgt.xml.event.Event trap : trapsOf(newEvent)) {
+                // a source the new definitions are evaluated after keeps its traps, vendor fallbacks included
+                boolean beforeTarget = targetLoaded;
+                for (final Source source : sources) {
+                    beforeTarget &= !source.target;
+                    final boolean handled = source.match(trap, beforeTarget, (definition, partial) -> {
+                        if (!source.target) {
+                            found.computeIfAbsent(uei, key -> new TreeMap<>())
+                                    .merge(new Found(source, definition), partial, Boolean::logicalAnd);
+                        }
+                    });
+                    if (handled) {
+                        break;
                     }
-                });
+                }
             }
         }
+        found.forEach((uei, definitions) -> {
+            // one entry per source and existing UEI: a full match wins over a partial one
+            final Map<List<String>, Boolean> entries = new LinkedHashMap<>();
+            definitions.forEach((definition, partial) -> entries.merge(
+                    List.of(definition.source.name, definition.uei()), partial, Boolean::logicalAnd));
+            final List<MibEventSourceDto> list = new ArrayList<>();
+            entries.forEach((key, partial) -> list.add(new MibEventSourceDto(key.get(0), true, key.get(1), partial)));
+            conflicts.put(uei, list);
+        });
         return conflicts;
     }
 
     /**
-     * The traps a definition matches, one per trap OID form, or none when its mask does not name exactly
-     * one enterprise ID, generic type and specific type.
+     * The traps a definition matches, one per trap OID such a trap can have, or none when its mask does not
+     * name exactly one enterprise ID, generic type and specific type.
      */
     private static List<org.opennms.netmgt.xml.event.Event> trapsOf(final Event definition) {
         final String id = literalValue(definition, TAG_SNMP_EID);
@@ -136,12 +165,15 @@ final class MibTrapConflicts {
         } catch (NumberFormatException e) {
             return List.of();
         }
-        final List<String> trapOids;
+        final Set<String> trapOids = new LinkedHashSet<>();
         if (genericType == ENTERPRISE_SPECIFIC) {
             // SNMPv1: <enterprise>.0.<specific>; SNMPv2: the notification OID, <enterprise>.<specific>
-            trapOids = List.of(id + ".0." + specificType, id + "." + specificType);
+            trapOids.add(id + ".0." + specificType);
+            trapOids.add(id + "." + specificType);
         } else if (genericType >= 0 && genericType < ENTERPRISE_SPECIFIC) {
-            trapOids = List.of(SNMP_TRAPS_OID + (genericType + 1));
+            // snmpTraps.<generic + 1>, or the enterprise ID when an SNMPv2 trap carries snmpTrapEnterprise
+            trapOids.add(SNMP_TRAPS_OID + (genericType + 1));
+            trapOids.add(id);
         } else {
             return List.of();
         }
@@ -153,6 +185,7 @@ final class MibTrapConflicts {
             snmp.setSpecific(specificType);
             snmp.setTrapOID(trapOid);
             final org.opennms.netmgt.xml.event.Event trap = new org.opennms.netmgt.xml.event.Event();
+            trap.setSource(TRAPD);
             trap.setSnmp(snmp);
             traps.add(trap);
         }
@@ -166,7 +199,31 @@ final class MibTrapConflicts {
             return null;
         }
         final String value = values.get(0).trim();
-        return value.isEmpty() || value.startsWith("~") || value.endsWith("%") ? null : value;
+        return value.isEmpty() || isPattern(value) ? null : value;
+    }
+
+    private static boolean isPattern(final String value) {
+        return value.startsWith("~") || value.endsWith("%");
+    }
+
+    /** Whether any of the values of a definition's enterprise ID is a pattern. */
+    private static boolean hasEnterpriseIdPattern(final Event definition) {
+        final List<String> ids = definition.getMaskElementValues(TAG_SNMP_EID);
+        return ids != null && ids.stream().anyMatch(id -> id != null && isPattern(id.trim()));
+    }
+
+    /**
+     * A vendor's fallback for its enterprise-specific traps that have no definition of their own, like the
+     * shipped {@code .../EnterpriseDefault} definitions: an enterprise ID pattern, no specific type or trap OID,
+     * and generic type 6 or none. A vendor definition of a generic trap, such as Cisco's linkDown, is no fallback.
+     */
+    private static boolean isVendorFallback(final Event definition) {
+        final List<String> generic = definition.getMaskElementValues(TAG_SNMP_GENERIC);
+        return hasEnterpriseIdPattern(definition)
+                && definition.getMaskElementValues(TAG_SNMP_SPECIFIC) == null
+                && definition.getMaskElementValues(TAG_SNMP_TRAPOID) == null
+                && (generic == null || generic.stream().allMatch(value -> value != null
+                        && String.valueOf(ENTERPRISE_SPECIFIC).equals(value.trim())));
     }
 
     private static boolean hasExtraConditions(final Event definition) {
@@ -178,24 +235,58 @@ final class MibTrapConflicts {
                 || mask.getMaskelements().stream().anyMatch(element -> !TRAP_ELEMENTS.contains(element.getMename()));
     }
 
-    /** One loaded source, with its definitions that have extra conditions indexed by enterprise ID. */
+    /** Receives the definitions a source reports for a trap, and whether each one is a partial match. */
+    @FunctionalInterface
+    private interface Matches {
+        void accept(Event definition, boolean partial);
+    }
+
+    /** A definition found in a source, ordered by source and then by evaluation order within it. */
+    private record Found(Source source, Event definition) implements Comparable<Found> {
+        private static final Comparator<Found> ORDER = Comparator.<Found>comparingInt(found -> found.source.index)
+                .thenComparing(Found::definition);
+
+        private String uei() {
+            return definition.getUei() == null ? "" : definition.getUei().trim();
+        }
+
+        @Override
+        public int compareTo(final Found other) {
+            return ORDER.compare(this, other);
+        }
+    }
+
+    /**
+     * One loaded source, with its definitions that have extra conditions grouped the way OpenNMS partitions
+     * definitions for traps: by exact enterprise ID, or, with an enterprise ID pattern, tested for every trap.
+     */
     private static final class Source {
+        private final int index;
         private final String name;
         private final Events events;
-        /** Definitions with extra conditions, by each of their enterprise ID values, in evaluation order. */
+        private final boolean target;
+        /** Definitions with extra conditions, by each of their exact enterprise ID values, in evaluation order. */
         private final Map<String, List<Event>> conditionalByEnterpriseId = new HashMap<>();
+        /** Definitions with extra conditions and an enterprise ID pattern, in evaluation order. */
+        private final List<Event> conditionalForEveryTrap = new ArrayList<>();
         private final Map<Maskelement, EventMatcher> matchers = new IdentityHashMap<>();
 
-        private Source(final String name, final Events events) {
+        private Source(final int index, final String name, final Events events, final boolean target) {
+            this.index = index;
             this.name = name;
             this.events = events;
+            this.target = target;
             // an initialized source holds its definitions in evaluation order
             for (final Event definition : events.getEvents()) {
                 final List<String> ids = definition.getMaskElementValues(TAG_SNMP_EID);
+                // a definition without an enterprise ID would be a candidate for every trap: not reported
                 if (ids == null || !hasExtraConditions(definition)) {
                     continue;
                 }
-                // as the enterprise ID partition: a definition is a candidate for the trap IDs it names
+                if (hasEnterpriseIdPattern(definition)) {
+                    conditionalForEveryTrap.add(definition);
+                    continue;
+                }
                 for (final String id : ids) {
                     if (id != null) {
                         conditionalByEnterpriseId.computeIfAbsent(id.trim(), key -> new ArrayList<>()).add(definition);
@@ -205,27 +296,34 @@ final class MibTrapConflicts {
         }
 
         /**
-         * The definitions of this source that match some or all instances of the traps, in evaluation
-         * order, each mapped to whether it matches only some (partial).
+         * Reports the definitions of this source that match all or some instances of the trap, in evaluation
+         * order, and returns whether one matches all of them, so that this source handles the trap. Vendor
+         * fallbacks are reported only if asked for: replacing them is what new definitions evaluated before
+         * them are for, but evaluated after them, the new definitions never receive those traps.
          */
-        private Map<Event, Boolean> definitionsTakingOver(final List<org.opennms.netmgt.xml.event.Event> traps) {
-            final Map<Event, Boolean> definitions = new TreeMap<>();
-            for (final org.opennms.netmgt.xml.event.Event trap : traps) {
-                final Event first = events.findFirstMatchingEvent(trap);
-                if (first != null) {
-                    definitions.put(first, false);
+        private boolean match(final org.opennms.netmgt.xml.event.Event trap, final boolean withFallbacks,
+                              final Matches matches) {
+            final Event first = events.findFirstMatchingEvent(trap);
+            // as Events.findFirstMatchingEvent merges the partitions: in evaluation order
+            final List<Event> candidates = new ArrayList<>(
+                    conditionalByEnterpriseId.getOrDefault(trap.getSnmp().getId(), List.of()));
+            candidates.addAll(conditionalForEveryTrap);
+            candidates.sort(null);
+            for (final Event candidate : candidates) {
+                if (first != null && candidate.compareTo(first) >= 0) {
+                    break;
                 }
-                final String id = trap.getSnmp().getId();
-                for (final Event candidate : conditionalByEnterpriseId.getOrDefault(id, List.of())) {
-                    if (first != null && candidate.compareTo(first) >= 0) {
-                        break;
-                    }
-                    if (matchesTrapElements(candidate, trap)) {
-                        definitions.putIfAbsent(candidate, true);
-                    }
+                if ((withFallbacks || !isVendorFallback(candidate)) && matchesTrapElements(candidate, trap)) {
+                    matches.accept(candidate, true);
                 }
             }
-            return definitions;
+            if (first == null) {
+                return false;
+            }
+            if (withFallbacks || !isVendorFallback(first)) {
+                matches.accept(first, false);
+            }
+            return true;
         }
 
         private boolean matchesTrapElements(final Event definition, final org.opennms.netmgt.xml.event.Event trap) {

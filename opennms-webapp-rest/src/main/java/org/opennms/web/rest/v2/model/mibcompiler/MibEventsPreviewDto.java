@@ -33,8 +33,8 @@ public class MibEventsPreviewDto extends MibParseResultDto {
     private String eventsXml;
     /**
      * Generated UEIs mapped to the conflicting definitions of other event sources: first the sources that
-     * define the same UEI, then the definitions that match the same traps under another UEI. The source the
-     * events will be saved as is left out, since saving replaces it.
+     * define the same UEI, then the definitions that match the same traps under another UEI, in evaluation
+     * order. The source the events will be saved as is left out, since saving replaces it.
      */
     private Map<String, List<MibEventSourceDto>> existingUeis = new LinkedHashMap<>();
 
