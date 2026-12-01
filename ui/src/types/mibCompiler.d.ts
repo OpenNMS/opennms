@@ -46,7 +46,7 @@ export interface MibEventsPreview extends MibParseResult {
   eventsXml?: string
   /**
    * generated UEIs mapped to the conflicting definitions of other event sources: first those that define the
-   * same UEI, then those that match the same traps under another UEI; by source in evaluation order
+   * same UEI, then those that match the same traps under another UEI, in evaluation order
    */
   existingUeis?: Record<string, MibEventSource[]>
 }

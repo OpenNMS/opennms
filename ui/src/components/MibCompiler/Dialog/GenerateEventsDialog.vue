@@ -127,6 +127,13 @@
           and will not use the new ones:
         </p>
         <DuplicateUeiTable :items="shadowedUeis" />
+        <p
+          v-if="hasPartialShadowing"
+          data-test="confirm-shadowed-partial"
+        >
+          Where all of these definitions of a UEI are tagged <em>some traps</em>, they keep only the instances
+          of the traps that they match, and the new definition receives the others.
+        </p>
       </div>
       <p>
         To change the evaluation order, use the Event Configuration page after the save.
@@ -266,10 +273,12 @@ const hasDisabledDuplicates = computed(() => duplicateUeis.value.some(item => it
 
 const targetExists = computed(() => orderedSources.value.some(source => source.name === sourceName.value))
 
-// Splits the duplicates by evaluation order. A new source is evaluated before all existing ones; an
-// existing source keeps its position. Sources evaluated after the target lose their definition of the
-// UEI (overridden). If a source evaluated before the target defines it, that definition stays in use and the
-// new one is ignored (shadowed). Disabled definitions are not loaded, so they take part in neither.
+// Splits the conflicts by evaluation order. A new source is evaluated before all existing ones; an
+// existing source keeps its position. Sources evaluated after the target lose their definitions
+// (overridden). A definition in a source evaluated before the target stays in use (shadowed): if it matches
+// all instances of the traps, the new definition gets none of them and the sources after the target lose
+// nothing. A partial match keeps only the instances it matches, so the others still reach the target, and
+// the sources after it lose them. Disabled definitions are not loaded, so they take part in neither.
 const classifiedDuplicates = computed(() => {
   const position = new Map(orderedSources.value.map((source, index) => [source.name, index]))
   const targetPosition = position.get(sourceName.value) ?? -1
@@ -279,14 +288,19 @@ const classifiedDuplicates = computed(() => {
     // a source that is not in the list any more (deleted after the preview) is no duplicate
     const known = sources.filter(source => source.enabled && position.has(source.name))
     const before = known.filter(source => (position.get(source.name) ?? 0) < targetPosition)
+    const after = known.filter(source => !before.includes(source))
     if (before.length > 0) {
       shadowed.push({ uei, sources: before })
-    } else if (known.length > 0) {
-      overridden.push({ uei, sources: known })
+    }
+    if (after.length > 0 && before.every(source => source.partial)) {
+      overridden.push({ uei, sources: after })
     }
   }
   return { overridden, shadowed }
 })
+
+// a UEI whose definitions before the target are all partial still passes the other instances to the target
+const hasPartialShadowing = computed(() => shadowedUeis.value.some(item => item.sources.every(source => source.partial)))
 
 const overriddenUeis = computed(() => classifiedDuplicates.value.overridden)
 const shadowedUeis = computed(() => classifiedDuplicates.value.shadowed)

@@ -372,6 +372,60 @@ describe('GenerateEventsDialog', () => {
     expect(wrapper.find('[data-test="confirm-save-button"]').text()).toBe('Replace Events')
   })
 
+  it('lists the takeovers after an existing source when the definitions before it match only some traps', async () => {
+    mockGenerateEvents.mockResolvedValue({
+      ...preview,
+      existingUeis: {
+        'uei.opennms.org/traps/IF-MIB/linkDown': [
+          { name: 'vendor-a.events', enabled: true, uei: 'uei.opennms.org/vendor/a/linkDown', partial: true },
+          { name: 'vendor-b.events', enabled: true, uei: 'uei.opennms.org/vendor/b/linkDown', partial: false }
+        ]
+      }
+    })
+    // evaluation order: vendor-a.events, then the existing IF-MIB.events, then vendor-b.events
+    mockGetOrderedEventConfigSources.mockResolvedValue([
+      { name: 'vendor-a.events' }, { name: 'IF-MIB.events' }, { name: 'vendor-b.events' }
+    ])
+    wrapper = await createWrapper()
+    await wrapper.find('[data-test="generate-button"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-test="save-button"]').trigger('click')
+    await flushPromises()
+
+    // the existing definitions each group lists, by their UEI
+    const existingUeisIn = (container: DOMWrapper<Element>) =>
+      container.findAll('[data-test="existing-uei"]').map(element => element.text())
+    const shadowed = wrapper.find('[data-test="confirm-shadowed-ueis"]')
+    expect(existingUeisIn(shadowed)).toEqual(['as uei.opennms.org/vendor/a/linkDown'])
+    expect(shadowed.find('[data-test="confirm-shadowed-partial"]').exists()).toBe(true)
+    const overridden = wrapper.find('[data-test="confirm-overridden-ueis"]')
+    expect(existingUeisIn(overridden)).toEqual(['as uei.opennms.org/vendor/b/linkDown'])
+    expect(wrapper.find('[data-test="confirm-no-alarm-data"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="confirm-save-button"]').text()).toBe('Save Anyway')
+  })
+
+  it('leaves out the partial note when a full match before an existing source keeps the other traps', async () => {
+    mockGenerateEvents.mockResolvedValue({
+      ...preview,
+      existingUeis: {
+        'uei.opennms.org/traps/IF-MIB/linkDown': [
+          { name: 'vendor-a.events', enabled: true, uei: 'uei.opennms.org/vendor/a/linkDown/lab', partial: true },
+          { name: 'vendor-a.events', enabled: true, uei: 'uei.opennms.org/vendor/a/linkDown', partial: false }
+        ]
+      }
+    })
+    mockGetOrderedEventConfigSources.mockResolvedValue([{ name: 'vendor-a.events' }, { name: 'IF-MIB.events' }])
+    wrapper = await createWrapper()
+    await wrapper.find('[data-test="generate-button"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-test="save-button"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="confirm-shadowed-ueis"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="confirm-shadowed-partial"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="confirm-overridden-ueis"]').exists()).toBe(false)
+  })
+
   it('saves without confirmation when a duplicate source was deleted after the preview', async () => {
     mockGenerateEvents.mockResolvedValue({
       ...preview,
