@@ -268,7 +268,7 @@ import { drawOnCanvas } from '@sigma/export-image'
 import { PALETTE_DRAG_MIME, type PaletteDragPayload } from '@/components/Topology/dragTypes'
 import { useTopologyStore } from '@/stores/topologyStore'
 import { useAppStore } from '@/stores/appStore'
-import { DEFAULT_NODE_COLOR, severityColor } from '@/components/Topology/severity'
+import { DEFAULT_NODE_COLOR, createSeverityColors } from '@/components/Topology/severity'
 import { readCssColor } from '@/lib/themeColors'
 import {
   DEVICE_ICON_SVG,
@@ -324,6 +324,8 @@ import type {
 
 const store = useTopologyStore()
 const appStore = useAppStore()
+// node colors for the reducer, read once per theme (cleared by the theme watcher below)
+const severityColors = createSeverityColors()
 
 /**
  * Resolve a node's persisted icon override to an image URL the sigma image
@@ -658,7 +660,7 @@ const mountSigma = (g: Graph) => {
       if (resolvedNodeId !== null) {
         const severity = store.severities[resolvedNodeId]
         if (severity) {
-          res = { ...res, color: severityColor(severity) }
+          res = { ...res, color: severityColors.colorFor(severity) }
         }
       }
       // Icon resolution, most specific first: a user-chosen override, then the
@@ -2875,10 +2877,14 @@ watch(
   { deep: true }
 )
 
-// Re-derive the canvas-drawn label default when the app theme flips.
+// Re-derive the canvas-drawn label default and the severity colors when the app theme flips.
+// setTheme applies the theme class before this watcher runs, so the repaint reads the new tokens.
 watch(
   () => appStore.theme,
-  () => applyViewStyle()
+  () => {
+    severityColors.clear()
+    applyViewStyle()
+  }
 )
 
 /* ---- Ghost links (assisted composition) -------------------------------- */

@@ -22,7 +22,6 @@
 
 import { severityColorVar } from '@/lib/severity'
 import { readCssColor } from '@/lib/themeColors'
-import { DARK_THEME, LIGHT_THEME } from '@/services/themeService'
 
 /**
  * Node color when no alarm status applies (no severity, or status hasn't
@@ -36,41 +35,43 @@ import { DARK_THEME, LIGHT_THEME } from '@/services/themeService'
  */
 export const DEFAULT_NODE_COLOR = '#1f5fb0'
 
-// Resolved colors, so the sigma reducer does not call getComputedStyle for every
-// node on every frame. Keyed on the theme class on <html> (applyThemeClass), not
-// the whole class list, so an unrelated class change keeps the cache; the
-// canvas's theme watcher repaints, and the next read starts a fresh cache.
-const colorCache = new Map<string, string>()
-let cacheTheme: string | null = null
-
-const currentTheme = (): string =>
-  [LIGHT_THEME, DARK_THEME].find(theme => document.documentElement.classList.contains(theme)) ?? ''
+export interface SeverityColors {
+  /**
+   * Canvas color for a severity, read from the theme token (WebGL needs a concrete
+   * color, not a CSS variable). Falls back to the default node color.
+   */
+  colorFor: (severity?: string) => string
+  /** Forgets the colors read so far; call it when the theme changes, before repainting. */
+  clear: () => void
+}
 
 /**
- * Canvas color for a severity, read from the theme token (WebGL needs a concrete
- * color, not a CSS variable). Falls back to the default node color.
+ * The canvas's severity colors, cached so the sigma reducer does not call
+ * getComputedStyle for every node on every frame. The canvas owns one and clears
+ * it in its appStore.theme watcher, which runs after the theme class is applied.
  */
-export const severityColor = (severity?: string): string => {
-  if (!severity) {
-    return DEFAULT_NODE_COLOR
+export const createSeverityColors = (): SeverityColors => {
+  const cache = new Map<string, string>()
+
+  const colorFor = (severity?: string): string => {
+    if (!severity) {
+      return DEFAULT_NODE_COLOR
+    }
+    const token = severityColorVar(severity)
+    const cached = cache.get(token)
+    if (cached !== undefined) {
+      return cached
+    }
+    // a token that can't be read yet (theme CSS not loaded) isn't cached, so the next read retries it
+    const color = readCssColor(token)
+    if (!color) {
+      return DEFAULT_NODE_COLOR
+    }
+    cache.set(token, color)
+    return color
   }
-  const theme = currentTheme()
-  if (theme !== cacheTheme) {
-    colorCache.clear()
-    cacheTheme = theme
-  }
-  const token = severityColorVar(severity)
-  const cached = colorCache.get(token)
-  if (cached !== undefined) {
-    return cached
-  }
-  // a token that can't be read yet (theme CSS not loaded) isn't cached, so the next read retries it
-  const color = readCssColor(token)
-  if (!color) {
-    return DEFAULT_NODE_COLOR
-  }
-  colorCache.set(token, color)
-  return color
+
+  return { colorFor, clear: () => cache.clear() }
 }
 
 /** CSS background for a severity dot: follows the theme without a store. */
