@@ -31,7 +31,7 @@ const root = document.documentElement
 
 describe('topology severity utilities', () => {
   afterEach(() => {
-    root.style.removeProperty('--onms-major')
+    root.style.removeProperty('--onms-severity-major-bg')
     root.classList.remove('open-light', 'open-dark', 'unrelated')
     // reset the module cache: with no theme class the next read starts a fresh one
     severityColor('MAJOR')
@@ -40,36 +40,36 @@ describe('topology severity utilities', () => {
   describe('severityColor', () => {
     it('reads the token for the severity', () => {
       root.classList.add('open-light')
-      root.style.setProperty('--onms-major', '#112233')
+      root.style.setProperty('--onms-severity-major-bg', '#112233')
       expect(severityColor('MAJOR')).toBe('#112233')
       expect(severityColor('major')).toBe('#112233')
     })
 
     it('re-reads after the theme class changes', () => {
       root.classList.add('open-light')
-      root.style.setProperty('--onms-major', '#112233')
+      root.style.setProperty('--onms-severity-major-bg', '#112233')
       expect(severityColor('MAJOR')).toBe('#112233')
 
-      root.style.setProperty('--onms-major', '#445566')
+      root.style.setProperty('--onms-severity-major-bg', '#445566')
       root.classList.replace('open-light', 'open-dark')
       expect(severityColor('MAJOR')).toBe('#445566')
     })
 
     it('serves the cached value while the class is unchanged', () => {
       root.classList.add('open-light')
-      root.style.setProperty('--onms-major', '#112233')
+      root.style.setProperty('--onms-severity-major-bg', '#112233')
       expect(severityColor('MAJOR')).toBe('#112233')
 
-      root.style.setProperty('--onms-major', '#445566')
+      root.style.setProperty('--onms-severity-major-bg', '#445566')
       expect(severityColor('MAJOR')).toBe('#112233')
     })
 
     it('keeps the cache across a class change that is not the theme', () => {
       root.classList.add('open-light')
-      root.style.setProperty('--onms-major', '#112233')
+      root.style.setProperty('--onms-severity-major-bg', '#112233')
       expect(severityColor('MAJOR')).toBe('#112233')
 
-      root.style.setProperty('--onms-major', '#445566')
+      root.style.setProperty('--onms-severity-major-bg', '#445566')
       root.classList.add('unrelated')
       expect(severityColor('MAJOR')).toBe('#112233')
     })
@@ -78,7 +78,7 @@ describe('topology severity utilities', () => {
       root.classList.add('open-light')
       expect(severityColor('MAJOR')).toBe('#1f5fb0')
 
-      root.style.setProperty('--onms-major', '#112233')
+      root.style.setProperty('--onms-severity-major-bg', '#112233')
       expect(severityColor('MAJOR')).toBe('#112233')
     })
 
@@ -95,7 +95,7 @@ describe('topology severity utilities', () => {
 
   describe('severityDotBackground', () => {
     it('is a var() reference for a severity and the default otherwise', () => {
-      expect(severityDotBackground('MAJOR')).toBe('var(--onms-major)')
+      expect(severityDotBackground('MAJOR')).toBe('var(--onms-severity-major-bg)')
       expect(severityDotBackground(undefined)).toBe(DEFAULT_NODE_COLOR)
     })
   })

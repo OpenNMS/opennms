@@ -156,8 +156,11 @@ describe('severity classes', () => {
     expect(rule(severities, '.normal')).toContain('var(--onms-normal)')
   })
 
-  it.each(['critical', 'major', 'minor', 'warning', 'normal', 'indeterminate', 'cleared'])('ships .severity-tint--%s in the SPA stylesheet', (severity) => {
-    expect(rule(spa, `.severity-tint--${severity}`)).toContain(`var(--onms-${severity})`)
+  it.each([
+    ['critical', 'critical'], ['major', 'major'], ['minor', 'minor'], ['warning', 'warning'],
+    ['normal', 'normal'], ['indeterminate', 'indeterminate'], ['cleared', 'none']
+  ])('ships .severity-tint--%s in the SPA stylesheet, from the %s severity token', (severity, key) => {
+    expect(rule(spa, `.severity-tint--${severity}`)).toContain(`var(--onms-severity-${key}-bg)`)
   })
 
   it.each(['critical', 'major', 'minor', 'warning', 'normal', 'indeterminate', 'none'])('ships .severity-edge--%s and its badge in the SPA stylesheet', (key) => {

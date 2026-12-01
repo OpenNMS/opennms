@@ -145,12 +145,13 @@ describe('severity', () => {
   })
 
   describe('severityColorVar', () => {
-    it('names the CSS custom property', () => {
-      expect(severityColorVar('Critical')).toBe('--onms-critical')
-      expect(severityColorVar('normal')).toBe('--onms-normal')
-      expect(severityColorVar('INDETERMINATE')).toBe('--onms-indeterminate')
-      expect(severityColorVar('FOO')).toBe('--onms-cleared')
-      expect(severityColorVar(null)).toBe('--onms-cleared')
+    it('names the same --onms-severity-<key>-bg token the icons, badges and markers use', () => {
+      expect(severityColorVar('Critical')).toBe('--onms-severity-critical-bg')
+      expect(severityColorVar('normal')).toBe('--onms-severity-normal-bg')
+      expect(severityColorVar('INDETERMINATE')).toBe('--onms-severity-indeterminate-bg')
+      expect(severityColorVar('CLEARED')).toBe('--onms-severity-none-bg')
+      expect(severityColorVar('FOO')).toBe('--onms-severity-none-bg')
+      expect(severityColorVar(null)).toBe('--onms-severity-none-bg')
     })
   })
 

@@ -237,7 +237,7 @@ describe('TopologyInspector node details', () => {
     const { wrapper, store } = await mountWithNode({ id: 7, label: 'core-sw1' })
     store.severities = { 7: 'MAJOR' } as never
     await flushPromises()
-    expect(wrapper.find('.ti-severity-dot').attributes('style')).toContain('var(--onms-major)')
+    expect(wrapper.find('.ti-severity-dot').attributes('style')).toContain('var(--onms-severity-major-bg)')
   })
 
   // The legacy map calls sysObjectId the Enterprise OID, and omits the row

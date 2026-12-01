@@ -23,7 +23,8 @@
 // Severity marks for the Map: a left edge for grid rows, a filled badge for popups and cluster icons,
 // and the SVG node marker (lib/mapMarkers), all drawn from the --onms-severity-<key>-bg/-fg tokens and
 // keyed by severityKey in lib/severity (`none` for Cleared and unknown). The dashboard row tints in
-// _severity-tints.scss are keyed by the OnmsSeverity name instead (`cleared`), via severityTintClass.
+// _severity-tints.scss use the same tokens, but their classes are named for the OnmsSeverity name
+// (`cleared`), via severityTintClass.
 // Global, because Leaflet's marker and cluster HTML, and the cluster popup's copied innerHTML, are
 // outside every component's scoped styles.
 // Loaded from themes.scss, so main SPA only: the menu bundle (src/menu/main.ts) loads onms-theme.scss

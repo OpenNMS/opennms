@@ -51,15 +51,15 @@ vi.mock('@/services/statusService', async importOriginal => ({
 }))
 
 afterEach(() => {
-  document.documentElement.style.removeProperty('--onms-major')
-  document.documentElement.style.removeProperty('--onms-critical')
+  document.documentElement.style.removeProperty('--onms-severity-major-bg')
+  document.documentElement.style.removeProperty('--onms-severity-critical-bg')
   charts.length = 0
 })
 
 describe('Dashboard StatusOverviewPanel', () => {
   it('colors the slices from the severity tokens and recolors them on a theme change', async () => {
-    document.documentElement.style.setProperty('--onms-major', '#e35302')
-    document.documentElement.style.setProperty('--onms-critical', '#a5021f')
+    document.documentElement.style.setProperty('--onms-severity-major-bg', '#e35302')
+    document.documentElement.style.setProperty('--onms-severity-critical-bg', '#a5021f')
     const pinia = createTestingPinia({ stubActions: false })
     const wrapper = mount(StatusOverviewPanel, {
       props: { panelId: 'p1', options: {}, filter: {}, timeframe: { preset: TimeframePreset.Last24h, from: null, to: null }, refreshTick: 0 } as never,
@@ -70,7 +70,7 @@ describe('Dashboard StatusOverviewPanel', () => {
     expect(charts).toHaveLength(2)
     expect(charts[0].colors()).toEqual(['#e35302', '#a5021f'])
 
-    document.documentElement.style.setProperty('--onms-critical', '#ef4444')
+    document.documentElement.style.setProperty('--onms-severity-critical-bg', '#ef4444')
     useAppStore().setTheme('open-dark')
     await flushPromises()
 
@@ -80,7 +80,7 @@ describe('Dashboard StatusOverviewPanel', () => {
   })
 
   it('draws a slice in a neutral grey when its severity token cannot be read', async () => {
-    document.documentElement.style.setProperty('--onms-major', '#e35302')
+    document.documentElement.style.setProperty('--onms-severity-major-bg', '#e35302')
     const pinia = createTestingPinia({ stubActions: false })
     const wrapper = mount(StatusOverviewPanel, {
       props: { panelId: 'p1', options: {}, filter: {}, timeframe: { preset: TimeframePreset.Last24h, from: null, to: null }, refreshTick: 0 } as never,

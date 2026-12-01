@@ -124,7 +124,7 @@ describe('TopologyExplorePanel staying current', () => {
     await flushPromises()
 
     const styles = wrapper.findAll('.te-dot').map(d => d.attributes('style') ?? '')
-    expect(styles.some(st => st.includes('var(--onms-critical)'))).toBe(true)
+    expect(styles.some(st => st.includes('var(--onms-severity-critical-bg)'))).toBe(true)
   })
 
   // Alarms were fetched once and left, so the canvas could show a node as newly

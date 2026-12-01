@@ -39,8 +39,8 @@ const nameOf = (severity: string | null | undefined): OnmsSeverityName | undefin
 
 /**
  * The severities with a look of their own: an icon and its color (the --onms-severity-<key>-bg/-fg
- * tokens). Every other severity (cleared, one that is unknown or missing) is `none`, which is grey,
- * like the --onms-cleared color that severityColorVar gives it.
+ * tokens, which severityColorVar names too). Every other severity (cleared, one that is unknown or
+ * missing) is `none`, which is grey.
  */
 export type SeverityKey = 'none' | 'indeterminate' | 'normal' | 'warning' | 'minor' | 'major' | 'critical'
 
@@ -171,9 +171,12 @@ export const severityTag = (severity: string | null | undefined): OnmsTagSeverit
   return name === undefined ? 'secondary' : SEVERITY_TAGS[name]
 }
 
-/** The CSS custom property that holds the severity's color; the cleared one for an unknown or missing severity. */
+/**
+ * The CSS custom property that holds the severity's color: the same --onms-severity-<key>-bg token the
+ * icons, badges and markers fill with, so the grey `none` one for Cleared and an unknown or missing severity.
+ */
 export const severityColorVar = (severity: string | null | undefined): string =>
-  `--onms-${(nameOf(severity) ?? 'CLEARED').toLowerCase()}`
+  `--onms-severity-${severityKey(severity)}-bg`
 
 /** The CSS class that tints a panel for the severity; undefined for an unknown or missing one. */
 export const severityTintClass = (severity: string | null | undefined): string | undefined => {
