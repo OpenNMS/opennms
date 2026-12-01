@@ -56,7 +56,7 @@ public class RequisitionSearchProvider implements SearchProvider {
     public SearchResult query(SearchQuery query) {
         final List<Requisition> requisitions = Lists.newArrayList(requisitionAccessService.getRequisitions())
                 .stream()
-                .filter(r -> QueryUtils.matches(r.getForeignSource(), query.getInput()))
+                .filter(r -> QueryUtils.matchesAll(r.getForeignSource(), query.getTokens()))
                 .sorted(Comparator.comparing(Requisition::getForeignSource))
                 .limit(query.getMaxResults())
                 .collect(Collectors.toList());

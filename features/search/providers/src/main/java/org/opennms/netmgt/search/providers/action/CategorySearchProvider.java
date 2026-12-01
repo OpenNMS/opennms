@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.search.providers.action;
 
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -53,9 +54,9 @@ public class CategorySearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder builder = new CriteriaBuilder(OnmsCategory.class)
-                .ilike("name", QueryUtils.ilike(input))
+                .and(TokenRestrictions.ilikeAll("name", tokens))
                 .orderBy("name")
                 .distinct();
         final int totalCount = categoryDao.countMatching(builder.toCriteria());

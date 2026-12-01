@@ -28,6 +28,7 @@
 
 package org.opennms.netmgt.search.providers.node;
 
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -64,10 +65,10 @@ public class NodeLocationSearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(final SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
                 .alias("location", "location", Alias.JoinType.INNER_JOIN)
-                .ilike("location.locationName", QueryUtils.ilike(input))
+                .and(TokenRestrictions.ilikeAll("location.locationName", tokens))
                 .distinct();
         final int totalCount = nodeDao.countMatching(criteriaBuilder.toCriteria());
         final List<OnmsNode> matchingNodes = nodeDao.findMatching(criteriaBuilder.orderBy("label").limit(query.getMaxResults()).toCriteria());

@@ -28,6 +28,7 @@
 
 package org.opennms.netmgt.search.providers.node;
 
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -53,6 +54,15 @@ import com.google.common.collect.Lists;
 
 public class NodeGeolocationSearchProvider implements SearchProvider {
 
+    private static final List<String> ATTRIBUTES = List.of(
+            "assetRecord.geolocation.address1",
+            "assetRecord.geolocation.address2",
+            "assetRecord.geolocation.city",
+            "assetRecord.geolocation.state",
+            "assetRecord.geolocation.zip",
+            "assetRecord.geolocation.country"
+    );
+
     private final NodeDao nodeDao;
     private final EntityScopeProvider entityScopeProvider;
 
@@ -68,21 +78,13 @@ public class NodeGeolocationSearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
+                // The geolocation is a component of the asset record and cannot be joined
                 .alias("assetRecord", "assetRecord")
-                .alias("assetRecord.geolocation", "geolocation")
                 .and(
                         Restrictions.isNotNull("assetRecord"),
-                        Restrictions.isNotNull("assetRecord.geolocation"),
-                        Restrictions.or(
-                                Restrictions.ilike("assetRecord.geolocation.address1", QueryUtils.ilike(input)),
-                                Restrictions.ilike("assetRecord.geolocation.address2", QueryUtils.ilike(input)),
-                                Restrictions.ilike("assetRecord.geolocation.city", QueryUtils.ilike(input)),
-                                Restrictions.ilike("assetRecord.geolocation.state", QueryUtils.ilike(input)),
-                                Restrictions.ilike("assetRecord.geolocation.zip", QueryUtils.ilike(input)),
-                                Restrictions.ilike("assetRecord.geolocation.country", QueryUtils.ilike(input))
-                        )
+                        TokenRestrictions.ilikeAllInAny(ATTRIBUTES, tokens)
                 )
                 .distinct();
         final int totalCount = nodeDao.countMatching(criteriaBuilder.toCriteria());
@@ -100,7 +102,7 @@ public class NodeGeolocationSearchProvider implements SearchProvider {
                         new Matcher("Address 1", geolocation.getAddress1()),
                         new Matcher("Address 2", geolocation.getAddress2())
                 );
-                result.addMatches(matcherList, input);
+                result.addMatches(matcherList, tokens);
                 return result;
             })
             .collect(Collectors.toList());

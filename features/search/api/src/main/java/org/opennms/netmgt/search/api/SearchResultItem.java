@@ -22,6 +22,7 @@
 package org.opennms.netmgt.search.api;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -134,6 +135,19 @@ public class SearchResultItem {
         matcherList.stream()
                 .filter(m -> !"".equals(m.getValue()) && m.getValue() != null)
                 .filter(m -> m.matches(input))
+                .map(m -> new Match(m.getLabel(), m.getLabel(), m.getValue()))
+                .forEach(m -> addMatch(m));
+    }
+
+    /**
+     * Adds a {@link Match} for each matcher whose value contains at least one of the tokens.
+     */
+    public void addMatches(List<Matcher> matcherList, Collection<String> tokens) {
+        Objects.requireNonNull(matcherList);
+        Objects.requireNonNull(tokens);
+        matcherList.stream()
+                .filter(m -> !"".equals(m.getValue()) && m.getValue() != null)
+                .filter(m -> m.matchesAny(tokens))
                 .map(m -> new Match(m.getLabel(), m.getLabel(), m.getValue()))
                 .forEach(m -> addMatch(m));
     }

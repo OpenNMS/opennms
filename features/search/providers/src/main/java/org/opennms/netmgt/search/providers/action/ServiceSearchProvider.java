@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.search.providers.action;
 
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -52,9 +53,9 @@ public class ServiceSearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(final SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder builder = new CriteriaBuilder(OnmsServiceType.class)
-                .ilike("name", QueryUtils.ilike(input))
+                .and(TokenRestrictions.ilikeAll("name", tokens))
                 .orderBy("name")
                 .distinct();
         final int totalCount = serviceTypeDao.countMatching(builder.toCriteria());;

@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.search.providers.action;
 
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -53,9 +54,9 @@ public class LocationSearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(final SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder builder = new CriteriaBuilder(OnmsMonitoringLocation.class)
-                .ilike("locationName", QueryUtils.ilike(input))
+                .and(TokenRestrictions.ilikeAll("locationName", tokens))
                 .orderBy("locationName")
                 .distinct();
         final int totalCount = monitoringLocationDao.countMatching(builder.toCriteria());
