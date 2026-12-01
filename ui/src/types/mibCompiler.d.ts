@@ -48,7 +48,7 @@ export interface MibEventsPreview extends MibParseResult {
    * generated UEIs mapped to the conflicting definitions of other event sources: first those that define the
    * same UEI, then those that match the same traps under another UEI, in evaluation order
    */
-  existingUeis?: Record<string, MibEventSource[]>
+  conflicts?: Record<string, MibEventSource[]>
 }
 
 /** an event source with a definition that conflicts with a generated one */
@@ -63,7 +63,7 @@ export interface MibEventSource {
 }
 
 /** a generated UEI and the conflicting definitions of other event sources */
-export interface MibDuplicateUei {
+export interface MibEventConflict {
   uei: string
   sources: MibEventSource[]
 }

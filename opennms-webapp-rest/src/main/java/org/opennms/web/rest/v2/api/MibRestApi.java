@@ -146,8 +146,8 @@ public interface MibRestApi {
             description = "Parse the compiled MIB and generate event definitions for its notifications/traps. "
                     + "Returns the generated events document as XML for review; nothing is persisted. "
                     + "Persist the (possibly edited) XML via POST /eventconf/upload. "
-                    + "existingUeis lists, for each generated UEI, the definitions of other event sources that "
-                    + "conflict with it; see POST /mibs/events/existing-ueis.",
+                    + "conflicts lists, for each generated UEI, the definitions of other event sources that "
+                    + "conflict with it; see POST /mibs/events/conflicts.",
             operationId = "generateMibEvents"
     )
     @ApiResponses(value = {
@@ -157,13 +157,13 @@ public interface MibRestApi {
     Response generateEvents(@PathParam("name") String name, @QueryParam("ueiBase") String ueiBase);
 
     @POST
-    @Path("/events/existing-ueis")
+    @Path("/events/conflicts")
     @Consumes({MediaType.APPLICATION_XML, MediaType.TEXT_XML, MediaType.TEXT_PLAIN})
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(
             summary = "Find definitions of other event sources that conflict with events",
             description = "Check an events XML document, typically the edited one right before it is saved, "
-                    + "against the event configuration. Returns the same map as existingUeis in the "
+                    + "against the event configuration. Returns the same map as conflicts in the "
                     + "generate-events response: each UEI of the document mapped to the conflicting definitions of "
                     + "other sources, each with its source name, an enabled flag, its UEI and a partial flag. "
                     + "First come the sources that define the same UEI, compared without surrounding whitespace; "
@@ -177,14 +177,14 @@ public interface MibRestApi {
                     + "IF-MIB.events), the catch-all source, and vendor fallbacks (an enterprise ID pattern with "
                     + "no specific type or trap OID) are left out. The compiled MIB is not needed. "
                     + "At most 10 MB and 10000 distinct UEIs per request.",
-            operationId = "findMibExistingUeis"
+            operationId = "findMibEventConflicts"
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Conflicting definitions of other event sources, by UEI",
                     content = @Content),
             @ApiResponse(responseCode = "400", description = "Missing source or events XML, an oversized or invalid events XML, or too many UEIs", content = @Content)
     })
-    Response findExistingUeis(@QueryParam("source") String source, String eventsXml);
+    Response findEventConflicts(@QueryParam("source") String source, String eventsXml);
 
     @POST
     @Path("/compiled/{name}/datacollection")

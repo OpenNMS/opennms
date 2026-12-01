@@ -98,7 +98,7 @@ public class MibTrapConflictsIT {
         final MibFileService service = new MibFileService();
         service.setEventConfPersistenceService(eventConfPersistenceService);
         service.setEventConfDao(eventConfDao);
-        final Map<String, List<MibEventSourceDto>> result = service.findExistingUeis("ACME-MIB.events", eventsXml(
+        final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts("ACME-MIB.events", eventsXml(
                 event("uei.opennms.org/traps/ACME-MIB/three", "3"),
                 event("uei.opennms.org/traps/ACME-MIB/four", "4")));
 

@@ -266,13 +266,13 @@ public class MibFileService {
         result.setEventCount(events.getEvents().size());
         result.setSuggestedFileName(suggestedFileName);
         result.setEventsXml(JaxbUtils.marshal(events));
-        result.setExistingUeis(findConflicts(events, eventsSourceName(mibName)));
+        result.setConflicts(findConflicts(events, eventsSourceName(mibName)));
         return result;
     }
 
     /**
      * Checks the events XML, typically the edited XML right before it is saved, against the event
-     * configuration: the preview's {@code existingUeis} only covers the generated events as they were when
+     * configuration: the preview's {@code conflicts} only covers the generated events as they were when
      * the preview was made. The source the events will be saved as is left out, as in the preview.
      * <p>
      * The whole document is taken, not only its UEIs, because the trap check uses the masks: an edited mask
@@ -283,7 +283,7 @@ public class MibFileService {
      * @param eventsXml the events document, at most {@link #MAX_MIB_FILE_SIZE} bytes in UTF-8 and
      *                  {@link #MAX_UEIS_TO_CHECK} distinct UEIs
      */
-    public Map<String, List<MibEventSourceDto>> findExistingUeis(String sourceName, String eventsXml) {
+    public Map<String, List<MibEventSourceDto>> findEventConflicts(String sourceName, String eventsXml) {
         if (sourceName == null || sourceName.isBlank()) {
             throw new IllegalArgumentException("The name of the target event source is required.");
         }
@@ -298,7 +298,7 @@ public class MibFileService {
      */
     private Map<String, List<MibEventSourceDto>> findConflicts(Events events, String targetSourceName) {
         final Set<String> ueis = ueisOf(events);
-        final Map<String, List<MibEventSourceDto>> sameUei = findExistingUeis(ueis, targetSourceName);
+        final Map<String, List<MibEventSourceDto>> sameUei = findSameUeis(ueis, targetSourceName);
         final Map<String, List<MibEventSourceDto>> sameTraps =
                 MibTrapConflicts.find(events, eventConfDao.getRootEvents(), targetSourceName);
         final Map<String, List<MibEventSourceDto>> conflicts = new LinkedHashMap<>();
@@ -361,7 +361,7 @@ public class MibFileService {
      * Looks up which of the UEIs other event sources already define. The target source is left out:
      * saving replaces it wholesale, and the UI asks for consent to that separately.
      */
-    private Map<String, List<MibEventSourceDto>> findExistingUeis(Set<String> ueis, String targetSourceName) {
+    private Map<String, List<MibEventSourceDto>> findSameUeis(Set<String> ueis, String targetSourceName) {
         final Map<String, List<MibEventSourceDto>> existing = new LinkedHashMap<>();
         if (ueis.isEmpty()) {
             return existing;

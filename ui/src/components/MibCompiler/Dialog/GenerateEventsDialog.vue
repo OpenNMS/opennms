@@ -45,23 +45,23 @@
         The MIB does not contain any notification or trap definitions, so there is nothing to save.
       </p>
       <div
-        v-if="duplicateUeis.length > 0"
-        class="duplicate-ueis"
-        data-test="duplicate-ueis"
+        v-if="conflictingUeis.length > 0"
+        class="conflicts"
+        data-test="conflicts"
       >
         <p>
-          <strong>{{ ueiCount(duplicateUeis.length) }}</strong> {{ duplicateUeis.length === 1 ? 'conflicts' : 'conflict' }}
+          <strong>{{ ueiCount(conflictingUeis.length) }}</strong> {{ conflictingUeis.length === 1 ? 'conflicts' : 'conflict' }}
           with definitions in other event sources. Those definitions use the same UEI, or they match the same
           traps under another UEI. OpenNMS uses only the definition from the source that it evaluates first.
           Before the save, the dialog shows which definitions OpenNMS will use.
         </p>
         <p
-          v-if="hasDisabledDuplicates"
-          data-test="disabled-duplicates-hint"
+          v-if="hasDisabledConflicts"
+          data-test="disabled-conflicts-hint"
         >
           OpenNMS does not use disabled definitions. If you enable one again, it competes with the new definition.
         </p>
-        <DuplicateUeiTable :items="duplicateUeis" />
+        <ConflictTable :items="conflictingUeis" />
       </div>
       <OnmsTextarea
         v-if="(preview?.eventCount ?? 0) > 0"
@@ -95,7 +95,7 @@
       </p>
       <div
         v-if="overriddenUeis.length > 0"
-        class="duplicate-ueis"
+        class="conflicts"
         data-test="confirm-overridden-ueis"
       >
         <p>
@@ -108,7 +108,7 @@
           so OpenNMS will no longer use their definitions for the
           <strong>{{ ueiCount(overriddenUeis.length) }}</strong> below:
         </p>
-        <DuplicateUeiTable :items="overriddenUeis" />
+        <ConflictTable :items="overriddenUeis" />
         <p
           v-if="noAlarmDataMessage"
           data-test="confirm-no-alarm-data"
@@ -118,7 +118,7 @@
       </div>
       <div
         v-if="shadowedUeis.length > 0"
-        class="duplicate-ueis"
+        class="conflicts"
         data-test="confirm-shadowed-ueis"
       >
         <p>
@@ -126,7 +126,7 @@
           <strong>{{ ueiCount(shadowedUeis.length) }}</strong> below. OpenNMS will continue to use their definitions
           and will not use the new ones:
         </p>
-        <DuplicateUeiTable :items="shadowedUeis" />
+        <ConflictTable :items="shadowedUeis" />
         <p
           v-if="hasPartialShadowing"
           data-test="confirm-shadowed-partial"
@@ -206,11 +206,11 @@ import { OnmsButton, OnmsDialog, OnmsInputText, OnmsTextarea } from '@opennms/on
 import FormField from '@/components/Common/FormField.vue'
 import useSnackbar from '@/composables/useSnackbar'
 import { getOrderedEventConfigSources, uploadEventConfigFiles } from '@/services/eventConfigService'
-import { findExistingUeis, generateEvents } from '@/services/mibCompilerService'
+import { findEventConflicts, generateEvents } from '@/services/mibCompilerService'
 import { EventConfigSource } from '@/types/eventConfig'
-import { MibDuplicateUei, MibEventSource, MibEventsPreview } from '@/types/mibCompiler'
+import { MibEventConflict, MibEventSource, MibEventsPreview } from '@/types/mibCompiler'
 import { getGeneralErrorMessage, isWellFormedXml } from '../mibFilesValidator'
-import DuplicateUeiTable from './DuplicateUeiTable.vue'
+import ConflictTable from './ConflictTable.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -236,8 +236,8 @@ const validationError = ref('')
 const orderedSources = ref<EventConfigSource[]>([])
 // Definitions of other sources that conflict with the generated UEIs: the same UEI, or the same traps under
 // another UEI. From the preview, then checked again for the edited XML on each save.
-const existingUeis = ref<Record<string, MibEventSource[]>>({})
-// the (trimmed) XML that existingUeis was computed for
+const conflicts = ref<Record<string, MibEventSource[]>>({})
+// the (trimmed) XML that conflicts was computed for
 const checkedXml = ref('')
 // parsing a large events document on every keystroke lags the editor
 const debouncedXml = refDebounced(eventsXml, 300)
@@ -247,12 +247,12 @@ const ueiCount = (count: number) => count === 1 ? '1 UEI' : `${count} UEIs`
 const baseName = computed(() => props.fileName.replace(/\.[^.]+$/, ''))
 const sourceName = computed(() => (preview.value?.suggestedFileName ?? `${baseName.value}.events.xml`).replace(/\.xml$/, ''))
 
-// The UEIs in the edited XML, to drop duplicates whose UEI an edit removed. null keeps every duplicate:
+// The UEIs in the edited XML, to drop conflicts whose UEI an edit removed. null keeps every conflict:
 // when there are none, when the XML is still the one that was checked, or when it does not parse.
 // The live XML decides whether it was edited, so a save right after an edit never filters its fresh
 // result with the UEIs of the older, debounced XML.
 const currentUeis = computed(() => {
-  if (Object.keys(existingUeis.value).length === 0 || eventsXml.value.trim() === checkedXml.value) {
+  if (Object.keys(conflicts.value).length === 0 || eventsXml.value.trim() === checkedXml.value) {
     return null
   }
   const parsed = new DOMParser().parseFromString(debouncedXml.value, 'application/xml')
@@ -262,14 +262,14 @@ const currentUeis = computed(() => {
   return new Set(Array.from(parsed.getElementsByTagName('uei')).map(element => element.textContent?.trim() ?? ''))
 })
 
-// An edit that changes a UEI drops its duplicate at once. An edit that adds a duplicate, or a change in
+// An edit that changes a UEI drops its conflicts at once. An edit that adds a conflict, or a change in
 // the event configuration since the preview, shows up when the save checks the edited XML again.
-const duplicateUeis = computed<MibDuplicateUei[]>(() =>
-  Object.entries(existingUeis.value)
+const conflictingUeis = computed<MibEventConflict[]>(() =>
+  Object.entries(conflicts.value)
     .filter(([uei]) => currentUeis.value === null || currentUeis.value.has(uei))
     .map(([uei, sources]) => ({ uei, sources })))
 
-const hasDisabledDuplicates = computed(() => duplicateUeis.value.some(item => item.sources.some(source => !source.enabled)))
+const hasDisabledConflicts = computed(() => conflictingUeis.value.some(item => item.sources.some(source => !source.enabled)))
 
 const targetExists = computed(() => orderedSources.value.some(source => source.name === sourceName.value))
 
@@ -279,13 +279,13 @@ const targetExists = computed(() => orderedSources.value.some(source => source.n
 // all instances of the traps, the new definition gets none of them and the sources after the target lose
 // nothing. A partial match keeps only the instances it matches, so the others still reach the target, and
 // the sources after it lose them. Disabled definitions are not loaded, so they take part in neither.
-const classifiedDuplicates = computed(() => {
+const classifiedConflicts = computed(() => {
   const position = new Map(orderedSources.value.map((source, index) => [source.name, index]))
   const targetPosition = position.get(sourceName.value) ?? -1
-  const overridden: MibDuplicateUei[] = []
-  const shadowed: MibDuplicateUei[] = []
-  for (const { uei, sources } of duplicateUeis.value) {
-    // a source that is not in the list any more (deleted after the preview) is no duplicate
+  const overridden: MibEventConflict[] = []
+  const shadowed: MibEventConflict[] = []
+  for (const { uei, sources } of conflictingUeis.value) {
+    // a source that is not in the list any more (deleted after the preview) is no conflict
     const known = sources.filter(source => source.enabled && position.has(source.name))
     const before = known.filter(source => (position.get(source.name) ?? 0) < targetPosition)
     const after = known.filter(source => !before.includes(source))
@@ -302,8 +302,8 @@ const classifiedDuplicates = computed(() => {
 // a UEI whose definitions before the target are all partial still passes the other instances to the target
 const hasPartialShadowing = computed(() => shadowedUeis.value.some(item => item.sources.every(source => source.partial)))
 
-const overriddenUeis = computed(() => classifiedDuplicates.value.overridden)
-const shadowedUeis = computed(() => classifiedDuplicates.value.shadowed)
+const overriddenUeis = computed(() => classifiedConflicts.value.overridden)
+const shadowedUeis = computed(() => classifiedConflicts.value.shadowed)
 
 // The UEIs whose new definitions in the checked XML all contain alarm data. Generated definitions have
 // none, but the user can add it in the editor.
@@ -353,7 +353,7 @@ watch(() => props.visible, (visible) => {
     eventsXml.value = ''
     validationError.value = ''
     orderedSources.value = []
-    existingUeis.value = {}
+    conflicts.value = {}
     checkedXml.value = ''
     ueiBase.value = `uei.opennms.org/traps/${baseName.value}`
   }
@@ -372,7 +372,7 @@ const generatePreview = async () => {
       return
     }
     preview.value = result
-    existingUeis.value = result.existingUeis ?? {}
+    conflicts.value = result.conflicts ?? {}
     checkedXml.value = (result.eventsXml ?? '').trim()
     eventsXml.value = result.eventsXml ?? ''
     step.value = 'preview'
@@ -406,13 +406,13 @@ const save = async () => {
   try {
     const [sources, existing] = await Promise.all([
       getOrderedEventConfigSources(),
-      findExistingUeis(sourceName.value, xml)
+      findEventConflicts(sourceName.value, xml)
     ])
     if (requestId !== requestSeq.value) {
       return
     }
     orderedSources.value = sources
-    existingUeis.value = existing
+    conflicts.value = existing
     checkedXml.value = xml
     // shadowed UEIs need an existing target, so they always come with targetExists
     if (targetExists.value || overriddenUeis.value.length > 0) {
@@ -496,7 +496,7 @@ const close = () => {
 }
 
 // shared by the preview warning and the confirmation step
-.duplicate-ueis > p {
+.conflicts > p {
   color: var(--p-orange-600);
 }
 </style>

@@ -250,7 +250,7 @@ public class MibFileServiceTest {
         assertEquals(2, events.getEvents().size());
         assertTrue(events.getEvents().get(0).getUei().startsWith("uei.opennms.org/traps/IF-MIB/"));
         // no other source defines the generated UEIs
-        assertTrue(result.getExistingUeis().isEmpty());
+        assertTrue(result.getConflicts().isEmpty());
     }
 
     @Test
@@ -278,7 +278,7 @@ public class MibFileServiceTest {
         final String firstUei = events.getEvents().get(0).getUei();
         assertEquals(Map.of(firstUei, List.of(new MibEventSourceDto("acme.events", true, firstUei, false),
                         new MibEventSourceDto("old.events", false, firstUei, false))),
-                result.getExistingUeis());
+                result.getConflicts());
     }
 
     @Test
@@ -298,7 +298,7 @@ public class MibFileServiceTest {
 
         assertEquals(Map.of(first.getUei(), List.of(
                 new MibEventSourceDto("acme.events", true, "uei.opennms.org/vendor/acme/linkDown", false))),
-                result.getExistingUeis());
+                result.getConflicts());
     }
 
     @Test
@@ -358,7 +358,7 @@ public class MibFileServiceTest {
     }
 
     @Test
-    public void testFindExistingUeisChecksTheGivenUeis() throws Exception {
+    public void testFindEventConflictsChecksTheGivenUeis() throws Exception {
         // no compiled MIB: the check only needs the target source name
         final EventConfPersistenceService persistence = mock(EventConfPersistenceService.class);
         final Map<String, Boolean> editedSources = new LinkedHashMap<>();
@@ -371,7 +371,7 @@ public class MibFileServiceTest {
         service.setEventConfPersistenceService(persistence);
 
         // blank UEIs are dropped, the rest is trimmed and de-duplicated
-        final Map<String, List<MibEventSourceDto>> result = service.findExistingUeis("IF-MIB.events",
+        final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts("IF-MIB.events",
                 eventsXml(" uei.opennms.org/edited ", "uei.opennms.org/own", " ", "uei.opennms.org/edited"));
 
         // the target source is left out
@@ -381,7 +381,7 @@ public class MibFileServiceTest {
     }
 
     @Test
-    public void testFindExistingUeisAddsDefinitionsOfTheSameTraps() throws Exception {
+    public void testFindEventConflictsAddsDefinitionsOfTheSameTraps() throws Exception {
         final String uei = "uei.opennms.org/traps/ACME-MIB/acmeLinkDown";
         final EventConfPersistenceService persistence = mock(EventConfPersistenceService.class);
         when(persistence.findSourcesByUei(anyCollection())).thenReturn(Map.of(uei, Map.of("acme.events", true)));
@@ -396,7 +396,7 @@ public class MibFileServiceTest {
                 trapEventsXml("uei.opennms.org/vendor/acme/linkDown", ".1.3.6.1.4.1.99999", "6", "3")));
         service.setEventConfDao(eventConfDao(sources));
 
-        final Map<String, List<MibEventSourceDto>> result = service.findExistingUeis("ACME-MIB.events",
+        final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts("ACME-MIB.events",
                 trapEventsXml(uei, ".1.3.6.1.4.1.99999", "6", "3"));
 
         assertEquals(Map.of(uei, List.of(new MibEventSourceDto("acme.events", true, uei, false),
@@ -422,14 +422,14 @@ public class MibFileServiceTest {
     }
 
     @Test
-    public void testFindExistingUeisRejectsInvalidRequests() throws Exception {
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis(null, eventsXml("uei.opennms.org/x")));
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis(" ", eventsXml("uei.opennms.org/x")));
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis("IF-MIB.events", null));
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis("IF-MIB.events", " "));
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis("IF-MIB.events", "<events><event>"));
+    public void testFindEventConflictsRejectsInvalidRequests() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts(null, eventsXml("uei.opennms.org/x")));
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts(" ", eventsXml("uei.opennms.org/x")));
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts("IF-MIB.events", null));
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts("IF-MIB.events", " "));
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts("IF-MIB.events", "<events><event>"));
         // an events document never needs a DOCTYPE, so one is refused (no entity expansion)
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis("IF-MIB.events",
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts("IF-MIB.events",
                 "<!DOCTYPE events [<!ENTITY x \"uei.opennms.org/x\">]><events xmlns=\"http://xmlns.opennms.org/xsd/eventconf\">"
                         + "<event><uei>&x;</uei></event></events>"));
         final List<String> tooMany = new ArrayList<>();
@@ -437,12 +437,12 @@ public class MibFileServiceTest {
             tooMany.add("uei.opennms.org/" + i);
         }
         assertThrows(IllegalArgumentException.class,
-                () -> service.findExistingUeis("IF-MIB.events", eventsXml(tooMany.toArray(new String[0]))));
+                () -> service.findEventConflicts("IF-MIB.events", eventsXml(tooMany.toArray(new String[0]))));
         // the limit counts UTF-8 bytes: a 2-byte character counts twice
         final String oversized = eventsXml("uei.opennms.org/x").replace("</events>",
                 "<!--" + "\u00e9".repeat((int) (MibFileService.MAX_MIB_FILE_SIZE / 2)) + "--></events>");
         assertTrue(oversized.length() < MibFileService.MAX_MIB_FILE_SIZE);
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis("IF-MIB.events", oversized));
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts("IF-MIB.events", oversized));
     }
 
     private static String eventsXml(String... ueis) {

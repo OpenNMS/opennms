@@ -1,5 +1,5 @@
 <template>
-  <div class="duplicate-uei-table">
+  <div class="conflict-table">
     <table>
       <thead>
         <tr>
@@ -15,7 +15,7 @@
         <tr
           v-for="item in items"
           :key="item.uei"
-          data-test="duplicate-uei-row"
+          data-test="conflict-row"
         >
           <td>
             <code>{{ item.uei }}</code>
@@ -25,7 +25,7 @@
               v-for="source in item.sources"
               :key="`${source.name} ${source.uei ?? ''}`"
               class="source"
-              data-test="duplicate-uei-source"
+              data-test="conflict-source"
             >
               {{ source.name }}
               <span
@@ -64,17 +64,17 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { OnmsTag } from '@opennms/onms-ui'
-import { MibDuplicateUei } from '@/types/mibCompiler'
+import { MibEventConflict } from '@/types/mibCompiler'
 
 const props = defineProps<{
-  items: MibDuplicateUei[]
+  items: MibEventConflict[]
 }>()
 
 const hasPartialMatches = computed(() => props.items.some(item => item.sources.some(source => source.partial)))
 </script>
 
 <style lang="scss" scoped>
-.duplicate-uei-table {
+.conflict-table {
   max-height: 12em;
   overflow-y: auto;
   margin: 0 0 1em;

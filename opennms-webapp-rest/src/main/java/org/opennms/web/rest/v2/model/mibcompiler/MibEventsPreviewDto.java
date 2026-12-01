@@ -36,7 +36,7 @@ public class MibEventsPreviewDto extends MibParseResultDto {
      * define the same UEI, then the definitions that match the same traps under another UEI, in evaluation
      * order. The source the events will be saved as is left out, since saving replaces it.
      */
-    private Map<String, List<MibEventSourceDto>> existingUeis = new LinkedHashMap<>();
+    private Map<String, List<MibEventSourceDto>> conflicts = new LinkedHashMap<>();
 
     public String getUeiBase() {
         return ueiBase;
@@ -70,11 +70,11 @@ public class MibEventsPreviewDto extends MibParseResultDto {
         this.eventsXml = eventsXml;
     }
 
-    public Map<String, List<MibEventSourceDto>> getExistingUeis() {
-        return existingUeis;
+    public Map<String, List<MibEventSourceDto>> getConflicts() {
+        return conflicts;
     }
 
-    public void setExistingUeis(Map<String, List<MibEventSourceDto>> existingUeis) {
-        this.existingUeis = existingUeis;
+    public void setConflicts(Map<String, List<MibEventSourceDto>> conflicts) {
+        this.conflicts = conflicts;
     }
 }
