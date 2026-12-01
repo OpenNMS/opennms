@@ -1,4 +1,4 @@
-import { Severity } from '@/components/EventConfigEventCreate/constants'
+import { Severity } from '@/types/eventSeverity'
 import {
   changeEventConfigEventStatus,
   changeEventConfigSourceStatus,

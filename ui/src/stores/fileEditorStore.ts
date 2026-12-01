@@ -21,18 +21,11 @@
 ///
 
 import { defineStore } from 'pinia'
-import { filesToFolders } from '@/components/FileEditor/utils'
+import { filesToFolders } from '@/lib/fileEditor'
 import API from '@/services'
 import { FileEditorResponseLog } from '@/types'
+import { IFile } from '@/types/fileEditor'
 import { ref } from 'vue'
-
-export interface IFile {
-  name: string
-  children?: IFile[]
-  fullPath?: string
-  isEditing?: boolean
-  isHidden?: boolean
-}
 
 export const useFileEditorStore = defineStore('fileEditorStore', () => {
   const fileNames = ref([] as string[])

@@ -76,7 +76,7 @@ import { OnmsButton, OnmsColumn, OnmsIcon, OnmsIconButton, OnmsInputText, OnmsSe
 import Add from '@opennms/onms-ui/icons/action/Add.vue'
 import DeleteIcon from '@opennms/onms-ui/icons/action/Delete.vue'
 import FormField from '@/components/Common/FormField.vue'
-import { ALL_ASSET_COLUMN_OPTIONS, ASSET_COLUMN_OPTIONS, getAssetColumnLabel } from '@/components/Nodes/NodeList/hooks/queryStringParser'
+import { ALL_ASSET_COLUMN_OPTIONS, ASSET_COLUMN_OPTIONS, getAssetColumnLabel } from '@/lib/nodeQueryStringParser'
 import { useNodeListStore } from '@/stores/nodeListStore'
 
 interface GridItem {

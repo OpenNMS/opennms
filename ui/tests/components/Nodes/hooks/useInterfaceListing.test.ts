@@ -26,10 +26,10 @@ import {
   countInterfacesForNodes,
   getInterfaceListMode,
   getInterfaceRowsForNode,
-  InterfaceListMode,
-  normalizeMacSearch
+  InterfaceListMode
 } from '@/components/Nodes/hooks/useInterfaceListing'
-import { useNodeQuery } from '@/components/Nodes/NodeList/hooks/useNodeQuery'
+import { normalizeMacSearch } from '@/lib/macAddress'
+import { useNodeQuery } from '@/lib/nodeQuery'
 import { IpInterface, MatchType, NodeQueryFilter, SnmpInterface } from '@/types'
 
 const { getDefaultNodeQueryFilter } = useNodeQuery()
@@ -115,7 +115,7 @@ describe('useInterfaceListing', () => {
       ['snmpIfDescription', 'ifDescr' as const]
     ])('returns snmpParm mode for %s (equals, default/undefined match type)', (field, attr) => {
       // Undefined snmpMatchType MUST resolve to 'equals' here, matching buildSnmpQuery
-      // (useNodeQuery.ts) and parseSnmpParmParams (queryStringParser.ts), both of which default
+      // (lib/nodeQuery.ts) and parseSnmpParmParams (lib/nodeQueryStringParser.ts), both of which default
       // undefined to an exact-match FIQL query. If this instead defaulted to 'contains', the
       // expanded interfaces panel would show interfaces that didn't actually qualify the node
       // under the (exact-match) filter used to select which nodes appear at all.
@@ -155,7 +155,7 @@ describe('useInterfaceListing', () => {
     // A non-blank macAddress that normalizes to '' (every character stripped by
     // normalizeMacSearch) must NOT enter maclike mode: filterMaclikeModeSnmp's
     // `physAddr.includes('')` would then match every SNMP interface on every node, while
-    // buildMaclikeQuery (useNodeQuery.ts) already treats the same value as "no maclike filter at
+    // buildMaclikeQuery (lib/nodeQuery.ts) already treats the same value as "no maclike filter at
     // all" and applies no node-narrowing. If getInterfaceListMode disagreed, the client-side panel
     // would show every interface as "matching" a filter the server never actually narrowed by.
     test.each([
@@ -255,7 +255,7 @@ describe('useInterfaceListing', () => {
     })
 
     // normalizeMacSearch strips ALL non-hex characters (not just ':' and '-'), matching
-    // buildMaclikeQuery (useNodeQuery.ts) and parseMaclike (queryStringParser.ts) — a Cisco-style
+    // buildMaclikeQuery (lib/nodeQuery.ts) and parseMaclike (lib/nodeQueryStringParser.ts) — a Cisco-style
     // dotted MAC or space-separated octets must match physAddr the same way a colon/dash MAC does.
     test.each([
       ['Cisco-style dotted MAC', 'aabb.ccdd'],

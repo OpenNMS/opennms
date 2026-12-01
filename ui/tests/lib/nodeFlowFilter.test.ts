@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { FlowFilter, flowFilterLabel, normalizeFlowFilters, toggleFlowFilter } from '@/components/Nodes/NodeList/flowFilter'
+import { FlowFilter, flowFilterLabel, normalizeFlowFilters, toggleFlowFilter } from '@/lib/nodeFlowFilter'
 import { describe, expect, it } from 'vitest'
 
 describe('flowFilter', () => {

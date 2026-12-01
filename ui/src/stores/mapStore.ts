@@ -24,7 +24,7 @@ import { defineStore } from 'pinia'
 import { SORT } from '@/types'
 import { latLng, LatLngBounds } from 'leaflet'
 import { compareBy } from '@/lib/sorting'
-import { numericSeverityLevel } from '@/components/Map/utils'
+import { aggregateSeveritiesBy, severityRank } from '@/lib/severity'
 import API from '@/services'
 import { ref } from 'vue'
 import {
@@ -49,23 +49,15 @@ export const useMapStore = defineStore('mapStore', () => {
   const alarmSortObject = ref({ property: 'id', value: SORT.DESCENDING } as ISortObject)
   const nodeSearchTerm = ref('')
 
-  const getNodeAlarmSeverityMap = () => {
-    const map: { [x: string]: string } = {}
-
-    alarms.value.forEach((alarm: Alarm) => {
-      if (numericSeverityLevel(alarm.severity) > numericSeverityLevel(map[alarm.nodeLabel])) {
-        map[alarm.nodeLabel] = alarm.severity.toUpperCase()
-      }
-    })
-
-    return map
-  }
+  // node label -> the node's rolled-up severity; a label with nothing to show has no entry
+  const getNodeAlarmSeverityMap = (): { [label: string]: string } =>
+    Object.fromEntries(aggregateSeveritiesBy(alarms.value, alarm => alarm.nodeLabel))
 
   // Get current list of filtered and sorted nodes, does NOT make API call
   // previously getters: getNodes
   const getNodes = (): Node[] => {
     const severityMap = getNodeAlarmSeverityMap()
-    const selectedNumericSeverityLevel = numericSeverityLevel(selectedSeverity.value)
+    const selectedRank = severityRank(selectedSeverity.value)
 
     // copy the nodes from the store
     let nodes: Node[] = JSON.parse(JSON.stringify(nodesWithCoordinates.value))
@@ -89,8 +81,7 @@ export const useMapStore = defineStore('mapStore', () => {
     // filter for nodes that meet selected severity
     if (selectedSeverity.value !== 'NORMAL') {
       nodes = nodes.filter((node) => {
-        const nodeNumericSeverityLevel = numericSeverityLevel(severityMap[node.label])
-        return selectedSeverity.value === 'NORMAL' || nodeNumericSeverityLevel >= selectedNumericSeverityLevel
+        return severityRank(severityMap[node.label]) >= selectedRank
       })
     }
 

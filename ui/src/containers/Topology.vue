@@ -312,8 +312,8 @@ import {
   useOnmsToast
 } from '@opennms/onms-ui'
 import type { OnmsMenuItem } from '@opennms/onms-ui'
-import type { SourceGroup } from '@/components/Topology/sources'
-import { PLACED_PREFIX } from '@/components/Topology/nodeIds'
+import type { SourceGroup } from '@/lib/topology/sources'
+import { PLACED_PREFIX } from '@/lib/topology/nodeIds'
 import ExpandMore from '@opennms/onms-ui/icons/navigation/ExpandMore.vue'
 import MoreVert from '@opennms/onms-ui/icons/navigation/MoreVert.vue'
 import SaveIcon from '@opennms/onms-ui/icons/action/Save.vue'
@@ -337,8 +337,8 @@ import {
   sourceForSlug,
   variantForKey,
   graphSourceFor
-} from '@/components/Topology/sources'
-import { focusSubgraph, highestDegreeVertexId } from '@/components/Topology/focus'
+} from '@/lib/topology/sources'
+import { focusSubgraph, highestDegreeVertexId } from '@/lib/topology/focus'
 import { searchFieldLabel, searchTopology, type SearchMatch } from '@/components/Topology/search'
 import type { CanvasNode } from '@/types/topology'
 import { nodeActionLinks } from '@/components/Topology/nodeActions'

@@ -295,7 +295,7 @@
 <script lang="ts" setup>
 import { computed, reactive, ref, watch, watchEffect } from 'vue'
 import { isIP } from 'is-ip'
-import { isIplikePattern } from '@/components/Nodes/NodeList/hooks/queryStringParser'
+import { isIplikePattern } from '@/lib/nodeQueryStringParser'
 import { IAutocompleteItemType } from '@/types/index'
 import { OnmsButton, OnmsDrawer, OnmsIcon, OnmsIconButton, OnmsInputText, OnmsMessageDialog, OnmsMultiSelect, OnmsToggleButton, OnmsToggleSwitch } from '@opennms/onms-ui'
 import AddIcon from '@opennms/onms-ui/icons/action/Add.vue'
@@ -306,7 +306,7 @@ import RemoveIcon from '@opennms/onms-ui/icons/action/Remove.vue'
 import FormField from '@/components/Common/FormField.vue'
 import ExtendedSearchPanel from './ExtendedSearchPanel.vue'
 import AssetFilterPanel from './AssetFilterPanel.vue'
-import { FLOW_FILTERS, FlowFilter, normalizeFlowFilters, toggleFlowFilter } from './flowFilter'
+import { FLOW_FILTERS, FlowFilter, normalizeFlowFilters, toggleFlowFilter } from '@/lib/nodeFlowFilter'
 import { useNodeListStore } from '@/stores/nodeListStore'
 
 interface DrawerErrors {

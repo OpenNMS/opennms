@@ -20,8 +20,7 @@
 /// License.
 ///
 
-import type { GraphContainerMeta } from '@/services/topologyService'
-import type { DiscoveredGraphSource } from '@/types/topology'
+import type { DiscoveredGraphSource, GraphContainerMeta } from '@/types/topology'
 
 /**
  * The "view source" dimension that sits above the Edit/View mode: what am I

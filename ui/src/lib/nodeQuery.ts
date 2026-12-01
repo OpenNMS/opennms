@@ -24,7 +24,7 @@ import { encodeFiqlPattern } from '@/lib/fiql'
 import { parsePositiveIntegerId } from '@/lib/ids'
 import { isConvertibleToInteger } from '@/lib/utils'
 import { LocationQuery } from 'vue-router'
-import { normalizeMacSearch } from '@/components/Nodes/hooks/useInterfaceListing'
+import { normalizeMacSearch } from '@/lib/macAddress'
 import {
   AssetFilter,
   Category,
@@ -61,7 +61,7 @@ import {
   parseSnmpParams,
   parseSnmpParmParams,
   parseSysParams
-} from './queryStringParser'
+} from '@/lib/nodeQueryStringParser'
 import { isIP } from 'is-ip'
 
 export const useNodeQuery = () => {
@@ -663,8 +663,8 @@ const buildMaclikeQuery = (macAddress?: string) => {
   // Strip separators/whitespace and lowercase to match the format stored in snmpinterface.snmpphysaddr.
   // The backend maclike behavior does a case-insensitive ANYWHERE match, so a partial MAC is fine.
   // normalizeMacSearch strips every non-hex character, not just legacy's '[:-]' -- see its doc
-  // comment in useInterfaceListing.ts for why that's a deliberate improvement, not parity. Shared
-  // with useInterfaceListing.ts's client-side maclike match and utils.ts's buildSnmpNarrowing
+  // comment in lib/macAddress.ts for why that's a deliberate improvement, not parity. Shared
+  // with useInterfaceListing.ts's client-side maclike match and components/Nodes/utils.ts's buildSnmpNarrowing
   // so all three normalize a MAC-like value identically.
   const stripped = normalizeMacSearch(macAddress)
 

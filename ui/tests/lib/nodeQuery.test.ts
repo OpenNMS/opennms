@@ -21,8 +21,8 @@
 ///
 
 import { describe, expect, test } from 'vitest'
-import { categories, monitoringLocations, serviceTypes } from './utils'
-import { buildFlowsQuery, parseNodeIdQueryParam, useNodeQuery } from '@/components/Nodes/NodeList/hooks/useNodeQuery'
+import { categories, monitoringLocations, serviceTypes } from './nodeQueryFixtures'
+import { buildFlowsQuery, parseNodeIdQueryParam, useNodeQuery } from '@/lib/nodeQuery'
 import { FlowFilter, MatchType, NodeQueryFilter, SetOperator } from '@/types/index'
 import { DEFAULT_MONITORING_LOCATION } from '@/lib/constants'
 

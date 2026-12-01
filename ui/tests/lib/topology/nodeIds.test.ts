@@ -26,7 +26,7 @@ import {
   paletteIdFromPlacedId,
   isLabelId,
   nodeIdFromPlacedId
-} from '@/components/Topology/nodeIds'
+} from '@/lib/topology/nodeIds'
 
 describe('topology node id helpers', () => {
   it('round-trips a placed-node id', () => {

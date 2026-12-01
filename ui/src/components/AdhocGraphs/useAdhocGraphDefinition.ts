@@ -21,7 +21,7 @@
 ///
 
 import { computed, nextTick, onBeforeUnmount, reactive, watch } from 'vue'
-import { DEFAULT_RANGE, resolveRelativeRange } from '@/components/Common/utils/timeRangeOptions'
+import { DEFAULT_RANGE, resolveRelativeRange } from '@/lib/timeRangeOptions'
 import { AdhocGraphStore, MAX_GRAPH_NODES } from '@/stores/adhocGraphStore'
 import { useAppStore } from '@/stores/appStore'
 import { StartEndTime } from '@/types'

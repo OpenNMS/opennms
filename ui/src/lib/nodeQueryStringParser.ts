@@ -126,7 +126,7 @@ export const parseMonitoringLocation = (queryObject: any, monitoringLocations: M
 
 /**
  * flows=true is either kind (Ingress and Egress both on), flows=both is both kinds,
- * flows=false is neither. Values are the FlowFilter names in ../flowFilter.ts.
+ * flows=false is neither. Values are the FlowFilter names in nodeFlowFilter.ts.
  */
 export const parseFlows = (queryObject: any): FlowFilter[] => {
   const flows = (queryObject.flows as string || '').toLowerCase()

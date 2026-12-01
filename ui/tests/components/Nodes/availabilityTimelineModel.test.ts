@@ -41,11 +41,10 @@ import {
   unmonitoredPercent,
   TimelineInterfaceGroup,
   TimelineModel,
-  TimelineServiceRow,
-  TimelineWindow
+  TimelineServiceRow
 } from '@/components/Nodes/availabilityTimelineModel'
 import { NodeAvailability } from '@/types'
-import { NodeOutageTimeline, NodeOutageTimelineEntry } from '@/types/nodeAvailabilityTimeline'
+import { NodeOutageTimeline, NodeOutageTimelineEntry, TimelineWindow } from '@/types/nodeAvailabilityTimeline'
 
 vi.mock('@/lib/displayTimeZone', () => ({
   formatInDisplayZone: (v: number) => `@${v}`,

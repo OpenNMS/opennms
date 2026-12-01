@@ -27,7 +27,7 @@
     <div class="flex">
       <div>Severity:</div>
       <div>
-        <span :class="['alarm-severity', `${nodeLabelToAlarmSeverity(node.label)}`]">
+        <span :class="['alarm-severity', `severity-badge--${severityKey(nodeLabelToAlarmSeverity(node.label))}`]">
           {{ nodeLabelToAlarmSeverity(node.label) }}
         </span>
       </div>
@@ -45,6 +45,7 @@ import { OnmsIcon } from '@opennms/onms-ui'
 import Location from '@opennms/onms-ui/icons/action/Location.vue'
 import { LPopup } from '@vue-leaflet/vue-leaflet'
 import { useRouter } from 'vue-router'
+import { severityKey } from '@/lib/severity'
 import { Node } from '@/types'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import { mapPopupOptions } from './utils'

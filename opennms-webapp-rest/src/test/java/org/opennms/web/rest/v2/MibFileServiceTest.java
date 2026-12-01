@@ -26,6 +26,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.opennms.core.xml.JaxbUtils;
+import org.opennms.netmgt.config.api.EventConfDao;
 import org.opennms.netmgt.config.datacollection.DatacollectionGroup;
 import org.opennms.netmgt.xml.eventconf.Events;
 import org.opennms.web.rest.v2.model.mibcompiler.MibCompileResultDto;
@@ -87,6 +88,8 @@ public class MibFileServiceTest {
         service.setGraphTemplatesDir(graphDir);
         // a Mockito mock returns an empty map: no other source defines any UEI
         service.setEventConfPersistenceService(mock(EventConfPersistenceService.class));
+        // and no loaded configuration: no other source matches any trap
+        service.setEventConfDao(mock(EventConfDao.class));
         // seed the compiled directory with the standard MIBs IF-MIB depends on
         compiledDir.mkdirs();
         for (final String mib : DEPENDENCY_MIBS) {
@@ -247,7 +250,7 @@ public class MibFileServiceTest {
         assertEquals(2, events.getEvents().size());
         assertTrue(events.getEvents().get(0).getUei().startsWith("uei.opennms.org/traps/IF-MIB/"));
         // no other source defines the generated UEIs
-        assertTrue(result.getExistingUeis().isEmpty());
+        assertTrue(result.getConflicts().isEmpty());
     }
 
     @Test
@@ -273,8 +276,30 @@ public class MibFileServiceTest {
         assertTrue(result.isSuccess());
         final Events events = JaxbUtils.unmarshal(Events.class, result.getEventsXml());
         final String firstUei = events.getEvents().get(0).getUei();
-        assertEquals(Map.of(firstUei, List.of(new MibEventSourceDto("acme.events", true), new MibEventSourceDto("old.events", false))),
-                result.getExistingUeis());
+        assertEquals(Map.of(firstUei, List.of(new MibEventSourceDto("acme.events", true, firstUei, false),
+                        new MibEventSourceDto("old.events", false, firstUei, false))),
+                result.getConflicts());
+    }
+
+    @Test
+    public void testGenerateEventsReportsDefinitionsOfTheSameTraps() throws Exception {
+        compileIfMib();
+        final org.opennms.netmgt.xml.eventconf.Event first = JaxbUtils.unmarshal(Events.class,
+                service.generateEvents("IF-MIB.mib", null).getEventsXml()).getEvents().get(0);
+        // a vendor source defines the first generated trap under its own UEI
+        final org.opennms.netmgt.xml.eventconf.Event vendorEvent = JaxbUtils.unmarshal(
+                org.opennms.netmgt.xml.eventconf.Event.class, JaxbUtils.marshal(first));
+        vendorEvent.setUei("uei.opennms.org/vendor/acme/linkDown");
+        final Events vendor = new Events();
+        vendor.addEvent(vendorEvent);
+        service.setEventConfPersistenceService(storedAs(Map.of("acme.events", vendor)));
+        service.setEventConfDao(eventConfDao(Map.of("acme.events", vendor)));
+
+        final MibEventsPreviewDto result = service.generateEvents("IF-MIB.mib", null);
+
+        assertEquals(Map.of(first.getUei(), List.of(
+                new MibEventSourceDto("acme.events", true, "uei.opennms.org/vendor/acme/linkDown", false))),
+                result.getConflicts());
     }
 
     @Test
@@ -334,7 +359,7 @@ public class MibFileServiceTest {
     }
 
     @Test
-    public void testFindExistingUeisChecksTheGivenUeis() throws Exception {
+    public void testFindEventConflictsChecksTheGivenUeis() throws Exception {
         // no compiled MIB: the check only needs the target source name
         final EventConfPersistenceService persistence = mock(EventConfPersistenceService.class);
         final Map<String, Boolean> editedSources = new LinkedHashMap<>();
@@ -347,23 +372,136 @@ public class MibFileServiceTest {
         service.setEventConfPersistenceService(persistence);
 
         // blank UEIs are dropped, the rest is trimmed and de-duplicated
-        final Map<String, List<MibEventSourceDto>> result = service.findExistingUeis("IF-MIB.events",
+        final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts("IF-MIB.events",
                 eventsXml(" uei.opennms.org/edited ", "uei.opennms.org/own", " ", "uei.opennms.org/edited"));
 
         // the target source is left out
-        assertEquals(Map.of("uei.opennms.org/edited", List.of(new MibEventSourceDto("acme.events", false))), result);
+        assertEquals(Map.of("uei.opennms.org/edited",
+                List.of(new MibEventSourceDto("acme.events", false, "uei.opennms.org/edited", false))), result);
         verify(persistence).findSourcesByUei(Set.of("uei.opennms.org/edited", "uei.opennms.org/own"));
     }
 
     @Test
-    public void testFindExistingUeisRejectsInvalidRequests() throws Exception {
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis(null, eventsXml("uei.opennms.org/x")));
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis(" ", eventsXml("uei.opennms.org/x")));
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis("IF-MIB.events", null));
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis("IF-MIB.events", " "));
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis("IF-MIB.events", "<events><event>"));
+    public void testFindEventConflictsAddsDefinitionsOfTheSameTraps() throws Exception {
+        final String uei = "uei.opennms.org/traps/ACME-MIB/acmeLinkDown";
+        // acme.events defines the UEI for some instances of the same trap, so it is listed once, as a UEI
+        // duplicate that is a partial trap match; vendor.events, evaluated next, defines the trap under its own UEI
+        final Map<String, Events> sources = new LinkedHashMap<>();
+        final String community = "<maskelement><mename>community</mename><mevalue>private</mevalue></maskelement>";
+        sources.put("acme.events", JaxbUtils.unmarshal(Events.class,
+                trapEventsXml(uei, ".1.3.6.1.4.1.99999", "6", "3").replace("</mask>", community + "</mask>")));
+        sources.put("vendor.events", JaxbUtils.unmarshal(Events.class,
+                trapEventsXml("uei.opennms.org/vendor/acme/linkDown", ".1.3.6.1.4.1.99999", "6", "3")));
+        service.setEventConfPersistenceService(storedAs(sources));
+        service.setEventConfDao(eventConfDao(sources));
+
+        final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts("ACME-MIB.events",
+                trapEventsXml(uei, ".1.3.6.1.4.1.99999", "6", "3"));
+
+        assertEquals(Map.of(uei, List.of(new MibEventSourceDto("acme.events", true, uei, true),
+                new MibEventSourceDto("vendor.events", true, "uei.opennms.org/vendor/acme/linkDown", false))), result);
+    }
+
+    @Test
+    public void testFindEventConflictsPlacesTheTargetByTheStoredOrder() throws Exception {
+        // ACME-MIB.events exists after vendor.events, but none of its definitions is enabled, so it is not
+        // loaded; the vendor fallback before it keeps the traps once the saved definitions are enabled there
+        final String fallback = trapEventsXml("uei.opennms.org/vendor/acme/EnterpriseDefault",
+                ".1.3.6.1.4.1.99999.%", "6", "0").replace(
+                "<maskelement><mename>specific</mename><mevalue>0</mevalue></maskelement>", "");
+        final Map<String, Events> loaded = Map.of("vendor.events", JaxbUtils.unmarshal(Events.class, fallback));
+        final EventConfPersistenceService persistence = storedAs(loaded);
+        when(persistence.findSourceNamesInEvaluationOrder())
+                .thenReturn(List.of("vendor.events", "ACME-MIB.events", "opennms.catch-all.events"));
+        service.setEventConfPersistenceService(persistence);
+        service.setEventConfDao(eventConfDao(loaded));
+        final String uei = "uei.opennms.org/traps/ACME-MIB/acmeLinkDown";
+
+        final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts("ACME-MIB.events",
+                trapEventsXml(uei, ".1.3.6.1.4.1.99999.1", "6", "3"));
+
+        assertEquals(Map.of(uei, List.of(new MibEventSourceDto("vendor.events", true,
+                "uei.opennms.org/vendor/acme/EnterpriseDefault", false))), result);
+    }
+
+    @Test
+    public void testFindEventConflictsDropsTrapMatchesThatTheDatabaseNoLongerHasEnabled() throws Exception {
+        // the loaded configuration still has the vendor definition, but it was disabled since
+        final Map<String, Events> loaded = Map.of("vendor.events", JaxbUtils.unmarshal(Events.class,
+                trapEventsXml("uei.opennms.org/vendor/acme/linkDown", ".1.3.6.1.4.1.99999", "6", "3")));
+        final EventConfPersistenceService persistence = mock(EventConfPersistenceService.class);
+        when(persistence.findSourcesByUei(anyCollection()))
+                .thenReturn(Map.of("uei.opennms.org/vendor/acme/linkDown", Map.of("vendor.events", false)));
+        service.setEventConfPersistenceService(persistence);
+        service.setEventConfDao(eventConfDao(loaded));
+
+        final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts("ACME-MIB.events",
+                trapEventsXml("uei.opennms.org/traps/ACME-MIB/acmeLinkDown", ".1.3.6.1.4.1.99999", "6", "3"));
+
+        assertEquals(Map.of(), result);
+        // one database read, for the generated UEIs and those of the trap matches
+        verify(persistence).findSourcesByUei(Set.of("uei.opennms.org/traps/ACME-MIB/acmeLinkDown",
+                "uei.opennms.org/vendor/acme/linkDown"));
+    }
+
+    @Test
+    public void testFindEventConflictsKeepsThePriorityOfASameUeiTrapMatch() throws Exception {
+        final String uei = "uei.opennms.org/traps/ACME-MIB/acmeLinkDown";
+        final Map<String, Events> loaded = Map.of("acme.events", JaxbUtils.unmarshal(Events.class,
+                trapEventsXml(uei, ".1.3.6.1.4.1.99999", "6", "3").replace("<uei>", "<priority>10</priority><uei>")));
+        service.setEventConfPersistenceService(storedAs(loaded));
+        service.setEventConfDao(eventConfDao(loaded));
+
+        final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts("ACME-MIB.events",
+                trapEventsXml(uei, ".1.3.6.1.4.1.99999", "6", "3"));
+
+        assertEquals(Map.of(uei, List.of(new MibEventSourceDto("acme.events", true, uei, false, 10))), result);
+    }
+
+    /** A persistence service whose database holds the definitions of the sources, all enabled, in this order. */
+    private static EventConfPersistenceService storedAs(Map<String, Events> sources) {
+        final EventConfPersistenceService persistence = mock(EventConfPersistenceService.class);
+        when(persistence.findSourcesByUei(anyCollection())).thenAnswer(invocation -> {
+            final Collection<?> ueis = invocation.getArgument(0);
+            final Map<String, Map<String, Boolean>> stored = new LinkedHashMap<>();
+            sources.forEach((name, events) -> events.getEvents().forEach(event -> {
+                if (ueis.contains(event.getUei())) {
+                    stored.computeIfAbsent(event.getUei(), key -> new LinkedHashMap<>()).put(name, true);
+                }
+            }));
+            return stored;
+        });
+        when(persistence.findSourceNamesInEvaluationOrder()).thenReturn(new ArrayList<>(sources.keySet()));
+        return persistence;
+    }
+
+    /** An event configuration DAO whose loaded configuration holds the sources, in the given order. */
+    private static EventConfDao eventConfDao(Map<String, Events> sources) {
+        final Events root = MibTrapConflictsTest.configuration(sources);
+        final EventConfDao dao = mock(EventConfDao.class);
+        when(dao.getRootEvents()).thenReturn(root);
+        return dao;
+    }
+
+    /** An events document with one trap definition. */
+    private static String trapEventsXml(String uei, String id, String generic, String specific) {
+        return "<events xmlns=\"http://xmlns.opennms.org/xsd/eventconf\"><event><mask>"
+                + "<maskelement><mename>id</mename><mevalue>" + id + "</mevalue></maskelement>"
+                + "<maskelement><mename>generic</mename><mevalue>" + generic + "</mevalue></maskelement>"
+                + "<maskelement><mename>specific</mename><mevalue>" + specific + "</mevalue></maskelement>"
+                + "</mask><uei>" + uei + "</uei><event-label>label</event-label><descr>descr</descr>"
+                + "<logmsg dest=\"logndisplay\">msg</logmsg><severity>Warning</severity></event></events>";
+    }
+
+    @Test
+    public void testFindEventConflictsRejectsInvalidRequests() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts(null, eventsXml("uei.opennms.org/x")));
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts(" ", eventsXml("uei.opennms.org/x")));
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts("IF-MIB.events", null));
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts("IF-MIB.events", " "));
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts("IF-MIB.events", "<events><event>"));
         // an events document never needs a DOCTYPE, so one is refused (no entity expansion)
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis("IF-MIB.events",
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts("IF-MIB.events",
                 "<!DOCTYPE events [<!ENTITY x \"uei.opennms.org/x\">]><events xmlns=\"http://xmlns.opennms.org/xsd/eventconf\">"
                         + "<event><uei>&x;</uei></event></events>"));
         final List<String> tooMany = new ArrayList<>();
@@ -371,12 +509,12 @@ public class MibFileServiceTest {
             tooMany.add("uei.opennms.org/" + i);
         }
         assertThrows(IllegalArgumentException.class,
-                () -> service.findExistingUeis("IF-MIB.events", eventsXml(tooMany.toArray(new String[0]))));
+                () -> service.findEventConflicts("IF-MIB.events", eventsXml(tooMany.toArray(new String[0]))));
         // the limit counts UTF-8 bytes: a 2-byte character counts twice
         final String oversized = eventsXml("uei.opennms.org/x").replace("</events>",
                 "<!--" + "\u00e9".repeat((int) (MibFileService.MAX_MIB_FILE_SIZE / 2)) + "--></events>");
         assertTrue(oversized.length() < MibFileService.MAX_MIB_FILE_SIZE);
-        assertThrows(IllegalArgumentException.class, () -> service.findExistingUeis("IF-MIB.events", oversized));
+        assertThrows(IllegalArgumentException.class, () -> service.findEventConflicts("IF-MIB.events", oversized));
     }
 
     private static String eventsXml(String... ueis) {
