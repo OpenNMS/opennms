@@ -122,9 +122,9 @@
         data-test="confirm-shadowed-ueis"
       >
         <p>
-          Sources that are evaluated before <strong>{{ sourceName }}</strong> also have definitions for the
-          <strong>{{ ueiCount(shadowedUeis.length) }}</strong> below. OpenNMS will continue to use their definitions
-          and will not use the new ones:
+          For the <strong>{{ ueiCount(shadowedUeis.length) }}</strong> below, OpenNMS tries the listed definitions
+          before those of <strong>{{ sourceName }}</strong>, because their sources are evaluated first or they have
+          a priority. OpenNMS will continue to use them and will not use the new ones:
         </p>
         <ConflictTable :items="shadowedUeis" />
         <p
@@ -169,7 +169,7 @@
       />
       <OnmsButton
         v-if="step === 'confirm'"
-        :label="overriddenUeis.length > 0 ? 'Save Anyway' : 'Replace Events'"
+        :label="overriddenUeis.length > 0 || !targetExists ? 'Save Anyway' : 'Replace Events'"
         :disabled="isLoading"
         data-test="confirm-save-button"
         @click="doSave"
@@ -275,7 +275,8 @@ const targetExists = computed(() => orderedSources.value.some(source => source.n
 
 // Splits the conflicts by evaluation order. A new source is evaluated before all existing ones; an
 // existing source keeps its position. Sources evaluated after the target lose their definitions
-// (overridden). A definition in a source evaluated before the target stays in use (shadowed): if it matches
+// (overridden). A definition with a priority is tried before all sources, whatever the position of its
+// source. Such a definition, or one in a source evaluated before the target, stays in use (shadowed): if it matches
 // all instances of the traps, the new definition gets none of them and the sources after the target lose
 // nothing. A partial match keeps only the instances it matches, so the others still reach the target, and
 // the sources after it lose them. Disabled definitions are not loaded, so they take part in neither.
@@ -287,7 +288,7 @@ const classifiedConflicts = computed(() => {
   for (const { uei, sources } of conflictingUeis.value) {
     // a source that is not in the list any more (deleted after the preview) is no conflict
     const known = sources.filter(source => source.enabled && position.has(source.name))
-    const before = known.filter(source => (position.get(source.name) ?? 0) < targetPosition)
+    const before = known.filter(source => (source.priority ?? 0) > 0 || (position.get(source.name) ?? 0) < targetPosition)
     const after = known.filter(source => !before.includes(source))
     if (before.length > 0) {
       shadowed.push({ uei, sources: before })
@@ -414,8 +415,7 @@ const save = async () => {
     orderedSources.value = sources
     conflicts.value = existing
     checkedXml.value = xml
-    // shadowed UEIs need an existing target, so they always come with targetExists
-    if (targetExists.value || overriddenUeis.value.length > 0) {
+    if (targetExists.value || overriddenUeis.value.length > 0 || shadowedUeis.value.length > 0) {
       isLoading.value = false
       step.value = 'confirm'
       return

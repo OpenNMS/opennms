@@ -54,12 +54,14 @@ export interface MibEventsPreview extends MibParseResult {
 /** an event source with a definition that conflicts with a generated one */
 export interface MibEventSource {
   name: string
-  /** whether the source has an enabled definition of the UEI; disabled definitions are not loaded */
+  /** whether the source has an enabled definition of the UEI in the database; disabled definitions are not loaded */
   enabled: boolean
   /** the UEI of the existing definition: the generated UEI itself, or another UEI that matches the same traps */
   uei?: string
   /** the existing definition also needs varbinds, a host or a community, for example, so it matches only some traps */
   partial?: boolean
+  /** the priority of the existing definition, 0 for none; OpenNMS tries one with a priority before all sources */
+  priority?: number
 }
 
 /** a generated UEI and the conflicting definitions of other event sources */

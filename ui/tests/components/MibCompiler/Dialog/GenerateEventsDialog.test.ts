@@ -456,6 +456,54 @@ describe('GenerateEventsDialog', () => {
     expect(wrapper.find('[data-test="confirm-overridden-ueis"]').exists()).toBe(false)
   })
 
+  it('keeps a definition with a priority in use before a new source', async () => {
+    mockGenerateEvents.mockResolvedValue({
+      ...preview,
+      conflicts: {
+        'uei.opennms.org/traps/IF-MIB/linkDown': [
+          { name: 'vendor.events', enabled: true, uei: 'uei.opennms.org/vendor/acme/linkDown', partial: false, priority: 10 }
+        ]
+      }
+    })
+    mockGetOrderedEventConfigSources.mockResolvedValue([{ name: 'vendor.events' }])
+    wrapper = await createWrapper()
+    await wrapper.find('[data-test="generate-button"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="priority-tag"]').text()).toBe('priority 10')
+    await wrapper.find('[data-test="save-button"]').trigger('click')
+    await flushPromises()
+
+    // OpenNMS tries it before all sources, so the new source does not take the trap over
+    expect(mockUploadEventConfigFiles).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="confirm-overridden-ueis"]').exists()).toBe(false)
+    const shadowed = wrapper.find('[data-test="confirm-shadowed-ueis"]')
+    expect(shadowed.text()).toContain('have a priority')
+    expect(shadowed.findAll('[data-test="existing-uei"]').map(element => element.text()))
+      .toEqual(['as uei.opennms.org/vendor/acme/linkDown'])
+    expect(wrapper.find('[data-test="confirm-save-button"]').text()).toBe('Save Anyway')
+  })
+
+  it('keeps a definition with a priority in use before an existing source that is evaluated first', async () => {
+    mockGenerateEvents.mockResolvedValue({
+      ...preview,
+      conflicts: {
+        'uei.opennms.org/traps/IF-MIB/linkDown': [
+          { name: 'vendor.events', enabled: true, uei: 'uei.opennms.org/vendor/acme/linkDown', partial: false, priority: 10 }
+        ]
+      }
+    })
+    mockGetOrderedEventConfigSources.mockResolvedValue([{ name: 'IF-MIB.events' }, { name: 'vendor.events' }])
+    wrapper = await createWrapper()
+    await wrapper.find('[data-test="generate-button"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-test="save-button"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="confirm-overridden-ueis"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="confirm-shadowed-ueis"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="confirm-save-button"]').text()).toBe('Replace Events')
+  })
+
   it('saves without confirmation when a conflicting source was deleted after the preview', async () => {
     mockGenerateEvents.mockResolvedValue({
       ...preview,

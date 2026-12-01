@@ -295,25 +295,34 @@ public class MibFileService {
      * events: first the sources that define the same UEI (from the database, so disabled definitions count),
      * then the loaded definitions that match the same traps under another UEI (see {@link MibTrapConflicts}).
      * A definition found both ways is listed once, at its same-UEI place, but with the trap match's partial
-     * flag: if it matches only some instances of the trap, the others still pass it.
+     * flag and priority: if it matches only some instances of the trap, the others still pass it.
+     * <p>
+     * The trap check reads the loaded configuration, which can be older than the database. One database read
+     * covers the generated UEIs and those of the trap matches, so every entry's enabled flag comes from the
+     * database, and a trap match whose definition the database no longer has enabled is dropped.
      */
     private Map<String, List<MibEventSourceDto>> findConflicts(Events events, String targetSourceName) {
         final Set<String> ueis = ueisOf(events);
-        final Map<String, List<MibEventSourceDto>> sameUei = findSameUeis(ueis, targetSourceName);
         final Map<String, List<MibEventSourceDto>> sameTraps =
                 MibTrapConflicts.find(events, eventConfDao.getRootEvents(), targetSourceName,
                         evaluatedBefore(targetSourceName));
+        final Set<String> lookup = new LinkedHashSet<>(ueis);
+        sameTraps.values().forEach(sources -> sources.forEach(source -> lookup.add(source.getUei())));
+        final Map<String, Map<String, Boolean>> stored =
+                lookup.isEmpty() ? Map.of() : eventConfPersistenceService.findSourcesByUei(lookup);
+        final Map<String, List<MibEventSourceDto>> sameUei = findSameUeis(ueis, stored, targetSourceName);
         final Map<String, List<MibEventSourceDto>> conflicts = new LinkedHashMap<>();
         for (final String uei : ueis) {
             final List<MibEventSourceDto> sources = new ArrayList<>(sameUei.getOrDefault(uei, List.of()));
             for (final MibEventSourceDto source : sameTraps.getOrDefault(uei, List.of())) {
+                if (!Boolean.TRUE.equals(stored.getOrDefault(source.getUei(), Map.of()).get(source.getName()))) {
+                    continue;
+                }
                 final int known = indexOf(sources, source.getName(), source.getUei());
                 if (known < 0) {
                     sources.add(source);
                 } else {
-                    // loaded, so it has an enabled definition even if the database read was older
-                    sources.set(known, new MibEventSourceDto(source.getName(), true, source.getUei(),
-                            source.isPartial()));
+                    sources.set(known, source);
                 }
             }
             if (!sources.isEmpty()) {
@@ -384,15 +393,17 @@ public class MibFileService {
     }
 
     /**
-     * Looks up which of the UEIs other event sources already define. The target source is left out:
-     * saving replaces it wholesale, and the UI asks for consent to that separately.
+     * Which of the UEIs other event sources already define, from the stored sources by UEI. The target source
+     * is left out: saving replaces it wholesale, and the UI asks for consent to that separately.
      */
-    private Map<String, List<MibEventSourceDto>> findSameUeis(Set<String> ueis, String targetSourceName) {
+    private static Map<String, List<MibEventSourceDto>> findSameUeis(Set<String> ueis,
+                                                                     Map<String, Map<String, Boolean>> stored,
+                                                                     String targetSourceName) {
         final Map<String, List<MibEventSourceDto>> existing = new LinkedHashMap<>();
-        if (ueis.isEmpty()) {
-            return existing;
-        }
-        eventConfPersistenceService.findSourcesByUei(ueis).forEach((uei, sources) -> {
+        stored.forEach((uei, sources) -> {
+            if (!ueis.contains(uei)) {
+                return;
+            }
             final List<MibEventSourceDto> others = new ArrayList<>();
             sources.forEach((name, enabled) -> {
                 if (!name.equals(targetSourceName)) {

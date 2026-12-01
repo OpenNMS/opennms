@@ -34,6 +34,12 @@
                 data-test="existing-uei"
               >as <code>{{ source.uei }}</code></span>
               <OnmsTag
+                v-if="(source.priority ?? 0) > 0"
+                :value="`priority ${source.priority}`"
+                severity="info"
+                data-test="priority-tag"
+              />
+              <OnmsTag
                 v-if="source.partial"
                 value="some traps"
                 severity="warn"

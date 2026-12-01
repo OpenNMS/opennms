@@ -132,7 +132,7 @@ public class MibTrapConflictsTest {
 
     @Test
     public void definitionWithoutEnterpriseIdIsNoPartialMatch() {
-        // it needs a varbind and names no enterprise: it would be reported for every trap
+        // it needs a varbind and names neither an enterprise nor a trap OID: it would be reported for every trap
         final Events configuration = vendor("<mask>" + element("generic", "6") + VARBIND + "</mask>");
 
         assertEquals(Map.of(), find(configuration));
@@ -163,6 +163,58 @@ public class MibTrapConflictsTest {
         assertEquals(Map.of(NEW_UEI, List.of(
                 conflict("first.events", "uei.example/first", true),
                 conflict("second.events", "uei.example/second", false))), find(configuration(sources)));
+    }
+
+    @Test
+    public void prioritizedDefinitionInALaterSourceTakesTheTrapFromAllSources() {
+        // OpenNMS tries definitions with a priority before all sources, whatever their order
+        final Map<String, Events> sources = new LinkedHashMap<>();
+        sources.put("first.events", events(event("uei.example/first", trapMask(ENTERPRISE, "6", "3"))));
+        sources.put("later.events",
+                events(prioritized(event("uei.example/later", trapMask(ENTERPRISE, "6", "3")), 10)));
+
+        assertEquals(Map.of(NEW_UEI, List.of(conflict("later.events", "uei.example/later", false, 10))),
+                find(configuration(sources)));
+    }
+
+    @Test
+    public void prioritizedPartialMatchComesBeforeTheSources() {
+        final Map<String, Events> sources = new LinkedHashMap<>();
+        sources.put("first.events", events(event("uei.example/first", trapMask(ENTERPRISE, "6", "3"))));
+        sources.put("later.events", events(prioritized(event("uei.example/later",
+                trapMask(ENTERPRISE, "6", "3", element("community", "lab"))), 10)));
+
+        assertEquals(Map.of(NEW_UEI, List.of(
+                conflict("later.events", "uei.example/later", true, 10),
+                conflict("first.events", "uei.example/first", false))), find(configuration(sources)));
+    }
+
+    @Test
+    public void higherPriorityIsTriedFirst() {
+        final Map<String, Events> sources = new LinkedHashMap<>();
+        sources.put("low.events", events(prioritized(event("uei.example/low", trapMask(ENTERPRISE, "6", "3")), 5)));
+        sources.put("high.events", events(prioritized(event("uei.example/high", trapMask(ENTERPRISE, "6", "3")), 10)));
+
+        assertEquals(Map.of(NEW_UEI, List.of(conflict("high.events", "uei.example/high", false, 10))),
+                find(configuration(sources)));
+    }
+
+    @Test
+    public void vendorFallbackWithAPriorityIsReported() {
+        // tried before all sources, so before the new definitions too: it keeps the traps
+        final String fallback = "<mask>" + element("id", ".1.3.6.1.4.1.99999.%") + element("generic", "6") + "</mask>";
+        final Events configuration =
+                configuration(Map.of(VENDOR, events(prioritized(event(VENDOR_UEI, fallback), 10))));
+
+        assertEquals(Map.of(NEW_UEI, List.of(conflict(VENDOR, VENDOR_UEI, false, 10))), find(configuration));
+    }
+
+    @Test
+    public void definitionOfTheTrapOidWithAVarbindIsAPartialMatch() {
+        // no enterprise ID: OpenNMS tests it against every trap, and its trap OID names this one
+        final Events configuration = vendor("<mask>" + element("trapoid", ENTERPRISE + ".3") + VARBIND + "</mask>");
+
+        assertEquals(Map.of(NEW_UEI, List.of(conflict(VENDOR, VENDOR_UEI, true))), find(configuration));
     }
 
     @Test
@@ -324,6 +376,16 @@ public class MibTrapConflictsTest {
 
     private static MibEventSourceDto conflict(final String source, final String uei, final boolean partial) {
         return new MibEventSourceDto(source, true, uei, partial);
+    }
+
+    private static MibEventSourceDto conflict(final String source, final String uei, final boolean partial,
+                                              final int priority) {
+        return new MibEventSourceDto(source, true, uei, partial, priority);
+    }
+
+    /** The event definition with a priority. */
+    private static String prioritized(final String event, final int priority) {
+        return event.replace("<uei>", "<priority>" + priority + "</priority><uei>");
     }
 
     /**

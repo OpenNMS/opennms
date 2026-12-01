@@ -30,7 +30,10 @@ import java.util.Objects;
 public class MibEventSourceDto {
 
     private String name;
-    /** Whether the source has an enabled definition of the UEI. Disabled definitions are not loaded. */
+    /**
+     * Whether the source has an enabled definition of the UEI in the database. Disabled definitions are not
+     * loaded; a trap match is listed only while the database still has its definition enabled.
+     */
     private boolean enabled;
     /** The UEI of the existing definition: the generated UEI itself, or another UEI that matches the same traps. */
     private String uei;
@@ -39,15 +42,25 @@ public class MibEventSourceDto {
      * varbinds, a host or a community, for example.
      */
     private boolean partial;
+    /**
+     * The priority of the existing definition, 0 for none. OpenNMS tries a definition with a priority before
+     * the definitions of all sources, whatever the position of its source.
+     */
+    private int priority;
 
     public MibEventSourceDto() {
     }
 
     public MibEventSourceDto(String name, boolean enabled, String uei, boolean partial) {
+        this(name, enabled, uei, partial, 0);
+    }
+
+    public MibEventSourceDto(String name, boolean enabled, String uei, boolean partial, int priority) {
         this.name = name;
         this.enabled = enabled;
         this.uei = uei;
         this.partial = partial;
+        this.priority = priority;
     }
 
     public String getName() {
@@ -82,6 +95,14 @@ public class MibEventSourceDto {
         this.partial = partial;
     }
 
+    public int getPriority() {
+        return priority;
+    }
+
+    public void setPriority(int priority) {
+        this.priority = priority;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -91,17 +112,18 @@ public class MibEventSourceDto {
             return false;
         }
         final MibEventSourceDto that = (MibEventSourceDto) o;
-        return enabled == that.enabled && partial == that.partial && Objects.equals(name, that.name)
-                && Objects.equals(uei, that.uei);
+        return enabled == that.enabled && partial == that.partial && priority == that.priority
+                && Objects.equals(name, that.name) && Objects.equals(uei, that.uei);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(name, enabled, uei, partial);
+        return Objects.hash(name, enabled, uei, partial, priority);
     }
 
     @Override
     public String toString() {
-        return name + ": " + uei + (enabled ? "" : " (disabled)") + (partial ? " (partial)" : "");
+        return name + ": " + uei + (enabled ? "" : " (disabled)") + (partial ? " (partial)" : "")
+                + (priority > 0 ? " (priority " + priority + ")" : "");
     }
 }
