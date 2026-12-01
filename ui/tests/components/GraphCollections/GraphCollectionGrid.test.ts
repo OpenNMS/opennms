@@ -20,7 +20,8 @@
 /// License.
 ///
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import GraphCollectionGrid from '@/components/GraphCollections/GraphCollectionGrid.vue'
 import { formatGraphInstant, graphTimeFor, spaRouteForLegacyLink } from '@/components/GraphCollections/graphCollectionTime'
@@ -203,5 +204,34 @@ describe('graphCollectionTime', () => {
   it('maps only the node page onto an SPA route', () => {
     expect(spaRouteForLegacyLink('element/node.jsp?node=42')).toBe('/node/42')
     expect(spaRouteForLegacyLink('element/snmpinterface.jsp?node=1&ifindex=2')).toBeNull()
+  })
+
+  it('puts the CSV download in the cell header, driving the graph it draws', async () => {
+    const downloadCsv = vi.fn()
+    const ExposingGraph = defineComponent({
+      props: ['canvasId', 'definition', 'resourceId', 'time', 'label', 'isSingleGraph', 'showActions'],
+      setup(props, { expose }) {
+        expose({ downloadCsv, hasData: true })
+        return () => h('div', { 'data-test': 'graph-stub', 'data-actions': String(props.showActions) })
+      }
+    })
+    const wrapper = mount(GraphCollectionGrid, {
+      props: { collection: collection([graph(0)]) },
+      global: { stubs: { Graph: ExposingGraph, 'router-link': { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' }}}
+    })
+    await nextTick()
+
+    // the graph's own action bar is off; the header carries CSV and Detail
+    expect(wrapper.find('[data-test="graph-stub"]').attributes('data-actions')).toBe('false')
+    const csv = wrapper.find('[data-test="gc-csv"]')
+    expect(csv.attributes('disabled')).toBeUndefined()
+    await csv.trigger('click')
+    expect(downloadCsv).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('.gc-cell__actions [data-test="gc-detail"]').exists()).toBe(true)
+  })
+
+  it('offers no CSV download for an ad-hoc entry', () => {
+    const wrapper = mountGrid(collection([adhoc(0)]))
+    expect(wrapper.find('[data-test="gc-csv"]').exists()).toBe(false)
   })
 })

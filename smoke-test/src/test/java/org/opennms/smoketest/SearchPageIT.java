@@ -23,7 +23,6 @@ package org.opennms.smoketest;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
-import static org.junit.Assert.assertEquals;
 
 import org.junit.Before;
 import org.junit.FixMethodOrder;
@@ -36,65 +35,74 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class SearchPageIT extends OpenNMSSeleniumIT {
+    // each criterion's form and the controls inside it: "input:" an InputText, "select:" a Select
+    private static final String[][] CRITERIA = {
+        { "name", "input:nodename-input" },
+        { "iplike", "input:iplike-input" },
+        { "system", "select:mib2-parm", "select:mib2-match", "input:mib2-value" },
+        { "interface", "select:snmp-parm", "select:snmp-match", "input:snmp-value" },
+        { "location", "select:location-select" },
+        { "service", "select:service-select" },
+        { "mac", "input:mac-input" },
+        { "fs", "input:fs-input" },
+        { "flows", "select:flows-select" },
+        { "category", "select:category-select" },
+        { "topology", "input:topology-input" },
+        { "field", "select:field-select", "input:field-value" }
+    };
+
+    private static final By NODES_PAGE = By.xpath("//div[contains(@class, 'card')]//span[contains(@class, 'title') and text()='Nodes']");
+
     @Before
     public void setUp() throws Exception {
         deleteTestRequisition();
+        openSearchPage();
+    }
+
+    private void openSearchPage() {
         searchPage();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-test='search-title']")));
     }
 
     @Test
     public void testAllTextIsPresent() throws Exception {
-        assertEquals(3, countElementsMatchingCss("div.card-header"));
-
-        findElementByXpath("//span[text()='Search for Nodes']");
-        findElementByXpath("//span[text()='Search Asset Information']");
-        findElementByXpath("//span[text()='Search Options']");
+        findElementByXpath("//h1[@data-test='search-title' and text()='Search for Nodes']");
     }
 
     @Test
     public void testAllFormsArePresent() throws Exception {
-        // bootstrap.jsp adds #headerLogoutForm to every logged-in page; count only the search page's own forms
-        await().atMost(20, SECONDS).pollInterval(5, SECONDS).until(() -> countElementsMatchingCss("form:not(#headerLogoutForm)") == 12);
+        await().atMost(20, SECONDS).pollInterval(1, SECONDS).until(() -> countElementsMatchingCss("form[data-test^='criterion-']") == CRITERIA.length);
 
-        for (final String matchingElement : new String[] {
-                "input[@id='byname_nodename']",
-                "input[@id='byip_iplike']",
-                "select[@name='mib2Parm']",
-                "select[@name='snmpParm']",
-                "select[@id='bymonitoringLocation_monitoringLocation']",
-                "select[@id='byservice_monitoredService']",
-                "input[@name='maclike']",
-                "input[@name='foreignSource']",
-                "select[@name='flows']",
-                "input[@name='topology']"
-        }) {
-            findElementByXpath("//form[@class='form-group']//" + matchingElement);
+        for (final String[] criterion : CRITERIA) {
+            final String form = "//form[@data-test='criterion-" + criterion[0] + "']";
+            findElementByXpath(form + "//button[@data-test='" + criterion[0] + "-search']");
+            for (int i = 1; i < criterion.length; i++) {
+                final String[] control = criterion[i].split(":");
+                final String element = "input".equals(control[0]) ? "input" : "div[contains(@class, 'p-select')]";
+                findElementByXpath(form + "//" + element + "[@data-test='" + control[1] + "']");
+            }
         }
-
-        findElementByXpath("//form[@action='asset/nodelist.jsp']//select[@name='searchvalue']");
-        findElementByXpath("//form[@action='asset/nodelist.jsp']//select[@name='column']");
     }
 
     @Test
     public void testAllLinks() throws InterruptedException {
-        findElementByLink("All nodes").click();
+        findElementByXpath("//a[@data-test='link-all-nodes']").click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(NODES_PAGE));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[contains(@class, 'card')]//span[contains(@class, 'title') and text()='Nodes']")));
+        openSearchPage();
+        findElementByXpath("//a[@data-test='link-all-assets']").click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(NODES_PAGE));
 
-        searchPage();
-        findElementByLink("All nodes with asset info (Nodes page)").click();
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[contains(@class, 'card')]//span[contains(@class, 'title') and text()='Nodes']")));
-
-        searchPage();
-        findElementByLink("All nodes with asset info (Assets page)").click();
+        openSearchPage();
+        findElementByXpath("//a[@data-test='link-assets-page']").click();
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']//li[contains(text()[normalize-space()], 'Asset List')]")));
     }
 
     @Test
     public void testSearchMacAddress() throws Exception {
-        final WebElement maclike = enterText(By.cssSelector("input[name='maclike']"), "0");
+        final WebElement maclike = enterText(By.cssSelector("[data-test='mac-input']"), "0");
         maclike.sendKeys(Keys.ENTER);
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[contains(@class, 'card')]//span[contains(@class, 'title') and text()='Nodes']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(NODES_PAGE));
     }
 }

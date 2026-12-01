@@ -113,10 +113,9 @@ export const mapLink = (name: string, node: Node, context: NodeActionLinkContext
       return `element/node-metadata.jsp?node=${node.id}`
     case 'hardware':
       return `hardware/list.jsp?node=${node.id}`
-    // The category edit page, which is where the Surveillance Category Memberships panel's Edit
-    // button used to go -- and which that button was gated on admin for, as is this.
+    // The per-node category editor, gated on admin as the legacy one was.
     case 'surveillance-categories':
-      return `admin/categories.htm?edit&node=${node.id}`
+      return `ui/#/admin/surveillance-categories?node=${node.id}`
     case 'availability':
       return `ui/#/node/${node.id}/availability`
     case 'siteStatus': {
