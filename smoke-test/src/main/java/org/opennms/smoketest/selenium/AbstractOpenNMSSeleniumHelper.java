@@ -787,7 +787,7 @@ public abstract class AbstractOpenNMSSeleniumHelper {
 
     protected void searchPage() {
         LOG.debug("navigating to the search page");
-        getDriver().get(getBaseUrlInternal() + "opennms/element/index.jsp");
+        getDriver().get(getBaseUrlInternal() + "opennms/ui/index.html#/inventory-search");
     }
 
     protected void goBack() {

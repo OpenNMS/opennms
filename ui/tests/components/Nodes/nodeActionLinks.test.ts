@@ -60,7 +60,7 @@ describe('nodeActionLinks', () => {
   })
 
   it('links Surveillance Categories to the category edit page for the node', () => {
-    expect(mapLink('surveillance-categories', node, ADMIN)).toBe('admin/categories.htm?edit&node=42')
+    expect(mapLink('surveillance-categories', node, ADMIN)).toBe('ui/#/admin/surveillance-categories?node=42')
   })
 
   // Two entries pointed at the linked-node page before these lists were merged, under
