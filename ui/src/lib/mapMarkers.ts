@@ -49,37 +49,63 @@ const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, char => HTML_ESCAPES[char]!)
 
-const cache = new Map<string, DivIcon>()
-
 /**
  * A Leaflet divIcon holding an SVG marker drawn in the severity's theme colors (no severity means Normal).
  * Leaflet makes the marker a focusable button whose accessible name is the SVG's label, so the label
- * names the node as well as its severity. Memoized per node label, severity name and shape, so a
- * re-render hands each marker the same icon and Leaflet doesn't rebuild it.
+ * names the node as well as its severity. A new icon each call: a map gets its markers' icons from
+ * createSeverityMarkerIcons, which reuses them.
  */
 export const severityMarkerIcon = (severity: string | undefined, shape: MarkerShape, nodeLabel: string): DivIcon => {
   const name = severityName(severity ?? 'NORMAL')
   const key = severityKey(severity ?? 'NORMAL')
-  const cacheKey = `${name}:${shape}:${nodeLabel}`
-  let icon = cache.get(cacheKey)
+  const { iconSize, iconAnchor, shapes } = SHAPES[shape]
+  const [width, height] = iconSize
+  const label = escapeHtml(`${nodeLabel}, ${name} severity`)
 
-  if (!icon) {
-    const { iconSize, iconAnchor, shapes } = SHAPES[shape]
-    const [width, height] = iconSize
-    const label = escapeHtml(`${nodeLabel}, ${name} severity`)
+  return divIcon({
+    // our own class instead of Leaflet's leaflet-div-icon, so there's no white box to undo
+    className: `severity-marker severity-marker--${key}`,
+    // overflow visible: the shapes touch the viewBox edges, and an inline svg would clip half their stroke
+    html: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="visible" role="img" aria-label="${label}">${shapes}</svg>`,
+    iconSize,
+    iconAnchor
+  })
+}
 
-    icon = divIcon({
-      // our own class instead of Leaflet's leaflet-div-icon, so there's no white box to undo
-      className: `severity-marker severity-marker--${key}`,
-      // overflow visible: the shapes touch the viewBox edges, and an inline svg would clip half their stroke
-      html: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="visible" role="img" aria-label="${label}">${shapes}</svg>`,
-      iconSize,
-      iconAnchor
-    })
-    cache.set(cacheKey, icon)
+/** The part of a map marker its icon depends on. */
+export interface MarkerIconSource {
+  severity?: string
+  label: string
+}
+
+/** A marker's icon, by its node's severity and label. */
+export type MarkerIconLookup = (severity: string | undefined, label: string) => DivIcon
+
+/**
+ * The severity marker icons for one map. Each call takes the markers the map shows now and returns their
+ * icons. A marker whose node label and severity are unchanged since the last call keeps the same icon, so
+ * Vue hands Leaflet the same object and the marker isn't rebuilt. Only the current markers' icons are
+ * kept, so the memo never holds more than the map shows.
+ */
+export const createSeverityMarkerIcons = (shape: MarkerShape): ((markers: Iterable<MarkerIconSource>) => MarkerIconLookup) => {
+  const keyOf = (severity: string | undefined, label: string) => `${severityName(severity ?? 'NORMAL')}:${label}`
+  let icons = new Map<string, DivIcon>()
+
+  return (markers) => {
+    const previous = icons
+    const current = new Map<string, DivIcon>()
+
+    for (const { severity, label } of markers) {
+      const key = keyOf(severity, label)
+
+      if (!current.has(key)) {
+        current.set(key, previous.get(key) ?? severityMarkerIcon(severity, shape, label))
+      }
+    }
+    icons = current
+
+    return (severity, label) => current.get(keyOf(severity, label)) ?? severityMarkerIcon(severity, shape, label)
   }
-
-  return icon
 }
 
 /**

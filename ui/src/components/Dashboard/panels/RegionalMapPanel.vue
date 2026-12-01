@@ -48,7 +48,7 @@ License.
           v-for="m in markers"
           :key="m.id"
           :lat-lng="[m.lat, m.lng]"
-          :icon="severityMarkerIcon(m.severity, 'dot', m.label)"
+          :icon="dotIcon(m.severity, m.label)"
           :options="{ title: m.label }"
         />
       </template>
@@ -69,7 +69,7 @@ License.
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import 'leaflet/dist/leaflet.css'
 import { LMap, LTileLayer, LMarker } from '@vue-leaflet/vue-leaflet'
 import type { Map as LeafletMapType } from 'leaflet'
@@ -81,7 +81,7 @@ import { useGeolocationStore } from '@/stores/geolocationStore'
 import { filterFiqlClauses } from '@/lib/dashboardFilter'
 import { resolveFilterNodeIds } from '@/services/dashboardFilterService'
 import { aggregateNodeSeverities } from '@/lib/severity'
-import { severityMarkerIcon } from '@/lib/mapMarkers'
+import { createSeverityMarkerIcons } from '@/lib/mapMarkers'
 
 const props = defineProps<PanelComponentProps>()
 
@@ -116,6 +116,9 @@ const mapRef = ref()
 const ready = ref(false)
 const loading = ref(true)
 const markers = ref<MapMarker[]>([])
+// the dots for the markers shown now; a dot keeps its icon across refreshes while its node's severity is unchanged
+const dotIcons = createSeverityMarkerIcons('dot')
+const dotIcon = computed(() => dotIcons(markers.value))
 const center = ref<[number, number]>(saved ? [saved.lat, saved.lng] : [20, 0])
 const zoom = ref<number>(saved ? saved.zoom : 2)
 

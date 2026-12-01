@@ -43,7 +43,7 @@
             :key="node.label"
             :lat-lng="[node.assetRecord.latitude, node.assetRecord.longitude]"
             :name="node.label"
-            :icon="severityMarkerIcon(nodeLabelAlarmSeverityMap[node.label], 'pin', node.label)"
+            :icon="pinIcon(nodeLabelAlarmSeverityMap[node.label], node.label)"
             :options="{ title: node.label }"
           >
             <MarkerPopup
@@ -94,7 +94,7 @@ import MapSearch from './MapSearch.vue'
 import MarkerPopup from './MarkerPopup.vue'
 import MarkerClusterPopupContents from './MarkerClusterPopupContent.vue'
 import SeverityFilter from './SeverityFilter.vue'
-import { clusterBadgeIcon, clusterSeverity, severityMarkerIcon } from '@/lib/mapMarkers'
+import { clusterBadgeIcon, clusterSeverity, createSeverityMarkerIcons } from '@/lib/mapMarkers'
 import { mapPopupOptions } from './utils'
 
 import { isNumber } from '@/lib/utils'
@@ -146,6 +146,10 @@ const bounds = computed(() => {
 })
 
 const nodeLabelAlarmSeverityMap = computed(() => mapStore.getNodeAlarmSeverityMap())
+// the pins for the nodes shown now; a pin keeps its icon while its node's severity is unchanged
+const pinIcons = createSeverityMarkerIcons('pin')
+const pinIcon = computed(() =>
+  pinIcons(nodes.value.map(node => ({ severity: nodeLabelAlarmSeverityMap.value[node.label], label: node.label }))))
 const mainMenu = computed<MainMenu>(() => menuStore.mainMenu)
 const ipInterfaces = computed<IpInterface[]>(() => ipInterfaceStore.ipInterfaces)
 

@@ -22,7 +22,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { map, marker } from 'leaflet'
-import { clusterBadgeIcon, clusterSeverity, severityMarkerIcon } from '@/lib/mapMarkers'
+import { clusterBadgeIcon, clusterSeverity, createSeverityMarkerIcons, severityMarkerIcon } from '@/lib/mapMarkers'
 
 describe('severityMarkerIcon', () => {
   it('draws a pin in the severity class, named for its node and severity', () => {
@@ -81,12 +81,6 @@ describe('severityMarkerIcon', () => {
     expect(html).toContain('aria-label="a &quot;b&quot; &lt;c&gt; &amp; d, Major severity"')
   })
 
-  it('returns the same icon for the same node, severity and shape', () => {
-    expect(severityMarkerIcon('MINOR', 'pin', 'n')).toBe(severityMarkerIcon('minor', 'pin', 'n'))
-    expect(severityMarkerIcon('MINOR', 'pin', 'n')).not.toBe(severityMarkerIcon('MINOR', 'dot', 'n'))
-    expect(severityMarkerIcon('MINOR', 'pin', 'n')).not.toBe(severityMarkerIcon('MINOR', 'pin', 'm'))
-  })
-
   it('labels CLEARED and unknown severities separately although they share a key', () => {
     const cleared = severityMarkerIcon('CLEARED', 'pin', 'n')
     const bogus = severityMarkerIcon('BOGUS', 'pin', 'n')
@@ -95,6 +89,58 @@ describe('severityMarkerIcon', () => {
     expect(bogus.options.html).toContain('aria-label="n, Unknown severity"')
     expect(cleared.options.className).toContain('severity-marker--none')
     expect(bogus.options.className).toContain('severity-marker--none')
+  })
+})
+
+// one map's icons: memoized for the markers it shows now, and nothing else
+describe('createSeverityMarkerIcons', () => {
+  it('makes each current marker its icon, in the map\'s shape', () => {
+    const iconFor = createSeverityMarkerIcons('dot')([{ severity: 'MAJOR', label: 'a' }])
+    const icon = iconFor('MAJOR', 'a')
+
+    expect(icon.options.className).toContain('severity-marker--major')
+    expect(icon.options.iconSize).toEqual([16, 16])
+    expect(icon.options.html).toContain('aria-label="a, Major severity"')
+  })
+
+  it('keeps a marker\'s icon across updates while its node and severity are unchanged', () => {
+    const update = createSeverityMarkerIcons('pin')
+    const first = update([{ severity: 'MAJOR', label: 'a' }, { label: 'b' }])
+    const second = update([{ severity: 'major', label: 'a' }, { severity: undefined, label: 'b' }])
+
+    expect(second('MAJOR', 'a')).toBe(first('MAJOR', 'a'))
+    expect(second(undefined, 'b')).toBe(first('NORMAL', 'b'))
+  })
+
+  it('makes a new icon when a node\'s severity changes', () => {
+    const update = createSeverityMarkerIcons('pin')
+    const first = update([{ severity: 'MAJOR', label: 'a' }])
+    const second = update([{ severity: 'CRITICAL', label: 'a' }])
+
+    expect(second('CRITICAL', 'a')).not.toBe(first('MAJOR', 'a'))
+    expect(second('CRITICAL', 'a').options.className).toContain('severity-marker--critical')
+  })
+
+  it('keeps two nodes with the same label and different severities apart', () => {
+    const iconFor = createSeverityMarkerIcons('dot')([{ severity: 'MAJOR', label: 'a' }, { severity: 'MINOR', label: 'a' }])
+
+    expect(iconFor('MAJOR', 'a').options.className).toContain('severity-marker--major')
+    expect(iconFor('MINOR', 'a').options.className).toContain('severity-marker--minor')
+  })
+
+  it('forgets the icons of markers no longer on the map', () => {
+    const update = createSeverityMarkerIcons('pin')
+    const original = update([{ severity: 'MAJOR', label: 'a' }])('MAJOR', 'a')
+
+    update([{ severity: 'MAJOR', label: 'b' }])
+
+    expect(update([{ severity: 'MAJOR', label: 'a' }])('MAJOR', 'a')).not.toBe(original)
+  })
+
+  it('still makes an icon for a marker it wasn\'t given', () => {
+    const iconFor = createSeverityMarkerIcons('pin')([])
+
+    expect(iconFor('MINOR', 'z').options.html).toContain('aria-label="z, Minor severity"')
   })
 })
 
