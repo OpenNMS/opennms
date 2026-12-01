@@ -1,2 +1,2 @@
-repo: release-37.x
-parent_branch: release-37.x
+repo: develop
+parent_branch: develop
