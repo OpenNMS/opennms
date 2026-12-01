@@ -16,7 +16,8 @@ The storage strategy converts an index into a resource path label for persistenc
 
 Two resource types do not have a `resource-type` definition: `node` and `ifIndex`.
 
-For non-SNMP collectors, you can define resource types by placing files in `$\{OPENNMS_HOME}/etc/resource-types.d`.
+Resource types for non-SNMP collectors, telemetry adapters, and other data sources are stored in the database and managed on the *Configure Resource Types* page (see <<resource-types-configuration>>).
+They were previously defined by files in `$\{OPENNMS_HOME}/etc/resource-types.d`, which are no longer read.
 For SNMP, manage resource types through *Admin -> Manage SNMP Data Collection Config*; the schema below shows the underlying definition.
 
 .Example `diskIOIndex` resource type definition (originally shipped in `etc/datacollection/netsnmp.xml`, now managed via the admin page)
@@ -34,6 +35,76 @@ For SNMP, manage resource types through *Admin -> Manage SNMP Data Collection Co
   </storageStrategy>
 </resourceType>
 ----
+
+[[resource-types-configuration]]
+== Manage resource types
+
+Resource types that are not part of the SNMP data collection configuration are stored in the database, grouped in configurations.
+Each configuration holds one or more resource types and corresponds to one file of the former `etc/resource-types.d` directory; for example, the resource types of `postgresql-resource.xml` are in the configuration `postgresql-resource`.
+
+To manage them, click menu:Administration[Configure OpenNMS] in the side menu, and then, under *Performance Measurement*, click *Configure Resource Types*.
+The page requires the `ROLE_ADMIN` role.
+
+The page lists the configurations with the names of their resource types.
+
+* Click *New configuration* to create an empty configuration, or to start it from a JSON or XML file.
+A configuration name consists of letters, digits, `.`, `_`, and `-`, and starts with a letter or digit.
+* Click a configuration to see its resource types.
+On this page, click *New resource type* to add one, or click a resource type to edit or delete it.
+* *Rename* and *Delete* rename or delete the whole configuration with all of its resource types.
+* *Download XML* and *Download JSON* save the configuration as a file.
+The XML file is a `<resource-types>` document, the format of the former files in `etc/resource-types.d`.
+* *Replace from file* replaces the configuration with the resource types of a JSON or XML file.
+Resource types that are not in the file are removed.
+
+The resource type editor has the following fields:
+
+[options="header"]
+[cols="1,3"]
+|===
+| Field
+| Description
+
+| Name
+| Unique name of the resource type, referenced by data collection groups, telemetry adapters, and thresholds.
+The name becomes a directory name in the time series storage, so it must not contain blanks, `/`, or `\`.
+
+| Label
+| Text displayed for the resource type in the web UI.
+
+| Resource label
+| Template for the label of each resource of this type (see <<resource-label-expressions>>).
+
+| Persistence selector strategy
+| Class and parameters that decide which resources are stored (see <<persistence-selector-strategies>>).
+
+| Storage strategy
+| Class and parameters that turn the resource index into the storage path (see <<storage-strategies>>).
+|===
+
+The following rules apply to resource types:
+
+* A resource type name must be unique across all configurations.
+* A resource type defined here replaces a resource type of the same name from the SNMP data collection configuration.
+* A resource type provided by an extension (for example, a plugin) replaces a resource type of the same name defined here.
+The editor shows a warning in both cases.
+* Deleting or renaming a resource type is not checked against the data collection groups, telemetry adapters, and thresholds that use it.
+They stop working until you restore the resource type or update them.
+
+Changes take effect in {page-component-title} as soon as you save them, without a reload.
+Sentinel reads the resource types from {page-component-title} and picks up a change within 30 seconds (see xref:reference:configuration/sentinel-features.adoc[Sentinel features]).
+
+You can also manage resource types with the xref:development:rest/resource-types-rest-api.adoc[Resource Types REST API (v2)].
+
+=== Upgrade from `resource-types.d`
+
+During the upgrade, each file in `$\{OPENNMS_HOME}/etc/resource-types.d` is imported as a configuration named after the file, without `.xml`.
+A file named `default.xml` becomes the configuration `default.d`.
+Imported files are moved to `$\{OPENNMS_HOME}/etc_archive/resource-types.d`; editing them no longer has any effect.
+
+A file that fails validation (for example, because it does not obey the XML schema) does not stop the upgrade.
+It is not imported and stays in `etc/resource-types.d`, and the upgrade log names the file and the error.
+Fix the file and upload it with *New configuration* or *Replace from file*.
 
 [[resource-label-expressions]]
 == Resource label expressions
@@ -100,6 +171,7 @@ For a resource with the index `1.3.87.69.66.3.82.83.49.80`, the expressions eval
 
 The resulting label is `Cisco SLB Entity 1, Server Farm WEB, Real Server RS1, port 80`.
 
+[[persistence-selector-strategies]]
 == Persistence selector strategies
 
 You can configure the following persistence selector strategies to specify how to archive performance metrics:
@@ -118,6 +190,7 @@ On evaluation, this expression should return either `true` (persist index to sto
 Note that `match-expression` works only on string attributes.
 |===
 
+[[storage-strategies]]
 == Storage strategies
 
 You can configure the following storage strategies to specify how to store performance metrics long-term:

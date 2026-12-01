@@ -24,7 +24,7 @@ share/rrd/snmp/{nodeId}/vmwareDatastoreCapacity/{datastoreMoid}/
   strings.properties   (DsType, DsUrl, vmwareDatastoreCapacityName)
 ----
 
-The resource type is registered globally via `$\{OPENNMS_HOME}/etc/resource-types.d/vmware-datastore-resource.xml`.
+The resource type is defined in the resource types configuration `vmware-datastore-resource` (see xref:operation:deep-dive/performance-data-collection/resource-types.adoc#resource-types-configuration[Manage resource types]).
 Graphs are defined in `$\{OPENNMS_HOME}/etc/snmp-graph.properties.d/vmware-datastore-graph.properties`.
 
 == Numeric attributes (gauges)

@@ -1,0 +1,180 @@
+[[ga-resource-types-rest-api]]
+= Resource Types REST API (v2)
+:description: Manage the resource types of the former etc/resource-types.d directory through the OpenNMS REST v2 API.
+
+The resource types that used to be defined by the files in `etc/resource-types.d` are stored in the database and managed over REST under `/api/v2/resource-types`.
+See xref:operation:deep-dive/performance-data-collection/resource-types.adoc[Resource Types] for what a resource type is and for the web UI that uses this API.
+
+Reading the configurations and the metadata requires any authenticated role.
+Every write, and the download and upload endpoints, require `ROLE_ADMIN`.
+
+== Configurations
+
+Resource types are kept in configurations, one per former file.
+During the upgrade, each file in `etc/resource-types.d` was imported as a configuration named after the file without `.xml`, for example `postgresql-resource`.
+A file named `default.xml` was imported as `default.d`.
+
+A configuration id consists of letters, digits, `.`, `_`, and `-`, and starts with a letter or digit.
+
+== Aggregates, not individual resource types
+
+A configuration is the unit of transfer: `GET`, `POST`, and `PUT` all carry the whole configuration with all of its resource types.
+There is no endpoint for an individual resource type.
+
+A `PUT` body is not a patch.
+A resource type missing from it is deleted.
+Read the configuration, change what you need, and send the whole thing back.
+
+A `PUT` body with a different `id` renames the configuration, provided the new id is free.
+
+== Resource type names
+
+A resource type name must be unique across all configurations; a write that defines a name another configuration already uses fails with `409 Conflict`.
+The name becomes a directory name in the time series storage, so it must not contain blanks, `/`, or `\`.
+
+Resource types are also defined outside of the stored configurations:
+
+* A stored resource type replaces a resource type of the same name from the SNMP data collection configuration (`datacollection-config.xml`).
+* A resource type provided by an extension replaces a stored resource type of the same name.
+
+`GET /api/v2/resource-types/metadata` lists the names of both kinds, so a client can warn about an override.
+
+Deleting or renaming a resource type is not checked against its users.
+Data collection groups, telemetry adapters, and thresholds that reference it stop working.
+
+== Concurrent edits
+
+`GET` on a configuration returns an `ETag`, also included as `version` in the body.
+Send it back as `If-Match` on a later `PUT` or `DELETE`, and the write fails with `412 Precondition Failed` if the stored configuration changed in the meantime, instead of silently overwriting the other change.
+Omitting `If-Match` keeps the last writer.
+
+== When changes take effect
+
+{page-component-title} applies a change as soon as the write returns, without a reload.
+Sentinel reads the resource types from {page-component-title} through the JSON store and picks up a change within 30 seconds.
+
+== Endpoint overview
+
+All paths are relative to `/opennms/api/v2/resource-types`.
+
+[options="header"]
+|===
+| Method | Path | Content type | Description
+
+| `GET`
+| `/configs`
+| `application/json`
+| List all configurations with the names of their resource types, sorted by id.
+
+| `GET`
+| `/configs/\{configId}`
+| `application/json`
+| Get one configuration with all of its resource types. Returns an `ETag`.
+
+| `POST`
+| `/configs`
+| `application/json`
+| Create a configuration. Fails with `409` if the id is taken.
+
+| `PUT`
+| `/configs/\{configId}`
+| `application/json`
+| Replace a configuration in full. A different `id` in the body renames it.
+
+| `DELETE`
+| `/configs/\{configId}`
+| --
+| Delete a configuration with all of its resource types.
+
+| `GET`
+| `/metadata`
+| `application/json`
+| The strategy classes shipped with {page-component-title}, and the names of the resource types defined by the data collection configuration and by extensions.
+
+| `GET`
+| `/configs/\{configId}/download?format=json\|xml`
+| `application/json` or `application/xml`
+| Download a configuration as a file. `format` defaults to `json`. The XML is a `<resource-types>` document, the format of the former files in `etc/resource-types.d`.
+
+| `POST`
+| `/configs/\{configId}/upload`
+| `multipart/form-data`
+| Create the configuration, or replace it in full, from a JSON file in a part named `upload`. The `id` in the file is ignored; the path names the configuration.
+
+| `POST`
+| `/configs/\{configId}/upload/xml`
+| `multipart/form-data`
+| Create the configuration, or replace it in full, from a `<resource-types>` XML file in a part named `upload`.
+|===
+
+The metadata lists the strategy classes shipped with {page-component-title} as suggestions; other class names are accepted as well.
+
+== Examples
+
+Get a configuration:
+
+[source, console]
+----
+curl -u admin:admin http://localhost:8980/opennms/api/v2/resource-types/configs/postgresql-resource
+----
+
+[source, json]
+----
+{
+  "id": "postgresql-resource",
+  "resourceTypes": [
+    {
+      "name": "pgTableSpace",
+      "label": "PostgreSQL Tablespace",
+      "resourceLabel": "${spcname}",
+      "persistenceSelectorStrategy": {
+        "className": "org.opennms.netmgt.collection.support.PersistAllSelectorStrategy",
+        "parameters": []
+      },
+      "storageStrategy": {
+        "className": "org.opennms.netmgt.collection.support.IndexStorageStrategy",
+        "parameters": []
+      }
+    }
+  ],
+  "version": "8f1c..."
+}
+----
+
+Replace it, refusing to overwrite a concurrent change:
+
+[source, console]
+----
+curl -u admin:admin -X PUT \
+  -H 'Content-Type: application/json' \
+  -H 'If-Match: "8f1c..."' \
+  -d @postgresql-resource.json \
+  http://localhost:8980/opennms/api/v2/resource-types/configs/postgresql-resource
+----
+
+Upload a file in the format of the former `etc/resource-types.d` as the configuration `my-types`, and download it again:
+
+[source, console]
+----
+curl -u admin:admin -X POST -F upload=@my-types.xml \
+  http://localhost:8980/opennms/api/v2/resource-types/configs/my-types/upload/xml
+
+curl -u admin:admin -o my-types.xml \
+  'http://localhost:8980/opennms/api/v2/resource-types/configs/my-types/download?format=xml'
+----
+
+== Response codes
+
+[options="header"]
+|===
+| Code | Meaning
+
+| `200` | Read succeeded, or an upload was applied.
+| `201` | Created. The `Location` header points at the new configuration.
+| `204` | Write succeeded. No response body.
+| `400` | A failed validation rule, an unparseable or schema-invalid upload, a missing body, or an invalid `format`. The response body carries the reason.
+| `403` | Admin role required.
+| `404` | No configuration with that id exists.
+| `409` | The id is taken, or a resource type name is already defined by another configuration.
+| `412` | `If-Match` no longer matches; the configuration changed since it was read.
+|===

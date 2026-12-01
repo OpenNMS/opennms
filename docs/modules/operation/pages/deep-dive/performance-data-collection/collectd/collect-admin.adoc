@@ -25,6 +25,6 @@ This section describes reference and administrative information associated with 
 | $OPENNMS_HOME/etc/events/opennms.events.xml
 | Event definitions for {page-component-title} system events, including collectd.
 
-| $OPENNMS_HOME/etc/resource-types.d
-| Directory to store generic resource type definitions (see xref:deep-dive/performance-data-collection/resource-types.adoc[]).
+| None: stored in the database
+| Generic resource type definitions, formerly in `$OPENNMS_HOME/etc/resource-types.d` (see xref:deep-dive/performance-data-collection/resource-types.adoc#resource-types-configuration[Manage resource types]).
 |===

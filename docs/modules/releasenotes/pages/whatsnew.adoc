@@ -154,6 +154,25 @@ external links to `ui/index.html#/threshold-config`.
 
 See xref:development:rest/thresholds-rest-api.adoc[Thresholds REST API (v2)] for details.
 
+=== Resource types (`resource-types.d`) moved to DB with new UI
+The files in `resource-types.d/` are migrated into the database during the upgrade process, and the original files are moved to `etc_archive/`.
+Each `resource-types.d/<name>.xml` becomes the resource types configuration `<name>`.
+A file that fails validation is not imported and stays in `etc/`; the log names the file and the error.
+
+After upgrade, manage resource types through the *Administration -> Configure OpenNMS -> Configure Resource Types* page
+(or the REST v2 API under `/api/v2/resource-types`). Direct edits to the archived XML files no longer take effect.
+Changes apply without a reload.
+
+The page can create, rename and delete configurations, add, edit and delete the resource types in them,
+download a configuration as JSON or in the former XML format, and import such a file as a new configuration or to replace an existing one.
+The page and all writes require `ROLE_ADMIN`.
+
+Sentinel no longer reads `resource-types.d/`, and the directory no longer needs to be copied to Sentinel for the telemetry adapters.
+Sentinel reads the resource types from the {page-component-title} database through the JSON store instead, which requires the `sentinel-jsonstore-postgres` feature, and picks up changes within 30 seconds.
+
+See xref:operation:deep-dive/performance-data-collection/resource-types.adoc#resource-types-configuration[Manage resource types] and
+xref:development:rest/resource-types-rest-api.adoc[Resource Types REST API (v2)] for details.
+
 === Environment variable support in service configuration
 Individual services in `service-configuration.xml` can now be enabled or disabled at runtime via environment variables,
 using the pattern `CORE_SERVICE_<NAME>_ENABLED`. For example, set `CORE_SERVICE_TELEMETRYD_ENABLED=false`
