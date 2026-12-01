@@ -1,29 +1,39 @@
 <template>
   <div class="onms-row">
-    <div class="onms-col-12 container">
-      <div class="graph-actions">
-        <OnmsIconButton
-          v-if="graphData"
-          variant="outlined"
-          :icon="DownloadFile"
-          data-test="csv-download-btn"
-          title="Download this graph's data as CSV"
-          @click="downloadCsv"
-        />
-        <router-link
-          v-if="!isSingleGraph"
-          :to="`/resource-graphs/graphs/${label}/${definition}/${resourceId}`"
-          target="_blank"
-        >
-          <OnmsButton variant="outlined">Open</OnmsButton>
-        </router-link>
-        <OnmsButton
-          v-if="canAddToCollection && canEditCollections"
-          variant="outlined"
-          label="Add to collection"
-          data-test="add-to-collection-btn"
-          @click="addToCollectionOpen = true"
-        />
+    <div class="onms-col-12 container" :data-pdf-title="convertedGraphDataRef.title">
+      <div class="graph-header">
+        <div class="graph-title" data-test="graph-title">{{ convertedGraphDataRef.title }}</div>
+        <div v-if="showActions" class="graph-actions">
+          <OnmsIconButton
+            v-if="graphData"
+            variant="outlined"
+            :icon="DownloadFile"
+            iconSize="1rem"
+            tooltip="Download this graph's data as CSV"
+            tooltipPosition="top"
+            data-test="csv-download-btn"
+            @click="downloadCsv"
+          />
+          <router-link
+            v-if="!isSingleGraph"
+            :to="`/resource-graphs/graphs/${label}/${definition}/${resourceId}`"
+            target="_blank"
+          >
+            <OnmsButton
+              v-onms-tooltip.top="'Open this graph on its own page in a new tab'"
+              variant="outlined"
+              label="Open"
+              data-test="open-graph-btn"
+            />
+          </router-link>
+          <OnmsButton
+            v-if="canAddToCollection && canEditCollections"
+            variant="outlined"
+            label="Add to collection"
+            data-test="add-to-collection-btn"
+            @click="addToCollectionOpen = true"
+          />
+        </div>
       </div>
       <AddToGraphCollectionDialog
         v-if="addToCollectionOpen"
@@ -114,6 +124,11 @@ const props = defineProps({
   canAddToCollection: {
     type: Boolean,
     default: false
+  },
+  // A graph collection's cell puts the CSV download in its own header instead.
+  showActions: {
+    type: Boolean,
+    default: true
   }
 })
 
@@ -153,9 +168,9 @@ const options = computed<ChartOptions>(() => ({
     legend: {
       display: false
     },
+    // the title is in the header row beside the buttons
     title: {
-      display: true,
-      text: convertedGraphDataRef.value.title
+      display: false
     } as TitleOptions,
     zoom: {
       zoom: {
@@ -355,6 +370,9 @@ const downloadCsv = () => {
   downloadGraphCsv(graphData.value, convertedGraphDataRef.value, convertedGraphDataRef.value.title || props.definition)
 }
 
+const hasData = computed(() => !!graphData.value)
+defineExpose({ downloadCsv, hasData })
+
 // A getter: a plain object (the graph collection cell builds one per render) is not a watch
 // source. Deep, so the resource graphs page's in-place changes to its reactive object still count.
 watch(() => props.time, () => render(true), { deep: true })
@@ -382,16 +400,27 @@ onBeforeUnmount(() => {
   height: 370px;
 }
 .graph-data-tabs {
-  margin-top: 50px;
   margin-bottom: v-bind(legendHeight);
 }
-.graph-actions {
-  position: absolute;
-  top: 12px;
-  right: 70px;
-  z-index: 1;
+.graph-header {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.25rem;
+  margin: 0.75rem 0 0.25rem 0;
+  // lines the title up with the Graph/Data tabs below
+  padding: 0 1rem 0 37px;
+}
+.graph-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.graph-actions {
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
+  flex-shrink: 0;
 }
 .lc {
   @include onms-body-small;
