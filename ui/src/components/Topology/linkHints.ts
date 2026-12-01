@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { placedIdFor } from '@/components/Topology/nodeIds'
+import { placedIdFor } from '@/lib/topology/nodeIds'
 import type { CanvasLinkBinding, DiscoveredLinkType, DiscoveredNeighbor } from '@/types/topology'
 
 /**

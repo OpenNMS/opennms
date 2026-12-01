@@ -26,8 +26,8 @@ import {
   relativeRangeOf,
   resolveRelativeRange,
   TIME_RANGE_OPTIONS
-} from '@/components/Common/utils/timeRangeOptions'
-import { TimelineWindow } from './availabilityTimelineModel'
+} from '@/lib/timeRangeOptions'
+import { TimelineWindow } from '@/types/nodeAvailabilityTimeline'
 
 /**
  * What the user picked, rather than the window it resolved to at the time.

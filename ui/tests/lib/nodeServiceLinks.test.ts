@@ -21,7 +21,7 @@
 ///
 
 import { describe, expect, it } from 'vitest'
-import { buildServiceLinks, ipAddressBytes, lowestAddress, SERVICE_LINK_NAMES, urlHost } from '@/components/Nodes/nodeServiceLinks'
+import { buildServiceLinks, ipAddressBytes, lowestAddress, SERVICE_LINK_NAMES, urlHost } from '@/lib/nodeServiceLinks'
 
 describe('nodeServiceLinks', () => {
   it('looks for the legacy page\'s six services', () => {

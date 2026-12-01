@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { IFile } from '@/stores/fileEditorStore'
+import { IFile } from '@/types/fileEditor'
 
 export const sortFilesAndFolders = (files: IFile[]): IFile[] => {
   // move folders to top, alphabetically

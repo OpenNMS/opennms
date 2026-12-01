@@ -340,8 +340,8 @@ import {
   getInterfaceListMode
 } from '@/components/Nodes/hooks/useInterfaceListing'
 import { useNodeExport } from '@/components/Nodes/hooks/useNodeExport'
-import { useNodeQuery } from './hooks/useNodeQuery'
-import { getAssetColumnLabel } from './hooks/queryStringParser'
+import { useNodeQuery } from '@/lib/nodeQuery'
+import { getAssetColumnLabel } from '@/lib/nodeQueryStringParser'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import { getSnmpPrimaryIpAddress } from '@/components/Nodes/nodeActionLinks'
 import { buildSnmpNarrowing } from '@/components/Nodes/utils'

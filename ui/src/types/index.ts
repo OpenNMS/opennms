@@ -804,7 +804,7 @@ export interface AssetFilter {
 
 /**
  * A choice of the Node List's Flows filter. Ingress and Egress together mean either kind; Both and
- * No Flows each stand alone (see components/Nodes/NodeList/flowFilter.ts).
+ * No Flows each stand alone (see lib/nodeFlowFilter.ts).
  */
 export type FlowFilter = 'Ingress' | 'Egress' | 'Both' | 'No Flows'
 

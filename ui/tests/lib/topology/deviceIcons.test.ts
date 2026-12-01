@@ -28,7 +28,7 @@ import {
   deviceIconImage,
   powerStateForIconKey,
   DEVICE_ICON_SVG
-} from '@/components/Topology/deviceIcons'
+} from '@/lib/topology/deviceIcons'
 
 describe('deviceIcons (legacy-faithful sysObjectId -> icon)', () => {
   describe('iconKeyForSysObjectId', () => {

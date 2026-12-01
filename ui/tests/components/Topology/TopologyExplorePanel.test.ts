@@ -116,6 +116,17 @@ describe('TopologyExplorePanel staying current', () => {
     expect(rowTexts(wrapper).join(' ')).toContain('CRITICAL')
   })
 
+  it('draws the severity dot from the theme token', async () => {
+    const { wrapper, store } = await mountPanel()
+    const nodesTab = wrapper.findAll('.te-tabs button').find(b => b.text().includes('Nodes'))!
+    await nodesTab.trigger('click')
+    store.severities = { 7: 'CRITICAL' } as never
+    await flushPromises()
+
+    const styles = wrapper.findAll('.te-dot').map(d => d.attributes('style') ?? '')
+    expect(styles.some(st => st.includes('var(--onms-severity-critical-bg)'))).toBe(true)
+  })
+
   // Alarms were fetched once and left, so the canvas could show a node as newly
   // critical while the Alarms tab beside it still did not list the alarm.
   it('refetches when the status poll ticks', async () => {

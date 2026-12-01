@@ -70,7 +70,7 @@ import Add from '@opennms/onms-ui/icons/action/Add.vue'
 import DeleteIcon from '@opennms/onms-ui/icons/action/Delete.vue'
 import FormField from '@/components/Common/FormField.vue'
 import { useNodeListStore } from '@/stores/nodeListStore'
-import { useNodeQuery } from '@/components/Nodes/NodeList/hooks/useNodeQuery'
+import { useNodeQuery } from '@/lib/nodeQuery'
 import { NodeQueryExtendedSearchParams } from '@/types/index'
 
 const {
