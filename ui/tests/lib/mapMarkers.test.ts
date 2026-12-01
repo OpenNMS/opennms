@@ -21,22 +21,35 @@
 ///
 
 import { describe, expect, it } from 'vitest'
+import { map, marker } from 'leaflet'
 import { clusterBadgeIcon, clusterSeverity, severityMarkerIcon } from '@/lib/mapMarkers'
 
 describe('severityMarkerIcon', () => {
-  it('draws a pin in the severity class with an accessible label', () => {
-    const icon = severityMarkerIcon('MAJOR', 'pin')
+  it('draws a pin in the severity class, named for its node and severity', () => {
+    const icon = severityMarkerIcon('MAJOR', 'pin', 'router-1')
 
-    expect(icon.options.className).toContain('severity-marker--major')
-    expect(icon.options.iconSize).toEqual([25, 42])
+    expect(icon.options.className).toBe('severity-marker severity-marker--major')
+    expect(icon.options.iconSize).toEqual([24, 42])
+    // the tip, at the middle of the even width, sits exactly on the node
     expect(icon.options.iconAnchor).toEqual([12, 42])
     // Leaflet's default [0, 0]: the popup opens from the pin's tip, where LeafletMap's popupopen offset expects it
     expect(icon.options.popupAnchor).toEqual([0, 0])
     expect(icon.options.html).toContain('overflow="visible"')
     expect(icon.options.html).toContain('role="img"')
-    expect(icon.options.html).toContain('aria-label="Major severity"')
+    // Leaflet makes the marker a focusable button named by this label, so it says which node it is
+    expect(icon.options.html).toContain('aria-label="router-1, Major severity"')
     expect(icon.options.html).toContain('class="marker-body"')
-    expect(icon.options.html).toContain('class="marker-dot"')
+    expect(icon.options.html).toContain('<circle cx="12" cy="12" r="5" class="marker-dot"/>')
+  })
+
+  it('draws the pin symmetric about its tip', () => {
+    const html = severityMarkerIcon('MAJOR', 'pin', 'router-1').options.html as string
+    const path = /<path d="([^"]+)"/.exec(html)![1]!
+    const xs = [...path.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(m => Number(m[1]))
+
+    expect(Math.min(...xs)).toBe(0)
+    expect(Math.max(...xs)).toBe(24)
+    expect(path).toContain('12 42')
   })
 
   it.each([
@@ -45,29 +58,41 @@ describe('severityMarkerIcon', () => {
     ['INDETERMINATE', 'indeterminate'],
     ['CLEARED', 'none']
   ])('maps %s to severity-marker--%s', (severity, key) => {
-    expect(severityMarkerIcon(severity, 'pin').options.className).toContain(`severity-marker--${key}`)
+    expect(severityMarkerIcon(severity, 'pin', 'n').options.className).toContain(`severity-marker--${key}`)
+  })
+
+  it('names a node without alarms as Normal', () => {
+    expect(severityMarkerIcon(undefined, 'pin', 'n').options.html).toContain('aria-label="n, Normal severity"')
   })
 
   it('draws a dot with a single circle', () => {
-    const icon = severityMarkerIcon('CRITICAL', 'dot')
+    const icon = severityMarkerIcon('CRITICAL', 'dot', 'n')
 
     expect(icon.options.iconSize).toEqual([16, 16])
     expect(icon.options.iconAnchor).toEqual([8, 8])
     expect(icon.options.html).toContain('class="marker-body"')
+    expect(icon.options.html).toContain('aria-label="n, Critical severity"')
     expect(icon.options.html).not.toContain('marker-dot')
   })
 
-  it('returns the same icon for the same key and shape', () => {
-    expect(severityMarkerIcon('MINOR', 'pin')).toBe(severityMarkerIcon('minor', 'pin'))
-    expect(severityMarkerIcon('MINOR', 'pin')).not.toBe(severityMarkerIcon('MINOR', 'dot'))
+  it('escapes the node label in the markup', () => {
+    const html = severityMarkerIcon('MAJOR', 'pin', 'a "b" <c> & d').options.html as string
+
+    expect(html).toContain('aria-label="a &quot;b&quot; &lt;c&gt; &amp; d, Major severity"')
+  })
+
+  it('returns the same icon for the same node, severity and shape', () => {
+    expect(severityMarkerIcon('MINOR', 'pin', 'n')).toBe(severityMarkerIcon('minor', 'pin', 'n'))
+    expect(severityMarkerIcon('MINOR', 'pin', 'n')).not.toBe(severityMarkerIcon('MINOR', 'dot', 'n'))
+    expect(severityMarkerIcon('MINOR', 'pin', 'n')).not.toBe(severityMarkerIcon('MINOR', 'pin', 'm'))
   })
 
   it('labels CLEARED and unknown severities separately although they share a key', () => {
-    const cleared = severityMarkerIcon('CLEARED', 'pin')
-    const bogus = severityMarkerIcon('BOGUS', 'pin')
+    const cleared = severityMarkerIcon('CLEARED', 'pin', 'n')
+    const bogus = severityMarkerIcon('BOGUS', 'pin', 'n')
 
-    expect(cleared.options.html).toContain('aria-label="Cleared severity"')
-    expect(bogus.options.html).toContain('aria-label="Unknown severity"')
+    expect(cleared.options.html).toContain('aria-label="n, Cleared severity"')
+    expect(bogus.options.html).toContain('aria-label="n, Unknown severity"')
     expect(cleared.options.className).toContain('severity-marker--none')
     expect(bogus.options.className).toContain('severity-marker--none')
   })
@@ -108,5 +133,34 @@ describe('clusterSeverity', () => {
   it('shows Normal when no node has alarms, or for an empty cluster', () => {
     expect(clusterSeverity([undefined, undefined])).toBe('NORMAL')
     expect(clusterSeverity([])).toBe('NORMAL')
+  })
+})
+
+// With no stylesheet forcing it, Leaflet itself sizes each icon and offsets it so its anchor sits on the point.
+describe('the icons on a real Leaflet marker', () => {
+  const iconElement = (icon: ReturnType<typeof clusterBadgeIcon>) => {
+    const container = document.createElement('div')
+    const leafletMap = map(container).setView([0, 0], 1)
+    const element = marker([0, 0], { icon }).addTo(leafletMap).getElement()!
+
+    leafletMap.remove()
+
+    return element
+  }
+
+  it('sizes and centres the cluster badge inline, without Leaflet\'s white box class', () => {
+    const element = iconElement(clusterBadgeIcon('MAJOR', 7))
+
+    expect([element.style.width, element.style.height]).toEqual(['30px', '30px'])
+    expect([element.style.marginLeft, element.style.marginTop]).toEqual(['-15px', '-15px'])
+    expect(element.classList.contains('leaflet-div-icon')).toBe(false)
+  })
+
+  it('puts the pin\'s tip on the point', () => {
+    const element = iconElement(severityMarkerIcon('MAJOR', 'pin', 'n'))
+
+    expect([element.style.width, element.style.height]).toEqual(['24px', '42px'])
+    expect([element.style.marginLeft, element.style.marginTop]).toEqual(['-12px', '-42px'])
+    expect(element.classList.contains('leaflet-div-icon')).toBe(false)
   })
 })

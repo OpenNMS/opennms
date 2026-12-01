@@ -48,7 +48,7 @@ License.
           v-for="m in markers"
           :key="m.id"
           :lat-lng="[m.lat, m.lng]"
-          :icon="severityMarkerIcon(m.severity, 'dot')"
+          :icon="severityMarkerIcon(m.severity, 'dot', m.label)"
           :options="{ title: m.label }"
         />
       </template>

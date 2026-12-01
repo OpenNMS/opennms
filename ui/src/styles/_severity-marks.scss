@@ -51,12 +51,6 @@
   }
 }
 
-// The SVG node marker replaces Leaflet's white .leaflet-div-icon box (lib/mapMarkers).
-.severity-marker {
-  background: none;
-  border: none;
-}
-
 // The Map's cluster badge (clusterBadgeIcon in lib/mapMarkers): a solid severity circle holding the
 // count. Its 30px size and centring come from the icon's iconSize, which Leaflet sets inline.
 .map-cluster-icon {

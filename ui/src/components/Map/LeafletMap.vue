@@ -43,7 +43,7 @@
             :key="node.label"
             :lat-lng="[node.assetRecord.latitude, node.assetRecord.longitude]"
             :name="node.label"
-            :icon="severityMarkerIcon(nodeLabelAlarmSeverityMap[node.label], 'pin')"
+            :icon="severityMarkerIcon(nodeLabelAlarmSeverityMap[node.label], 'pin', node.label)"
             :options="{ title: node.label }"
           >
             <MarkerPopup

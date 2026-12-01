@@ -28,14 +28,15 @@ import type { OnmsSeverityName } from '@/lib/severity'
 export type MarkerShape = 'pin' | 'dot'
 
 // The colors come from the .severity-marker--<key> rules in styles/_severity-marks.scss.
-const PIN_PATH = 'M12.5 0C5.6 0 0 5.6 0 12.5C0 21.9 12.5 42 12.5 42S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0Z'
+// An even width, so the tip is on a whole pixel and sits exactly on the node.
+const PIN_PATH = 'M12 0C5.4 0 0 5.4 0 12C0 21.6 12 42 12 42S24 21.6 24 12C24 5.4 18.6 0 12 0Z'
 
 const SHAPES = {
   pin: {
-    iconSize: [25, 42] as [number, number],
+    iconSize: [24, 42] as [number, number],
     // the tip marks the node; a popup opens from the tip too (see the popupopen handler in LeafletMap.vue)
     iconAnchor: [12, 42] as [number, number],
-    shapes: `<path d="${PIN_PATH}" class="marker-body"/><circle cx="12.5" cy="12.5" r="5" class="marker-dot"/>`
+    shapes: `<path d="${PIN_PATH}" class="marker-body"/><circle cx="12" cy="12" r="5" class="marker-dot"/>`
   },
   dot: {
     iconSize: [16, 16] as [number, number],
@@ -44,26 +45,34 @@ const SHAPES = {
   }
 }
 
+const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }
+
+const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, char => HTML_ESCAPES[char]!)
+
 const cache = new Map<string, DivIcon>()
 
 /**
  * A Leaflet divIcon holding an SVG marker drawn in the severity's theme colors (no severity means Normal).
- * Memoized per severity name and shape, so every marker of a kind shares one icon.
+ * Leaflet makes the marker a focusable button whose accessible name is the SVG's label, so the label
+ * names the node as well as its severity. Memoized per node label, severity name and shape, so a
+ * re-render hands each marker the same icon and Leaflet doesn't rebuild it.
  */
-export const severityMarkerIcon = (severity: string | undefined, shape: MarkerShape): DivIcon => {
+export const severityMarkerIcon = (severity: string | undefined, shape: MarkerShape, nodeLabel: string): DivIcon => {
   const name = severityName(severity ?? 'NORMAL')
   const key = severityKey(severity ?? 'NORMAL')
-  const cacheKey = `${name}:${shape}`
+  const cacheKey = `${name}:${shape}:${nodeLabel}`
   let icon = cache.get(cacheKey)
 
   if (!icon) {
     const { iconSize, iconAnchor, shapes } = SHAPES[shape]
     const [width, height] = iconSize
+    const label = escapeHtml(`${nodeLabel}, ${name} severity`)
 
     icon = divIcon({
+      // our own class instead of Leaflet's leaflet-div-icon, so there's no white box to undo
       className: `severity-marker severity-marker--${key}`,
       // overflow visible: the shapes touch the viewBox edges, and an inline svg would clip half their stroke
-      html: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="visible" role="img" aria-label="${name} severity">${shapes}</svg>`,
+      html: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="visible" role="img" aria-label="${label}">${shapes}</svg>`,
       iconSize,
       iconAnchor
     })
