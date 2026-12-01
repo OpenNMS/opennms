@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { getSystemDashboard, saveSystemDashboard, getServiceTypes } from '@/services/dashboardService'
 import { v2 } from '@/services/axiosInstances'
-import { createDefaultLayout } from '@/components/Dashboard/defaultLayout'
+import { createDefaultLayout } from '@/lib/dashboardLayout'
 
 vi.mock('@/services/axiosInstances', () => ({
   v2: { get: vi.fn(), put: vi.fn() }
@@ -77,6 +77,15 @@ describe('dashboardService', () => {
     // unknown type is preserved so it isn't silently pruned and lost on the next save;
     // the structurally-malformed ones (missing geometry / non-object) are still dropped
     expect(result.panels.map(p => p.id)).toEqual(['ok', 'bad-type'])
+  })
+
+  it('drops removed panel types from a stored layout', async () => {
+    vi.mocked(v2.get).mockResolvedValue({ status: 200, data: { panels: [
+      { id: 'ok', type: 'notes', x: 0, y: 0, w: 3, h: 100 },
+      { id: 'html', type: 'html-content', x: 3, y: 0, w: 4, h: 5, options: { url: '/opennms/' }}
+    ] }})
+    const result = await getSystemDashboard()
+    expect(result.panels.map(p => p.id)).toEqual(['ok'])
   })
 
   it('falls back to the default on 404 (nothing saved yet)', async () => {

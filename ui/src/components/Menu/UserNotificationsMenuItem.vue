@@ -59,21 +59,17 @@
 
       <!-- user notifications -->
       <div
-        v-for="item in notificationSummary.userUnacknowledgedNotifications.notification.slice(0, maxNotifications)"
+        v-for="item in (notificationSummary.userUnacknowledgedNotifications?.notification ?? []).slice(0, maxNotifications)"
         :key="item.id || ''"
         class="menubar-dropdown-item-content notification-dropdown-item"
         @click="onNotificationItemClick(item)"
       >
         <div class="notification-dropdown-item-content dropdown-menu-wrapper">
           <div class="notification-dropdown-item-content-button">
-            <i :class="`notification-badge-pill badge-severity-${item?.severity?.toLocaleLowerCase() ?? 'indeterminate'}`" />
+            <i :class="`notification-badge-pill badge-severity-${severityKey(item?.severity ?? 'INDETERMINATE')}`" />
             <div class="full-width-left">
               <div>
-                <span class="font-weight-bold">
-                  {{ new Date(item.pageTime).toLocaleDateString() }} {{ new
-                  Date(item.pageTime).toLocaleTimeString()
-                  }}
-                </span>
+                <span class="font-weight-bold">{{ formatPageTime(item.pageTime) }}</span>
               </div>
               <div class="dropdown-info-bar">
                 <span>{{ item.notificationName }}</span>
@@ -137,13 +133,15 @@ import IconGroup from '@opennms/onms-ui/icons/action/Group.vue'
 import IconNotificationsOff from '@opennms/onms-ui/icons/notification/NotificationsOff.vue'
 import IconNotificationSelected from '@opennms/onms-ui/icons/notification/NotificationSelected.vue'
 import IconPerson from '@opennms/onms-ui/icons/action/Person.vue'
+import { navigateTo } from '@/lib/navigation'
+import { highestSeverity, severityKey } from '@/lib/severity'
 import { useMenuStore } from '@/stores/menuStore'
 import {
   MainMenu,
   NoticeStatusDisplay,
-  NotificationSummary,
-  OnmsNotification
+  NotificationSummary
 } from '@/types/mainMenu'
+import { OnmsNotification } from '@/types/notifications'
 
 const menuStore = useMenuStore()
 const maxNotifications = 2
@@ -233,27 +231,19 @@ const notificationsShowMoreLink = computed<string>(() =>
 
 const userNotificationBadgeClass = computed<string>(() => {
   if (notificationSummary.value.userUnacknowledgedCount === 0) {
-    return 'badge-severity-cleared'
+    return 'badge-severity-none'
   }
 
-  if (!notificationSummary.value.userUnacknowledgedNotifications ||
-      !notificationSummary.value.userUnacknowledgedNotifications.notification) {
-    return 'badge-severity-indeterminate'
-  }
+  // Unacknowledged notifications with nothing to tell their severity (no list, or no known severity
+  // in it) are Indeterminate: something is waiting, its severity unknown. Grey means none waiting.
+  const list = notificationSummary.value.userUnacknowledgedNotifications?.notification ?? []
+  const highest = highestSeverity(list.map(n => n.severity))
 
-  const severities = ['cleared', 'indeterminate', 'warning', 'minor', 'major', 'critical']
-
-  const severityIndexList = notificationSummary.value.userUnacknowledgedNotifications
-    .notification.map(n => severities.indexOf(n.severity?.toLowerCase() ?? 'indeterminate')) || []
-
-  const maxSeverityIndex = Math.max.apply(Math, severityIndexList)
-  const maxSeverity = severities[maxSeverityIndex]
-
-  return `badge-severity-${maxSeverity}`
+  return `badge-severity-${severityKey(highest ?? 'INDETERMINATE')}`
 })
 
 const teamNotificationBadgeClass = computed<string>(() =>
-  notificationSummary.value.teamUnacknowledgedCount === 0 ? 'badge-severity-cleared' : 'badge-info'
+  notificationSummary.value.teamUnacknowledgedCount === 0 ? 'badge-severity-none' : 'badge-info'
 )
 
 const computeLink = (url: string) => {
@@ -262,14 +252,23 @@ const computeLink = (url: string) => {
 }
 
 const onMenuItemClick = (url: string) => {
-  const link = computeLink(url)
-  window.location.assign(link)
+  // re-clicking the link for the page already open (e.g. a preset of the
+  // Notifications page) refreshes that page instead of doing nothing
+  navigateTo(computeLink(url))
+}
+
+const formatPageTime = (pageTime: OnmsNotification['pageTime']) => {
+  if (pageTime === null || pageTime === undefined) {
+    return ''
+  }
+  const date = new Date(pageTime)
+  return `${date.toLocaleDateString()} ${date.toLocaleTimeString()}`
 }
 
 const onNotificationItemClick = (_item: OnmsNotification) => {
   // open the new Notifications page filtered to the user's outstanding notices
   // (which include this one) instead of the legacy per-notice detail page
-  onMenuItemClick('ui/index.html#/admin/notifications?preset=yourOutstanding')
+  onMenuItemClick('ui/index.html#/notifications?preset=yourOutstanding')
 }
 </script>
 
@@ -458,32 +457,39 @@ div.user-notification-badge-wrapper {
   background-color: #17a2b8;
 }
 
-.badge-severity-indeterminate {
-  background-color: #5dafdd;
-}
-
-.badge-severity-cleared {
-  background-color: #cdcdd0;
-}
-
-.badge-severity-normal {
-  background-color: #438953;
-}
-
-.badge-severity-warning {
-  background-color: #fff000;
-}
-
-.badge-severity-minor {
-  background-color: #ffd60a;
+.badge-severity-critical {
+  background-color: var(--onms-severity-critical-bg);
+  color: var(--onms-severity-critical-fg);
 }
 
 .badge-severity-major {
-  background-color: #ff9f0a;
+  background-color: var(--onms-severity-major-bg);
+  color: var(--onms-severity-major-fg);
 }
 
-.badge-severity-critical {
-  background-color: #df5251;
+.badge-severity-minor {
+  background-color: var(--onms-severity-minor-bg);
+  color: var(--onms-severity-minor-fg);
+}
+
+.badge-severity-warning {
+  background-color: var(--onms-severity-warning-bg);
+  color: var(--onms-severity-warning-fg);
+}
+
+.badge-severity-normal {
+  background-color: var(--onms-severity-normal-bg);
+  color: var(--onms-severity-normal-fg);
+}
+
+.badge-severity-indeterminate {
+  background-color: var(--onms-severity-indeterminate-bg);
+  color: var(--onms-severity-indeterminate-fg);
+}
+
+.badge-severity-none {
+  background-color: var(--onms-severity-none-bg);
+  color: var(--onms-severity-none-fg);
 }
 </style>
 

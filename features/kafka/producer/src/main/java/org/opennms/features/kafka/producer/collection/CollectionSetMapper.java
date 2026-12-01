@@ -25,6 +25,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -110,11 +111,21 @@ public class CollectionSetMapper {
         // Insertion-ordered so that, for a set which does not actually span topics, the single
         // group is emitted in the order the resources were visited.
         final Map<String, CollectionSetProtos.CollectionSet.Builder> buildersByTopic = new LinkedHashMap<>();
+        // Resources in one collection set almost always belong to a single node; resolve each
+        // distinct node criteria once per set rather than once per resource.
+        final Map<String, CollectionSetProtos.NodeLevelResource.Builder> nodesInThisSet = new HashMap<>();
+        // Declared by the collector or telemetry adapter that produced this collection set.
+        final String agentProtocol = params != null ? params.getAgentProtocol() : null;
 
         collectionSet.visit(new CollectionSetVisitor() {
             CollectionSetProtos.CollectionSetResource.Builder collectionSetResourceBuilder;
             String lastGroupName = null;
             int currentNodeId;
+
+            private CollectionSetProtos.NodeLevelResource.Builder nodeFor(String nodeCriteria) {
+                return nodesInThisSet.computeIfAbsent(nodeCriteria,
+                        CollectionSetMapper.this::buildNodeLevelResourceForProto);
+            }
 
             @Override
             public void visitCollectionSet(CollectionSet set) {
@@ -142,7 +153,7 @@ public class CollectionSetMapper {
                 if (shouldPersist && (isNodeResource || !Strings.isNullOrEmpty(nodeCriteria))) {
                     // Node resources are built even from an unparseable criteria, so that they
                     // are still emitted (with node id 0) exactly as before.
-                    nodeResourceBuilder = buildNodeLevelResourceForProto(nodeCriteria);
+                    nodeResourceBuilder = nodeFor(nodeCriteria);
                 }
 
                 if (!shouldPersist) {
@@ -215,17 +226,20 @@ public class CollectionSetMapper {
 
             @Override
             public void visitAttribute(CollectionAttribute attribute) {
+                final Optional<String> metricId = metricIdFor(attribute);
                 if (attribute.getType().equals(AttributeType.STRING)) {
                     CollectionSetProtos.StringAttribute.Builder attributeBuilder = CollectionSetProtos.StringAttribute
                             .newBuilder();
                     attributeBuilder.setValue(attribute.getStringValue());
                     attributeBuilder.setName(attribute.getName());
+                    metricId.ifPresent(attributeBuilder::setMetricId);
                     collectionSetResourceBuilder.addString(attributeBuilder);
                 } else {
                     CollectionSetProtos.NumericAttribute.Builder attributeBuilder = CollectionSetProtos.NumericAttribute
                             .newBuilder();
                     attributeBuilder.setGroup(lastGroupName);
                     attributeBuilder.setName(attribute.getName());
+                    metricId.ifPresent(attributeBuilder::setMetricId);
                     final Number number = attribute.getNumericValue();
 
                     if (number != null) {
@@ -240,6 +254,20 @@ public class CollectionSetMapper {
                     collectionSetResourceBuilder.addNumeric(attributeBuilder);
                 }
 
+            }
+
+            private Optional<String> metricIdFor(CollectionAttribute attribute) {
+                // Attributes of dropped resources are still visited; they need no identifier.
+                if (!hasResource(collectionSetResourceBuilder)) {
+                    return Optional.empty();
+                }
+                try {
+                    return MetricIdentifier.metricId(agentProtocol, attribute.getMetricIdentifier(), attribute.getName());
+                } catch (RuntimeException e) {
+                    // A missing identifier must not cost the collection set.
+                    RATE_LIMITED_LOG.warn("No metric identifier for attribute (group='{}', name='{}'): {}", lastGroupName, attribute.getName(), e.toString());
+                    return Optional.empty();
+                }
             }
 
             @Override
@@ -266,6 +294,7 @@ public class CollectionSetMapper {
                 // group, because a resource whose node cannot be resolved falls back to the
                 // default topic, and must not drag the rest of the collection along with it.
                 if (hasResource(collectionSetResourceBuilder)) {
+                    addAgentProtocol(collectionSetResourceBuilder, agentProtocol);
                     final String topic = router != null
                             ? router.resolveTopic(resource, currentNodeId, params) : defaultTopic;
                     buildersByTopic
@@ -293,6 +322,20 @@ public class CollectionSetMapper {
         final Map<String, CollectionSetProtos.CollectionSet> result = new LinkedHashMap<>();
         buildersByTopic.forEach((topic, b) -> result.put(topic, b.build()));
         return result;
+    }
+
+    /**
+     * Adds the agent protocol as a resource string attribute, unless there is none or the
+     * collector already set one on the resource.
+     */
+    private static void addAgentProtocol(CollectionSetProtos.CollectionSetResource.Builder resourceBuilder, String agentProtocol) {
+        if (agentProtocol == null || resourceBuilder.getStringList().stream()
+                .anyMatch(a -> MetricIdentifier.AGENT_PROTOCOL.equals(a.getName()))) {
+            return;
+        }
+        resourceBuilder.addString(CollectionSetProtos.StringAttribute.newBuilder()
+                .setName(MetricIdentifier.AGENT_PROTOCOL)
+                .setValue(agentProtocol));
     }
 
     private boolean hasResource(CollectionSetProtos.CollectionSetResource.Builder collectionSetResourceBuilder) {

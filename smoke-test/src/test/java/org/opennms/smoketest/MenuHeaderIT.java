@@ -25,6 +25,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThat;
 
 import java.time.Duration;
@@ -66,8 +67,9 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         clickMenuItem("Dashboards", "Database Reports");
         wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//a[@data-name='report-templates']")));
 
+        // the Vue Graph Collections page (ui/index.html#/graph-collections)
         clickMenuItem("Dashboards", "Graph Collections");
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Customized Reports']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//div[contains(@class, 'card-title') and normalize-space(text())='Graph Collections']")));
 
         clickMenuItem("Dashboards", "Surveillance Dashboard");
         driver.switchTo().frame(findElementByXpath("/html/body/div//iframe"));
@@ -82,7 +84,8 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='content']//div[@class='card-header']/span[text()='Search Asset Information']")));
 
         clickMenuItem("Inventory", "Search Inventory");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Search for Nodes']")));
+        // now the Vue page (ui/index.html)
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@class='page-title' and text()='Search for Nodes']")));
 
         // Monitoring Menu
         clickMenuItem("Monitoring", "Applications");
@@ -124,15 +127,12 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@id='app']//h2[text()='Custom Performance Graphs']")));
 
         // Distributed Monitoring
-        clickMenuItem("Distributed Monitoring", "Manage Minions");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'Manage Minions')]")));
+        // the Minions and Monitoring Locations tabs share one /ui (Vue) page
+        clickMenuItem("Distributed Monitoring", "Manage Minions and Locations");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[@class='page-title' and normalize-space(text())='Manage Minions and Locations']")));
 
         clickMenuItem("Distributed Monitoring", "Manage Applications");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'Applications')]")));
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Applications']")));
-
-        clickMenuItem("Distributed Monitoring", "Manage Monitoring Locations");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'Monitoring Locations')]")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[@class='page-title' and normalize-space(text())='Manage Applications']")));
 
         // Manage Inventory Menu
         clickMenuItem("Manage Inventory", "Provisioning Requisitions");
@@ -153,6 +153,10 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
 
         clickMenuItem("Manage Inventory", "Manage Business Services");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'Business Services')]")));
+
+        // a /ui (Vue) page: assert its page title rather than a JSP breadcrumb
+        clickMenuItem("Manage Inventory", "Manage WS-Man");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@class='page-title' and normalize-space(text())='Manage WS-Man']")));
         frontPage();
 
         // User Management Menu
@@ -165,7 +169,8 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@class='page-title' and text()='Manage Groups']")));
 
         clickMenuItem("User Management", "Manage On-call Roles");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'Role List')]")));
+        // now the Vue page (ui/index.html)
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@class='page-title' and text()='Manage On-Call Roles']")));
 
         // Integrations Menu
         clickMenuItem("Integrations", "Geocoding Services");
@@ -177,8 +182,9 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         // Omitting Zenith Connect for now
 
         // Tools Menu
+        // the Vue MIB Compiler page (ui/index.html#/mib-compiler)
         clickMenuItem("Tools", "SNMP MIB Compiler");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'SNMP MIB Compiler')]")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//div[@class='mib-compiler-container']//div[@class='heading']/p[text()='SNMP MIB Compiler']")));
 
         clickMenuItem("Tools", "JMX Metric Configuration Generator");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'JMX Configuration Generator')]")));
@@ -193,10 +199,11 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
 
         // Administration Menu
         clickMenuItem("Administration", "Surveillance Categories");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Surveillance Categories']")));
+        // now a /ui (Vue) page rather than the legacy JSP card header
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[@class='page-title' and normalize-space(text())='Surveillance Categories']")));
 
         clickMenuItem("Administration", "Configure Thresholds");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Threshold Configuration']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[text()='Threshold Configuration']")));
 
         clickMenuItem("Administration", "Flow Classification");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'Flow Classification')]")));
@@ -205,8 +212,12 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Notification queries']")));
 
         clickMenuItem("Administration", "Notifications (Preview)");
-        // the Vue Notifications page (ui/index.html#/admin/notifications)
+        // the Vue Notifications page (ui/index.html#/notifications)
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@class='page-title' and text()='Notifications']")));
+
+        clickMenuItem("Administration", "Notifications Config (Preview)");
+        // the Vue notifications configuration page (ui/index.html#/notifications-config)
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@class='page-title' and text()='Configure Notifications']")));
 
         clickMenuItem("Administration", "Manage Event Configurations");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//div[@class='event-config']//div[@class='heading']//h1[text()='Manage Event Configurations']")));
@@ -245,37 +256,25 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         assertNotNull("apiDocumentationMenu / Source Code", foundElement);
 
         // Help Documentation menu
-        clickMenuItem("Help", "Help");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'Help')]")));
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Documentation']")));
-
         clickMenuItem("Help", "About");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'About')]")));
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Version Details']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[contains(@class, 'breadcrumbs')]//a[contains(text()[normalize-space()], 'About')]")));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//h2[text()='System details']")));
 
-        clickMenuItem("Help", "Support");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'Support')]")));
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Commercial Support']")));
+        foundElement = findMenuItemLink("Help", "Commercial Support");
+        assertNotNull("helpDocumentationMenu / Commercial Support", foundElement);
 
-        // Support Menu
-        foundElement = findMenuItemLink("Support", "Professional Support");
-        assertNotNull("supportMenu / Professional Support", foundElement);
+        foundElement = findMenuItemLink("Help", "Community Resources");
+        assertNotNull("helpDocumentationMenu / Community Resources", foundElement);
 
-        foundElement = findMenuItemLink("Support", "Chat");
-        assertNotNull("supportMenu / Chat", foundElement);
+        foundElement = findMenuItemLink("Help", "Documentation");
+        assertNotNull("helpDocumentationMenu / Documentation", foundElement);
 
-        foundElement = findMenuItemLink("Support", "Community Support (Discourse)");
-        assertNotNull("supportMenu / Community Support (Discourse)", foundElement);
-
-        foundElement = findMenuItemLink("Support", "Public Issue Tracker");
-        assertNotNull("supportMenu / Public Issue Tracker", foundElement);
-
-        clickMenuItem("Support", "Generate System Report");
-        // NMS-20154 repointed this entry to the new PrimeVue page (ui/index.html#/system-report),
-        // which renders the /ui breadcrumb (div.breadcrumbs) and an OnmsButton rather than the
-        // legacy ol.breadcrumb list and a Bootstrap submit input.
+        clickMenuItem("Help", "System Report");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[contains(@class, 'breadcrumbs')]//a[contains(text()[normalize-space()], 'Generate System Report')]")));
         wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//button[contains(normalize-space(.), 'Generate System Report')]")));
+        // the options come from /api/v2/system-report; a failed load would still render the button
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("sr-plugin-Java")));
+        assertTrue("system report options failed to load", driver.findElements(By.cssSelector("[data-test=load-error]")).isEmpty());
 
         // Omitting for now - need to fix!
         // Vaadin Topology page
@@ -368,7 +367,7 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         // testAllFormsArePresent()
         reportsPage();
         findElementByName("resourceGraphs");
-        findElementByName("kscReports");
+        findElementByName("graphCollections");
 
         // testAllLinks
         reportsPage();
@@ -378,8 +377,8 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
 
         reportsPage();
         findElementByLink("Graph Collections (Performance, Nodes, Domains)").click();
-        findElementByXpath("//div[@class='card-header']/span[text()='Customized Reports']");
-        findElementByXpath("//div[@class='card-header']/span[text()='Descriptions']");
+        // the Vue Graph Collections page (ui/index.html#/graph-collections)
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//div[contains(@class, 'card-title') and normalize-space(text())='Graph Collections']")));
 
         reportsPage();
         findElementByLink("Database Reports").click();
@@ -445,11 +444,12 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
 
             // Select last element from the now loaded elements
             contextSearchResult.getItem("Configure Users").click();
-            getDriver().getCurrentUrl().endsWith("/opennms/admin/userGroupView/users/list.jsp");
+            wait.until(ExpectedConditions.urlMatches(".*" + java.util.regex.Pattern.quote("/opennms/ui/index.html#/admin/users") + "$"));
 
             // Go back to start page
             new CentralSearch(getDriver()).search("Home").getSingleItem().click();
-            getDriver().getCurrentUrl().endsWith("/opennms/index.jsp");
+            // the start page action opens "/", which the webapp serves as /opennms/ or /opennms/index.jsp
+            wait.until(ExpectedConditions.urlMatches(".*/opennms/(index\\.jsp)?$"));
         }
     }
 
@@ -483,5 +483,17 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         } finally {
             setImplicitWait();
         }
+    }
+
+    @Test
+    public void verifyHeaderLogoutFormPresent() {
+        LOG.debug("In verifyHeaderLogoutFormPresent");
+
+        // AngularJS pages submit this form on a 401, so every logged-in JSP page must have it.
+        frontPage();
+        assertEquals(1, findElementsByXpath("//form[@name='headerLogoutForm']").size());
+
+        driver.get(getBaseUrlInternal() + "opennms/alarm/list.htm");
+        assertEquals(1, findElementsByXpath("//form[@name='headerLogoutForm']").size());
     }
 }

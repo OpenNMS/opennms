@@ -37,23 +37,19 @@ import org.opennms.netmgt.collection.api.Persister;
 import org.opennms.netmgt.collection.api.ServiceParameters;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.expression.Expression;
-import org.springframework.expression.ExpressionParser;
-import org.springframework.expression.spel.standard.SpelExpressionParser;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 public class KafkaPersister implements Persister {
 
     private static final Logger LOG = LoggerFactory.getLogger(KafkaPersister.class);
 
     private static final int MAX_BUFFER_SIZE_CONFIGURED = 921600;
-
-    private static final ExpressionParser SPEL_PARSER = new SpelExpressionParser();
 
     // NumericAttribute.type must always print: GAUGE is the zero enum value, which the
     // printer would otherwise omit, leaving gauges without a type key while counters keep theirs
@@ -75,7 +71,7 @@ public class KafkaPersister implements Persister {
 
     private boolean useJson = false;
 
-    private Expression metricFilterExpression;
+    private MetricFilter metricFilter;
 
     private MetricTopicRouter metricTopicRouter;
 
@@ -104,7 +100,8 @@ public class KafkaPersister implements Persister {
             }
             // Apply filtering if configured. The filter is evaluated per resource, so filtering
             // each group is equivalent to filtering the CollectionSet as a whole.
-            final CollectionSetProtos.CollectionSet filteredCollectionSetProto = applyMetricFilter(collectionSetProto);
+            final CollectionSetProtos.CollectionSet filteredCollectionSetProto = metricFilter != null
+                    ? metricFilter.apply(collectionSetProto) : collectionSetProto;
             if (filteredCollectionSetProto != null && filteredCollectionSetProto.getResourceCount() > 0) {
                 countRoutedResources(entry.getKey(), filteredCollectionSetProto.getResourceCount());
                 bisectAndSendMessageToKafka(filteredCollectionSetProto, entry.getKey());
@@ -140,12 +137,15 @@ public class KafkaPersister implements Persister {
                 if(collectionSetResource.getNumericList().size() > 0) {
                     // Handle numeric attributes only.
                     CollectionSetProtos.CollectionSetResource.Builder numericResourceBuilder = CollectionSetProtos.CollectionSetResource.newBuilder();
-                    numericResourceBuilder.mergeFrom(collectionSetResource).clearString();
+                    numericResourceBuilder.mergeFrom(collectionSetResource).clearString().addAllString(contextStrings(collectionSetResource));
                     CollectionSetProtos.CollectionSet collectionSetWithNumeric = CollectionSetProtos.CollectionSet.newBuilder()
                             .addResource(numericResourceBuilder).setTimestamp(collectionSetProto.getTimestamp()).build();
                     bisectNumericAttributes(collectionSetWithNumeric, topic);
                 }
-                if(collectionSetResource.getStringList().size() > 0) {
+                // Context strings already travel with every numeric chunk, so a string message is only needed
+                // for other strings, or when there are no numeric attributes to carry the context.
+                if(!otherStrings(collectionSetResource).isEmpty()
+                        || (collectionSetResource.getNumericCount() == 0 && collectionSetResource.getStringCount() > 0)) {
                     // Handle string attributes only
                     CollectionSetProtos.CollectionSetResource.Builder stringResourceBuilder = CollectionSetProtos.CollectionSetResource.newBuilder();
                     stringResourceBuilder.mergeFrom(collectionSetResource).clearNumeric();
@@ -210,9 +210,10 @@ public class KafkaPersister implements Persister {
             return;
         }
         final boolean oversized = checkForMaxSize(payload.length);
-        if (oversized && collectionSetProto.getResource(0).getStringCount() > 1) {
-            Iterator<List<CollectionSetProtos.StringAttribute>> subList = Iterables.partition(collectionSetProto.getResource(0).getStringList(),
-                    (collectionSetProto.getResource(0).getStringCount() + 1) / 2).iterator();
+        final List<CollectionSetProtos.StringAttribute> others = otherStrings(collectionSetProto.getResource(0));
+        if (oversized && others.size() > 1) {
+            Iterator<List<CollectionSetProtos.StringAttribute>> subList = Iterables.partition(others,
+                    (others.size() + 1) / 2).iterator();
             bisectStringAttributes(buildCollectionSetWithStringAttributes(collectionSetProto, subList.next()), topic);
             bisectStringAttributes(buildCollectionSetWithStringAttributes(collectionSetProto, subList.next()), topic);
         } else {
@@ -230,13 +231,33 @@ public class KafkaPersister implements Persister {
         CollectionSetProtos.CollectionSet.Builder collectionSetBuilder = CollectionSetProtos.CollectionSet.newBuilder()
                 .setTimestamp(originalCollectionSet.getTimestamp());
         CollectionSetProtos.CollectionSetResource.Builder collectionSetResourceBuilder = CollectionSetProtos.CollectionSetResource.newBuilder();
-        collectionSetResourceBuilder.mergeFrom(originalCollectionSet.getResource(0)).clearString().addAllString(stringAttributes);
+        collectionSetResourceBuilder.mergeFrom(originalCollectionSet.getResource(0)).clearString()
+                .addAllString(contextStrings(originalCollectionSet.getResource(0))).addAllString(stringAttributes);
         collectionSetBuilder.addResource(collectionSetResourceBuilder);
         return collectionSetBuilder.build();
     }
 
+    private static List<CollectionSetProtos.StringAttribute> contextStrings(CollectionSetProtos.CollectionSetResource resource) {
+        return resource.getStringList().stream()
+                .filter(s -> MetricIdentifier.RESOURCE_CONTEXT_ATTRIBUTES.contains(s.getName()))
+                .collect(Collectors.toList());
+    }
+
+    private static List<CollectionSetProtos.StringAttribute> otherStrings(CollectionSetProtos.CollectionSetResource resource) {
+        return resource.getStringList().stream()
+                .filter(s -> !MetricIdentifier.RESOURCE_CONTEXT_ATTRIBUTES.contains(s.getName()))
+                .collect(Collectors.toList());
+    }
+
     boolean checkForMaxSize(int length) {
         return length > MAX_BUFFER_SIZE_CONFIGURED;
+    }
+
+    /**
+     * Renders the collection set exactly as it would be forwarded when {@code metrics.useJson} is enabled.
+     */
+    public static String toJson(CollectionSetProtos.CollectionSet collectionSetProto) throws InvalidProtocolBufferException {
+        return JSON_PRINTER.print(collectionSetProto);
     }
 
     /**
@@ -247,7 +268,7 @@ public class KafkaPersister implements Persister {
     byte[] serializeCollectionSet(CollectionSetProtos.CollectionSet collectionSetProto) {
         if (useJson) {
             try {
-                return JSON_PRINTER.print(collectionSetProto).getBytes(StandardCharsets.UTF_8);
+                return toJson(collectionSetProto).getBytes(StandardCharsets.UTF_8);
             } catch (InvalidProtocolBufferException e) {
                 LOG.error("Failed to serialize collection set with {} resources (key {}) to JSON, it will not be forwarded",
                         collectionSetProto.getResourceCount(), deriveKeyFromCollectionSet(collectionSetProto), e);
@@ -369,170 +390,21 @@ public class KafkaPersister implements Persister {
     }
 
     public void setMetricFilter(final String metricFilter) {
-        if (Strings.isNullOrEmpty(metricFilter)) {
-            metricFilterExpression = null;
-        } else {
-            metricFilterExpression = SPEL_PARSER.parseExpression(metricFilter);
-        }
+        this.metricFilter = MetricFilter.parse(metricFilter);
+    }
+
+    public MetricFilter getMetricFilter() {
+        return metricFilter;
     }
 
     /**
-     * Apply metric filter to the CollectionSet.
-     * Filters resources based on the configured SpEL expression.
-     * If no filter is configured, returns the original CollectionSet unchanged.
+     * @deprecated the SpEL root object moved to {@link MetricFilter.ResourceFilterContext}; this alias only
+     * keeps external code compiling.
      */
-    private CollectionSetProtos.CollectionSet applyMetricFilter(final CollectionSetProtos.CollectionSet collectionSet) {
-        if (metricFilterExpression == null) {
-            // No filter configured, return original
-            return collectionSet;
-        }
-
-        // Filter resources based on the expression
-        final CollectionSetProtos.CollectionSet.Builder filteredBuilder = CollectionSetProtos.CollectionSet.newBuilder()
-                .setTimestamp(collectionSet.getTimestamp());
-
-        for (CollectionSetProtos.CollectionSetResource resource : collectionSet.getResourceList()) {
-            if (shouldForwardResource(resource)) {
-                filteredBuilder.addResource(resource);
-            }
-        }
-
-        return filteredBuilder.build();
-    }
-
-    /**
-     * Evaluate whether a resource should be forwarded based on the metrics filter.
-     */
-    private boolean shouldForwardResource(final CollectionSetProtos.CollectionSetResource resource) {
-        try {
-            // Create a context object with accessible properties for SpEL evaluation
-            final ResourceFilterContext context = new ResourceFilterContext(resource);
-            final Boolean result = metricFilterExpression.getValue(context, Boolean.class);
-            return result != null && result;
-        } catch (Exception e) {
-            LOG.error("Metric filter '{}' failed to evaluate for resource. The resource will be forwarded anyways.", metricFilterExpression.getExpressionString(), e);
-            return true; // Forward on error to avoid data loss
-        }
-    }
-
-    /**
-     * Context object that exposes resource properties for SpEL filtering.
-     * Provides access to node properties (nodeId, nodeLabel, foreignSource, foreignId, location)
-     * and resource properties (resourceType, resourceName).
-     */
-    public static class ResourceFilterContext {
-        private final CollectionSetProtos.CollectionSetResource resource;
-
+    @Deprecated
+    public static class ResourceFilterContext extends MetricFilter.ResourceFilterContext {
         public ResourceFilterContext(CollectionSetProtos.CollectionSetResource resource) {
-            this.resource = resource;
-        }
-
-        public Long getNodeId() {
-            if (resource.hasNode()) {
-                return resource.getNode().getNodeId();
-            } else if (resource.hasInterface() && resource.getInterface().hasNode()) {
-                return resource.getInterface().getNode().getNodeId();
-            } else if (resource.hasGeneric() && resource.getGeneric().hasNode()) {
-                return resource.getGeneric().getNode().getNodeId();
-            } else if (resource.hasResponse() && resource.getResponse().hasNode()) {
-                return resource.getResponse().getNode().getNodeId();
-            }
-            return null;
-        }
-
-        public String getNodeLabel() {
-            String nodeLabel = null;
-            if (resource.hasNode() && !resource.getNode().getNodeLabel().isEmpty()) {
-                nodeLabel = resource.getNode().getNodeLabel();
-            } else if (resource.hasInterface() && resource.getInterface().hasNode() && !resource.getInterface().getNode().getNodeLabel().isEmpty()) {
-                nodeLabel = resource.getInterface().getNode().getNodeLabel();
-            } else if (resource.hasGeneric() && resource.getGeneric().hasNode() && !resource.getGeneric().getNode().getNodeLabel().isEmpty()) {
-                nodeLabel = resource.getGeneric().getNode().getNodeLabel();
-            } else if (resource.hasResponse() && resource.getResponse().hasNode() && !resource.getResponse().getNode().getNodeLabel().isEmpty()) {
-                nodeLabel = resource.getResponse().getNode().getNodeLabel();
-            }
-            return nodeLabel;
-        }
-
-        public String getForeignSource() {
-            String foreignSource = null;
-            if (resource.hasNode() && !resource.getNode().getForeignSource().isEmpty()) {
-                foreignSource = resource.getNode().getForeignSource();
-            } else if (resource.hasInterface() && resource.getInterface().hasNode() && !resource.getInterface().getNode().getForeignSource().isEmpty()) {
-                foreignSource = resource.getInterface().getNode().getForeignSource();
-            } else if (resource.hasGeneric() && resource.getGeneric().hasNode() && !resource.getGeneric().getNode().getForeignSource().isEmpty()) {
-                foreignSource = resource.getGeneric().getNode().getForeignSource();
-            } else if (resource.hasResponse() && resource.getResponse().hasNode() && !resource.getResponse().getNode().getForeignSource().isEmpty()) {
-                foreignSource = resource.getResponse().getNode().getForeignSource();
-            }
-            return foreignSource;
-        }
-
-        public String getForeignId() {
-            String foreignId = null;
-            if (resource.hasNode() && !resource.getNode().getForeignId().isEmpty()) {
-                foreignId = resource.getNode().getForeignId();
-            } else if (resource.hasInterface() && resource.getInterface().hasNode() && !resource.getInterface().getNode().getForeignId().isEmpty()) {
-                foreignId = resource.getInterface().getNode().getForeignId();
-            } else if (resource.hasGeneric() && resource.getGeneric().hasNode() && !resource.getGeneric().getNode().getForeignId().isEmpty()) {
-                foreignId = resource.getGeneric().getNode().getForeignId();
-            } else if (resource.hasResponse() && resource.getResponse().hasNode() && !resource.getResponse().getNode().getForeignId().isEmpty()) {
-                foreignId = resource.getResponse().getNode().getForeignId();
-            }
-            return foreignId;
-        }
-
-        public String getLocation() {
-            String location = null;
-            if (resource.hasNode() && !resource.getNode().getLocation().isEmpty()) {
-                location = resource.getNode().getLocation();
-            } else if (resource.hasInterface() && resource.getInterface().hasNode() && !resource.getInterface().getNode().getLocation().isEmpty()) {
-                location = resource.getInterface().getNode().getLocation();
-            } else if (resource.hasGeneric() && resource.getGeneric().hasNode() && !resource.getGeneric().getNode().getLocation().isEmpty()) {
-                location = resource.getGeneric().getNode().getLocation();
-            } else if (resource.hasResponse() && resource.getResponse().hasNode() && !resource.getResponse().getLocation().isEmpty()) {
-                location = resource.getResponse().getLocation();
-            }
-            return location;
-        }
-
-        public String getResourceTypeName() {
-            if (resource.hasResponse()) {
-                return "responseTime";
-            } else if (resource.hasGeneric()) {
-                return resource.getGeneric().getType();
-            } else {
-                return resource.getResourceTypeName();
-            }
-        }
-
-        public String getResourceName() {
-            if (!resource.getResourceName().isEmpty()) {
-                return resource.getResourceName();
-            }
-            return null;
-        }
-
-        public Integer getIfIndex() {
-            if (resource.hasInterface()) {
-                return resource.getInterface().getIfIndex();
-            }
-            return null;
-        }
-
-        public String getResourceId() {
-            return resource.getResourceId();
-        }
-
-        public String getInstance() {
-            if (resource.hasGeneric()) {
-                return resource.getGeneric().getInstance();
-            } else if (resource.hasInterface()) {
-                return resource.getInterface().getInstance();
-            } else if (resource.hasResponse()) {
-                return resource.getResponse().getInstance();
-            }
-            return null;
+            super(resource);
         }
     }
 }

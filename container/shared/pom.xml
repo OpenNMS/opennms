@@ -72,7 +72,6 @@
                         <feature>cassandra-driver/${cassandraVersion}</feature>
                         <feature>jetty/${jettyVersion}</feature>
                         <feature>pax-jetty/${jettyVersion}</feature>
-                        <feature>pax-http-whiteboard</feature>
                     </installedFeatures>
                     <startupFeatures>
                         <feature>eventadmin</feature>
@@ -182,7 +181,9 @@
                 <version>3.1.0</version>
                 <executions>
                     <!-- NMS-20061: Karaf's own feature repo pins jline 3.21.0 (CVE-2026-56740);
-                         force jlineVersion (see root pom.xml) instead of reverting this. -->
+                         force jlineVersion (see root pom.xml) instead of reverting this.
+                         This and the next execution are copied to features/container/sentinel/pom.xml
+                         (NMS-20638); keep both copies in sync. -->
                     <execution>
                         <id>remove-superseded-jline</id>
                         <phase>prepare-package</phase>
@@ -222,6 +223,99 @@
                                     <fileset dir="${project.build.directory}/assembly/bin"
                                              includes="client,client.bat,shell,shell.bat,instance,instance.bat"/>
                                 </replaceregexp>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <!-- NMS-20638: the next three executions are duplicated in
+                         features/container/sentinel/pom.xml; keep both copies in sync. -->
+                    <!-- NMS-20638: Karaf's bin/client hard-codes the MINA SSHD version Karaf was
+                         built with, but system/ only ships minaSshdVersion (see root pom.xml). -->
+                    <execution>
+                        <id>align-launcher-sshd</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <replaceregexp match="sshd[/\\](sshd-[a-z]+)([/\\])[^/\\]+[/\\]sshd-[a-z]+-[^/\\]+\.jar"
+                                               replace="sshd\2\1\2${minaSshdVersion}\2\1-${minaSshdVersion}.jar"
+                                               flags="g">
+                                    <fileset dir="${project.build.directory}/assembly/bin"
+                                             includes="client,client.bat,shell,shell.bat,instance,instance.bat"/>
+                                </replaceregexp>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <!-- NMS-20638: JDK 24+ refuses to start with -Djava.security.manager=allow, which
+                         Karaf adds to DEFAULT_JAVA_OPTS (used whenever JAVA_OPTS is unset, e.g. by
+                         bin/client). We only run on JDK 25, so drop the whole block. -->
+                    <execution>
+                        <id>remove-security-manager-allow</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <replaceregexp match="[ \t]*if \[ [^\r\n]*VERSION[^\r\n]* -gt [^\r\n]*11[^\r\n]*\]; then\r?\n(?:[ \t]*#[^\r\n]*\r?\n)*[ \t]*DEFAULT_JAVA_OPTS=[^\r\n]*-Djava\.security\.manager=allow[^\r\n]*\r?\n[ \t]*fi[ \t]*\r?\n(?:[ \t]*\r?\n)?"
+                                               replace="">
+                                    <fileset dir="${project.build.directory}/assembly/bin" includes="inc"/>
+                                </replaceregexp>
+                                <replaceregexp match="[ \t]*if [^\r\n]*JAVA_VERSION[^\r\n]* GTR 11 \(\r?\n[ \t]*set DEFAULT_JAVA_OPTS=[^\r\n]*-Djava\.security\.manager=allow[^\r\n]*\r?\n[ \t]*\)[ \t]*\r?\n(?:[ \t]*\r?\n)?"
+                                               replace="">
+                                    <fileset dir="${project.build.directory}/assembly/bin" includes="karaf.bat"/>
+                                </replaceregexp>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <!-- NMS-20638: fail the build if a launcher script references a jar that is not in
+                         system/ (e.g. after a dependency bump), or if the security manager option is
+                         still there (e.g. Karaf changed the block and the regex above stopped matching).
+                         Only one jar path per line is read (the last one), which matches how Karaf
+                         4.4.x writes these scripts. -->
+                    <execution>
+                        <id>verify-launcher-scripts</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <property name="launcher.jars.file" location="${project.build.directory}/launcher-jars.txt"/>
+                                <concat destfile="${launcher.jars.file}" fixlastline="yes">
+                                    <fileset dir="${project.build.directory}/assembly/bin"
+                                             includes="client,client.bat,shell,shell.bat,instance,instance.bat"/>
+                                    <filterchain>
+                                        <linecontainsregexp><regexp pattern="system[/\\][^:;&quot;%]+\.jar"/></linecontainsregexp>
+                                        <tokenfilter>
+                                            <replaceregex pattern="^.*(system[/\\][^:;&quot;%]+\.jar).*$" replace="\1"/>
+                                            <replaceregex pattern="\\" replace="/" flags="g"/>
+                                        </tokenfilter>
+                                        <sortfilter/>
+                                        <uniqfilter/>
+                                    </filterchain>
+                                </concat>
+                                <resourcecount property="launcher.jars.listed">
+                                    <tokens><file file="${launcher.jars.file}"/><linetokenizer/></tokens>
+                                </resourcecount>
+                                <fail message="Found no system/ jar paths in bin/client, bin/shell or bin/instance (or their .bat versions); Karaf may have changed how the launcher scripts build the class path">
+                                    <condition>
+                                        <equals arg1="${launcher.jars.listed}" arg2="0"/>
+                                    </condition>
+                                </fail>
+                                <resourcecount property="launcher.jars.found">
+                                    <fileset dir="${project.build.directory}/assembly" includesfile="${launcher.jars.file}"/>
+                                </resourcecount>
+                                <loadfile property="launcher.jars.list" srcFile="${launcher.jars.file}"/>
+                                <fail message="Only ${launcher.jars.found} of the ${launcher.jars.listed} jars listed in bin/client, bin/shell and bin/instance (and their .bat versions) exist under assembly/. Listed jars:${line.separator}${launcher.jars.list}">
+                                    <condition>
+                                        <not><equals arg1="${launcher.jars.listed}" arg2="${launcher.jars.found}"/></not>
+                                    </condition>
+                                </fail>
+                                <fail message="bin/inc or bin/karaf.bat still sets -Djava.security.manager=allow, which JDK 24+ refuses">
+                                    <condition>
+                                        <resourcecount when="greater" count="0">
+                                            <fileset dir="${project.build.directory}/assembly/bin" includes="inc,karaf.bat">
+                                                <contains text="java.security.manager=allow"/>
+                                            </fileset>
+                                        </resourcecount>
+                                    </condition>
+                                </fail>
                             </target>
                         </configuration>
                     </execution>
@@ -286,6 +380,155 @@
                                     <destFileName>org.apache.karaf.features.core-${karafVersion}.jar</destFileName>
                                 </artifactItem>
                             </artifactItems>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- Aries Proxy 1.1.14 refuses to generate proxies on JDK 22+
+                             ("Invalid Java version 69"), which breaks every blueprint
+                             <reference>. Replace it with the patched jar from
+                             container/aries-proxy-patch, built the same way as the
+                             replacements above. -->
+                        <id>replace-aries-proxy</id>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <overWriteReleases>true</overWriteReleases>
+                            <overWriteSnapshots>true</overWriteSnapshots>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.aries-proxy-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/aries/proxy/org.apache.aries.proxy/${ariesProxyVersion}</outputDirectory>
+                                    <destFileName>org.apache.aries.proxy-${ariesProxyVersion}.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- Karaf's JaasHelper, ShellUtil & co. call Subject.getSubject(), which always
+                             throws on JDK 23+ and kills the shell bundle at startup. Replace them with
+                             the patched jars from container/karaf-jaas-subject-patch; jaas.boot gets
+                             the class those share, so both of its copies are replaced. -->
+                        <id>replace-karaf-jaas-subject</id>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <overWriteReleases>true</overWriteReleases>
+                            <overWriteSnapshots>true</overWriteSnapshots>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <classifier>jaas-boot</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/lib/boot</outputDirectory>
+                                    <destFileName>org.apache.karaf.jaas.boot-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <classifier>jaas-boot</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/jaas/org.apache.karaf.jaas.boot/${karafVersion}</outputDirectory>
+                                    <destFileName>org.apache.karaf.jaas.boot-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <classifier>jaas-command</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/jaas/org.apache.karaf.jaas.command/${karafVersion}</outputDirectory>
+                                    <destFileName>org.apache.karaf.jaas.command-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <classifier>shell-core</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/shell/org.apache.karaf.shell.core/${karafVersion}</outputDirectory>
+                                    <destFileName>org.apache.karaf.shell.core-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <classifier>shell-console</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/shell/org.apache.karaf.shell.console/${karafVersion}</outputDirectory>
+                                    <destFileName>org.apache.karaf.shell.console-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <classifier>shell-ssh</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/shell/org.apache.karaf.shell.ssh/${karafVersion}</outputDirectory>
+                                    <destFileName>org.apache.karaf.shell.ssh-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <classifier>bundle-core</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/bundle/org.apache.karaf.bundle.core/${karafVersion}</outputDirectory>
+                                    <destFileName>org.apache.karaf.bundle.core-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <classifier>management-server</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/management/org.apache.karaf.management.server/${karafVersion}</outputDirectory>
+                                    <destFileName>org.apache.karaf.management.server-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- The karaf-assembly lifecycle has no test phases; bind them so PaxLoggingConfigTest
+                 checks etc/org.ops4j.pax.logging.cfg (NMS-20637). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>compile-tests</id>
+                        <phase>test-compile</phase>
+                        <goals>
+                            <goal>testCompile</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>run-tests</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <!-- Only the test-scoped dependencies: the assembly's runtime
+                                 dependencies drag in pax-logging, which carries its own copy
+                                 of log4j-core. -->
+                            <classpathDependencyScopeExclude>compile+runtime</classpathDependencyScopeExclude>
                         </configuration>
                     </execution>
                 </executions>
@@ -362,6 +605,21 @@
             <version>${project.version}</version>
             <type>pom</type>
             <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-core</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

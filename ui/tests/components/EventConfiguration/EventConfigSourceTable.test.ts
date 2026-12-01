@@ -9,8 +9,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 const mockPush = vi.fn()
+const routeLeaveGuards: Array<(...args: unknown[]) => unknown> = []
+const showSnackBarMock = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useSnackbar', () => ({
+  default: () => ({ showSnackBar: showSnackBarMock })
+}))
+
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: mockPush })
+  useRouter: () => ({ push: mockPush }),
+  onBeforeRouteLeave: (guard: (...args: unknown[]) => unknown) => routeLeaveGuards.push(guard)
 }))
 
 const mockDownloadEventConfXmlBySourceId = vi.fn()
@@ -23,9 +30,16 @@ vi.mock('@/services/eventConfigService', () => ({
 }))
 
 // Stub the child dialogs so this suite focuses on the table's own behaviour.
+const mockConfirmLeave = vi.fn()
 const stubs = {
   DeleteEventConfigSourceDialog: { name: 'DeleteEventConfigSourceDialog', template: '<div class="delete-dialog-stub"></div>' },
-  ChangeEventConfigSourceStatusDialog: { name: 'ChangeEventConfigSourceStatusDialog', template: '<div class="change-status-dialog-stub"></div>' }
+  ChangeEventConfigSourceStatusDialog: { name: 'ChangeEventConfigSourceStatusDialog', template: '<div class="change-status-dialog-stub"></div>' },
+  StagedReorderList: {
+    name: 'StagedReorderList',
+    props: ['items', 'itemNoun', 'saving', 'refetch'],
+    template: '<div class="staged-reorder-stub"></div>',
+    methods: { confirmLeave: (...args: unknown[]) => mockConfirmLeave(...args) }
+  }
 }
 
 describe('EventConfigSourceTable.vue', () => {
@@ -45,6 +59,7 @@ describe('EventConfigSourceTable.vue', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     vi.useFakeTimers()
+    routeLeaveGuards.length = 0
 
     mockSource = {
       id: 1,
@@ -99,6 +114,65 @@ describe('EventConfigSourceTable.vue', () => {
     })
   })
 
+  describe('Reorder mode', () => {
+    it('offers the evaluation-order explanation on the Order header', async () => {
+      store.sources = [mockSource]
+      await nextTick()
+      expect(wrapper.find('[data-test="order-info"]').exists()).toBe(true)
+    })
+
+    it('the list refetch shows the failure when the order cannot be reloaded', async () => {
+      store.sources = [mockSource]
+      store.sourcesReorderMode = true
+      store.fetchOrderedSources = vi.fn().mockResolvedValue({ success: false, message: 'Failed to load the source order. Try again.' })
+      await nextTick()
+      await wrapper.findComponent({ name: 'StagedReorderList' }).props('refetch')()
+      expect(store.fetchOrderedSources).toHaveBeenCalled()
+      expect(showSnackBarMock).toHaveBeenCalledWith({ msg: 'Failed to load the source order. Try again.', error: true })
+    })
+
+    it('the list refetch stays quiet when the order reloads', async () => {
+      store.sources = [mockSource]
+      store.sourcesReorderMode = true
+      store.fetchOrderedSources = vi.fn().mockResolvedValue({ success: true, message: '' })
+      await nextTick()
+      await wrapper.findComponent({ name: 'StagedReorderList' }).props('refetch')()
+      expect(showSnackBarMock).not.toHaveBeenCalled()
+    })
+
+    it('replaces the table with the staged reorder list and hides search/refresh', async () => {
+      store.sources = [mockSource]
+      store.sourcesReorderMode = true
+      await nextTick()
+
+      expect(wrapper.find('.staged-reorder-stub').exists()).toBe(true)
+      expect(wrapper.find('[data-test="event-config-source-table"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="search-input"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="refresh-button"]').exists()).toBe(false)
+      // the reorder list carries its own intro
+      expect(wrapper.find('[data-test="order-info"]').exists()).toBe(false)
+    })
+
+    it('leaving the route outside reorder mode passes without asking', async () => {
+      expect(routeLeaveGuards.length).toBe(1)
+      expect(await routeLeaveGuards[0]()).toBe(true)
+      expect(mockConfirmLeave).not.toHaveBeenCalled()
+    })
+
+    it('leaving the route in reorder mode passes the reorder list answer through', async () => {
+      store.sourcesReorderMode = true
+      await nextTick()
+      mockConfirmLeave.mockResolvedValue(false)
+      expect(await routeLeaveGuards[0]()).toBe(false)
+      expect(store.sourcesReorderMode).toBe(true)
+
+      mockConfirmLeave.mockResolvedValue(true)
+      expect(await routeLeaveGuards[0]()).toBe(true)
+      // an allowed leave ends the mode so the page does not reopen mid-reorder
+      expect(store.sourcesReorderMode).toBe(false)
+    })
+  })
+
   describe('Empty State', () => {
     it('shows EmptyList and no table when there are no sources', async () => {
       store.sources = []
@@ -131,7 +205,7 @@ describe('EventConfigSourceTable.vue', () => {
       const header = wrapper.find('[data-test="order-header"]')
       expect(header.exists()).toBe(true)
       expect(header.text()).toBe('Order')
-      expect(header.attributes('title')).toContain('1 is evaluated first')
+      expect(header.find('[data-test="order-info"]').exists()).toBe(true)
       expect(wrapper.findAll('tbody tr')[0].text()).toContain(String(mockSource.evaluationOrder))
     })
 

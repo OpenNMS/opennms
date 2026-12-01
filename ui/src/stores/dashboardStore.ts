@@ -22,9 +22,10 @@
 
 import { defineStore } from 'pinia'
 import type { DashboardFilter, DashboardLayout, DashboardPanel, PanelHeightMode, Timeframe } from '@/types/dashboard'
-import { createDefaultLayout, ROW_PX } from '@/components/Dashboard/defaultLayout'
+import { createDefaultLayout, ROW_PX } from '@/lib/dashboardLayout'
 import { getPanelDefinition } from '@/components/Dashboard/registry'
 import { getSystemDashboard, saveSystemDashboard } from '@/services/dashboardService'
+import { invalidateKpiSources } from '@/services/topnService'
 
 // Dependency-free RFC-4122 v4 UUID for panel ids. crypto.getRandomValues works
 // in every context, whereas crypto.randomUUID requires a secure context — which
@@ -246,6 +247,7 @@ export const useDashboardStore = defineStore('dashboardStore', {
       }
     },
     tickRefresh() {
+      invalidateKpiSources()
       this.refreshTick++
     }
   }
