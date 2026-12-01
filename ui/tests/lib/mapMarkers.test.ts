@@ -77,9 +77,16 @@ describe('clusterBadgeIcon', () => {
   it('uses a dedicated class and a severity badge span holding the count', () => {
     const icon = clusterBadgeIcon('MAJOR', 7)
 
-    expect(icon.options.className).toContain('map-cluster-icon')
-    expect(icon.options.className).not.toContain('severity-marker')
+    expect(icon.options.className).toBe('map-cluster-icon')
     expect(icon.options.html).toBe('<span class="severity-badge--major">7</span>')
+  })
+
+  // Leaflet sets the size inline and centres an icon without an iconAnchor, so no CSS has to force either
+  it('is 30px square and centred on the cluster', () => {
+    const icon = clusterBadgeIcon('MAJOR', 7)
+
+    expect(icon.options.iconSize).toEqual([30, 30])
+    expect(icon.options.iconAnchor).toBeUndefined()
   })
 })
 

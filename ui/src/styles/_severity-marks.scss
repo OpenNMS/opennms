@@ -58,17 +58,10 @@
 }
 
 // The Map's cluster badge (clusterBadgeIcon in lib/mapMarkers): a solid severity circle holding the
-// count. Only the dedicated class: the node markers are divs in the marker pane too, and this
-// !important box would override Leaflet's inline size and anchor on them.
-.leaflet-marker-pane .map-cluster-icon {
-  width: 30px !important;
-  height: 30px !important;
-  margin-left: -15px !important;
-  margin-top: -15px !important;
+// count. Its 30px size and centring come from the icon's iconSize, which Leaflet sets inline.
+.map-cluster-icon {
   text-align: center;
   font: 12px "Helvetica Neue", Arial, Helvetica, sans-serif;
-  background: none;
-  border: none;
   border-radius: 15px;
 
   span {

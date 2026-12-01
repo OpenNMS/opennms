@@ -81,12 +81,16 @@ export const severityMarkerIcon = (severity: string | undefined, shape: MarkerSh
 export const clusterSeverity = (nodeSeverities: Iterable<string | undefined>): OnmsSeverityName =>
   highestSeverity([...nodeSeverities].map(severity => severity ?? 'NORMAL')) ?? 'NORMAL'
 
+const CLUSTER_BADGE_SIZE = 30
+
 /**
- * The Map's marker-cluster icon: a severity badge holding the child count. The dedicated class scopes
- * the cluster box rules in styles/_severity-marks.scss so they never touch the SVG node markers.
+ * The Map's marker-cluster icon: a severity badge holding the child count, drawn by the .map-cluster-icon
+ * rule in styles/_severity-marks.scss. Leaflet sizes the icon from iconSize and centres it on the cluster
+ * (no iconAnchor), and without Leaflet's leaflet-div-icon class there is no white box to undo.
  */
 export const clusterBadgeIcon = (severity: string, count: number): DivIcon =>
   divIcon({
-    className: 'leaflet-div-icon map-cluster-icon',
-    html: `<span class="severity-badge--${severityKey(severity)}">${count}</span>`
+    className: 'map-cluster-icon',
+    html: `<span class="severity-badge--${severityKey(severity)}">${count}</span>`,
+    iconSize: [CLUSTER_BADGE_SIZE, CLUSTER_BADGE_SIZE]
   })

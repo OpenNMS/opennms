@@ -179,19 +179,15 @@ describe('severity classes', () => {
     expect(body).toContain(`stroke: var(--onms-severity-${key}-fg)`)
     expect(rule(spa, `.severity-marker--${key} .marker-dot`)).toContain(`fill: var(--onms-severity-${key}-fg)`)
   })
-  // happy-dom does no layout, so the guard against the cluster box moving the SVG node markers (they are
-  // divs in the marker pane too) is the compiled selectors: every marker-pane rule names the cluster class.
-  it('sizes only the cluster badge in the marker pane, and draws it solid', () => {
-    const cluster = rule(spa, '.leaflet-marker-pane .map-cluster-icon')
+  // The cluster badge's size and centring come from its iconSize (lib/mapMarkers), which Leaflet sets inline
+  // on that icon alone, so no stylesheet rule sizes or moves anything in the marker pane, where the SVG node
+  // markers are divs too.
+  it('draws the cluster badge solid, without overriding Leaflet\'s size or position', () => {
+    const cluster = rule(spa, '.map-cluster-icon')
 
-    expect(cluster).toContain('width: 30px !important')
-    expect(cluster).toContain('margin-top: -15px !important')
-    expect(cluster).toContain('background: none')
-
-    const markerPaneSelectors = [...spa.matchAll(/([^{}]*\.leaflet-marker-pane[^{}]*)\{/g)].map(m => m[1]!.trim())
-
-    expect(markerPaneSelectors.length).toBeGreaterThan(0)
-    markerPaneSelectors.forEach(selector => expect(selector).toContain('.map-cluster-icon'))
-    expect(rule(spa, '.leaflet-marker-pane .map-cluster-icon span')).not.toContain('opacity')
+    expect(cluster).toContain('border-radius: 15px')
+    expect(cluster).not.toMatch(/width|height|margin|!important/)
+    expect(spa).not.toContain('.leaflet-marker-pane')
+    expect(rule(spa, '.map-cluster-icon span')).not.toContain('opacity')
   })
 })
