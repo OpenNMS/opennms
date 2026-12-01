@@ -20,9 +20,9 @@
 /// License.
 ///
 
-// Static option lists for the inventory (node) search form. Values mirror the
-// legacy element/index.jsp so the query strings the Node List page already
-// tracks (mib2Parm, snmpParm, assetColumn, …) are produced unchanged.
+// Static option lists for the inventory (node) search form. Values match the
+// query strings the Node List page already tracks (mib2Parm, snmpParm,
+// assetColumn, …), which the JSP search page this replaced also produced.
 
 export interface Option {
   label: string
