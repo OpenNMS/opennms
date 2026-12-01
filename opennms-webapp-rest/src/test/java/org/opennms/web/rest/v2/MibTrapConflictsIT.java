@@ -106,6 +106,45 @@ public class MibTrapConflictsIT {
                 disabled.getSource().getName(), true, "uei.opennms.org/vendor/acme/enabled", false))), result);
     }
 
+    @Test
+    @JUnitTemporaryDatabase
+    @Transactional
+    public void vendorFallbackBeforeATargetWithOnlyDisabledDefinitionsIsReported() {
+        // the existing target first, then the vendor source, which is evaluated before it
+        eventConfPersistenceService.persistEventConfFile(
+                JaxbUtils.unmarshal(Events.class, eventsXml(event("uei.opennms.org/traps/ACME-MIB/three", "3"))),
+                new EventConfSourceMetadataDto.Builder().filename("ACME-MIB.events").eventCount(1)
+                        .username("junit").now(new Date()).vendor("acme").description("ACME-MIB").build());
+        eventConfPersistenceService.persistEventConfFile(
+                JaxbUtils.unmarshal(Events.class, eventsXml("<event><mask>"
+                        + "<maskelement><mename>id</mename><mevalue>.1.3.6.1.4.1.99999.%</mevalue></maskelement>"
+                        + "<maskelement><mename>generic</mename><mevalue>6</mevalue></maskelement>"
+                        + "</mask><uei>uei.opennms.org/vendor/acme/EnterpriseDefault</uei>"
+                        + "<event-label>label</event-label><descr>descr</descr><logmsg dest=\"logndisplay\">msg</logmsg><severity>Warning</severity>"
+                        + "</event>")),
+                new EventConfSourceMetadataDto.Builder().filename("acme-vendor.events.xml").eventCount(1)
+                        .username("junit").now(new Date()).vendor("acme").description("acme traps").build());
+        // all definitions of the target disabled: it is not in the loaded configuration
+        final EventConfEvent target = eventConfEventDao.findByUei("uei.opennms.org/traps/ACME-MIB/three");
+        final EnableDisableConfSourceEventsPayload disable = new EnableDisableConfSourceEventsPayload();
+        disable.setEventsIds(List.of(target.getId()));
+        disable.setEnable(false);
+        eventConfPersistenceService.enableDisableConfSourcesEvents(target.getSource().getId(), disable, "junit");
+        EventConfServiceHelper.reloadEventsFromDB(eventConfEventDao, eventConfDao, eventConfGlobalSecurityDao);
+        final String vendorSource = eventConfEventDao.findByUei("uei.opennms.org/vendor/acme/EnterpriseDefault")
+                .getSource().getName();
+
+        final MibFileService service = new MibFileService();
+        service.setEventConfPersistenceService(eventConfPersistenceService);
+        service.setEventConfDao(eventConfDao);
+        final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts(
+                target.getSource().getName(), eventsXml(event("uei.opennms.org/traps/ACME-MIB/three", "3")));
+
+        // the vendor fallback keeps the trap once the saved definitions are enabled after it
+        assertEquals(Map.of("uei.opennms.org/traps/ACME-MIB/three", List.of(new MibEventSourceDto(
+                vendorSource, true, "uei.opennms.org/vendor/acme/EnterpriseDefault", false))), result);
+    }
+
     private static String eventsXml(final String... events) {
         return "<events xmlns=\"http://xmlns.opennms.org/xsd/eventconf\">" + String.join("", events) + "</events>";
     }

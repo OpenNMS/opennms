@@ -94,11 +94,15 @@ final class MibTrapConflicts {
      * @param configuration the loaded event configuration: one entry per source, in evaluation order;
      *                      {@code null} finds nothing
      * @param targetSourceName the source the new definitions are saved as
+     * @param evaluatedBeforeTarget the sources evaluated before the target, by their stored order: none for a
+     *                              new target, which is evaluated first; a source the new definitions are
+     *                              evaluated after keeps its traps, vendor fallbacks included
      * @return for each UEI of a new definition, the definitions of other sources that match its traps,
      *         in evaluation order; one entry per source and UEI, partial only if all its definitions are
      */
     static Map<String, List<MibEventSourceDto>> find(final Events newEvents, final Events configuration,
-                                                     final String targetSourceName) {
+                                                     final String targetSourceName,
+                                                     final Set<String> evaluatedBeforeTarget) {
         final Map<String, List<MibEventSourceDto>> conflicts = new LinkedHashMap<>();
         if (configuration == null) {
             return conflicts;
@@ -109,7 +113,6 @@ final class MibTrapConflicts {
                 sources.add(new Source(sources.size(), name, events, name.equals(targetSourceName)));
             }
         });
-        final boolean targetLoaded = sources.stream().anyMatch(source -> source.target);
         // per UEI: the definitions found, in evaluation order, each mapped to whether it is a partial match
         final Map<String, Map<Found, Boolean>> found = new LinkedHashMap<>();
         for (final Event newEvent : newEvents.getEvents()) {
@@ -118,11 +121,9 @@ final class MibTrapConflicts {
                 continue;
             }
             for (final org.opennms.netmgt.xml.event.Event trap : trapsOf(newEvent)) {
-                // a source the new definitions are evaluated after keeps its traps, vendor fallbacks included
-                boolean beforeTarget = targetLoaded;
                 for (final Source source : sources) {
-                    beforeTarget &= !source.target;
-                    final boolean handled = source.match(trap, beforeTarget, (definition, partial) -> {
+                    final boolean withFallbacks = evaluatedBeforeTarget.contains(source.name);
+                    final boolean handled = source.match(trap, withFallbacks, (definition, partial) -> {
                         if (!source.target) {
                             found.computeIfAbsent(uei, key -> new TreeMap<>())
                                     .merge(new Found(source, definition), partial, Boolean::logicalAnd);

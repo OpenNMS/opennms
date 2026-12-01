@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.Test;
 import org.opennms.core.xml.JaxbUtils;
@@ -208,7 +209,7 @@ public class MibTrapConflictsTest {
         final Events newEvents = events(event(NEW_UEI, trapMask(ENTERPRISE, "2", "0")));
 
         assertEquals(Map.of(NEW_UEI, List.of(conflict(VENDOR, VENDOR_UEI, false))),
-                MibTrapConflicts.find(newEvents, configuration, TARGET));
+                MibTrapConflicts.find(newEvents, configuration, TARGET, Set.of()));
     }
 
     @Test
@@ -263,7 +264,7 @@ public class MibTrapConflictsTest {
         final Events newEvents = events(event(NEW_UEI, trapMask(ENTERPRISE, "2", "0")));
 
         assertEquals(Map.of(NEW_UEI, List.of(conflict(VENDOR, VENDOR_UEI, false))),
-                MibTrapConflicts.find(newEvents, configuration, TARGET));
+                MibTrapConflicts.find(newEvents, configuration, TARGET, Set.of()));
     }
 
     @Test
@@ -281,7 +282,7 @@ public class MibTrapConflictsTest {
         final Events configuration = vendor(trapMask(ENTERPRISE, "6", "3"));
         final Events newEvents = events(event(NEW_UEI, trapMask(ENTERPRISE, "6", "~^3$")));
 
-        assertEquals(Map.of(), MibTrapConflicts.find(newEvents, configuration, TARGET));
+        assertEquals(Map.of(), MibTrapConflicts.find(newEvents, configuration, TARGET, Set.of()));
     }
 
     @Test
@@ -298,12 +299,12 @@ public class MibTrapConflictsTest {
         assertEquals(Map.of(NEW_UEI, List.of(
                 conflict(VENDOR, VENDOR_UEI + "/3", false),
                 conflict(VENDOR, VENDOR_UEI + "/4", false))),
-                MibTrapConflicts.find(newEvents, configuration(sources), TARGET));
+                MibTrapConflicts.find(newEvents, configuration(sources), TARGET, Set.of()));
     }
 
     @Test
     public void noLoadedConfigurationFindsNothing() {
-        assertEquals(Map.of(), MibTrapConflicts.find(NEW_EVENTS, null, TARGET));
+        assertEquals(Map.of(), MibTrapConflicts.find(NEW_EVENTS, null, TARGET, Set.of()));
     }
 
     /** A configuration with one vendor source that holds one definition, under {@link #VENDOR_UEI}. */
@@ -312,7 +313,13 @@ public class MibTrapConflictsTest {
     }
 
     private static Map<String, List<MibEventSourceDto>> find(final Events configuration) {
-        return MibTrapConflicts.find(NEW_EVENTS, configuration, TARGET);
+        return MibTrapConflicts.find(NEW_EVENTS, configuration, TARGET, loadedBeforeTarget(configuration));
+    }
+
+    /** The sources loaded before the target, as the stored order has them when the target is loaded. */
+    private static Set<String> loadedBeforeTarget(final Events configuration) {
+        final List<String> names = new ArrayList<>(configuration.getLoadedEventFiles().keySet());
+        return names.contains(TARGET) ? Set.copyOf(names.subList(0, names.indexOf(TARGET))) : Set.of();
     }
 
     private static MibEventSourceDto conflict(final String source, final String uei, final boolean partial) {

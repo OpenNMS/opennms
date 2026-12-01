@@ -294,20 +294,26 @@ public class MibFileService {
      * The definitions of other sources that conflict with the events, by generated UEI in the order of the
      * events: first the sources that define the same UEI (from the database, so disabled definitions count),
      * then the loaded definitions that match the same traps under another UEI (see {@link MibTrapConflicts}).
-     * A definition found both ways is listed once.
+     * A definition found both ways is listed once, at its same-UEI place, but with the trap match's partial
+     * flag: if it matches only some instances of the trap, the others still pass it.
      */
     private Map<String, List<MibEventSourceDto>> findConflicts(Events events, String targetSourceName) {
         final Set<String> ueis = ueisOf(events);
         final Map<String, List<MibEventSourceDto>> sameUei = findSameUeis(ueis, targetSourceName);
         final Map<String, List<MibEventSourceDto>> sameTraps =
-                MibTrapConflicts.find(events, eventConfDao.getRootEvents(), targetSourceName);
+                MibTrapConflicts.find(events, eventConfDao.getRootEvents(), targetSourceName,
+                        evaluatedBefore(targetSourceName));
         final Map<String, List<MibEventSourceDto>> conflicts = new LinkedHashMap<>();
         for (final String uei : ueis) {
             final List<MibEventSourceDto> sources = new ArrayList<>(sameUei.getOrDefault(uei, List.of()));
             for (final MibEventSourceDto source : sameTraps.getOrDefault(uei, List.of())) {
-                if (sources.stream().noneMatch(known -> known.getName().equals(source.getName())
-                        && known.getUei().equals(source.getUei()))) {
+                final int known = indexOf(sources, source.getName(), source.getUei());
+                if (known < 0) {
                     sources.add(source);
+                } else {
+                    // loaded, so it has an enabled definition even if the database read was older
+                    sources.set(known, new MibEventSourceDto(source.getName(), true, source.getUei(),
+                            source.isPartial()));
                 }
             }
             if (!sources.isEmpty()) {
@@ -315,6 +321,26 @@ public class MibFileService {
             }
         }
         return conflicts;
+    }
+
+    /**
+     * The sources evaluated before the target, by the stored order, which the UI uses too: none for a new
+     * target. The loaded configuration cannot tell, since it leaves out a target whose definitions are all
+     * disabled, although the saved definitions will be enabled at its position.
+     */
+    private Set<String> evaluatedBefore(String targetSourceName) {
+        final List<String> order = eventConfPersistenceService.findSourceNamesInEvaluationOrder();
+        final int target = order.indexOf(targetSourceName);
+        return target < 0 ? Set.of() : Set.copyOf(order.subList(0, target));
+    }
+
+    private static int indexOf(final List<MibEventSourceDto> sources, final String name, final String uei) {
+        for (int i = 0; i < sources.size(); i++) {
+            if (sources.get(i).getName().equals(name) && sources.get(i).getUei().equals(uei)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /** Parses an events document to check; rejects a missing, oversized or invalid one, or one with too many UEIs. */

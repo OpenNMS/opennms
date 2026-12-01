@@ -387,7 +387,7 @@ public class MibFileServiceTest {
         when(persistence.findSourcesByUei(anyCollection())).thenReturn(Map.of(uei, Map.of("acme.events", true)));
         service.setEventConfPersistenceService(persistence);
         // acme.events defines the UEI for some instances of the same trap, so it is listed once, as a UEI
-        // duplicate; vendor.events, evaluated next, defines the trap under its own UEI
+        // duplicate that is a partial trap match; vendor.events, evaluated next, defines the trap under its own UEI
         final Map<String, Events> sources = new LinkedHashMap<>();
         final String community = "<maskelement><mename>community</mename><mevalue>private</mevalue></maskelement>";
         sources.put("acme.events", JaxbUtils.unmarshal(Events.class,
@@ -399,8 +399,29 @@ public class MibFileServiceTest {
         final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts("ACME-MIB.events",
                 trapEventsXml(uei, ".1.3.6.1.4.1.99999", "6", "3"));
 
-        assertEquals(Map.of(uei, List.of(new MibEventSourceDto("acme.events", true, uei, false),
+        assertEquals(Map.of(uei, List.of(new MibEventSourceDto("acme.events", true, uei, true),
                 new MibEventSourceDto("vendor.events", true, "uei.opennms.org/vendor/acme/linkDown", false))), result);
+    }
+
+    @Test
+    public void testFindEventConflictsPlacesTheTargetByTheStoredOrder() throws Exception {
+        // ACME-MIB.events exists after vendor.events, but none of its definitions is enabled, so it is not
+        // loaded; the vendor fallback before it keeps the traps once the saved definitions are enabled there
+        final EventConfPersistenceService persistence = mock(EventConfPersistenceService.class);
+        when(persistence.findSourceNamesInEvaluationOrder())
+                .thenReturn(List.of("vendor.events", "ACME-MIB.events", "opennms.catch-all.events"));
+        service.setEventConfPersistenceService(persistence);
+        final String fallback = trapEventsXml("uei.opennms.org/vendor/acme/EnterpriseDefault",
+                ".1.3.6.1.4.1.99999.%", "6", "0").replace(
+                "<maskelement><mename>specific</mename><mevalue>0</mevalue></maskelement>", "");
+        service.setEventConfDao(eventConfDao(Map.of("vendor.events", JaxbUtils.unmarshal(Events.class, fallback))));
+        final String uei = "uei.opennms.org/traps/ACME-MIB/acmeLinkDown";
+
+        final Map<String, List<MibEventSourceDto>> result = service.findEventConflicts("ACME-MIB.events",
+                trapEventsXml(uei, ".1.3.6.1.4.1.99999.1", "6", "3"));
+
+        assertEquals(Map.of(uei, List.of(new MibEventSourceDto("vendor.events", true,
+                "uei.opennms.org/vendor/acme/EnterpriseDefault", false))), result);
     }
 
     /** An event configuration DAO whose loaded configuration holds the sources, in the given order. */

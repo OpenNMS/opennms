@@ -404,6 +404,36 @@ describe('GenerateEventsDialog', () => {
     expect(wrapper.find('[data-test="confirm-save-button"]').text()).toBe('Save Anyway')
   })
 
+  it('lists the takeovers after an existing source when a same-UEI definition before it matches only some traps', async () => {
+    mockGenerateEvents.mockResolvedValue({
+      ...preview,
+      conflicts: {
+        'uei.opennms.org/traps/IF-MIB/linkDown': [
+          { name: 'acme.events', enabled: true, uei: 'uei.opennms.org/traps/IF-MIB/linkDown', partial: true },
+          { name: 'vendor.events', enabled: true, uei: 'uei.opennms.org/vendor/acme/linkDown', partial: false }
+        ]
+      }
+    })
+    // evaluation order: acme.events, then the existing IF-MIB.events, then vendor.events
+    mockGetOrderedEventConfigSources.mockResolvedValue([
+      { name: 'acme.events' }, { name: 'IF-MIB.events' }, { name: 'vendor.events' }
+    ])
+    wrapper = await createWrapper()
+    await wrapper.find('[data-test="generate-button"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-test="save-button"]').trigger('click')
+    await flushPromises()
+
+    const shadowed = wrapper.find('[data-test="confirm-shadowed-ueis"]')
+    expect(rowsOf(shadowed)).toEqual([['uei.opennms.org/traps/IF-MIB/linkDown', 'acme.events some traps']])
+    expect(shadowed.find('[data-test="partial-tag"]').exists()).toBe(true)
+    expect(shadowed.find('[data-test="confirm-shadowed-partial"]').exists()).toBe(true)
+    const overridden = wrapper.find('[data-test="confirm-overridden-ueis"]')
+    expect(overridden.findAll('[data-test="existing-uei"]').map(element => element.text()))
+      .toEqual(['as uei.opennms.org/vendor/acme/linkDown'])
+    expect(wrapper.find('[data-test="confirm-save-button"]').text()).toBe('Save Anyway')
+  })
+
   it('leaves out the partial note when a full match before an existing source keeps the other traps', async () => {
     mockGenerateEvents.mockResolvedValue({
       ...preview,
