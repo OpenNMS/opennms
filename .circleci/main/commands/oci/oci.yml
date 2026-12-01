@@ -91,9 +91,38 @@ commands:
     steps:
       - run:
           name: install Syft
+          # Prefer copying the binary out of the official image: install.sh
+          # downloads GitHub release assets, which fail intermittently on
+          # CircleCI with HTTP 618. GitHub is kept as a fallback in case
+          # the Docker Hub pull fails.
           command: |
-            set -o pipefail
-            curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b "${HOME}/bin" v1.33.0
+            set -euo pipefail
+            SYFT_VERSION="1.33.0"
+            mkdir -p "${HOME}/bin"
+
+            install_from_docker() {
+              local container
+              container="$(docker create "anchore/syft:v${SYFT_VERSION}")" || return 1
+              docker cp "${container}:/syft" "${HOME}/bin/syft"
+              local rc=$?
+              docker rm "${container}" >/dev/null || true
+              return ${rc}
+            }
+
+            install_from_github() {
+              curl -sSfL "https://raw.githubusercontent.com/anchore/syft/v${SYFT_VERSION}/install.sh" \
+                | sh -s -- -b "${HOME}/bin" "v${SYFT_VERSION}"
+            }
+
+            if install_from_docker; then
+              echo "Installed Syft ${SYFT_VERSION} from Docker Hub"
+            else
+              echo "WARNING: could not get Syft from Docker Hub; falling back to GitHub releases"
+              install_from_github
+            fi
+
+            chmod +x "${HOME}/bin/syft"
+            "${HOME}/bin/syft" version
       - run:
           name: generate SBOM
           command: |
