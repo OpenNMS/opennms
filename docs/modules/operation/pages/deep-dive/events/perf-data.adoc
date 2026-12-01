@@ -173,7 +173,8 @@ You can view the resulting performance graphs in menu:Reports[Resource Graphs].
 [[resource-types]]
 === Create resource-types (optional)
 
-If your time series data type is not `nodeSnmp` or `interfaceSnmp`, you need to create a resource-type file in `$\{OPENNMS_HOME}/etc/resource-types.d`.
+If your time series data type is not `nodeSnmp` or `interfaceSnmp`, you need to create a resource type: click menu:Administration[Configure OpenNMS], then, under *Performance Measurement*, click *Configure Resource Types* (see xref:deep-dive/performance-data-collection/resource-types.adoc#resource-types-configuration[Manage resource types]).
+Add it to an existing configuration, or create a configuration from the following XML file with *New configuration*.
 Make sure you match the name with the event definition's `resourceType`.
 There is also `$\{instance}` variable available that you can use to enrich the resource type's label.
 
