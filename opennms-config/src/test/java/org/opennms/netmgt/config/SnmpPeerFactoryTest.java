@@ -489,8 +489,8 @@ public class SnmpPeerFactoryTest extends TestCase {
     }
 
     public void testReversedRangeIsCorrectedOnceWhenLoaded() throws Exception {
-        SnmpPeerFactory.setResource(new ByteArrayResource(getBadRangeSnmpConfig().getBytes()));
         MockLogAppender.resetState();
+        SnmpPeerFactory.setResource(new ByteArrayResource(getBadRangeSnmpConfig().getBytes()));
 
         for (int i = 0; i < 3; i++) {
             assertEquals("rangev2c", SnmpPeerFactory.getInstance().getAgentConfig(InetAddressUtils.addr("10.7.23.100")).getReadCommunity());
@@ -512,6 +512,21 @@ public class SnmpPeerFactoryTest extends TestCase {
         SnmpPeerFactory.getInstance().saveDefinition(def, true);
         assertThat(SnmpPeerFactory.getInstance().getSnmpConfigAsString(), Matchers.containsString("begin=\"10.7.20.100\" end=\"10.7.25.100\""));
         assertEquals(2, MockLogAppender.getEventsGreaterOrEqual(Level.WARN).length);
+    }
+
+    public void testRemoveRangesFromReversedDefinitionBeforeLookup() throws Exception {
+        SnmpPeerFactory.setResource(new ByteArrayResource(getBadRangeSnmpConfig().getBytes()));
+
+        assertTrue(SnmpPeerFactory.getInstance().removeRangesFromDefinition(List.of(new Range("10.7.21.1", "10.7.21.5")),
+                null, null, "Default", "unit test"));
+        assertEquals("public", SnmpPeerFactory.getInstance().getAgentConfig(InetAddressUtils.addr("10.7.21.3")).getReadCommunity());
+        assertEquals("rangev2c", SnmpPeerFactory.getInstance().getAgentConfig(InetAddressUtils.addr("10.7.23.100")).getReadCommunity());
+    }
+
+    public void testCorrectingRangesIsIdempotent() throws Exception {
+        final SnmpConfig config = JaxbUtils.unmarshal(SnmpConfig.class, getBadRangeSnmpConfig());
+        assertEquals(2, config.correctReversedRanges());
+        assertEquals(0, config.correctReversedRanges());
     }
 
     public void testReversedRangeIsSavedCorrected() throws Exception {

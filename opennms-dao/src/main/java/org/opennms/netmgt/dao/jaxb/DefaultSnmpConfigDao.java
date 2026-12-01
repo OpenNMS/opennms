@@ -64,6 +64,14 @@ public class DefaultSnmpConfigDao extends AbstractCmJaxbConfigDao<SnmpConfig> im
         return this.getConfig(this.getDefaultConfigId());
     }
 
+    /** Corrects reversed ranges once per load, so lookups never see one. */
+    @Override
+    public SnmpConfig loadConfig(final String configId) {
+        final SnmpConfig config = super.loadConfig(configId);
+        config.correctReversedRanges();
+        return config;
+    }
+
     @Override
     public Consumer<ConfigUpdateInfo> getUpdateCallback() {
         return new ConfigurationReloadEventCallback(eventForwarder, this);
