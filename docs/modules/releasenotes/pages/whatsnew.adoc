@@ -1,6 +1,6 @@
-[[releasenotes-37]]
+[[releasenotes-38]]
 
-= What's New in OpenNMS {page-component-title} 37
+= What's New in OpenNMS {page-component-title} 38
 
 == System requirements and Dependencies
 

@@ -20,8 +20,8 @@
 /// License.
 ///
 
-// Minions report VersionBean.toString() ("v37.0.0-SNAPSHOT"); /rest/info reports
-// "37.0.0" in version and "37.0.0-SNAPSHOT" in displayVersion. Only the
+// Minions report VersionBean.toString() ("v38.0.0-SNAPSHOT"); /rest/info reports
+// "38.0.0" in version and "38.0.0-SNAPSHOT" in displayVersion. Only the
 // major.minor.patch triple is compared, so neither the "v" nor the qualifier
 // counts as a difference.
 const VERSION_TRIPLE = /^v?(\d+\.\d+\.\d+)(?![\d.])/
