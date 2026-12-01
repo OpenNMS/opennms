@@ -21,7 +21,7 @@
 ///
 
 import { describe, it, expect } from 'vitest'
-import { focusSubgraph, highestDegreeVertexId } from '@/components/Topology/focus'
+import { focusSubgraph, highestDegreeVertexId } from '@/lib/topology/focus'
 import type { CanvasLink, CanvasNode, DiscoveredGraph } from '@/types/topology'
 
 // core -- d1, d2 ; d1 -- a1 ; d2 -- a2 (a small two-tier tree)

@@ -47,8 +47,8 @@ import {
   parseSnmpParams,
   parseSnmpParmParams,
   parseSysParams
-} from '@/components/Nodes/NodeList/hooks/queryStringParser'
-import { categories, monitoringLocations, serviceTypes } from './utils'
+} from '@/lib/nodeQueryStringParser'
+import { categories, monitoringLocations, serviceTypes } from './nodeQueryFixtures'
 import { MatchType, SetOperator } from '@/types/index'
 import { DEFAULT_MONITORING_LOCATION } from '@/lib/constants'
 

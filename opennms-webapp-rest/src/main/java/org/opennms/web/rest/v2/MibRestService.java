@@ -153,9 +153,9 @@ public class MibRestService implements MibRestApi {
     }
 
     @Override
-    public Response findExistingUeis(final String source, final String eventsXml) {
+    public Response findEventConflicts(final String source, final String eventsXml) {
         try {
-            return Response.ok(mibFileService.findExistingUeis(source, eventsXml)).build();
+            return Response.ok(mibFileService.findEventConflicts(source, eventsXml)).build();
         } catch (Exception e) {
             return errorResponse(e);
         }

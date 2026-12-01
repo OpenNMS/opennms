@@ -17,7 +17,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
-import { parseNodeIdQueryParam, useNodeQuery } from '@/components/Nodes/NodeList/hooks/useNodeQuery'
+import { parseNodeIdQueryParam, useNodeQuery } from '@/lib/nodeQuery'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import NodesTable from '@/components/Nodes/NodeList/NodesTable.vue'
 import { loadNodePreferences, saveNodeQueryFilter } from '@/services/localStorageService'

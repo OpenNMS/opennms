@@ -21,9 +21,12 @@
 ///
 
 import {
+  aggregateNodeSeverities,
+  aggregateSeveritiesBy,
   highestSeverity,
   isProblemSeverity,
   PROBLEM_SEVERITIES,
+  rollUpSeverity,
   severityColorVar,
   severityId,
   severityKey,
@@ -142,12 +145,13 @@ describe('severity', () => {
   })
 
   describe('severityColorVar', () => {
-    it('names the CSS custom property', () => {
-      expect(severityColorVar('Critical')).toBe('--onms-critical')
-      expect(severityColorVar('normal')).toBe('--onms-normal')
-      expect(severityColorVar('INDETERMINATE')).toBe('--onms-indeterminate')
-      expect(severityColorVar('FOO')).toBe('--onms-cleared')
-      expect(severityColorVar(null)).toBe('--onms-cleared')
+    it('names the same --onms-severity-<key>-bg token the icons, badges and markers use', () => {
+      expect(severityColorVar('Critical')).toBe('--onms-severity-critical-bg')
+      expect(severityColorVar('normal')).toBe('--onms-severity-normal-bg')
+      expect(severityColorVar('INDETERMINATE')).toBe('--onms-severity-indeterminate-bg')
+      expect(severityColorVar('CLEARED')).toBe('--onms-severity-none-bg')
+      expect(severityColorVar('FOO')).toBe('--onms-severity-none-bg')
+      expect(severityColorVar(null)).toBe('--onms-severity-none-bg')
     })
   })
 
@@ -156,5 +160,59 @@ describe('severity', () => {
       expect(severityTintClass('MAJOR')).toBe('severity-tint--major')
       expect(severityTintClass('FOO')).toBeUndefined()
     })
+  })
+})
+
+describe('rollUpSeverity', () => {
+  it.each([
+    [['MINOR', 'critical'], 'CRITICAL'],
+    [['CLEARED'], undefined],
+    [['INDETERMINATE', 'CLEARED'], 'INDETERMINATE'],
+    [['BOGUS', undefined], undefined],
+    [[], undefined]
+  ])('rolls %j up to %s', (severities, expected) => {
+    expect(rollUpSeverity(severities)).toBe(expected)
+  })
+})
+
+describe('aggregateSeveritiesBy', () => {
+  it('groups by any key and rolls each group up with the shared rule', () => {
+    const result = aggregateSeveritiesBy([
+      { label: 'a', severity: 'minor' },
+      { label: 'a', severity: 'CRITICAL' },
+      { label: 'b', severity: 'CLEARED' },
+      { label: 'c', severity: 'INDETERMINATE' },
+      { label: undefined, severity: 'MAJOR' },
+      { label: 'd', severity: null }
+    ], alarm => alarm.label)
+
+    expect([...result]).toEqual([['a', 'CRITICAL'], ['c', 'INDETERMINATE']])
+  })
+})
+
+describe('aggregateNodeSeverities', () => {
+  it('rolls alarms up to the highest severity per node id', () => {
+    expect(aggregateNodeSeverities([
+      { nodeId: 1, severity: 'WARNING' },
+      { nodeId: 1, severity: 'major' },
+      { nodeId: 1, severity: 'MINOR' },
+      { nodeId: 2, severity: 'NORMAL' }
+    ])).toEqual({ 1: 'MAJOR', 2: 'NORMAL' })
+  })
+
+  it('skips alarms with no node id or no severity', () => {
+    expect(aggregateNodeSeverities([
+      { severity: 'CRITICAL' },
+      { nodeId: 3 },
+      { nodeId: 4, severity: 'MINOR' }
+    ])).toEqual({ 4: 'MINOR' })
+  })
+
+  it('ignores a cleared alarm, in any case, but keeps a real severity beside it', () => {
+    expect(aggregateNodeSeverities([{ nodeId: 7, severity: 'CLEARED' }, { nodeId: 8, severity: 'Cleared' }])).toEqual({})
+    expect(aggregateNodeSeverities([
+      { nodeId: 7, severity: 'CLEARED' },
+      { nodeId: 7, severity: 'MINOR' }
+    ])).toEqual({ 7: 'MINOR' })
   })
 })

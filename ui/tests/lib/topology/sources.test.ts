@@ -28,8 +28,8 @@ import {
   isDiscoveredSlug,
   variantForKey,
   graphSourceFor
-} from '@/components/Topology/sources'
-import type { GraphContainerMeta } from '@/services/topologyService'
+} from '@/lib/topology/sources'
+import type { GraphContainerMeta } from '@/types/topology'
 
 const graph = (namespace: string, label: string) => ({ namespace, label })
 

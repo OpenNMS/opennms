@@ -43,6 +43,8 @@
             :key="node.label"
             :lat-lng="[node.assetRecord.latitude, node.assetRecord.longitude]"
             :name="node.label"
+            :icon="pinIcon(nodeLabelAlarmSeverityMap[node.label], node.label)"
+            :options="{ title: node.label }"
           >
             <MarkerPopup
               :baseHref="mainMenu.baseHref"
@@ -50,7 +52,6 @@
               :ipAddress="ipAddressForNode(node)"
               :nodeLabelToAlarmSeverity="nodeLabelToAlarmSeverity"
             />
-            <LIcon :icon-url="setIcon(node)" :icon-size="iconSize" />
           </LMarker>
           <!-- Disable polylines until they work -->
           <!-- <LPolyline
@@ -79,27 +80,22 @@ import { useRoute } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
 
 import 'leaflet/dist/leaflet.css'
-import { Map as LeafletMap, divIcon, LatLngTuple, MarkerCluster as Cluster, PopupOptions } from 'leaflet'
+import { Map as LeafletMap, LatLngTuple, MarkerCluster as Cluster, PopupOptions } from 'leaflet'
 import {
   LMap,
   LTileLayer,
   LMarker,
-  LIcon,
   LControlLayers
   // LPolyline,
 } from '@vue-leaflet/vue-leaflet'
-import CriticalIcon from '@/assets/Critical-icon.png'
-import MinorIcon from '@/assets/Minor-icon.png'
-import MajorIcon from '@/assets/Major-icon.png'
-import NormalIcon from '@/assets/Normal-icon.png'
-import WarninglIcon from '@/assets/Warning-icon.png'
 
 import MarkerCluster from './MarkerCluster.vue'
 import MapSearch from './MapSearch.vue'
 import MarkerPopup from './MarkerPopup.vue'
 import MarkerClusterPopupContents from './MarkerClusterPopupContent.vue'
 import SeverityFilter from './SeverityFilter.vue'
-import { mapPopupOptions, numericSeverityLevel } from './utils'
+import { clusterBadgeIcon, clusterSeverity, createSeverityMarkerIcons } from '@/lib/mapMarkers'
+import { mapPopupOptions } from './utils'
 
 import { isNumber } from '@/lib/utils'
 import { useGeolocationStore } from '@/stores/geolocationStore'
@@ -126,9 +122,6 @@ const clusterPopupContent = ref()
 const popupCluster = ref<Cluster>()
 
 const zoom = ref<number>(2)
-const iconWidth = 25
-const iconHeight = 42
-const iconSize = [iconWidth, iconHeight]
 
 const numberOrStringToFloat = (n: number | string) => {
   return isNumber(n) ? Number(n) : parseFloat('' + n)
@@ -153,6 +146,10 @@ const bounds = computed(() => {
 })
 
 const nodeLabelAlarmSeverityMap = computed(() => mapStore.getNodeAlarmSeverityMap())
+// the pins for the nodes shown now; a pin keeps its icon while its node's severity is unchanged
+const pinIcons = createSeverityMarkerIcons('pin')
+const pinIcon = computed(() =>
+  pinIcons(nodes.value.map(node => ({ severity: nodeLabelAlarmSeverityMap.value[node.label], label: node.label }))))
 const mainMenu = computed<MainMenu>(() => menuStore.mainMenu)
 const ipInterfaces = computed<IpInterface[]>(() => ipInterfaceStore.ipInterfaces)
 
@@ -187,33 +184,12 @@ const nodeLabelToAlarmSeverity = (label: string) => {
   return nodeLabelAlarmSeverityMap.value[label] || 'NORMAL'
 }
 
-const getHighestSeverity = (severities: string[]) => {
-  let highestSeverity = 'NORMAL'
-
-  for (const severity of severities) {
-    if (numericSeverityLevel(severity) > numericSeverityLevel(highestSeverity)) {
-      highestSeverity = severity
-    }
-  }
-  return highestSeverity
-}
-
-// for custom marker cluster icon
+// for custom marker cluster icon: the highest severity its node markers show
 const iconCreateFunction = (cluster: Cluster) => {
-  const childMarkers = cluster.getAllChildMarkers()
-  // find highest level of severity
-  const severities = []
+  const severities = cluster.getAllChildMarkers()
+    .map(marker => nodeLabelAlarmSeverityMap.value[(marker as any).options.name])
 
-  for (const marker of childMarkers) {
-    const markerSeverity = nodeLabelAlarmSeverityMap.value[(marker as any).options.name]
-
-    if (markerSeverity) {
-      severities.push(markerSeverity)
-    }
-  }
-
-  const highestSeverity = getHighestSeverity(severities)
-  return divIcon({ html: `<span class=${highestSeverity}>` + cluster.getChildCount() + '</span>' })
+  return clusterBadgeIcon(clusterSeverity(severities), cluster.getChildCount())
 }
 
 // display the Marker Cluster / node group popup
@@ -242,28 +218,6 @@ const launchClusterPopup = (cluster: Cluster) => {
     .setLatLng(cluster.getLatLng())
     .setContent(content)
     .openOn(map.value.leafletObject)
-}
-
-const setIcon = (node: Node) => setMarkerColor(nodeLabelAlarmSeverityMap.value[node.label])
-
-const setMarkerColor = (severity: string | undefined) => {
-  if (severity) {
-    switch (severity.toUpperCase()) {
-      case 'NORMAL':
-        return NormalIcon
-      case 'WARNING':
-        return WarninglIcon
-      case 'MINOR':
-        return MinorIcon
-      case 'MAJOR':
-        return MajorIcon
-      case 'CRITICAL':
-        return CriticalIcon
-      default:
-        return NormalIcon
-    }
-  }
-  return NormalIcon
 }
 
 // const edges = computed(() => {
@@ -370,10 +324,11 @@ const onLeafletReady = async () => {
 
     // Open popups below the marker. Leaflet has no popup "direction", so once a
     // popup is in the DOM (popupopen fires synchronously, before paint) push it
-    // down by its own height plus 40px — the popup anchors at the marker's
-    // vertical centre, so the extra clears the marker icon's lower half and
-    // leaves a small gap below it. See mapPopupOptions (autoPan off,
-    // .onms-popup-below hides the tip).
+    // down by its own height plus 40px. A node marker's popup anchors at the
+    // pin's tip (the pin icon has no popupAnchor) and a cluster popup at the
+    // cluster's centre; .leaflet-popup's 20px bottom margin takes half the 40px,
+    // so the popup opens 20px below that point. See mapPopupOptions (autoPan
+    // off, .onms-popup-below hides the tip).
     leafletObject.value.on('popupopen', (e) => {
       const el = e.popup.getElement()
       if (!el) {
@@ -574,38 +529,6 @@ defineExpose({ invalidateSizeFn })
   height: 5px;
 }
 
-.leaflet-marker-pane {
-  div {
-    width: 30px !important;
-    height: 30px !important;
-    margin-left: -15px !important;
-    margin-top: -15px !important;
-    text-align: center;
-    font: 12px "Helvetica Neue", Arial, Helvetica, sans-serif;
-    border-radius: 15px;
-    border: none;
-
-    span {
-      border-radius: 15px;
-      line-height: 30px;
-      width: 100%;
-      display: block;
-      &.NORMAL {
-        background: var($success);
-      }
-      &.WARNING,
-      &.MINOR,
-      &.MAJOR {
-        background: var($warning);
-      }
-      &.CRITICAL {
-        background: var($error);
-      }
-      opacity: 0.7;
-    }
-  }
-}
-
 .leaflet-popup-content-wrapper {
   background: var(--p-content-background);
   color: var(--p-text-muted-color);
@@ -632,20 +555,6 @@ defineExpose({ invalidateSizeFn })
       font-weight: var($font-semibold);
       text-align: center;
       padding: 2px;
-
-      &.NORMAL {
-        background: var($success);
-        color: var($state-text-color-on-surface-dark);
-      }
-      &.WARNING,
-      &.MINOR,
-      &.MAJOR {
-        background: var($warning);
-      }
-      &.CRITICAL {
-        background: var($error);
-        color: var($state-text-color-on-surface-dark);
-      }
     }
   }
 }

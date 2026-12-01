@@ -38,7 +38,7 @@ const compile = (file: string): string => sass.compile(resolve(SRC, file), {
 
 // The declarations of the first rule with exactly this selector (after a rule or a comment).
 const rule = (css: string, selector: string): string => {
-  const match = new RegExp(`(^|\\}|\\*/)\\s*${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)
+  const match = new RegExp(`(^|\\}|\\*/)\\s*${selector.replaceAll('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)
 
   expect(match, `${selector} rule`).not.toBeNull()
 
@@ -156,7 +156,38 @@ describe('severity classes', () => {
     expect(rule(severities, '.normal')).toContain('var(--onms-normal)')
   })
 
-  it.each(['critical', 'major', 'minor', 'warning', 'normal', 'indeterminate', 'cleared'])('ships .severity-tint--%s in the SPA stylesheet', (severity) => {
-    expect(rule(spa, `.severity-tint--${severity}`)).toContain(`var(--onms-${severity})`)
+  it.each([
+    ['critical', 'critical'], ['major', 'major'], ['minor', 'minor'], ['warning', 'warning'],
+    ['normal', 'normal'], ['indeterminate', 'indeterminate'], ['cleared', 'none']
+  ])('ships .severity-tint--%s in the SPA stylesheet, from the %s severity token', (severity, key) => {
+    expect(rule(spa, `.severity-tint--${severity}`)).toContain(`var(--onms-severity-${key}-bg)`)
+  })
+
+  it.each(['critical', 'major', 'minor', 'warning', 'normal', 'indeterminate', 'none'])('ships .severity-edge--%s and its badge in the SPA stylesheet', (key) => {
+    expect(rule(spa, `.severity-edge--${key}`)).toContain(`var(--onms-severity-${key}-bg)`)
+
+    const badge = rule(spa, `.severity-badge--${key}`)
+
+    expect(badge).toContain(`var(--onms-severity-${key}-bg)`)
+    expect(badge).toContain(`var(--onms-severity-${key}-fg)`)
+  })
+
+  it.each(['critical', 'major', 'minor', 'warning', 'normal', 'indeterminate', 'none'])('ships the .severity-marker--%s SVG marker rules in the SPA stylesheet', (key) => {
+    const body = rule(spa, `.severity-marker--${key} .marker-body`)
+
+    expect(body).toContain(`fill: var(--onms-severity-${key}-bg)`)
+    expect(body).toContain(`stroke: var(--onms-severity-${key}-fg)`)
+    expect(rule(spa, `.severity-marker--${key} .marker-dot`)).toContain(`fill: var(--onms-severity-${key}-fg)`)
+  })
+  // The cluster badge's size and centring come from its iconSize (lib/mapMarkers), which Leaflet sets inline
+  // on that icon alone, so no stylesheet rule sizes or moves anything in the marker pane, where the SVG node
+  // markers are divs too.
+  it('draws the cluster badge solid, without overriding Leaflet\'s size or position', () => {
+    const cluster = rule(spa, '.map-cluster-icon')
+
+    expect(cluster).toContain('border-radius: 15px')
+    expect(cluster).not.toMatch(/width|height|margin|!important/)
+    expect(spa).not.toContain('.leaflet-marker-pane')
+    expect(rule(spa, '.map-cluster-icon span')).not.toContain('opacity')
   })
 })
