@@ -44,7 +44,7 @@ import org.opennms.netmgt.collection.api.AttributeType;
 
 /**
  * The XML collector configuration is imported into the configuration manager the way the upgrade's
- * {@code importConfig} / {@code importConfigDir} do it: XML converted to JSON through the XSD, validated
+ * {@code importConfig} / {@code importReferencedConfigs} do it: XML converted to JSON through the XSD, validated
  * against the schema built from the XSD. {@link org.opennms.protocols.xml.dao.cm.XmlDataCollectionConfigDaoCm} reads
  * it back with {@link ConfigConvertUtil}. Every shipped, example and test configuration has to survive that trip
  * unchanged.

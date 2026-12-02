@@ -48,7 +48,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  * <p>It is stored as two configurations:</p>
  * <ul>
  *     <li>{@value #CONFIG_NAME}: the former {@code etc/xml-datacollection-config.xml}, one configuration only.</li>
- *     <li>{@value #GROUPS_CONFIG_NAME}: the former {@code etc/xml-datacollection/*.xml} group files, one
+ *     <li>{@value #GROUPS_CONFIG_NAME}: the group files the {@code <import-groups>} referred to (usually
+ *     {@code etc/xml-datacollection/*.xml}, but any path below {@code etc} was allowed), one
  *     configuration per file. The configId is the file name without {@code .xml}.</li>
  * </ul>
  *
