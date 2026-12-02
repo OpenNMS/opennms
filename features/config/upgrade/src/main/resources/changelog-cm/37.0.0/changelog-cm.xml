@@ -10,7 +10,7 @@
     <changeSet author="cpape" id="register-schema-xml-datacollection-groups">
         <cm:registerSchema id="xml-datacollection-groups" allowMultiple="true"/>
         <cm:importSchemaFromXsd id="xml-datacollection-groups" xsdFileName="xml-datacollection-config.xsd" xsdFileHash="a459cd2623e1d36dcb52fe176d738310c39d1c76c874b25dafeae5506e747f77" rootElement="xml-groups"/>
-        <cm:importConfigDirectory schemaId="xml-datacollection-groups" directory="xml-datacollection"/>
+        <cm:importConfigDir schemaId="xml-datacollection-groups" dirPath="xml-datacollection"/>
     </changeSet>
 
     <!-- XmlCollector: etc/xml-datacollection-config.xml, import-groups references resolve against xml-datacollection-groups -->

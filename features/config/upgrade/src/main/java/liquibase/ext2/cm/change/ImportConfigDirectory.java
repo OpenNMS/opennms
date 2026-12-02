@@ -21,30 +21,20 @@
  */
 package liquibase.ext2.cm.change;
 
-import static liquibase.ext2.cm.change.ConfigFileUtil.findFiles;
-import static liquibase.ext2.cm.change.ConfigFileUtil.getOpennmsHome;
+import static liquibase.ext2.cm.change.ConfigFileUtil.findConfigFiles;
 import static liquibase.ext2.cm.change.ConfigFileUtil.validateAndGetArchiveDir;
 import static liquibase.ext2.cm.change.ImportConfigurationUtil.importConfig;
 
-import java.io.IOException;
-import java.nio.file.FileVisitResult;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.Comparator;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.util.TreeSet;
 
-import org.opennms.features.config.exception.ConfigRuntimeException;
+import org.opennms.features.config.dao.api.ConfigDefinition;
 import org.opennms.features.config.service.api.ConfigUpdateInfo;
 import org.opennms.features.config.service.api.ConfigurationManagerService;
+import org.opennms.features.config.service.util.ConfigConvertUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
@@ -59,158 +49,138 @@ import liquibase.statement.SqlStatement;
 import liquibase.util.file.FilenameUtils;
 
 /**
- * Imports every xml file of a configuration directory, e.g. {@code etc/xml-datacollection/*.xml}, as one
- * configuration of a schema that allows multiple configurations. The file name without its extension becomes
- * the configId.
+ * Imports every {@code *.xml} file of a directory below {@code etc/} as a configuration of a schema that allows
+ * multiple configurations. The configuration id is the file name without {@code .xml}, so
+ * {@code jdbc-datacollection.d/mysql.xml} becomes the configuration {@code mysql}.
  *
- * <p>Files are looked up in {@code classpath*:/defaults/<directory>/} and in {@code {opennms.home}/etc/<directory>/},
- * the latter overriding the former. When neither holds a file, the most recent {@code etc_archive/<directory>.<timestamp>}
- * left behind by an earlier import is used instead, e.g. after a database reset. A directory imported from
- * {@code etc} is moved as a whole to {@code etc_archive/<directory>.<timestamp>}. A missing directory is not an
- * error: there is simply nothing to import.</p>
+ * <p>Files are looked up like {@link ImportConfiguration} does: {@code classpath:/defaults/<dir>/}, overridden by
+ * {@code etc/<dir>/}, and only if neither has any file, the files archived by an earlier import in
+ * {@code etc_archive/<dir>/}. Files imported from {@code etc/<dir>/} are moved to {@code etc_archive/<dir>/}.
+ * An empty or missing directory imports nothing.</p>
+ *
+ * <p>A file named {@code default.xml} becomes the configuration {@code default.d}, because the id
+ * {@code default} belongs to the primary file of the schema.</p>
+ *
+ * <p>With {@code failOnError="false"} a file that can't be imported (e.g. it doesn't obey the schema, or a validator
+ * of the schema rejects it or its name) doesn't stop the upgrade: the error is logged, nothing is stored for it, the
+ * file stays where it is, and the other files are still imported.</p>
  */
-@DatabaseChange(name = "importConfigDirectory", description = "Imports all xml configurations of a directory.", priority = ChangeMetaData.PRIORITY_DATABASE)
+@DatabaseChange(name = "importConfigDir", description = "Imports all xml configurations of a directory.", priority = ChangeMetaData.PRIORITY_DATABASE)
 public class ImportConfigDirectory extends AbstractCmChange {
 
     private static final Logger LOG = LoggerFactory.getLogger(ImportConfigDirectory.class);
-    private static final String EXTENSION = "xml";
+
+    private static final String EXTENSION = ".xml";
+
+    /** configId of a file named {@code default.xml}, sorts right after {@code default} */
+    static final String RENAMED_DEFAULT_CONFIG_ID = ConfigDefinition.DEFAULT_CONFIG_ID + ".d";
 
     private String schemaId;
-    private String directory;
+    private String dirPath;
+    private Boolean failOnError;
     private Path archivePath;
-    /** configId -> file */
+    /** configId -> file, sorted by configId */
     private Map<String, Resource> configResources = new TreeMap<>();
-    private Path etcDirectory;
+    /** the configIds that were stored */
+    private final Set<String> importedConfigIds = new TreeSet<>();
 
     @Override
     public ValidationErrors validate(CmDatabase db, ValidationErrors validationErrors) {
         validationErrors.checkRequiredField("schemaId", this.schemaId);
-        validationErrors.checkRequiredField("directory", this.directory);
-        if (this.directory == null) {
+        validationErrors.checkRequiredField("dirPath", this.dirPath);
+        if (this.dirPath != null && (this.dirPath.contains("*") || this.dirPath.contains("..") || this.dirPath.startsWith("/"))) {
+            validationErrors.addError(String.format("dirPath must be a plain directory relative to etc/: %s", this.dirPath));
             return validationErrors;
         }
-        if (this.directory.contains("/") || this.directory.contains("\\") || this.directory.contains("..")) {
-            validationErrors.addError(String.format("directory must be a plain directory name below etc: %s", this.directory));
-            return validationErrors;
-        }
-        archivePath = validateAndGetArchiveDir(validationErrors);
-        etcDirectory = Paths.get(getOpennmsHome(), "etc", this.directory);
-        configResources = findConfigFiles();
-        for (Resource resource : configResources.values()) {
-            if (!resource.isReadable()) {
-                validationErrors.addError("Found configuration file but can not read it: " + resource.getFilename());
+        if (this.dirPath != null) {
+            configResources = findConfigResources(this.dirPath);
+            for (Resource resource : configResources.values()) {
+                if (!resource.isReadable()) {
+                    validationErrors.addError("Found configuration file but can not read it: " + resource.getFilename());
+                }
             }
         }
+        archivePath = validateAndGetArchiveDir(validationErrors);
         return validationErrors;
     }
 
-    private Map<String, Resource> findConfigFiles() {
-        final Map<String, Resource> files = new TreeMap<>();
-        files.putAll(findFiles(String.format("classpath*:/defaults/%s/*.%s", this.directory, EXTENSION)));
-        files.putAll(findFiles(String.format("file:%s/*.%s", etcDirectory, EXTENSION)));
-        if (files.isEmpty()) {
-            latestArchive().ifPresent(archive -> {
-                LOG.info("Configuration directory '{}' not found in etc/ or classpath defaults, using archived version {}", this.directory, archive);
-                files.putAll(findFiles(String.format("file:%s/*.%s", archive, EXTENSION)));
+    /**
+     * Finds the files to import, one per configuration id. Of several archived versions of a file, the newest is used.
+     * {@code default.xml} is mapped to {@code default.d}.
+     */
+    static Map<String, Resource> findConfigResources(final String dirPath) {
+        final Map<String, Resource> resources = new TreeMap<>();
+        for (Resource resource : findConfigFiles(stripTrailingSlash(dirPath) + "/*" + EXTENSION)) {
+            String configId = toConfigId(resource.getFilename());
+            if (ConfigDefinition.DEFAULT_CONFIG_ID.equals(configId)) {
+                LOG.warn("The id '{}' is reserved for the primary configuration, {}/{} is imported as configuration '{}'.",
+                        ConfigDefinition.DEFAULT_CONFIG_ID, dirPath, resource.getFilename(), RENAMED_DEFAULT_CONFIG_ID);
+                configId = RENAMED_DEFAULT_CONFIG_ID;
+            }
+            resources.merge(configId, resource, (a, b) -> {
+                final boolean sameFile = toConfigId(a.getFilename()).equals(toConfigId(b.getFilename()));
+                final Resource winner = a.getFilename().compareTo(b.getFilename()) >= 0 ? a : b;
+                if (!sameFile) {
+                    final Resource loser = winner == a ? b : a;
+                    LOG.warn("{}/{} and {}/{} both map to configuration '{}'. {} is imported, {} is ignored.",
+                            dirPath, a.getFilename(), dirPath, b.getFilename(), RENAMED_DEFAULT_CONFIG_ID,
+                            winner.getFilename(), loser.getFilename());
+                }
+                return winner;
             });
         }
-        return files.entrySet().stream().collect(Collectors.toMap(
-                e -> FilenameUtils.removeExtension(e.getKey()),
-                Map.Entry::getValue,
-                (a, b) -> b,
-                TreeMap::new));
+        return resources;
     }
 
-    private Optional<Path> latestArchive() {
-        if (archivePath == null || !Files.isDirectory(archivePath)) {
-            return Optional.empty();
+    /**
+     * @param fileName e.g. {@code mysql.xml}, or {@code mysql.xml.20260101120000} for an archived file
+     * @return the file name without the archive time stamp and {@code .xml}, e.g. {@code mysql}
+     */
+    static String toConfigId(final String fileName) {
+        String name = fileName;
+        if (FilenameUtils.getExtension(name).matches("\\d{14}")) {
+            name = FilenameUtils.removeExtension(name);
         }
-        try (Stream<Path> entries = Files.list(archivePath)) {
-            return entries
-                    .filter(Files::isDirectory)
-                    .filter(p -> p.getFileName().toString().matches(java.util.regex.Pattern.quote(this.directory) + "\\.\\d{14}"))
-                    .max(Comparator.comparing(p -> p.getFileName().toString()));
-        } catch (IOException e) {
-            LOG.warn("Can not list archive directory {}", archivePath, e);
-            return Optional.empty();
-        }
+        return FilenameUtils.removeExtension(name);
+    }
+
+    private static String stripTrailingSlash(final String path) {
+        return path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
     }
 
     @Override
     public String getConfirmationMessage() {
         if (this.configResources.isEmpty()) {
-            return String.format("No configuration files found in directory %s for schema=%s.", this.directory, this.schemaId);
+            return String.format("No configuration files found in %s for schema=%s.", this.dirPath, this.schemaId);
         }
-        return String.format("Imported configurations from directory %s for schema=%s: %s", this.directory, this.schemaId,
-                String.join(", ", this.configResources.keySet()));
+        return String.format("Imported configurations %s of %s from %s for schema=%s.", this.importedConfigIds,
+                this.configResources.keySet(), this.dirPath, this.schemaId);
     }
 
     @Override
     public SqlStatement[] generateStatements(Database database) {
-        return new SqlStatement[]{
+        return new SqlStatement[] {
                 // this method is called before validate(), therefore we wrap everything in one statement.
                 new GenericCmStatement(this::importConfigs)
         };
     }
 
     private void importConfigs(ConfigurationManagerService cm) {
-        for (Map.Entry<String, Resource> config : this.configResources.entrySet()) {
-            importConfig(cm, config.getValue(), new ConfigUpdateInfo(schemaId, config.getKey()), archivePath);
-        }
-        archiveEtcDirectory();
-    }
-
-    private void archiveEtcDirectory() {
-        if (etcDirectory == null || !Files.isDirectory(etcDirectory)) {
-            return;
-        }
-        final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-        final Path target = archivePath.resolve(this.directory + "." + formatter.format(LocalDateTime.now()));
-        try {
-            moveDirectoryContents(etcDirectory, target);
-        } catch (IOException e) {
-            throw new ConfigRuntimeException(String.format("Can not move configuration directory %s to %s", etcDirectory, target), e);
-        }
-        try {
-            Files.delete(etcDirectory);
-        } catch (IOException e) {
-            // all files are archived already, an empty directory left behind does no harm
-            LOG.warn("Can not delete emptied configuration directory {}", etcDirectory, e);
-        }
-        LOG.info("Configuration directory {} moved to {}", etcDirectory, target);
-    }
-
-    /**
-     * Moves every entry of {@code source} below {@code target}, leaving {@code source} itself empty. Unlike
-     * {@code Files.move(source, target)} this also works when both are on different file systems, e.g. in a
-     * container where etc is a mount: there a non-empty directory can not be renamed but single files can be moved.
-     */
-    private static void moveDirectoryContents(final Path source, final Path target) throws IOException {
-        Files.createDirectories(target);
-        Files.walkFileTree(source, new SimpleFileVisitor<>() {
-            @Override
-            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
-                Files.createDirectories(target.resolve(source.relativize(dir).toString()));
-                return FileVisitResult.CONTINUE;
-            }
-
-            @Override
-            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                Files.move(file, target.resolve(source.relativize(file).toString()));
-                return FileVisitResult.CONTINUE;
-            }
-
-            @Override
-            public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
-                if (exc != null) {
-                    throw exc;
+        final String dir = stripTrailingSlash(this.dirPath);
+        for (Map.Entry<String, Resource> entry : this.configResources.entrySet()) {
+            final String etcRelativePath = dir + "/" + entry.getValue().getFilename();
+            try {
+                importConfig(cm, entry.getValue(), new ConfigUpdateInfo(schemaId, entry.getKey()), archivePath, etcRelativePath);
+                importedConfigIds.add(entry.getKey());
+            } catch (RuntimeException e) {
+                if (!Boolean.FALSE.equals(this.failOnError)) {
+                    throw e;
                 }
-                if (!dir.equals(source)) {
-                    Files.delete(dir);
-                }
-                return FileVisitResult.CONTINUE;
+                LOG.error("Configuration {} of schema {} was not imported from {}: {}. The file is left in place and ignored from now on: "
+                                + "fix it and store it with the configuration manager REST API.",
+                        entry.getKey(), schemaId, etcRelativePath, ConfigConvertUtil.rootCauseMessage(e), e);
             }
-        });
+        }
     }
 
     public String getSchemaId() {
@@ -221,11 +191,22 @@ public class ImportConfigDirectory extends AbstractCmChange {
         this.schemaId = schemaId;
     }
 
-    public String getDirectory() {
-        return directory;
+    public String getDirPath() {
+        return dirPath;
     }
 
-    public void setDirectory(String directory) {
-        this.directory = directory;
+    public void setDirPath(String dirPath) {
+        this.dirPath = dirPath;
+    }
+
+    /**
+     * @return the attribute as given, null if not set (means true), like {@link ImportConfiguration#getFailOnError()}
+     */
+    public Boolean getFailOnError() {
+        return failOnError;
+    }
+
+    public void setFailOnError(Boolean failOnError) {
+        this.failOnError = failOnError;
     }
 }

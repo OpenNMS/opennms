@@ -130,7 +130,7 @@ public class XmlDataCollectionConfigDaoCmTest {
         }
     }
 
-    /** Stores the file the way the upgrade's importConfig / importConfigDirectory do. */
+    /** Stores the file the way the upgrade's importConfig / importConfigDir do. */
     private void importXml(String configName, String configId, String rootElement, String file) throws IOException {
         final ConfigDefinition definition = XsdHelper.buildConfigDefinition(configName, "xml-datacollection-config.xsd",
                 rootElement, ConfigurationManagerService.BASE_PATH, GROUPS_CONFIG_NAME.equals(configName));
