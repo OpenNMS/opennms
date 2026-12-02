@@ -580,8 +580,6 @@
             <attrib name="CallsRca" alias="ALECllmCallsRca" type="counter"/>
             <attrib name="CallsClustering" alias="ALECllmCallsClust" type="counter"/>
             <attrib name="CallsValidation" alias="ALECllmCallsValid" type="counter"/>
-            <attrib name="TokenRate1m" alias="ALECllmRate1m" type="gauge"/>
-            <attrib name="TokenRate5m" alias="ALECllmRate5m" type="gauge"/>
          </mbean>
 
          <!-- Eventd processing time -->
