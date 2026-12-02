@@ -159,8 +159,19 @@ public class KarafExtenderTest {
         extenderStatus.karsDone("");
         Response response = health();
         assertEquals(Status.Failure, response.getStatus());
-        assertThat(response.getMessage(), containsString("missing-1"));
-        assertThat(response.getMessage(), containsString("missing-2"));
+        assertEquals("1 non-KAR features installed. 2 problems: "
+                + "Feature 'missing-1' listed in etc/featuresBoot.d/one.boot, etc/featuresBoot.d/two.boot was not found and was skipped. Remove it from those files. "
+                + "Feature 'missing-2' listed in repositories/plugin/features.boot was not found and was skipped. Remove it from that file.",
+                response.getMessage());
+    }
+
+    @Test
+    public void endsEachErrorWithAPeriod() throws Exception {
+        extenderStatus.error("Failed to add feature repository '{}'. Skipping", "mvn:foo/bar/1.0/xml");
+        extenderStatus.error("Feature '{}' was not found.", "missing-1");
+
+        assertEquals("2 problems: Failed to add feature repository 'mvn:foo/bar/1.0/xml'. Skipping. Feature 'missing-1' was not found.",
+                health().getMessage());
     }
 
     @Test

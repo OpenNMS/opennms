@@ -499,7 +499,9 @@ public class KarafExtender {
                     sb.append(". ");
                 }
                 sb.append(errors.size() == 1 ? "Problem: " : errors.size() + " problems: ");
-                sb.append(String.join("; ", errors));
+                sb.append(errors.stream()
+                        .map(e -> e.endsWith(".") ? e : e + ".")
+                        .collect(Collectors.joining(" ")));
             }
             final Response response = sb.length() > 0 ? new Response(status, sb.toString()) : new Response(status);
             m_defaultPassiveHealthCheck.setResponse(response, false);
