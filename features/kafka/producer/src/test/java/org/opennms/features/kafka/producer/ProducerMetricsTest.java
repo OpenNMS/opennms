@@ -24,8 +24,11 @@ package org.opennms.features.kafka.producer;
 import static org.awaitility.Awaitility.await;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
@@ -117,6 +120,8 @@ public class ProducerMetricsTest {
         kafkaProducer = start(producer, 1, "alarm-feedback");
         try {
             kafkaProducer.handleAlarmFeedback(Collections.singletonList(feedback()));
+            // with a capacity of one, the second record is dropped unless the first has left the queue
+            await().atMost(10, TimeUnit.SECONDS).until(() -> callbacks.size() == 1);
             kafkaProducer.handleAlarmFeedback(Collections.singletonList(feedback()));
             await().atMost(10, TimeUnit.SECONDS).until(() -> callbacks.size() == 2);
             kafkaProducer.handleAlarmFeedback(Collections.singletonList(feedback()));
@@ -129,6 +134,24 @@ public class ProducerMetricsTest {
         } finally {
             release.countDown();
         }
+    }
+
+    @Test
+    public void doesNotCountRecordsTheNoOpProducerDiscards() throws Exception {
+        final CountDownLatch discarded = new CountDownLatch(3);
+        final Producer<byte[], byte[]> producer = spy(new NoOpProducer<byte[], byte[]>());
+        doAnswer(invocation -> {
+            final Object result = invocation.callRealMethod();
+            discarded.countDown();
+            return result;
+        }).when(producer).send(any(), any());
+        kafkaProducer = start(producer);
+
+        kafkaProducer.handleAlarmFeedback(Collections.nCopies(3, feedback()));
+
+        assertTrue(discarded.await(10, TimeUnit.SECONDS));
+        assertEquals(0, registry.meter("messages.alarm_feedback.sent").getCount());
+        assertEquals(0, registry.meter("messages.alarm_feedback.failed").getCount());
     }
 
     @Test

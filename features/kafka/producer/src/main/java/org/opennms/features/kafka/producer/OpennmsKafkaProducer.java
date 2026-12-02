@@ -445,7 +445,10 @@ public class OpennmsKafkaProducer implements AlarmLifecycleListener, EventListen
                             }
                             return;
                         }
-                        metrics.sent(messageType);
+                        // NoOpProducer completes without sending, so it must not look like healthy forwarding
+                        if (!(producer instanceof NoOpProducer)) {
+                            metrics.sent(messageType);
+                        }
                         if (consumer != null) {
                             consumer.accept(recordMetadata);
                         }

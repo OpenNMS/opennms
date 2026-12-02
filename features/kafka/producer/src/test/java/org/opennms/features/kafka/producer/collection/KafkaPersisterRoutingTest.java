@@ -46,6 +46,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mockito;
 import org.opennms.core.collection.test.MockCollectionAgent;
+import org.opennms.features.kafka.producer.NoOpProducer;
 import org.opennms.features.kafka.producer.model.CollectionSetProtos;
 import org.opennms.netmgt.collection.api.AttributeType;
 import org.opennms.netmgt.collection.api.CollectionAgent;
@@ -294,6 +295,17 @@ public class KafkaPersisterRoutingTest {
 
         assertEquals(producer.history().size(), metricRegistry.meter("messages.metric.failed").getCount());
         assertEquals(0, metricRegistry.meter("messages.metric.sent").getCount());
+    }
+
+    @Test
+    public void doesNotCountCollectionSetsTheNoOpProducerDiscards() throws UnknownHostException {
+        final KafkaPersister persister = persister(routerRoutingInterfacesTo(DEFAULT_TOPIC));
+        persister.setProducer(new NoOpProducer<>());
+
+        persister.visitCollectionSet(interfaceCollectionSet(1));
+
+        assertEquals(0, metricRegistry.meter("messages.metric.sent").getCount());
+        assertEquals(0, metricRegistry.meter("messages.metric.failed").getCount());
     }
 
     @Test

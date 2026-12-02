@@ -29,6 +29,7 @@ import com.google.protobuf.util.JsonFormat;
 import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.opennms.features.kafka.producer.KafkaProducerManager.MessageType;
+import org.opennms.features.kafka.producer.NoOpProducer;
 import org.opennms.features.kafka.producer.ProducerMetrics;
 import org.opennms.features.kafka.producer.model.CollectionSetProtos;
 import org.opennms.features.kafka.producer.model.CollectionSetProtos.CollectionSetResource;
@@ -288,7 +289,8 @@ public class KafkaPersister implements Persister {
                     LOG.warn("Failed to send record to producer: {}.", record, e);
                     return;
                 }
-                if (metrics != null) {
+                // NoOpProducer completes without sending, so it must not look like healthy forwarding
+                if (metrics != null && !(producer instanceof NoOpProducer)) {
                     metrics.sent(MessageType.METRIC);
                 }
                 if (LOG.isDebugEnabled()) {

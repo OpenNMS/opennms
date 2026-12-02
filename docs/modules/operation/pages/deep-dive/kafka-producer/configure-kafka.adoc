@@ -506,6 +506,7 @@ Topology vertices are forwarded as `node` records.
 | messages._type_.sent
 | Meter
 | Records Kafka acknowledged.
+When no Kafka bootstrap servers are configured for a record type, its records are discarded without being sent and are not counted.
 
 | messages._type_.failed
 | Meter
