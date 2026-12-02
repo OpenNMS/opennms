@@ -6,6 +6,10 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-2.0.xsd
     http://www.liquibase.org/xml/ns/dbchangelog-ext http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-ext.xsd">
 
+    <!-- XmlCollector: the next two changeSets build two schemas from the same xml-datacollection-config.xsd (with the
+         root elements xml-groups and xml-datacollection-config). A change to that XSD needs new importSchemaFromXsd
+         changeSets for both schemas, kept in step; XmlDatacollectionSchemaHashTest checks that both use the same hash. -->
+
     <!-- XmlCollector: the group files the <import-groups> of etc/xml-datacollection-config.xml refer to (any path below etc/,
          usually xml-datacollection/*.xml), one configuration per file (configId = file name without .xml).
          Runs before the next changeSet, which moves xml-datacollection-config.xml to etc_archive/.
