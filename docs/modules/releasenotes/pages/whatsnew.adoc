@@ -253,14 +253,27 @@ If you customized `etc/poller-configuration.xml`, the upgrade keeps your copy an
 To keep LDAP unpolled on an install that uses the shipped file, set the `LDAP` service's `status` to `off`.
 
 === Missing boot features no longer block other boot features
-The Karaf extender installs the boot features listed in `etc/featuresBoot.d/` and in plugin repositories.
-Previously, one feature that no feature repository provides (for example a removed feature, a typo, or an entry left behind by an uninstalled plugin) stopped all of those boot features from installing.
-Now each missing feature is skipped, and the others are installed.
-For each missing feature, `karaf.log` contains an error that names the feature and the file that lists it, for example `Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found and was skipped. Remove it from that file.`
+The Karaf extender installs the boot features listed in `etc/featuresBoot.d/` and in the `features.boot` files of repositories, for example plugins and Minion's `repositories/core`.
+Previously, one entry that no feature repository provides (for example a removed feature, a typo, or an entry left behind by an uninstalled plugin) stopped all of those boot features from installing.
+An entry that Karaf cannot parse, for example an incomplete version range, had the same effect.
+Now the extender skips each of those entries and installs the others.
+For each skipped entry, `karaf.log` contains an error that names the entry and each file that lists it, for example `Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found and was skipped. Remove it from that file.`
+A feature that is found but fails to install, for example because of a missing requirement, still stops every boot feature in the same install step from installing.
 
-The Karaf extender health check (`opennms:health-check` and `/rest/health`) reports a failure that lists every missing feature, and it now stays at failure after startup when any other extender error occurred.
-To clear it, remove the entry from the file (or add a `!<feature>` line to another file in `etc/featuresBoot.d/`) and restart {page-component-title}, Minion, or Sentinel.
-A feature that is found but fails to install, for example because of a missing requirement, still stops every boot feature in the same install from installing.
+The Karaf extender health check (`opennms:health-check`, `/rest/health`, and `/rest/health/probe`) reports a failure that lists every skipped entry.
+It now also stays at failure until the next restart after any other extender error, for example a feature repository that cannot be added, or a feature that waits for a `.kar` file and fails to install.
+Previously, those errors changed back to success when the extender finished.
+The `health.sh` scripts of the {page-component-title}, Minion, and Sentinel container images, and Kubernetes probes that call `/rest/health/probe`, now report the container as unhealthy after these errors.
+
+To clear the failure, fix the entry and restart {page-component-title}, Minion, or Sentinel:
+
+* If the entry is in a file in `etc/featuresBoot.d/`, remove it from that file.
+* If the entry is in a file that a package or plugin installs, for example `repositories/core/features.boot`, do not edit that file.
+Add a `!` line for the entry to a file in `etc/featuresBoot.d/`.
+The `!` line must have exactly the same name and version text as the entry: `!foo` does not remove `foo/1.0`.
+A `!` line cannot remove an entry with `wait-for-kar`.
+
+For the file format and more `!` examples, see xref:development:minion/container.adoc#exclude-boot-feature[Exclude a boot feature].
 
 == Breaking changes
 

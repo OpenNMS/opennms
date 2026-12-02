@@ -49,15 +49,22 @@ public class KarDependencyHandler implements Runnable {
     private final KarService karService;
     private final FeaturesService featuresService;
     private final KarafExtender.ExtenderStatus extenderStatus;
+    private final Path karStorage;
 
     private static final String FEATURE_CONFIG_FILE = "features.cfg";
     private static final String KAR_STORAGE = System.getProperty("karaf.data") + File.separator + "kar";
 
     public KarDependencyHandler(List<Feature> features, KarService karService, FeaturesService featuresService, KarafExtender.ExtenderStatus extenderStatus) {
+        this(features, karService, featuresService, extenderStatus, Paths.get(KAR_STORAGE));
+    }
+
+    /** @param karStorage the folder where Karaf unpacks installed .kar files ({@code $karaf.data/kar}) */
+    KarDependencyHandler(List<Feature> features, KarService karService, FeaturesService featuresService, KarafExtender.ExtenderStatus extenderStatus, Path karStorage) {
         this.features = Objects.requireNonNull(features);
         this.karService = Objects.requireNonNull(karService);
         this.featuresService = Objects.requireNonNull(featuresService);
         this.extenderStatus = Objects.requireNonNull(extenderStatus);
+        this.karStorage = Objects.requireNonNull(karStorage);
     }
 
     @Override
@@ -124,7 +131,7 @@ public class KarDependencyHandler implements Runnable {
     }
 
     private List<URI> getFeaturesUrisForKar(String kar) {
-        final Path featureConfig = Paths.get(KAR_STORAGE, kar, FEATURE_CONFIG_FILE);
+        final Path featureConfig = karStorage.resolve(kar).resolve(FEATURE_CONFIG_FILE);
         final File featureConfigFile = featureConfig.toFile();
 
         if (!featureConfigFile.isFile()) {

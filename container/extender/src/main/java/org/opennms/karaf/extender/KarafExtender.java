@@ -478,7 +478,7 @@ public class KarafExtender {
             var message = new StringBuilder(formattingTuple.getMessage());
             var throwable = formattingTuple.getThrowable();
             if (throwable != null) {
-                message.append(": ");
+                message.append(formattingTuple.getMessage().endsWith(".") ? " Cause: " : ": ");
                 message.append(throwable.getMessage());
             }
             return message.toString();
@@ -489,21 +489,18 @@ public class KarafExtender {
          * {@link Status#Failure} and the message ends with the list of errors.
          */
         private synchronized void setResponse(Status status, String message) {
-            final StringBuilder sb = new StringBuilder();
-            if (message != null && !message.isEmpty()) {
-                sb.append(message);
-            }
+            final StringBuilder sb = new StringBuilder(message == null ? "" : message.trim());
             if (!errors.isEmpty()) {
                 status = Status.Failure;
-                if (sb.length() > 0 && !message.endsWith(" ")) {
-                    sb.append(". ");
+                if (sb.length() > 0) {
+                    sb.append(sb.charAt(sb.length() - 1) == '.' ? " " : ". ");
                 }
                 sb.append(errors.size() == 1 ? "Problem: " : errors.size() + " problems: ");
                 sb.append(errors.stream()
                         .map(e -> e.endsWith(".") ? e : e + ".")
                         .collect(Collectors.joining(" ")));
             }
-            final Response response = sb.length() > 0 ? new Response(status, sb.toString()) : new Response(status);
+            final Response response = sb.length() == 0 ? new Response(status) : new Response(status, sb.toString());
             m_defaultPassiveHealthCheck.setResponse(response, false);
         }
 

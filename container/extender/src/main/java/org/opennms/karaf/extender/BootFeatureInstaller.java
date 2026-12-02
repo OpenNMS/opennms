@@ -55,7 +55,7 @@ public class BootFeatureInstaller {
     }
 
     /**
-     * Installs the given features, skipping the ones that can't be found.
+     * Installs the given features, skipping the ones that can't be found or that Karaf can't parse.
      *
      * @param features the features to install, in order; the same feature may be listed by several sources
      * @param kind describes the features in messages, for example "non-KAR"
@@ -63,21 +63,38 @@ public class BootFeatureInstaller {
      */
     public int install(Collection<Feature> features, String kind) {
         // Group by install string, keeping every source that listed the feature
-        final Map<String, List<String>> sourcesByInstallString = new LinkedHashMap<>();
+        final Map<String, Entry> entries = new LinkedHashMap<>();
         for (Feature feature : features) {
-            sourcesByInstallString.computeIfAbsent(feature.toInstallString(), k -> new ArrayList<>())
-                    .add(feature.getSource() != null ? feature.getSource() : "an unknown file");
+            entries.computeIfAbsent(feature.toInstallString(), Entry::new).add(feature);
         }
 
         final Set<String> featuresToInstall = new LinkedHashSet<>();
-        for (Map.Entry<String, List<String>> entry : sourcesByInstallString.entrySet()) {
-            final String installString = entry.getKey();
-            if (isAvailable(installString)) {
-                featuresToInstall.add(installString);
-            } else {
-                final List<String> sources = entry.getValue();
-                extenderStatus.error("Feature '{}' listed in {} was not found and was skipped. Remove it from {}.",
-                        installString, String.join(", ", sources), sources.size() == 1 ? "that file" : "those files");
+        boolean lookupWorks = true;
+        for (Entry entry : entries.values()) {
+            if (!lookupWorks) {
+                featuresToInstall.add(entry.installString);
+                continue;
+            }
+            try {
+                final org.apache.karaf.features.Feature[] matching = featuresService.getFeatures(entry.installString);
+                if (matching != null && matching.length > 0) {
+                    featuresToInstall.add(entry.installString);
+                } else {
+                    extenderStatus.error("Feature '{}' listed in {} was not found and was skipped.{}",
+                            entry.installString, entry.sources(), entry.advice());
+                }
+            } catch (IllegalArgumentException e) {
+                // Karaf could not parse the name (a regular expression) or the version range.
+                // installFeatures() would fail on it again and install nothing.
+                extenderStatus.error("Feature '{}' listed in {} is not a valid feature name or version ({}) and was skipped.{}",
+                        entry.installString, entry.sources(), e.getMessage(), entry.advice());
+            } catch (Exception e) {
+                // For example, a feature repository failed to load. The same problem would happen for every
+                // feature, so leave the decision to installFeatures(), which reports its own failure.
+                LOG.warn("Could not look up feature '{}'. Installing the remaining {} features without checking them.",
+                        entry.installString, kind, e);
+                lookupWorks = false;
+                featuresToInstall.add(entry.installString);
             }
         }
 
@@ -96,19 +113,41 @@ public class BootFeatureInstaller {
         }
     }
 
-    /**
-     * {@link FeaturesService#getFeatures(String)} parses the name and version range the same way
-     * {@link FeaturesService#installFeatures(Set, EnumSet)} does, so it finds exactly the features
-     * the install would accept.
-     */
-    private boolean isAvailable(String installString) {
-        try {
-            final org.apache.karaf.features.Feature[] matching = featuresService.getFeatures(installString);
-            return matching != null && matching.length > 0;
-        } catch (Exception e) {
-            // Leave the decision to installFeatures(), which reports its own failure
-            LOG.warn("Could not look up feature '{}'. Trying to install it anyway.", installString, e);
-            return true;
+    /** One install string and every file that listed it. */
+    private static class Entry {
+        private static final String FEATURES_BOOT_D = "etc/featuresBoot.d/";
+
+        private final String installString;
+        private final List<String> sources = new ArrayList<>();
+        private boolean waitsForKar = false;
+
+        private Entry(String installString) {
+            this.installString = installString;
+        }
+
+        private void add(Feature feature) {
+            sources.add(feature.getSource() != null ? feature.getSource() : "an unknown file");
+            waitsForKar |= feature.getKarDependency() != null;
+        }
+
+        private String sources() {
+            return String.join(", ", sources);
+        }
+
+        /**
+         * Tells the operator how to stop the error. Files outside etc/featuresBoot.d, such as
+         * repositories/core/features.boot, belong to a package or plugin and should not be edited:
+         * a '!' line in etc/featuresBoot.d removes the entry from every file. A '!' line cannot
+         * remove a wait-for-kar entry, so there is no advice for that case.
+         */
+        private String advice() {
+            if (sources.stream().allMatch(s -> s.startsWith(FEATURES_BOOT_D))) {
+                return sources.size() == 1 ? " Remove it from that file." : " Remove it from those files.";
+            }
+            if (waitsForKar) {
+                return "";
+            }
+            return " To skip it without this error, add the line '!" + installString + "' to a file in etc/featuresBoot.d.";
         }
     }
 }
