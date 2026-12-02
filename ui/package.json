@@ -93,7 +93,7 @@
     "typescript-eslint": "^8.61.0",
     "unplugin-vue-components": "^0.26.0",
     "vite": "^6.4.5",
-    "vitest": "^4.1.11",
+    "vitest": "^4.1.12",
     "vitest-mock-extended": "^5.1.1",
     "vue-eslint-parser": "^10.4.1",
     "vue-tsc": "^3.3.9"
@@ -105,10 +105,12 @@
   "pnpm": {
     "overrides": {
       "@antfu/utils": "^0.7.3",
+      "@humanfs/node": "^0.16.8",
       "ajv": "^6.14.0",
       "brace-expansion@>=1 <2": "^1.1.13",
-      "brace-expansion@>=2 <3": "^2.1.4",
-      "brace-expansion@>=5 <6": "^5.0.9",
+      "brace-expansion@>=2 <3": "^2.1.7",
+      "brace-expansion@>=5 <6": "^5.0.12",
+      "cross-spawn": "^7.1.0",
       "fast-xml-builder": "^1.3.0",
       "flatted": "^3.4.1",
       "immutable": "^5.1.9",
@@ -120,11 +122,13 @@
       "picomatch@>=2 <3": "^2.3.2",
       "picomatch@>=4 <5": "^4.0.4",
       "postcss": "^8.5.26",
+      "postcss-selector-parser": "^7.1.6",
       "prismjs": "^1.30.0",
       "rollup": "^4.59.0",
-      "shell-quote": "^1.10.0",
-      "svgo": "^3.3.4",
-      "undici": "5.28.4"
+      "shell-quote": "^1.11.0",
+      "svgo": "^3.3.5",
+      "undici": "5.28.4",
+      "ws": "^8.23.0"
     },
     "patchedDependencies": {
       "primevue@4.5.5": "patches/primevue@4.5.5.patch"
