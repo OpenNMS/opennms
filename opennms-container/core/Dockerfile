@@ -46,19 +46,13 @@ RUN chmod -R g-w /opt/usr-share/opennms && \
         /opt/usr-share/opennms/system \
         -type d -print0 | xargs -0 chmod 2775
 
-# Split the assembly into layers by how often their content changes and
-# hardlink duplicate files (lib/ and system/ carry the same jars).
-# See common/split-layers.sh, provided as the "container-common" build context.
-ARG VERSION
-COPY --from=container-common split-layers.sh /usr/local/bin/split-layers.sh
-RUN bash /usr/local/bin/split-layers.sh /opt/usr-share/opennms /layers opennms "${VERSION}"
+# Hardlink duplicate jars (lib/ and system/ carry the same files). This must
+# be the last step that touches the files: a later chmod would break the links.
+# See common/hardlink-duplicates.sh, copied into the build context by make.
+COPY hardlink-duplicates.sh /usr/local/bin/hardlink-duplicates.sh
+RUN bash /usr/local/bin/hardlink-duplicates.sh /opt/usr-share/opennms
 
 FROM ${BASE_IMAGE} AS core-base
-
-# Most stable content first. --link makes each layer independent of the ones
-# below it, so an unchanged layer keeps the same digest from release to release.
-# The source directories are already owned by 10001:0 with the right modes.
-COPY --link --from=core-tarball /layers/deps/ /opt/
 
 ARG REQUIRED_RPMS="diffutils gettext hostname jrrd2 jq rrdtool"
 
@@ -79,11 +73,9 @@ RUN groupadd \
         --shell /usr/bin/bash \
         opennms
 
-# The layer directories carry /opt/opennms with its final owner (10001:0) and
-# modes (775, so lock files can be written in /opt/opennms).
-COPY --link --from=core-tarball /layers/onms/ /opt/
-COPY --link --from=core-tarball /layers/app/ /opt/
-COPY --link --from=core-tarball /layers/src/ /opt/
+# If you copy from /opt/opennms to /opt/opennms the permissions are not preserved
+# We would have 755 for opennms:root instead of 775 and prevents writing lock files in /opt/opennms
+COPY --chown=10001:0 --from=core-tarball /opt/usr-share /opt
 
 ##
 # Install and setup OpenNMS RPMS

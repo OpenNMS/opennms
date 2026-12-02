@@ -44,19 +44,13 @@ RUN chmod -R g-w /opt/usr-share/sentinel && \
         /opt/usr-share/sentinel/repositories \
         -type d -print0 | xargs -0 chmod 2775
 
-# Split the assembly into layers by how often their content changes and
-# hardlink duplicate files.
-# See common/split-layers.sh, provided as the "container-common" build context.
-ARG VERSION
-COPY --from=container-common split-layers.sh /usr/local/bin/split-layers.sh
-RUN bash /usr/local/bin/split-layers.sh /opt/usr-share/sentinel /layers sentinel "${VERSION}"
+# Hardlink duplicate jars. This must be the last step that touches the files:
+# a later chmod would break the links.
+# See common/hardlink-duplicates.sh, copied into the build context by make.
+COPY hardlink-duplicates.sh /usr/local/bin/hardlink-duplicates.sh
+RUN bash /usr/local/bin/hardlink-duplicates.sh /opt/usr-share/sentinel
 
 FROM ${BASE_IMAGE} AS sentinel-base
-
-# Most stable content first. --link makes each layer independent of the ones
-# below it, so an unchanged layer keeps the same digest from release to release.
-# The source directories are already owned by 10001:0 with the right modes.
-COPY --link --from=sentinel-tarball /layers/deps/ /opt/
 
 ARG REQUIRED_RPMS="hostname uuid"
 
@@ -74,11 +68,9 @@ RUN microdnf -y install ${REQUIRED_RPMS} && \
 ##
 FROM sentinel-base
 
-# The layer directories carry /opt/sentinel with its final owner (10001:0) and
-# modes (775, so lock files can be written in /opt/sentinel).
-COPY --link --from=sentinel-tarball /layers/onms/ /opt/
-COPY --link --from=sentinel-tarball /layers/app/ /opt/
-COPY --link --from=sentinel-tarball /layers/src/ /opt/
+# If you copy from /opt/sentinel to /opt/sentinel the permissions are not preserved
+# We would have 755 for sentinel:root instead of 775 and prevents writing lock files in /opt/sentinel
+COPY --chown=10001:0 --from=sentinel-tarball /opt/usr-share /opt/
 
 SHELL ["/bin/bash", "-c"]
 
