@@ -74,6 +74,8 @@ public class XmlDataCollectionConfigDaoCmTest {
     private final Map<String, String> store = new ConcurrentHashMap<>();
     private final List<Registration> handlers = new ArrayList<>();
     private final AtomicInteger reads = new AtomicInteger();
+    /** called before every read of the mocked configuration manager */
+    private volatile Runnable beforeRead = () -> {};
     private final Map<String, ConfigDefinition> definitions = new ConcurrentHashMap<>();
 
     private ConfigurationManagerService cms;
@@ -99,6 +101,7 @@ public class XmlDataCollectionConfigDaoCmTest {
         cms = mock(ConfigurationManagerService.class);
         when(cms.getJSONConfiguration(anyString(), anyString())).thenAnswer(inv -> {
             reads.incrementAndGet();
+            beforeRead.run();
             final String configName = inv.getArgument(0);
             // the configuration manager fills in missing optional children when reading, like this
             return Optional.ofNullable(store.get(configName + "/" + inv.getArgument(1)))
@@ -209,6 +212,23 @@ public class XmlDataCollectionConfigDaoCmTest {
 
         fire(EventType.UPDATE, CONFIG_NAME, ConfigDefinition.DEFAULT_CONFIG_ID);
         assertThat(dao.getConfig(), not(sameInstance(first)));
+    }
+
+    @Test
+    public void changeWhileLoadingIsNotLost() {
+        final AtomicInteger changes = new AtomicInteger();
+        beforeRead = () -> {
+            if (changes.getAndIncrement() == 1) {
+                // a group changes after the main configuration was read, before all groups are
+                fire(EventType.UPDATE, GROUPS_CONFIG_NAME, "3gpp.core");
+            }
+        };
+        final XmlDataCollectionConfig loadedDuringChange = dao.getConfig();
+        beforeRead = () -> {};
+
+        final XmlDataCollectionConfig next = dao.getConfig();
+        assertThat("the configuration loaded during a change is not cached", next, not(sameInstance(loadedDuringChange)));
+        assertThat(dao.getConfig(), sameInstance(next));
     }
 
     @Test

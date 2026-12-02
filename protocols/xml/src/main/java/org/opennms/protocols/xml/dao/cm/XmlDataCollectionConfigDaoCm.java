@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -75,6 +76,9 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
 
     private final AtomicBoolean handlersRegistered = new AtomicBoolean(false);
 
+    /** incremented with every change, so a change that arrives while loading is not lost */
+    private final AtomicLong generation = new AtomicLong();
+
     private volatile XmlDataCollectionConfig config;
 
     public XmlDataCollectionConfigDaoCm() {
@@ -111,8 +115,12 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
             synchronized (this) {
                 current = config;
                 if (current == null) {
+                    final long loading = generation.get();
                     current = load();
-                    config = current;
+                    if (loading == generation.get()) {
+                        // nothing changed while loading
+                        config = current;
+                    }
                 }
             }
         }
@@ -134,6 +142,7 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
      */
     public void reload() {
         LOG.debug("XML data collection configuration changed, reloading it with the next access.");
+        generation.incrementAndGet();
         config = null;
     }
 
