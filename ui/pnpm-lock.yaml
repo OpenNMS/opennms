@@ -224,8 +224,8 @@ importers:
         specifier: ^17.6.0
         version: 17.6.0
       happy-dom:
-        specifier: ^20.11.2
-        version: 20.11.2
+        specifier: ^21.0.4
+        version: 21.0.4
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
@@ -240,10 +240,10 @@ importers:
         version: 6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.11(@types/node@25.6.0)(happy-dom@20.11.2)(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1))
+        version: 4.1.11(@types/node@25.6.0)(happy-dom@21.0.4)(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1))
       vitest-mock-extended:
         specifier: ^5.1.1
-        version: 5.1.1(typescript@5.9.3)(vitest@4.1.11(@types/node@25.6.0)(happy-dom@20.11.2)(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1)))
+        version: 5.1.1(typescript@5.9.3)(vitest@4.1.11(@types/node@25.6.0)(happy-dom@21.0.4)(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1)))
       vue-eslint-parser:
         specifier: ^10.4.1
         version: 10.4.1(eslint@10.4.1)
@@ -2009,8 +2009,8 @@ packages:
     resolution: {integrity: sha512-tSQXBXS/MWQOn/RKckawJ61vvsDpCom87JgxiYdGwHdOa0ht0vzUWDlfioofFCRU0L+6NGDt6XzbgoJvZkMeRQ==}
     engines: {node: '>=0.8.0'}
 
-  happy-dom@20.11.2:
-    resolution: {integrity: sha512-7MB+bJLkxu3SowAfBJbjW+c55kNz5tkR45gu2qzrxznezhLeN5YIlJbwUgSzlGc+qWoZ8Ykg71H5ezz69xixrw==}
+  happy-dom@21.0.4:
+    resolution: {integrity: sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw==}
     engines: {node: '>=20.0.0'}
 
   has-flag@4.0.0:
@@ -4576,7 +4576,7 @@ snapshots:
 
   hammerjs@2.0.8: {}
 
-  happy-dom@20.11.2:
+  happy-dom@21.0.4:
     dependencies:
       '@types/node': 25.6.0
       '@types/whatwg-mimetype': 3.0.2
@@ -5216,13 +5216,13 @@ snapshots:
       sass: 1.99.0
       yaml: 2.9.1
 
-  vitest-mock-extended@5.1.1(typescript@5.9.3)(vitest@4.1.11(@types/node@25.6.0)(happy-dom@20.11.2)(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1))):
+  vitest-mock-extended@5.1.1(typescript@5.9.3)(vitest@4.1.11(@types/node@25.6.0)(happy-dom@21.0.4)(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1))):
     dependencies:
       ts-essentials: 10.2.1(typescript@5.9.3)
       typescript: 5.9.3
-      vitest: 4.1.11(@types/node@25.6.0)(happy-dom@20.11.2)(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1))
+      vitest: 4.1.11(@types/node@25.6.0)(happy-dom@21.0.4)(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1))
 
-  vitest@4.1.11(@types/node@25.6.0)(happy-dom@20.11.2)(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1)):
+  vitest@4.1.11(@types/node@25.6.0)(happy-dom@21.0.4)(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1)):
     dependencies:
       '@vitest/expect': 4.1.11
       '@vitest/mocker': 4.1.11(vite@6.4.5(@types/node@25.6.0)(sass@1.99.0)(yaml@2.9.1))
@@ -5246,7 +5246,7 @@ snapshots:
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 25.6.0
-      happy-dom: 20.11.2
+      happy-dom: 21.0.4
     transitivePeerDependencies:
       - msw
 
