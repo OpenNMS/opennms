@@ -36,7 +36,7 @@
 #   app   everything else: scripts, config, web assets, empty directories
 #   src   the bundled source archive (changes every build, so it goes last)
 #
-# Files with identical content, mode and owner are hardlinked to each other
+# Archives with identical content, mode and owner are hardlinked to each other
 # (e.g. the copies of the same jar in lib/ and system/), and every group of
 # hardlinked files is kept inside one layer so the link survives in the image.
 #
@@ -57,8 +57,16 @@ LAYER_MTIME="${LAYER_MTIME:-946684800}"
 
 cd "${SRC}"
 
-if find . -name $'*\n*' -o -name '*\\*' | grep -q .; then
+# -print -quit instead of "| grep -q": under pipefail, find can be killed by
+# SIGPIPE once grep exits, which would make the check pass when it should fail.
+if [[ -n "$(find . \( -name $'*\n*' -o -name '*\\*' \) -print -quit)" ]]; then
   echo "split-layers: file names with newlines or backslashes are not supported" >&2
+  exit 1
+fi
+# Only regular files, directories and symlinks are placed into a layer.
+other="$(find . ! -type f ! -type d ! -type l -print -quit)"
+if [[ -n "${other}" ]]; then
+  echo "split-layers: unsupported file type (not a file, directory or symlink): ${other}" >&2
   exit 1
 fi
 
@@ -68,9 +76,17 @@ trap 'rm -rf "${WORK}"' EXIT
 ##
 # 1. Hardlink duplicates. Key = content hash + mode + owner, so a link never
 #    changes the permissions or ownership any path had before.
+#
+#    Only archives (*.jar, *.kar, *.war) are linked, and never under etc/,
+#    data/ or deploy/. Those directories hold user-editable files and are
+#    declared as VOLUMEs; Docker keeps hardlinks when it populates a volume
+#    from the image, so an in-place edit of one linked config file would
+#    silently change the others too. The archives are where the savings are.
 ##
 # Three line-aligned lists (xargs without -P keeps the input order).
-find . -type f -size +0 -print0 | sort -z > "${WORK}/paths0"
+find . \( -path ./etc -o -path ./data -o -path ./deploy \) -prune -o \
+  -type f -size +0 \( -name '*.jar' -o -name '*.kar' -o -name '*.war' \) -print0 \
+  | sort -z > "${WORK}/paths0"
 xargs -0 -r sha256sum < "${WORK}/paths0" | cut -c1-64 > "${WORK}/hash"
 xargs -0 -r stat -c '%a:%u:%g' < "${WORK}/paths0" > "${WORK}/meta"
 tr '\0' '\n' < "${WORK}/paths0" > "${WORK}/paths"
@@ -82,14 +98,25 @@ paste -d' ' "${WORK}/hash" "${WORK}/meta" "${WORK}/paths" \
 
 linked=0
 prev_key=""; canon=""
+# ln -f replaces a directory entry, which bumps that directory's mtime. Keep
+# the original mtime of every directory touched, and restore it afterwards,
+# so the app layer (which carries the directories) stays reproducible.
+declare -A dir_mtime
 while read -r key _ path; do
   if [[ "${key}" == "${prev_key}" ]]; then
+    dir="${path%/*}"
+    if [[ -z "${dir_mtime[${dir}]:-}" ]]; then
+      dir_mtime[${dir}]="$(stat -c '%.9Y' "${dir}")"
+    fi
     ln -f "${canon}" "${path}"
     linked=$((linked + 1))
   else
     prev_key="${key}"; canon="${path}"
   fi
 done < "${WORK}/keyed"
+for dir in "${!dir_mtime[@]}"; do
+  touch -d "@${dir_mtime[${dir}]}" "${dir}"
+done
 
 ##
 # 2. Classify every file. Volatility order: deps < app < onms < src; a group
@@ -150,6 +177,7 @@ for l in "${LAYERS[@]}"; do
   # the layer root carries the attributes of the install directory itself
   chmod --reference=. "${OUT}/${l}/${PREFIX}"
   chown --reference=. "${OUT}/${l}/${PREFIX}"
+  touch --reference=. "${OUT}/${l}/${PREFIX}"
 done
 
 for l in deps onms; do
