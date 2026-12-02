@@ -10,6 +10,18 @@
     <name>OpenNMS :: Features :: Config :: Upgrade</name>
     <packaging>bundle</packaging>
     <build>
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+            </testResource>
+            <testResource>
+                <!-- xml-datacollection-config.xsd for the 37.0.0 changelog. A dependency on protocols/xml would be a reactor cycle. -->
+                <directory>../../../protocols/xml/src/main/resources</directory>
+                <includes>
+                    <include>xsds/xml-datacollection-config.xsd</include>
+                </includes>
+            </testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <groupId>org.apache.felix</groupId>
