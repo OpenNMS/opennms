@@ -79,8 +79,8 @@ RUN groupadd \
         --shell /usr/bin/bash \
         opennms
 
-# If you copy from /opt/opennms to /opt/opennms the permissions are not preserved
-# We would have 755 for opennms:root instead of 775 and prevents writing lock files in /opt/opennms
+# The layer directories carry /opt/opennms with its final owner (10001:0) and
+# modes (775, so lock files can be written in /opt/opennms).
 COPY --link --from=core-tarball /layers/onms/ /opt/
 COPY --link --from=core-tarball /layers/app/ /opt/
 COPY --link --from=core-tarball /layers/src/ /opt/

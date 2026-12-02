@@ -74,8 +74,8 @@ RUN microdnf -y install ${REQUIRED_RPMS} && \
 ##
 FROM sentinel-base
 
-# If you copy from /opt/sentinel to /opt/sentinel the permissions are not preserved
-# We would have 755 for sentinel:root instead of 775 and prevents writing lock files in /opt/sentinel
+# The layer directories carry /opt/sentinel with its final owner (10001:0) and
+# modes (775, so lock files can be written in /opt/sentinel).
 COPY --link --from=sentinel-tarball /layers/onms/ /opt/
 COPY --link --from=sentinel-tarball /layers/app/ /opt/
 COPY --link --from=sentinel-tarball /layers/src/ /opt/
