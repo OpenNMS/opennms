@@ -109,7 +109,8 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
     public static String toGroupsConfigId(final String importGroup) {
         String id = importGroup.trim().replace('\\', '/');
         id = id.substring(id.lastIndexOf('/') + 1);
-        if (id.toLowerCase().endsWith(XML_EXTENSION)) {
+        // case sensitive, like the upgrade that named the configuration after the file: foo.XML became foo.XML
+        if (id.endsWith(XML_EXTENSION)) {
             id = id.substring(0, id.length() - XML_EXTENSION.length());
         }
         return id;
@@ -207,6 +208,10 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
      * missing in a stored configuration, e.g. {@code "request":{"parameter":[],"header":[]}} for a source without
      * request. Read as is, such a source would get a {@link org.opennms.protocols.xml.config.Request} where the XML
      * configuration had none.
+     *
+     * <p>An explicit but empty element is removed as well, so {@code <request/>} is read as no request at all. That
+     * is equivalent: an empty request means the defaults ({@code GET}, no parameters or headers), and so does a
+     * missing one.</p>
      */
     static JSONObject withoutEmptyContainers(final JSONObject json) {
         for (final String key : new ArrayList<>(json.keySet())) {

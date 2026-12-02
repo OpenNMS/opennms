@@ -286,7 +286,7 @@ public class XmlDataCollectionConfigDaoCmTest {
     @Test
     public void groupsConfigIdOfImportGroups() {
         assertThat(XmlDataCollectionConfigDaoCm.toGroupsConfigId("xml-datacollection/3gpp.core.xml"), equalTo("3gpp.core"));
-        assertThat(XmlDataCollectionConfigDaoCm.toGroupsConfigId(" xml-datacollection/foo.XML "), equalTo("foo"));
+        assertThat(XmlDataCollectionConfigDaoCm.toGroupsConfigId(" xml-datacollection/foo.XML "), equalTo("foo.XML"));
         assertThat(XmlDataCollectionConfigDaoCm.toGroupsConfigId("xml-datacollection\\foo.xml"), equalTo("foo"));
         assertThat(XmlDataCollectionConfigDaoCm.toGroupsConfigId("foo"), equalTo("foo"));
         assertThat(XmlDataCollectionConfigDaoCm.toGroupsConfigId("3gpp.full"), equalTo("3gpp.full"));
