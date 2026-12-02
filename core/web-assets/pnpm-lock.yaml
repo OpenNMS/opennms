@@ -146,8 +146,8 @@ importers:
         specifier: ^2.0.1
         version: 2.0.1
       ip-address:
-        specifier: ^10.7.4
-        version: 10.7.4
+        specifier: ^10.7.7
+        version: 10.7.7
       jquery:
         specifier: ^3.6.0
         version: 3.7.1
@@ -182,8 +182,8 @@ importers:
         specifier: ^3.7.2
         version: 3.7.2
       moment:
-        specifier: ^2.29.1
-        version: 2.30.1
+        specifier: ^2.31.0
+        version: 2.31.0
       popper.js:
         specifier: ^1.16.1
         version: 1.16.1
@@ -192,10 +192,10 @@ importers:
         version: 0.14.1
       tempusdominus-bootstrap-4:
         specifier: ^5.39.2
-        version: 5.39.2(bootstrap@4.6.2(jquery@3.7.1)(popper.js@1.16.1))(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.30.1)(popper.js@1.16.1)(tempusdominus-core@5.19.3(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.30.1))
+        version: 5.39.2(bootstrap@4.6.2(jquery@3.7.1)(popper.js@1.16.1))(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.31.0)(popper.js@1.16.1)(tempusdominus-core@5.19.3(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.31.0))
       tempusdominus-core:
         specifier: ^5.19.3
-        version: 5.19.3(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.30.1)
+        version: 5.19.3(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.31.0)
       ui-bootstrap4:
         specifier: ^3.0.7
         version: 3.0.7
@@ -1330,42 +1330,36 @@ packages:
     engines: {node: '>= 10.0.0'}
     cpu: [arm]
     os: [linux]
-    libc: [glibc]
 
   '@parcel/watcher-linux-arm-musl@2.5.6':
     resolution: {integrity: sha512-Ve3gUCG57nuUUSyjBq/MAM0CzArtuIOxsBdQ+ftz6ho8n7s1i9E1Nmk/xmP323r2YL0SONs1EuwqBp2u1k5fxg==}
     engines: {node: '>= 10.0.0'}
     cpu: [arm]
     os: [linux]
-    libc: [musl]
 
   '@parcel/watcher-linux-arm64-glibc@2.5.6':
     resolution: {integrity: sha512-f2g/DT3NhGPdBmMWYoxixqYr3v/UXcmLOYy16Bx0TM20Tchduwr4EaCbmxh1321TABqPGDpS8D/ggOTaljijOA==}
     engines: {node: '>= 10.0.0'}
     cpu: [arm64]
     os: [linux]
-    libc: [glibc]
 
   '@parcel/watcher-linux-arm64-musl@2.5.6':
     resolution: {integrity: sha512-qb6naMDGlbCwdhLj6hgoVKJl2odL34z2sqkC7Z6kzir8b5W65WYDpLB6R06KabvZdgoHI/zxke4b3zR0wAbDTA==}
     engines: {node: '>= 10.0.0'}
     cpu: [arm64]
     os: [linux]
-    libc: [musl]
 
   '@parcel/watcher-linux-x64-glibc@2.5.6':
     resolution: {integrity: sha512-kbT5wvNQlx7NaGjzPFu8nVIW1rWqV780O7ZtkjuWaPUgpv2NMFpjYERVi0UYj1msZNyCzGlaCWEtzc+exjMGbQ==}
     engines: {node: '>= 10.0.0'}
     cpu: [x64]
     os: [linux]
-    libc: [glibc]
 
   '@parcel/watcher-linux-x64-musl@2.5.6':
     resolution: {integrity: sha512-1JRFeC+h7RdXwldHzTsmdtYR/Ku8SylLgTU/reMuqdVD7CtLwf0VR1FqeprZ0eHQkO0vqsbvFLXUmYm/uNKJBg==}
     engines: {node: '>= 10.0.0'}
     cpu: [x64]
     os: [linux]
-    libc: [musl]
 
   '@parcel/watcher-win32-arm64@2.5.6':
     resolution: {integrity: sha512-3ukyebjc6eGlw9yRt678DxVF7rjXatWiHvTXqphZLvo7aC5NdEgFufVwjFfY51ijYEWpXbqF5jtrK275z52D4Q==}
@@ -3246,8 +3240,8 @@ packages:
   ionicons@2.0.1:
     resolution: {integrity: sha512-ySWjaL3PxB4JFMvr7/02sByWM7TQv1mrvRYFvUwFcVEEHEK/RKEP6MFhcnTmKhoPM6Ih6s5wH003fkVk1wiXLQ==}
 
-  ip-address@10.7.4:
-    resolution: {integrity: sha512-DWBMKyeM25D70nrIiTkgQth59/G+naKOTep6huF9j+GmeK3DMD60Zvxg5d5qQnz+38AHgou6ean2LECX+lrKDg==}
+  ip-address@10.7.7:
+    resolution: {integrity: sha512-He15rAs4jip5AEAz7XM9L+S6Y8LBMIDj6YewbYuJfmDnOCKWb+3TLOGnHFBTAIW7wpm5ohtZ+Xyo5PEaG+O2vQ==}
     engines: {node: '>= 12'}
 
   is-absolute-url@2.1.0:
@@ -3958,8 +3952,8 @@ packages:
   moment-timezone@0.5.48:
     resolution: {integrity: sha512-f22b8LV1gbTO2ms2j2z13MuPogNoh5UzxL3nzNAYKGraILnbGc9NEE6dyiiiLv46DGRb8A4kg8UKWLjPthxBHw==}
 
-  moment@2.30.1:
-    resolution: {integrity: sha512-uEmtNhbDOrWPFS+hdjFCBfy9f2YoyzRpwcl+DqpC6taX21FzsTLQVbMV/W7PzNSX6x/bhC1zA3c2UQ5NzH6how==}
+  moment@2.31.0:
+    resolution: {integrity: sha512-0acOTfMiWOheYS4eoWb80yYMb/JLvVv9SHbs2PehaDzfUG0Bw855SKyk0IKTnPGa5+U2bmi3W68l1+sGLX/pvw==}
 
   move-concurrently@1.0.1:
     resolution: {integrity: sha512-hdrFxZOycD/g6A6SoI2bB5NA/5NEqD0569+S47WZhPvm46sD50ZHdYaFmnua5lndde9rCHGjmfK7Z8BuCt/PcQ==}
@@ -8987,7 +8981,7 @@ snapshots:
 
   ionicons@2.0.1: {}
 
-  ip-address@10.7.4: {}
+  ip-address@10.7.7: {}
 
   is-absolute-url@2.1.0: {}
 
@@ -9902,9 +9896,9 @@ snapshots:
 
   moment-timezone@0.5.48:
     dependencies:
-      moment: 2.30.1
+      moment: 2.31.0
 
-  moment@2.30.1: {}
+  moment@2.31.0: {}
 
   move-concurrently@1.0.1:
     dependencies:
@@ -11073,19 +11067,19 @@ snapshots:
       minizlib: 3.1.0
       yallist: 5.0.0
 
-  tempusdominus-bootstrap-4@5.39.2(bootstrap@4.6.2(jquery@3.7.1)(popper.js@1.16.1))(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.30.1)(popper.js@1.16.1)(tempusdominus-core@5.19.3(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.30.1)):
+  tempusdominus-bootstrap-4@5.39.2(bootstrap@4.6.2(jquery@3.7.1)(popper.js@1.16.1))(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.31.0)(popper.js@1.16.1)(tempusdominus-core@5.19.3(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.31.0)):
     dependencies:
       bootstrap: 4.6.2(jquery@3.7.1)(popper.js@1.16.1)
       jquery: 3.7.1
-      moment: 2.30.1
+      moment: 2.31.0
       moment-timezone: 0.5.48
       popper.js: 1.16.1
-      tempusdominus-core: 5.19.3(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.30.1)
+      tempusdominus-core: 5.19.3(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.31.0)
 
-  tempusdominus-core@5.19.3(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.30.1):
+  tempusdominus-core@5.19.3(jquery@3.7.1)(moment-timezone@0.5.48)(moment@2.31.0):
     dependencies:
       jquery: 3.7.1
-      moment: 2.30.1
+      moment: 2.31.0
       moment-timezone: 0.5.48
 
   terser-webpack-plugin@1.4.6(webpack@4.47.0):
