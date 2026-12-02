@@ -194,6 +194,21 @@ public class XmlDataCollectionConfigDaoCmTest {
     }
 
     @Test
+    public void unreadableGroupsAreSkipped() {
+        store.put(GROUPS_CONFIG_NAME + "/3gpp.core", "{\"xml-group\":[{\"name\":{\"not\":\"a string\"}}]}");
+
+        assertThat(dao.getDataCollectionByName("3GPP-5min").getXmlSources().get(0).getXmlGroups().size(), equalTo(0));
+        assertThat("the other groups are still read",
+                dao.getDataCollectionByName("3GPP-15min").getXmlSources().get(0).getXmlGroups().size(), equalTo(3));
+    }
+
+    @Test
+    public void handlersAreRegisteredRightAway() {
+        assertThat(handlers.size(), equalTo(6));
+        assertThat(reads.get(), equalTo(0));
+    }
+
+    @Test
     public void missingConfigurationMeansNoCollections() {
         store.clear();
 

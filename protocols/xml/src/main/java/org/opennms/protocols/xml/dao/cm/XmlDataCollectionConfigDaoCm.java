@@ -24,12 +24,14 @@ package org.opennms.protocols.xml.dao.cm;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+
+import javax.annotation.PostConstruct;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.opennms.features.config.dao.api.ConfigDefinition;
+import org.opennms.features.config.exception.ConfigConversionException;
 import org.opennms.features.config.service.api.ConfigUpdateInfo;
 import org.opennms.features.config.service.api.ConfigurationManagerService;
 import org.opennms.features.config.service.api.EventType;
@@ -74,8 +76,6 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
 
     private ConfigurationManagerService configurationManagerService;
 
-    private final AtomicBoolean handlersRegistered = new AtomicBoolean(false);
-
     /** incremented with every change, so a change that arrives while loading is not lost */
     private final AtomicLong generation = new AtomicLong();
 
@@ -84,11 +84,18 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
     public XmlDataCollectionConfigDaoCm() {
     }
 
+    /**
+     * For use outside of Spring: registers the change handlers right away.
+     */
     public XmlDataCollectionConfigDaoCm(final ConfigurationManagerService configurationManagerService) {
         setConfigurationManagerService(configurationManagerService);
+        registerHandlers();
     }
 
-    @Autowired(required = false)
+    /**
+     * Required, so a context without a configuration manager fails at startup instead of at the first collection.
+     */
+    @Autowired
     public void setConfigurationManagerService(final ConfigurationManagerService configurationManagerService) {
         this.configurationManagerService = Objects.requireNonNull(configurationManagerService);
     }
@@ -147,7 +154,6 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
     }
 
     private XmlDataCollectionConfig load() {
-        registerHandlers();
         final long start = System.currentTimeMillis();
         final Optional<XmlDataCollectionConfig> json = read(CONFIG_NAME, ConfigDefinition.DEFAULT_CONFIG_ID, XmlDataCollectionConfig.class);
         if (json.isEmpty()) {
@@ -171,20 +177,28 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
         }
         for (final String importGroup : source.getImportGroupsList()) {
             final String groupsId = toGroupsConfigId(importGroup);
-            final Optional<XmlGroups> groups = read(GROUPS_CONFIG_NAME, groupsId, XmlGroups.class);
+            final Optional<XmlGroups> groups;
+            try {
+                groups = read(GROUPS_CONFIG_NAME, groupsId, XmlGroups.class);
+            } catch (ConfigConversionException e) {
+                // e.g. stored before a schema change; don't let it break the other groups and collections
+                LOG.error("Collection {}, source {}: imported groups '{}' (configuration {}/{}) can not be read and are ignored: {}",
+                        collection.getName(), source.getUrl(), importGroup, GROUPS_CONFIG_NAME, groupsId, ConfigConvertUtil.rootCauseMessage(e));
+                continue;
+            }
             if (groups.isPresent()) {
                 LOG.debug("Adding {} groups of {}/{} to source {} of collection {}.",
                         groups.get().getXmlGroups().size(), GROUPS_CONFIG_NAME, groupsId, source.getUrl(), collection.getName());
                 source.getXmlGroups().addAll(groups.get().getXmlGroups());
             } else {
-                LOG.warn("Collection {}, source {}: imported groups '{}' not found (configuration {}/{}).",
+                LOG.error("Collection {}, source {}: imported groups '{}' not found (configuration {}/{}), the source collects without them.",
                         collection.getName(), source.getUrl(), importGroup, GROUPS_CONFIG_NAME, groupsId);
             }
         }
     }
 
     private <T> Optional<T> read(final String configName, final String configId, final Class<T> type) {
-        return getConfigurationManagerService().getJSONConfiguration(configName, configId)
+        return configurationManagerService.getJSONConfiguration(configName, configId)
                 .map(json -> ConfigConvertUtil.jsonToObject(withoutEmptyContainers(json).toString(), type));
     }
 
@@ -217,23 +231,17 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
         return json;
     }
 
-    private void registerHandlers() {
-        if (!handlersRegistered.compareAndSet(false, true)) {
-            return;
-        }
-        final ConfigurationManagerService cms = getConfigurationManagerService();
+    /**
+     * Registers the handlers that drop the cached configuration whenever one of the two configurations changes.
+     */
+    @PostConstruct
+    public void registerHandlers() {
+        final ConfigurationManagerService cms = Objects.requireNonNull(configurationManagerService, "configurationManagerService");
         for (final String configName : new String[]{CONFIG_NAME, GROUPS_CONFIG_NAME}) {
             final ConfigUpdateInfo anyId = new ConfigUpdateInfo(configName, ConfigUpdateInfo.WILDCARD_ID);
             for (final EventType type : new EventType[]{EventType.CREATE, EventType.UPDATE, EventType.DELETE}) {
                 cms.registerEventHandler(type, anyId, info -> reload());
             }
         }
-    }
-
-    private ConfigurationManagerService getConfigurationManagerService() {
-        if (configurationManagerService == null) {
-            throw new IllegalStateException("No ConfigurationManagerService available to read the XML data collection configuration.");
-        }
-        return configurationManagerService;
     }
 }
