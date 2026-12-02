@@ -59,7 +59,6 @@
     "primevue": "^4.5.4",
     "rapidoc": "^10.1.0",
     "sass": "^1.75.0",
-    "sass-loader": "^14.1.1",
     "sigma": "^3.0.3",
     "splitpanes": "^3.1.5",
     "vite-svg-loader": "^4.0.0",
