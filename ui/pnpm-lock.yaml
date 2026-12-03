@@ -5,7 +5,6 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@antfu/utils': ^0.7.3
   '@humanfs/node': ^0.16.8
   ajv: ^6.14.0
   brace-expansion@>=5 <6: ^5.0.12
@@ -15,15 +14,10 @@ overrides:
   glob@>=9 <14: ^14.0.6
   immutable: ^5.1.9
   js-cookie: ^3.0.8
-  js-yaml@>=4 <5: ^4.3.1
-  micromatch: ^4.0.8
-  minimatch@>=7 <8: ^7.4.8
   minimatch@>=9 <11: ^11.0.8
-  picomatch@>=2 <3: ^2.3.2
   picomatch@>=4 <5: ^4.0.4
   postcss: ^8.5.26
   postcss-selector-parser: ^7.1.6
-  prismjs: ^1.30.0
   rollup: ^4.59.0
   shell-quote: ^1.11.0
   svgo: ^3.3.5
