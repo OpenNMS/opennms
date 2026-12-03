@@ -117,4 +117,34 @@ public class RequisitionNodeTest {
             assertEquals("Node foreign ID (frapevm045) contains multiple primary interfaces. Maximum one is allowed.", e.getMessage());
         }
     }
+
+    @Test
+    public void testValidPrimaryInterfaceFollowedByPrimaryInterfaceWithInvalidIpAddress() throws ValidationException {
+        final Requisition requisition = requisitionWithPrimaryInterfaces("172.21.65.45", "not-an-ip");
+        requisition.validate();
+        assertOnlyInterface(requisition, "172.21.65.45");
+    }
+
+    @Test
+    public void testPrimaryInterfaceWithInvalidIpAddressFollowedByValidPrimaryInterface() throws ValidationException {
+        final Requisition requisition = requisitionWithPrimaryInterfaces("not-an-ip", "172.21.65.45");
+        requisition.validate();
+        assertOnlyInterface(requisition, "172.21.65.45");
+    }
+
+    private static Requisition requisitionWithPrimaryInterfaces(final String firstIpAddr, final String secondIpAddr) {
+        return JaxbUtils.unmarshal(Requisition.class,
+                "<model-import xmlns=\"http://xmlns.opennms.org/xsd/config/model-import\" foreign-source=\"fs\">"
+                + "<node node-label=\"node1\" foreign-id=\"node1\">"
+                + "<interface ip-addr=\"" + firstIpAddr + "\" snmp-primary=\"P\"/>"
+                + "<interface ip-addr=\"" + secondIpAddr + "\" snmp-primary=\"P\"/>"
+                + "</node>"
+                + "</model-import>");
+    }
+
+    private static void assertOnlyInterface(final Requisition requisition, final String ipAddr) {
+        final RequisitionNode node = requisition.getNode("node1");
+        assertEquals(1, node.getInterfaces().size());
+        assertEquals(ipAddr, node.getInterfaces().get(0).getIpAddr().getHostAddress());
+    }
 }
