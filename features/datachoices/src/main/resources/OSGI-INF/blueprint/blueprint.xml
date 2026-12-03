@@ -38,6 +38,13 @@
     <reference id="applicationDao" interface="org.opennms.netmgt.dao.api.ApplicationDao" availability="mandatory"/>
     <reference id="outageDao" interface="org.opennms.netmgt.dao.api.OutageDao" availability="mandatory"/>
     <reference id="notificationDao" interface="org.opennms.netmgt.dao.api.NotificationDao" availability="mandatory"/>
+    <reference id="cdpLinkDao" interface="org.opennms.netmgt.enlinkd.persistence.api.CdpLinkDao" availability="mandatory"/>
+    <reference id="lldpLinkDao" interface="org.opennms.netmgt.enlinkd.persistence.api.LldpLinkDao" availability="mandatory"/>
+    <reference id="ospfLinkDao" interface="org.opennms.netmgt.enlinkd.persistence.api.OspfLinkDao" availability="mandatory"/>
+    <reference id="isisLinkDao" interface="org.opennms.netmgt.enlinkd.persistence.api.IsIsLinkDao" availability="mandatory"/>
+    <reference id="bridgeBridgeLinkDao" interface="org.opennms.netmgt.enlinkd.persistence.api.BridgeBridgeLinkDao" availability="mandatory"/>
+    <reference id="bridgeMacLinkDao" interface="org.opennms.netmgt.enlinkd.persistence.api.BridgeMacLinkDao" availability="mandatory"/>
+    <reference id="userDefinedLinkDao" interface="org.opennms.netmgt.enlinkd.persistence.api.UserDefinedLinkDao" availability="mandatory"/>
 
     <bean id="serviceConfigurationFactory" class="org.opennms.netmgt.config.ServiceConfigFactory" />
 
@@ -96,6 +103,13 @@
         <property name="applicationDao" ref="applicationDao"/>
         <property name="outageDao" ref="outageDao"/>
         <property name="notificationDao" ref="notificationDao"/>
+        <property name="cdpLinkDao" ref="cdpLinkDao"/>
+        <property name="lldpLinkDao" ref="lldpLinkDao"/>
+        <property name="ospfLinkDao" ref="ospfLinkDao"/>
+        <property name="isisLinkDao" ref="isisLinkDao"/>
+        <property name="bridgeBridgeLinkDao" ref="bridgeBridgeLinkDao"/>
+        <property name="bridgeMacLinkDao" ref="bridgeMacLinkDao"/>
+        <property name="userDefinedLinkDao" ref="userDefinedLinkDao"/>
         <property name="flowQueryService" ref="flowQueryService"/>
     </bean>
 

@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.TreeMap;
 import java.util.Collections;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
@@ -57,6 +58,7 @@ import org.apache.karaf.features.Feature;
 import org.apache.karaf.features.FeaturesService;
 import org.opennms.core.db.DataSourceFactoryBean;
 import org.opennms.core.ipc.sink.common.SinkStrategy;
+import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.core.rpc.common.RpcStrategy;
 import org.opennms.core.utils.SystemInfoUtils;
 import org.opennms.core.utils.TimeSeries;
@@ -84,6 +86,15 @@ import org.opennms.netmgt.dao.api.NotificationDao;
 import org.opennms.netmgt.dao.api.OutageDao;
 import org.opennms.netmgt.dao.api.ProvisiondConfigurationDao;
 import org.opennms.netmgt.dao.api.SnmpInterfaceDao;
+import org.opennms.netmgt.enlinkd.model.BridgeMacLink;
+import org.opennms.netmgt.enlinkd.model.BridgeMacLink.BridgeMacLinkType;
+import org.opennms.netmgt.enlinkd.persistence.api.BridgeBridgeLinkDao;
+import org.opennms.netmgt.enlinkd.persistence.api.BridgeMacLinkDao;
+import org.opennms.netmgt.enlinkd.persistence.api.CdpLinkDao;
+import org.opennms.netmgt.enlinkd.persistence.api.IsIsLinkDao;
+import org.opennms.netmgt.enlinkd.persistence.api.LldpLinkDao;
+import org.opennms.netmgt.enlinkd.persistence.api.OspfLinkDao;
+import org.opennms.netmgt.enlinkd.persistence.api.UserDefinedLinkDao;
 import org.opennms.netmgt.flows.api.FlowQueryService;
 import org.opennms.netmgt.flows.filter.api.Filter;
 import org.opennms.netmgt.flows.filter.api.TimeRangeFilter;
@@ -179,6 +190,19 @@ public class UsageStatisticsReporter implements StateChangeHandler {
 
     private NotificationDao m_notificationDao;
 
+    private CdpLinkDao m_cdpLinkDao;
+
+    private LldpLinkDao m_lldpLinkDao;
+
+    private OspfLinkDao m_ospfLinkDao;
+
+    private IsIsLinkDao m_isisLinkDao;
+
+    private BridgeBridgeLinkDao m_bridgeBridgeLinkDao;
+
+    private BridgeMacLinkDao m_bridgeMacLinkDao;
+
+    private UserDefinedLinkDao m_userDefinedLinkDao;
 
     private FlowQueryService flowQueryService;
 
@@ -321,6 +345,8 @@ public class UsageStatisticsReporter implements StateChangeHandler {
         usageStatisticsReport.setDcbWebUiEntries(m_usageAnalyticDao.getValueByMetricName(UsageAnalyticMetricName.DCB_WEBUI_ENTRY.toString()));
         usageStatisticsReport.setNodesWithDeviceConfigBySysOid(m_deviceConfigDao.getNumberOfNodesWithDeviceConfigBySysOid());
         usageStatisticsReport.setApplianceCounts(this.getApplianceCountByModel());
+        // Enlinkd statistics
+        usageStatisticsReport.setEnlinkdLinksByProtocol(getEnlinkdLinksByProtocol());
         // Container
         usageStatisticsReport.setInContainer(this.isContainerized());
 
@@ -583,6 +609,20 @@ public class UsageStatisticsReporter implements StateChangeHandler {
         return appliances;
     }
 
+    Map<String, Long> getEnlinkdLinksByProtocol() {
+        final Map<String, Long> links = new TreeMap<>();
+        links.put("CDP", (long) m_cdpLinkDao.countAll());
+        links.put("LLDP", (long) m_lldpLinkDao.countAll());
+        links.put("OSPF", (long) m_ospfLinkDao.countAll());
+        links.put("ISIS", (long) m_isisLinkDao.countAll());
+        // Forwarder entries are FDB rows, not links: only BRIDGE_LINK MAC links reach the topology
+        final long bridgeMacLinks = m_bridgeMacLinkDao.countMatching(new CriteriaBuilder(BridgeMacLink.class)
+                .eq("linkType", BridgeMacLinkType.BRIDGE_LINK).toCriteria());
+        links.put("BRIDGE", m_bridgeBridgeLinkDao.countAll() + bridgeMacLinks);
+        links.put("USERDEFINED", (long) m_userDefinedLinkDao.countAll());
+        return links;
+    }
+
     public void setUrl(String url) {
         m_url = url;
     }
@@ -638,6 +678,35 @@ public class UsageStatisticsReporter implements StateChangeHandler {
     public void setNotificationDao(NotificationDao notificationDao){
         m_notificationDao = notificationDao;
     }
+
+    public void setCdpLinkDao(CdpLinkDao cdpLinkDao) {
+        m_cdpLinkDao = cdpLinkDao;
+    }
+
+    public void setLldpLinkDao(LldpLinkDao lldpLinkDao) {
+        m_lldpLinkDao = lldpLinkDao;
+    }
+
+    public void setOspfLinkDao(OspfLinkDao ospfLinkDao) {
+        m_ospfLinkDao = ospfLinkDao;
+    }
+
+    public void setIsisLinkDao(IsIsLinkDao isisLinkDao) {
+        m_isisLinkDao = isisLinkDao;
+    }
+
+    public void setBridgeBridgeLinkDao(BridgeBridgeLinkDao bridgeBridgeLinkDao) {
+        m_bridgeBridgeLinkDao = bridgeBridgeLinkDao;
+    }
+
+    public void setBridgeMacLinkDao(BridgeMacLinkDao bridgeMacLinkDao) {
+        m_bridgeMacLinkDao = bridgeMacLinkDao;
+    }
+
+    public void setUserDefinedLinkDao(UserDefinedLinkDao userDefinedLinkDao) {
+        m_userDefinedLinkDao = userDefinedLinkDao;
+    }
+
     public void setFeaturesService(FeaturesService featuresService) {
         m_featuresService = featuresService;
     }

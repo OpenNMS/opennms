@@ -62,6 +62,11 @@ public class UsageStatisticsReportDTOTest {
         usageStatisticsReport.setOnmsStartupTimeSeconds(1000L);
         usageStatisticsReport.setInContainer(false);
         usageStatisticsReport.setFlowCountPerSecond(0l);
+
+        final Map<String, Long> enlinkdLinksByProtocol = new TreeMap<>();
+        enlinkdLinksByProtocol.put("CDP", 4L);
+        enlinkdLinksByProtocol.put("LLDP", 7L);
+        usageStatisticsReport.setEnlinkdLinksByProtocol(enlinkdLinksByProtocol);
         String actualJson = usageStatisticsReport.toJson();
         System.err.println(actualJson);
 
@@ -83,6 +88,7 @@ public class UsageStatisticsReportDTOTest {
             "\"dcbSucceed\":0," +
             "\"dcbWebUiEntries\":0," +
             "\"destinationPathCount\":-1," +
+            "\"enlinkdLinksByProtocol\":{\"CDP\":4,\"LLDP\":7}," +
             "\"eventLogsProcessed\":0," +
             "\"events\":0," +
             "\"eventsLastHours\":0," +

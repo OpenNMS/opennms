@@ -100,6 +100,8 @@ public class UsageStatisticsReportDTO {
 
     private Map<String, Long> m_applianceCounts = Collections.emptyMap();
 
+    private Map<String, Long> m_enlinkdLinksByProtocol = Collections.emptyMap();
+
     private boolean m_inContainer;
     public int getNotifications() {return notifications;}
 
@@ -570,6 +572,14 @@ public class UsageStatisticsReportDTO {
         m_applianceCounts = applianceCounts;
     }
 
+
+    public Map<String, Long> getEnlinkdLinksByProtocol() {
+        return m_enlinkdLinksByProtocol;
+    }
+
+    public void setEnlinkdLinksByProtocol(Map<String, Long> enlinkdLinksByProtocol) {
+        m_enlinkdLinksByProtocol = enlinkdLinksByProtocol;
+    }
 
     public long getFlowCountPerSecond() {
         return m_flowCountPerSecond;

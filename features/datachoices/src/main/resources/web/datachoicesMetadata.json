@@ -136,7 +136,7 @@
             "key": "enlinkdLinksByProtocol",
             "name": "Enlinkd: Links by protocol",
             "description": "Number of links found by Enlinkd, broken down by link protocol",
-            "datatype": "number"
+            "datatype": "object"
         },
         {
             "key": "enlinkdNodesWithLinks",

@@ -23,6 +23,7 @@ It publishes them to an aggregated list of statistics from all participating use
 * Number of IP interfaces in the `ipinterface` table.
 * Number of nodes in the `node` table.
 * Number of nodes, grouped by system OID.
+* Number of Enlinkd links, grouped by protocol (CDP, LLDP, OSPF, IS-IS, bridge, and user-defined).
 * Number of locations.
 * Number of Minions.
 * Number of provisiond requisitions, by scheme.
