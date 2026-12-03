@@ -27,6 +27,12 @@ oneTimeSetUp() {
   makeFakeJava "$TESTDIR/9-openjdk" true "9.0.4" "13"
   makeFakeJava "$TESTDIR/11-openjdk" true "11.0.2" "9-LTS"
   makeFakeJava "$TESTDIR/17-openjdk" true "17-ea" "26-2439"
+
+  BROKEN_JAVA="${TESTDIR}-broken/bin/java"
+  rm -rf "${TESTDIR}-broken"
+  mkdir -p "${TESTDIR}-broken/bin"
+  printf '#!/usr/bin/env bash\necho "Error: Permission denied" >&2\nexit 1\n' > "$BROKEN_JAVA"
+  chmod 755 "$BROKEN_JAVA"
 }
 
 oneTimeTearDown() {
@@ -96,6 +102,15 @@ testMatchingJavaSpecifiedIsNotInRange() {
   output="$(runFindJava -s -v 8 9 "$TESTDIR/1.6-oracle/bin/java")"
   assertFalse "$?"
   assertEquals "No match found!" "$output"
+}
+
+testUnparseableJavaVersionIsSkipped() {
+  output="$(runFindJava -s -v 8 99 "$BROKEN_JAVA")"
+  assertFalse "$?"
+  assertContains "$output" "WARNING: unable to determine the version of ${TESTDIR}-broken/bin/java"
+  assertContains "$output" "Error: Permission denied"
+  assertNotContains "$output" "integer expression expected"
+  assertContains "$output" "No match found!"
 }
 
 # shellcheck disable=SC1090,SC1091
