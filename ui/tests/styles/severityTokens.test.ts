@@ -24,6 +24,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as sass from 'sass'
 import { describe, expect, it } from 'vitest'
+import OpenNMSPreset from '@/theme/opennms-preset'
 
 // happy-dom cannot compute CSS custom properties, so the stylesheets are compiled with sass, as
 // the build does, and the custom properties are resolved here through their var() chains.
@@ -78,12 +79,11 @@ const menu = compile('styles/onms-theme.scss')
 const themes = [['light', '.open-light'], ['dark', '.open-dark']] as const
 
 describe('severity theme tokens', () => {
-  it.each(themes)('%s theme draws Normal in the success green, icon and availability badge alike', (_name, selector) => {
+  it.each(themes)('%s theme draws Normal in the success green, icon and availability figure alike', (_name, selector) => {
     const value = resolver(spa, selector)
 
     expect(value('--onms-severity-normal-bg')).toBe(value('--onms-success'))
-    expect(value('--onms-availability-normal-bg')).toBe(value('--onms-success'))
-    expect(value('--onms-availability-normal-fg')).toBe(value('--onms-severity-normal-fg'))
+    expect(value('--onms-availability-normal-text')).toBe(value('--onms-success'))
   })
 
   it('draws Critical in the error red in light, and the red error icon colour in dark', () => {
@@ -116,7 +116,7 @@ describe('severity theme tokens', () => {
 
   // The rule onms-theme.scss states: each glyph is whichever of white and near-black contrasts more
   // with its circle. PrimeVue's own tokens are set at runtime, so their values are given here.
-  const PRIMEVUE = new Map([['var(--p-red-500)', '#ef4444']])
+  const PRIMEVUE = new Map([['var(--p-red-500)', '#ef4444'], ['var(--p-red-400)', '#f87171']])
   const GLYPHS = ['#ffffff', '#0a0c1b']
 
   const luminance = (hex: string): number => {
@@ -144,6 +144,44 @@ describe('severity theme tokens', () => {
       const best = [...GLYPHS].sort((a, b) => contrast(bg, b) - contrast(bg, a))[0]
 
       expect(value(`--onms-severity-${key}-fg`).toLowerCase(), `${key} glyph on ${bg}`).toBe(best)
+    }
+  })
+
+  // AvailabilityBadge draws a figure in --onms-availability-<level>-text on a chip that is
+  // color-mix(in srgb, <severity colour> <chip tint>, <surface>). Both must hold body-text contrast:
+  // the chip as drawn, and the bare surface, should the chip be dropped for plain coloured text.
+  const hexChannels = (hex: string): number[] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+  const mixOver = (top: string, bottom: string, share: number): string => {
+    const [t, b] = [hexChannels(top), hexChannels(bottom)]
+
+    return '#' + t.map((c, i) => Math.round(c * share + b[i]! * (1 - share)).toString(16).padStart(2, '0')).join('')
+  }
+
+  it.each(themes)('%s theme draws each availability figure at 4.5:1 or better, on its chip and on the bare surface', (name, selector) => {
+    const value = resolver(spa, selector)
+    const hexOf = (token: string): string => {
+      const raw = value(token)
+
+      return (PRIMEVUE.get(raw) ?? raw).toLowerCase()
+    }
+
+    // --onms-surface is PrimeVue's content background, which the preset sets per scheme.
+    expect(value('--onms-surface')).toBe('var(--p-content-background)')
+
+    // definePreset types its result as Aura's preset, which does not declare our overrides.
+    const preset = OpenNMSPreset as unknown as { semantic: { colorScheme: Record<string, { content: { background: string }}> }}
+    const surface = preset.semantic.colorScheme[name]!.content.background.toLowerCase()
+    const tint = value('--onms-availability-chip-tint')
+
+    expect(tint).toMatch(/^\d+%$/)
+
+    for (const key of ['critical', 'warning', 'normal']) {
+      const text = hexOf(`--onms-availability-${key}-text`)
+      const chip = mixOver(hexOf(`--onms-severity-${key}-bg`), surface, parseFloat(tint) / 100)
+
+      expect(text, `${key} text`).toMatch(/^#[0-9a-f]{6}$/)
+      expect(contrast(text, chip), `${key} text ${text} on chip ${chip}`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(text, surface), `${key} text ${text} on ${surface}`).toBeGreaterThanOrEqual(4.5)
     }
   })
 })

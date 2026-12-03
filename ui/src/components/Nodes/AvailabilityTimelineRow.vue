@@ -151,6 +151,9 @@ const monitored = computed(() => isServiceMonitored(props.row))
   // As the interface rows: the timeline's own rule for this column is scoped to it, and does not
   // reach the cells of this component.
   white-space: nowrap;
+  // The interface row above has no side padding, but these cells kept the browser's 1px, which set
+  // each service's fixed-width chip 1px left of its interface's.
+  padding-right: 0;
 }
 
 .strip {
