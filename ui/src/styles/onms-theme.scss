@@ -87,11 +87,37 @@
   --onms-shade-3: rgba(10, 12, 27, 0.24);
   --onms-success: #0b720c;
   --onms-error: #a5021f;
+  // An error icon on a tag or badge: a red that still reads as red. Same as --onms-error here.
+  --onms-error-icon: #a5021f;
   --onms-warning: #fbe947;
   --onms-major: #e35302;
   --onms-minor: #ffac26;
+  // Severity colors: Critical is the error red and Normal the success green, in both themes.
+  --onms-critical: var(--onms-error);
+  --onms-normal: var(--onms-success);
   --onms-cleared: #757575;
   --onms-indeterminate: #0092c7;
+
+  // Severity icons (SeverityIcon): the circle (bg) and the glyph on it (fg). Each glyph is the one
+  // of white and near-black with the higher contrast on its circle.
+  --onms-severity-critical-bg: var(--onms-critical);
+  --onms-severity-critical-fg: #ffffff;
+  --onms-severity-major-bg: var(--onms-major);
+  --onms-severity-major-fg: #0a0c1b;
+  --onms-severity-minor-bg: var(--onms-minor);
+  --onms-severity-minor-fg: #0a0c1b;
+  --onms-severity-warning-bg: var(--onms-warning);
+  --onms-severity-warning-fg: #0a0c1b;
+  --onms-severity-normal-bg: var(--onms-normal);
+  --onms-severity-normal-fg: #ffffff;
+  --onms-severity-indeterminate-bg: var(--onms-indeterminate);
+  --onms-severity-indeterminate-fg: #0a0c1b;
+  --onms-severity-none-bg: var(--onms-cleared);
+  --onms-severity-none-fg: #ffffff;
+
+  // Availability badges (AvailabilityBadge): the normal level shares the severity-normal colors.
+  --onms-availability-normal-bg: var(--onms-severity-normal-bg);
+  --onms-availability-normal-fg: var(--onms-severity-normal-fg);
 }
 
 .open-dark {
@@ -112,9 +138,34 @@
   --onms-shade-3: rgba(255, 255, 255, 0.24);
   --onms-success: #83ee7d;
   --onms-error: #ffa3b5;
+  // --onms-error is a pink in this theme, so an error icon would read as pink; PrimeVue's red instead.
+  --onms-error-icon: var(--p-red-500);
   --onms-warning: #fbe947;
   --onms-major: #e35302;
   --onms-minor: #ffac26;
+  // Critical is the red error icon, not the pink --onms-error. Normal is the success green.
+  --onms-critical: var(--onms-error-icon);
+  --onms-normal: var(--onms-success);
   --onms-cleared: #b7b7b7;
   --onms-indeterminate: #20b9f0;
+
+  // As in the light theme.
+  --onms-severity-critical-bg: var(--onms-critical);
+  --onms-severity-critical-fg: #0a0c1b;
+  --onms-severity-major-bg: var(--onms-major);
+  --onms-severity-major-fg: #0a0c1b;
+  --onms-severity-minor-bg: var(--onms-minor);
+  --onms-severity-minor-fg: #0a0c1b;
+  --onms-severity-warning-bg: var(--onms-warning);
+  --onms-severity-warning-fg: #0a0c1b;
+  --onms-severity-normal-bg: var(--onms-normal);
+  --onms-severity-normal-fg: #0a0c1b;
+  --onms-severity-indeterminate-bg: var(--onms-indeterminate);
+  --onms-severity-indeterminate-fg: #0a0c1b;
+  --onms-severity-none-bg: var(--onms-cleared);
+  --onms-severity-none-fg: #0a0c1b;
+
+  // Availability badges, as in the light theme.
+  --onms-availability-normal-bg: var(--onms-severity-normal-bg);
+  --onms-availability-normal-fg: var(--onms-severity-normal-fg);
 }

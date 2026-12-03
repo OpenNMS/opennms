@@ -54,6 +54,7 @@ import org.apache.kafka.streams.kstream.GlobalKTable;
 import org.apache.kafka.streams.kstream.KStream;
 import org.apache.kafka.streams.kstream.KTable;
 import org.apache.kafka.streams.kstream.Materialized;
+import org.apache.kafka.streams.state.KeyValueIterator;
 import org.apache.kafka.streams.state.QueryableStoreTypes;
 import org.apache.kafka.streams.state.ReadOnlyKeyValueStore;
 import org.opennms.core.ipc.common.kafka.Utils;
@@ -430,14 +431,17 @@ public class KafkaAlarmDataSync implements AlarmDataStore, Runnable {
     @Override
     public Map<String, OpennmsModelProtos.Alarm> getAlarms() {
         final Map<String, OpennmsModelProtos.Alarm> alarmsByReductionKey = new LinkedHashMap<>();
-        getAlarmTableNow().all().forEachRemaining(kv -> {
-            try {
-                alarmsByReductionKey.put(kv.key, kv.value != null ? OpennmsModelProtos.Alarm.parseFrom(kv.value) : null);
-            } catch (InvalidProtocolBufferException e) {
-                LOG.error("Failed to parse alarm for bytes at reduction key '{}'. Alarm will be empty in map.", kv.key);
-                alarmsByReductionKey.put(kv.key, null);
-            }
-        });
+        // The iterator must be closed, otherwise RocksDB keeps every SST file it references
+        try (KeyValueIterator<String, byte[]> alarms = getAlarmTableNow().all()) {
+            alarms.forEachRemaining(kv -> {
+                try {
+                    alarmsByReductionKey.put(kv.key, kv.value != null ? OpennmsModelProtos.Alarm.parseFrom(kv.value) : null);
+                } catch (InvalidProtocolBufferException e) {
+                    LOG.error("Failed to parse alarm for bytes at reduction key '{}'. Alarm will be empty in map.", kv.key);
+                    alarmsByReductionKey.put(kv.key, null);
+                }
+            });
+        }
         return alarmsByReductionKey;
     }
 

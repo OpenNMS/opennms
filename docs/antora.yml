@@ -1,9 +1,9 @@
 name: horizon
-version: '37'
+version: '38'
 title: Horizon
 asciidoc:
   attributes:
-    full-display-version: '37.0.0-SNAPSHOT'
+    full-display-version: '38.0.0-SNAPSHOT'
     package-prefix: opennms
     experimental: true
     source-language: asciidoc@

@@ -20,7 +20,8 @@
 /// License.
 ///
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import GraphCollectionGrid from '@/components/GraphCollections/GraphCollectionGrid.vue'
 import { formatGraphInstant, graphTimeFor, spaRouteForLegacyLink } from '@/components/GraphCollections/graphCollectionTime'
@@ -72,11 +73,23 @@ const GraphStub = {
   template: '<div data-test="graph-stub" :data-canvas="canvasId" :data-start="time.startTime" :data-format="time.format" />'
 }
 
+// the ad-hoc cell owns a store and a query pipeline; record what it was handed
+const AdhocStub = {
+  props: ['canvasId', 'adhocState', 'start', 'end'],
+  template: '<div data-test="adhoc-stub" :data-canvas="canvasId" :data-state="adhocState" :data-start="start" />'
+}
+
 const mountGrid = (value: ResolvedGraphCollection) => mount(GraphCollectionGrid, {
   props: { collection: value },
   global: {
-    stubs: { Graph: GraphStub, 'router-link': { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' }}
+    stubs: { Graph: GraphStub, AdhocCollectionGraph: AdhocStub, 'router-link': { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' }}
   }
+})
+
+const STATE = 'nf=rtr&df=ifHCInOctets&n=2&title=Uplinks'
+const adhoc = (index: number, over: Partial<ResolvedGraphCollectionGraph> = {}): ResolvedGraphCollectionGraph => ({
+  index, kind: 'adhoc', title: '', timespan: '1_day', graphtype: null, resourceId: null, resource: null,
+  adhocState: STATE, valid: true, error: null, start: END - DAY, end: END, ...over
 })
 
 describe('GraphCollectionGrid.vue', () => {
@@ -127,6 +140,56 @@ describe('GraphCollectionGrid.vue', () => {
     const wrapper = mountGrid(collection([graph(0, { title: '' })]))
     expect(wrapper.find('[data-test="gc-title"]').text()).toBe('Bits In/Out')
   })
+
+  it('draws an ad-hoc entry from its stored state over the window, with a link into the builder on that window', () => {
+    const wrapper = mountGrid(collection([graph(0), adhoc(1)]))
+    const stub = wrapper.find('[data-test="adhoc-stub"]')
+    expect(stub.attributes('data-state')).toBe(STATE)
+    expect(stub.attributes('data-start')).toBe(String(END - DAY))
+    // the id names the cell's place, not its state: it becomes DOM ids and the cell's store id
+    expect(stub.attributes('data-canvas')).toBe('gc-3-1')
+    // one prefab graph, one ad-hoc graph, and neither cell draws the other kind
+    expect(wrapper.findAll('[data-test="graph-stub"]')).toHaveLength(1)
+    // the entry has no title of its own, so the one the builder stored is used
+    expect(wrapper.findAll('[data-test="gc-title"]')[1].text()).toBe('Uplinks')
+    expect(wrapper.findAll('[data-test="gc-detail"]')).toHaveLength(1)
+    const builder = JSON.parse(wrapper.find('[data-test="gc-builder"]').attributes('href') as string)
+    expect(builder.path).toBe('/adhoc-graphs')
+    expect(builder.query).toMatchObject({ nf: 'rtr', df: 'ifHCInOctets', n: '2', title: 'Uplinks', start: String((END - DAY) / 1000), end: String(END / 1000), fmt: 'hours' })
+  })
+
+  it('keeps an ad-hoc cell, and its store, when the window moves, and only hands it the new window', async () => {
+    const wrapper = mountGrid(collection([graph(0), adhoc(1)]))
+    const before = wrapper.findComponent(AdhocStub)
+    const canvas = before.attributes('data-canvas')
+    await wrapper.setProps({ collection: collection([graph(0, { start: END - 2 * DAY }), adhoc(1, { start: END - 2 * DAY })]) })
+    const after = wrapper.findComponent(AdhocStub)
+    // Compare with ===, not toBe: a failed Object.is makes Vitest deep-compare the two
+    // component proxies for its message, and enumerating their keys is a Vue warning.
+    expect(after.vm === before.vm).toBe(true)
+    expect(after.attributes('data-canvas')).toBe(canvas)
+    expect(after.attributes('data-start')).toBe(String(END - 2 * DAY))
+  })
+
+  it('remakes an ad-hoc cell when a refresh brings a different definition to its index', async () => {
+    const wrapper = mountGrid(collection([adhoc(0)]))
+    const before = wrapper.findComponent(AdhocStub)
+    // the entry was edited, or another one now sits at this index: the old sources must not be drawn under the new title
+    await wrapper.setProps({ collection: collection([adhoc(0, { adhocState: 'nf=core&df=ifHCOutOctets&n=1&title=Downlinks' })]) })
+    const after = wrapper.findComponent(AdhocStub)
+    // === rather than toBe, as above
+    expect(after.vm === before.vm).toBe(false)
+    expect(after.attributes('data-canvas')).toBe(before.attributes('data-canvas'))
+    expect(after.attributes('data-state')).toBe('nf=core&df=ifHCOutOctets&n=1&title=Downlinks')
+    expect(wrapper.find('[data-test="gc-title"]').text()).toBe('Downlinks')
+  })
+
+  it('shows the placeholder for an ad-hoc entry the server flags, without a chart', () => {
+    const wrapper = mountGrid(collection([adhoc(0, { valid: false, error: 'Unknown timespan \'fortnight\'.' })]))
+    expect(wrapper.find('[data-test="adhoc-stub"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="gc-placeholder"]').text()).toContain('fortnight')
+    expect(wrapper.find('[data-test="gc-title"]').text()).toBe('Uplinks')
+  })
 })
 
 describe('graphCollectionTime', () => {
@@ -141,5 +204,34 @@ describe('graphCollectionTime', () => {
   it('maps only the node page onto an SPA route', () => {
     expect(spaRouteForLegacyLink('element/node.jsp?node=42')).toBe('/node/42')
     expect(spaRouteForLegacyLink('element/snmpinterface.jsp?node=1&ifindex=2')).toBeNull()
+  })
+
+  it('puts the CSV download in the cell header, driving the graph it draws', async () => {
+    const downloadCsv = vi.fn()
+    const ExposingGraph = defineComponent({
+      props: ['canvasId', 'definition', 'resourceId', 'time', 'label', 'isSingleGraph', 'showActions'],
+      setup(props, { expose }) {
+        expose({ downloadCsv, hasData: true })
+        return () => h('div', { 'data-test': 'graph-stub', 'data-actions': String(props.showActions) })
+      }
+    })
+    const wrapper = mount(GraphCollectionGrid, {
+      props: { collection: collection([graph(0)]) },
+      global: { stubs: { Graph: ExposingGraph, 'router-link': { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' }}}
+    })
+    await nextTick()
+
+    // the graph's own action bar is off; the header carries CSV and Detail
+    expect(wrapper.find('[data-test="graph-stub"]').attributes('data-actions')).toBe('false')
+    const csv = wrapper.find('[data-test="gc-csv"]')
+    expect(csv.attributes('disabled')).toBeUndefined()
+    await csv.trigger('click')
+    expect(downloadCsv).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('.gc-cell__actions [data-test="gc-detail"]').exists()).toBe(true)
+  })
+
+  it('offers no CSV download for an ad-hoc entry', () => {
+    const wrapper = mountGrid(collection([adhoc(0)]))
+    expect(wrapper.find('[data-test="gc-csv"]').exists()).toBe(false)
   })
 })

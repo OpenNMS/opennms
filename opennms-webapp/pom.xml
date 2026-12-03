@@ -3,7 +3,7 @@
   <parent>
     <artifactId>opennms</artifactId>
     <groupId>org.opennms</groupId>
-    <version>37.0.0-SNAPSHOT</version>
+    <version>38.0.0-SNAPSHOT</version>
   </parent>
   <modelVersion>4.0.0</modelVersion>
   <artifactId>opennms-webapp</artifactId>
@@ -231,7 +231,6 @@
               org.opennms.web.element,
               org.opennms.web.event,
               org.opennms.web.graph,
-              org.opennms.web.mail,
               org.opennms.web.nodelabel
               -->
               !*
@@ -914,12 +913,6 @@
           <artifactId>concurrent</artifactId>
         </exclusion>
       </exclusions>
-    </dependency>
-    <dependency>
-      <groupId>org.freemarker</groupId>
-      <artifactId>freemarker</artifactId>
-      <version>${freemarkerVersion}</version>
-      <scope>${onmsLibScope}</scope>
     </dependency>
     <dependency>
       <groupId>org.opennms.features.topology</groupId>

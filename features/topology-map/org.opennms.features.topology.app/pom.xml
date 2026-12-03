@@ -6,7 +6,7 @@
         <relativePath>../poms/compiled/</relativePath>
         <groupId>org.opennms.features.topology.build</groupId>
         <artifactId>compiled-bundle-settings</artifactId>
-        <version>37.0.0-SNAPSHOT</version>
+        <version>38.0.0-SNAPSHOT</version>
     </parent>
 
     <modelVersion>4.0.0</modelVersion>
@@ -40,6 +40,10 @@
                     <excludes>
                         <exclude>**/*GwtTest.java</exclude>
                     </excludes>
+                    <systemPropertyVariables>
+                        <!-- verified against the jsoup shaded into jinjava by JinjavaHtmlFiltersTest -->
+                        <jsoupVersion>${jsoupVersion}</jsoupVersion>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>
@@ -219,9 +223,9 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>com.hubspot.jinjava</groupId>
-            <artifactId>jinjava</artifactId>
-            <version>2.8.3</version>
+            <groupId>org.opennms.dependencies</groupId>
+            <artifactId>org.opennms.dependencies.jinjava-shaded</artifactId>
+            <version>${project.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

@@ -153,6 +153,15 @@ public class MibRestService implements MibRestApi {
     }
 
     @Override
+    public Response findEventConflicts(final String source, final String eventsXml) {
+        try {
+            return Response.ok(mibFileService.findEventConflicts(source, eventsXml)).build();
+        } catch (Exception e) {
+            return errorResponse(e);
+        }
+    }
+
+    @Override
     public Response generateDataCollection(final String name) {
         try {
             return Response.ok(mibFileService.generateDataCollection(name)).build();

@@ -47,17 +47,17 @@ License.
         v-for="row in rows"
         :key="row.nodeId"
         class="nodes-alarms__row"
-        :style="shade ? { backgroundColor: severityTint(row.maxSeverity) } : undefined"
+        :class="shade ? severityTintClass(row.maxSeverity) : undefined"
       >
-        <span
+        <SeverityIcon
           class="nodes-alarms__sev"
-          :style="{ backgroundColor: severityColor(row.maxSeverity) }"
-          :title="severityLabel(row.maxSeverity)"
+          :severity="row.maxSeverity"
+          size="small"
         />
-        <a
+        <router-link
           class="nodes-alarms__node"
-          :href="`/opennms/element/node.jsp?node=${row.nodeId}`"
-        >{{ row.nodeLabel }}</a>
+          :to="nodeDetailsRoute(row.nodeId)"
+        >{{ row.nodeLabel }}</router-link>
         <a
           class="nodes-alarms__count"
           :href="`/opennms/alarm/list.htm?sortby=id&acktype=unack&limit=20&display=short&filter=node%3D${row.nodeId}`"
@@ -71,8 +71,10 @@ License.
 import { computed, onMounted, ref, watch } from 'vue'
 import type { PanelComponentProps } from '@/types/dashboard'
 import { getNodeAlarmSummaries } from '@/services/alarmService'
-import { resolveFilterToNodeIdSet } from '../filter'
-import { isActionableSeverity, severityColor, severityLabel, severityTint } from '../severity'
+import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import { resolveFilterToNodeIdSet } from '@/services/dashboardFilterService'
+import SeverityIcon from '@/components/Common/SeverityIcon.vue'
+import { isProblemSeverity, severityTintClass } from '@/lib/severity'
 
 interface NodeAlarmRow {
   nodeId: number
@@ -107,7 +109,7 @@ const load = async () => {
     return
   }
   const all = (summaries ?? [])
-    .filter(s => isActionableSeverity(s.maxSeverity))
+    .filter(s => isProblemSeverity(s.maxSeverity))
     .filter(s => filterIds === null || filterIds.has(s.nodeId))
   rows.value = all.slice(0, MAX_ROWS)
   loading.value = false
@@ -141,9 +143,6 @@ watch([() => props.refreshTick, () => props.filter], load, { deep: true })
 
   &__sev {
     flex: 0 0 auto;
-    width: 0.5rem;
-    height: 1.1rem;
-    border-radius: 2px;
   }
 
   &__node {
