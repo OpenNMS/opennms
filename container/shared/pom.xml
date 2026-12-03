@@ -332,5 +332,23 @@
             <type>pom</type>
             <scope>provided</scope>
         </dependency>
+        <!-- build-order only: makes the reactor (and -am) build the patch modules whose
+             JARs the replace-vulnerable-* dependency:copy executions put into system/.
+             test scope, because karaf-maven-plugin turns compile/runtime/provided
+             dependencies into startup/boot/installed bundles and ignores test. -->
+        <dependency>
+            <groupId>org.opennms.container</groupId>
+            <artifactId>org.opennms.container.pax-url-aether-patch</artifactId>
+            <version>${project.version}</version>
+            <type>jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.opennms.container</groupId>
+            <artifactId>org.opennms.container.karaf-features-core-patch</artifactId>
+            <version>${project.version}</version>
+            <type>jar</type>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>
