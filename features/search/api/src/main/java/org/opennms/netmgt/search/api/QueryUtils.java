@@ -24,6 +24,7 @@ package org.opennms.netmgt.search.api;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -32,7 +33,14 @@ public abstract class QueryUtils {
     private QueryUtils() {}
 
     public static Object ilike(String input) {
-        return String.format("%%%s%%", input);
+        return "%" + escapeLike(input) + "%";
+    }
+
+    /**
+     * Escapes the wildcards of a LIKE pattern, so the input is matched literally.
+     */
+    public static String escapeLike(String input) {
+        return input.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     public static boolean equals(Integer checkMe, String input) {
@@ -46,7 +54,7 @@ public abstract class QueryUtils {
         if (checkMe == null) {
             return false;
         }
-        return checkMe.toLowerCase().contains(input.toLowerCase());
+        return checkMe.toLowerCase(Locale.ROOT).contains(input.toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -59,7 +67,7 @@ public abstract class QueryUtils {
         final Map<String, String> tokens = new LinkedHashMap<>();
         for (String token : input.trim().split("\\s+")) {
             if (!token.isEmpty()) {
-                tokens.putIfAbsent(token.toLowerCase(), token);
+                tokens.putIfAbsent(token.toLowerCase(Locale.ROOT), token);
             }
         }
         return List.copyOf(tokens.values());

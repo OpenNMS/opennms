@@ -95,6 +95,40 @@ public class NodeLabelSearchProviderIT {
     }
 
     @Test
+    public void verifyNodeWithMatchingIdIsReturnedWhenTruncated() {
+        final OnmsNode node = nodeDao.findByForeignId("search", "fid" + "router1".hashCode());
+        node.setLabel("zeta");
+        nodeDao.update(node);
+        // These contain the IDs and sort before the node which has them
+        for (int i = 0; i < 6; i++) {
+            saveNode("lab-" + node.getId() + "-" + node.getForeignId() + "-" + i, "10.0.3." + i);
+        }
+        nodeDao.flush();
+
+        final SearchResult byId = provider.query(query(node.getId().toString(), 5));
+        assertTrue(byId.hasMore());
+        assertEquals("zeta", labels(byId).get(0));
+
+        final SearchResult byForeignId = provider.query(query(node.getForeignId(), 5));
+        assertTrue(byForeignId.hasMore());
+        assertEquals("zeta", labels(byForeignId).get(0));
+    }
+
+    @Test
+    public void verifyWildcardsAreMatchedLiterally() {
+        saveNode("core_sw1", "10.0.4.1");
+        saveNode("core_sw2", "10.0.4.2");
+        saveNode("coreXsw3", "10.0.4.3");
+        saveNode("core%sw4", "10.0.4.4");
+        nodeDao.flush();
+
+        assertThat(labels(provider.query(query("core_sw", 5))), contains("core_sw1", "core_sw2"));
+        assertThat(labels(provider.query(query("e%s", 5))), contains("core%sw4"));
+        // Truncated, so the labels starting with the input are fetched as well
+        assertThat(labels(provider.query(query("core_", 1))), contains("core_sw1"));
+    }
+
+    @Test
     public void verifyAllWordsMustOccurInAnyOrder() {
         assertThat(labels(provider.query(query("sw1 core", 5))), contains("dal-core-sw1"));
         assertThat(labels(provider.query(query("sw1 dal", 5))), contains("dal-core-sw1", "dal-edge-sw1"));

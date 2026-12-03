@@ -22,9 +22,11 @@
 package org.opennms.netmgt.search.api;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThat;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.Test;
 
@@ -46,6 +48,16 @@ public class SearchResultItemTest {
         final SearchResultItem item = new SearchResultItem();
         item.addMatches(matcherList, "Fuld");
         assertThat(item.getMatches(), hasSize(1));
+    }
+
+    @Test
+    public void verifyInfoIsDeterminedOnceWhenRead() {
+        final AtomicInteger lookups = new AtomicInteger();
+        final SearchResultItem item = new SearchResultItem();
+        item.setInfo(() -> "info " + lookups.incrementAndGet());
+        assertEquals(0, lookups.get());
+        assertEquals("info 1", item.getInfo());
+        assertEquals("info 1", item.getInfo());
     }
 
 }

@@ -59,7 +59,7 @@ public abstract class TokenRestrictions {
      * The attribute must start with the first token and contain the others.
      */
     public static Restriction startsWith(final String attribute, final List<String> tokens) {
-        final Restriction prefix = Restrictions.ilike(attribute, tokens.get(0) + "%");
+        final Restriction prefix = Restrictions.ilike(attribute, QueryUtils.escapeLike(tokens.get(0)) + "%");
         if (tokens.size() == 1) {
             return prefix;
         }

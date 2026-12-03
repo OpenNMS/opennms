@@ -110,6 +110,24 @@ public class DefaultSearchServiceTest {
         assertEquals(List.of(Contexts.Node, Contexts.Action), results.stream().map(SearchResult::getContext).collect(Collectors.toList()));
     }
 
+    @Test
+    public void verifyInfoIsOnlyDeterminedForReturnedItems() {
+        final List<String> lookups = new ArrayList<>();
+        final SearchResult providerResult = new SearchResult(Contexts.Node);
+        for (String label : List.of("atl-router1", "router1", "dal-router1")) {
+            final SearchResultItem item = node(label);
+            item.setInfo(() -> {
+                lookups.add(label);
+                return label;
+            });
+            providerResult.addItem(item);
+        }
+        final List<SearchResult> results = DefaultSearchService.mergeAndRank(List.of(providerResult), query("router1", 1));
+        assertTrue(lookups.isEmpty());
+        results.get(0).getResults().forEach(SearchResultItem::getInfo);
+        assertThat(lookups, contains("router1"));
+    }
+
     private static SearchQuery query(final String input, final int maxResults) {
         final SearchQuery query = new SearchQuery(input);
         query.setMaxResults(maxResults);

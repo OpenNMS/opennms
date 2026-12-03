@@ -21,7 +21,6 @@
  */
 package org.opennms.netmgt.search.providers.action;
 
-import org.opennms.netmgt.search.providers.TokenRestrictions;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -31,13 +30,13 @@ import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.netmgt.dao.api.CategoryDao;
 import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.search.api.Contexts;
-import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.api.SearchContext;
 import org.opennms.netmgt.search.api.SearchProvider;
 import org.opennms.netmgt.search.api.SearchQuery;
 import org.opennms.netmgt.search.api.SearchResult;
 import org.opennms.netmgt.search.api.SearchResultItem;
 import org.opennms.netmgt.search.api.UrlUtils;
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 
 public class CategorySearchProvider implements SearchProvider {
 

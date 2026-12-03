@@ -44,9 +44,10 @@ public class SearchResultItemBuilder {
         searchResultItem.setIdentifier(node.getNodeId());
         searchResultItem.setUrl(ElementConstants.NODE_DETAILS_URI + node.getId());
         searchResultItem.setLabel(node.getLabel());
-        // The scope lookup costs a transaction per node
+        // The scope lookup costs a transaction per node, so it is left until the info is read
         if (!CUSTOM_INFO.isEmpty()) {
-            searchResultItem.setInfo(Interpolator.interpolate(CUSTOM_INFO, entityScopeProvider.getScopeForNode(node.getId())).output);
+            final Integer nodeId = node.getId();
+            searchResultItem.setInfo(() -> Interpolator.interpolate(CUSTOM_INFO, entityScopeProvider.getScopeForNode(nodeId)).output);
         }
 
         final var properties = ImmutableMap.<String, String>builder()

@@ -26,6 +26,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.Test;
 
@@ -51,5 +52,24 @@ public class QueryUtilsTest {
     public void verifyMatchesAny() {
         assertTrue(QueryUtils.matchesAny("Cisco", List.of("cisco", "c9300")));
         assertFalse(QueryUtils.matchesAny("Juniper", List.of("cisco", "c9300")));
+    }
+
+    @Test
+    public void verifyMatchingDoesNotDependOnDefaultLocale() {
+        final Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            assertTrue(QueryUtils.matches("SWITCH-IDF", "idf"));
+            assertEquals(List.of("IDF"), QueryUtils.tokenize("IDF idf"));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+    }
+
+    @Test
+    public void verifyLikeWildcardsAreEscaped() {
+        assertEquals("%core\\_sw%", QueryUtils.ilike("core_sw"));
+        assertEquals("100\\%", QueryUtils.escapeLike("100%"));
+        assertEquals("a\\\\b", QueryUtils.escapeLike("a\\b"));
     }
 }

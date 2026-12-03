@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,7 @@ public class SearchResultItem {
     private final List<Match> matches = new ArrayList<>();
     private int weight;
     private String info = "";
+    private Supplier<String> infoSupplier;
 
     public String getIdentifier() {
         return identifier;
@@ -173,9 +175,22 @@ public class SearchResultItem {
 
     public void setInfo(final String info) {
         this.info = info;
+        this.infoSupplier = null;
+    }
+
+    /**
+     * Sets an info which is only determined when {@link #getInfo()} is called.
+     * Use this if the info is expensive to determine, as most items of a provider are not returned to the user.
+     */
+    public void setInfo(final Supplier<String> infoSupplier) {
+        this.infoSupplier = Objects.requireNonNull(infoSupplier);
     }
 
     public String getInfo() {
+        if (infoSupplier != null) {
+            info = infoSupplier.get();
+            infoSupplier = null;
+        }
         return this.info;
     }
 }

@@ -22,6 +22,7 @@
 package org.opennms.netmgt.search.service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.function.ToDoubleFunction;
 
 import org.opennms.netmgt.search.api.Match;
@@ -84,8 +85,8 @@ final class RelevanceScorer {
         if (value == null || term == null || term.isEmpty()) {
             return 0;
         }
-        final String v = value.toLowerCase();
-        final String t = term.toLowerCase();
+        final String v = value.toLowerCase(Locale.ROOT);
+        final String t = term.toLowerCase(Locale.ROOT);
         if (v.equals(t)) {
             return EXACT;
         }

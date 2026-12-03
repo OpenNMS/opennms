@@ -61,7 +61,7 @@ public class NodeMetaDataSearchProvider implements SearchProvider {
     public SearchResult query(final SearchQuery query) {
         final List<String> tokens = query.getTokens();
         final String valueContainsAllTokens = tokens.stream()
-                .map(token -> "m.value LIKE '%" + StringEscapeUtils.escapeSql(token) + "%'")
+                .map(token -> "m.value ILIKE '%" + StringEscapeUtils.escapeSql(QueryUtils.escapeLike(token)) + "%'")
                 .collect(Collectors.joining(" AND "));
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
                 .sql("{alias}.nodeid IN (SELECT m.id FROM node_metadata m WHERE m.key !~ '.*([pP]assword|[sS]ecret).*' AND " + valueContainsAllTokens + ")")
@@ -73,7 +73,7 @@ public class NodeMetaDataSearchProvider implements SearchProvider {
         final List<SearchResultItem> searchResultItems = matchingNodes.stream().map(node -> {
             final SearchResultItem searchResultItem = new SearchResultItemBuilder().withOnmsNode(node, entityScopeProvider).build();
             for (OnmsMetaData onmsMetaData : node.getMetaData()) {
-                if (onmsMetaData.getValue() != null && !onmsMetaData.getKey().matches(".*([pP]assword|[sS]ecret).*") && tokens.stream().allMatch(onmsMetaData.getValue()::contains)) {
+                if (onmsMetaData.getValue() != null && !onmsMetaData.getKey().matches(".*([pP]assword|[sS]ecret).*") && QueryUtils.matchesAll(onmsMetaData.getValue(), tokens)) {
                     searchResultItem.addMatch(new Match(onmsMetaData.getContext() + ":" + onmsMetaData.getKey(), "Meta-Data '" + onmsMetaData.getContext() + ":" + onmsMetaData.getKey() + "'", onmsMetaData.getValue()));
                     break;
                 }

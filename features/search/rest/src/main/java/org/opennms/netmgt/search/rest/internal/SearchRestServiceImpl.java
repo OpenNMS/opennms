@@ -87,7 +87,6 @@ public class SearchRestServiceImpl implements SearchRestService {
 
                 item.setIdentifier(ext.getMenuEntry());
                 item.setLabel(ext.getMenuEntry());
-                item.setWeight(100);
 
                 String relativeUrl = String.format("ui/#/plugins/%s/%s/%s",
                     ext.getExtensionId(), ext.getResourceRootPath(), ext.getModuleFileName());
