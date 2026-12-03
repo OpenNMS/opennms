@@ -201,7 +201,7 @@
             "flot-datatable": "https://github.com/RangerRick/flot-datatable.git#master",
             "flot-legend": "https://github.com/OpenNMS/flot-legend.git#master",
             "form-data@>=4 <5": "^4.0.6",
-            "glob@>=9 <14": "^14.0.6",
+            "glob@>=10 <14": "^14.0.6",
             "immutable": "^5.1.8",
             "jquery": "^3.6.0",
             "js-yaml": "^3.15.2",
