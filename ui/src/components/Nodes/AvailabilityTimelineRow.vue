@@ -28,7 +28,7 @@
         >{{ row.serviceName }}</a>
       </div>
     </th>
-    <td>
+    <td class="col-strip">
       <div
         class="strip"
         :class="{ 'strip--unmonitored': !monitored }"
@@ -144,6 +144,14 @@ const monitored = computed(() => isServiceMonitored(props.row))
 // height of the others. Its root takes this component's scope, so no :deep() is needed.
 .service-label > .severity-icon {
   margin-block: -2px;
+}
+
+// The same side padding as the header cell that holds the axis, so the strip spans the axis
+// exactly and each gridline sits under its tick label. The timeline's padding rule is scoped to it
+// and does not reach this cell, which kept the browser's 1px: the strip came out 14px wider than
+// the axis, the labels drifting up to 7px off their gridlines toward the ends.
+.col-strip {
+  padding-inline: 0.5rem;
 }
 
 .col-pct {
