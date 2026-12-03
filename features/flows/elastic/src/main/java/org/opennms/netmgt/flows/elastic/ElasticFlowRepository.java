@@ -31,6 +31,7 @@ import java.util.Objects;
 import java.util.TimerTask;
 import java.util.concurrent.locks.ReentrantLock;
 
+import org.opennms.core.logging.Logging;
 import org.opennms.core.tracing.api.TracerConstants;
 import org.opennms.core.tracing.api.TracerRegistry;
 import org.opennms.distributed.core.api.Identity;
@@ -61,6 +62,8 @@ public class ElasticFlowRepository implements FlowRepository {
     public static final String TRACER_FLOW_MODULE = "ElasticFlow";
 
     private static final Logger LOG = LoggerFactory.getLogger(ElasticFlowRepository.class);
+
+    private static final String LOG_PREFIX = "telemetryd";
 
     private static final String INDEX_NAME = "netflow";
 
@@ -144,6 +147,10 @@ public class ElasticFlowRepository implements FlowRepository {
             flushTimer.scheduleAtFixedRate(new TimerTask() {
                 @Override
                 public void run() {
+                    Logging.withPrefix(LOG_PREFIX, this::flushBulks);
+                }
+
+                private void flushBulks() {
                     final long currentTimeMillis = System.currentTimeMillis();
                     for(final Map.Entry<Thread, ElasticFlowRepository.FlowBulk> entry : flowBulks.entrySet()) {
                         final ElasticFlowRepository.FlowBulk flowBulk = entry.getValue();

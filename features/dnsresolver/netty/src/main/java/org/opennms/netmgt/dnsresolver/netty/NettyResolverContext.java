@@ -29,7 +29,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ThreadFactory;
 
+import org.opennms.core.logging.Logging;
 import org.opennms.netmgt.dnsresolver.api.DnsResolver;
 import org.xbill.DNS.ReverseMap;
 
@@ -64,6 +66,8 @@ import io.netty.util.concurrent.Future;
  */
 public class NettyResolverContext implements DnsResolver {
 
+    private static final String LOG_PREFIX = "telemetryd";
+
     private final NettyDnsResolver parent;
     private final ExtendedDnsCache cache;
     private final Bulkhead bulkhead;
@@ -80,9 +84,10 @@ public class NettyResolverContext implements DnsResolver {
     }
 
     public void init() {
-        group = new NioEventLoopGroup(0, new ThreadFactoryBuilder()
+        final ThreadFactory threadFactory = new ThreadFactoryBuilder()
                 .setNameFormat("NettyDnsResolver-NIO-Event-Loop-" + idx + "-%d")
-                .build());
+                .build();
+        group = new NioEventLoopGroup(0, (Runnable r) -> threadFactory.newThread(() -> Logging.withPrefix(LOG_PREFIX, r)));
 
         resolver = new DnsNameResolverBuilder(group.next())
                 .channelType(NioDatagramChannel.class)
