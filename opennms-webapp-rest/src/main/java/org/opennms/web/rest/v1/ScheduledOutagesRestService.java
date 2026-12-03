@@ -810,14 +810,14 @@ public class ScheduledOutagesRestService extends OnmsRestService {
     @Operation(
             summary = "Summarize what every scheduled outage applies to",
             description = """
-                    Return, for every calendar, whether any pollerd, collectd or threshd package references it and
-                    whether notifd does. Package names are not included, so unlike `GET /sched-outages/applies-to`
-                    this is open to every role that can read the calendars: `ROLE_ADMIN`, `ROLE_REST`, `ROLE_USER`
+                    Return, for every scheduled outage, whether any pollerd, collectd or threshd package references
+                    it and whether notifd does. Package names are not included, so unlike `GET /sched-outages/applies-to`
+                    this is open to every role that can read the outages: `ROLE_ADMIN`, `ROLE_REST`, `ROLE_USER`
                     or `ROLE_MOBILE`.""",
             operationId = "getScheduledOutageApplicabilitySummariesV1"
     )
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "One summary per configured calendar.",
+            @ApiResponse(responseCode = "200", description = "One summary per scheduled outage.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON,
                             schema = @Schema(implementation = OutageApplicabilitySummary.Summaries.class),
                             examples = @ExampleObject(value = """
@@ -846,9 +846,9 @@ public class ScheduledOutagesRestService extends OnmsRestService {
     @Operation(
             summary = "Summarize what a scheduled outage applies to",
             description = """
-                    Return whether any pollerd, collectd or threshd package references the calendar and whether
+                    Return whether any pollerd, collectd or threshd package references the outage and whether
                     notifd does. Package names are not included, so unlike `GET /sched-outages/{outageName}/applies-to`
-                    this is open to every role that can read the calendar: `ROLE_ADMIN`, `ROLE_REST`, `ROLE_USER`
+                    this is open to every role that can read the outage: `ROLE_ADMIN`, `ROLE_REST`, `ROLE_USER`
                     or `ROLE_MOBILE`.""",
             operationId = "getScheduledOutageApplicabilitySummaryV1"
     )

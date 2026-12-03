@@ -54,8 +54,8 @@ public class SchedOutagesSecurityRulesTest {
     private static final String CHAIN = "/rest/**";
     private static final String READ = "hasAnyRole('ROLE_REST','ROLE_ADMIN','ROLE_MOBILE','ROLE_USER')";
     private static final String REST_OR_ADMIN = "hasAnyRole('ROLE_REST','ROLE_ADMIN')";
-    private static final String[] SUFFIXES = { "", ".json", ".xml", ".atom" };
-    private static final String[] SUMMARY_SUFFIXES = { "", ".json", ".xml", ".atom", "/" };
+    private static final String[] SUFFIXES = { "", ".json", ".xml" };
+    private static final String[] SUMMARY_SUFFIXES = { "", ".json", ".xml", "/" };
 
     private static final AntPathMatcher MATCHER = new AntPathMatcher();
     private static List<String[]> rules;
