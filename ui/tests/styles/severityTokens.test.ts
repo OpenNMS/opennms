@@ -25,18 +25,27 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as sass from 'sass'
 import { describe, expect, it } from 'vitest'
+import { parse } from 'vue/compiler-sfc'
 import OpenNMSPreset from '@/theme/opennms-preset'
 
 // happy-dom cannot compute CSS custom properties, so the stylesheets are compiled with sass, as
 // the build does, and the custom properties are resolved here through their var() chains.
 const SRC = resolve(__dirname, '../../src')
 
-const compile = (file: string): string => sass.compile(resolve(SRC, file), {
+const options = {
   importers: [{
     findFileUrl: (url: string) => url.startsWith('@/') ? new URL(pathToFileURL(resolve(SRC, url.slice(2)))) : null
   }],
   logger: sass.Logger.silent
-}).css
+}
+
+const compile = (file: string): string => sass.compile(resolve(SRC, file), options).css
+
+// A component's <style> blocks, compiled as the build does except for scoping, which adds only an
+// attribute selector.
+const compileStyles = (file: string): string => parse(readFileSync(resolve(SRC, file), 'utf8')).descriptor.styles
+  .map(style => sass.compileString(style.content, { ...options, syntax: style.lang === 'scss' ? 'scss' : 'css' }).css)
+  .join('\n')
 
 // The declarations of the first rule with exactly this selector (after a rule or a comment).
 const rule = (css: string, selector: string): string => {
@@ -206,15 +215,14 @@ describe('severity theme tokens', () => {
   })
 
   it('colours each availability level from its own tokens in AvailabilityBadge', () => {
-    const badge = readFileSync(resolve(SRC, 'components/Common/AvailabilityBadge.vue'), 'utf8')
+    const badge = compileStyles('components/Common/AvailabilityBadge.vue')
 
     // The level's own rule, not the one it shares with the other levels for the chip's shape.
     for (const key of ['critical', 'warning', 'normal']) {
-      const block = new RegExp(`^\\s*&--${key} \\{([^}]*)\\}`, 'm').exec(badge.replace(/,\s*\n/g, ', '))
+      const declarations = rule(badge, `.availability-badge--${key}`)
 
-      expect(block, `&--${key} rule`).not.toBeNull()
-      expect(block![1]).toContain(`color: var(--onms-availability-${key}-text)`)
-      expect(block![1]).toContain(`background: var(--onms-availability-${key}-chip)`)
+      expect(declarations).toContain(`color: var(--onms-availability-${key}-text)`)
+      expect(declarations).toContain(`background: var(--onms-availability-${key}-chip)`)
     }
   })
 })
