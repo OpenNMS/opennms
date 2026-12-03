@@ -12,7 +12,12 @@
     <packaging>pom</packaging>
     <name>OpenNMS :: Container :: karaf-features-core Patch</name>
     <description>
-        NMS-19841: org.apache.karaf.features.core's SimpleDownloadTask (used to stage
+        This module rebuilds org.apache.karaf.features.core with two independent patches
+        and publishes it as its own artifact. The assembly modules (container/karaf for
+        Horizon, container/shared for Minion and Sentinel) copy it over the bundle that
+        Karaf's framework feature put into their assembled system/ directory.
+
+        1) NMS-19841: org.apache.karaf.features.core's SimpleDownloadTask (used to stage
         wrap:/blueprint:/spring: bundle URLs, e.g. wrap:mvn:.../protobuf-java/... , into a
         local file before the OSGi framework installs them) picks a destination filename
         derived only from the URL, then does:
@@ -29,16 +34,30 @@
         unsynchronized, in the same form on the Karaf project's main branch, so bumping the
         Karaf version does not fix it.
 
-        This module rebuilds org.apache.karaf.features.core with a patched
-        SimpleDownloadTask that replaces the delete-then-renameTo sequence with
+        The patched SimpleDownloadTask replaces the delete-then-renameTo sequence with
         Files.move(..., REPLACE_EXISTING[, ATOMIC_MOVE]), so a concurrent reader always
-        observes either the old or the new (equivalent) file, never a missing one. The
-        assembly module (container/karaf, used by the Horizon/core distribution) copies
-        this over the bundle that Karaf's framework feature put into its assembled
-        system/ directory.
+        observes either the old or the new (equivalent) file, never a missing one.
 
         Filed upstream as https://github.com/apache/karaf/issues/2808 . Should Apache
-        Karaf fix this, this module can be deleted once that fixed version is picked up.
+        Karaf fix this, this patch can be dropped once that fixed version is picked up.
+
+        2) org.apache.karaf.features.core embeds its own, unrelocated private copy of
+        jackson-core, jackson-databind and jackson-annotations (2.20.1 in Karaf 4.4.9). That
+        copy is affected by CVE-2026-68494, CVE-2026-89425 (jackson-core) and CVE-2026-54512,
+        CVE-2026-54513, CVE-2026-68497, CVE-2026-91776, CVE-2026-91777 (jackson-databind),
+        which are only fixed as of Jackson 2.22.3. Since the classes are embedded in the
+        bundle, neither jackson2Version, blacklisting nor etc/overrides.properties reach
+        them; Karaf 4.4.11 (2.21.2) and 4.4.12 (2.22.2) still embed affected versions.
+
+        So the embedded Jackson classes are replaced by ${jackson2Version}. This patch can
+        be dropped once karafVersion points to a release whose features.core embeds
+        Jackson 2.22.3 or newer (Karaf 4.4.13 embeds 2.23.0).
+
+        The module can be deleted once both patches are obsolete. Note that the patched
+        bundle is deliberately NOT installed over
+        org.apache.karaf.features:org.apache.karaf.features.core in the local Maven
+        repository: the karaf-maven-plugin uses that very artifact while assembling, and
+        SimpleDownloadTask compiles against it.
     </description>
 
     <properties>
@@ -71,7 +90,7 @@
                 <artifactId>maven-dependency-plugin</artifactId>
                 <executions>
                     <execution>
-                        <id>copy-original-karaf-features-core</id>
+                        <id>copy-karaf-features-core-and-jackson</id>
                         <phase>generate-resources</phase>
                         <goals>
                             <goal>copy</goal>
@@ -87,6 +106,30 @@
                                     <type>jar</type>
                                     <outputDirectory>${project.build.directory}/original</outputDirectory>
                                     <destFileName>${karafFeaturesCoreJar}</destFileName>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>com.fasterxml.jackson.core</groupId>
+                                    <artifactId>jackson-annotations</artifactId>
+                                    <version>${jackson2AnnotationsVersion}</version>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/jackson</outputDirectory>
+                                    <destFileName>jackson-annotations.jar</destFileName>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>com.fasterxml.jackson.core</groupId>
+                                    <artifactId>jackson-core</artifactId>
+                                    <version>${jackson2Version}</version>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/jackson</outputDirectory>
+                                    <destFileName>jackson-core.jar</destFileName>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>com.fasterxml.jackson.core</groupId>
+                                    <artifactId>jackson-databind</artifactId>
+                                    <version>${jackson2Version}</version>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/jackson</outputDirectory>
+                                    <destFileName>jackson-databind.jar</destFileName>
                                 </artifactItem>
                             </artifactItems>
                         </configuration>
@@ -119,25 +162,43 @@
                 <version>${maven.antrun.plugin.version}</version>
                 <executions>
                     <execution>
-                        <id>patch-karaf-features-core-simple-download-task</id>
+                        <id>patch-karaf-features-core</id>
                         <phase>process-classes</phase>
                         <goals>
                             <goal>run</goal>
                         </goals>
                         <configuration>
                             <target>
+                                <delete dir="${project.build.directory}/bundle"/>
                                 <unzip src="${project.build.directory}/original/${karafFeaturesCoreJar}"
                                        dest="${project.build.directory}/bundle"/>
 
-                                <!-- overlay the recompiled class over the original -->
+                                <!-- drop the embedded Jackson completely, so no stale class of
+                                     the old version survives the overlay below -->
+                                <delete dir="${project.build.directory}/bundle/com/fasterxml/jackson/annotation"/>
+                                <delete dir="${project.build.directory}/bundle/com/fasterxml/jackson/core"/>
+                                <delete dir="${project.build.directory}/bundle/com/fasterxml/jackson/databind"/>
+
+                                <!-- overlay the classes of the current Jackson; module-info,
+                                     META-INF/versions/** and the Jackson manifests/services are
+                                     deliberately not matched, the original bundle embeds only
+                                     the plain classes as private packages -->
+                                <unzip dest="${project.build.directory}/bundle">
+                                    <fileset dir="${project.build.directory}/jackson" includes="*.jar"/>
+                                    <patternset>
+                                        <include name="com/fasterxml/jackson/**"/>
+                                    </patternset>
+                                </unzip>
+
+                                <!-- NMS-19841: overlay the recompiled SimpleDownloadTask -->
                                 <copy overwrite="true"
                                       file="${project.build.directory}/classes/org/apache/karaf/features/internal/download/impl/SimpleDownloadTask.class"
                                       tofile="${project.build.directory}/bundle/org/apache/karaf/features/internal/download/impl/SimpleDownloadTask.class"/>
 
-                                <!-- repack; passing the original manifest keeps the OSGi
-                                     headers untouched and writes META-INF/MANIFEST.MF as
-                                     the first entry, which Karaf's JarInputStream based
-                                     manifest readers depend on -->
+                                <!-- repack; passing the original manifest keeps the OSGi headers
+                                     untouched and writes META-INF/MANIFEST.MF as the first entry,
+                                     which Karaf's JarInputStream based manifest readers depend
+                                     on -->
                                 <jar destfile="${project.build.directory}/${karafFeaturesCoreJar}"
                                      basedir="${project.build.directory}/bundle"
                                      manifest="${project.build.directory}/bundle/META-INF/MANIFEST.MF"/>
