@@ -325,26 +325,28 @@ public class Snmp4JStrategy implements SnmpStrategy {
     protected SnmpValue[] send(Snmp4JAgentConfig agentConfig, PDU pdu, boolean expectResponse) {
         final CompletableFuture<SnmpValue[]> future = new CompletableFuture<>();
         send(agentConfig, pdu, expectResponse, future);
+        return awaitResponse(future);
+    }
+
+    static SnmpValue[] awaitResponse(final CompletableFuture<SnmpValue[]> future) {
         try {
             return future.get();
         } catch (final Exception e) {
-            final SnmpAgentTimeoutException timeout = findAgentTimeout(e);
-            if (timeout != null) {
-                LOG.info("send: {}", timeout.getMessage());
-            } else {
+            // processResponse() already logged the timeout at WARN with the agent config
+            if (!isAgentTimeout(e)) {
                 LOG.error(e.getMessage(), e);
             }
             return new SnmpValue[] { null };
         }
     }
 
-    private static SnmpAgentTimeoutException findAgentTimeout(final Throwable t) {
+    private static boolean isAgentTimeout(final Throwable t) {
         for (Throwable cause = t; cause != null; cause = cause.getCause()) {
             if (cause instanceof SnmpAgentTimeoutException) {
-                return (SnmpAgentTimeoutException) cause;
+                return true;
             }
         }
-        return null;
+        return false;
     }
 
     private void send(Snmp4JAgentConfig agentConfig, PDU pdu, boolean expectResponse, CompletableFuture<SnmpValue[]> future) {
