@@ -116,7 +116,7 @@ public class KarafExtenderTest {
     }
 
     @Test
-    public void skipsMissingFeatureAndInstallsTheRest() throws Exception {
+    public void installsNothingWhenAFeatureIsMissing() throws Exception {
         knownFeatures("feature-a", "feature-c");
 
         int installed = installer.install(Arrays.asList(
@@ -124,12 +124,13 @@ public class KarafExtenderTest {
                 feature("no-such-feature", "etc/featuresBoot.d/test.boot"),
                 feature("feature-c", "etc/featuresBoot.d/c.boot")), "non-KAR");
 
-        assertEquals(2, installed);
-        verify(featuresService).installFeatures(setOf("feature-a", "feature-c"), EnumSet.noneOf(Option.class));
+        assertEquals(0, installed);
+        verify(featuresService, never()).installFeatures(any(), any());
 
-        List<String> errors = errorMessages();
-        assertEquals(errors.toString(), 1, errors.size());
-        assertThat(errors.get(0), containsString("Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found and was skipped"));
+        assertEquals(Arrays.asList(
+                "Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file.",
+                "No non-KAR features were installed, because 1 of them is missing or invalid. Fix or exclude it, then restart."),
+                errorMessages());
 
         Response response = health();
         assertEquals(Status.Failure, response.getStatus());
@@ -147,22 +148,18 @@ public class KarafExtenderTest {
                 feature("missing-2", "repositories/plugin/features.boot"),
                 feature("missing-1", "etc/featuresBoot.d/two.boot")), "non-KAR");
 
-        assertEquals(1, installed);
-        verify(featuresService).installFeatures(setOf("feature-a"), EnumSet.noneOf(Option.class));
+        assertEquals(0, installed);
+        verify(featuresService, never()).installFeatures(any(), any());
 
-        List<String> errors = errorMessages();
-        assertEquals(errors.toString(), 2, errors.size());
-        assertThat(errors.get(0), containsString("Feature 'missing-1' listed in etc/featuresBoot.d/one.boot, etc/featuresBoot.d/two.boot was not found"));
-        assertThat(errors.get(1), containsString("Feature 'missing-2' listed in repositories/plugin/features.boot was not found"));
-
-        extenderStatus.featuresDone("1 non-KAR features installed");
+        extenderStatus.featuresDone(String.format("%d non-KAR features installed", installed));
         extenderStatus.karsDone("");
         Response response = health();
         assertEquals(Status.Failure, response.getStatus());
-        assertEquals("1 non-KAR features installed. 2 problems: "
-                + "Feature 'missing-1' listed in etc/featuresBoot.d/one.boot, etc/featuresBoot.d/two.boot was not found and was skipped. Remove it from those files. "
-                + "Feature 'missing-2' listed in repositories/plugin/features.boot was not found and was skipped. "
-                + "To skip it without this error, add the line '!missing-2' to a file in etc/featuresBoot.d.",
+        assertEquals("0 non-KAR features installed. 3 problems: "
+                + "Feature 'missing-1' listed in etc/featuresBoot.d/one.boot, etc/featuresBoot.d/two.boot was not found. Remove it from those files. "
+                + "Feature 'missing-2' listed in repositories/plugin/features.boot was not found. "
+                + "To exclude it, add the line '!missing-2' to a file in etc/featuresBoot.d. "
+                + "No non-KAR features were installed, because 2 of them are missing or invalid. Fix or exclude them, then restart.",
                 response.getMessage());
     }
 
@@ -235,7 +232,7 @@ public class KarafExtenderTest {
     }
 
     @Test
-    public void skipsEntryThatKarafCannotParse() throws Exception {
+    public void installsNothingWhenKarafCannotParseAnEntry() throws Exception {
         knownFeatures("feature-a");
         when(featuresService.getFeatures("foo/[1,")).thenThrow(new IllegalArgumentException("illegal version range syntax [1,"));
 
@@ -243,12 +240,13 @@ public class KarafExtenderTest {
                 feature("feature-a", "etc/featuresBoot.d/a.boot"),
                 Feature.builder().withName("foo").withVersion("[1,").withSource("etc/featuresBoot.d/typo.boot").build()), "non-KAR");
 
-        assertEquals(1, installed);
-        verify(featuresService).installFeatures(setOf("feature-a"), EnumSet.noneOf(Option.class));
-        List<String> errors = errorMessages();
-        assertEquals(errors.toString(), 1, errors.size());
-        assertEquals("Feature 'foo/[1,' listed in etc/featuresBoot.d/typo.boot is not a valid feature name or version "
-                + "(illegal version range syntax [1,) and was skipped. Remove it from that file.", errors.get(0));
+        assertEquals(0, installed);
+        verify(featuresService, never()).installFeatures(any(), any());
+        assertEquals(Arrays.asList(
+                "Feature 'foo/[1,' listed in etc/featuresBoot.d/typo.boot is not a valid feature name or version "
+                        + "(illegal version range syntax [1,). Remove it from that file.",
+                "No non-KAR features were installed, because 1 of them is missing or invalid. Fix or exclude it, then restart."),
+                errorMessages());
     }
 
     @Test
@@ -262,12 +260,13 @@ public class KarafExtenderTest {
                 Feature.builder().withName("missing-3").withVersion("1.0").withSource("repositories/plugin/features.boot").build()), "non-KAR");
 
         assertEquals(Arrays.asList(
-                "Feature 'missing-1' listed in repositories/core/features.boot was not found and was skipped. "
-                        + "To skip it without this error, add the line '!missing-1' to a file in etc/featuresBoot.d.",
-                "Feature 'missing-2' listed in etc/featuresBoot.d/two.boot, system/features.boot was not found and was skipped. "
-                        + "To skip it without this error, add the line '!missing-2' to a file in etc/featuresBoot.d.",
-                "Feature 'missing-3/1.0' listed in repositories/plugin/features.boot was not found and was skipped. "
-                        + "To skip it without this error, add the line '!missing-3/1.0' to a file in etc/featuresBoot.d."),
+                "Feature 'missing-1' listed in repositories/core/features.boot was not found. "
+                        + "To exclude it, add the line '!missing-1' to a file in etc/featuresBoot.d.",
+                "Feature 'missing-2' listed in etc/featuresBoot.d/two.boot, system/features.boot was not found. "
+                        + "To exclude it, add the line '!missing-2' to a file in etc/featuresBoot.d.",
+                "Feature 'missing-3/1.0' listed in repositories/plugin/features.boot was not found. "
+                        + "To exclude it, add the line '!missing-3/1.0' to a file in etc/featuresBoot.d.",
+                "No non-KAR features were installed, because 3 of them are missing or invalid. Fix or exclude them, then restart."),
                 errorMessages());
     }
 
@@ -279,7 +278,9 @@ public class KarafExtenderTest {
                 .withSource("repositories/plugin/features.boot").build()), "KAR");
 
         // A '!' line cannot remove an entry that has wait-for-kar
-        assertEquals(Arrays.asList("Feature 'missing-1' listed in repositories/plugin/features.boot was not found and was skipped."),
+        assertEquals(Arrays.asList(
+                "Feature 'missing-1' listed in repositories/plugin/features.boot was not found.",
+                "No KAR features were installed, because 1 of them is missing or invalid. Fix or exclude it, then restart."),
                 errorMessages());
     }
 
@@ -309,7 +310,7 @@ public class KarafExtenderTest {
     }
 
     @Test
-    public void karDependencyHandlerSkipsMissingFeatureAndKeepsFailure() throws Exception {
+    public void karDependencyHandlerInstallsNothingWhenAFeatureIsMissing() throws Exception {
         // The .kar is installed and lists one feature repository
         File karStorage = tempFolder.newFolder("data", "kar");
         File karFolder = new File(karStorage, "my-kar");
@@ -328,11 +329,13 @@ public class KarafExtenderTest {
                 karService, featuresService, extenderStatus, karStorage.toPath()).run();
 
         verify(featuresService).addRepository(new URI("mvn:org.example/my-kar/1.0/xml"));
-        verify(featuresService).installFeatures(setOf("kar-feature"), EnumSet.noneOf(Option.class));
+        verify(featuresService, never()).installFeatures(any(), any());
         Response response = health();
         assertEquals(Status.Failure, response.getStatus());
-        assertEquals("2 non-KAR features installed. 1 KAR features installed. Problem: Feature 'missing-kar-feature' "
-                + "listed in etc/featuresBoot.d/kar.boot was not found and was skipped. Remove it from that file.", response.getMessage());
+        assertEquals("2 non-KAR features installed. 0 KAR features installed. 2 problems: Feature 'missing-kar-feature' "
+                + "listed in etc/featuresBoot.d/kar.boot was not found. Remove it from that file. "
+                + "No KAR features were installed, because 1 of them is missing or invalid. Fix or exclude it, then restart.",
+                response.getMessage());
     }
 
     @Test
@@ -386,7 +389,7 @@ public class KarafExtenderTest {
 
     /*
      * The tests below record how a '!' line matches entries today. The operator docs
-     * (development/pages/minion/container.adoc, "Exclude a boot feature") describe this
+     * (docs/modules/deployment/pages/core/boot-features.adoc, "Exclude a boot feature") describe this
      * behavior, so update them if these tests change.
      */
     private static final String[] BOOT_ENTRIES = {

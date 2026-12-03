@@ -38,10 +38,12 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Installs boot features in a single {@link FeaturesService#installFeatures(Set, EnumSet)} call,
- * after skipping (and reporting) any feature that no feature repository provides.
+ * after checking that a feature repository provides each of them.
  * <p>
- * Without the check, Karaf rejects the whole call at the first name it can't find,
- * so one stale entry in {@code etc/featuresBoot.d} would stop every boot feature from installing.
+ * If any entry is missing or invalid, nothing is installed: the container must not run with only
+ * part of its configured features. Every bad entry is reported, with the files that list it,
+ * so that the operator can fix all of them before the restart. Without the check, Karaf would
+ * reject the call at the first name it can't find and report only that name.
  */
 public class BootFeatureInstaller {
     private static final Logger LOG = LoggerFactory.getLogger(BootFeatureInstaller.class);
@@ -55,11 +57,11 @@ public class BootFeatureInstaller {
     }
 
     /**
-     * Installs the given features, skipping the ones that can't be found or that Karaf can't parse.
+     * Installs the given features, or none of them if any can't be found or Karaf can't parse it.
      *
      * @param features the features to install, in order; the same feature may be listed by several sources
      * @param kind describes the features in messages, for example "non-KAR"
-     * @return the number of distinct features that were installed
+     * @return the number of distinct features that were installed, 0 if any of them is missing or invalid
      */
     public int install(Collection<Feature> features, String kind) {
         // Group by install string, keeping every source that listed the feature
@@ -69,6 +71,7 @@ public class BootFeatureInstaller {
         }
 
         final Set<String> featuresToInstall = new LinkedHashSet<>();
+        int invalid = 0;
         boolean lookupWorks = true;
         for (Entry entry : entries.values()) {
             if (!lookupWorks) {
@@ -80,13 +83,14 @@ public class BootFeatureInstaller {
                 if (matching != null && matching.length > 0) {
                     featuresToInstall.add(entry.installString);
                 } else {
-                    extenderStatus.error("Feature '{}' listed in {} was not found and was skipped.{}",
+                    invalid++;
+                    extenderStatus.error("Feature '{}' listed in {} was not found.{}",
                             entry.installString, entry.sources(), entry.advice());
                 }
             } catch (IllegalArgumentException e) {
-                // Karaf could not parse the name (a regular expression) or the version range.
-                // installFeatures() would fail on it again and install nothing.
-                extenderStatus.error("Feature '{}' listed in {} is not a valid feature name or version ({}) and was skipped.{}",
+                // Karaf could not parse the name (a regular expression) or the version range
+                invalid++;
+                extenderStatus.error("Feature '{}' listed in {} is not a valid feature name or version ({}).{}",
                         entry.installString, entry.sources(), e.getMessage(), entry.advice());
             } catch (Exception e) {
                 // For example, a feature repository failed to load. The same problem would happen for every
@@ -96,6 +100,14 @@ public class BootFeatureInstaller {
                 lookupWorks = false;
                 featuresToInstall.add(entry.installString);
             }
+        }
+
+        if (invalid > 0) {
+            extenderStatus.error(invalid == 1
+                            ? "No {} features were installed, because {} of them is missing or invalid. Fix or exclude it, then restart."
+                            : "No {} features were installed, because {} of them are missing or invalid. Fix or exclude them, then restart.",
+                    kind, invalid);
+            return 0;
         }
 
         if (featuresToInstall.isEmpty()) {
@@ -135,7 +147,7 @@ public class BootFeatureInstaller {
         }
 
         /**
-         * Tells the operator how to stop the error. Files outside etc/featuresBoot.d, such as
+         * Tells the operator how to fix the error. Files outside etc/featuresBoot.d, such as
          * repositories/core/features.boot, belong to a package or plugin and should not be edited:
          * a '!' line in etc/featuresBoot.d removes the entry from every file. A '!' line cannot
          * remove a wait-for-kar entry, so there is no advice for that case.
@@ -147,7 +159,7 @@ public class BootFeatureInstaller {
             if (waitsForKar) {
                 return "";
             }
-            return " To skip it without this error, add the line '!" + installString + "' to a file in etc/featuresBoot.d.";
+            return " To exclude it, add the line '!" + installString + "' to a file in etc/featuresBoot.d.";
         }
     }
 }
