@@ -1,11 +1,11 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 """send-event.py: Send events to OpenNMS via the REST API."""
 
-import datetime
-from lxml import etree as ET
-import urllib3
 import base64
+import datetime
+import urllib.request
+import xml.etree.ElementTree as ET
 
 class EventParameter:
     """An OpenNMS parameter"""
@@ -37,7 +37,7 @@ class Event:
         ET.SubElement(root, "source").text = self.source
 
         # Time, expected format: ISO-8601 ("2019-10-08T10:00:00-00:00")
-        time = self.time if self.time is not None else datetime.datetime.utcnow()
+        time = self.time if self.time is not None else datetime.datetime.now(datetime.timezone.utc)
         ET.SubElement(root, "time").text = time.strftime("%Y-%m-%dT%H:%M:%S-00:00")
 
         # Host
@@ -48,17 +48,17 @@ class Event:
             parms_el = ET.SubElement(root, "parms")
             for parameter in self.parameters:
                 parm_el = ET.SubElement(parms_el, "parm")
-                ET.SubElement(parm_el, "parmName").text = ET.CDATA(parameter.name)
-                ET.SubElement(parm_el, "value", type="string", encoding="text").text = ET.CDATA(parameter.value)
+                ET.SubElement(parm_el, "parmName").text = parameter.name
+                ET.SubElement(parm_el, "value", type="string", encoding="text").text = parameter.value
 
-        return ET.tostring(root, pretty_print=True)
+        return ET.tostring(root, encoding="unicode")
 
 def send_event(event):
-    http = urllib3.PoolManager()
     b64_creds = base64.b64encode(str.encode('{}:{}'.format('admin', 'admin').rstrip()))
     post_headers = {'Content-Type': 'application/xml', 'Authorization': 'Basic {}'.format(b64_creds.decode("utf-8"))}
-    r = http.request('POST', "http://localhost:8980/opennms/rest/events", body=event.to_xml(), headers=post_headers)
-    response = r.data
+    request = urllib.request.Request("http://localhost:8980/opennms/rest/events", data=event.to_xml().encode("utf-8"), headers=post_headers, method='POST')
+    with urllib.request.urlopen(request) as r:
+        response = r.read()
 
 e = Event("uei.opennms.org/internal/discovery/newSuspect")
 e.add_parameter("key", "value")
