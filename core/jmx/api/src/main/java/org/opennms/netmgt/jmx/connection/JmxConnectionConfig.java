@@ -49,6 +49,7 @@ public class JmxConnectionConfig {
     private String username;
     private boolean sunCacao;
     private String port;
+    private boolean rmiRegistrySsl;
 
     public String getFactory() {
         return factory;
@@ -161,5 +162,13 @@ public class JmxConnectionConfig {
 
     public void setSunCacao(boolean sunCacao) {
         this.sunCacao = sunCacao;
+    }
+
+    public boolean isRmiRegistrySsl() {
+        return rmiRegistrySsl;
+    }
+
+    public void setRmiRegistrySsl(boolean rmiRegistrySsl) {
+        this.rmiRegistrySsl = rmiRegistrySsl;
     }
 }
