@@ -75,7 +75,7 @@ A `org.opennms.web.console.centerUrl` that still names the heatmap or trend box 
 === AMQP integration removed
 The AMQP event forwarder, event receiver and alarm northbounder (`opennms-amqp-*` Karaf features) have been removed, together with their `org.opennms.features.amqp.*` configuration PIDs, the `opennms-camel-amqp` feature and the Qpid JMS client.
 Before upgrading, remove `opennms-amqp-event-forwarder`, `opennms-amqp-event-receiver` and `opennms-amqp-alarm-northbounder` from `featuresBoot` in `etc/org.apache.karaf.features.cfg` and from any file under `etc/featuresBoot.d/`.
-A stale entry in `featuresBoot` is skipped at startup, but a stale entry in a `featuresBoot.d` file stops every feature listed in that directory from being installed.
+A stale entry in `featuresBoot` is skipped at startup, but a stale entry in a `featuresBoot.d` file stops {page-component-title} from starting (see <<boot-feature-startup-failure>>).
 The `etc/org.opennms.features.amqp.eventforwarder.cfg`, `etc/org.opennms.features.amqp.eventreceiver.cfg` and `etc/org.opennms.features.amqp.alarmnorthbounder.cfg` files are no longer used and can be deleted.
 
 === Statsd removed
@@ -116,8 +116,8 @@ Use the *Manage Event Configurations* and *Manage SNMP Data Collection Config* p
 Before upgrading, remove `vaadin-snmp-events-and-metrics` from the Karaf boot features:
 
 * In `featuresBoot` in `etc/org.apache.karaf.features.cfg`, a stale entry is skipped at startup, but remove it to keep the file current.
-* In a file under `etc/featuresBoot.d/`, a stale entry stops every boot feature listed in that directory from installing, and the Karaf extender health check reports a failure until you remove it.
-See <<Missing and invalid boot features are reported with the files that list them>>.
+* In a file under `etc/featuresBoot.d/`, a stale entry stops {page-component-title} from starting.
+See <<boot-feature-startup-failure>>.
 
 === Snmp Config file `snmp-config.xml` moved to DB with new UI
 The contents of `snmp-config.xml` are migrated into the database during the upgrade process,
@@ -252,20 +252,38 @@ Previously, provisioning detected LDAP but never polled it, so after upgrading, 
 If you customized `etc/poller-configuration.xml`, the upgrade keeps your copy and LDAP stays unpolled; to poll it, copy the `LDAP` `service` and `monitor` elements from `share/etc-pristine/poller-configuration.xml` into your file.
 To keep LDAP unpolled on an install that uses the shipped file, set the `LDAP` service's `status` to `off`.
 
-=== Missing and invalid boot features are reported with the files that list them
+=== Startup event
+{page-component-title} now sends `uei.opennms.org/internal/opennmsStarted` when all of its services have started.
+The event carries the version and the startup time in seconds, measured from the start of the JVM.
+No notification is configured for this event by default; to be notified when {page-component-title} restarts, create a notification for `opennmsStarted`.
+
+== Breaking changes
+
+[[boot-feature-startup-failure]]
+=== Startup fails when a boot feature is missing or invalid
 The Karaf extender installs the boot features listed in `etc/featuresBoot.d/` and in the `features.boot` files of repositories, for example plugins and Minion's `repositories/core`.
-If one entry is missing (no feature repository provides it, for example a removed feature, a typo, or an entry left behind by an uninstalled plugin) or invalid (Karaf cannot parse it, for example an incomplete version range), none of those boot features are installed.
-Previously, `karaf.log` named only the first such entry, and not the file that lists it.
+An entry is missing if no feature repository provides it, for example a removed feature, a typo, or an entry left behind by an uninstalled plugin.
+An entry is invalid if Karaf cannot parse it, for example an incomplete version range.
+Previously, one missing or invalid entry stopped all of those boot features from installing, but {page-component-title} started without them.
+`karaf.log` named only the first such entry, and not the file that lists it.
 
 Now the extender checks every entry before it installs anything.
-For each missing or invalid entry, `karaf.log` contains an error that names the entry and each file that lists it, and says how to fix it, for example `Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file.`
-A last error says that no boot features were installed.
-Features that wait for a `.kar` file are checked and installed separately, with the same rule.
+If any entry is missing or invalid, it installs none of the boot features, and {page-component-title} does not start: the `KarafStartupMonitor` service fails, and {page-component-title} stops.
+The same happens after any other Karaf extender error before or during the install, for example a feature repository that cannot be added, or a feature that is found but fails to install.
+Before you upgrade, remove the entries of features that this release removes from `etc/featuresBoot.d/`, for example `vaadin-snmp-events-and-metrics` and the `opennms-amqp-*` features.
 
-The Karaf extender health check (`opennms:health-check`, `/rest/health`, and `/rest/health/probe`) reports a failure that lists every missing or invalid entry.
-It now also stays at failure until the next restart after any other extender error, for example a feature repository that cannot be added, or a feature that waits for a `.kar` file and fails to install.
-Previously, those errors changed back to success when the extender finished.
-The `health.sh` scripts of the {page-component-title}, Minion, and Sentinel container images, and Kubernetes probes that call `/rest/health/probe`, report the container as unhealthy after these errors.
+The startup error, in `logs/output.log` and `logs/manager.log` (or the container output), lists each problem.
+For each missing or invalid entry, it names the entry and each file that lists it, and says how to fix it, for example `Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file.`
+`karaf.log` contains the same errors.
+
+Features that wait for a `.kar` file are checked and installed separately, after Karaf installs the `.kar` file, with the same rule.
+Their errors do not stop the startup.
+Minion and Sentinel do not stop either: they run without the boot features and report the errors in the health check.
+
+The Karaf extender health check (`opennms:health-check`, `/rest/health`, and `/rest/health/probe`) reports a failure that lists every error.
+It now stays at failure until the next restart after any extender error.
+Previously, some errors changed back to success when the extender finished.
+The `health.sh` scripts of the Minion and Sentinel container images, and Kubernetes probes that call `/rest/health/probe`, report the container as unhealthy after these errors.
 
 To fix the errors, fix every entry that they list, then restart {page-component-title}, Minion, or Sentinel:
 
@@ -275,14 +293,7 @@ Add a `!` line for the entry to a file in `etc/featuresBoot.d/`.
 The `!` line must have exactly the same name and version text as the entry: `!foo` does not remove `foo/1.0`.
 A `!` line cannot remove an entry with `wait-for-kar`.
 
-For the file format and more `!` examples, see xref:deployment:core/boot-features.adoc#exclude-boot-feature[Exclude a boot feature].
-
-=== Startup event
-{page-component-title} now sends `uei.opennms.org/internal/opennmsStarted` when all of its services have started.
-The event carries the version and the startup time in seconds, measured from the start of the JVM.
-No notification is configured for this event by default; to be notified when {page-component-title} restarts, create a notification for `opennmsStarted`.
-
-== Breaking changes
+For more information and `!` examples, see xref:deployment:core/boot-features.adoc[].
 
 === Kafka SASL/OAUTHBEARER endpoint URLs are blocked by default
 The Kafka client libraries have been upgraded to 3.9.1, which adds the `org.apache.kafka.sasl.oauthbearer.allowed.urls` system property for CVE-2025-27817.

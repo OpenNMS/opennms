@@ -1,7 +1,7 @@
 
 [[boot-features]]
 = Karaf Boot Features
-:description: How {page-component-title}, Minion, and Sentinel install the Karaf features listed in etc/featuresBoot.d and in features.boot files, how missing features are reported, and how to exclude a feature.
+:description: How {page-component-title}, Minion, and Sentinel install the Karaf features listed in etc/featuresBoot.d and in features.boot files, why a missing feature stops the startup of {page-component-title}, and how to exclude a feature.
 
 {page-component-title} core, Minion, and Sentinel each run a Karaf container.
 When the container starts, the Karaf extender installs the _boot features_: the Karaf features that the files in `etc/featuresBoot.d` and the `features.boot` files of repositories list.
@@ -45,6 +45,7 @@ The Maven repositories can take a few moments to update after the configuration 
 . Check each entry that does not have `wait-for-kar`.
 If any entry is missing or invalid, install none of them (see <<missing-boot-feature>>).
 Otherwise, install all of them in one step.
+{page-component-title} core does not finish its startup until this step ends, and it stops if the step has errors (see <<boot-feature-startup>>).
 . In a separate thread, wait until Karaf installs the `.kar` files that the `wait-for-kar` entries name.
 Then check and install those entries the same way, in one step.
 
@@ -91,7 +92,8 @@ For example, the feature was removed in an upgrade, its name has a typo, or the 
 * An entry is _invalid_ if Karaf cannot parse its name or version, for example `foo/[1,` (an incomplete range).
 
 If any entry is missing or invalid, the extender installs none of the boot features in that step.
-The container keeps running, but the functions that those features provide do not work.
+{page-component-title} core does not start (see <<boot-feature-startup>>).
+Minion and Sentinel keep running, but the functions that those features provide do not work.
 
 For each missing or invalid entry, `karaf.log` contains an ERROR that names the entry and each file that lists it, and says how to fix it.
 A last ERROR says that no features were installed:
@@ -108,9 +110,34 @@ The other boot features, which the extender installed before, stay installed.
 
 If Karaf finds every feature but cannot install them, for example because a feature has a missing requirement, it installs none of the features in that step.
 
+[[boot-feature-startup]]
+=== Startup of {page-component-title} core
+
+The `KarafStartupMonitor` service of {page-component-title} core waits until the extender has installed the boot features that do not have `wait-for-kar`.
+If the extender reported an error before or during that install, the service fails, and {page-component-title} stops.
+For example, an entry is missing or invalid, a feature repository cannot be added, or a feature is found but fails to install.
+The startup error in `logs/output.log` and `logs/manager.log` (or the container output) lists each error:
+
+----
+An error occurred while attempting to start the "OpenNMS:Name=KarafStartupMonitor" service (class org.opennms.netmgt.daemon.SimpleSpringContextJmxServiceDaemon).  Shutting down and exiting.
+java.lang.IllegalStateException: KarafStartupMonitor: The Karaf extender could not install the boot features. This is bad, will fail startup.
+  - Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file.
+  - No non-KAR features were installed, because 1 of them is missing or invalid. Fix or exclude it, then restart.
+Fix these problems, then restart. The file names are relative to /opt/opennms. See logs/karaf.log, and 'Karaf Boot Features' in the deployment documentation.
+----
+
+If the extender does not finish within 5 minutes, the service also fails.
+
+Errors of the `wait-for-kar` entries do not stop the startup, because those features can install long after it.
+Minion and Sentinel do not have this check.
+
+=== Health check
+
 After any extender error, the *Karaf extender* health check stays at `Failure` until the next restart, and its message lists each error.
 `opennms:health-check`, `/rest/health`, and `/rest/health/probe` show the failure.
-The `health.sh` scripts of the {page-component-title}, Minion, and Sentinel container images use `/rest/health/probe`, so they report the container as unhealthy.
+The `health.sh` scripts of the Minion and Sentinel container images use `/rest/health/probe`, so they report the container as unhealthy.
+
+=== Fix the errors
 
 To fix the errors, do one of these steps for each entry that the errors list, then restart:
 
