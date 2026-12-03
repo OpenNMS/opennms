@@ -218,6 +218,33 @@
                             </artifactItems>
                         </configuration>
                     </execution>
+                    <execution>
+                        <!-- org.apache.karaf.features.core embeds a private copy of Jackson
+                             affected by CVE-2026-68494, CVE-2026-89425, CVE-2026-54512,
+                             CVE-2026-54513, CVE-2026-68497, CVE-2026-91776 and
+                             CVE-2026-91777. Replace it with the rebuilt one from
+                             container/karaf-features-core-patch, the same way as the
+                             pax-url-aether replacement above. -->
+                        <id>replace-vulnerable-karaf-features-core</id>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <overWriteReleases>true</overWriteReleases>
+                            <overWriteSnapshots>true</overWriteSnapshots>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-features-core-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/features/org.apache.karaf.features.core/${karafVersion}</outputDirectory>
+                                    <destFileName>org.apache.karaf.features.core-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>
@@ -358,6 +385,24 @@
         <dependency>
             <groupId>junit</groupId>
             <artifactId>junit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- build-order only: makes the reactor (and -am) build the patch modules whose
+             JARs the replace-vulnerable-* dependency:copy executions put into system/.
+             test scope, because karaf-maven-plugin turns compile/runtime/provided
+             dependencies into startup/boot/installed bundles and ignores test. -->
+        <dependency>
+            <groupId>org.opennms.container</groupId>
+            <artifactId>org.opennms.container.pax-url-aether-patch</artifactId>
+            <version>${project.version}</version>
+            <type>jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.opennms.container</groupId>
+            <artifactId>org.opennms.container.karaf-features-core-patch</artifactId>
+            <version>${project.version}</version>
+            <type>jar</type>
             <scope>test</scope>
         </dependency>
     </dependencies>
