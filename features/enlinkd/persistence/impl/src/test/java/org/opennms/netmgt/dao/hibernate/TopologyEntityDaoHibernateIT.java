@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.dao.hibernate;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 
@@ -33,11 +34,17 @@ import org.junit.runner.RunWith;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.netmgt.dao.DatabasePopulator;
+import org.opennms.netmgt.enlinkd.persistence.api.BridgeMacLinkDao;
 import org.opennms.netmgt.enlinkd.persistence.api.TopologyEntityDao;
+import org.opennms.netmgt.enlinkd.persistence.api.UserDefinedLinkDao;
+import org.opennms.netmgt.enlinkd.model.BridgeMacLink;
+import org.opennms.netmgt.enlinkd.model.BridgeMacLink.BridgeMacLinkType;
+import org.opennms.netmgt.enlinkd.model.UserDefinedLink;
 import org.opennms.netmgt.enlinkd.model.CdpLink;
 import org.opennms.netmgt.enlinkd.persistence.api.CdpLinkDao;
 import org.opennms.netmgt.enlinkd.model.CdpLinkTopologyEntity;
 import org.opennms.netmgt.enlinkd.model.NodeTopologyEntity;
+import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
@@ -67,6 +74,12 @@ public class TopologyEntityDaoHibernateIT {
 
     @Autowired
     private CdpLinkDao cdpLinkDao;
+
+    @Autowired
+    private BridgeMacLinkDao bridgeMacLinkDao;
+
+    @Autowired
+    private UserDefinedLinkDao userDefinedLinkDao;
 
     @BeforeTransaction
     public void setUp() {
@@ -129,4 +142,36 @@ public class TopologyEntityDaoHibernateIT {
         assertNotNull(info.getNodeId());
     }
 
+    @Test
+    @Transactional
+    public void testGetNumNodesWithLinks() {
+        // node1 already has a CDP link
+        assertEquals(1L, topologyEntityDao.getNumNodesWithLinks());
+
+        bridgeMacLinkDao.save(createBridgeMacLink(populator.getNode2(), BridgeMacLinkType.BRIDGE_FORWARDER));
+        bridgeMacLinkDao.save(createBridgeMacLink(populator.getNode3(), BridgeMacLinkType.BRIDGE_LINK));
+        bridgeMacLinkDao.save(createBridgeMacLink(populator.getNode1(), BridgeMacLinkType.BRIDGE_LINK));
+
+        final UserDefinedLink udl = new UserDefinedLink();
+        udl.setNodeIdA(populator.getNode1().getId());
+        udl.setNodeIdZ(populator.getNode4().getId());
+        udl.setLinkId("udl1");
+        udl.setOwner("admin");
+        userDefinedLinkDao.save(udl);
+        userDefinedLinkDao.flush();
+
+        // node1 (CDP, bridge, UDL), node3 (bridge) and node4 (UDL); node2 only has a forwarder entry
+        assertEquals(3L, topologyEntityDao.getNumNodesWithLinks());
+    }
+
+    private static BridgeMacLink createBridgeMacLink(final OnmsNode node, final BridgeMacLinkType type) {
+        final BridgeMacLink link = new BridgeMacLink();
+        link.setNode(node);
+        link.setBridgePort(1);
+        link.setMacAddress("0012abcd0001");
+        link.setLinkType(type);
+        link.setBridgeMacLinkCreateTime(new Date());
+        link.setBridgeMacLinkLastPollTime(new Date());
+        return link;
+    }
 }

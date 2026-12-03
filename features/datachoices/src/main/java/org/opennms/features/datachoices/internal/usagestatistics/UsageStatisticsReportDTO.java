@@ -102,6 +102,8 @@ public class UsageStatisticsReportDTO {
 
     private Map<String, Long> m_enlinkdLinksByProtocol = Collections.emptyMap();
 
+    private long m_enlinkdNodesWithLinks;
+
     private boolean m_inContainer;
     public int getNotifications() {return notifications;}
 
@@ -579,6 +581,14 @@ public class UsageStatisticsReportDTO {
 
     public void setEnlinkdLinksByProtocol(Map<String, Long> enlinkdLinksByProtocol) {
         m_enlinkdLinksByProtocol = enlinkdLinksByProtocol;
+    }
+
+    public long getEnlinkdNodesWithLinks() {
+        return m_enlinkdNodesWithLinks;
+    }
+
+    public void setEnlinkdNodesWithLinks(long enlinkdNodesWithLinks) {
+        m_enlinkdNodesWithLinks = enlinkdNodesWithLinks;
     }
 
     public long getFlowCountPerSecond() {

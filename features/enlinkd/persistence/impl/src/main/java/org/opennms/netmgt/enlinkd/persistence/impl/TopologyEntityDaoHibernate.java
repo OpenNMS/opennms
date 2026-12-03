@@ -23,6 +23,7 @@ package org.opennms.netmgt.enlinkd.persistence.impl;
 
 import java.util.List;
 
+import org.opennms.netmgt.enlinkd.model.BridgeMacLink.BridgeMacLinkType;
 import org.opennms.netmgt.enlinkd.model.CdpElementTopologyEntity;
 import org.opennms.netmgt.enlinkd.model.CdpLinkTopologyEntity;
 import org.opennms.netmgt.enlinkd.model.IpInterfaceTopologyEntity;
@@ -112,5 +113,26 @@ public class TopologyEntityDaoHibernate extends HibernateDaoSupport implements T
         return (List<IsIsElementTopologyEntity>)getHibernateTemplate().find(
                 "select new org.opennms.netmgt.enlinkd.model.IsIsElementTopologyEntity(e.id, e.isisSysID, e.node.id)" +
                         "from org.opennms.netmgt.enlinkd.model.IsIsElement e");
+    }
+
+    @Override
+    public long getNumNodesWithLinks() {
+        return getHibernateTemplate().execute(s -> {
+            final Number result = (Number) s.createNativeQuery(
+                    "SELECT COUNT(nodeid) FROM (" +
+                            "SELECT nodeid FROM cdplink" +
+                            " UNION SELECT nodeid FROM lldplink" +
+                            " UNION SELECT nodeid FROM ospflink" +
+                            " UNION SELECT nodeid FROM isislink" +
+                            " UNION SELECT nodeid FROM bridgebridgelink" +
+                            " UNION SELECT designatednodeid FROM bridgebridgelink" +
+                            " UNION SELECT nodeid FROM bridgemaclink WHERE linktype = :bridgeLink" +
+                            " UNION SELECT node_id_a FROM user_defined_links" +
+                            " UNION SELECT node_id_z FROM user_defined_links" +
+                            ") AS linked")
+                    .setParameter("bridgeLink", BridgeMacLinkType.BRIDGE_LINK.getValue())
+                    .uniqueResult();
+            return result != null ? result.longValue() : 0L;
+        });
     }
 }

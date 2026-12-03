@@ -55,4 +55,7 @@ public interface TopologyEntityDao {
     List<CdpElementTopologyEntity> getCdpElementTopologyEntities();
     List<IsIsElementTopologyEntity> getIsIsElementTopologyEntities();
     List<LldpElementTopologyEntity> getLldpElementTopologyEntities();
+
+    /** Number of distinct nodes that are an endpoint of at least one persisted link of any protocol. */
+    long getNumNodesWithLinks();
 }

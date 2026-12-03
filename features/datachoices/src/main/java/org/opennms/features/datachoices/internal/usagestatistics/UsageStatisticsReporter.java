@@ -94,6 +94,7 @@ import org.opennms.netmgt.enlinkd.persistence.api.CdpLinkDao;
 import org.opennms.netmgt.enlinkd.persistence.api.IsIsLinkDao;
 import org.opennms.netmgt.enlinkd.persistence.api.LldpLinkDao;
 import org.opennms.netmgt.enlinkd.persistence.api.OspfLinkDao;
+import org.opennms.netmgt.enlinkd.persistence.api.TopologyEntityDao;
 import org.opennms.netmgt.enlinkd.persistence.api.UserDefinedLinkDao;
 import org.opennms.netmgt.flows.api.FlowQueryService;
 import org.opennms.netmgt.flows.filter.api.Filter;
@@ -203,6 +204,8 @@ public class UsageStatisticsReporter implements StateChangeHandler {
     private BridgeMacLinkDao m_bridgeMacLinkDao;
 
     private UserDefinedLinkDao m_userDefinedLinkDao;
+
+    private TopologyEntityDao m_topologyEntityDao;
 
     private FlowQueryService flowQueryService;
 
@@ -347,6 +350,7 @@ public class UsageStatisticsReporter implements StateChangeHandler {
         usageStatisticsReport.setApplianceCounts(this.getApplianceCountByModel());
         // Enlinkd statistics
         usageStatisticsReport.setEnlinkdLinksByProtocol(getEnlinkdLinksByProtocol());
+        usageStatisticsReport.setEnlinkdNodesWithLinks(m_topologyEntityDao.getNumNodesWithLinks());
         // Container
         usageStatisticsReport.setInContainer(this.isContainerized());
 
@@ -705,6 +709,10 @@ public class UsageStatisticsReporter implements StateChangeHandler {
 
     public void setUserDefinedLinkDao(UserDefinedLinkDao userDefinedLinkDao) {
         m_userDefinedLinkDao = userDefinedLinkDao;
+    }
+
+    public void setTopologyEntityDao(TopologyEntityDao topologyEntityDao) {
+        m_topologyEntityDao = topologyEntityDao;
     }
 
     public void setFeaturesService(FeaturesService featuresService) {

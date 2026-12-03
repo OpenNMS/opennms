@@ -67,6 +67,7 @@ public class UsageStatisticsReportDTOTest {
         enlinkdLinksByProtocol.put("CDP", 4L);
         enlinkdLinksByProtocol.put("LLDP", 7L);
         usageStatisticsReport.setEnlinkdLinksByProtocol(enlinkdLinksByProtocol);
+        usageStatisticsReport.setEnlinkdNodesWithLinks(5L);
         String actualJson = usageStatisticsReport.toJson();
         System.err.println(actualJson);
 
@@ -89,6 +90,7 @@ public class UsageStatisticsReportDTOTest {
             "\"dcbWebUiEntries\":0," +
             "\"destinationPathCount\":-1," +
             "\"enlinkdLinksByProtocol\":{\"CDP\":4,\"LLDP\":7}," +
+            "\"enlinkdNodesWithLinks\":5," +
             "\"eventLogsProcessed\":0," +
             "\"events\":0," +
             "\"eventsLastHours\":0," +

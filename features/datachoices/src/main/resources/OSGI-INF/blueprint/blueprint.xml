@@ -45,6 +45,7 @@
     <reference id="bridgeBridgeLinkDao" interface="org.opennms.netmgt.enlinkd.persistence.api.BridgeBridgeLinkDao" availability="mandatory"/>
     <reference id="bridgeMacLinkDao" interface="org.opennms.netmgt.enlinkd.persistence.api.BridgeMacLinkDao" availability="mandatory"/>
     <reference id="userDefinedLinkDao" interface="org.opennms.netmgt.enlinkd.persistence.api.UserDefinedLinkDao" availability="mandatory"/>
+    <reference id="topologyEntityDao" interface="org.opennms.netmgt.enlinkd.persistence.api.TopologyEntityDao" availability="mandatory"/>
 
     <bean id="serviceConfigurationFactory" class="org.opennms.netmgt.config.ServiceConfigFactory" />
 
@@ -110,6 +111,7 @@
         <property name="bridgeBridgeLinkDao" ref="bridgeBridgeLinkDao"/>
         <property name="bridgeMacLinkDao" ref="bridgeMacLinkDao"/>
         <property name="userDefinedLinkDao" ref="userDefinedLinkDao"/>
+        <property name="topologyEntityDao" ref="topologyEntityDao"/>
         <property name="flowQueryService" ref="flowQueryService"/>
     </bean>
 

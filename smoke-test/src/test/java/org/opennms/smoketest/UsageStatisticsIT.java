@@ -123,6 +123,7 @@ public class UsageStatisticsIT {
         final Map<String, Number> enlinkdLinksByProtocol = (Map<String, Number>) usageReport.get("enlinkdLinksByProtocol");
         assertEquals(6, enlinkdLinksByProtocol.size());
         assertEquals(0L, enlinkdLinksByProtocol.values().stream().mapToLong(Number::longValue).sum());
+        assertThat((long) usageReport.get("enlinkdNodesWithLinks"), is(0L));
 
         assertThat((String) usageReport.get("installedOIAPlugins"), not(emptyString()));
         assertThat((long) usageReport.get("onCallRoleCount"), is(0L));
