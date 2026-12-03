@@ -130,6 +130,12 @@ Add a notification for the event that reports the problem and point it at the `C
 The problem event must have `alarm-data`, because the strategy creates the ticket for the alarm behind the event.
 The `initial-delay` on the path gives alarmd time to create that alarm before the strategy looks it up.
 
+NOTE: The default `nodeDown` notification matches the same event and rule as this example.
+With `match-all="true"` in `notifd-configuration.xml`, which is the default, notifd runs both notifications.
+With `match-all="false"`, notifd runs only the first match in `notifications.xml`.
+If the default `nodeDown` notification is first, notifd sends the email and does not open a ticket.
+In that mode, change the destination path of the existing `nodeDown` notification to `Create-Ticket`.
+
 == Closing tickets
 
 Add a notification for the event that resolves the problem and point it at the `Close-Ticket` path:
