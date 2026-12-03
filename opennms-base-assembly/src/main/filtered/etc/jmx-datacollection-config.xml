@@ -566,6 +566,21 @@
             <attrib name="Min" alias="ALECtickMin" type="gauge"/>
             <attrib name="Count" alias="ALECtickCounter" type="counter"/>
          </mbean>
+         <mbean name="ALEC LLM Usage" objectname="org.opennms.alec:type=LlmUsage">
+            <attrib name="Tokens" alias="ALECllmTokens" type="counter"/>
+            <attrib name="InputTokens" alias="ALECllmInTokens" type="counter"/>
+            <attrib name="OutputTokens" alias="ALECllmOutTokens" type="counter"/>
+            <attrib name="CacheReadTokens" alias="ALECllmCacheRead" type="counter"/>
+            <attrib name="CacheCreationTokens" alias="ALECllmCacheCreate" type="counter"/>
+            <attrib name="TokensRca" alias="ALECllmTokensRca" type="counter"/>
+            <attrib name="TokensClustering" alias="ALECllmTokensClust" type="counter"/>
+            <attrib name="TokensValidation" alias="ALECllmTokensValid" type="counter"/>
+            <attrib name="Calls" alias="ALECllmCalls" type="counter"/>
+            <attrib name="FailedCalls" alias="ALECllmFailedCalls" type="counter"/>
+            <attrib name="CallsRca" alias="ALECllmCallsRca" type="counter"/>
+            <attrib name="CallsClustering" alias="ALECllmCallsClust" type="counter"/>
+            <attrib name="CallsValidation" alias="ALECllmCallsValid" type="counter"/>
+         </mbean>
 
          <!-- Eventd processing time -->
          <mbean name="org.opennms.netmgt.eventd.process" resource-type="Eventlogs" objectname="org.opennms.netmgt.eventd:name=eventlogs.process*,type=timers">
