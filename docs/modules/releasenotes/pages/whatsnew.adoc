@@ -273,17 +273,18 @@ The same happens after any other Karaf extender error before or during the insta
 Before you upgrade, remove the entries of features that this release removes from `etc/featuresBoot.d/`, for example `vaadin-snmp-events-and-metrics` and the `opennms-amqp-*` features.
 
 The startup error, in `logs/output.log` and `logs/manager.log` (or the container output), lists each problem.
-For each missing or invalid entry, it names the entry and each file that lists it, and says how to fix it, for example `Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file.`
+For each missing or invalid entry, it names the entry and each file that lists it, and says how to fix it, for example `Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file, or add 'wait-for-kar=<kar-name>' if a .kar file provides it.`
 `karaf.log` contains the same errors.
 
 Features that wait for a `.kar` file are checked and installed separately, after Karaf installs the `.kar` file, with the same rule.
-Their errors do not stop the startup.
+Their errors do not stop the startup, but they make the health check fail.
+An entry for a feature that a `.kar` file provides must have `wait-for-kar`; otherwise it is missing, and {page-component-title} does not start.
 Minion and Sentinel do not stop either: they run without the boot features and report the errors in the health check.
 
 The Karaf extender health check (`opennms:health-check`, `/rest/health`, and `/rest/health/probe`) reports a failure that lists every error.
 It now stays at failure until the next restart after any extender error.
 Previously, some errors changed back to success when the extender finished.
-The `health.sh` scripts of the Minion and Sentinel container images, and Kubernetes probes that call `/rest/health/probe`, report the container as unhealthy after these errors.
+The `health.sh` scripts of the {page-component-title} core, Minion, and Sentinel container images, and Kubernetes probes that call `/rest/health/probe`, report the container as unhealthy after these errors.
 
 To fix the errors, fix every entry that they list, then restart {page-component-title}, Minion, or Sentinel:
 

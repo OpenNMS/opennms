@@ -70,12 +70,15 @@ Each line of a `features.boot` file or of a file in `etc/featuresBoot.d` names o
 <1> The latest version that a feature repository provides.
 <2> An exact version, for example `opennms-kafka-producer/37.0.0`.
 <3> A version range, for example `opennms-kafka-producer/[37,38)`.
-<4> Install the feature only after Karaf installs `<kar-name>.kar` from the `deploy` directory.
+<4> Install the feature only after Karaf installs the `<kar-name>` KAR, for example from `<kar-name>.kar` in the `deploy` directory.
+Use this for every feature that a `.kar` file provides.
 Do not add a version to a `wait-for-kar` entry.
-The extender reads `foo/1.0 wait-for-kar=bar` as feature `foo` with the version `1.0 wait-for-kar=bar`, and it does not wait for the `.kar` file.
+The extender reads `foo/1.0 wait-for-kar=bar` as feature `foo` with the version `1.0 wait-for-kar=bar`, and it does not wait for the KAR.
+It then reports the entry as missing or invalid, and {page-component-title} core does not start.
 <5> Do not install an entry that another line or file lists (see <<exclude-boot-feature>>).
 
-The extender ignores files and folders whose name starts with a `.`, and subfolders of `etc/featuresBoot.d`.
+The extender ignores spaces and tabs at the start and end of each line.
+It ignores files and folders whose name starts with a `.`, and subfolders of `etc/featuresBoot.d`.
 
 [[featuresboot-property]]
 These files are separate from the `featuresBoot` property in `etc/org.apache.karaf.features.cfg`.
@@ -89,6 +92,7 @@ Before it installs the boot features, the extender checks each entry against the
 
 * An entry is _missing_ if no feature repository provides it.
 For example, the feature was removed in an upgrade, its name has a typo, or the plugin that provided it was uninstalled.
+A feature that a `.kar` file provides is also missing if its entry does not have `wait-for-kar`: the extender checks the entry before Karaf adds the feature repository of the `.kar` file.
 * An entry is _invalid_ if Karaf cannot parse its name or version, for example `foo/[1,` (an incomplete range).
 
 If any entry is missing or invalid, the extender installs none of the boot features in that step.
@@ -99,7 +103,7 @@ For each missing or invalid entry, `karaf.log` contains an ERROR that names the 
 A last ERROR says that no features were installed:
 
 ----
-Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file.
+Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file, or add 'wait-for-kar=<kar-name>' if a .kar file provides it.
 Feature 'foo/1.0' listed in repositories/core/features.boot was not found. To exclude it, add the line '!foo/1.0' to a file in etc/featuresBoot.d.
 No non-KAR features were installed, because 2 of them are missing or invalid. Fix or exclude them, then restart.
 ----
@@ -108,7 +112,9 @@ The extender checks and installs the `wait-for-kar` entries separately, after Ka
 If one of them is missing or invalid, the extender installs none of the `wait-for-kar` entries, and the last ERROR starts with `No KAR features were installed`.
 The other boot features, which the extender installed before, stay installed.
 
-If Karaf finds every feature but cannot install them, for example because a feature has a missing requirement, it installs none of the features in that step.
+If Karaf finds every feature but cannot resolve them, for example because a feature has a missing requirement, it installs none of the features in that step.
+If a bundle of a feature fails to start, Karaf has already installed the features, and some of them may not work.
+In both cases, the extender reports an error.
 
 [[boot-feature-startup]]
 === Startup of {page-component-title} core
@@ -116,26 +122,38 @@ If Karaf finds every feature but cannot install them, for example because a feat
 The `KarafStartupMonitor` service of {page-component-title} core waits until the extender has installed the boot features that do not have `wait-for-kar`.
 If the extender reported an error before or during that install, the service fails, and {page-component-title} stops.
 For example, an entry is missing or invalid, a feature repository cannot be added, or a feature is found but fails to install.
-The startup error in `logs/output.log` and `logs/manager.log` (or the container output) lists each error:
+The startup error in `logs/output.log` and `logs/manager.log` (or the container output) lists each error, followed by a stack trace:
 
 ----
 An error occurred while attempting to start the "OpenNMS:Name=KarafStartupMonitor" service (class org.opennms.netmgt.daemon.SimpleSpringContextJmxServiceDaemon).  Shutting down and exiting.
-java.lang.IllegalStateException: KarafStartupMonitor: The Karaf extender could not install the boot features. This is bad, will fail startup.
-  - Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file.
+javax.management.RuntimeMBeanException: java.lang.IllegalStateException: KarafStartupMonitor: The Karaf extender could not install the boot features. This is bad, will fail startup.
+  - Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file, or add 'wait-for-kar=<kar-name>' if a .kar file provides it.
   - No non-KAR features were installed, because 1 of them is missing or invalid. Fix or exclude it, then restart.
 Fix these problems, then restart. The file names are relative to /opt/opennms. See logs/karaf.log, and 'Karaf Boot Features' in the deployment documentation.
 ----
 
-If the extender does not finish within 5 minutes, the service also fails.
+The service also fails if the extender does not finish within 5 minutes.
+The time starts when Karaf has installed the features in its `featuresBoot` property.
+If the install is only slow, for example because many features download from a remote Maven repository, increase the time.
+Set the system property `org.opennms.karaf.startupMonitor.bootFeatureTimeoutMs` (in milliseconds) in a file in `etc/opennms.properties.d`, for example `boot-features.properties`:
+
+[source, properties]
+----
+org.opennms.karaf.startupMonitor.bootFeatureTimeoutMs=600000
+----
 
 Errors of the `wait-for-kar` entries do not stop the startup, because those features can install long after it.
+They make the health check fail (see <<boot-feature-health-check>>).
 Minion and Sentinel do not have this check.
 
+[[boot-feature-health-check]]
 === Health check
 
 After any extender error, the *Karaf extender* health check stays at `Failure` until the next restart, and its message lists each error.
+This includes the errors of the `wait-for-kar` entries.
 `opennms:health-check`, `/rest/health`, and `/rest/health/probe` show the failure.
-The `health.sh` scripts of the Minion and Sentinel container images use `/rest/health/probe`, so they report the container as unhealthy.
+The `health.sh` scripts of the {page-component-title} core, Minion, and Sentinel container images use `/rest/health/probe`, so they report the container as unhealthy.
+If a Kubernetes liveness probe calls `/rest/health/probe`, Kubernetes restarts the container, and the same error happens again after each restart.
 
 === Fix the errors
 
