@@ -96,6 +96,53 @@ public class UtilTest {
     }
 
     @Test
+    public void testDirectScheme() {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setScheme("http");
+
+        Assert.assertEquals("http", Util.getSchemeHeader(request));
+    }
+
+    @Test
+    public void testForwardedProtoHeader() {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setScheme("http");
+        request.addHeader("X-Forwarded-Proto", "HTTPS");
+
+        Assert.assertEquals("https", Util.getSchemeHeader(request));
+    }
+
+    @Test
+    public void testMultivaluedForwardedProtoHeader() {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setScheme("http");
+        request.addHeader("X-Forwarded-Proto", "https, http");
+
+        Assert.assertEquals("https", Util.getSchemeHeader(request));
+    }
+
+    @Test
+    public void testInvalidForwardedProtoHeaderFallsBackToRequestScheme() {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setScheme("http");
+        request.addHeader("X-Forwarded-Proto", "javascript");
+
+        Assert.assertEquals("http", Util.getSchemeHeader(request));
+    }
+
+    @Test
+    public void testSubstituteUrlUsesForwardedProto() {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setScheme("http");
+        request.addHeader("X-Forwarded-Proto", "https");
+        request.addHeader("X-Forwarded-Host", "nms.example.org");
+        request.setContextPath("/opennms");
+
+        Assert.assertEquals("https://nms.example.org/opennms/",
+                Util.substituteUrl(request, "%s://%x%c/"));
+    }
+
+    @Test
     public void testSubstituteUrlLeavesLegitimateUrlUnchanged() {
         final MockHttpServletRequest request = new MockHttpServletRequest();
         request.setScheme("https");
