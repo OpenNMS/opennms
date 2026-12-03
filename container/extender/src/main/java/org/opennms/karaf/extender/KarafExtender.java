@@ -92,7 +92,7 @@ public class KarafExtender {
     private Thread m_karDependencyInstallThread;
     private ExtenderStatus m_extenderStatus = new ExtenderStatus();
 
-    public void init() throws InterruptedException {
+    public void init() {
         Objects.requireNonNull(m_configurationAdmin, "configurationAdmin");
         Objects.requireNonNull(m_mavenResolver, "mavenResolver");
         Objects.requireNonNull(m_featuresService, "featuresService");
@@ -102,6 +102,26 @@ public class KarafExtender {
         m_defaultPassiveHealthCheck.setResponse(new Response(Status.Starting), false);
         registerBootFeatureStatus();
 
+        // KarafStartupMonitor waits until the non-KAR step is done, so every way out of it must mark it done
+        try {
+            installBootFeatures();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            abortInit("The Karaf extender was interrupted. Aborting", e);
+        } catch (RuntimeException e) {
+            abortInit("The Karaf extender failed. Aborting", e);
+        }
+    }
+
+    private void abortInit(String message, Exception e) {
+        m_extenderStatus.error(message, e);
+        if (m_installThread == null) {
+            // Otherwise the install thread marks the step done when it ends
+            m_extenderStatus.featuresDone("");
+        }
+    }
+
+    private void installBootFeatures() throws InterruptedException {
         List<Repository> repositories;
         try {
             repositories = getRepositories();
@@ -194,9 +214,16 @@ public class KarafExtender {
             // https://github.com/apache/karaf/pull/138
             //
             m_installThread = new Thread(() -> {
-                final int installed = new BootFeatureInstaller(m_featuresService, m_extenderStatus)
-                        .install(featuresToInstall, "non-KAR");
-                m_extenderStatus.featuresDone(String.format("%s non-KAR features installed", installed));
+                String done = "";
+                try {
+                    final int installed = new BootFeatureInstaller(m_featuresService, m_extenderStatus)
+                            .install(featuresToInstall, "non-KAR");
+                    done = String.format("%s non-KAR features installed", installed);
+                } catch (Throwable t) {
+                    m_extenderStatus.error("Failed to install the non-KAR features. Aborting", t);
+                } finally {
+                    m_extenderStatus.featuresDone(done);
+                }
             });
             m_installThread.setName("Karaf-Extender-Feature-Install");
             m_installThread.start();
@@ -233,8 +260,9 @@ public class KarafExtender {
         try {
             m_bootFeatureStatusRegistration = BootFeatureStatusService.register(m_bundleContext, m_extenderStatus);
         } catch (NoClassDefFoundError e) {
-            LOG.debug("The boot feature status is not registered, because this container has no startup monitor. "
-                    + "This is expected on Minion and Sentinel.");
+            // On OpenNMS core, KarafStartupMonitor then fails the startup: it cannot find the status
+            LOG.info("The boot feature status is not registered, because this container does not export the package "
+                    + "of its interface. This is expected on Minion and Sentinel. ({})", e.toString());
         }
     }
 
@@ -454,6 +482,7 @@ public class KarafExtender {
 
     private static List<String> getLinesIn(Path file) throws IOException {
         return Files.readAllLines(file).stream()
+            .map(String::strip)
             .filter(l -> !l.matches(COMMENT_REGEX))
             .collect(Collectors.toList());
     }
@@ -486,13 +515,6 @@ public class KarafExtender {
         m_defaultPassiveHealthCheck = defaultPassiveHealthCheck;
     }
 
-    /**
-     * Reports progress to the "Karaf extender" health check.
-     * <p>
-     * Errors are sticky: once one is reported, the health check stays at {@link Status#Failure}
-     * and lists every error, even after both install threads are done. The two install threads
-     * share this object, so its methods are synchronized.
-     */
     /** The state that all views of {@link ExtenderStatus} share. */
     private static class SharedStatus {
         private String featuresToInstallDone = null;
@@ -503,6 +525,15 @@ public class KarafExtender {
         private final List<String> startupErrors = new ArrayList<>();
     }
 
+    /**
+     * Reports progress to the "Karaf extender" health check, and the result of the non-KAR step
+     * to KarafStartupMonitor through {@link BootFeatureStatusService}.
+     * <p>
+     * Errors are sticky: once one is reported, the health check stays at {@link Status#Failure}
+     * and lists every error, even after both install threads are done. The errors also stop the
+     * startup of OpenNMS core, except those reported through the {@link #forKarStep()} view.
+     * The two install threads share the state, so all access to it is synchronized.
+     */
     public class ExtenderStatus {
         private final SharedStatus shared;
         private final boolean blocksStartup;
@@ -552,7 +583,7 @@ public class KarafExtender {
             var throwable = formattingTuple.getThrowable();
             if (throwable != null) {
                 message.append(formattingTuple.getMessage().endsWith(".") ? " Cause: " : ": ");
-                message.append(throwable.getMessage());
+                message.append(throwable.getMessage() != null ? throwable.getMessage() : throwable.toString());
             }
             return message.toString();
         }

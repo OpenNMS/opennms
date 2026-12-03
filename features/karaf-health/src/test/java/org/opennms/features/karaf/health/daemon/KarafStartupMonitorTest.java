@@ -149,4 +149,18 @@ public class KarafStartupMonitorTest {
 
         assertThat(e.getMessage(), containsString("It seems Karaf can't be started properly"));
     }
+
+    @Test
+    public void readsTheBootFeatureTimeoutFromItsOwnSystemProperty() {
+        try {
+            System.clearProperty(KarafStartupMonitor.BOOT_FEATURE_TIMEOUT_PROPERTY);
+            assertEquals(300_000L, KarafStartupMonitor.bootFeatureTimeoutMs());
+
+            System.setProperty(KarafStartupMonitor.BOOT_FEATURE_TIMEOUT_PROPERTY, "600000");
+            assertEquals(600_000L, KarafStartupMonitor.bootFeatureTimeoutMs());
+            assertEquals("org.opennms.karaf.startupMonitor.bootFeatureTimeoutMs", KarafStartupMonitor.BOOT_FEATURE_TIMEOUT_PROPERTY);
+        } finally {
+            System.clearProperty(KarafStartupMonitor.BOOT_FEATURE_TIMEOUT_PROPERTY);
+        }
+    }
 }

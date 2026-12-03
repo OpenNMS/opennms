@@ -56,6 +56,7 @@ import org.opennms.features.karaf.health.service.BootFeatureStatus;
 import org.ops4j.pax.url.mvn.MavenResolver;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceRegistration;
+import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.junit.Before;
 import org.junit.Rule;
@@ -137,7 +138,8 @@ public class KarafExtenderTest {
         verify(featuresService, never()).installFeatures(any(), any());
 
         assertEquals(Arrays.asList(
-                "Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file.",
+                "Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. "
+                        + "Remove it from that file, or add 'wait-for-kar=<kar-name>' if a .kar file provides it.",
                 "No non-KAR features were installed, because 1 of them is missing or invalid. Fix or exclude it, then restart."),
                 errorMessages());
 
@@ -165,7 +167,8 @@ public class KarafExtenderTest {
         Response response = health();
         assertEquals(Status.Failure, response.getStatus());
         assertEquals("0 non-KAR features installed. 3 problems: "
-                + "Feature 'missing-1' listed in etc/featuresBoot.d/one.boot, etc/featuresBoot.d/two.boot was not found. Remove it from those files. "
+                + "Feature 'missing-1' listed in etc/featuresBoot.d/one.boot, etc/featuresBoot.d/two.boot was not found. "
+                + "Remove it from those files, or add 'wait-for-kar=<kar-name>' if a .kar file provides it. "
                 + "Feature 'missing-2' listed in repositories/plugin/features.boot was not found. "
                 + "To exclude it, add the line '!missing-2' to a file in etc/featuresBoot.d. "
                 + "No non-KAR features were installed, because 2 of them are missing or invalid. Fix or exclude them, then restart.",
@@ -205,11 +208,13 @@ public class KarafExtenderTest {
         assertEquals(0, installed);
         List<String> errors = errorMessages();
         assertEquals(errors.toString(), 1, errors.size());
-        assertThat(errors.get(0), containsString("None of them were installed"));
+        // Karaf may have installed some bundles before the failure, for example when a bundle fails to start
+        assertEquals("Failed to install the non-KAR features. Some or all of them were not installed", errors.get(0));
 
         Response response = health();
         assertEquals(Status.Failure, response.getStatus());
-        assertThat(response.getMessage(), containsString("missing requirement"));
+        assertEquals("Problem: Failed to install the non-KAR features. Some or all of them were not installed: "
+                + "Unable to resolve root: missing requirement.", response.getMessage());
     }
 
     @Test
@@ -459,6 +464,78 @@ public class KarafExtenderTest {
         extenderStatus.error("Failed to install {}", "x", new Exception("bang"));
 
         assertEquals("2 problems: Will retry in 5000ms. Cause: boom. Failed to install x: bang.", health().getMessage());
+    }
+
+    @Test
+    public void usesTheExceptionTypeWhenTheCauseHasNoMessage() throws Exception {
+        extenderStatus.error("Failed to install {}", "x", new NullPointerException());
+
+        assertEquals("Problem: Failed to install x: java.lang.NullPointerException.", health().getMessage());
+    }
+
+    private void setUpInit(ConfigurationAdmin configurationAdmin) {
+        karafExtender.setConfigurationAdmin(configurationAdmin);
+        karafExtender.setMavenResolver(mock(MavenResolver.class));
+        karafExtender.setFeaturesService(featuresService);
+        karafExtender.setKarService(mock(KarService.class));
+    }
+
+    private static void waitUntilDone(BootFeatureStatus status) throws InterruptedException {
+        for (int i = 0; i < 100 && !status.isDone(); i++) {
+            Thread.sleep(50);
+        }
+    }
+
+    @Test
+    public void startupStatusIsDoneWhenTheInstallThreadFailsWithAnError() throws Exception {
+        File featuresBootDotD = tempFolder.newFolder("etc", "featuresBoot.d");
+        Files.write("feature-a", new File(featuresBootDotD, "a.boot"), StandardCharsets.UTF_8);
+        when(featuresService.getFeatures(anyString())).thenThrow(new NoClassDefFoundError("org/example/Missing"));
+        setUpInit(mock(ConfigurationAdmin.class));
+
+        karafExtender.init();
+
+        BootFeatureStatusService status = new BootFeatureStatusService(karafExtender.getExtenderStatus());
+        waitUntilDone(status);
+        assertTrue(status.isDone());
+        assertEquals(Arrays.asList("Failed to install the non-KAR features. Aborting: org/example/Missing"), status.getErrors());
+    }
+
+    @Test
+    public void startupStatusIsDoneWhenInitFailsUnexpectedly() throws Exception {
+        tempFolder.newFolder("etc", "featuresBoot.d");
+        tempFolder.newFolder("system");
+        // A new configuration has no properties: getProperties() returns null
+        ConfigurationAdmin configurationAdmin = mock(ConfigurationAdmin.class);
+        when(configurationAdmin.getConfiguration("org.ops4j.pax.url.mvn")).thenReturn(mock(Configuration.class));
+        setUpInit(configurationAdmin);
+
+        karafExtender.init();
+
+        BootFeatureStatusService status = new BootFeatureStatusService(karafExtender.getExtenderStatus());
+        assertTrue(status.isDone());
+        assertEquals(1, status.getErrors().size());
+        assertThat(status.getErrors().get(0), containsString("The Karaf extender failed. Aborting: "));
+    }
+
+    @Test
+    public void ignoresWhitespaceAroundBootEntries() throws Exception {
+        File featuresBootDotD = tempFolder.newFolder("etc", "featuresBoot.d");
+        Files.write("  feature-1\n\tfeature-2/1.0 \n feature-3 wait-for-kar=kar-3\n", new File(featuresBootDotD, "a.boot"), StandardCharsets.UTF_8);
+
+        List<Feature> features = karafExtender.getFeaturesBoot();
+        assertEquals(Arrays.asList("feature-1", "feature-2/1.0", "feature-3"),
+                features.stream().map(Feature::toInstallString).collect(Collectors.toList()));
+        assertEquals("kar-3", features.get(2).getKarDependency());
+    }
+
+    @Test
+    public void ignoresWhitespaceAroundFeatureUris() throws Exception {
+        File repository = tempFolder.newFolder("repositories", "release");
+        Files.write(" mvn:org.example/features/1.0/xml/features \n", new File(repository, "features.uri"), StandardCharsets.UTF_8);
+
+        assertEquals(Arrays.asList(new URI("mvn:org.example/features/1.0/xml/features")),
+                karafExtender.getRepositories().get(0).getFeatureUris());
     }
 
     /*

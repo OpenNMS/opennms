@@ -23,12 +23,14 @@ package org.opennms.features.karaf.health.daemon;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.opennms.core.soa.lookup.ServiceLookup;
 import org.opennms.core.soa.lookup.ServiceLookupBuilder;
 import org.opennms.core.soa.lookup.ServiceRegistryLookup;
 import org.opennms.core.soa.support.DefaultServiceRegistry;
+import org.opennms.core.sysprops.SystemProperties;
 import org.opennms.features.karaf.health.service.BootFeatureStatus;
 import org.opennms.features.karaf.health.service.KarafHealthService;
 import org.opennms.netmgt.daemon.SpringServiceDaemon;
@@ -61,12 +63,19 @@ public class KarafStartupMonitor implements SpringServiceDaemon {
             .blocking(ServiceLookupBuilder.GRACE_PERIOD_MS, LOOKUP_DELAY_MS, ServiceLookupBuilder.BLOCKING_WAIT_PERIOD_MS)
             .build();
 
+    /** How long to wait for the Karaf extender to install the boot features, in ms. */
+    static final String BOOT_FEATURE_TIMEOUT_PROPERTY = "org.opennms.karaf.startupMonitor.bootFeatureTimeoutMs";
+
+    static long bootFeatureTimeoutMs() {
+        return SystemProperties.getLong(BOOT_FEATURE_TIMEOUT_PROPERTY, TimeUnit.MINUTES.toMillis(5));
+    }
+
     private final ServiceLookup<Class<?>, String> serviceLookup;
     private final long bootFeatureWaitMs;
     private final long bootFeaturePollMs;
 
     public KarafStartupMonitor() {
-        this(SERVICE_LOOKUP, ServiceLookupBuilder.BLOCKING_WAIT_PERIOD_MS, LOOKUP_DELAY_MS);
+        this(SERVICE_LOOKUP, bootFeatureTimeoutMs(), LOOKUP_DELAY_MS);
     }
 
     KarafStartupMonitor(ServiceLookup<Class<?>, String> serviceLookup, long bootFeatureWaitMs, long bootFeaturePollMs) {
@@ -96,11 +105,16 @@ public class KarafStartupMonitor implements SpringServiceDaemon {
      */
     private void checkBootFeatures() {
         LOG.info("Waiting for the Karaf extender to install the boot features, will block startup until it is done.");
+        // This keeps the first status it finds. The extender bundle is not refreshed during the startup in core:
+        // the system bundle exports the package of the interface, so the bundle's optional import of it is wired
+        // when the bundle resolves, and no later install changes that wiring.
         final BootFeatureStatus status = serviceLookup.lookup(BootFeatureStatus.class, null);
         if (status == null) {
-            throw new IllegalStateException(String.format(NAME + ": The Karaf extender is not running, "
-                    + "so the boot features in etc/featuresBoot.d were not installed. This is bad, will fail startup.%n"
-                    + "Check logs/karaf.log for problems with the 'karaf-extender' feature."));
+            throw new IllegalStateException(String.format(NAME + ": The Karaf extender is not running, or it could not "
+                    + "register its status, so the boot features in etc/featuresBoot.d may not be installed. "
+                    + "This is bad, will fail startup.%n"
+                    + "Check logs/karaf.log for problems with the 'karaf-extender' feature, and for the message "
+                    + "'The boot feature status is not registered'."));
         }
 
         final long startNanos = System.nanoTime();
@@ -109,7 +123,8 @@ public class KarafStartupMonitor implements SpringServiceDaemon {
             if (elapsedMs >= bootFeatureWaitMs) {
                 throw new IllegalStateException(String.format(NAME + ": The Karaf extender did not finish installing "
                         + "the boot features within %d seconds. This is bad, will fail startup.%n"
-                        + "Check logs/karaf.log for problems.", bootFeatureWaitMs / 1000));
+                        + "Check logs/karaf.log for problems. If the install is only slow, increase the system property %s.",
+                        bootFeatureWaitMs / 1000, BOOT_FEATURE_TIMEOUT_PROPERTY));
             }
             try {
                 Thread.sleep(bootFeaturePollMs);

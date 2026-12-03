@@ -85,7 +85,7 @@ public class BootFeatureInstaller {
                 } else {
                     invalid++;
                     extenderStatus.error("Feature '{}' listed in {} was not found.{}",
-                            entry.installString, entry.sources(), entry.advice());
+                            entry.installString, entry.sources(), entry.notFoundAdvice());
                 }
             } catch (IllegalArgumentException e) {
                 // Karaf could not parse the name (a regular expression) or the version range
@@ -120,7 +120,8 @@ public class BootFeatureInstaller {
             featuresService.installFeatures(featuresToInstall, EnumSet.noneOf(Option.class));
             return featuresToInstall.size();
         } catch (Exception e) {
-            extenderStatus.error("Failed to install {} features {}. None of them were installed", kind, featuresToInstall, e);
+            // Karaf installs the bundles before it starts them, so if a bundle fails to start, it has installed some
+            extenderStatus.error("Failed to install the {} features. Some or all of them were not installed", kind, e);
             return 0;
         }
     }
@@ -144,6 +145,18 @@ public class BootFeatureInstaller {
 
         private String sources() {
             return String.join(", ", sources);
+        }
+
+        /**
+         * Like {@link #advice()}. An operator may also have listed a feature from a {@code .kar} file without
+         * {@code wait-for-kar}: its feature repository is then not added yet when the extender checks it.
+         */
+        private String notFoundAdvice() {
+            if (!waitsForKar && sources.stream().allMatch(s -> s.startsWith(FEATURES_BOOT_D))) {
+                return (sources.size() == 1 ? " Remove it from that file" : " Remove it from those files")
+                        + ", or add 'wait-for-kar=<kar-name>' if a .kar file provides it.";
+            }
+            return advice();
         }
 
         /**
