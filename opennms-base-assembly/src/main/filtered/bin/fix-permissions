@@ -64,6 +64,7 @@ if [ -z "${RUNAS_UID}" ] || [ -z "${RUNAS_GID}" ]; then
 fi
 
 SUDO="$(command -v sudo 2>/dev/null || which sudo 2>/dev/null || :)"
+FAILED=0
 
 do_sudo() {
   if [ "$(id -u -n)" = "root" ]; then
@@ -92,9 +93,11 @@ do_chown() {
   do_sudo chown -h "${RUNAS_UID}:${RUNAS_GID}" "${_mypath}"
   if [ "$RECURSE" -eq 1 ]; then
     echo "* fixing ownership of ${_mypath} contents"
-    _count="$(find -L "${_mypath}" -mount ! -user "${RUNAS_UID}" | wc -l)"
+    # under -L, "-type l" only matches dangling links, which chown cannot dereference;
+    # an error (e.g. a symlink loop) must not stop the remaining paths from being fixed
+    _count="$(find -L "${_mypath}" -mount ! -type l ! -user "${RUNAS_UID}" | wc -l)" || FAILED=1
     if [ "${_count}" -ge 1 ]; then
-      find -L "${_mypath}" -mount ! -user "${RUNAS_UID}" -print0 | do_sudo xargs --no-run-if-empty -0 chown "${RUNAS_UID}:${RUNAS_GID}"
+      find -L "${_mypath}" -mount ! -type l ! -user "${RUNAS_UID}" -print0 | do_sudo xargs --no-run-if-empty -0 chown "${RUNAS_UID}:${RUNAS_GID}" || FAILED=1
     fi
   fi
 }
@@ -104,13 +107,13 @@ if [ -n "$1" ]; then
   for CHANGEME in "$@"; do
     do_chown "$CHANGEME"
   done
-  exit 0
+  exit "${FAILED}"
 fi
 
 do_chown "${OPENNMS_HOME}/"
-find "${OPENNMS_HOME}"/* -maxdepth 0 -type l | while read -r SUBDIR; do
+while read -r SUBDIR; do
   do_chown "${SUBDIR}/"
-done
+done < <(find "${OPENNMS_HOME}"/* -maxdepth 0 -type l)
 
 for TOOLFILE in "/etc/default/opennms" "/etc/sysconfig/opennms"; do
   if [ -e "${TOOLFILE}" ]; then
@@ -118,3 +121,8 @@ for TOOLFILE in "/etc/default/opennms" "/etc/sysconfig/opennms"; do
     do_chown "${TOOLFILE}"
   fi
 done
+
+if [ "${FAILED}" -ne 0 ]; then
+  echo "WARNING: some files could not be checked or changed; see the errors above."
+  exit 1
+fi
