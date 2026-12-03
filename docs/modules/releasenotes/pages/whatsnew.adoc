@@ -52,7 +52,7 @@ See xref:reference:daemons/daemon-config-files/trapd.adoc#trap-audit-log[Trap au
 The legacy FreeMarker navigation bar and the `?oldmenu=true` switch that selected it have been removed.
 
 * `maps.htm` and `dashboards.htm` now return 404; the Maps and Dashboards entries of the side menu replace them.
-* If you edited `${OPENNMS_HOME}/jetty-webapps/opennms/WEB-INF/dispatcher-servlet.xml` and kept your copy during the upgrade (Debian/Ubuntu packages ask about it), or supply one through the container's `/opt/opennms-jetty-webinf-overlay`, re-apply your changes to the new file: the old one refers to classes that have been removed, and the web UI does not start with it.
+* If you edited `$\{OPENNMS_HOME}/jetty-webapps/opennms/WEB-INF/dispatcher-servlet.xml` and kept your copy during the upgrade (Debian/Ubuntu packages ask about it), or supply one through the container's `/opt/opennms-jetty-webinf-overlay`, re-apply your changes to the new file: the old one refers to classes that have been removed, and the web UI does not start with it.
 * `menu-template-default.json` is the default menu shipped with the product, identical to the stock `menu-template.json`; do not edit it.
 * Admin-only entries now carry `roles` in `menu-template.json`.
 * Package upgrades replace `menu-template.json`, so a customized copy is lost: back it up before upgrading and re-apply your changes to the new file. A copy supplied through the container's `/opt/opennms-jetty-webinf-overlay` is kept; compare it with `menu-template-default.json` to pick up the new `roles`.
@@ -116,8 +116,8 @@ Use the *Manage Event Configurations* and *Manage SNMP Data Collection Config* p
 Before upgrading, remove `vaadin-snmp-events-and-metrics` from the Karaf boot features:
 
 * In `featuresBoot` in `etc/org.apache.karaf.features.cfg`, a stale entry is skipped at startup, but remove it to keep the file current.
-* In a file under `etc/featuresBoot.d/`, a stale entry is skipped and the other boot features still install, but the Karaf extender health check reports a failure until you remove it.
-See <<Missing boot features no longer block other boot features>>.
+* In a file under `etc/featuresBoot.d/`, a stale entry stops every boot feature listed in that directory from installing, and the Karaf extender health check reports a failure until you remove it.
+See <<Missing and invalid boot features are reported with the files that list them>>.
 
 === Snmp Config file `snmp-config.xml` moved to DB with new UI
 The contents of `snmp-config.xml` are migrated into the database during the upgrade process,
@@ -252,20 +252,22 @@ Previously, provisioning detected LDAP but never polled it, so after upgrading, 
 If you customized `etc/poller-configuration.xml`, the upgrade keeps your copy and LDAP stays unpolled; to poll it, copy the `LDAP` `service` and `monitor` elements from `share/etc-pristine/poller-configuration.xml` into your file.
 To keep LDAP unpolled on an install that uses the shipped file, set the `LDAP` service's `status` to `off`.
 
-=== Missing boot features no longer block other boot features
+=== Missing and invalid boot features are reported with the files that list them
 The Karaf extender installs the boot features listed in `etc/featuresBoot.d/` and in the `features.boot` files of repositories, for example plugins and Minion's `repositories/core`.
-Previously, one entry that no feature repository provides (for example a removed feature, a typo, or an entry left behind by an uninstalled plugin) stopped all of those boot features from installing.
-An entry that Karaf cannot parse, for example an incomplete version range, had the same effect.
-Now the extender skips each of those entries and installs the others.
-For each skipped entry, `karaf.log` contains an error that names the entry and each file that lists it, for example `Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found and was skipped. Remove it from that file.`
-A feature that is found but fails to install, for example because of a missing requirement, still stops every boot feature in the same install step from installing.
+If one entry is missing (no feature repository provides it, for example a removed feature, a typo, or an entry left behind by an uninstalled plugin) or invalid (Karaf cannot parse it, for example an incomplete version range), none of those boot features are installed.
+Previously, `karaf.log` named only the first such entry, and not the file that lists it.
 
-The Karaf extender health check (`opennms:health-check`, `/rest/health`, and `/rest/health/probe`) reports a failure that lists every skipped entry.
+Now the extender checks every entry before it installs anything.
+For each missing or invalid entry, `karaf.log` contains an error that names the entry and each file that lists it, and says how to fix it, for example `Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file.`
+A last error says that no boot features were installed.
+Features that wait for a `.kar` file are checked and installed separately, with the same rule.
+
+The Karaf extender health check (`opennms:health-check`, `/rest/health`, and `/rest/health/probe`) reports a failure that lists every missing or invalid entry.
 It now also stays at failure until the next restart after any other extender error, for example a feature repository that cannot be added, or a feature that waits for a `.kar` file and fails to install.
 Previously, those errors changed back to success when the extender finished.
-The `health.sh` scripts of the {page-component-title}, Minion, and Sentinel container images, and Kubernetes probes that call `/rest/health/probe`, now report the container as unhealthy after these errors.
+The `health.sh` scripts of the {page-component-title}, Minion, and Sentinel container images, and Kubernetes probes that call `/rest/health/probe`, report the container as unhealthy after these errors.
 
-To clear the failure, fix the entry and restart {page-component-title}, Minion, or Sentinel:
+To fix the errors, fix every entry that they list, then restart {page-component-title}, Minion, or Sentinel:
 
 * If the entry is in a file in `etc/featuresBoot.d/`, remove it from that file.
 * If the entry is in a file that a package or plugin installs, for example `repositories/core/features.boot`, do not edit that file.
@@ -273,7 +275,7 @@ Add a `!` line for the entry to a file in `etc/featuresBoot.d/`.
 The `!` line must have exactly the same name and version text as the entry: `!foo` does not remove `foo/1.0`.
 A `!` line cannot remove an entry with `wait-for-kar`.
 
-For the file format and more `!` examples, see xref:development:minion/container.adoc#exclude-boot-feature[Exclude a boot feature].
+For the file format and more `!` examples, see xref:deployment:core/boot-features.adoc#exclude-boot-feature[Exclude a boot feature].
 
 == Breaking changes
 

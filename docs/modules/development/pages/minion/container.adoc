@@ -13,10 +13,9 @@ We clear the cache on every start by setting `karaf.clean.cache = true` in order
 == Karaf Extender
 
 The Karaf Extender was developed to make it easier to manage and extend the container using existing packaging tools.
-It lets packages to register *Maven Repositories*, *Karaf Feature Repositories* and *Karaf Features to Boot* by overlaying additional files, avoiding modifying any of the existing files.
+It lets packages register *Maven Repositories*, *Karaf Feature Repositories* and *Karaf Features to Boot* by overlaying additional files, avoiding modifying any of the existing files.
 
 The Karaf extender runs in the {page-component-title} core, Minion, and Sentinel containers.
-The sections about boot features and `featuresBoot.d` apply to all three.
 
 Here's an overview, used for reference, of the relevant directories that are (currently) present on a default install of the `opennms-minion` package:
 [source, shell]
@@ -27,120 +26,12 @@ Here's an overview, used for reference, of the relevant directories that are (cu
 │       └── custom.boot
 ├── repositories
 │   ├── core
-│   │   ├── features.uris
+│   │   ├── features.uri
 │   │   └── features.boot
 │   └── default
-│       ├── features.uris
+│       ├── features.uri
 │       └── features.boot
 └── system
 ----
 
-When the `karaf-extender` feature is installed it will:
-
-. Find all of the folders listed under `$karaf.home/repositories` that do not start with a '.' and sort these by name.
-The `$karaf.home/system` folder is added last.
-. Gather the list of Karaf Feature Repository URIs from the `features.uri` files in the repositories.
-. Gather the list of Karaf Feature Names from the `features.boot` files in the repositories.
-. Gather the list of Karaf Feature Names from the files under `$karaf.etc/featuresBoot.d` that do not start with a '.' and sort these by name.
-. Remove the features that `!` lines exclude (see <<exclude-boot-feature>>).
-. Register the Maven Repositories by updating the `org.ops4j.pax.url.mvn.repositories` key for the PID `org.ops4j.pax.url.mvn`.
-. Wait up to 30 seconds until all of the Karaf Feature URIs are resolvable (the Maven Repositories may take a few moments to update after updating the configuration.)
-. Install the Karaf Feature Repository URIs.
-. Check each feature, and skip the features that no feature repository provides (see <<missing-boot-feature>>).
-. Install the remaining features that do not have `wait-for-kar` in one step.
-. In a separate thread, wait until the `.kar` files that `wait-for-kar` entries name are installed, then install those features in one step.
-
-NOTE: The features from the `features.boot` files of the repositories come before the features from `featuresBoot.d` in the list.
-The order does not change which features are installed: the extender installs them together, and it applies the `!` lines from all files.
-
-[[boot-feature-files]]
-=== Boot feature files
-
-Each line of a `features.boot` file or of a file in `etc/featuresBoot.d` names one feature to install:
-
-[source, properties]
-----
-# Comments and empty lines are ignored
-<feature-name> <1>
-<feature-name>/<version> <2>
-<feature-name>/<version-range> <3>
-<feature-name> wait-for-kar=<kar-name> <4>
-!<entry> <5>
-----
-<1> The latest version that a feature repository provides.
-<2> An exact version, for example `opennms-kafka-producer/37.0.0`.
-<3> A version range, for example `opennms-kafka-producer/[37,38)`.
-<4> Install the feature only after Karaf installs `<kar-name>.kar` from the `deploy` directory.
-Do not add a version to a `wait-for-kar` entry.
-The extender reads `foo/1.0 wait-for-kar=bar` as feature `foo` with the version `1.0 wait-for-kar=bar`, and it does not wait for the `.kar` file.
-<5> Do not install an entry that another line or file lists (see <<exclude-boot-feature>>).
-
-The extender ignores files and folders whose name starts with a `.`, and subfolders of `etc/featuresBoot.d`.
-
-These files are separate from the `featuresBoot` property in `etc/org.apache.karaf.features.cfg`.
-Karaf installs the features in that property itself, and a missing feature there does not stop the other features from installing.
-A `!` line in `etc/featuresBoot.d` does not change that property.
-
-[[missing-boot-feature]]
-=== Missing and invalid boot features
-
-Before it installs the boot features, the extender checks each entry against the installed feature repositories:
-
-* If no feature repository provides the feature, the extender skips it.
-For example, the feature was removed in an upgrade, its name has a typo, or the plugin that provided it was uninstalled.
-* If Karaf cannot parse the name or the version, for example `foo/[1,` (an incomplete range), the extender skips it.
-
-For each skipped entry, `karaf.log` contains an ERROR that names the entry and each file that lists it:
-
-----
-Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found and was skipped. Remove it from that file.
-----
-
-The extender installs the other boot features.
-If Karaf finds every feature but cannot install them, for example because a feature has a missing requirement, it installs none of the features in that step.
-
-After any extender error, the *Karaf extender* health check stays at `Failure` until the next restart, and its message lists each error.
-`opennms:health-check`, `/rest/health`, and `/rest/health/probe` show the failure.
-The `health.sh` scripts of the {page-component-title}, Minion, and Sentinel container images use `/rest/health/probe`, so they report the container as unhealthy.
-
-To fix the error, do one of these steps and restart:
-
-* If every file that lists the entry is in `etc/featuresBoot.d`, remove the entry from those files.
-* If a file outside `etc/featuresBoot.d` lists the entry, for example `repositories/core/features.boot`, do not edit that file.
-A package or plugin installs it, and an upgrade replaces it.
-Add a `!` line for the entry to a file in `etc/featuresBoot.d` instead.
-You cannot exclude a `wait-for-kar` entry this way; fix or uninstall the plugin that lists it.
-
-[[exclude-boot-feature]]
-=== Exclude a boot feature
-
-A line that starts with `!` removes an entry from the list of boot features.
-The extender applies `!` lines from every file, in any order, to the entries from every file, including the `features.boot` files of the repositories.
-
-A `!` line removes only the entries that have exactly the same feature name and the same version text:
-
-* `!foo` removes `foo`.
-It does not remove an entry with a version, such as `foo/1.0`.
-* `!foo/1.0` removes `foo/1.0`.
-It does not remove `foo`, `foo/2.0`, or `foo/1.0.0`: the extender compares the version as text, so `1.0` and `1.0.0` are different.
-* `!foo/[1,2)` removes `foo/[1,2)` only.
-It does not remove `foo/1.0`, although `1.0` is in that range.
-* No `!` line removes an entry with `wait-for-kar`, such as `foo wait-for-kar=bar`.
-The extender ignores `wait-for-kar` on a `!` line, so `!foo wait-for-kar=bar` removes `foo`.
-
-.Entries that each `!` line removes
-[options="header", cols="2,1,1,1,1"]
-|===
-| Entry | `!foo` | `!foo/1.0` | `!foo/[1,2)` | `!foo wait-for-kar=bar`
-| `foo` | Removed | Kept | Kept | Removed
-| `foo/1.0` | Kept | Removed | Kept | Kept
-| `foo/1.0.0` | Kept | Kept | Kept | Kept
-| `foo/2.0` | Kept | Kept | Kept | Kept
-| `foo/[1,2)` | Kept | Kept | Removed | Kept
-| `foo wait-for-kar=bar` | Kept | Kept | Kept | Kept
-|===
-
-To exclude a feature that a `features.boot` file of a repository lists, copy the entry exactly as it is in that file, and add `!` before it.
-The ERROR for a missing feature in such a file includes the line to add, for example `add the line '!foo/1.0' to a file in etc/featuresBoot.d`.
-
-WARNING: Any existing repository registered in `org.ops4j.pax.url.mvn.repositories` will be overwritten.
+For how the extender reads these files and installs the boot features, how it reports a missing or invalid feature, and how to exclude a feature with a `!` line, see xref:deployment:core/boot-features.adoc[].
