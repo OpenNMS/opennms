@@ -146,7 +146,14 @@
         "testEnvironment": "jest-environment-jsdom",
         "testRunner": "jasmine2",
         "transform": {
-            "^.+\\.[jt]sx?$": "ts-jest"
+            "^.+\\.[jt]sx?$": [
+                "ts-jest",
+                {
+                    "diagnostics": {
+                        "warnOnly": true
+                    }
+                }
+            ]
         },
         "setupFiles": [
             "<rootDir>/src/test/javascript/__mocks__/beforeTest.js"
@@ -166,14 +173,7 @@
             "<rootDir>/src/test/java/",
             "<rootDir>/src/test/resources/",
             "<rootDir>/target/"
-        ],
-        "globals": {
-            "ts-jest": {
-                "diagnostics": {
-                    "warnOnly": true
-                }
-            }
-        }
+        ]
     },
     "engines": {
         "node": ">=22"
