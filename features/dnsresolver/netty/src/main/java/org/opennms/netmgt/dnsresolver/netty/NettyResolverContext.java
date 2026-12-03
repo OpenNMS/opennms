@@ -84,10 +84,7 @@ public class NettyResolverContext implements DnsResolver {
     }
 
     public void init() {
-        final ThreadFactory threadFactory = new ThreadFactoryBuilder()
-                .setNameFormat("NettyDnsResolver-NIO-Event-Loop-" + idx + "-%d")
-                .build();
-        group = new NioEventLoopGroup(0, (Runnable r) -> threadFactory.newThread(() -> Logging.withPrefix(LOG_PREFIX, r)));
+        group = new NioEventLoopGroup(0, eventLoopThreadFactory(idx));
 
         resolver = new DnsNameResolverBuilder(group.next())
                 .channelType(NioDatagramChannel.class)
@@ -97,6 +94,13 @@ public class NettyResolverContext implements DnsResolver {
                 .optResourceEnabled(false)
                 .resolveCache(cache)
                 .build();
+    }
+
+    static ThreadFactory eventLoopThreadFactory(final int idx) {
+        final ThreadFactory threadFactory = new ThreadFactoryBuilder()
+                .setNameFormat("NettyDnsResolver-NIO-Event-Loop-" + idx + "-%d")
+                .build();
+        return r -> threadFactory.newThread(() -> Logging.withPrefix(LOG_PREFIX, r));
     }
 
     public void destroy() {
