@@ -88,18 +88,28 @@ describe('Map.vue', () => {
 
   it('collapses the bottom pane again after the user drags it open', async () => {
     const wrapper = await mountComponent()
-    const splitpanes = wrapper.findComponent(Splitpanes)
+    const container = wrapper.find('.splitpanes').element as HTMLElement
+    const splitter = wrapper.find('.splitpanes__splitter').element as HTMLElement
+
+    // happy-dom has no layout: give the container a 1000px height and the splitter a position, which
+    // is all splitpanes reads to turn the mouse position into pane sizes
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({ top: 0, left: 0 } as DOMRect)
+    Object.defineProperty(container, 'clientHeight', { configurable: true, value: 1000 })
+    vi.spyOn(splitter, 'getBoundingClientRect').mockReturnValue({ top: 960, left: 0 } as DOMRect)
 
     await wrapper.find('.splitpanes__splitter').trigger('dblclick')
-    splitpanes.vm.$emit('resized', {
-      panes: [
-        { min: 1, max: 100, size: 50 },
-        { min: 1, max: 100, size: 50 }
-      ]
-    })
+    expect(paneSizes(wrapper)).toEqual([96, 4])
+
+    // drag the splitter from 960px up to 500px: splitpanes emits `resized` with its own payload
+    splitter.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientY: 960 }))
+    document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientY: 500 }))
+    await vi.advanceTimersToNextFrame()
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientY: 500 }))
     await flushPromises()
     expect(paneSizes(wrapper)).toEqual([50, 50])
 
+    // let splitpanes finish the drag, so the next double-click is not taken as part of it
+    await vi.advanceTimersByTimeAsync(100)
     await wrapper.find('.splitpanes__splitter').trigger('dblclick')
     expect(paneSizes(wrapper)).toEqual([96, 4])
   })
