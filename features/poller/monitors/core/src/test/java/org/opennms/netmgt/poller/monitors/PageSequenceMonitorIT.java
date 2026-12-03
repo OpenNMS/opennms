@@ -109,6 +109,8 @@ public class PageSequenceMonitorIT {
         // Check to make sure that the connection message is nice
         assertEquals("connect to 1.1.1.1:10342 [/1.1.1.1] failed: connect timed out", notLikely.getReason().toLowerCase());
         assertTrue("Expected a DS called 'response-time' but did not find one", notLikely.getProperties().containsKey(PollStatus.PROPERTY_RESPONSE_TIME));
+        // A failed poll must not carry NaN: it cannot be marshalled when the poll runs on a Minion
+        assertTrue("Expected a finite 'response-time' on failure", Double.isFinite(notLikely.getProperties().get(PollStatus.PROPERTY_RESPONSE_TIME).doubleValue()));
     }
 
     private void setPageSequenceParam(String virtualHost) {
