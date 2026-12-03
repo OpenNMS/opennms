@@ -2,6 +2,9 @@
   An availability figure. With a level it is a fixed-width chip, its text in that level's colour on a
   light tint of it; without one it is plain text, for a status label or a figure the thresholds
   cannot class.
+
+  The level is also given in text that only assistive technology reads, so the colour is not the
+  only thing that says it.
 -->
 <template>
   <span
@@ -9,7 +12,11 @@
     :class="level ? `availability-badge--${level}` : undefined"
     :data-test="level ? 'availability-badge' : undefined"
     :data-level="level"
-  >{{ text }}</span>
+  >{{ text }}<span
+    v-if="level"
+    class="visually-hidden"
+    data-test="availability-level"
+  > ({{ level }})</span></span>
 </template>
 
 <script setup lang="ts">
@@ -31,32 +38,38 @@ defineProps<{
     display: inline-block;
     box-sizing: border-box;
     // One width for every figure up to "99.999%", right-aligned like the column, so the chips'
-    // edges line up down a panel; a solid pill as wide as its text left them ragged.
+    // edges line up down a panel; a solid pill as wide as its text left them ragged. A minimum,
+    // so a wider figure grows the chip rather than being cut off.
     min-width: 5.5rem;
     padding: 0.0625rem 0.5rem;
     border-radius: 0.25rem;
     text-align: right;
     font-weight: 600;
-    color: var(--availability-text);
-    // Mixed over the surface rather than transparent, so the chip is the same colour, and its text
-    // has the same contrast, on a Dashboard row that has a severity tint of its own. The ratios
-    // are in onms-theme.scss and checked in tests/styles/severityTokens.test.ts.
-    background: color-mix(in srgb, var(--availability-tint) var(--onms-availability-chip-tint), var(--onms-surface));
   }
 
+  // The colours, chip included, are tokens in onms-theme.scss, where the contrast test reads them.
   &--normal {
-    --availability-text: var(--onms-availability-normal-text);
-    --availability-tint: var(--onms-severity-normal-bg);
+    color: var(--onms-availability-normal-text);
+    background: var(--onms-availability-normal-chip);
   }
 
   &--warning {
-    --availability-text: var(--onms-availability-warning-text);
-    --availability-tint: var(--onms-severity-warning-bg);
+    color: var(--onms-availability-warning-text);
+    background: var(--onms-availability-warning-chip);
   }
 
   &--critical {
-    --availability-text: var(--onms-availability-critical-text);
-    --availability-tint: var(--onms-severity-critical-bg);
+    color: var(--onms-availability-critical-text);
+    background: var(--onms-availability-critical-chip);
   }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 </style>

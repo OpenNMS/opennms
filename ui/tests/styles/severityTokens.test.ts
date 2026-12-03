@@ -20,6 +20,7 @@
 /// License.
 ///
 
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as sass from 'sass'
@@ -114,9 +115,31 @@ describe('severity theme tokens', () => {
     }
   })
 
+  // PrimeVue sets its own tokens at runtime, so a value that stops at one is read from the preset:
+  // a palette shade (--p-red-400) from Aura's primitives, which definePreset merges in, or the
+  // content background from the scheme. definePreset types its result as Aura's preset, which
+  // declares neither our overrides nor the merge.
+  const preset = OpenNMSPreset as unknown as {
+    primitive: Record<string, Record<string, string>>
+    semantic: { colorScheme: Record<string, { content: { background: string }}> }
+  }
+
+  const fromPrimeVue = (raw: string, scheme: string): string => {
+    const shade = /^var\(--p-([a-z]+)-(\d+)\)$/.exec(raw)
+
+    if (shade) {
+      return preset.primitive[shade[1]!]![shade[2]!]!.toLowerCase()
+    }
+
+    if (raw === 'var(--p-content-background)') {
+      return preset.semantic.colorScheme[scheme]!.content.background.toLowerCase()
+    }
+
+    return raw.toLowerCase()
+  }
+
   // The rule onms-theme.scss states: each glyph is whichever of white and near-black contrasts more
-  // with its circle. PrimeVue's own tokens are set at runtime, so their values are given here.
-  const PRIMEVUE = new Map([['var(--p-red-500)', '#ef4444'], ['var(--p-red-400)', '#f87171']])
+  // with its circle.
   const GLYPHS = ['#ffffff', '#0a0c1b']
 
   const luminance = (hex: string): number => {
@@ -132,12 +155,11 @@ describe('severity theme tokens', () => {
     return (hi! + 0.05) / (lo! + 0.05)
   }
 
-  it.each(themes)('%s theme draws each severity glyph in the higher-contrast of white and near-black', (_name, selector) => {
+  it.each(themes)('%s theme draws each severity glyph in the higher-contrast of white and near-black', (name, selector) => {
     const value = resolver(spa, selector)
 
     for (const key of ['critical', 'major', 'minor', 'warning', 'normal', 'indeterminate', 'none']) {
-      const raw = value(`--onms-severity-${key}-bg`)
-      const bg = PRIMEVUE.get(raw) ?? raw
+      const bg = fromPrimeVue(value(`--onms-severity-${key}-bg`), name)
 
       expect(bg, `${key} circle`).toMatch(/^#[0-9a-f]{6}$/i)
 
@@ -147,11 +169,13 @@ describe('severity theme tokens', () => {
     }
   })
 
-  // AvailabilityBadge draws a figure in --onms-availability-<level>-text on a chip that is
-  // color-mix(in srgb, <severity colour> <chip tint>, <surface>). Both must hold body-text contrast:
-  // the chip as drawn, and the bare surface, should the chip be dropped for plain coloured text.
+  // AvailabilityBadge draws a figure in --onms-availability-<level>-text on --onms-availability-<level>-chip,
+  // a color-mix() of a severity colour into the surface. The chip is computed here from the
+  // expression as written in onms-theme.scss, the way the browser mixes it, and the text must hold
+  // body-text contrast on it, and on the bare surface, so the text tokens also work without a chip.
+  const MIX = /^color-mix\(in srgb, var\((--[\w-]+)\) (\d+(?:\.\d+)?)%, var\((--[\w-]+)\)\)$/
   const hexChannels = (hex: string): number[] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
-  const mixOver = (top: string, bottom: string, share: number): string => {
+  const mix = (top: string, bottom: string, share: number): string => {
     const [t, b] = [hexChannels(top), hexChannels(bottom)]
 
     return '#' + t.map((c, i) => Math.round(c * share + b[i]! * (1 - share)).toString(16).padStart(2, '0')).join('')
@@ -159,29 +183,38 @@ describe('severity theme tokens', () => {
 
   it.each(themes)('%s theme draws each availability figure at 4.5:1 or better, on its chip and on the bare surface', (name, selector) => {
     const value = resolver(spa, selector)
-    const hexOf = (token: string): string => {
-      const raw = value(token)
-
-      return (PRIMEVUE.get(raw) ?? raw).toLowerCase()
-    }
-
-    // --onms-surface is PrimeVue's content background, which the preset sets per scheme.
-    expect(value('--onms-surface')).toBe('var(--p-content-background)')
-
-    // definePreset types its result as Aura's preset, which does not declare our overrides.
-    const preset = OpenNMSPreset as unknown as { semantic: { colorScheme: Record<string, { content: { background: string }}> }}
-    const surface = preset.semantic.colorScheme[name]!.content.background.toLowerCase()
-    const tint = value('--onms-availability-chip-tint')
-
-    expect(tint).toMatch(/^\d+%$/)
+    const hexOf = (token: string): string => fromPrimeVue(value(token), name)
+    const surface = hexOf('--onms-surface')
 
     for (const key of ['critical', 'warning', 'normal']) {
-      const text = hexOf(`--onms-availability-${key}-text`)
-      const chip = mixOver(hexOf(`--onms-severity-${key}-bg`), surface, parseFloat(tint) / 100)
+      const expression = value(`--onms-availability-${key}-chip`)
+      const parts = MIX.exec(expression)
 
-      expect(text, `${key} text`).toMatch(/^#[0-9a-f]{6}$/)
+      expect(parts, `${key} chip is a color-mix() of two tokens: ${expression}`).not.toBeNull()
+
+      const [, top, share, bottom] = parts!
+      const chip = mix(hexOf(top!), hexOf(bottom!), Number(share) / 100)
+      const text = hexOf(`--onms-availability-${key}-text`)
+
+      for (const colour of [text, chip, surface]) {
+        expect(colour, `${key} colours resolve to hex`).toMatch(/^#[0-9a-f]{6}$/)
+      }
+
       expect(contrast(text, chip), `${key} text ${text} on chip ${chip}`).toBeGreaterThanOrEqual(4.5)
       expect(contrast(text, surface), `${key} text ${text} on ${surface}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('colours each availability level from its own tokens in AvailabilityBadge', () => {
+    const badge = readFileSync(resolve(SRC, 'components/Common/AvailabilityBadge.vue'), 'utf8')
+
+    // The level's own rule, not the one it shares with the other levels for the chip's shape.
+    for (const key of ['critical', 'warning', 'normal']) {
+      const block = new RegExp(`^\\s*&--${key} \\{([^}]*)\\}`, 'm').exec(badge.replace(/,\s*\n/g, ', '))
+
+      expect(block, `&--${key} rule`).not.toBeNull()
+      expect(block![1]).toContain(`color: var(--onms-availability-${key}-text)`)
+      expect(block![1]).toContain(`background: var(--onms-availability-${key}-chip)`)
     }
   })
 })
