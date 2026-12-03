@@ -478,6 +478,12 @@ Core, Minion and Sentinel now start their JVM with `-XX:-UseBASE64Intrinsics`, o
 To turn the intrinsics back on, add `-XX:+UseBASE64Intrinsics` to `ADDITIONAL_MANAGER_OPTIONS` in `$OPENNMS_HOME/etc/opennms.conf` on a native Core, or to `JAVA_OPTS` on Minion, Sentinel and the containers.
 On the Minion container, `CUSTOM_JAVA_OPTS` from confd works as well.
 
+=== Timestamp format in karaf.log
+Core, Minion and Sentinel now write the timestamps in `karaf.log` as `yyyy-MM-dd HH:mm:ss,SSS`, the same format as the other log files.
+Before this release, `karaf.log` used ISO 8601 timestamps with a `T` between the date and the time, for example `2023-01-13T16:51:41,164`.
+An upgrade that keeps a customized `etc/org.ops4j.pax.logging.cfg` keeps the previous pattern.
+Scripts and log tooling that parse timestamps in `karaf.log` may need to be updated.
+
 === Ops Board and Wallboard removed
 
 The Vaadin-based Ops Board (operator board) and Wallboard, their dashlets, and the *Wallboard Configuration* admin page have been removed.

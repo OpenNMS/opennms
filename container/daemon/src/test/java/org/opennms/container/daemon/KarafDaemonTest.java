@@ -23,6 +23,7 @@ package org.opennms.container.daemon;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -30,6 +31,9 @@ import static org.mockito.Mockito.when;
 
 import java.io.File;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.SimpleFormatter;
 
 import org.apache.karaf.main.Main;
 import org.junit.After;
@@ -42,7 +46,8 @@ import org.osgi.framework.launch.Framework;
 public class KarafDaemonTest {
     private static final List<String> KARAF_PROPERTIES = List.of(
             "karaf.home", "karaf.base", "karaf.data", "karaf.log", "karaf.etc", "karaf.history",
-            "karaf.instances", "karaf.startLocalConsole", "karaf.startRemoteShell", "karaf.lock");
+            "karaf.instances", "karaf.startLocalConsole", "karaf.startRemoteShell", "karaf.lock",
+            KarafDaemon.JUL_FORMAT_PROPERTY);
 
     private final Main m_main = mock(Main.class);
     private final Framework m_framework = mock(Framework.class);
@@ -88,6 +93,27 @@ public class KarafDaemonTest {
         assertEquals("false", System.getProperty("karaf.startLocalConsole"));
         assertEquals("true", System.getProperty("karaf.startRemoteShell"));
         assertEquals("false", System.getProperty("karaf.lock"));
+    }
+
+    @Test
+    public void formatsBootstrapLoggingLikeKarafLog() {
+        m_daemon.init();
+
+        assertEquals(KarafDaemon.JUL_FORMAT, System.getProperty(KarafDaemon.JUL_FORMAT_PROPERTY));
+        final LogRecord record = new LogRecord(Level.INFO, "Installing and starting initial bundles");
+        record.setSourceClassName("org.apache.karaf.main.Main");
+        record.setSourceMethodName("launch");
+        final String line = new SimpleFormatter().format(record);
+        assertTrue(line, line.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2},\\d{3} \\| INFO  \\| "
+                + "org\\.apache\\.karaf\\.main\\.Main launch \\| Installing and starting initial bundles\\R"));
+    }
+
+    @Test
+    public void keepsUserProvidedBootstrapLoggingFormat() {
+        System.setProperty(KarafDaemon.JUL_FORMAT_PROPERTY, "%5$s%n");
+        m_daemon.init();
+
+        assertEquals("%5$s%n", System.getProperty(KarafDaemon.JUL_FORMAT_PROPERTY));
     }
 
     @Test

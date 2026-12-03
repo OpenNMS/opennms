@@ -126,12 +126,12 @@ Locate the `log4j2.pattern` property in the file. By default, it is set to limit
 
 [source, console]
 ----
-log4j2.pattern = %d{ISO8601} | %-5p | %-16t | %-32c{1} | %X{bundle.id} - %X{bundle.name} - %X{bundle.version} | %encode{%.-500m}{CRLF}%n
+log4j2.pattern = %d | %-5p | %-16t | %-32c{1} | %X{bundle.id} - %X{bundle.name} - %X{bundle.version} | %encode{%.-500m}{CRLF}%n
 ----
 To increase the character size, modify the `%.-500m` part of the pattern. For example, to increase the limit to 1000 characters, change it to `%.-1000m`:
 [source, console]
 ----
-log4j2.pattern = %d{ISO8601} | %-5p | %-16t | %-32c{1} | %X{bundle.id} - %X{bundle.name} - %X{bundle.version} | %encode{%.-1000m}{CRLF}%n
+log4j2.pattern = %d | %-5p | %-16t | %-32c{1} | %X{bundle.id} - %X{bundle.name} - %X{bundle.version} | %encode{%.-1000m}{CRLF}%n
 ----
 
 ===  Using Karaf Shell
@@ -150,7 +150,7 @@ config:edit org.ops4j.pax.logging
 Use the `config:property-set` command to update the `log4j2.pattern` property. For example, to increase the log message size to 1000 characters
 [source, console]
 ----
-config:property-set log4j2.pattern '%d{ISO8601} | %-5p | %-16t | %-32c{1} | %X{bundle.id} - %X{bundle.name} - %X{bundle.version} | %encode{%.-1000m}{CRLF}%n'
+config:property-set log4j2.pattern '%d | %-5p | %-16t | %-32c{1} | %X{bundle.id} - %X{bundle.name} - %X{bundle.version} | %encode{%.-1000m}{CRLF}%n'
 config:update
 ----
 
