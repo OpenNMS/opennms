@@ -24,9 +24,11 @@ package org.opennms.karaf.extender;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -40,6 +42,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Dictionary;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -49,10 +52,16 @@ import java.util.stream.Collectors;
 import org.apache.karaf.features.FeaturesService;
 import org.apache.karaf.features.FeaturesService.Option;
 import org.apache.karaf.kar.KarService;
+import org.opennms.features.karaf.health.service.BootFeatureStatus;
+import org.ops4j.pax.url.mvn.MavenResolver;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.ServiceRegistration;
+import org.osgi.service.cm.ConfigurationAdmin;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.mockito.ArgumentCaptor;
 import org.opennms.core.health.api.Context;
 import org.opennms.core.health.api.DefaultPassiveHealthCheck;
 import org.opennms.core.health.api.Response;
@@ -326,16 +335,81 @@ public class KarafExtenderTest {
         new KarDependencyHandler(Arrays.asList(
                 Feature.builder().withName("kar-feature").withKarDependency("my-kar").withSource("etc/featuresBoot.d/kar.boot").build(),
                 Feature.builder().withName("missing-kar-feature").withKarDependency("my-kar").withSource("etc/featuresBoot.d/kar.boot").build()),
-                karService, featuresService, extenderStatus, karStorage.toPath()).run();
+                karService, featuresService, extenderStatus.forKarStep(), karStorage.toPath()).run();
 
         verify(featuresService).addRepository(new URI("mvn:org.example/my-kar/1.0/xml"));
         verify(featuresService, never()).installFeatures(any(), any());
+        // The errors of the .kar step are in the health check, but they do not stop the startup
+        assertEquals(Collections.emptyList(), new BootFeatureStatusService(extenderStatus).getErrors());
         Response response = health();
         assertEquals(Status.Failure, response.getStatus());
         assertEquals("2 non-KAR features installed. 0 KAR features installed. 2 problems: Feature 'missing-kar-feature' "
                 + "listed in etc/featuresBoot.d/kar.boot was not found. Remove it from that file. "
                 + "No KAR features were installed, because 1 of them is missing or invalid. Fix or exclude it, then restart.",
                 response.getMessage());
+    }
+
+    @Test
+    public void startupStatusIsDoneWhenTheNonKarStepIsDone() throws Exception {
+        BootFeatureStatusService status = new BootFeatureStatusService(extenderStatus);
+        assertFalse(status.isDone());
+
+        extenderStatus.karsDone("1 KAR features installed");
+        assertFalse(status.isDone());
+
+        extenderStatus.featuresDone("2 non-KAR features installed");
+        assertTrue(status.isDone());
+        assertEquals(Collections.emptyList(), status.getErrors());
+    }
+
+    @Test
+    public void startupStatusHasTheErrorsOfTheNonKarStepOnly() throws Exception {
+        extenderStatus.error("Failed to add feature repository '{}'. Skipping", "mvn:foo/bar/1.0/xml");
+        extenderStatus.forKarStep().error("Failed to install feature repository: {}", "mvn:kar/repo/1.0/xml");
+        extenderStatus.error("Feature '{}' was not found.", "missing-1");
+        extenderStatus.featuresDone("0 non-KAR features installed");
+
+        assertEquals(Arrays.asList(
+                "Failed to add feature repository 'mvn:foo/bar/1.0/xml'. Skipping",
+                "Feature 'missing-1' was not found."),
+                new BootFeatureStatusService(extenderStatus).getErrors());
+        // The health check still lists all three errors
+        assertThat(health().getMessage(), containsString("3 problems"));
+        assertThat(health().getMessage(), containsString("mvn:kar/repo/1.0/xml"));
+    }
+
+    @Test
+    public void startupStatusIsDoneWhenInitAborts() throws Exception {
+        // No etc/featuresBoot.d folder: init() cannot read the list of features to boot
+        karafExtender.setConfigurationAdmin(mock(ConfigurationAdmin.class));
+        karafExtender.setMavenResolver(mock(MavenResolver.class));
+        karafExtender.setFeaturesService(featuresService);
+        karafExtender.setKarService(mock(KarService.class));
+        karafExtender.init();
+
+        BootFeatureStatusService status = new BootFeatureStatusService(karafExtender.getExtenderStatus());
+        assertTrue(status.isDone());
+        assertEquals(1, status.getErrors().size());
+        assertThat(status.getErrors().get(0), containsString("Failed to retrieve the list of features to boot. Aborting"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void registersTheStartupStatusForTheStartupMonitor() throws Exception {
+        BundleContext bundleContext = mock(BundleContext.class);
+        ServiceRegistration<BootFeatureStatus> registration = mock(ServiceRegistration.class);
+        when(bundleContext.registerService(eq(BootFeatureStatus.class), any(BootFeatureStatus.class), any())).thenReturn(registration);
+        karafExtender.setBundleContext(bundleContext);
+
+        karafExtender.registerBootFeatureStatus();
+
+        ArgumentCaptor<Dictionary<String, ?>> properties = ArgumentCaptor.forClass(Dictionary.class);
+        verify(bundleContext).registerService(eq(BootFeatureStatus.class), any(BootFeatureStatusService.class), properties.capture());
+        // The OpenNMS service registry, where KarafStartupMonitor looks, gets only exported services
+        assertEquals("true", properties.getValue().get("registration.export"));
+
+        karafExtender.destroy();
+        verify(registration).unregister();
     }
 
     @Test

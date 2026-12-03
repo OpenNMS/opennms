@@ -49,6 +49,8 @@ import org.opennms.core.health.api.DefaultPassiveHealthCheck;
 import org.opennms.core.health.api.Response;
 import org.opennms.core.health.api.Status;
 import org.ops4j.pax.url.mvn.MavenResolver;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.slf4j.Logger;
@@ -83,6 +85,8 @@ public class KarafExtender {
     private FeaturesService m_featuresService;
     private KarService m_karService;
     private DefaultPassiveHealthCheck m_defaultPassiveHealthCheck;
+    private BundleContext m_bundleContext;
+    private ServiceRegistration<?> m_bootFeatureStatusRegistration;
 
     private Thread m_installThread;
     private Thread m_karDependencyInstallThread;
@@ -96,12 +100,14 @@ public class KarafExtender {
         Objects.requireNonNull(m_defaultPassiveHealthCheck, "healthCheckResponseCache");
 
         m_defaultPassiveHealthCheck.setResponse(new Response(Status.Starting), false);
+        registerBootFeatureStatus();
 
         List<Repository> repositories;
         try {
             repositories = getRepositories();
         } catch (IOException e) {
             m_extenderStatus.error("Failed to retrieve the list of repositories. Aborting", e);
+            m_extenderStatus.featuresDone("");
             return;
         }
 
@@ -113,6 +119,7 @@ public class KarafExtender {
             featuresBoot.addAll(getFeaturesBoot());
         } catch (IOException e) {
             m_extenderStatus.error("Failed to retrieve the list of features to boot. Aborting", e);
+            m_extenderStatus.featuresDone("");
             return;
         }
 
@@ -145,6 +152,7 @@ public class KarafExtender {
             } catch (IOException e) {
                 m_extenderStatus.error("Failed to update the list of Maven repositories to '{}'. Aborting",
                         mavenRepos, e);
+                m_extenderStatus.featuresDone("");
                 return;
             }
 
@@ -203,7 +211,7 @@ public class KarafExtender {
                 .collect(Collectors.toList());
         if (!featuresWithKarDependencies.isEmpty()) {
             final KarDependencyHandler karDependencyHandler = new KarDependencyHandler(featuresWithKarDependencies,
-                    m_karService, m_featuresService, m_extenderStatus);
+                    m_karService, m_featuresService, m_extenderStatus.forKarStep());
             m_karDependencyInstallThread = new Thread(karDependencyHandler);
             m_karDependencyInstallThread.setName("Karaf-Extender-Feature-Install-For-Kars");
             m_karDependencyInstallThread.start();
@@ -213,7 +221,32 @@ public class KarafExtender {
         }
     }
 
+    /**
+     * Lets KarafStartupMonitor in OpenNMS core wait for the boot features and fail the startup on errors.
+     * Minion and Sentinel have no startup monitor and do not export the package of the service interface.
+     */
+    void registerBootFeatureStatus() {
+        if (m_bundleContext == null) {
+            LOG.debug("No bundle context. The boot feature status is not registered.");
+            return;
+        }
+        try {
+            m_bootFeatureStatusRegistration = BootFeatureStatusService.register(m_bundleContext, m_extenderStatus);
+        } catch (NoClassDefFoundError e) {
+            LOG.debug("The boot feature status is not registered, because this container has no startup monitor. "
+                    + "This is expected on Minion and Sentinel.");
+        }
+    }
+
     public void destroy() {
+        if (m_bootFeatureStatusRegistration != null) {
+            try {
+                m_bootFeatureStatusRegistration.unregister();
+            } catch (IllegalStateException e) {
+                // Already unregistered, for example because the bundle is stopping
+            }
+            m_bootFeatureStatusRegistration = null;
+        }
         if (m_installThread != null) {
             m_installThread.interrupt();
         }
@@ -441,6 +474,14 @@ public class KarafExtender {
         m_karService = karService;
     }
 
+    public void setBundleContext(BundleContext bundleContext) {
+        m_bundleContext = bundleContext;
+    }
+
+    ExtenderStatus getExtenderStatus() {
+        return m_extenderStatus;
+    }
+
     public void setDefaultPassiveHealthCheck(DefaultPassiveHealthCheck defaultPassiveHealthCheck) {
         m_defaultPassiveHealthCheck = defaultPassiveHealthCheck;
     }
@@ -452,10 +493,36 @@ public class KarafExtender {
      * and lists every error, even after both install threads are done. The two install threads
      * share this object, so its methods are synchronized.
      */
-    public class ExtenderStatus {
+    /** The state that all views of {@link ExtenderStatus} share. */
+    private static class SharedStatus {
         private String featuresToInstallDone = null;
         private String karDependencyInstallDone = null;
+        /** All errors, for the health check. */
         private final List<String> errors = new ArrayList<>();
+        /** The errors that stop the startup of OpenNMS core: all errors except those of the .kar step. */
+        private final List<String> startupErrors = new ArrayList<>();
+    }
+
+    public class ExtenderStatus {
+        private final SharedStatus shared;
+        private final boolean blocksStartup;
+
+        public ExtenderStatus() {
+            this(new SharedStatus(), true);
+        }
+
+        private ExtenderStatus(SharedStatus shared, boolean blocksStartup) {
+            this.shared = shared;
+            this.blocksStartup = blocksStartup;
+        }
+
+        /**
+         * A view for the features that wait for a {@code .kar} file. Its errors are in the health check,
+         * like all errors, but they do not stop the startup: those features can install long after it.
+         */
+        public ExtenderStatus forKarStep() {
+            return new ExtenderStatus(shared, false);
+        }
 
         public void info(String messagePattern, Object... argArray) {
             LOG.info(messagePattern, argArray);
@@ -467,10 +534,16 @@ public class KarafExtender {
             setResponse(Status.Starting, format(messagePattern, argArray));
         }
 
-        public synchronized void error(String messagePattern, Object... argArray) {
+        public void error(String messagePattern, Object... argArray) {
             LOG.error(messagePattern, argArray);
-            errors.add(format(messagePattern, argArray));
-            setResponse(Status.Failure, null);
+            final String message = format(messagePattern, argArray);
+            synchronized (shared) {
+                shared.errors.add(message);
+                if (blocksStartup) {
+                    shared.startupErrors.add(message);
+                }
+                setResponse(Status.Failure, null);
+            }
         }
 
         private String format(String messagePattern, Object[] argArray) {
@@ -488,41 +561,65 @@ public class KarafExtender {
          * Sets the health check response. When any error has been reported, the status is
          * {@link Status#Failure} and the message ends with the list of errors.
          */
-        private synchronized void setResponse(Status status, String message) {
-            final StringBuilder sb = new StringBuilder(message == null ? "" : message.trim());
-            if (!errors.isEmpty()) {
-                status = Status.Failure;
-                if (sb.length() > 0) {
-                    sb.append(sb.charAt(sb.length() - 1) == '.' ? " " : ". ");
+        private void setResponse(Status status, String message) {
+            synchronized (shared) {
+                final StringBuilder sb = new StringBuilder(message == null ? "" : message.trim());
+                if (!shared.errors.isEmpty()) {
+                    status = Status.Failure;
+                    if (sb.length() > 0) {
+                        sb.append(sb.charAt(sb.length() - 1) == '.' ? " " : ". ");
+                    }
+                    sb.append(shared.errors.size() == 1 ? "Problem: " : shared.errors.size() + " problems: ");
+                    sb.append(shared.errors.stream()
+                            .map(e -> e.endsWith(".") ? e : e + ".")
+                            .collect(Collectors.joining(" ")));
                 }
-                sb.append(errors.size() == 1 ? "Problem: " : errors.size() + " problems: ");
-                sb.append(errors.stream()
-                        .map(e -> e.endsWith(".") ? e : e + ".")
-                        .collect(Collectors.joining(" ")));
+                final Response response = sb.length() == 0 ? new Response(status) : new Response(status, sb.toString());
+                m_defaultPassiveHealthCheck.setResponse(response, false);
             }
-            final Response response = sb.length() == 0 ? new Response(status) : new Response(status, sb.toString());
-            m_defaultPassiveHealthCheck.setResponse(response, false);
         }
 
-        public synchronized void featuresDone(String message) {
-            featuresToInstallDone = Objects.requireNonNull(message);
-            areWeCompletelyDone();
+        /**
+         * Marks the end of the install of the features that do not wait for a {@code .kar} file,
+         * also when it was aborted. KarafStartupMonitor waits for this.
+         */
+        public void featuresDone(String message) {
+            synchronized (shared) {
+                shared.featuresToInstallDone = Objects.requireNonNull(message);
+                areWeCompletelyDone();
+            }
         }
 
-        public synchronized void karsDone(String message) {
-            karDependencyInstallDone = Objects.requireNonNull(message);
-            areWeCompletelyDone();
+        public void karsDone(String message) {
+            synchronized (shared) {
+                shared.karDependencyInstallDone = Objects.requireNonNull(message);
+                areWeCompletelyDone();
+            }
+        }
+
+        /** @return true when the install of the features that do not wait for a .kar file has ended */
+        public boolean isStartupDone() {
+            synchronized (shared) {
+                return shared.featuresToInstallDone != null;
+            }
+        }
+
+        /** @return a copy of the errors that stop the startup: all errors except those of the .kar step */
+        public List<String> getStartupErrors() {
+            synchronized (shared) {
+                return new ArrayList<>(shared.startupErrors);
+            }
         }
 
         private void areWeCompletelyDone() {
-            if (featuresToInstallDone != null && karDependencyInstallDone != null) {
+            if (shared.featuresToInstallDone != null && shared.karDependencyInstallDone != null) {
                 StringBuilder message = new StringBuilder();
-                if (!featuresToInstallDone.isEmpty()) {
-                    message.append(featuresToInstallDone);
+                if (!shared.featuresToInstallDone.isEmpty()) {
+                    message.append(shared.featuresToInstallDone);
                     message.append(". ");
                 }
-                if (!karDependencyInstallDone.isEmpty()) {
-                    message.append(karDependencyInstallDone);
+                if (!shared.karDependencyInstallDone.isEmpty()) {
+                    message.append(shared.karDependencyInstallDone);
                     message.append(". ");
                 }
                 setResponse(Status.Success, message.toString());
