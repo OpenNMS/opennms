@@ -21,14 +21,13 @@
  */
 package org.opennms.core.test.http;
 
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.Arrays;
 
+import org.eclipse.jetty.ee8.webapp.WebAppContext;
 import org.eclipse.jetty.http.HttpVersion;
-import org.eclipse.jetty.security.ConstraintMapping;
-import org.eclipse.jetty.security.ConstraintSecurityHandler;
+import org.eclipse.jetty.security.Constraint;
 import org.eclipse.jetty.security.HashLoginService;
+import org.eclipse.jetty.security.SecurityHandler;
 import org.eclipse.jetty.security.authentication.BasicAuthenticator;
 import org.eclipse.jetty.server.Connector;
 import org.eclipse.jetty.server.Handler;
@@ -39,12 +38,11 @@ import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.SslConnectionFactory;
 import org.eclipse.jetty.server.handler.ContextHandler;
+import org.eclipse.jetty.server.handler.ContextHandlerCollection;
 import org.eclipse.jetty.server.handler.DefaultHandler;
-import org.eclipse.jetty.server.handler.HandlerList;
 import org.eclipse.jetty.server.handler.ResourceHandler;
-import org.eclipse.jetty.util.security.Constraint;
+import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
-import org.eclipse.jetty.webapp.WebAppContext;
 import org.opennms.core.test.http.annotations.JUnitHttpServer;
 import org.opennms.core.test.http.annotations.Webapp;
 import org.slf4j.Logger;
@@ -67,7 +65,7 @@ public class JUnitServer {
             server = new Server();
 
             // SSL context configuration
-            SslContextFactory sslContextFactory = new SslContextFactory.Server();
+            SslContextFactory.Server sslContextFactory = new SslContextFactory.Server();
             sslContextFactory.setKeyStorePath(config.keystore());
             sslContextFactory.setKeyStorePassword(config.keystorePassword());
             sslContextFactory.setKeyManagerPassword(config.keyPassword());
@@ -86,7 +84,10 @@ public class JUnitServer {
 
             // SSL HTTP Configuration
             HttpConfiguration https_config = new HttpConfiguration(http_config);
-            https_config.addCustomizer(new SecureRequestCustomizer());
+            final SecureRequestCustomizer secureRequestCustomizer = new SecureRequestCustomizer();
+            // The test keystores are not issued for the host names the tests connect to
+            secureRequestCustomizer.setSniHostCheck(false);
+            https_config.addCustomizer(secureRequestCustomizer);
 
             // SSL Connector
             ServerConnector sslConnector = new ServerConnector(server,
@@ -98,53 +99,10 @@ public class JUnitServer {
             server = new Server(config.port());
         }
         m_server = server;
-        final ContextHandler context1 = new ContextHandler();
-        context1.setContextPath("/");
-        context1.setWelcomeFiles(new String[]{"index.html"});
-        context1.setResourceBase(config.resource());
-        context1.setClassLoader(Thread.currentThread().getContextClassLoader());
-        context1.setVirtualHosts(config.vhosts());
 
-        final ContextHandler context = context1;
+        final ContextHandlerCollection contexts = new ContextHandlerCollection();
 
-        Handler topLevelHandler = null;
-        final HandlerList handlers = new HandlerList();
-
-        if (config.basicAuth()) {
-            // check for basic auth if we're configured to do so
-            LOG.debug("configuring basic auth");
-
-            final HashLoginService loginService = new HashLoginService("MyRealm", config.basicAuthFile());
-            loginService.setHotReload(true);
-            m_server.addBean(loginService);
-
-            final ConstraintSecurityHandler security = new ConstraintSecurityHandler();
-
-            final Set<String> knownRoles = new HashSet<>();
-            knownRoles.add("user");
-            knownRoles.add("admin");
-            knownRoles.add("moderator");
-
-            final Constraint constraint = new Constraint();
-            constraint.setName("auth");
-            constraint.setAuthenticate(true);
-            constraint.setRoles(knownRoles.toArray(new String[0]));
-
-            final ConstraintMapping mapping = new ConstraintMapping();
-            mapping.setPathSpec("/*");
-            mapping.setConstraint(constraint);
-
-            security.setConstraintMappings(Collections.singletonList(mapping), knownRoles);
-            security.setAuthenticator(new BasicAuthenticator());
-            security.setLoginService(loginService);
-            security.setRealmName("MyRealm");
-
-            security.setHandler(context);
-            topLevelHandler = security;
-        } else {
-            topLevelHandler = context;
-        }
-
+        // Web applications, each in their own (EE8) context
         final Webapp[] webapps = config.webapps();
         if (webapps != null) {
             for (final Webapp webapp : webapps) {
@@ -160,20 +118,46 @@ public class JUnitServer {
                 }
                 wac.setWar(path);
                 wac.setContextPath(webapp.context());
-                handlers.addHandler(wac);
+                contexts.addHandler(wac.getCoreContextHandler());
             }
         }
 
+        // Static resources at the root context
         final ResourceHandler rh = new ResourceHandler();
-        rh.setWelcomeFiles(new String[]{"index.html"});
-        rh.setResourceBase(config.resource());
-        handlers.addHandler(rh);
+        rh.setWelcomeFiles("index.html");
+        rh.setBaseResource(ResourceFactory.of(rh).newResource(config.resource()));
+        rh.setDirAllowed(false);
 
+        final ContextHandler rootContext = new ContextHandler("/");
+        rootContext.setClassLoader(Thread.currentThread().getContextClassLoader());
+        rootContext.setVirtualHosts(Arrays.asList(config.vhosts()));
+        rootContext.setHandler(rh);
+        contexts.addHandler(rootContext);
+
+        final Handler topLevelHandler;
+        if (config.basicAuth()) {
+            // check for basic auth if we're configured to do so
+            LOG.debug("configuring basic auth");
+
+            final HashLoginService loginService = new HashLoginService("MyRealm",
+                    ResourceFactory.of(m_server).newResource(config.basicAuthFile()));
+            loginService.setHotReload(true);
+            m_server.addBean(loginService);
+
+            final SecurityHandler.PathMapped security = new SecurityHandler.PathMapped();
+            security.put("/*", Constraint.from("user", "admin", "moderator"));
+            security.setAuthenticator(new BasicAuthenticator());
+            security.setLoginService(loginService);
+            security.setRealmName("MyRealm");
+            security.setHandler(contexts);
+            topLevelHandler = security;
+        } else {
+            topLevelHandler = contexts;
+        }
+
+        m_server.setHandler(topLevelHandler);
         // fall through to default
-        handlers.addHandler(new DefaultHandler());
-
-        context.setHandler(handlers);
-        m_server.setHandler(topLevelHandler);        
+        m_server.setDefaultHandler(new DefaultHandler());
     }
 
     public synchronized void start() throws Exception {
@@ -202,7 +186,6 @@ public class JUnitServer {
         if (m_server == null) return -1;
 
         for (final Connector conn : m_server.getConnectors()) {
-            System.err.println("connector = " + conn);
             if (conn instanceof ServerConnector) {
                 return ((ServerConnector)conn).getLocalPort();
             }

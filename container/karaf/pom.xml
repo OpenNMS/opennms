@@ -133,7 +133,7 @@
                         <!-- OPENNMS: Add our custom branding JAR -->
                         <library>mvn:org.opennms.container/org.opennms.container.branding/${project.version};type:=default;export:=true</library>
                     </libraries>
-                    <javase>11</javase>
+                    <javase>21</javase>
                     <featuresProcessing>${project.build.directory}/internal/features-processing.xml</featuresProcessing>
                 </configuration>
             </plugin>
@@ -141,6 +141,34 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
                 <executions>
+                    <execution>
+                        <!-- On JDK 24+ sshd's NIO2 threads have the system class loader as context
+                             class loader, which on OpenNMS breaks the SSH login and Spring proxies in
+                             commands. Replace shell.ssh with the patched one from
+                             container/karaf-ssh-tccl-patch. The "compile" phase is after
+                             karaf:assembly (process-resources) has written system/ and before both
+                             the checksums (prepare-package) and karaf:archive (package). -->
+                        <id>replace-karaf-shell-ssh</id>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <overWriteReleases>true</overWriteReleases>
+                            <overWriteSnapshots>true</overWriteSnapshots>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-ssh-tccl-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <classifier>shell-ssh</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/shell/org.apache.karaf.shell.ssh/${karafVersion}</outputDirectory>
+                                    <destFileName>org.apache.karaf.shell.ssh-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>copy-overrides</id>
                         <phase>prepare-package</phase>
@@ -210,185 +238,6 @@
                                              includes="client,client.bat,shell,shell.bat,instance,instance.bat"/>
                                 </replaceregexp>
                             </target>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <!-- The pax-url-aether uber-bundle that Karaf's framework feature puts
-                             into system/ shades a plexus-utils affected by CVE-2025-67030.
-                             Replace it with the rebuilt one from
-                             container/pax-url-aether-patch. The "compile" phase is after
-                             karaf:assembly (process-resources) has written system/ and before
-                             both the checksums (prepare-package) and karaf:archive
-                             (package). -->
-                        <id>replace-vulnerable-pax-url-aether</id>
-                        <phase>compile</phase>
-                        <goals>
-                            <goal>copy</goal>
-                        </goals>
-                        <configuration>
-                            <overWriteReleases>true</overWriteReleases>
-                            <overWriteSnapshots>true</overWriteSnapshots>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.pax-url-aether-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/ops4j/pax/url/pax-url-aether/${paxUrlAetherVersion}</outputDirectory>
-                                    <destFileName>pax-url-aether-${paxUrlAetherVersion}.jar</destFileName>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <!-- NMS-19841 (filed upstream as apache/karaf#2808):
-                             org.apache.karaf.features.core's SimpleDownloadTask stages
-                             wrap:/blueprint:/spring: bundle URLs (e.g.
-                             wrap:mvn:.../protobuf-java/...) via an unsynchronized
-                             delete-then-renameTo, so two overlapping resolutions of the
-                             same URL can delete the file out from under a reader that is
-                             mid-open, raising FileNotFoundException at runtime. Replace it
-                             with the patched jar from container/karaf-features-core-patch,
-                             built the same way as the pax-url-aether replacement above. -->
-                        <id>replace-racy-karaf-features-core</id>
-                        <phase>compile</phase>
-                        <goals>
-                            <goal>copy</goal>
-                        </goals>
-                        <configuration>
-                            <overWriteReleases>true</overWriteReleases>
-                            <overWriteSnapshots>true</overWriteSnapshots>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.karaf-features-core-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/features/org.apache.karaf.features.core/${karafVersion}</outputDirectory>
-                                    <destFileName>org.apache.karaf.features.core-${karafVersion}.jar</destFileName>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <!-- Aries Proxy 1.1.14 refuses to generate proxies on JDK 22+
-                             ("Invalid Java version 69"), which breaks every blueprint
-                             <reference>. Replace it with the patched jar from
-                             container/aries-proxy-patch, built the same way as the
-                             replacements above. -->
-                        <id>replace-aries-proxy</id>
-                        <phase>compile</phase>
-                        <goals>
-                            <goal>copy</goal>
-                        </goals>
-                        <configuration>
-                            <overWriteReleases>true</overWriteReleases>
-                            <overWriteSnapshots>true</overWriteSnapshots>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.aries-proxy-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/aries/proxy/org.apache.aries.proxy/${ariesProxyVersion}</outputDirectory>
-                                    <destFileName>org.apache.aries.proxy-${ariesProxyVersion}.jar</destFileName>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <!-- Karaf's JaasHelper, ShellUtil & co. call Subject.getSubject(), which always
-                             throws on JDK 23+ and kills the shell bundle at startup. Replace them with
-                             the patched jars from container/karaf-jaas-subject-patch; jaas.boot gets
-                             the class those share, so both of its copies are replaced. -->
-                        <id>replace-karaf-jaas-subject</id>
-                        <phase>compile</phase>
-                        <goals>
-                            <goal>copy</goal>
-                        </goals>
-                        <configuration>
-                            <overWriteReleases>true</overWriteReleases>
-                            <overWriteSnapshots>true</overWriteSnapshots>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <classifier>jaas-boot</classifier>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/lib/boot</outputDirectory>
-                                    <destFileName>org.apache.karaf.jaas.boot-${karafVersion}.jar</destFileName>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <classifier>jaas-boot</classifier>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/jaas/org.apache.karaf.jaas.boot/${karafVersion}</outputDirectory>
-                                    <destFileName>org.apache.karaf.jaas.boot-${karafVersion}.jar</destFileName>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <classifier>jaas-command</classifier>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/jaas/org.apache.karaf.jaas.command/${karafVersion}</outputDirectory>
-                                    <destFileName>org.apache.karaf.jaas.command-${karafVersion}.jar</destFileName>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <classifier>shell-core</classifier>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/shell/org.apache.karaf.shell.core/${karafVersion}</outputDirectory>
-                                    <destFileName>org.apache.karaf.shell.core-${karafVersion}.jar</destFileName>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <classifier>shell-console</classifier>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/shell/org.apache.karaf.shell.console/${karafVersion}</outputDirectory>
-                                    <destFileName>org.apache.karaf.shell.console-${karafVersion}.jar</destFileName>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <classifier>shell-ssh</classifier>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/shell/org.apache.karaf.shell.ssh/${karafVersion}</outputDirectory>
-                                    <destFileName>org.apache.karaf.shell.ssh-${karafVersion}.jar</destFileName>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <classifier>bundle-core</classifier>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/bundle/org.apache.karaf.bundle.core/${karafVersion}</outputDirectory>
-                                    <destFileName>org.apache.karaf.bundle.core-${karafVersion}.jar</destFileName>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.karaf-jaas-subject-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <classifier>management-server</classifier>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/management/org.apache.karaf.management.server/${karafVersion}</outputDirectory>
-                                    <destFileName>org.apache.karaf.management.server-${karafVersion}.jar</destFileName>
-                                </artifactItem>
-                            </artifactItems>
                         </configuration>
                     </execution>
                 </executions>

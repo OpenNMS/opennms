@@ -22,7 +22,6 @@
 package org.opennms.web.springframework.security;
 
 import java.io.IOException;
-import java.security.Principal;
 
 import javax.security.auth.Subject;
 import javax.servlet.Filter;
@@ -32,9 +31,10 @@ import javax.servlet.ServletException;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 
-import org.eclipse.jetty.server.Authentication.User;
-import org.eclipse.jetty.server.Request;
-import org.eclipse.jetty.server.UserIdentity;
+import org.eclipse.jetty.ee8.nested.Authentication.User;
+import org.eclipse.jetty.ee8.nested.Request;
+import org.eclipse.jetty.ee8.nested.UserIdentityScope;
+import org.eclipse.jetty.security.UserIdentity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
@@ -42,7 +42,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
  * Sets the Jetty specific user identity based on the current principal
- * authenticated by Spring Security.
+ * authenticated by Spring Security, so that Jetty's request log can show the user.
  *
  * @author jwhite
  * @author nalvarez
@@ -56,7 +56,7 @@ public class JettyUserIdentityFilter implements Filter {
         if (authentication != null) {
             final Request jettyReq = Request.getBaseRequest(req);
             if (jettyReq == null) {
-                LOG.warn("Failed to find org.eclipse.jetty.server.Request from javax.servlet.ServletRequest. No identity will be set.");
+                LOG.warn("Failed to find org.eclipse.jetty.ee8.nested.Request from javax.servlet.ServletRequest. No identity will be set.");
             } else {
                 jettyReq.setAuthentication(new AuthenticationUserStub(authentication));
             }
@@ -74,26 +74,6 @@ public class JettyUserIdentityFilter implements Filter {
         // pass
     }
 
-    private static class UserIdentityStub implements UserIdentity {
-        private final Authentication authentication;
-
-        public UserIdentityStub(Authentication authentication) {
-            this.authentication = authentication;
-        }
-
-        public Subject getSubject() {
-            return new Subject();
-        }
-
-        public Principal getUserPrincipal() {
-            return authentication;
-        }
-
-        public boolean isUserInRole(String role, Scope scope) {
-            return false;
-        }
-    }
-
     private static class AuthenticationUserStub implements User {
         private final Authentication authentication;
 
@@ -108,21 +88,16 @@ public class JettyUserIdentityFilter implements Filter {
 
         @Override
         public UserIdentity getUserIdentity() {
-            return new UserIdentityStub(authentication);
+            return UserIdentity.from(new Subject(), authentication);
         }
 
         @Override
-        public boolean isUserInRole(UserIdentity.Scope scope, String role) {
+        public boolean isUserInRole(UserIdentityScope scope, String role) {
             return false;
         }
 
         @Override
-        public void logout() {
-            // pass
-        }
-
-        @Override
-        public org.eclipse.jetty.server.Authentication logout(final ServletRequest request) {
+        public org.eclipse.jetty.ee8.nested.Authentication logout(final ServletRequest request) {
             return null;
         }
     }

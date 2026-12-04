@@ -145,9 +145,6 @@ spawn_minion() {
   popd > /dev/null
 
   echo "Updating configuration for Minion #$idx..."
-  # Enable Hawtio
-  echo 'hawtio' > "$MINION_HOME/etc/featuresBoot.d/hawtio.boot"
-
   # Instance specific configuration
   set_instance_specific_configuration "$MINION_HOME" "$idx"
 

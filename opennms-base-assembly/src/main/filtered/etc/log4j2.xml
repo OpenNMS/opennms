@@ -205,7 +205,7 @@
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="\${console.daemon.output}"/>
     </logger>
-    <logger name="org.eclipse.jetty.webapp" additivity="false" level="INFO">
+    <logger name="org.eclipse.jetty.ee8.webapp" additivity="false" level="INFO">
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="\${console.daemon.output}"/>
     </logger>
@@ -257,19 +257,19 @@
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="\${console.daemon.output}"/>
     </logger>
-    <logger name="org.eclipse.jetty.io.ChannelEndPoint" additivity="false" level="INFO">
+    <logger name="org.eclipse.jetty.io.SocketChannelEndPoint" additivity="false" level="INFO">
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="\${console.daemon.output}"/>
     </logger>
-    <logger name="org.eclipse.jetty.server.HttpChannel" additivity="false" level="INFO">
+    <logger name="org.eclipse.jetty.server.internal.HttpChannelState" additivity="false" level="INFO">
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="\${console.daemon.output}"/>
     </logger>
-    <logger name="org.eclipse.jetty.server.HttpConnection" additivity="false" level="INFO">
+    <logger name="org.eclipse.jetty.server.internal.HttpConnection" additivity="false" level="INFO">
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="\${console.daemon.output}"/>
     </logger>
-    <logger name="org.eclipse.jetty.server.HttpInput" additivity="false" level="INFO">
+    <logger name="org.eclipse.jetty.ee8.nested.HttpInput" additivity="false" level="INFO">
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="\${console.daemon.output}"/>
     </logger>
