@@ -62,12 +62,15 @@ public class SentinelRestIT {
     }
 
     @Test
-    public void testHawtio() {
-        given().get("/hawtio/jolokia/version")
+    public void testJolokiaVersion() {
+        // hawtio is no longer shipped (no jakarta/Karaf build exists); an external hawtio can connect to /jolokia
+        given().get("/jolokia/version")
                 .then().assertThat()
-                .statusCode(200);
+                .statusCode(200)
+                .body(Matchers.containsString("agent"));
     }
 
+    @Test
     public void testRestHealthServiceOnSentinel() throws Exception {
 
         LOG.info("testing /sentinel/rest/health .........");
@@ -76,7 +79,7 @@ public class SentinelRestIT {
                 .statusCode(200);
 
         LOG.info("testing /sentinel/rest/health?tag=local .........");
-        List<String> localDescriptions = Arrays.asList("Verifying installed bundles", "Retrieving NodeDao", "DNS Lookups (Netty)");
+        List<String> localDescriptions = Arrays.asList("Verifying installed bundles", "Retrieving NodeDao", "DNS Lookups (Netty)", "Karaf extender");
         List<String> descriptions = given().get("/sentinel/rest/health?tag=local")
                 .then()
                 .log().ifStatusCodeIsEqualTo(200)

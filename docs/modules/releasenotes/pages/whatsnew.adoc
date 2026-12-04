@@ -10,6 +10,29 @@
 
 == New features
 
+=== Apache Karaf 4.5 and Jetty 12
+The embedded OSGi container has been upgraded to Apache Karaf 4.5, and the web server of the core to Jetty 12.
+The web UI, including the Vaadin-based topology map, business service admin, JMX configuration generator, and surveillance views, runs on Jetty 12's Java EE 8 (`javax.servlet` 4) support, so it is unchanged for users.
+
+* *Custom `etc/jetty.xml`:* Jetty 9 configuration files do not work with Jetty 12.
+  During the upgrade, an `etc/jetty.xml` written for Jetty 9 is saved as `etc/jetty.xml.jetty9` and replaced with `etc/examples/jetty.xml`, with HTTPS enabled if `org.opennms.netmgt.jetty.https-port` is set.
+  Re-apply any other customizations, such as keystores, ciphers, or request logging, to the new file.
+  See xref:operation:deep-dive/admin/configuration/https/request-logging.adoc[request logging] for the Jetty 12 request log configuration.
+* *AJP removed:* Jetty 12 has no AJP connector, and the `org.opennms.netmgt.jetty.ajp-port` property is no longer used.
+  Connect reverse proxies to OpenNMS over HTTP or HTTPS instead.
+* *OSGi plugins:* The Karaf system bundle no longer exports the `org.eclipse.jetty.*` packages.
+  Plugins should use the `javax.servlet` API and the OSGi HTTP Whiteboard only.
+
+On Minion and Sentinel, Karaf's own web server (Pax Web 11 on Jetty 12) now uses the `jakarta.servlet` API:
+
+* The `/minion/rest/health` and `/sentinel/rest/health` endpoints and their `/probe` variants are unchanged.
+  `etc/org.apache.cxf.osgi.cfg` still sets their path prefix, but they no longer use Apache CXF.
+* Jolokia has been upgraded to version 2 and stays available at `/jolokia`.
+* The hawtio console is no longer installed on Minion and Sentinel, because hawtio no longer provides a build for Karaf.
+  To browse Minion or Sentinel MBeans, connect a standalone hawtio to their `/jolokia` URL.
+  The hawtio console of the core, at `/hawtio`, is unchanged.
+* In `etc/org.ops4j.pax.web.cfg`, the temporary directory property is now `jakarta.servlet.context.tempdir` instead of `javax.servlet.context.tempdir`.
+
 === Elasticsearch Drift plugin no longer required for flows
 Flow queries no longer need the Elasticsearch Drift plugin, so you can store flows on a stock Elasticsearch or OpenSearch cluster.
 Flow queries now use inline Painless scripts; if your cluster restricts inline scripts, allow them before you upgrade.

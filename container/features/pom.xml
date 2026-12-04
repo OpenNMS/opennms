@@ -416,9 +416,10 @@
                           <feature>shell</feature>
                           <feature>bundle</feature>
                           <feature>eventadmin</feature>
-                          <!-- provides osgi.implementation=osgi.http (required e.g. by jolokia) and
-                               lets several dao/persistence feature chains resolve; the assemblies
-                               install http at runtime -->
+                          <!-- Pax Web 11: provides osgi.implementation=osgi.http 2.0 (required e.g. by
+                               jolokia and the Minion/Sentinel health servlet) and lets several
+                               dao/persistence feature chains resolve; Minion and Sentinel install
+                               http at runtime, the core uses its own HTTP bridge instead -->
                           <feature>http</feature>
                       </framework>
                       <features>
@@ -458,11 +459,9 @@
                           <feature>jakarta.mail</feature>
                           <feature>javax.servlet</feature>
                           <feature>javax.validation</feature>
-                          <feature>jetty</feature>
                           <feature>jung</feature>
                           <feature>netty</feature>
                           <feature>org.json</feature>
-                          <feature>pax-jetty</feature>
                           <feature>scv-api</feature>
                           <feature>scv-jceks-impl</feature>
                           <feature>scv-shell</feature>
@@ -499,6 +498,7 @@
                           <feature>vaadin</feature>
 
                           <!-- minion features -->
+                          <feature>opennms-health-rest-service</feature>
                           <feature>dominion-grpc-client</feature>
                           <feature>dominion-secure-credentials-vault</feature>
                           <feature>minion-api-layer</feature>
@@ -550,12 +550,6 @@
     <dependency>
       <groupId>org.opennms.container</groupId>
       <artifactId>org.opennms.container.jaas-login-module</artifactId>
-      <version>${project.version}</version>
-      <scope>provided</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.opennms.container</groupId>
-      <artifactId>noop-jetty-extension</artifactId>
       <version>${project.version}</version>
       <scope>provided</scope>
     </dependency>
@@ -810,6 +804,13 @@
     <dependency>
       <groupId>org.opennms.core.health</groupId>
       <artifactId>org.opennms.core.health.shell</artifactId>
+      <version>${project.version}</version>
+      <type>pom</type>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.opennms.core.health</groupId>
+      <artifactId>org.opennms.core.health.rest-servlet</artifactId>
       <version>${project.version}</version>
       <type>pom</type>
       <scope>provided</scope>

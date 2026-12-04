@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Configure PUBLIC "-//Jetty//Configure//EN" "https://jetty.org/configure_10_0.dtd">
+<!--
+  Hawtio reads its settings from JNDI (java:comp/env/hawtio/...) before system properties. Jetty
+  enables JNDI for EE8 web applications, so every env-entry in Hawtio's web.xml takes effect:
+    - authenticationEnabled=false turns off Hawtio's login and leaves Jolokia open to anonymous
+      requests;
+    - realm=*, role="" and rolePrincipalClasses="" make every login fail ("No LoginModules
+      configured for *"), so even admin users get 403.
+  Override them here with the values Hawtio used before Jetty 12, when JNDI was off and Hawtio
+  fell back to its Karaf defaults: the "karaf" JAAS realm (OpenNMSLoginModule) and the Karaf role
+  principals. overrideWebXml=true (the last argument) makes these values win over web.xml.
+-->
+<Configure id="wac" class="org.eclipse.jetty.ee8.webapp.WebAppContext">
+  <New class="org.eclipse.jetty.plus.jndi.EnvEntry">
+    <Arg><Ref refid="wac"/></Arg>
+    <Arg>hawtio/authenticationEnabled</Arg>
+    <Arg type="java.lang.String">true</Arg>
+    <Arg type="boolean">true</Arg>
+  </New>
+  <New class="org.eclipse.jetty.plus.jndi.EnvEntry">
+    <Arg><Ref refid="wac"/></Arg>
+    <Arg>hawtio/realm</Arg>
+    <Arg type="java.lang.String">karaf</Arg>
+    <Arg type="boolean">true</Arg>
+  </New>
+  <New class="org.eclipse.jetty.plus.jndi.EnvEntry">
+    <Arg><Ref refid="wac"/></Arg>
+    <Arg>hawtio/role</Arg>
+    <Arg type="java.lang.String">admin,manager,viewer</Arg>
+    <Arg type="boolean">true</Arg>
+  </New>
+  <New class="org.eclipse.jetty.plus.jndi.EnvEntry">
+    <Arg><Ref refid="wac"/></Arg>
+    <Arg>hawtio/rolePrincipalClasses</Arg>
+    <Arg type="java.lang.String">org.apache.karaf.jaas.boot.principal.RolePrincipal,org.apache.karaf.jaas.modules.RolePrincipal,org.apache.karaf.jaas.boot.principal.GroupPrincipal</Arg>
+    <Arg type="boolean">true</Arg>
+  </New>
+</Configure>
