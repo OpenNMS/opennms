@@ -92,14 +92,16 @@ a:hover {
 // styles — e.g. Bootstrap's `.btn-secondary` on the alarm/event list menus,
 // whose white label turned blue once the link had been visited (NMS-20182).
 
-.sr-text {
+// Text for assistive technology only: read out, not drawn. Clipped in place rather than moved off
+// screen, so it keeps its position in the reading order and does not widen a scrolling container.
+// Global, so components use the class and do not each keep a scoped copy of the rule.
+.visually-hidden {
   position: absolute;
-  top: auto;
-  left: -99999px;
   width: 1px;
   height: 1px;
   overflow: hidden;
-  user-select: none;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .onms-styles {
