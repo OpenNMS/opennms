@@ -25,7 +25,9 @@
 ##
 ARG BASE_IMAGE="opennms/deploy-base:ubi10-3.7.0.b380-jre-25"
 
-FROM ${BASE_IMAGE} AS sentinel-tarball
+# This stage only rearranges files from an architecture-independent tarball,
+# so it runs natively on the build host instead of under QEMU emulation.
+FROM --platform=$BUILDPLATFORM ${BASE_IMAGE} AS sentinel-tarball
 
 ADD --chown=10001:0 ./tarball-root/ /opt/usr-share/sentinel/
 RUN chmod -R g-w /opt/usr-share/sentinel && \
@@ -41,6 +43,12 @@ RUN chmod -R g-w /opt/usr-share/sentinel && \
         /opt/usr-share/sentinel/system \
         /opt/usr-share/sentinel/repositories \
         -type d -print0 | xargs -0 chmod 2775
+
+# Hardlink duplicate jars. This must be the last step that touches the files:
+# a later chmod would break the links.
+# See common/hardlink-duplicates.sh, copied into the build context by make.
+COPY hardlink-duplicates.sh /usr/local/bin/hardlink-duplicates.sh
+RUN bash /usr/local/bin/hardlink-duplicates.sh /opt/usr-share/sentinel
 
 FROM ${BASE_IMAGE} AS sentinel-base
 
