@@ -79,6 +79,21 @@ xmllint --noout applicationContext-spring-security.xml spring-security.d/*.xml
 
 If this command produces no output, then the `.xml` files are well formed.
 
+== Kerberos realms
+
+The Kerberos skeleton files (`sso_activeDirectory_kerb_ldap.xml.disabled` and `sso_freeIPA_kerb_ldap.xml.disabled`) accept only users of the realms in the `allowedRealms` property.
+Set `allowedRealms` on both `kerberosAuthenticationProvider` and `kerberosServiceAuthenticationProvider`.
+Use a comma to separate more than one realm:
+
+[source, xml]
+----
+<property name="allowedRealms" value="EXAMPLE.ORG,EU.EXAMPLE.ORG"/>
+----
+
+Realm names are case sensitive.
+If you do not set `allowedRealms`, {page-component-title} uses the `default_realm` value in `krb5.conf`.
+If neither value is set, {page-component-title} refuses all Kerberos logins.
+
 If your configuration is set correctly, you will be able to log in to the {page-component-title} web UI using your directory credentials after restarting OpenNMS.
 
 == Troubleshooting
