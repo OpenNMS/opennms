@@ -36,9 +36,12 @@ cd ${OPENNMS_HOME}/bin
 ./send-event.pl uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName NAME'
 ----
 
-.Example: Send a daemon reload event in a Docker container
+.Example: Send a daemon reload event to a Docker container through the Karaf shell
 [source, console]
-docker exec -it horizon /opt/opennms/bin/send-event.pl  uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName NAME'
+ssh -p 8101 admin@localhost opennms:send-event -p 'daemonName=NAME' uei.opennms.org/internal/reloadDaemonConfig
+
+The container image does not include Perl, so use the Karaf `opennms:send-event` command instead of `send-event.pl`.
+This requires the container's Karaf SSH port 8101 to be published.
 
 == Reload daemons with a REST event
 
