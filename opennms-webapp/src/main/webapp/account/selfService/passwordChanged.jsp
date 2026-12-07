@@ -43,7 +43,7 @@
 <jsp:directive.include file="/includes/bootstrap.jsp" />
 
 <h3 class="alert alert-success">Password successfully changed.</h3>
-<p>All your sessions are closed. Log in again with the new password.</p>
+<p>Log in again with the new password. Your sessions, including this session, close at their next request.</p>
 
 <jsp:include page="/includes/bootstrap-footer.jsp" flush="false" />
 
