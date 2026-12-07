@@ -1138,10 +1138,18 @@ CREATE TRIGGER categories_lock_versions BEFORE DELETE ON categories FOR EACH STA
         </rollback>
     </changeSet>
 
-    <!-- Nothing sends or handles this event; rows a user has edited are left alone. -->
+    <!-- Nothing sends or handles this event. Only the unedited seed row is deleted: an edit, or enabling
+         or disabling the source with cascade, changes modified_by, and that harmless row then stays.
+         The changeset runs only when there is a row to delete, so the source's last_modified is otherwise kept. -->
     <changeSet author="janes" id="37.0.0-remove-unused-syslogdConfigChange">
-        <preConditions onFail="MARK_RAN">
+        <preConditions onFail="MARK_RAN" onError="MARK_RAN">
             <tableExists tableName="eventconf_events"/>
+            <sqlCheck expectedResult="1">
+                SELECT COUNT(*) FROM eventconf_events
+                WHERE uei = 'uei.opennms.org/internal/syslogdConfigChange'
+                AND modified_by = 'system-migration'
+                AND source_id = (SELECT id FROM eventconf_sources WHERE name = 'opennms.config.events')
+            </sqlCheck>
         </preConditions>
         <sql>
             DELETE FROM eventconf_events
