@@ -92,7 +92,12 @@ describe('OpenAPI.vue with the real RapiDoc', () => {
     const pageAttributes = ['id', 'class']
 
     for (const doc of docs(wrapper)) {
-      expect(doc.hasAttribute('primary-color')).toBe(true)
+      expect(doc.getAttribute('color-scheme')).toBe(theme === 'open-dark' ? 'dark' : 'light')
+      // A hex theme or primary-color makes RapiDoc write inline --primary* styles, which would
+      // beat the token mapping in OpenAPI.vue.
+      expect(doc.hasAttribute('primary-color')).toBe(false)
+      expect(doc.getAttribute('theme') ?? '').not.toMatch(/^#/)
+      expect(doc.style.getPropertyValue('--primary')).toBe('')
       const set = doc.getAttributeNames().filter(name => !pageAttributes.includes(name) && !name.startsWith('data-v-'))
       expect(set.filter(name => !declared.includes(name))).toEqual([])
     }

@@ -1,4 +1,5 @@
 import OpenAPI from '@/containers/OpenAPI.vue'
+import { useAppStore } from '@/stores/appStore'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
@@ -47,8 +48,10 @@ class ResizeObserverStub {
 
 // Per-test mount: the height measurement reads document-level geometry, which a
 // shared mount leaks between tests.
-const mountPage = async (options: { viewport?: number, columnTop?: number, footerHeight?: number } = {}) => {
-  const { viewport = 900, columnTop = 140, footerHeight = 40 } = options
+const mountPage = async (options: {
+  viewport?: number, columnTop?: number, footerHeight?: number, theme?: 'open-light' | 'open-dark'
+} = {}) => {
+  const { viewport = 900, columnTop = 140, footerHeight = 40, theme = 'open-light' } = options
 
   observedTargets = []
   disconnected = false
@@ -71,7 +74,7 @@ const mountPage = async (options: { viewport?: number, columnTop?: number, foote
     return { top: 0, height: 0 } as DOMRect
   })
 
-  const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
+  const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false, initialState: { appStore: { theme }}})
   setActivePinia(pinia)
 
   const wrapper = mount(OpenAPI, {
@@ -142,6 +145,29 @@ describe('OpenAPI.vue', () => {
     await flushPromises()
 
     expect(idsRendered().filter(id => id === 'thedocV1')).toHaveLength(1)
+  })
+
+  it.each([['open-light', 'light'], ['open-dark', 'dark']] as const)('sets color-scheme from the app theme (%s)', async (theme, scheme) => {
+    wrapper = await mountPage({ theme })
+
+    for (const doc of wrapper.findAll('rapi-doc')) {
+      expect(doc.attributes('color-scheme')).toBe(scheme)
+    }
+  })
+
+  // The colours come from the app's tokens, so a theme change only flips the scheme.
+  it('flips color-scheme on a theme change without re-rendering', async () => {
+    wrapper = await mountPage({ theme: 'open-light' })
+    wrapper.vm.onTabChange(1)
+    await flushPromises()
+
+    useAppStore().theme = 'open-dark'
+    await flushPromises()
+
+    for (const doc of wrapper.findAll('rapi-doc')) {
+      expect(doc.attributes('color-scheme')).toBe('dark')
+    }
+    expect(idsRendered()).toEqual(['thedoc', 'thedocV1'])
   })
 
   it('coerces the selected tab to a number', async () => {
