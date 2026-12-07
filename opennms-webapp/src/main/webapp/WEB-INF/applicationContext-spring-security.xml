@@ -358,8 +358,18 @@
     <intercept-url pattern="/**/mib-compiler" access="hasAnyRole('ROLE_ADMIN')" />
     <intercept-url pattern="/**/admin-*" access="hasAnyRole('ROLE_ADMIN')" />
     <intercept-url pattern="/rtc/post/**" access="hasAnyRole('ROLE_RTC')" />
-    <intercept-url pattern="/element/rescan.jsp" access="hasAnyRole('ROLE_ADMIN')" />
-    
+    <intercept-url pattern="/element/rescan*" access="hasAnyRole('ROLE_ADMIN')" />
+
+    <!-- Web UI actions that change data. ROLE_READONLY users cannot use them. ROLE_ADMIN can always use them.
+         The patterns end in '*' to also match the '.htm' and 'ByFilter' forms of the same handler. -->
+    <intercept-url pattern="/alarm/acknowledge*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/alarm/changeSeverity*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/alarm/ticket/**" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/event/acknowledge*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/notification/acknowledge*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/asset/modifyAsset*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/element/ManageSnmpIntf*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+
     <intercept-url pattern="/frontpage.htm" access="hasAnyRole('ROLE_USER','ROLE_DASHBOARD')" />
     <intercept-url pattern="/dashboard.jsp" access="hasAnyRole('ROLE_USER','ROLE_DASHBOARD')" />
     <intercept-url pattern="/VAADIN/**" access="hasAnyRole('ROLE_USER','ROLE_DASHBOARD')" />
