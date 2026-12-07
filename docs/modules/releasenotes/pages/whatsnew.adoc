@@ -263,7 +263,7 @@ Copies already uploaded to the database are not replaced; upload a file again th
 
 * `APC.events.xml`: `communicationEstablished` now clears the `communicationLost` alarm instead of the on-battery alarm. The upgrade also corrects uploaded copies that still carry the shipped clear-key, so this fix needs no upload.
 * `Cisco.events.xml`: the `clogMessageDiscarded` definition, which matched every Cisco syslog-message (clog) trap and discarded it, has been removed, and the clog alarm reduction key now includes the message name. Uploaded copies are not changed by the upgrade, because clog traps would then start creating events and alarms that an installation has not had before.
-* `Syslogd.events.xml`: definitions for syslog facility 3 (`system`) have been added; before, events from that facility had no matching definition. Uploaded copies are not changed by the upgrade, because it would have to add definitions to a source that may have been edited or renamed, and these events are still received without them.
+* `Syslogd.events.xml`: each syslog facility now has one definition per severity, under the facility name that Syslogd puts in the UEI. Definitions for facility 3 (`system`) and `Debug` definitions for `alert`, `audit`, `authpriv`, `clock`, `ftp`, and `ntp` have been added, the facility 6 definitions have been renamed from `lpr` to `lpd`, and the `daemon` definitions, which no facility produces, have been removed; before, events from the missing facilities and severities had no matching definition. Uploaded copies are not changed by the upgrade, because it would have to change definitions in a source that may have been edited or renamed, and these events are still received without them.
 
 == Breaking changes
 
