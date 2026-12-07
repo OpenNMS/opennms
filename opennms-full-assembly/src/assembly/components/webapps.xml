@@ -66,4 +66,13 @@
       </excludes>
     </fileSet>
   </fileSets>
+  <files>
+    <!-- Hawtio must not see the Spring Security classes of the core class path: when it does, it
+         assumes that Spring Security guards it and switches its own login checks off. -->
+    <file>
+      <source>src/main/hawtio/WEB-INF/jetty-web.xml</source>
+      <outputDirectory>jetty-webapps/hawtio/WEB-INF</outputDirectory>
+      <fileMode>0644</fileMode>
+    </file>
+  </files>
 </component>
