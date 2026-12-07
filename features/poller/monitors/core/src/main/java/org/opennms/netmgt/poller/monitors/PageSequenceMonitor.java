@@ -718,7 +718,7 @@ public class PageSequenceMonitor extends AbstractServiceMonitor {
                 LOG.error("Unexpected exception: " + e.getMessage(), e);
                 serviceStatus = PollStatus.unavailable("Unexpected exception: " + e.getMessage());
             } finally {
-                sanitizeResponseTimes(responseTimes, tracker.elapsedTimeInMillis());
+                removeNonFiniteValues(responseTimes);
                 serviceStatus.setProperties(responseTimes);
                 IOUtils.closeQuietly(clientWrapper);
             }
@@ -734,16 +734,10 @@ public class PageSequenceMonitor extends AbstractServiceMonitor {
      * On failure, 'response-time' and the per-page values are still NaN. When the poll runs on
      * a Minion, the PollStatus is marshalled to XML for the RPC response and NaN cannot be
      * converted to a number: the response is dropped and the Core marks the service UNKNOWN
-     * instead of DOWN. If an attempt was started, 'response-time' is set to the elapsed time of
-     * that attempt so that the property is still present; per-page values that were never
-     * measured are dropped.
+     * instead of DOWN. Values that were never measured are dropped; no value is added, so a
+     * failed poll records no response time.
      */
-    static void sanitizeResponseTimes(final Map<String, Number> responseTimes, final double elapsedMillis) {
-        final boolean attempted = responseTimes.containsKey(PollStatus.PROPERTY_RESPONSE_TIME);
+    static void removeNonFiniteValues(final Map<String, Number> responseTimes) {
         responseTimes.entrySet().removeIf(entry -> entry.getValue() == null || !Double.isFinite(entry.getValue().doubleValue()));
-        if (attempted && !responseTimes.containsKey(PollStatus.PROPERTY_RESPONSE_TIME)
-                && Double.isFinite(elapsedMillis) && elapsedMillis >= 0) {
-            responseTimes.put(PollStatus.PROPERTY_RESPONSE_TIME, elapsedMillis);
-        }
     }
 }

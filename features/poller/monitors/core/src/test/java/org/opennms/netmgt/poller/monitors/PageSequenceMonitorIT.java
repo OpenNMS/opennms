@@ -22,6 +22,7 @@
 package org.opennms.netmgt.poller.monitors;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -108,9 +109,11 @@ public class PageSequenceMonitorIT {
         assertTrue("Should not be available", notLikely.isUnavailable());
         // Check to make sure that the connection message is nice
         assertEquals("connect to 1.1.1.1:10342 [/1.1.1.1] failed: connect timed out", notLikely.getReason().toLowerCase());
-        assertTrue("Expected a DS called 'response-time' but did not find one", notLikely.getProperties().containsKey(PollStatus.PROPERTY_RESPONSE_TIME));
-        // A failed poll must not carry NaN: it cannot be marshalled when the poll runs on a Minion
-        assertTrue("Expected a finite 'response-time' on failure", Double.isFinite(notLikely.getProperties().get(PollStatus.PROPERTY_RESPONSE_TIME).doubleValue()));
+        // A failed poll records no response time, and never a NaN (it cannot be marshalled when the poll runs on a Minion)
+        assertFalse("Did not expect a 'response-time' DS on failure", notLikely.getProperties().containsKey(PollStatus.PROPERTY_RESPONSE_TIME));
+        for (final Entry<String, Number> property : notLikely.getProperties().entrySet()) {
+            assertTrue("Expected a finite value for " + property.getKey(), Double.isFinite(property.getValue().doubleValue()));
+        }
     }
 
     private void setPageSequenceParam(String virtualHost) {
