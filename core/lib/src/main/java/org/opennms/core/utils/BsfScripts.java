@@ -38,7 +38,8 @@ import java.nio.file.Paths;
  *
  * The directory defaults to {@code $OPENNMS_HOME/etc/bsf-scripts}. It can be overridden with the
  * {@value #SCRIPT_DIR_PROPERTY} system property. A configured file name is resolved below that
- * directory; an absolute path, or a path that escapes the directory, is rejected. This stops a
+ * directory; a path that resolves outside the directory is rejected. An absolute path is allowed
+ * only when it is already inside the directory. This stops a
  * low-privilege user, who can write files elsewhere below {@code $OPENNMS_HOME} (for example
  * through the requisition or group REST endpoints), from pointing a BSF detector or monitor at a
  * file they control.

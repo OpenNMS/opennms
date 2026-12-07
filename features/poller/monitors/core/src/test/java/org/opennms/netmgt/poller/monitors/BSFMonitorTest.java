@@ -111,4 +111,17 @@ public class BSFMonitorTest {
         assertTrue("reason should be the not-found message, got: " + status.getReason(),
                 status.getReason().contains("Cannot locate or read"));
     }
+
+    @Test
+    public void testScriptInsideDirectoryRuns() {
+        // A real Groovy script inside the directory resolves, is read, and runs to set the status Up.
+        m_parameters.put("file-name", "bsf-monitor-ok.groovy");
+        m_parameters.put("lang-class", "groovy");
+        m_parameters.put("bsf-engine", "org.codehaus.groovy.bsf.GroovyEngine");
+        m_parameters.put("file-extensions", "groovy");
+        m_parameters.put("run-type", "exec");
+        final PollStatus status = m_monitor.poll(m_svc, m_parameters);
+        assertEquals("the in-directory script should run and report the service up, got: "
+                + status.getReason(), "Up", status.getStatusName());
+    }
 }
