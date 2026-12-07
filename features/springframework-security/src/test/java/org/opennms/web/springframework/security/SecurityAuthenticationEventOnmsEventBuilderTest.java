@@ -39,6 +39,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
+import org.opennms.core.test.Level;
+import org.opennms.core.test.MockLogAppender;
 import org.opennms.netmgt.events.api.EventProxy;
 import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.netmgt.xml.event.Event;
@@ -132,6 +134,7 @@ public class SecurityAuthenticationEventOnmsEventBuilderTest {
 
     @Test
     public void testLogoutSuccessEvent() throws Exception {
+        MockLogAppender.setupLogging(true, "INFO");
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getRemoteAddr()).thenReturn("1.2.3.4");
         WebAuthenticationDetails details = new WebAuthenticationDetails(request);
@@ -152,6 +155,7 @@ public class SecurityAuthenticationEventOnmsEventBuilderTest {
         assertEquals("OpenNMS.WebUI", sent.getSource());
         assertEquals("bar", sent.getParm("user").getValue().getContent());
         assertEquals("1.2.3.4", sent.getParm("ip").getValue().getContent());
+        MockLogAppender.assertLogMatched(Level.INFO, "LOGOUT SUCCESS user=bar ip=1.2.3.4");
     }
 
     /**
