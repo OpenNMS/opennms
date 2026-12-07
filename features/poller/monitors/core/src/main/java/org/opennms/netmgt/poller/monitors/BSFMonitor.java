@@ -34,6 +34,8 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -136,6 +138,16 @@ public class BSFMonitor extends AbstractServiceMonitor {
  
     private final BSFManager m_bsfManager = new BSFManager();
 
+    // NMS-20685: true only when child resolves to a path strictly inside root.
+    private static boolean isDescendantOf(final String root, final String child) {
+        if (root == null || child == null) {
+            return false;
+        }
+        final Path absoluteRoot = Paths.get(root).toAbsolutePath().normalize();
+        final Path absoluteChild = Paths.get(child).toAbsolutePath().normalize();
+        return absoluteChild.startsWith(absoluteRoot) && !absoluteChild.equals(absoluteRoot);
+    }
+
     private void undeclareBean(String beanName) {
         try {
             m_bsfManager.undeclareBean(beanName);
@@ -164,6 +176,14 @@ public class BSFMonitor extends AbstractServiceMonitor {
         String langEngine = ParameterMap.getKeyedString(map, "bsf-engine", null);
         String[] langExtensions = ParameterMap.getKeyedString(map, "file-extensions", "").split(",");
         String runType = ParameterMap.getKeyedString(map, "run-type", "eval");
+
+        // NMS-20685: only run scripts under $OPENNMS_HOME. The script is read and evaluated, so a
+        // path outside the install would let a crafted file run as the opennms user.
+        if (!isDescendantOf(System.getProperty("opennms.home"), fileName)) {
+            LOG.warn("BSF script '{}' for service '{}' is outside $OPENNMS_HOME. Marking service down.", fileName, svc.getSvcName());
+            return PollStatus.unavailable("The location of the BSF script must not be outside $OPENNMS_HOME.");
+        }
+
         File file = new File(fileName);
 
         try {

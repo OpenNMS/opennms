@@ -32,6 +32,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.HashMap;
@@ -71,6 +72,10 @@ public class BSFDetectorTest implements InitializingBean {
         MockLogAppender.setupLogging();
         m_detector = m_detectorFactory.createDetector(new HashMap<>());
         assertNotNull(m_detector);
+
+        // NMS-20685: the BSF client only reads scripts under $OPENNMS_HOME. The test scripts live
+        // under the module directory, so point $OPENNMS_HOME there.
+        System.setProperty("opennms.home", System.getProperty("user.dir"));
 
         m_detector.setFileName(null);
         m_detector.setLangClass("groovy");
@@ -117,6 +122,14 @@ public class BSFDetectorTest implements InitializingBean {
         m_detector.setFileName("src/test/resources/test.py");
         m_detector.onInit();
         assertFalse(m_detector.isServiceDetected(InetAddress.getLocalHost()));
+    }
+
+    // NMS-20685: a script outside $OPENNMS_HOME must be rejected before it is read or evaluated.
+    @Test(expected = IOException.class)
+    public void testScriptOutsideOpenNMSHome() throws Exception {
+        m_detector.setFileName("/var/tmp/outside.groovy");
+        m_detector.onInit();
+        m_detector.getClient().connect(InetAddress.getLocalHost(), 1234, 1000);
     }
 
 }

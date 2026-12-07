@@ -45,6 +45,7 @@ import org.apache.bsf.BSFException;
 import org.apache.bsf.BSFManager;
 import org.apache.bsf.BSFManagerTerminator;
 import org.apache.bsf.util.IOUtils;
+import org.opennms.netmgt.provision.ScriptUtil;
 import org.opennms.netmgt.provision.detector.bsf.request.BSFRequest;
 import org.opennms.netmgt.provision.detector.bsf.response.BSFResponse;
 import org.opennms.netmgt.provision.support.Client;
@@ -81,6 +82,9 @@ public class BSFClient implements Client<BSFRequest, BSFResponse> {
     @Override
     public void connect(final InetAddress address, final int port, final int timeout) throws IOException, Exception {
         m_results = new HashMap<String,String>();
+        if (!ScriptUtil.isDescendantOf(System.getProperty("opennms.home"), m_fileName)) {
+            throw new IOException("The location of the BSF script must not be outside $OPENNMS_HOME.");
+        }
         BSFManager bsfManager = new BSFManager();
         File file = new File(m_fileName);
         Map<String,Object> map = getParametersMap();

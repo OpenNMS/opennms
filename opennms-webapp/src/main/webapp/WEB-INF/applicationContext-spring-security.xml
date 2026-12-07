@@ -87,6 +87,15 @@
     <intercept-url pattern="/rest/config/**" method="PATCH"  access="hasAnyRole('ROLE_ADMIN')"/>
     <intercept-url pattern="/rest/info" method="GET" access="hasAnyRole('ROLE_REST','ROLE_ADMIN','ROLE_MOBILE','ROLE_USER')"/>
 
+    <!-- NMS-20685: group writes are administrative. A group is written to groups.xml under
+         $OPENNMS_HOME/etc, which the provisioning detectors can read back and evaluate, so writing
+         a group must require ROLE_ADMIN. Must precede the generic /rest/** write rules below
+         (first-match-wins). Reads stay open to the standard read roles. -->
+    <intercept-url pattern="/rest/groups" method="POST" access="hasAnyRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/groups/**" method="POST" access="hasAnyRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/groups/**" method="PUT" access="hasAnyRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/groups/**" method="DELETE" access="hasAnyRole('ROLE_ADMIN')"/>
+
     <!-- Allow certain actions for the REPORT_DESIGNER role -->
     <intercept-url pattern="/rest/reports/scheduled/**" method="POST" access="hasAnyRole('ROLE_REST','ROLE_ADMIN','ROLE_REPORT_DESIGNER')"/>
     <intercept-url pattern="/rest/reports/persisted/**" method="POST" access="hasAnyRole('ROLE_REST','ROLE_ADMIN','ROLE_REPORT_DESIGNER')"/>
