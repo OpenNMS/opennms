@@ -50,8 +50,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * Sends real multipart requests through the CXF servlet, so the part binding of the upload
- * endpoint is exercised and not only the service method behind it.
+ * Sends real requests through the CXF servlet, so part binding and content negotiation are
+ * exercised and not only the service methods behind them.
  */
 @RunWith(OpenNMSJUnit4ClassRunner.class)
 @WebAppConfiguration
@@ -145,5 +145,35 @@ public class EventConfUploadRestServiceIT extends AbstractSpringJerseyRestTestCa
         assertEquals(List.of(), report.get("errors"));
         assertEquals(1, ((List<?>) report.get("success")).size());
         assertNotNull(eventConfSourceDao.findByName("nms19813.events"));
+    }
+
+    @Test
+    @Transactional
+    public void testFilterBadRequests_AreJsonEvenWhenXmlIsAccepted() throws Exception {
+        // /filter and /filter/{sourceId}/events also produce XML, which has no writer for the error map
+        final String[][] requests = {
+                {"/eventconf/filter", "limit", "-1"},
+                {"/eventconf/filter", "offset", "-1"},
+                {"/eventconf/filter/1/events", "limit", "-1"},
+                {"/eventconf/filter/1/events", "offset", "-1"},
+                {"/eventconf/filter/0/events", null, null},
+        };
+        for (final String[] r : requests) {
+            final MockHttpServletRequest request = createRequest(GET, r[0]);
+            if (r[1] != null) {
+                request.addParameter(r[1], r[2]);
+                request.setQueryString(r[1] + "=" + r[2]);
+            }
+            request.addHeader("Accept", MediaType.APPLICATION_XML);
+            final MockHttpServletResponse response = createResponse();
+            dispatch(request, response);
+
+            final String what = r[0] + (r[1] == null ? "" : "?" + r[1] + "=" + r[2]);
+            assertEquals(what, 400, response.getStatus());
+            assertTrue(what + " content type was " + response.getContentType(),
+                    response.getContentType() != null && response.getContentType().startsWith(MediaType.APPLICATION_JSON));
+            @SuppressWarnings("unchecked") final Map<String, Object> error = mapper.readValue(response.getContentAsString(), Map.class);
+            assertNotNull(what, error.get("error"));
+        }
     }
 }

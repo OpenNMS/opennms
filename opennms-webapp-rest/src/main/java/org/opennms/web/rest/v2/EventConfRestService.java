@@ -306,6 +306,7 @@ public class EventConfRestService implements EventConfRestApi {
 
         if (Objects.requireNonNullElse(sourceId, 0L) <= 0L) {
             return Response.status(Response.Status.BAD_REQUEST)
+                    .type(MediaType.APPLICATION_JSON)
                     .entity(Map.of("error", "sourceId must be a positive number"))
                     .build();
         }
@@ -866,14 +867,15 @@ public class EventConfRestService implements EventConfRestApi {
     /**
      * The paging contract shared by every /filter endpoint: both parameters are optional, a missing
      * offset means 0 and a missing or zero limit means every match. Returns the 400 to send, or null.
+     * The type is fixed because some of these endpoints also produce XML, which cannot write a Map.
      */
     private static Response validatePaging(final Integer offset, final Integer limit) {
         if (offset != null && offset < 0) {
-            return Response.status(Response.Status.BAD_REQUEST)
+            return Response.status(Response.Status.BAD_REQUEST).type(MediaType.APPLICATION_JSON)
                     .entity(Map.of("error", "offset must be 0 or greater")).build();
         }
         if (limit != null && limit < 0) {
-            return Response.status(Response.Status.BAD_REQUEST)
+            return Response.status(Response.Status.BAD_REQUEST).type(MediaType.APPLICATION_JSON)
                     .entity(Map.of("error", "limit must be 0 or greater; omit it or pass 0 for every match")).build();
         }
         return null;
