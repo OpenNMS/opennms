@@ -20,10 +20,6 @@ compare_versions() {
 		aplace="$(printf '%s' "$a" | cut -d. "-f${place}")"
 		bplace="$(printf '%s' "$b" | cut -d. "-f${place}")"
 
-		# unparseable version: print nothing so callers treat it as no match
-		case "${aplace}" in ''|*[!0-9]*) return 1 ;; esac
-		case "${bplace}" in ''|*[!0-9]*) return 1 ;; esac
-
 		if [ "$aplace" -eq "$bplace" ]; then
 			continue
 		elif [ "$aplace" -lt "$bplace" ]; then
