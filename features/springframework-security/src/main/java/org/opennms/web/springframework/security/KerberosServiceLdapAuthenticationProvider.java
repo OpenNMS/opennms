@@ -87,7 +87,7 @@ public class KerberosServiceLdapAuthenticationProvider extends KerberosServiceAu
          * e.g. user@EXAMPLE.ORG. We typically need to strip off the realm name before
          * doing any LDAP operations with the username.
          */
-        String validatedUsername = KerberosRealms.toUsername(ticketValidation.username(), m_resolvedRealms, m_trimRealm);
+        String validatedUsername = KerberosRealms.authenticatedUsername(ticketValidation.username(), m_resolvedRealms, m_trimRealm, null);
         DirContextOperations ldapUserEntry = m_ldapUserSearch.searchForUser(validatedUsername);
         Collection<? extends GrantedAuthority> grantedAuthorities = m_ldapAuthoritiesPopulator.getGrantedAuthorities(ldapUserEntry, validatedUsername);
         

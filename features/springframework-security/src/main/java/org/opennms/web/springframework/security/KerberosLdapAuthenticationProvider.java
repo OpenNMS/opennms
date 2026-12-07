@@ -74,8 +74,9 @@ public class KerberosLdapAuthenticationProvider extends KerberosAuthenticationPr
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
         UsernamePasswordAuthenticationToken auth = (UsernamePasswordAuthenticationToken) authentication;
         
-        String principal = m_kerberosClient.login(auth.getName(), auth.getCredentials().toString());
-        String validatedUsername = KerberosRealms.toUsername(principal, m_resolvedRealms, m_trimRealm);
+        String loginPrincipal = KerberosRealms.loginPrincipal(auth.getName(), m_resolvedRealms);
+        String principal = m_kerberosClient.login(loginPrincipal, auth.getCredentials().toString());
+        String validatedUsername = KerberosRealms.authenticatedUsername(principal, m_resolvedRealms, m_trimRealm, loginPrincipal);
 
         DirContextOperations ldapUserEntry = m_ldapUserSearch.searchForUser(validatedUsername);
         Collection<? extends GrantedAuthority> grantedAuthorities = m_ldapAuthoritiesPopulator.getGrantedAuthorities(ldapUserEntry, validatedUsername);

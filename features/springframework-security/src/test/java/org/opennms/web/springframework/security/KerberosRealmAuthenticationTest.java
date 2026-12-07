@@ -39,10 +39,20 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+
+import javax.security.auth.kerberos.KerberosPrincipal;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.mockito.MockedConstruction;
+import org.mockito.Mockito;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.ldap.core.DirContextOperations;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -65,6 +75,9 @@ public class KerberosRealmAuthenticationTest {
     private final KerberosTicketValidator ticketValidator = mock(KerberosTicketValidator.class);
     private final LdapUserSearch ldapUserSearch = mock(LdapUserSearch.class);
     private final LdapAuthoritiesPopulator authoritiesPopulator = mock(LdapAuthoritiesPopulator.class);
+
+    @Rule
+    public final TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Before
     public void setUp() {
@@ -119,8 +132,75 @@ public class KerberosRealmAuthenticationTest {
     }
 
     @Test
-    public void formLoginUsesLastAtSignAsRealmSeparator() {
+    public void formLoginRefusesAmbiguousAuthenticatedRealm() {
         assertThrows(BadCredentialsException.class, () -> formLogin(new String[] {"CORP.EXAMPLE"}, true, "admin@CORP.EXAMPLE@ATTACKER.EXAMPLE"));
+    }
+
+    @Test
+    public void formLoginRefusesUnlistedRealmBeforeSendingCredentials() {
+        final KerberosLdapAuthenticationProvider provider = formProvider(new String[] {"CORP.EXAMPLE"}, true);
+        provider.afterPropertiesSet();
+        assertThrows(BadCredentialsException.class, () -> provider.authenticate(
+                new UsernamePasswordAuthenticationToken("alice@OTHER.EXAMPLE", "secret")));
+        verify(kerberosClient, never()).login(anyString(), anyString());
+        verify(ldapUserSearch, never()).searchForUser(anyString());
+    }
+
+    @Test
+    public void shortNameUsesTheSingleAllowedRealm() {
+        final KerberosLdapAuthenticationProvider provider = formProvider(new String[] {"CORP.EXAMPLE"}, true);
+        provider.afterPropertiesSet();
+        when(kerberosClient.login("alice@CORP.EXAMPLE", "secret")).thenReturn("alice@CORP.EXAMPLE");
+        provider.authenticate(new UsernamePasswordAuthenticationToken("alice", "secret"));
+        verify(ldapUserSearch).searchForUser("alice");
+    }
+
+    @Test
+    public void formLoginPreservesEscapedAtInUsername() {
+        final String principal = "alice\\@office@CORP.EXAMPLE";
+        final KerberosLdapAuthenticationProvider provider = formProvider(new String[] {"CORP.EXAMPLE"}, true);
+        provider.afterPropertiesSet();
+        when(kerberosClient.login(principal, "secret")).thenReturn(principal);
+        provider.authenticate(new UsernamePasswordAuthenticationToken(principal, "secret"));
+        verify(ldapUserSearch).searchForUser("alice\\@office");
+    }
+
+    @Test
+    public void onlyTheConfiguredFileDefaultCanAuthorizeARealm() throws Exception {
+        final Path config = temporaryFolder.newFile("krb5.conf").toPath();
+        final String original = System.getProperty("java.security.krb5.conf");
+        // Model successful JVM realm discovery independently of the machine running the test.
+        try (MockedConstruction<KerberosPrincipal> ignored = Mockito.mockConstruction(KerberosPrincipal.class,
+                (principal, context) -> when(principal.getRealm()).thenReturn("DISCOVERED.EXAMPLE"))) {
+            System.setProperty("java.security.krb5.conf", config.toString());
+            Files.writeString(config, "[libdefaults]\ndns_lookup_realm = true\n[other]\ndefault_realm = OTHER.EXAMPLE\n");
+            assertThat(KerberosRealms.resolve(null), equalTo(Set.of()));
+            Files.writeString(config, "[libdefaults]\ndefault_realm = CORP.EXAMPLE\n");
+            assertThat(KerberosRealms.resolve(null), equalTo(Set.of("CORP.EXAMPLE")));
+            assertThat(KerberosRealms.resolve(new String[0]), equalTo(Set.of()));
+        } finally {
+            if (original == null) {
+                System.clearProperty("java.security.krb5.conf");
+            } else {
+                System.setProperty("java.security.krb5.conf", original);
+            }
+        }
+    }
+
+    @Test
+    public void includedProfilesMustAgreeOnAnExplicitDefault() throws IOException {
+        Path config = temporaryFolder.newFile("krb5.conf").toPath();
+        Path directory = temporaryFolder.newFolder("krb5.conf.d").toPath();
+        Path fragment = directory.resolve("site.conf");
+        Files.writeString(config, "includedir " + directory + "\n[libdefaults]\n");
+        Files.writeString(directory.resolve(".backup.conf"), "[libdefaults]\ndefault_realm = IGNORED\n");
+        Files.writeString(fragment, "[libdefaults]\nsite = {\ndefault_realm = NESTED\n}\ndefault_realm = \"CORP.EXAMPLE\"\n");
+        assertThat(KerberosProfile.defaultRealm(config), equalTo(Set.of("CORP.EXAMPLE")));
+
+        Files.writeString(directory.resolve("conflict"), "[libdefaults]\ndefault_realm = DIFFERENT\n");
+        assertThrows(IOException.class, () -> KerberosProfile.defaultRealm(config));
+        Files.writeString(fragment, "include " + config + "\n");
+        assertThrows(IOException.class, () -> KerberosProfile.defaultRealm(config));
     }
 
     @Test
@@ -129,8 +209,8 @@ public class KerberosRealmAuthenticationTest {
         new BeanWrapperImpl(provider).setPropertyValue("allowedRealms", "CORP.EXAMPLE, EU.CORP.EXAMPLE");
         provider.afterPropertiesSet();
 
-        when(kerberosClient.login("bob", "secret")).thenReturn("bob@EU.CORP.EXAMPLE");
-        provider.authenticate(new UsernamePasswordAuthenticationToken("bob", "secret"));
+        when(kerberosClient.login("bob@EU.CORP.EXAMPLE", "secret")).thenReturn("bob@EU.CORP.EXAMPLE");
+        provider.authenticate(new UsernamePasswordAuthenticationToken("bob@EU.CORP.EXAMPLE", "secret"));
         verify(ldapUserSearch).searchForUser("bob");
     }
 
@@ -149,17 +229,38 @@ public class KerberosRealmAuthenticationTest {
     }
 
     @Test
+    public void spnegoChecksTheWholeRealmBeforeSearchingLdap() {
+        final String[] realms = {"CORP.EXAMPLE"};
+        assertThrows(BadCredentialsException.class, () -> spnegoLogin(realms, "alice@FOREIGN@CORP.EXAMPLE"));
+        assertThrows(BadCredentialsException.class, () -> spnegoLogin(realms, "alice\\@FOREIGN@CORP.EXAMPLE"));
+        verify(ldapUserSearch, never()).searchForUser(anyString());
+    }
+
+    @Test
     public void spnegoLoginAcceptsEveryConfiguredRealm() throws Exception {
         final Authentication result = spnegoLogin(new String[] {"CORP.EXAMPLE", "TRUSTED.EXAMPLE"}, "alice@TRUSTED.EXAMPLE");
 
         assertThat(((UserDetails) result.getPrincipal()).getUsername(), equalTo("alice"));
     }
 
+    @Test
+    public void sameShortNameInTwoRealmsUsesDistinctLdapEntries() throws Exception {
+        final String[] realms = {"CORP.EXAMPLE", "TRUSTED.EXAMPLE"};
+        final String first = "alice@CORP.EXAMPLE";
+        final String second = "alice@TRUSTED.EXAMPLE";
+        assertThat(formLogin(realms, false, first).getName(), equalTo(first));
+        assertThat(spnegoLogin(realms, false, second).getName(), equalTo(second));
+        verify(ldapUserSearch).searchForUser(first);
+        verify(ldapUserSearch).searchForUser(second);
+        verify(ldapUserSearch, never()).searchForUser("alice");
+    }
+
     private Authentication formLogin(final String[] allowedRealms, final boolean trimRealm, final String principal) {
         final KerberosLdapAuthenticationProvider provider = formProvider(allowedRealms, trimRealm);
         provider.afterPropertiesSet();
-        when(kerberosClient.login("typed", "secret")).thenReturn(principal);
-        return provider.authenticate(new UsernamePasswordAuthenticationToken("typed", "secret"));
+        final String submitted = "typed@CORP.EXAMPLE";
+        when(kerberosClient.login(submitted, "secret")).thenReturn(principal);
+        return provider.authenticate(new UsernamePasswordAuthenticationToken(submitted, "secret"));
     }
 
     private KerberosLdapAuthenticationProvider formProvider(final String[] allowedRealms, final boolean trimRealm) {
@@ -173,8 +274,13 @@ public class KerberosRealmAuthenticationTest {
     }
 
     private Authentication spnegoLogin(final String[] allowedRealms, final String principal) throws Exception {
+        return spnegoLogin(allowedRealms, true, principal);
+    }
+
+    private Authentication spnegoLogin(final String[] allowedRealms, final boolean trimRealm, final String principal) throws Exception {
         final KerberosServiceLdapAuthenticationProvider provider = new KerberosServiceLdapAuthenticationProvider();
         provider.setTicketValidator(ticketValidator);
+        provider.setTrimRealm(trimRealm);
         provider.setLdapUserSearch(ldapUserSearch);
         provider.setLdapAuthoritiesPopulator(authoritiesPopulator);
         provider.setAllowedRealms(allowedRealms);

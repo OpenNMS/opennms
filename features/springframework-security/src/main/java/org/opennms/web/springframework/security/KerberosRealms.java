@@ -28,6 +28,10 @@
 
 package org.opennms.web.springframework.security;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
@@ -71,20 +75,64 @@ final class KerberosRealms {
 
     private static Set<String> defaultRealm() {
         try {
-            final String realm = new KerberosPrincipal("opennms").getRealm();
-            return realm == null || realm.isEmpty() ? Set.of() : Set.of(realm);
-        } catch (IllegalArgumentException e) {
-            LOG.debug("Cannot find the default Kerberos realm", e);
+            final String configuredPath = System.getProperty("java.security.krb5.conf");
+            if (configuredPath != null) {
+                return KerberosProfile.defaultRealm(Path.of(configuredPath));
+            }
+            final Path javaConfig = Path.of(System.getProperty("java.home"), "conf", "security", "krb5.conf");
+            return KerberosProfile.defaultRealm(Files.notExists(javaConfig) ? Path.of("/etc/krb5.conf") : javaConfig);
+        } catch (IOException | InvalidPathException | SecurityException e) {
+            LOG.debug("Cannot read the configured default Kerberos realm", e);
             return Set.of();
         }
     }
 
-    static String toUsername(final String principal, final Set<String> allowedRealms, final boolean trimRealm) {
-        final int at = principal.lastIndexOf('@');
-        if (at < 0 || !allowedRealms.contains(principal.substring(at + 1))) {
+    // Select a trusted KDC before giving JAAS the password. For a short name
+    // the JVM can select among allowed realms, but cannot add one to the set.
+    static String loginPrincipal(final String name, final Set<String> allowedRealms) {
+        if (allowedRealms.isEmpty() || name == null || name.isEmpty() || name.endsWith("\\")) {
+            throw new BadCredentialsException("Kerberos realm is not allowed");
+        }
+        String principal = name;
+        if (realmSeparator(name) < 0) {
+            try {
+                final String realm = allowedRealms.size() == 1 ? allowedRealms.iterator().next()
+                        : new KerberosPrincipal(name).getRealm();
+                principal = name + "@" + realm;
+            } catch (IllegalArgumentException e) {
+                throw new BadCredentialsException("Cannot determine Kerberos realm", e);
+            }
+        }
+        requireAllowedRealm(principal, allowedRealms);
+        return principal;
+    }
+
+    private static int realmSeparator(final String principal) {
+        for (int i = 0; i < principal.length(); i++) {
+            if (principal.charAt(i) == '@' && (i == 0 || principal.charAt(i - 1) != '\\')) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // A ticket API returning only a display name cannot distinguish an escaped @
+    // from a realm separator following a literal trailing backslash in a name.
+    static String authenticatedUsername(final String principal, final Set<String> allowedRealms,
+            final boolean trimRealm, final String requestedPrincipal) {
+        if (principal != null && principal.contains("\\@") && !principal.equals(requestedPrincipal)) {
+            throw new BadCredentialsException("Ambiguous authenticated Kerberos principal");
+        }
+        final int at = requireAllowedRealm(principal, allowedRealms);
+        return trimRealm ? principal.substring(0, at) : principal;
+    }
+
+    private static int requireAllowedRealm(final String principal, final Set<String> allowedRealms) {
+        final int at = principal == null ? -1 : realmSeparator(principal);
+        if (at <= 0 || principal.indexOf('@', at + 1) >= 0 || !allowedRealms.contains(principal.substring(at + 1))) {
             LOG.warn("Refused Kerberos principal {}: realm is not in allowedRealms {}", principal, allowedRealms);
             throw new BadCredentialsException("Kerberos realm is not allowed");
         }
-        return trimRealm ? principal.substring(0, at) : principal;
+        return at;
     }
 }
