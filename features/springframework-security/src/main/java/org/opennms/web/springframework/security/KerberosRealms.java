@@ -59,7 +59,7 @@ final class KerberosRealms {
     static Set<String> resolve(final String[] configuredRealms) {
         final Set<String> realms = configuredRealms != null ? parse(configuredRealms) : defaultRealm();
         if (realms.isEmpty()) {
-            LOG.error("No Kerberos realm is allowed. Set allowedRealms or set default_realm in krb5.conf. All Kerberos logins are refused.");
+            LOG.error("No Kerberos realm is allowed, so all Kerberos logins are refused. Set the allowedRealms property.");
         }
         return realms;
     }
@@ -74,15 +74,21 @@ final class KerberosRealms {
     }
 
     private static Set<String> defaultRealm() {
+        String config = null;
         try {
-            final String configuredPath = System.getProperty("java.security.krb5.conf");
-            if (configuredPath != null) {
-                return KerberosProfile.defaultRealm(Path.of(configuredPath));
+            config = System.getProperty("java.security.krb5.conf");
+            if (config == null) {
+                final Path javaConfig = Path.of(System.getProperty("java.home"), "conf", "security", "krb5.conf");
+                config = (Files.notExists(javaConfig) ? Path.of("/etc/krb5.conf") : javaConfig).toString();
             }
-            final Path javaConfig = Path.of(System.getProperty("java.home"), "conf", "security", "krb5.conf");
-            return KerberosProfile.defaultRealm(Files.notExists(javaConfig) ? Path.of("/etc/krb5.conf") : javaConfig);
+            final Set<String> realms = KerberosProfile.defaultRealm(Path.of(config));
+            if (realms.isEmpty()) {
+                LOG.error("No default_realm in the [libdefaults] section of {}", config);
+            }
+            return realms;
         } catch (IOException | InvalidPathException | SecurityException e) {
-            LOG.debug("Cannot read the configured default Kerberos realm", e);
+            LOG.error("Cannot read default_realm from {}: {}", config, e.toString());
+            LOG.debug("Kerberos configuration read failure", e);
             return Set.of();
         }
     }

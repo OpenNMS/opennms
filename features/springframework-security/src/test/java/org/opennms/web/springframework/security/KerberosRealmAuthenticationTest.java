@@ -204,6 +204,16 @@ public class KerberosRealmAuthenticationTest {
     }
 
     @Test
+    public void includeAfterASectionIsRejectedLikeTheJdk() throws IOException {
+        Path config = temporaryFolder.newFile("krb5.conf").toPath();
+        Path fragment = temporaryFolder.newFile("site.conf").toPath();
+        Files.writeString(fragment, "[libdefaults]\ndefault_realm = CORP.EXAMPLE\n");
+        Files.writeString(config, "[logging]\ndefault = FILE:/var/log/krb5libs.log\n\ninclude " + fragment + "\n");
+
+        assertThrows(IOException.class, () -> KerberosProfile.defaultRealm(config));
+    }
+
+    @Test
     public void allowedRealmsAcceptsCommaSeparatedValueFromSpringConfiguration() {
         final KerberosLdapAuthenticationProvider provider = formProvider(null, true);
         new BeanWrapperImpl(provider).setPropertyValue("allowedRealms", "CORP.EXAMPLE, EU.CORP.EXAMPLE");

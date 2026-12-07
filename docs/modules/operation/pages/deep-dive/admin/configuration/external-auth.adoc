@@ -83,7 +83,16 @@ If this command produces no output, then the `.xml` files are well formed.
 
 The Kerberos skeleton files (`sso_activeDirectory_kerb_ldap.xml.disabled` and `sso_freeIPA_kerb_ldap.xml.disabled`) accept only users of the realms in the `allowedRealms` property.
 Set `allowedRealms` on both `kerberosAuthenticationProvider` and `kerberosServiceAuthenticationProvider`.
-If you allow multiple realms, set both properties below on each provider so LDAP receives the full authenticated principal.
+Use a comma to separate more than one realm.
+Realm names are case sensitive.
+
+If you do not set `allowedRealms`, {page-component-title} uses the `default_realm` value in the `[libdefaults]` section of `krb5.conf`.
+If `krb5.conf` and its included files contain different `default_realm` values, set `allowedRealms`.
+If neither value is set, {page-component-title} refuses all Kerberos logins and writes the reason to `web.log`.
+
+By default, {page-component-title} removes the realm from the user name before it searches LDAP.
+If you allow more than one realm, the same short name can belong to different users in different realms.
+In that case, keep the realm and search LDAP for the full principal:
 
 [source, xml]
 ----
@@ -91,19 +100,8 @@ If you allow multiple realms, set both properties below on each provider so LDAP
 <property name="trimRealm" value="false"/>
 ----
 
-In the `kerberosLdapUserSearch` bean, set constructor argument `index="1"` to a filter that uniquely matches the full principal.
-Use `(userPrincipalName={0})` for Active Directory if it holds the Kerberos principal, or `(krbPrincipalName={0})` for FreeIPA.
-With `trimRealm=true`, the skeleton's short-name filter is safe only if the same short name identifies the same account in every allowed realm.
-
-Realm names are case sensitive.
-A password login with a short username uses the sole allowed realm, or the JVM default if it is one of several allowed realms.
-Password login accepts escaped `@` characters in a username when the authenticated name matches the requested principal.
-SPNEGO rejects ambiguous names containing an escaped `@` because the ticket validator supplies only a display name.
-If you do not set `allowedRealms`, {page-component-title} reads a literal `default_realm` from the `[libdefaults]` section of `krb5.conf`.
-It checks the file named by `java.security.krb5.conf`, then (if the property is unset) the JVM's `conf/security/krb5.conf` or `/etc/krb5.conf`.
-The lookup follows `include` and `includedir` directives and accepts a default realm made up of letters, digits, dots, hyphens, and underscores.
-If the profile is unreadable or contains conflicting default realms, set `allowedRealms` explicitly.
-If neither value is set, {page-component-title} refuses all Kerberos logins.
+Then set the user search filter (constructor argument `index="1"` of `kerberosLdapUserSearch`) to an attribute that holds the full principal.
+For example, use `(userPrincipalName={0})` for Active Directory or `(krbPrincipalName={0})` for FreeIPA.
 
 If your configuration is set correctly, you will be able to log in to the {page-component-title} web UI using your directory credentials after restarting OpenNMS.
 
