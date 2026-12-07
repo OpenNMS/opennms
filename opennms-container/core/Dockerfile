@@ -46,7 +46,7 @@ RUN chmod -R g-w /opt/usr-share/opennms && \
 
 FROM ${BASE_IMAGE} AS core-base
 
-ARG REQUIRED_RPMS="diffutils gettext hostname jrrd2 jq perl-Getopt-Long perl-interpreter perl-IO perl-POSIX perl-Sys-Hostname rrdtool"
+ARG REQUIRED_RPMS="diffutils gettext hostname jrrd2 jq rrdtool"
 
 SHELL ["/bin/bash", "-c"]
 
