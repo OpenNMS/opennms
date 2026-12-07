@@ -169,21 +169,63 @@ public class KerberosRealmAuthenticationTest {
     public void onlyTheConfiguredFileDefaultCanAuthorizeARealm() throws Exception {
         final Path config = temporaryFolder.newFile("krb5.conf").toPath();
         final String original = System.getProperty("java.security.krb5.conf");
-        // Model successful JVM realm discovery independently of the machine running the test.
-        try (MockedConstruction<KerberosPrincipal> ignored = Mockito.mockConstruction(KerberosPrincipal.class,
-                (principal, context) -> when(principal.getRealm()).thenReturn("DISCOVERED.EXAMPLE"))) {
+        try {
             System.setProperty("java.security.krb5.conf", config.toString());
             Files.writeString(config, "[libdefaults]\ndns_lookup_realm = true\n[other]\ndefault_realm = OTHER.EXAMPLE\n");
-            assertThat(KerberosRealms.resolve(null), equalTo(Set.of()));
+            assertThat(KerberosRealms.resolve("test", null), equalTo(Set.of()));
             Files.writeString(config, "[libdefaults]\ndefault_realm = CORP.EXAMPLE\n");
-            assertThat(KerberosRealms.resolve(null), equalTo(Set.of("CORP.EXAMPLE")));
-            assertThat(KerberosRealms.resolve(new String[0]), equalTo(Set.of()));
+            assertThat(KerberosRealms.resolve("test", null), equalTo(Set.of("CORP.EXAMPLE")));
+            assertThat(KerberosRealms.resolve("test", new String[0]), equalTo(Set.of()));
         } finally {
-            if (original == null) {
-                System.clearProperty("java.security.krb5.conf");
-            } else {
-                System.setProperty("java.security.krb5.conf", original);
-            }
+            restoreProperty("java.security.krb5.conf", original);
+        }
+    }
+
+    @Test
+    public void realmPropertyIsTheDefaultRealmBeforeTheFile() throws Exception {
+        final Path config = temporaryFolder.newFile("krb5.conf").toPath();
+        Files.writeString(config, "[libdefaults]\ndefault_realm = OTHER.EXAMPLE\n");
+        final String originalConfig = System.getProperty("java.security.krb5.conf");
+        final String originalRealm = System.getProperty("java.security.krb5.realm");
+        try {
+            System.setProperty("java.security.krb5.conf", config.toString());
+            System.setProperty("java.security.krb5.realm", "CORP.EXAMPLE");
+            assertThat(KerberosRealms.resolve("test", null), equalTo(Set.of("CORP.EXAMPLE")));
+            System.setProperty("java.security.krb5.realm", " ");
+            assertThat(KerberosRealms.resolve("test", null), equalTo(Set.of()));
+        } finally {
+            restoreProperty("java.security.krb5.conf", originalConfig);
+            restoreProperty("java.security.krb5.realm", originalRealm);
+        }
+    }
+
+    @Test
+    public void shortNameUsesTheJvmDefaultRealmWhenSeveralRealmsAreAllowed() {
+        final KerberosLdapAuthenticationProvider provider = formProvider(new String[] {"CORP.EXAMPLE", "EU.CORP.EXAMPLE"}, true);
+        provider.afterPropertiesSet();
+        when(kerberosClient.login("alice@EU.CORP.EXAMPLE", "secret")).thenReturn("alice@EU.CORP.EXAMPLE");
+
+        try (MockedConstruction<KerberosPrincipal> ignored = jvmDefaultRealm("EU.CORP.EXAMPLE")) {
+            provider.authenticate(new UsernamePasswordAuthenticationToken("alice", "secret"));
+        }
+        verify(ldapUserSearch).searchForUser("alice");
+
+        try (MockedConstruction<KerberosPrincipal> ignored = jvmDefaultRealm("OTHER.EXAMPLE")) {
+            assertThrows(BadCredentialsException.class, () -> provider.authenticate(new UsernamePasswordAuthenticationToken("bob", "secret")));
+        }
+        verify(kerberosClient, never()).login(Mockito.startsWith("bob"), anyString());
+    }
+
+    // The JVM default realm depends on the machine that runs the test.
+    private static MockedConstruction<KerberosPrincipal> jvmDefaultRealm(final String realm) {
+        return Mockito.mockConstruction(KerberosPrincipal.class, (principal, context) -> when(principal.getRealm()).thenReturn(realm));
+    }
+
+    private static void restoreProperty(final String name, final String value) {
+        if (value == null) {
+            System.clearProperty(name);
+        } else {
+            System.setProperty(name, value);
         }
     }
 

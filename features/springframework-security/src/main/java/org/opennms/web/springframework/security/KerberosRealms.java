@@ -56,10 +56,10 @@ final class KerberosRealms {
      * @return the configured realms, or the default realm of the Kerberos
      * configuration when none are configured
      */
-    static Set<String> resolve(final String[] configuredRealms) {
+    static Set<String> resolve(final String provider, final String[] configuredRealms) {
         final Set<String> realms = configuredRealms != null ? parse(configuredRealms) : defaultRealm();
         if (realms.isEmpty()) {
-            LOG.error("No Kerberos realm is allowed, so all Kerberos logins are refused. Set the allowedRealms property.");
+            LOG.error("No Kerberos realm is allowed, so {} refuses all Kerberos logins. Set its allowedRealms property.", provider);
         }
         return realms;
     }
@@ -74,6 +74,10 @@ final class KerberosRealms {
     }
 
     private static Set<String> defaultRealm() {
+        final String realm = System.getProperty("java.security.krb5.realm");
+        if (realm != null) {
+            return realm.isBlank() ? Set.of() : Set.of(realm.trim());
+        }
         String config = null;
         try {
             config = System.getProperty("java.security.krb5.conf");
@@ -136,9 +140,13 @@ final class KerberosRealms {
     private static int requireAllowedRealm(final String principal, final Set<String> allowedRealms) {
         final int at = principal == null ? -1 : realmSeparator(principal);
         if (at <= 0 || principal.indexOf('@', at + 1) >= 0 || !allowedRealms.contains(principal.substring(at + 1))) {
-            LOG.warn("Refused Kerberos principal {}: realm is not in allowedRealms {}", principal, allowedRealms);
+            LOG.warn("Refused Kerberos principal {}: realm is not in allowedRealms {}", forLog(principal), allowedRealms);
             throw new BadCredentialsException("Kerberos realm is not allowed");
         }
         return at;
+    }
+
+    private static String forLog(final String principal) {
+        return principal == null ? null : principal.replaceAll("\\p{Cntrl}", "?");
     }
 }

@@ -67,7 +67,7 @@ public class KerberosLdapAuthenticationProvider extends KerberosAuthenticationPr
 
     @Override
     public void afterPropertiesSet() {
-        m_resolvedRealms = KerberosRealms.resolve(m_allowedRealms);
+        m_resolvedRealms = KerberosRealms.resolve(getClass().getSimpleName(), m_allowedRealms);
     }
     
     @Override

@@ -164,6 +164,6 @@ public class KerberosServiceLdapAuthenticationProvider extends KerberosServiceAu
     public void afterPropertiesSet() throws Exception {
         Assert.notNull(m_kerberosTicketValidator, "ticketValidator must be set");
         Assert.notNull(m_ldapAuthoritiesPopulator, "ldapAuthoritiesPopulator must be set");
-        m_resolvedRealms = KerberosRealms.resolve(m_allowedRealms);
+        m_resolvedRealms = KerberosRealms.resolve(getClass().getSimpleName(), m_allowedRealms);
     }
 }
