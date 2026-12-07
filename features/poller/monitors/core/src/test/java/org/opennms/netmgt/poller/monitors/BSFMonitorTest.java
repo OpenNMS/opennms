@@ -32,47 +32,80 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.net.InetAddress;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.opennms.core.utils.BsfScripts;
 import org.opennms.netmgt.poller.MonitoredService;
 import org.opennms.netmgt.poller.PollStatus;
 import org.opennms.netmgt.poller.mock.MockMonitoredService;
 
 /**
- * NMS-20685: the BSF monitor must only read and run scripts under $OPENNMS_HOME.
+ * NMS-20685: the BSF monitor must only read and run scripts from the confined script directory.
  */
 public class BSFMonitorTest {
 
     private BSFMonitor m_monitor;
     private MonitoredService m_svc;
     private Map<String, Object> m_parameters;
+    private String m_originalScriptDir;
 
     @Before
     public void setUp() throws Exception {
         m_monitor = new BSFMonitor();
         m_svc = new MockMonitoredService(1, "localhost", InetAddress.getLocalHost(), "BSF");
         m_parameters = new HashMap<>();
-        // The test scripts would live under the module directory, so point $OPENNMS_HOME there.
-        System.setProperty("opennms.home", System.getProperty("user.dir"));
+        // Point the script directory at the module, so in-directory paths resolve here.
+        m_originalScriptDir = System.getProperty(BsfScripts.SCRIPT_DIR_PROPERTY);
+        System.setProperty(BsfScripts.SCRIPT_DIR_PROPERTY,
+                Paths.get(System.getProperty("user.dir"), "src", "test", "resources").toString());
+    }
+
+    @After
+    public void tearDown() {
+        if (m_originalScriptDir == null) {
+            System.clearProperty(BsfScripts.SCRIPT_DIR_PROPERTY);
+        } else {
+            System.setProperty(BsfScripts.SCRIPT_DIR_PROPERTY, m_originalScriptDir);
+        }
     }
 
     @Test
-    public void testScriptOutsideOpenNMSHomeIsRejected() {
+    public void testScriptOutsideDirectoryIsRejected() {
         m_parameters.put("file-name", "/var/tmp/outside.groovy");
         final PollStatus status = m_monitor.poll(m_svc, m_parameters);
         assertEquals("Down", status.getStatusName());
-        assertTrue("reason should name $OPENNMS_HOME, got: " + status.getReason(),
-                status.getReason().contains("$OPENNMS_HOME"));
+        assertTrue("reason should say the script must be inside the directory, got: " + status.getReason(),
+                status.getReason().contains("must be inside"));
     }
 
     @Test
-    public void testScriptInsideOpenNMSHomePassesConfinement() {
-        // A path inside $OPENNMS_HOME passes the confinement check and reaches the normal
-        // not-found handling, which proves the check did not reject an in-home path.
-        m_parameters.put("file-name", "src/test/resources/does-not-exist.groovy");
+    public void testScriptWithParentTraversalIsRejected() {
+        m_parameters.put("file-name", "../../etc/passwd");
+        final PollStatus status = m_monitor.poll(m_svc, m_parameters);
+        assertEquals("Down", status.getStatusName());
+        assertTrue("reason should say the script must be inside the directory, got: " + status.getReason(),
+                status.getReason().contains("must be inside"));
+    }
+
+    @Test
+    public void testNullFileNameGivesSpecificMessage() {
+        // No file-name parameter set.
+        final PollStatus status = m_monitor.poll(m_svc, m_parameters);
+        assertEquals("Down", status.getStatusName());
+        assertTrue("reason should name the missing file-name, got: " + status.getReason(),
+                status.getReason().contains("file-name"));
+    }
+
+    @Test
+    public void testScriptInsideDirectoryPassesConfinement() {
+        // A relative path inside the directory passes the confinement check and reaches the normal
+        // not-found handling, which proves the check did not reject an in-directory path.
+        m_parameters.put("file-name", "does-not-exist.groovy");
         final PollStatus status = m_monitor.poll(m_svc, m_parameters);
         assertEquals("Down", status.getStatusName());
         assertTrue("reason should be the not-found message, got: " + status.getReason(),

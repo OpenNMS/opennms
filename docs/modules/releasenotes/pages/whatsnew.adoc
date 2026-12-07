@@ -80,6 +80,8 @@ The biggest addition is a new Quick Start Guide that provides simple steps to se
 * the raw SQL `query` parameter of the v1 REST API now requires `ROLE_ADMIN`.
 * `ROLE_MINION` no longer gives read access to `/rest/config/**` or `/rest/info`. Minion does not use these endpoints. `ROLE_MINION` still gives access to the embedded ActiveMQ broker.
 * requisition and foreign-source XML that contains a `DOCTYPE` is now rejected on import. Remove the `DOCTYPE` from requisitions that external tools write, or set the system property `org.opennms.provision.requisition.allowDoctype=true` to accept it.
+* writing a group through the REST API (`POST`/`PUT`/`DELETE` on `/rest/groups/**`, and the category-to-group endpoints) now requires `ROLE_ADMIN`. An account with only `ROLE_REST` now gets a `403` response. Reading groups is unchanged.
+* the BSF detector and the BSF monitor now run scripts only from a dedicated directory, `$OPENNMS_HOME/etc/bsf-scripts`. Set the `org.opennms.bsf.scriptDir` system property to use a different directory. The `file-name` parameter is a path relative to this directory. After an upgrade, move existing BSF scripts into this directory and change `file-name` to the relative path. A monitor with a script outside the directory marks the service down, and a detector with such a script does not detect the service.
 
 === SNMP4J upgrade
 The SNMP4J library has been upgraded to version 2.8.15.

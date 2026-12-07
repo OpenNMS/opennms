@@ -95,6 +95,10 @@
     <intercept-url pattern="/rest/groups/**" method="POST" access="hasAnyRole('ROLE_ADMIN')"/>
     <intercept-url pattern="/rest/groups/**" method="PUT" access="hasAnyRole('ROLE_ADMIN')"/>
     <intercept-url pattern="/rest/groups/**" method="DELETE" access="hasAnyRole('ROLE_ADMIN')"/>
+    <!-- The category-to-group endpoints change a group too. They delegate to the group service, so
+         they must also require ROLE_ADMIN. -->
+    <intercept-url pattern="/rest/categories/*/groups/**" method="PUT" access="hasAnyRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/categories/*/groups/**" method="DELETE" access="hasAnyRole('ROLE_ADMIN')"/>
 
     <!-- Allow certain actions for the REPORT_DESIGNER role -->
     <intercept-url pattern="/rest/reports/scheduled/**" method="POST" access="hasAnyRole('ROLE_REST','ROLE_ADMIN','ROLE_REPORT_DESIGNER')"/>
