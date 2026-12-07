@@ -260,6 +260,9 @@ Key operations include:
 On every `/filter` endpoint, `offset` and `limit` are optional.
 `offset` defaults to 0, and omitting `limit` (or passing 0) returns every match, so pass a `limit` when you search a large event catalog.
 
+WARNING: A `GET /api/v2/eventconf/filter` request with no filters and no `limit` returns every event of every source, each with its XML definition.
+On an installation with many vendor event files, the response can be tens of megabytes.
+
 === A few tips
 
 * Only upload vendor event files that are relevant to devices in your network to keep the event configuration manageable.

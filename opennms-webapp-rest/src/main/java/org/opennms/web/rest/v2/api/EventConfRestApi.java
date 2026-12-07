@@ -141,6 +141,7 @@ public interface EventConfRestApi {
         Fetch EventConf records based on provided filters such as UEI, vendor, source and name.
         Each filter is optional; omitted filters are not applied.
         `offset` and `limit` are optional: `offset` defaults to 0, and omitting `limit` (or passing 0) returns every match.
+        Without filters and without `limit`, the response holds every event of every source, each with its XML, so it can be very large.
         `createdTime` and `lastModified` come back as epoch milliseconds, not as the date-time strings the schema shows.""",
             operationId = "filterEventConf"
     )
