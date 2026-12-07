@@ -257,6 +257,14 @@ To keep LDAP unpolled on an install that uses the shipped file, set the `LDAP` s
 The event carries the version and the startup time in seconds, measured from the start of the JVM.
 No notification is configured for this event by default; to be notified when {page-component-title} restarts, create a notification for `opennmsStarted`.
 
+=== Updated example event files
+Three example event files in `$\{OPENNMS_HOME}/etc/examples/events/` have changed.
+Copies already uploaded to the database are not replaced; upload a file again through the UI or the `POST /api/v2/eventconf/upload` REST endpoint to pick up its changes.
+
+* `APC.events.xml`: `communicationEstablished` now clears the `communicationLost` alarm instead of the on-battery alarm. The upgrade also corrects uploaded copies that still carry the shipped clear-key, so this fix needs no upload.
+* `Cisco.events.xml`: the `clogMessageDiscarded` definition, which matched every Cisco syslog-message (clog) trap and discarded it, has been removed, and the clog alarm reduction key now includes the message name. Uploaded copies are not changed by the upgrade, because clog traps would then start creating events and alarms that an installation has not had before.
+* `Syslogd.events.xml`: definitions for syslog facility 3 (`system`) have been added; before, events from that facility had no matching definition. Uploaded copies are not changed by the upgrade, because it would have to add definitions to a source that may have been edited or renamed, and these events are still received without them.
+
 == Breaking changes
 
 === Kafka SASL/OAUTHBEARER endpoint URLs are blocked by default
