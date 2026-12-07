@@ -718,26 +718,11 @@ public class PageSequenceMonitor extends AbstractServiceMonitor {
                 LOG.error("Unexpected exception: " + e.getMessage(), e);
                 serviceStatus = PollStatus.unavailable("Unexpected exception: " + e.getMessage());
             } finally {
-                removeNonFiniteValues(responseTimes);
                 serviceStatus.setProperties(responseTimes);
                 IOUtils.closeQuietly(clientWrapper);
             }
         }
 
         return serviceStatus;
-    }
-
-    /**
-     * Removes non-finite values (NaN, +/-Infinity) from the response times before they are
-     * attached to the {@link PollStatus}.
-     *
-     * On failure, 'response-time' and the per-page values are still NaN. When the poll runs on
-     * a Minion, the PollStatus is marshalled to XML for the RPC response and NaN cannot be
-     * converted to a number: the response is dropped and the Core marks the service UNKNOWN
-     * instead of DOWN. Values that were never measured are dropped; no value is added, so a
-     * failed poll records no response time.
-     */
-    static void removeNonFiniteValues(final Map<String, Number> responseTimes) {
-        responseTimes.entrySet().removeIf(entry -> entry.getValue() == null || !Double.isFinite(entry.getValue().doubleValue()));
     }
 }
