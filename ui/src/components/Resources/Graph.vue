@@ -16,6 +16,18 @@
           />
           <router-link
             v-if="!isSingleGraph"
+            :to="`/resource-graphs/forecast/${label}/${definition}/${resourceId}`"
+            target="_blank"
+          >
+            <OnmsButton
+              v-onms-tooltip.top="'Open a forecast of this graph in a new tab'"
+              variant="outlined"
+              label="Forecasting"
+              data-test="forecasting-btn"
+            />
+          </router-link>
+          <router-link
+            v-if="!isSingleGraph"
             :to="`/resource-graphs/graphs/${label}/${definition}/${resourceId}`"
             target="_blank"
           >
@@ -71,7 +83,7 @@
 
 <script setup lang="ts">
 import RrdGraphConverter from './utils/RrdGraphConverter.class'
-import { formatTimestamps, getFormattedLegendStatements } from './utils/LegendFormatter'
+import { formatTimestamps, getFormattedLegendStatements } from './utils/legendFormatter'
 import { downloadGraphCsv } from './utils/graphExport'
 import GraphDataTable from './GraphDataTable.vue'
 import { ConvertedGraphData, GraphMetricsPayload, GraphMetricsResponse, Metric, PreFabGraph, StartEndTime } from '@/types'
