@@ -90,7 +90,7 @@ do_chown() {
   fi
 
   echo "* fixing ownership of ${_mypath}"
-  do_sudo chown -h "${RUNAS_UID}:${RUNAS_GID}" "${_mypath}"
+  do_sudo chown -h "${RUNAS_UID}:${RUNAS_GID}" "${_mypath}" || FAILED=1
   if [ "$RECURSE" -eq 1 ]; then
     echo "* fixing ownership of ${_mypath} contents"
     # under -L, "-type l" only matches dangling links, which chown cannot dereference;
