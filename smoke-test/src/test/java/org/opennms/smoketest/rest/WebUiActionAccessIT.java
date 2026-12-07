@@ -31,6 +31,7 @@ package org.opennms.smoketest.rest;
 import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -66,6 +67,20 @@ public class WebUiActionAccessIT extends AbstractRestIT {
 
     private static final Pattern CSRF_TOKEN = Pattern.compile("name=\"_csrf\"\\s+value=\"([^\"]+)\"");
 
+    private static final String[] USER_ACTIONS = {
+            "/alarm/acknowledge",
+            "/alarm/acknowledgeByFilter",
+            "/alarm/changeSeverity",
+            "/alarm/ticket/create.htm",
+            "/event/acknowledge",
+            "/event/acknowledge.htm",
+            "/event/acknowledgeByFilter",
+            "/notification/acknowledge",
+            "/asset/modifyAsset",
+            "/element/ManageSnmpIntf",
+            "/KSC/formProcReport.htm",
+            "/KSC/formProcGraph.htm" };
+
     public WebUiActionAccessIT() {
         super(Version.V1, "alarms");
     }
@@ -89,21 +104,25 @@ public class WebUiActionAccessIT extends AbstractRestIT {
         final int alarmId = createAlarm();
         final WebSession session = new WebSession(READONLY_USER, alarmId);
 
-        for (final String path : new String[] {
-                "/alarm/acknowledge",
-                "/alarm/acknowledgeByFilter",
-                "/alarm/changeSeverity",
-                "/alarm/ticket/create.htm",
-                "/event/acknowledge",
-                "/event/acknowledge.htm",
-                "/event/acknowledgeByFilter",
-                "/notification/acknowledge",
-                "/asset/modifyAsset",
-                "/element/ManageSnmpIntf",
-                "/element/rescan" }) {
+        for (final String path : USER_ACTIONS) {
             assertEquals(path, 403, session.post(path, "alarm", String.valueOf(alarmId), "actionCode", "ack").getStatusCode());
         }
+        assertEquals(403, session.post("/element/rescan", "node", "1").getStatusCode());
         assertNull(findAlarm().orElseThrow().getAckUser());
+
+        // A bad CSRF token also gives 403. A permitted POST with the same token shows that the token is correct.
+        assertNotEquals(403, session.post("/notification/browse").getStatusCode());
+    }
+
+    @Test
+    public void userCanUseWebUiActions() {
+        final int alarmId = createAlarm();
+        final WebSession session = new WebSession(USER, alarmId);
+
+        // Without parameters the handlers change no data. Only the access rules can give 403.
+        for (final String path : USER_ACTIONS) {
+            assertNotEquals(path, 403, session.post(path).getStatusCode());
+        }
     }
 
     @Test
