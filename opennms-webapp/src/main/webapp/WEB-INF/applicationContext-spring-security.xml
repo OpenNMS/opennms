@@ -371,7 +371,8 @@
     <!-- Web UI actions that change data. ROLE_READONLY users cannot use them. ROLE_ADMIN can always use them.
          The patterns end in '*' to also match the 'ByFilter' form of a handler and the '.htm' form of /event/acknowledge. -->
     <intercept-url pattern="/alarm/acknowledge*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
-    <intercept-url pattern="/alarm/changeSeverity*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />    <intercept-url pattern="/alarm/ticket/**" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/alarm/changeSeverity*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/alarm/ticket/**" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
     <intercept-url pattern="/event/acknowledge*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
     <intercept-url pattern="/notification/acknowledge*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
     <intercept-url pattern="/asset/modifyAsset*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
