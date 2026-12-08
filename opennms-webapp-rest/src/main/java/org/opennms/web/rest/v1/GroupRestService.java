@@ -38,6 +38,7 @@ import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
+import javax.ws.rs.core.SecurityContext;
 import javax.ws.rs.core.UriInfo;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,6 +50,8 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+
+import org.opennms.web.api.Authentication;
 import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.model.OnmsCategoryCollection;
 import org.opennms.netmgt.model.OnmsGroup;
@@ -82,6 +85,17 @@ public class GroupRestService extends OnmsRestService {
 
     @Autowired
     private GroupService m_groupService;
+
+    // NMS-20685: group writes are administrative. A group is persisted to groups.xml under
+    // $OPENNMS_HOME/etc, which the provisioning detectors can read back and evaluate, so a write
+    // must require ROLE_ADMIN. This mirrors UserRestService and backs up the URL intercept rule.
+    private void assertAdmin(final SecurityContext securityContext) {
+        if (securityContext == null || !securityContext.isUserInRole(Authentication.ROLE_ADMIN)) {
+            final String name = securityContext == null || securityContext.getUserPrincipal() == null
+                    ? "unknown" : securityContext.getUserPrincipal().getName();
+            throw getException(Status.FORBIDDEN, "User {} does not have write access to groups!", name);
+        }
+    }
 
     @GET
     @Produces({MediaType.APPLICATION_XML, MediaType.APPLICATION_JSON, MediaType.APPLICATION_ATOM_XML})
@@ -192,9 +206,10 @@ public class GroupRestService extends OnmsRestService {
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Failed to marshal/unmarshal XML file while unmarshalling an object (OnmsGroup)")))
     })
-    public Response addGroup(@Context final UriInfo uriInfo, final OnmsGroup group) {
+    public Response addGroup(@Context final SecurityContext securityContext, @Context final UriInfo uriInfo, final OnmsGroup group) {
+        assertAdmin(securityContext);
         writeLock();
-        
+
         try {
             LOG.debug("addGroup: Adding group {}", group);
             m_groupService.saveGroup(group);
@@ -230,10 +245,12 @@ public class GroupRestService extends OnmsRestService {
                             examples = @ExampleObject(value = "Group with name 'NOC' does not exist.")))
     })
     public Response updateGroup(
+            @Context final SecurityContext securityContext,
             @Parameter(description = "Group name as it appears in `groups.xml`.", example = "Admin", required = true)
             @PathParam("groupName") final String groupName, final MultivaluedMapImpl params) {
+        assertAdmin(securityContext);
         writeLock();
-        
+
         try {
             OnmsGroup group = getOnmsGroup(groupName);
             LOG.debug("updateGroup: updating group {}", group);
@@ -274,8 +291,10 @@ public class GroupRestService extends OnmsRestService {
                             examples = @ExampleObject(value = "Group with name 'NOC' does not exist.")))
     })
     public Response deleteGroup(
+            @Context final SecurityContext securityContext,
             @Parameter(description = "Group name as it appears in `groups.xml`.", example = "Admin", required = true)
             @PathParam("groupName") final String groupName) {
+        assertAdmin(securityContext);
         writeLock();
         try {
             final OnmsGroup group = getOnmsGroup(groupName);
@@ -309,10 +328,12 @@ public class GroupRestService extends OnmsRestService {
                             examples = @ExampleObject(value = "Group with name 'NOC' does not exist.")))
     })
     public Response addUser(
+            @Context final SecurityContext securityContext,
             @Parameter(description = "Group name as it appears in `groups.xml`.", example = "Admin", required = true)
             @PathParam("groupName") final String groupName,
             @Parameter(description = "User name as it appears in `users.xml`.", example = "admin", required = true)
             @PathParam("userName") final String userName) {
+        assertAdmin(securityContext);
         writeLock();
         try {
             getOnmsGroup(groupName); // just ensure that group exists
@@ -345,10 +366,12 @@ public class GroupRestService extends OnmsRestService {
                             examples = @ExampleObject(value = "Group with name 'NOC' does not exist.")))
     })
     public Response removeUser(
+            @Context final SecurityContext securityContext,
             @Parameter(description = "Group name as it appears in `groups.xml`.", example = "Admin", required = true)
             @PathParam("groupName") final String groupName,
             @Parameter(description = "User name as it appears in `users.xml`.", example = "admin", required = true)
             @PathParam("userName") final String userName) {
+        assertAdmin(securityContext);
         writeLock();
         try {
             final OnmsGroup group = getOnmsGroup(groupName);
@@ -469,10 +492,12 @@ public class GroupRestService extends OnmsRestService {
                             examples = @ExampleObject(value = "Group with name 'NOC' does not exist.")))
     })
     public Response addCategory(
+            @Context final SecurityContext securityContext,
             @Parameter(description = "Group name as it appears in `groups.xml`.", example = "Admin", required = true)
             @PathParam("groupName") final String groupName,
             @Parameter(description = "Surveillance category name.", example = "Routers", required = true)
             @PathParam("categoryName") final String categoryName) {
+        assertAdmin(securityContext);
         writeLock();
         try {
             getOnmsGroup(groupName); // check if group exists.
@@ -505,10 +530,12 @@ public class GroupRestService extends OnmsRestService {
                             examples = @ExampleObject(value = "Group with name 'NOC' does not exist.")))
     })
     public Response removeCategory(
+            @Context final SecurityContext securityContext,
             @Parameter(description = "Group name as it appears in `groups.xml`.", example = "Admin", required = true)
             @PathParam("groupName") final String groupName,
             @Parameter(description = "Surveillance category name.", example = "Routers", required = true)
             @PathParam("categoryName") final String categoryName) {
+        assertAdmin(securityContext);
         writeLock();
         try {
             getOnmsGroup(groupName); // check if group exists.

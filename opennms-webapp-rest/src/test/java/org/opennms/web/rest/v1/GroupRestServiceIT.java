@@ -218,6 +218,30 @@ public class GroupRestServiceIT extends AbstractSpringJerseyRestTestCase {
         assertTrue(xml.contains(">My little Test group<"));
     }
 
+    // NMS-20685: group writes are administrative. groups.xml is read back and evaluated by the
+    // provisioning detectors, so a non-admin REST user must not write groups. Reads stay allowed.
+    @Test
+    public void testGroupWritesRequireAdmin() throws Exception {
+        try {
+            setUser("restUser", new String[] { "ROLE_REST" });
+
+            // read is still allowed
+            sendRequest(GET, "/groups", 200);
+
+            // all write paths are rejected
+            final String group = "<group><name>evil</name><comments>evil</comments></group>";
+            sendPost("/groups", group, 403);
+            sendPut("/groups/Admin", "comments=changed", 403);
+            sendRequest(DELETE, "/groups/Admin", 403);
+            sendRequest(PUT, "/groups/Admin/users/admin", 403);
+            sendRequest(DELETE, "/groups/Admin/users/admin", 403);
+            sendRequest(PUT, "/groups/Admin/categories/testCategory", 403);
+            sendRequest(DELETE, "/groups/Admin/categories/testCategory", 403);
+        } finally {
+            setUser("admin", new String[] { "ROLE_ADMIN" });
+        }
+    }
+
     @Test
     public void testCategories() throws Exception {
         

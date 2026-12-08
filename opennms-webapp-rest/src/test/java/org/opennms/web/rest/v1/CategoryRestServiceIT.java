@@ -236,6 +236,21 @@ public class CategoryRestServiceIT extends AbstractSpringJerseyRestTestCase {
         sendRequest(DELETE, "/categories/Routers/groups/Admin", 204); // remove category from Group 
     }
     
+    // NMS-20685: the category-to-group aliases delegate to GroupRestService and are guarded only by
+    // the forwarded security context, not by the /rest/groups URL rule. A non-admin REST user must
+    // be rejected on the write aliases.
+    @Test
+    @JUnitTemporaryDatabase
+    public void testGroupCategoryAliasesRequireAdmin() throws Exception {
+        try {
+            setUser("lowpriv", new String[]{ "ROLE_REST" });
+            sendRequest(PUT, "/categories/Routers/groups/Admin", 403); // add category to group
+            sendRequest(DELETE, "/categories/Routers/groups/Admin", 403); // remove category from group
+        } finally {
+            setUser("admin", new String[]{ "ROLE_ADMIN" });
+        }
+    }
+
     protected void createCategory(final OnmsCategory category) throws Exception {
         sendPost("/categories", JaxbUtils.marshal(category), 201, "/categories/" + category.getName());
     }

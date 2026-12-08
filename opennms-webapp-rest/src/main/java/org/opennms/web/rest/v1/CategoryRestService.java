@@ -33,6 +33,7 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.container.ResourceContext;
 import javax.ws.rs.core.Context;
+import javax.ws.rs.core.SecurityContext;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
@@ -501,12 +502,13 @@ public class CategoryRestService extends OnmsRestService {
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Group with name 'NoSuchGroup' does not exist.")))
     })
-    public Response addCategoryToGroup(@Context final ResourceContext context,
+    public Response addCategoryToGroup(@Context final SecurityContext securityContext,
+                                       @Context final ResourceContext context,
                                        @Parameter(description = "Name of an existing group.", example = "Admin")
                                        @PathParam("groupName") final String groupName,
                                        @Parameter(description = "Name of an existing category.", example = "Routers")
                                        @PathParam("categoryName") final String categoryName) {
-        return context.getResource(GroupRestService.class).addCategory(groupName, categoryName);
+        return context.getResource(GroupRestService.class).addCategory(securityContext, groupName, categoryName);
     }
 
     @DELETE
@@ -527,12 +529,13 @@ public class CategoryRestService extends OnmsRestService {
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Group with name 'NoSuchGroup' does not exist.")))
     })
-    public Response removeCategoryFromGroup(@Context final ResourceContext context,
+    public Response removeCategoryFromGroup(@Context final SecurityContext securityContext,
+                                            @Context final ResourceContext context,
                                             @Parameter(description = "Name of an existing group.", example = "Admin")
                                             @PathParam("groupName") final String groupName,
                                             @Parameter(description = "Category name.", example = "Routers")
                                             @PathParam("categoryName") final String categoryName) {
-        return context.getResource(GroupRestService.class).removeCategory(groupName, categoryName);
+        return context.getResource(GroupRestService.class).removeCategory(securityContext, groupName, categoryName);
     }
 
     @GET
