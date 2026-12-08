@@ -98,7 +98,7 @@ public class SessionPasswordCheckFilter extends OncePerRequestFilter {
         if (currentUser != null && isAcceptedPassword(request, currentUser.getPassword())) {
             // this session made the change: give it the current password, so that the next change logs it out
             final SpringSecurityUser principal = new SpringSecurityUser(currentUser);
-            principal.setAuthorities(sessionUser.getAuthorities());
+            principal.setAuthorities(authentication.getAuthorities());
             final OnmsAuthenticationToken token = new OnmsAuthenticationToken(principal);
             token.setDetails(authentication.getDetails());
             // the accepted password stays in the session: a concurrent request can still hold the old principal

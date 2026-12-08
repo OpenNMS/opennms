@@ -69,10 +69,13 @@ public class PasswordGateActionServlet extends AbstractBasePasswordChangeActionS
 
     /**
      * The user logged in a moment ago and continues to the requested page, so this session stays logged in.
+     * The session accepts the new password before the save: a concurrent request of this session that reads
+     * the saved password must not log out the session. The session gets a new ID, as it does at login.
      */
     @Override
-    protected void passwordSaved(final HttpSession userSession, final String encryptedPassword) {
+    protected void beforePasswordSave(final HttpServletRequest request, final HttpSession userSession, final String encryptedPassword) {
         SessionPasswordCheckFilter.keepSession(userSession, encryptedPassword);
+        request.changeSessionId();
     }
 
     private String getRedirectPath(HttpServletRequest request, HttpServletResponse response) {
