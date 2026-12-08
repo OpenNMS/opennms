@@ -4,7 +4,7 @@
 
 == System requirements and Dependencies
 
-* Java 21: OpenNMS {page-component-title} requires JDK 21.
+* Java 25: OpenNMS {page-component-title} requires JDK 25.
 * PostgreSQL 14 or higher: This version of OpenNMS {page-component-title} requires a supported version of PostgreSQL.
 
 == New features and important changes
@@ -258,6 +258,11 @@ The event carries the version and the startup time in seconds, measured from the
 No notification is configured for this event by default; to be notified when {page-component-title} restarts, create a notification for `opennmsStarted`.
 
 == Breaking changes
+
+=== JDK 25 is required
+Core, Minion, and Sentinel now require JDK 25 and do not start on JDK 21.
+Install JDK 25 before you upgrade.
+The RPM and Debian packages depend on OpenJDK 25.
 
 [[boot-feature-startup-failure]]
 === Startup fails when a boot feature is missing or invalid
