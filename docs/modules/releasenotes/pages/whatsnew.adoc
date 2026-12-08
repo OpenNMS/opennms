@@ -6,14 +6,15 @@
 
 * Java 25: OpenNMS {page-component-title} requires JDK 25.
 * PostgreSQL 14 to 18: OpenNMS {page-component-title} requires a supported version of PostgreSQL in this range.
-* Elasticsearch 7.17 to 9.x, or OpenSearch 2.x to 3.x: Flow processing requires one of them. The Elasticsearch Drift plugin is not required.
+* Elasticsearch 7.17 to 9.x and OpenSearch 2.x to 3.x: OpenNMS {page-component-title} supports both for flow storage. The Elasticsearch Drift plugin is not required.
 
 == New features
 
 === Elasticsearch Drift plugin no longer required for flows
 Flow queries no longer need the Elasticsearch Drift plugin, so you can store flows on a stock Elasticsearch or OpenSearch cluster.
+Flow queries now use inline Painless scripts; if your cluster restricts inline scripts, allow them before you upgrade.
 Flow totals can increase after the upgrade, because the plugin counted too little traffic.
-See xref:operation:deep-dive/flows/basic.adoc#flows-drift-plugin[Elasticsearch Drift plugin] for details.
+See xref:operation:deep-dive/flows/basic.adoc[Flows] for details.
 
 === Faster IP address filtering (IPLIKE)
 Filter expressions that use IPLIKE now run as indexed native PostgreSQL `inet` comparisons, and the compiled iplike extension is no longer needed.
@@ -42,13 +43,13 @@ The `metric_id` identifies the metric at its source, for example the OID for SNM
 See xref:operation:deep-dive/kafka-producer/kafka-producer.adoc#metric-identifiers[Metric identifiers] for details.
 
 === Kafka producer alarm stream and clear modes
-The Kafka producer has two alarm options, available since Horizon 36.0.3.
+The Kafka producer has two alarm options.
 With `alarmSyncClear`, alarm synchronization publishes a deleted alarm with severity `CLEARED` and does not write a `null` record.
 With `alarmStream`, the alarm topic is an append-only stream.
 See xref:operation:deep-dive/kafka-producer/configure-kafka.adoc#alarm-stream-mode[Alarm stream mode] for details.
 
 === Mutual TLS for collectors
-The Prometheus, HTTP, and XML/JSON collectors can present a client certificate with the `key-store` parameters, available since Horizon 36.0.3.
+The Prometheus, HTTP, and XML/JSON collectors can present a client certificate with the `key-store` parameters.
 See xref:reference:performance-data-collection/collectors/prometheus.adoc#ga-performance-mgmt-collectors-prometheus-collector-tls[Prometheus collector] and xref:reference:performance-data-collection/collectors/http.adoc#ref-collector-http-tls[HTTP collector] for details.
 
 === Graph Collections replace KSC Reports
@@ -112,10 +113,6 @@ After the upgrade, interfaces with a detected LDAP service are monitored, and an
 To keep LDAP unpolled, set the `status` of the `LDAP` service to `off`.
 If you customized `etc/poller-configuration.xml`, the upgrade keeps your file and LDAP stays unpolled.
 
-=== SNMP MIB compiler warns about replaced event definitions
-When you generate event definitions, the *Tools -> SNMP MIB Compiler* page now shows which existing definitions the new ones replace, and asks you to confirm.
-The generated definitions contain no alarm data; add it before you save if the replaced definitions created or cleared alarms.
-
 == Breaking changes
 
 === JDK 25 is required
@@ -135,13 +132,17 @@ Before you upgrade, remove the entries of removed features from `etc/featuresBoo
 See xref:deployment:core/boot-features.adoc[].
 
 === Prometheus RemoteWrite plugin is part of Core
-The Prometheus RemoteWrite plugin (formerly the Cortex TSS plugin) is now part of {page-component-title} Core, and stays inactive until you enable it.
-If you installed the KAR file in an earlier release, see xref:deployment:time-series-storage/timeseries/prometheus-remotewrite.adoc#prometheus-remotewrite-upgrade[Upgrade from a manual installation].
-A container with a persistent `etc` volume keeps its old `org.apache.karaf.features.cfg`; replace it with the file from `share/etc-pristine/` before you enable the plugin.
+The Prometheus RemoteWrite plugin (formerly the Cortex TSS plugin) is now part of {page-component-title} Core.
+This change affects you only if you use the plugin, that is, the `integration` time series strategy with a Prometheus `remote_write` store such as Cortex, Mimir, or VictoriaMetrics.
+If you use RRDtool or Newts, no action is necessary.
+
+* If you installed the KAR file in an earlier release, remove it after the upgrade. See xref:deployment:time-series-storage/timeseries/prometheus-remotewrite.adoc#prometheus-remotewrite-upgrade[Upgrade from a manual installation].
+* A container with a persistent `etc` volume keeps its old `org.apache.karaf.features.cfg`. Replace it with the file from `share/etc-pristine/` before you enable the plugin.
 
 === HotSpot Base64 intrinsics disabled by default
 Core, Minion and Sentinel now start their JVM with `-XX:-UseBASE64Intrinsics`, on native installs and in the container images.
-To turn the intrinsics back on, add `-XX:+UseBASE64Intrinsics` to `ADDITIONAL_MANAGER_OPTIONS` in `$\{OPENNMS_HOME}/etc/opennms.conf` on a native Core, or to `JAVA_OPTS` on Minion, Sentinel and the containers.
+This is the workaround for CVE-2026-114938 (Java4Shell), a memory-corruption bug in the HotSpot Base64 intrinsic on x86-64 CPUs with AVX-512 VBMI.
+Turn the intrinsics back on only if your JDK has the fix: add `-XX:+UseBASE64Intrinsics` to `ADDITIONAL_MANAGER_OPTIONS` in `$\{OPENNMS_HOME}/etc/opennms.conf` on a native Core, or to `JAVA_OPTS` on Minion, Sentinel and the containers.
 
 === v2 REST API SNMP interface and topology searches
 * `/api/v2/snmpinterfaces`: a search with a `+*+` wildcard on `ifAlias`, `ifDescr`, `ifName` or `physAddr` now ignores case. A search without `+*+` is still an exact, case-sensitive match.
@@ -195,13 +196,14 @@ The REST API under `/rest/ksc` is removed. Use the xref:development:rest/graph_c
 
 === Vaadin MIB compiler removed
 The legacy Vaadin MIB compiler and the Vaadin event and SNMP collection editors are removed, together with the `vaadin-snmp-events-and-metrics` Karaf feature.
+Pages in the Vue UI replace them: *SNMP MIB Compiler*, *Manage Event Configurations*, and *Manage SNMP Data Collection Config*.
 Before you upgrade, remove `vaadin-snmp-events-and-metrics` from `featuresBoot` in `etc/org.apache.karaf.features.cfg` and from the files in `etc/featuresBoot.d/`.
 A stale entry in `etc/featuresBoot.d/` stops the startup; see <<boot-feature-startup-failure>>.
 
 === Detectors removed
 These detectors are removed.
 Before you upgrade, remove them from your foreign source definitions, including a customized `default-foreign-source.xml`.
-The related monitors are not changed.
+Only the detectors are removed; the monitors with the same names stay.
 To keep a service, add it to the nodes in their requisitions, or use the replacement detector.
 
 [options="header, autowidth"]
@@ -249,7 +251,7 @@ The "TOP 20 nodes by I/O Wait" report and the response-time offenders section of
 
 === Actiond removed
 The Actiond daemon and `etc/actiond-configuration.xml` are removed.
-Actiond-related event fields are still valid, but they are ignored.
+Event definitions that contain `<autoaction>` still load, but {page-component-title} no longer runs the command.
 
 === Tl1d removed
 The TL1 daemon (Tl1d) and `etc/tl1d-configuration.xml` are removed.
