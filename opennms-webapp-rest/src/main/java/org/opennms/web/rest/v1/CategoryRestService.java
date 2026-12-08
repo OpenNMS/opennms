@@ -33,6 +33,7 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.container.ResourceContext;
 import javax.ws.rs.core.Context;
+import javax.ws.rs.core.SecurityContext;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
@@ -175,14 +176,14 @@ public class CategoryRestService extends OnmsRestService {
 
     @PUT
     @Path("/{categoryName}/groups/{groupName}")
-    public Response addCategoryToGroup(@Context final ResourceContext context, @PathParam("groupName") final String groupName, @PathParam("categoryName") final String categoryName) {
-        return context.getResource(GroupRestService.class).addCategory(groupName, categoryName);
+    public Response addCategoryToGroup(@Context final SecurityContext securityContext, @Context final ResourceContext context, @PathParam("groupName") final String groupName, @PathParam("categoryName") final String categoryName) {
+        return context.getResource(GroupRestService.class).addCategory(securityContext, groupName, categoryName);
     }
 
     @DELETE
     @Path("/{categoryName}/groups/{groupName}")
-    public Response removeCategoryFromGroup(@Context final ResourceContext context, @PathParam("groupName") final String groupName, @PathParam("categoryName") final String categoryName) {
-        return context.getResource(GroupRestService.class).removeCategory(groupName, categoryName);
+    public Response removeCategoryFromGroup(@Context final SecurityContext securityContext, @Context final ResourceContext context, @PathParam("groupName") final String groupName, @PathParam("categoryName") final String categoryName) {
+        return context.getResource(GroupRestService.class).removeCategory(securityContext, groupName, categoryName);
     }
 
     @GET
