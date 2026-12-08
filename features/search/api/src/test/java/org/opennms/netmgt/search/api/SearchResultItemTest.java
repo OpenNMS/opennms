@@ -60,4 +60,13 @@ public class SearchResultItemTest {
         assertEquals("info 1", item.getInfo());
     }
 
+    @Test
+    public void verifyFieldCanMatchWithSeveralValues() {
+        final SearchResultItem item = new SearchResultItem();
+        item.addMatch(new Match("service.name", "Monitored Service", "OpenNMS-JVM"));
+        item.addMatch(new Match("service.name", "Monitored Service", "OpenNMS-DB"));
+        item.addMatch(new Match("service.name", "Monitored Service", "OpenNMS-JVM"));
+        assertThat(item.getMatches(), hasSize(2));
+    }
+
 }

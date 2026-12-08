@@ -34,7 +34,7 @@ import org.opennms.netmgt.search.api.SearchResultItem;
  *
  * Each matched value is rated by where the search term occurs in it. Values which name the item itself
  * (see {@link Match#identifies()}) count in full, values of properties shared with other items count half.
- * Items which matched on several values get a small bonus.
+ * Items which matched on several fields get a small bonus.
  */
 final class RelevanceScorer {
 
@@ -65,8 +65,16 @@ final class RelevanceScorer {
         final double rating = rate(phrase, tokens, term -> matches.stream()
                 .mapToDouble(match -> quality(match.getValue(), term) * (match.identifies() ? 1 : SHARED_PROPERTY_FACTOR))
                 .max().orElse(0));
-        final int bonus = Math.min(MAX_BONUS, (matches.size() - 1) * ADDITIONAL_MATCH_BONUS);
+        final long matchedFields = matches.stream().map(Match::getId).distinct().count();
+        final int bonus = (int) Math.min(MAX_BONUS, (matchedFields - 1) * ADDITIONAL_MATCH_BONUS);
         return (int) Math.round(rating) + bonus;
+    }
+
+    /**
+     * Rates a single value against the query, without regard to the field it belongs to.
+     */
+    static double rate(final String value, final SearchQuery query) {
+        return rate(query.getInput().trim(), query.getTokens(), term -> quality(value, term));
     }
 
     // Either the input matched as a whole, or each word is rated on its own

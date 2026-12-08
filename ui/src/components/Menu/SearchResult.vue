@@ -17,7 +17,7 @@
     </button>
     <div class="search-item-details" v-if="showDetails && contextLabel === 'Node'">
         <div>
-            <div v-for="match in validMatches" :key="match.value">
+            <div v-for="(match, index) in validMatches" :key="index">
               <span><strong>{{ match.label }}:</strong> {{ match.value }}</span>
             </div>
         </div>
