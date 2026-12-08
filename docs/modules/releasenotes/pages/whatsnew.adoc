@@ -5,7 +5,8 @@
 == System requirements and Dependencies
 
 * Java 25: OpenNMS {page-component-title} requires JDK 25.
-* PostgreSQL 14 or higher: This version of OpenNMS {page-component-title} requires a supported version of PostgreSQL.
+* PostgreSQL 14 to 18: OpenNMS {page-component-title} requires a supported version of PostgreSQL in this range.
+* Elasticsearch 7.17 to 9.x, or OpenSearch 2.x to 3.x: Flow processing requires one of them. The Elasticsearch Drift plugin is not required.
 
 == New features and important changes
 
