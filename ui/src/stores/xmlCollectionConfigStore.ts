@@ -91,7 +91,18 @@ export const getDefaultGroupFile = (): XmlGroupFile => ({
   groups: []
 })
 
-const emptyMetadata = (): XmlCollectionMetadata => ({ attributeTypes: [], resourceTypes: [], groupFiles: [] })
+const emptyMetadata = (): XmlCollectionMetadata => ({ attributeTypes: [], resourceTypes: [] })
+
+const isNotFound = (result: ValidationResult) => result.status === 404
+
+/**
+ * The result of a successful write, with the messages of the refreshes after it that failed: the write went
+ * through, but what the page shows may be outdated.
+ */
+const withRefreshErrors = (result: ValidationResult, refreshes: ValidationResult[]): ValidationResult => {
+  const errors = refreshes.filter(refresh => !refresh.success).map(refresh => refresh.message)
+  return errors.length ? { ...result, errors: [...(result.errors ?? []), ...errors] } : result
+}
 
 /**
  * State for the XML collector configuration (formerly xml-datacollection-config.xml and xml-datacollection/*.xml).
@@ -109,6 +120,7 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
   const isLoading = ref(false)
 
   const collectionNames = computed(() => collections.value.map(collection => collection.name))
+  // The one list of group files, from /groups; every page validates imports against it.
   const groupFileIds = computed(() => groupFiles.value.map(groupFile => groupFile.id))
 
   // ------------------------------------------------------------------ reads
@@ -124,12 +136,20 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     return result
   }
 
+  /**
+   * Loads a collection. A failure other than a 404 keeps a loaded copy of the same collection, so a failed
+   * refresh after a save does not turn the page into "not found"; the caller reports the failure.
+   */
   const fetchCollection = async (name: string): Promise<ValidationResult> => {
     isLoading.value = true
     const result = await API.getXmlCollection(name)
     isLoading.value = false
 
-    currentCollection.value = result.success ? (result.payload ?? null) : null
+    if (result.success) {
+      currentCollection.value = result.payload ?? null
+    } else if (isNotFound(result) || currentCollection.value?.name !== name) {
+      currentCollection.value = null
+    }
     return result
   }
 
@@ -142,12 +162,17 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     return result
   }
 
+  /** Loads a group file; like fetchCollection, only a 404 or another id drops the loaded copy on failure. */
   const fetchGroupFile = async (id: string): Promise<ValidationResult> => {
     isLoading.value = true
     const result = await API.getXmlGroupFile(id)
     isLoading.value = false
 
-    currentGroupFile.value = result.success ? (result.payload ?? null) : null
+    if (result.success) {
+      currentGroupFile.value = result.payload ?? null
+    } else if (isNotFound(result) || currentGroupFile.value?.id !== id) {
+      currentGroupFile.value = null
+    }
     return result
   }
 
@@ -175,7 +200,7 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     const result = await API.createXmlCollection(collection)
 
     if (result.success) {
-      await Promise.all([fetchCollections(), fetchGroupFiles()])
+      return withRefreshErrors(result, await Promise.all([fetchCollections(), fetchGroupFiles()]))
     }
     return result
   }
@@ -198,8 +223,7 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     const result = await API.updateXmlCollection(oldName, collection)
 
     if (result.success) {
-      await Promise.all([fetchCollection(collection.name), fetchCollections(), fetchGroupFiles()])
-      return result
+      return withRefreshErrors(result, await Promise.all([fetchCollection(collection.name), fetchCollections(), fetchGroupFiles()]))
     }
     return reloadCollectionAfterPreconditionFailed(oldName, result)
   }
@@ -211,9 +235,10 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
       if (currentCollection.value?.name === name) {
         currentCollection.value = null
       }
-      await Promise.all([fetchCollections(), fetchGroupFiles()])
+      return withRefreshErrors(result, await Promise.all([fetchCollections(), fetchGroupFiles()]))
     }
-    return result
+    // Like an update: without the current version every further attempt would fail the same way.
+    return reloadCollectionAfterPreconditionFailed(name, result)
   }
 
   /** Adds (index null) or replaces a source of the loaded collection and saves it. */
@@ -262,23 +287,28 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     const result = await API.createXmlGroupFile(groupFile)
 
     if (result.success) {
-      await Promise.all([fetchGroupFile(groupFile.id), fetchGroupFiles(), fetchMetadata()])
+      return withRefreshErrors(result, await Promise.all([fetchGroupFile(groupFile.id), fetchGroupFiles()]))
     }
     return result
+  }
+
+  /** A 412 on a group file: load the stored one, so the next attempt carries its version. */
+  const reloadGroupFileAfterPreconditionFailed = async (id: string, result: ValidationResult): Promise<ValidationResult> => {
+    if (!isPreconditionFailed(result)) {
+      return result
+    }
+
+    await Promise.all([fetchGroupFile(id), fetchGroupFiles()])
+    return { ...result, message: `${result.message} ${RELOADED_AFTER_PRECONDITION_FAILED}` }
   }
 
   const updateGroupFile = async (groupFile: XmlGroupFile): Promise<ValidationResult> => {
     const result = await API.updateXmlGroupFile(groupFile)
 
     if (result.success) {
-      await Promise.all([fetchGroupFile(groupFile.id), fetchGroupFiles()])
-      return result
+      return withRefreshErrors(result, await Promise.all([fetchGroupFile(groupFile.id), fetchGroupFiles()]))
     }
-    if (isPreconditionFailed(result)) {
-      await fetchGroupFile(groupFile.id)
-      return { ...result, message: `${result.message} ${RELOADED_AFTER_PRECONDITION_FAILED}` }
-    }
-    return result
+    return reloadGroupFileAfterPreconditionFailed(groupFile.id, result)
   }
 
   const deleteGroupFile = async (id: string, version?: string): Promise<ValidationResult> => {
@@ -288,9 +318,9 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
       if (currentGroupFile.value?.id === id) {
         currentGroupFile.value = null
       }
-      await Promise.all([fetchGroupFiles(), fetchMetadata()])
+      return withRefreshErrors(result, [await fetchGroupFiles()])
     }
-    return result
+    return reloadGroupFileAfterPreconditionFailed(id, result)
   }
 
   // ------------------------------------------------------------- settings
@@ -299,7 +329,7 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     const result = await API.updateXmlCollectionSettings({ rrdRepository: repository })
 
     if (result.success) {
-      await fetchSettings()
+      return withRefreshErrors(result, [await fetchSettings()])
     }
     return result
   }

@@ -56,7 +56,11 @@ describe('XmlSourceEdit.vue', () => {
       return ok
     })
     store.fetchMetadata = vi.fn().mockImplementation(async () => {
-      store.metadata = { attributeTypes: ['gauge', 'counter', 'string'], resourceTypes: [{ name: 'node', label: 'Node' }], groupFiles: ['shared'] }
+      store.metadata = { attributeTypes: ['gauge', 'counter', 'string'], resourceTypes: [{ name: 'node', label: 'Node' }] }
+      return ok
+    })
+    store.fetchGroupFiles = vi.fn().mockImplementation(async () => {
+      store.groupFiles = [{ id: 'shared', groupCount: 1, usedBy: ['c'] }]
       return ok
     })
     store.saveSource = vi.fn().mockResolvedValue(ok)
@@ -125,6 +129,42 @@ describe('XmlSourceEdit.vue', () => {
     await flushPromises()
 
     expect(store.saveSource).toHaveBeenCalledWith(null, expect.objectContaining({ url: 'http://{ipaddr}/new' }))
+  })
+
+  it('goes back to the collection after a 412 rather than keep the stale draft', async () => {
+    store.saveSource = vi.fn().mockResolvedValue({ success: false, message: 'changed', status: 412 })
+    await mountComponent()
+    await wrapper.find('[data-test="xml-source-url"]').setValue('http://{ipaddr}/other')
+    await saveButton().trigger('click')
+    await flushPromises()
+
+    expect(pushMock).toHaveBeenCalledWith('/xml-collection-config/collection/c')
+  })
+
+  it('stays on the page after another failure, so the edit can be fixed', async () => {
+    store.saveSource = vi.fn().mockResolvedValue({ success: false, message: 'invalid', status: 400 })
+    await mountComponent()
+    await saveButton().trigger('click')
+    await flushPromises()
+
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('does not flag imports as missing when the group files could not be loaded', async () => {
+    store.fetchGroupFiles = vi.fn().mockResolvedValue({ success: false, message: 'Failed to retrieve the XML group files.', status: 500 })
+    await mountComponent()
+
+    expect(saveButton().attributes('disabled')).toBeUndefined()
+  })
+
+  it('tells a collection that failed to load from a missing one', async () => {
+    store.fetchCollection = vi.fn().mockImplementation(async () => {
+      store.currentCollection = null
+      return { success: false, message: 'Failed', status: 500 }
+    })
+    await mountComponent()
+
+    expect(wrapper.find('[data-test="threshold-edit-not-found"]').text()).toContain('could not be loaded')
   })
 
   it('reports a missing source', async () => {

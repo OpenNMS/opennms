@@ -38,6 +38,10 @@ public class XmlCollectionDto {
     @Schema(description = "Documents collected by this collection.")
     private List<XmlSourceDto> sources;
 
+    @Schema(description = "Collectd services (`package/service`) of an XmlCollector that collect this collection. Ignored on writes.",
+            example = "[\"example1/Elasticsearch\"]")
+    private List<String> usedBy;
+
     @Schema(description = "Version of the collection as read, the same value as the ETag. Ignored on writes.")
     private String version;
 
@@ -71,5 +75,13 @@ public class XmlCollectionDto {
 
     public void setVersion(final String version) {
         this.version = version;
+    }
+
+    public List<String> getUsedBy() {
+        return usedBy;
+    }
+
+    public void setUsedBy(final List<String> usedBy) {
+        this.usedBy = usedBy;
     }
 }

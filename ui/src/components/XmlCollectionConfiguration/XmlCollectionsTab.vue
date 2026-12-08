@@ -43,13 +43,19 @@
             <span data-test="xml-collection-imports">{{ data.importGroups.length ? data.importGroups.join(', ') : '--' }}</span>
           </template>
         </OnmsColumn>
+        <OnmsColumn header="Collected by">
+          <template #body="{ data }">
+            <span data-test="xml-collection-used-by">{{ data.usedBy?.length ? data.usedBy.join(', ') : '--' }}</span>
+          </template>
+        </OnmsColumn>
         <OnmsColumn header="Actions">
           <template #body="{ data }">
             <OnmsIconButton
               :icon="DeleteIcon"
               severity="danger"
-              tooltip="Delete collection"
+              :tooltip="data.usedBy?.length ? `Used by ${data.usedBy.join(', ')}` : 'Delete collection'"
               aria-label="Delete collection"
+              :disabled="!!data.usedBy?.length"
               data-test="xml-collection-delete"
               @click="pendingDelete = data.name"
             />
@@ -75,13 +81,12 @@
     >
       <template #content>
         <p>
-          '{{ pendingDelete }}' and all of its sources will be removed. Collectd services that use it stop
-          collecting data.
+          '{{ pendingDelete }}' and all of its sources will be removed.
         </p>
       </template>
     </OnmsConfirmationDialog>
 
-    <ThresholdHelpDialog
+    <ConfigHelpDialog
       :visible="isHelpVisible"
       title="XML data collections"
       :text="COLLECTIONS_HELP"
@@ -95,7 +100,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import ThresholdHelpDialog from '@/components/ThresholdConfiguration/Common/ThresholdHelpDialog.vue'
+import ConfigHelpDialog from '@/components/Common/ConfigHelpDialog.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { COLLECTIONS_HELP } from '@/lib/xmlCollectionHelpText'
 import { COLLECTION_CREATE_PATH, collectionPath } from '@/lib/xmlCollectionRoutes'
@@ -133,7 +138,7 @@ const onConfirmDelete = async () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/components/ThresholdConfiguration/Common/info-icon-button' as *;
+@use '@/components/Common/info-icon-button' as *;
 @use '@/components/XmlCollectionConfiguration/xml-table' as *;
 
 .info-icon-button {

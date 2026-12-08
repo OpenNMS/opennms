@@ -169,7 +169,33 @@ public class XmlCollectionConfigValidatorTest {
         final XmlGroupFileDto dto = new XmlGroupFileDto();
         dto.setId("f");
         dto.setGroups(List.of(group("g"), group("g")));
-        assertTrue(XmlCollectionConfigValidator.validateGroupFile(dto).contains("group 'g' is defined more than once"));
+        assertTrue(XmlCollectionConfigValidator.validateGroupFile(dto, true).contains("group 'g' is defined more than once"));
+    }
+
+    @Test
+    public void checksTheIdPatternOfNewGroupFilesOnly() {
+        final XmlGroupFileDto dto = new XmlGroupFileDto();
+        dto.setId("my groups");
+        dto.setGroups(List.of(group("g")));
+        assertTrue(XmlCollectionConfigValidator.validateGroupFile(dto, true) != null);
+        assertNull(XmlCollectionConfigValidator.validateGroupFile(dto, false));
+    }
+
+    @Test
+    public void checksCollectionNames() {
+        for (final String name : List.of("xml-elasticsearch-cluster-stats", "with space", "a.b:c")) {
+            assertNull(name, XmlCollectionConfigValidator.validateCollectionName(name));
+        }
+        for (final String name : List.of(" ", "a/b", "a\\b", "a;b", "100%")) {
+            assertTrue(name, XmlCollectionConfigValidator.validateCollectionName(name) != null);
+        }
+    }
+
+    @Test
+    public void acceptsImportsInTheFormerPathForm() {
+        final XmlCollectionDto dto = collection("c");
+        dto.getSources().get(0).setImportGroups(List.of("xml-datacollection/" + GROUP_FILES.iterator().next() + ".xml"));
+        assertNull(XmlCollectionConfigValidator.validateCollection(dto, GROUP_FILES));
     }
 
     private static XmlMappingDto mapping(final String from, final String to) {

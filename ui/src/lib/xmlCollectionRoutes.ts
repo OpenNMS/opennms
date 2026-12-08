@@ -38,11 +38,7 @@ export const sourceCreatePath = (name: string) => `${collectionPath(name)}/sourc
 export const sourceEditPath = (name: string, index: number) => `${collectionPath(name)}/source/${index}/edit`
 export const groupFilePath = (id: string) => `${XML_COLLECTION_HOME}/group-file/${encode(id)}`
 
-/** Reads a name from a route param. Vue Router has already decoded it; decoding again would corrupt names with '%'. */
-export const nameFromParam = (param: unknown) => String(param ?? '')
-
-/** Reads an index from a route param; -1 for a create route. */
-export const indexFromParam = (param: unknown) => (param === undefined || param === '' ? -1 : Number(param))
+export { indexFromParam, nameFromParam } from './routeParams'
 
 /**
  * Breadcrumbs of the XML collector pages: Home, Admin (the only entry point, these pages are not in the menu),

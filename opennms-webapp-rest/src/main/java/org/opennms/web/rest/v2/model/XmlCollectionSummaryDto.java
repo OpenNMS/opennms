@@ -41,6 +41,10 @@ public class XmlCollectionSummaryDto {
     @Schema(description = "Number of groups defined directly in the sources.", example = "0")
     private Integer groupCount;
 
+    @Schema(description = "Collectd services (`package/service`) of an XmlCollector that collect this collection. Ignored on writes.",
+            example = "[\"example1/Elasticsearch\"]")
+    private List<String> usedBy;
+
     @Schema(description = "Ids of the shared group files the sources import.")
     private List<String> importGroups;
 
@@ -82,5 +86,13 @@ public class XmlCollectionSummaryDto {
 
     public void setImportGroups(final List<String> importGroups) {
         this.importGroups = importGroups;
+    }
+
+    public List<String> getUsedBy() {
+        return usedBy;
+    }
+
+    public void setUsedBy(final List<String> usedBy) {
+        this.usedBy = usedBy;
     }
 }

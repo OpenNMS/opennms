@@ -20,10 +20,12 @@ Sources and groups have no identity of their own, so a `PUT` body is not a patch
 Read the collection, change what you need, and send the whole thing back.
 
 A collectd service uses a collection through its `collection` parameter.
-Renaming a collection with `PUT` does not update collectd services that use the old name.
+A collection lists those services, as `package/service`, in `usedBy`: the services of collectors of class `XmlCollector`, as collectd has loaded its configuration.
+Renaming a collection with `PUT` does not update collectd services that use the old name; they stop collecting it.
+A collection that a collectd service uses cannot be deleted.
 
 A source collects its own groups plus the groups of every group file listed in its `importGroups`.
-Imports stored in the former form `xml-datacollection/foo.xml` are reported, and can be written, as the group file id `foo`.
+Imports in the former form `xml-datacollection/foo.xml` are accepted on writes and stored, and reported, as the group file id `foo`.
 Every imported group file must exist, and a group file that a source still imports cannot be deleted.
 
 == Concurrent edits
@@ -31,6 +33,8 @@ Every imported group file must exist, and a group file that a source still impor
 `GET` on a collection or a group file returns an `ETag`.
 Send it back as `If-Match` on a later write and the write fails with `412 Precondition Failed` if the stored configuration changed in the meantime.
 Omitting `If-Match` keeps the last writer.
+
+The `ETag` covers the stored configuration only, not `usedBy`.
 
 == Endpoint overview
 
@@ -44,7 +48,7 @@ Omitting `If-Match` keeps the last writer.
 
 | `GET`
 | `/api/v2/xml-collection/collections`
-| List the collections without their sources, with the group files they import.
+| List the collections without their sources, with the group files they import and the collectd services that use them (`usedBy`).
 
 | `POST`
 | `/api/v2/xml-collection/collections`
@@ -52,7 +56,7 @@ Omitting `If-Match` keeps the last writer.
 
 | `GET`, `PUT`, `DELETE`
 | `/api/v2/xml-collection/collections/{name}`
-| Read (with `ETag`), replace or rename, and delete one collection.
+| Read (with `ETag`), replace or rename, and delete one collection. `DELETE` fails with `409` while a collectd service uses the collection.
 
 | `GET`
 | `/api/v2/xml-collection/groups`
@@ -68,7 +72,7 @@ Omitting `If-Match` keeps the last writer.
 
 | `GET`
 | `/api/v2/xml-collection/metadata`
-| Attribute types, resource types and group file ids, the choices the editor offers.
+| Attribute types and resource types, the choices the editor offers. The group files are listed by `/api/v2/xml-collection/groups`.
 
 | `GET`
 | `/api/v2/xml-collection/download`
@@ -77,12 +81,14 @@ Omitting `If-Match` keeps the last writer.
 | `POST`
 | `/api/v2/xml-collection/upload`
 | Multipart, part `upload`: replace everything with a document produced by the download. Group files missing from it are deleted.
+The upload applies as a whole: if any part of it cannot be stored, the configuration is put back as it was.
 
 | `POST`
 | `/api/v2/xml-collection/upload/xml`
 | Multipart, part `upload` and optional part `id`: import one file of the former format.
 An `<xml-groups>` document creates or replaces the group file named by `id`, or else by the file name without `.xml`.
 An `<xml-datacollection-config>` document replaces the settings and every collection; upload the group files it imports first.
+Each file is a request of its own, so when one of several fails, the ones uploaded before it stay imported.
 |===
 
 == Validation
@@ -94,7 +100,8 @@ Besides the XML schema, writes are checked for:
 * a name, a resource type and a resource XPath for every group, and at least one object,
 * a name, an XPath and a type of `gauge`, `counter` or `string` for every object,
 * unique group names within a source or group file, and unique object names within a group,
-* group file ids made of letters, digits, `.`, `_` and `-`.
+* ids of new group files made of letters, digits, `.`, `_` and `-`, and starting with a letter or digit; group files the upgrade named after other file names keep their ids and stay editable,
+* names of new or renamed collections without `/`, `\`, `;` and `%`, since the name is a path segment of the API.
 
 == Examples
 
@@ -159,6 +166,6 @@ curl -u admin:admin -X POST -F upload=@etc/xml-datacollection-config.xml \
 | `400` | A failed validation rule, an unparseable upload, or a missing body. The response body carries the reason.
 | `403` | Admin role required.
 | `404` | No such collection or group file.
-| `409` | The name or id is taken, or a group file to delete is still imported.
+| `409` | The name or id is taken, a group file to delete is still imported, or a collection to delete is used by a collectd service.
 | `412` | `If-Match` no longer matches; the resource changed since it was read.
 |===

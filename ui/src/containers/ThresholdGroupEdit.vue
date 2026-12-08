@@ -1,5 +1,5 @@
 <template>
-  <ThresholdEditPage
+  <ConfigEditPage
     v-if="isLoaded"
     :title="isCreate ? 'Create New Threshold Group' : 'Edit Threshold Group Details'"
     sectionTitle="Basic Information"
@@ -37,14 +37,14 @@
         @update:modelValue="draft.rrdRepository = String($event ?? '')"
       />
     </FormField>
-  </ThresholdEditPage>
+  </ConfigEditPage>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FormField from '@/components/Common/FormField.vue'
-import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
+import ConfigEditPage from '@/components/Common/ConfigEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { THRESHOLD_FIELD_HINTS } from '@/lib/thresholdHelpText'
 import { GROUPS_TAB_PATH, groupPath, nameFromParam } from '@/lib/thresholdRoutes'

@@ -42,7 +42,7 @@ describe('XmlCollectionEdit.vue', () => {
     setActivePinia(createTestingPinia({ stubActions: false }))
     store = useXmlCollectionConfigStore()
     store.fetchCollections = vi.fn().mockImplementation(async () => {
-      store.collections = [{ name: 'existing', step: 300, sourceCount: 1, groupCount: 0, importGroups: [] }]
+      store.collections = [{ name: 'existing', step: 300, sourceCount: 1, groupCount: 0, importGroups: [], usedBy: [] }]
       return ok
     })
     store.fetchCollection = vi.fn().mockImplementation(async () => {
@@ -50,7 +50,8 @@ describe('XmlCollectionEdit.vue', () => {
         name: 'existing',
         rrd: { step: 300, rras: ['RRA:AVERAGE:0.5:1:2016'] },
         sources: [{ url: 'http://a', request: null, importGroups: ['f'], groups: [] }],
-        version: 'v1'
+        version: 'v1',
+        usedBy: ['example1/Elasticsearch']
       }
       return ok
     })
@@ -101,5 +102,45 @@ describe('XmlCollectionEdit.vue', () => {
       version: 'v1',
       sources: [expect.objectContaining({ url: 'http://a' })]
     }))
+  })
+
+  it('names the collectd services a rename leaves behind', async () => {
+    route.name = 'XML Collection Edit'
+    route.params = { name: 'existing' }
+    await mountComponent()
+    await wrapper.find('[data-test="xml-collection-edit-name"]').setValue('renamed')
+
+    expect(wrapper.find('[data-test="xml-collection-rename-warning"]').text()).toContain('example1/Elasticsearch')
+  })
+
+  it('refuses a new name that cannot be a path segment', async () => {
+    await mountComponent()
+    await wrapper.find('[data-test="xml-collection-edit-name"]').setValue('a/b')
+
+    expect(saveButton().attributes('disabled')).toBeDefined()
+  })
+
+  it('goes back to the collection after a 412 rather than keep the stale draft', async () => {
+    route.name = 'XML Collection Edit'
+    route.params = { name: 'existing' }
+    store.updateCollection = vi.fn().mockResolvedValue({ success: false, message: 'changed', status: 412 })
+    await mountComponent()
+    await wrapper.find('[data-test="xml-collection-edit-name"]').setValue('renamed')
+    await saveButton().trigger('click')
+    await flushPromises()
+
+    expect(pushMock).toHaveBeenCalledWith('/xml-collection-config/collection/existing')
+  })
+
+  it('tells a collection that failed to load from a missing one', async () => {
+    route.name = 'XML Collection Edit'
+    route.params = { name: 'existing' }
+    store.fetchCollection = vi.fn().mockImplementation(async () => {
+      store.currentCollection = null
+      return { success: false, message: 'Failed', status: 500 }
+    })
+    await mountComponent()
+
+    expect(wrapper.find('[data-test="threshold-edit-not-found"]').text()).toContain('could not be loaded')
   })
 })

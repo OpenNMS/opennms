@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.opennms.protocols.xml.dao.cm.XmlDataCollectionConfigDaoCm;
 import org.opennms.web.rest.v2.mapper.XmlCollectionConfigMapper;
 import org.opennms.web.rest.v2.model.ParameterDto;
 import org.opennms.web.rest.v2.model.XmlCollectionDto;
@@ -50,16 +51,37 @@ import org.opennms.web.rest.v2.model.XmlSourceDto;
  */
 final class XmlCollectionConfigValidator {
 
-    /** Group file ids become configuration ids, and used to be file names. */
+    /**
+     * Group file ids become configuration ids, and used to be file names. Only new ids must match: the upgrade named
+     * group files after any file name, and those stay editable.
+     */
     static final Pattern GROUP_FILE_ID = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]*$");
 
     /** The form RrdUtils accepts: {@code RRA:<cf>:<xff>:<steps>:<rows>}. */
     static final Pattern RRA = Pattern.compile("^RRA:(AVERAGE|MIN|MAX|LAST):(0(\\.\\d+)?|1(\\.0+)?|\\.\\d+):[1-9]\\d*:[1-9]\\d*$");
 
+    /**
+     * Characters a collection name cannot have, as it is a path segment of the API: an encoded {@code /} or
+     * {@code \} is refused, {@code ;} starts matrix parameters and {@code %} is refused by stricter proxies.
+     * Only names given on create or rename must avoid them, so collections stored before stay editable.
+     */
+    private static final Pattern COLLECTION_NAME_INVALID = Pattern.compile("[/\\\\;%]");
+
     /** An HTTP method token. */
     private static final Pattern METHOD = Pattern.compile("^[A-Za-z]+$");
 
     private XmlCollectionConfigValidator() {
+    }
+
+    /** @return a message when a new collection name cannot be used in the path of the API */
+    static String validateCollectionName(final String name) {
+        if (isBlank(name)) {
+            return "The collection name is required.";
+        }
+        if (COLLECTION_NAME_INVALID.matcher(name).find()) {
+            return "Collection name '" + name.trim() + "' must not contain '/', '\\', ';' or '%'.";
+        }
+        return null;
     }
 
     static String validateRrdRepository(final String rrdRepository) {
@@ -100,11 +122,15 @@ final class XmlCollectionConfigValidator {
         return null;
     }
 
-    static String validateGroupFile(final XmlGroupFileDto groupFile) {
+    /**
+     * @param newId whether the group file is created, so its id must match {@link #GROUP_FILE_ID}
+     */
+    static String validateGroupFile(final XmlGroupFileDto groupFile, final boolean newId) {
         if (groupFile == null) {
             return "The group file is required.";
         }
-        final String idMessage = validateGroupFileId(groupFile.getId());
+        final String idMessage = newId ? validateGroupFileId(groupFile.getId())
+                : isBlank(groupFile.getId()) ? "The group file id is required." : null;
         if (idMessage != null) {
             return idMessage;
         }
@@ -168,7 +194,8 @@ final class XmlCollectionConfigValidator {
                 if (isBlank(importGroup)) {
                     continue;
                 }
-                if (groupFileIds != null && !groupFileIds.contains(importGroup.trim())) {
+                // the former path form (xml-datacollection/foo.xml) names group file foo, and is stored as foo
+                if (groupFileIds != null && !groupFileIds.contains(XmlDataCollectionConfigDaoCm.toGroupsConfigId(importGroup))) {
                     return "imported group file '" + importGroup.trim() + "' does not exist.";
                 }
             }

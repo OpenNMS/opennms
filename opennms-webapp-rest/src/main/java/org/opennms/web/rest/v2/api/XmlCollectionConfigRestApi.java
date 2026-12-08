@@ -66,10 +66,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
         A collection is the unit of transfer: `GET`, `POST` and `PUT` carry the whole collection, including its
         sources and the groups defined in them. Sources and groups have no identity of their own, so a source left
         out of a `PUT` body is deleted. A collection is used by a collectd service through its `collection`
-        parameter.
+        parameter; `usedBy` lists those services (`package/service`) of collectors of class `XmlCollector`. A
+        collection name must not contain `/`, `\\`, `;` or `%`, since it is a path segment of the API.
 
         Group files hold groups that several sources share; a source refers to them by id in `importGroups`.
-        Entries stored as the former file path (`xml-datacollection/foo.xml`) are reported as the id (`foo`).
+        Entries stored as the former file path (`xml-datacollection/foo.xml`) are reported as the id (`foo`), and
+        writes accept that form as well and store the id.
 
         `GET` on a collection or group file returns an `ETag`. Sending it back as `If-Match` on a write makes the
         write fail with a 412 rather than overwrite a change someone else made in the meantime. Omitting
@@ -189,7 +191,7 @@ public interface XmlCollectionConfigRestApi {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(summary = "Create an XML data collection",
-            description = "Create a new collection. Requires ROLE_ADMIN. The name must not already be in use and every imported group file must exist.",
+            description = "Create a new collection. Requires ROLE_ADMIN. The name must not already be in use or contain `/`, `\\`, `;` or `%`, and every imported group file must exist.",
             operationId = "createXmlCollection")
     @RequestBody(required = true, description = "The collection to create.",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
@@ -213,7 +215,8 @@ public interface XmlCollectionConfigRestApi {
             description = """
         Replace a collection in full. Requires ROLE_ADMIN. The body is not a patch: sources and groups missing
         from it are removed. Giving the body a different `name` renames the collection, provided the new name is
-        free. Collectd services referring to the old name through their `collection` parameter are not changed.""",
+        free and contains none of `/`, `\\`, `;` and `%`. Collectd services referring to the old name through
+        their `collection` parameter (the collection's `usedBy`) are not changed and stop collecting it.""",
             operationId = "updateXmlCollection")
     @RequestBody(required = true, description = "The complete collection.",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
@@ -241,11 +244,14 @@ public interface XmlCollectionConfigRestApi {
     @DELETE
     @Path("collections/{name}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Operation(summary = "Delete an XML data collection", description = "Requires ROLE_ADMIN.",
+    @Operation(summary = "Delete an XML data collection",
+            description = "Requires ROLE_ADMIN. Refused while a collectd service of an `XmlCollector` names the collection in its `collection` parameter.",
             operationId = "deleteXmlCollection")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Collection deleted. No response body."),
             @ApiResponse(responseCode = "404", description = "No collection of that name exists.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "409", description = "A collectd service still uses the collection.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
             @ApiResponse(responseCode = "412", description = "`If-Match` does not match the stored collection.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
@@ -369,7 +375,7 @@ public interface XmlCollectionConfigRestApi {
     @Path("metadata")
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(summary = "Get editor metadata",
-            description = "Attribute types, resource types and group file ids, for the choices the editor offers.",
+            description = "Attribute types and resource types, for the choices the editor offers. The group files are listed by `GET /xml-collection/groups`.",
             operationId = "getXmlCollectionMetadata")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Metadata retrieved successfully.",
@@ -403,7 +409,8 @@ public interface XmlCollectionConfigRestApi {
             description = """
         Replace the whole configuration: settings, collections and group files. Requires ROLE_ADMIN. The single
         part must be named `upload` and hold a document of the shape `GET /xml-collection/download` produces.
-        Group files missing from the document are deleted.""",
+        Group files missing from the document are deleted. The upload is applied as a whole: if storing any part
+        of it fails, the configuration is put back as it was.""",
             operationId = "uploadXmlCollectionConfiguration")
     @RequestBody(required = true,
             description = "Multipart form with one `upload` part holding the JSON configuration.",

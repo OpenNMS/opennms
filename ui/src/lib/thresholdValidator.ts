@@ -20,6 +20,7 @@
 /// License.
 ///
 
+import { hasErrors, isBlank } from '@/lib/formValidation'
 import { ISelectItemType } from '@/types'
 import type {
   BaseThresholdDef,
@@ -96,16 +97,11 @@ export const SERVICE_STATUS_OPTIONS: ISelectItemType[] = [
 /** Service parameter that binds a threshd package's service to a threshold group. */
 export const THRESHOLDING_GROUP_PARAMETER = 'thresholding-group'
 
-const isBlank = (value?: string): boolean => !value || value.trim().length === 0
 
 const isThreshold = (definition: ThresholdDefinition): definition is Threshold =>
   Object.prototype.hasOwnProperty.call(definition, 'dsName')
 
-/**
- * True when at least one field of the error bag is set. Takes a plain object rather than an indexed record
- * so the specific per-form error interfaces can be passed without widening them.
- */
-export const hasErrors = (errors: object): boolean => Object.values(errors).some(message => !!message)
+export { hasErrors }
 
 export const validateResourceFilter = (filter: ResourceFilter): ResourceFilterErrors => {
   const errors: ResourceFilterErrors = {}

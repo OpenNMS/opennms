@@ -8,15 +8,15 @@
         </div>
         <div class="actions">
           <OnmsButton variant="outlined" data-test="xml-download-json" @click="onDownload">Download JSON</OnmsButton>
-          <label class="upload-label">
-            <input
-              type="file"
-              accept=".json,application/json"
-              data-test="xml-upload-json"
-              @change="onPickJson"
-            >
-            <span class="upload-button">Upload JSON</span>
-          </label>
+          <input
+            ref="jsonInput"
+            type="file"
+            class="file-input"
+            accept=".json,application/json"
+            data-test="xml-upload-json"
+            @change="onPickJson"
+          >
+          <OnmsButton variant="outlined" data-test="xml-upload-json-button" @click="jsonInput?.click()">Upload JSON</OnmsButton>
         </div>
       </div>
     </TableCard>
@@ -28,20 +28,21 @@
           <p>
             Files of the former format: <code>xml-datacollection/*.xml</code> become group files named after the
             file, <code>xml-datacollection-config.xml</code> replaces all collections and the settings. Select
-            several files at once to import group files and the collections that use them together.
+            several files at once to import group files and the collections that use them together. The files are
+            imported one after the other: if one fails, those before it stay imported.
           </p>
         </div>
         <div class="actions">
-          <label class="upload-label">
-            <input
-              type="file"
-              multiple
-              accept=".xml,application/xml,text/xml"
-              data-test="xml-upload-xml"
-              @change="onPickXml"
-            >
-            <span class="upload-button">Import XML files</span>
-          </label>
+          <input
+            ref="xmlInput"
+            type="file"
+            class="file-input"
+            multiple
+            accept=".xml,application/xml,text/xml"
+            data-test="xml-upload-xml"
+            @change="onPickXml"
+          >
+          <OnmsButton variant="outlined" data-test="xml-upload-xml-button" @click="xmlInput?.click()">Import XML files</OnmsButton>
         </div>
       </div>
     </TableCard>
@@ -49,7 +50,7 @@
     <OnmsConfirmationDialog
       v-if="pending"
       :visible="true"
-      title="Replace the stored configuration?"
+      :title="pending.kind === 'xml' && !pending.configFile ? 'Replace existing group files?' : 'Replace the stored configuration?'"
       actionButtonText="Replace"
       data-test="xml-transfer-confirm"
       @ok="onConfirm"
@@ -58,25 +59,33 @@
       <template #content>
         <p v-if="pending.kind === 'json'">
           The uploaded file replaces the settings, every collection and every group file. Group files not in the
-          file are deleted.
+          file are deleted. If any part of it cannot be stored, nothing changes.
         </p>
-        <p v-else>
-          '{{ pending.configFile?.name }}' replaces every collection and the settings.
-          <template v-if="pending.groupFiles.length">
-            {{ plural(pending.groupFiles.length, 'group file') }} will be imported first.
-          </template>
-        </p>
+        <template v-else>
+          <p v-if="pending.configFile">
+            '{{ pending.configFile.name }}' replaces every collection and the settings.
+            <template v-if="pending.groupFiles.length">
+              {{ plural(pending.groupFiles.length, 'group file') }} will be imported first.
+            </template>
+          </p>
+          <p v-if="replacedGroupFiles.length" data-test="xml-transfer-replaced">
+            These group files exist and will be replaced, which changes what every collection importing them
+            collects: {{ replacedGroupFiles.join(', ') }}.
+          </p>
+          <p>The files are imported one after the other; if one fails, those before it stay imported.</p>
+        </template>
       </template>
     </OnmsConfirmationDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import TableCard from '@/components/Common/TableCard.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useDownload from '@/composables/useDownload'
 import { plural } from '@/lib/utils'
+import { groupFileIdOf } from '@/lib/xmlCollectionValidator'
 import API from '@/services'
 import { useXmlCollectionConfigStore } from '@/stores/xmlCollectionConfigStore'
 import { OnmsButton, OnmsConfirmationDialog } from '@opennms/onms-ui'
@@ -90,6 +99,15 @@ const { downloadFile } = useDownload()
 const { report, showError, showSuccess, withSpinner } = useActionFeedback()
 
 const pending = ref<Pending | null>(null)
+const jsonInput = ref<HTMLInputElement | null>(null)
+const xmlInput = ref<HTMLInputElement | null>(null)
+
+/** The ids of the picked group files that exist already, so the import replaces them. */
+const replacedGroupFiles = computed(() =>
+  pending.value?.kind === 'xml'
+    ? pending.value.groupFiles.map(file => groupFileIdOf(file.name)).filter(id => store.groupFileIds.includes(id))
+    : []
+)
 
 const onDownload = async () => {
   const response = await API.downloadXmlCollectionConfiguration()
@@ -149,8 +167,9 @@ const onPickXml = async (event: Event) => {
 
   const selection: Pending = { kind: 'xml', groupFiles, configFile: configFiles[0] ?? null, input }
 
-  // Group files only add or replace single group files; only the collection file replaces everything.
-  if (selection.configFile) {
+  // Ask first when the import replaces something: every collection (the collection file) or existing group files.
+  const replacesGroupFiles = groupFiles.some(file => store.groupFileIds.includes(groupFileIdOf(file.name)))
+  if (selection.configFile || replacesGroupFiles) {
     pending.value = selection
   } else {
     await importXml(selection)
@@ -169,17 +188,18 @@ const importXml = async (selection: Extract<Pending, { kind: 'xml' }>) => {
   selection.input.value = ''
 
   await withSpinner(async () => {
-    // Group files first, so the collections importing them validate.
-    for (const file of selection.groupFiles) {
+    // Group files first, so the collections importing them validate. Each file is a request of its own; when one
+    // fails, the message names those imported before it, which stay.
+    const imported: string[] = []
+    for (const file of [...selection.groupFiles, ...(selection.configFile ? [selection.configFile] : [])]) {
       const result = await API.uploadXmlCollectionXml(file)
-      if (!report(result)) {
+      if (!result.success) {
+        const before = imported.length ? ` ${imported.map(name => `'${name}'`).join(', ')} were imported before it.` : ''
+        report({ ...result, message: `${result.message}${before}` })
         await store.fetchAll()
         return
       }
-    }
-    if (selection.configFile && !report(await API.uploadXmlCollectionXml(selection.configFile))) {
-      await store.fetchAll()
-      return
+      imported.push(file.name)
     }
 
     const parts = []
@@ -254,19 +274,9 @@ const onConfirm = async () => {
     flex-shrink: 0;
   }
 
-  .upload-label {
-    input[type='file'] {
-      display: none;
-    }
-  }
-
-  .upload-button {
-    display: inline-block;
-    cursor: pointer;
-    padding: 0.5rem 1rem;
-    border: 1px solid var(--p-primary-color);
-    border-radius: var(--p-border-radius-md, 4px);
-    color: var(--p-primary-color);
+  // Picked through the buttons next to them.
+  .file-input {
+    display: none;
   }
 }
 </style>

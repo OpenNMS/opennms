@@ -21,14 +21,13 @@
  */
 package org.opennms.protocols.xml.dao.cm;
 
-import java.util.ArrayList;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 import javax.annotation.PostConstruct;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 import org.opennms.features.config.dao.api.ConfigDefinition;
 import org.opennms.features.config.exception.ConfigConversionException;
@@ -156,15 +155,21 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
 
     private XmlDataCollectionConfig load() {
         final long start = System.currentTimeMillis();
-        final Optional<XmlDataCollectionConfig> json = read(CONFIG_NAME, ConfigDefinition.DEFAULT_CONFIG_ID, XmlDataCollectionConfig.class);
+        final Optional<XmlDataCollectionConfig> json = XmlDataCollectionConfigStorage.readConfig(configurationManagerService);
         if (json.isEmpty()) {
             LOG.warn("No configuration {}/{} found, no XML data collections are defined.", CONFIG_NAME, ConfigDefinition.DEFAULT_CONFIG_ID);
             return new XmlDataCollectionConfig();
         }
         final XmlDataCollectionConfig loaded = json.get();
+        // One access for all group files: the configuration manager parses the whole set on every access.
+        final Map<String, JSONObject> groupFiles = loaded.getXmlDataCollections().stream()
+                .flatMap(collection -> collection.getXmlSources().stream())
+                .anyMatch(XmlSource::hasImportGroups)
+                ? XmlDataCollectionConfigStorage.storedGroupFiles(configurationManagerService)
+                : Map.of();
         for (final XmlDataCollection collection : loaded.getXmlDataCollections()) {
             for (final XmlSource source : collection.getXmlSources()) {
-                importGroups(collection, source);
+                importGroups(collection, source, groupFiles);
             }
         }
         LOG.info("Loaded XML data collection configuration with {} collections in {} ms.",
@@ -172,68 +177,32 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
         return loaded;
     }
 
-    private void importGroups(final XmlDataCollection collection, final XmlSource source) {
+    private void importGroups(final XmlDataCollection collection, final XmlSource source, final Map<String, JSONObject> groupFiles) {
         if (!source.hasImportGroups()) {
             return;
         }
         for (final String importGroup : source.getImportGroupsList()) {
             final String groupsId = toGroupsConfigId(importGroup);
-            final Optional<XmlGroups> groups;
+            final JSONObject stored = groupFiles.get(groupsId);
+            if (stored == null) {
+                LOG.error("Collection {}, source {}: imported groups '{}' not found (configuration {}/{}), the source collects without them.",
+                        collection.getName(), source.getUrl(), importGroup, GROUPS_CONFIG_NAME, groupsId);
+                continue;
+            }
+            final XmlGroups groups;
             try {
-                groups = read(GROUPS_CONFIG_NAME, groupsId, XmlGroups.class);
+                // converted for each import, so every source gets its own group objects
+                groups = XmlDataCollectionConfigStorage.fromJson(stored, XmlGroups.class);
             } catch (ConfigConversionException e) {
                 // e.g. stored before a schema change; don't let it break the other groups and collections
                 LOG.error("Collection {}, source {}: imported groups '{}' (configuration {}/{}) can not be read and are ignored: {}",
                         collection.getName(), source.getUrl(), importGroup, GROUPS_CONFIG_NAME, groupsId, ConfigConvertUtil.rootCauseMessage(e));
                 continue;
             }
-            if (groups.isPresent()) {
-                LOG.debug("Adding {} groups of {}/{} to source {} of collection {}.",
-                        groups.get().getXmlGroups().size(), GROUPS_CONFIG_NAME, groupsId, source.getUrl(), collection.getName());
-                source.getXmlGroups().addAll(groups.get().getXmlGroups());
-            } else {
-                LOG.error("Collection {}, source {}: imported groups '{}' not found (configuration {}/{}), the source collects without them.",
-                        collection.getName(), source.getUrl(), importGroup, GROUPS_CONFIG_NAME, groupsId);
-            }
+            LOG.debug("Adding {} groups of {}/{} to source {} of collection {}.",
+                    groups.getXmlGroups().size(), GROUPS_CONFIG_NAME, groupsId, source.getUrl(), collection.getName());
+            source.getXmlGroups().addAll(groups.getXmlGroups());
         }
-    }
-
-    private <T> Optional<T> read(final String configName, final String configId, final Class<T> type) {
-        return configurationManagerService.getJSONConfiguration(configName, configId)
-                .map(json -> ConfigConvertUtil.jsonToObject(withoutEmptyContainers(json).toString(), type));
-    }
-
-    /**
-     * Removes empty objects and arrays. The configuration manager fills in an empty object for every optional child
-     * missing in a stored configuration, e.g. {@code "request":{"parameter":[],"header":[]}} for a source without
-     * request. Read as is, such a source would get a {@link org.opennms.protocols.xml.config.Request} where the XML
-     * configuration had none.
-     *
-     * <p>An explicit but empty element is removed as well, so {@code <request/>} is read as no request at all. That
-     * is equivalent: an empty request means the defaults ({@code GET}, no parameters or headers), and so does a
-     * missing one.</p>
-     */
-    public static JSONObject withoutEmptyContainers(final JSONObject json) {
-        for (final String key : new ArrayList<>(json.keySet())) {
-            final Object value = json.get(key);
-            if (value instanceof JSONObject) {
-                withoutEmptyContainers((JSONObject) value);
-                if (((JSONObject) value).isEmpty()) {
-                    json.remove(key);
-                }
-            } else if (value instanceof JSONArray) {
-                final JSONArray array = (JSONArray) value;
-                for (final Object item : array) {
-                    if (item instanceof JSONObject) {
-                        withoutEmptyContainers((JSONObject) item);
-                    }
-                }
-                if (array.isEmpty()) {
-                    json.remove(key);
-                }
-            }
-        }
-        return json;
     }
 
     /**

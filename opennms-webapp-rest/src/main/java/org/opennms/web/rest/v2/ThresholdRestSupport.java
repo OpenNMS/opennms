@@ -21,7 +21,6 @@
  */
 package org.opennms.web.rest.v2;
 
-import org.codehaus.jackson.map.ObjectMapper;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.events.api.EventConstants;
 import org.opennms.netmgt.events.api.EventProxy;
@@ -36,16 +35,6 @@ abstract class ThresholdRestSupport {
     private static final String EVENT_SOURCE = "Web UI";
 
     private ThresholdRestSupport() {
-    }
-
-    /** See {@link ConfigEtags#etagOf}. */
-    static String etagOf(final ObjectMapper objectMapper, final Object dto) {
-        return ConfigEtags.etagOf(objectMapper, dto);
-    }
-
-    /** See {@link ConfigEtags#matchesIfMatch}. */
-    static boolean matchesIfMatch(final String ifMatch, final String etag) {
-        return ConfigEtags.matchesIfMatch(ifMatch, etag);
     }
 
     /**

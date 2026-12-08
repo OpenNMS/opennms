@@ -46,7 +46,7 @@ describe('ThresholdServiceEdit.vue', () => {
   }
 
   const mountComponent = async () => {
-    wrapper = mount(ThresholdServiceEdit, { global: { plugins: [PrimeVue], stubs: { ParameterListEditor: true }}})
+    wrapper = mount(ThresholdServiceEdit, { global: { plugins: [PrimeVue], stubs: { KeyValueListEditor: true }}})
     await flushPromises()
     return wrapper
   }

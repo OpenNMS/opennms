@@ -22,7 +22,7 @@
 
 import { createResultWithPayload, createSuccessResponse } from '@/types/validation'
 import type { ValidationResult, ValidationResultWithPayload } from '@/types/validation'
-import { failure, failureWithPayload, ifMatchHeaders } from './configServiceSupport'
+import { failure, failureWithPayload } from './configServiceSupport'
 import type {
   ThreshdConfiguration,
   ThreshdPackage,
@@ -31,7 +31,7 @@ import type {
   ThresholdGroupSummary,
   ThresholdingMetadata
 } from '@/types/thresholdConfig'
-import { v2 } from './axiosInstances'
+import { ifMatch, v2 } from './axiosInstances'
 
 const thresholdingEndpoint = '/thresholding'
 const threshdEndpoint = '/threshd'
@@ -69,7 +69,7 @@ export const createThresholdGroup = async (group: ThresholdGroup): Promise<Valid
 
 export const updateThresholdGroup = async (name: string, group: ThresholdGroup): Promise<ValidationResult> => {
   try {
-    await v2.put(`${thresholdingEndpoint}/groups/${encodeName(name)}`, group, ifMatchHeaders(group.version))
+    await v2.put(`${thresholdingEndpoint}/groups/${encodeName(name)}`, group, ifMatch(group.version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to save threshold group '${name}'.`)
@@ -78,7 +78,7 @@ export const updateThresholdGroup = async (name: string, group: ThresholdGroup):
 
 export const deleteThresholdGroup = async (name: string, version?: string): Promise<ValidationResult> => {
   try {
-    await v2.delete(`${thresholdingEndpoint}/groups/${encodeName(name)}`, ifMatchHeaders(version))
+    await v2.delete(`${thresholdingEndpoint}/groups/${encodeName(name)}`, ifMatch(version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to delete threshold group '${name}'.`)
@@ -130,7 +130,7 @@ export const getThreshdConfiguration = async (): Promise<ValidationResultWithPay
 
 export const updateThreshdConfiguration = async (config: ThreshdConfiguration): Promise<ValidationResult> => {
   try {
-    await v2.put(`${threshdEndpoint}/config`, config, ifMatchHeaders(config.version))
+    await v2.put(`${threshdEndpoint}/config`, config, ifMatch(config.version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, 'Failed to save the threshd configuration.')
@@ -166,7 +166,7 @@ export const createThreshdPackage = async (pkg: ThreshdPackage): Promise<Validat
 
 export const updateThreshdPackage = async (name: string, pkg: ThreshdPackage): Promise<ValidationResult> => {
   try {
-    await v2.put(`${threshdEndpoint}/packages/${encodeName(name)}`, pkg, ifMatchHeaders(pkg.version))
+    await v2.put(`${threshdEndpoint}/packages/${encodeName(name)}`, pkg, ifMatch(pkg.version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to save threshd package '${name}'.`)
@@ -175,7 +175,7 @@ export const updateThreshdPackage = async (name: string, pkg: ThreshdPackage): P
 
 export const deleteThreshdPackage = async (name: string, version?: string): Promise<ValidationResult> => {
   try {
-    await v2.delete(`${threshdEndpoint}/packages/${encodeName(name)}`, ifMatchHeaders(version))
+    await v2.delete(`${threshdEndpoint}/packages/${encodeName(name)}`, ifMatch(version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to delete threshd package '${name}'.`)

@@ -60,7 +60,8 @@ import org.opennms.web.rest.v2.model.XmlSourceDto;
  *
  * <p>Two normalizations happen on the way out: {@code import-groups} entries are reported as group file ids, also
  * when they are stored as the former file path ({@code xml-datacollection/foo.xml}), and lists are never null.
- * On the way in, strings are trimmed and blank optional values are dropped.</p>
+ * On the way in, strings are trimmed, blank optional values are dropped and {@code import-groups} entries are
+ * stored as group file ids.</p>
  */
 public final class XmlCollectionConfigMapper {
 
@@ -217,7 +218,11 @@ public final class XmlCollectionConfigMapper {
         final XmlSource source = new XmlSource();
         source.setUrl(trim(dto.getUrl()));
         source.setRequest(toEntity(dto.getRequest()));
-        source.setImportGroupsList(trimmedNonBlank(dto.getImportGroups()));
+        // stored as group file ids, also when given as the former path (xml-datacollection/foo.xml)
+        source.setImportGroupsList(trimmedNonBlank(dto.getImportGroups()).stream()
+                .map(XmlDataCollectionConfigDaoCm::toGroupsConfigId)
+                .distinct()
+                .collect(Collectors.toCollection(ArrayList::new)));
         source.setXmlGroups(map(dto.getGroups(), XmlCollectionConfigMapper::toEntity));
         return source;
     }

@@ -1,5 +1,5 @@
 <template>
-  <ThresholdEditPage
+  <ConfigEditPage
     v-if="isLoaded"
     :title="isCreate ? 'Create New XML Data Collection' : 'Edit XML Data Collection'"
     sectionTitle="Basic Information"
@@ -21,7 +21,13 @@
       />
     </FormField>
     <small v-if="isRenamed" class="field-hint warning" data-test="xml-collection-rename-warning">
-      Collectd services that use '{{ collectionName }}' are not updated; change their collection parameter as well.
+      <template v-if="usedBy.length">
+        Collectd services {{ usedBy.join(', ') }} use '{{ collectionName }}' and are not updated: they stop collecting
+        it until their collection parameter is changed as well.
+      </template>
+      <template v-else>
+        Collectd services that use '{{ collectionName }}' are not updated; change their collection parameter as well.
+      </template>
     </small>
     <div class="spacer"></div>
     <FormField label="Step (seconds)" for="xml-collection-step" required :error="errors.step" :info="XML_FIELD_HINTS.step">
@@ -45,7 +51,7 @@
         @update:modelValue="draft.rrd.rras = $event"
       />
     </FormField>
-  </ThresholdEditPage>
+  </ConfigEditPage>
 </template>
 
 <script setup lang="ts">
@@ -53,13 +59,14 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FormField from '@/components/Common/FormField.vue'
 import StringListEditor from '@/components/Common/StringListEditor.vue'
-import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
+import ConfigEditPage from '@/components/Common/ConfigEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { cloneState } from '@/lib/utils'
 import { XML_FIELD_HINTS } from '@/lib/xmlCollectionHelpText'
 import { COLLECTIONS_TAB_PATH, collectionPath, nameFromParam } from '@/lib/xmlCollectionRoutes'
 import { hasErrors, validateCollectionBasics } from '@/lib/xmlCollectionValidator'
 import { getDefaultCollection, useXmlCollectionConfigStore } from '@/stores/xmlCollectionConfigStore'
+import { isPreconditionFailed } from '@/types/validation'
 import type { XmlCollection } from '@/types/xmlCollectionConfig'
 import { OnmsInputNumber, OnmsInputText } from '@opennms/onms-ui'
 
@@ -70,30 +77,48 @@ const { report } = useActionFeedback()
 
 const isLoaded = ref(false)
 const isSaving = ref(false)
+// Set when loading failed for another reason than a missing collection, e.g. a 500.
+const loadFailed = ref(false)
 const draft = ref<XmlCollection>(getDefaultCollection())
 
 const isCreate = computed(() => route.name === 'XML Collection Create')
 const collectionName = computed(() => nameFromParam(route.params.name))
 const isRenamed = computed(() => !isCreate.value && draft.value.name.trim() !== collectionName.value)
 
-const notFoundMessage = computed(() =>
-  !isCreate.value && !store.currentCollection ? `No XML data collection named '${collectionName.value}' exists.` : undefined
-)
+const notFoundMessage = computed(() => {
+  if (isCreate.value || store.currentCollection) {
+    return undefined
+  }
+  return loadFailed.value
+    ? `XML data collection '${collectionName.value}' could not be loaded.`
+    : `No XML data collection named '${collectionName.value}' exists.`
+})
+
+const usedBy = computed(() => store.currentCollection?.usedBy ?? [])
 
 const errors = computed(() =>
   validateCollectionBasics(
     draft.value.name,
     draft.value.rrd,
     // On edit the collection's own name is obviously taken; exclude it so the form does not fight itself.
-    store.collectionNames.filter(name => isCreate.value || name !== collectionName.value)
+    store.collectionNames.filter(name => isCreate.value || name !== collectionName.value),
+    isCreate.value ? undefined : collectionName.value
   )
 )
 
 onMounted(async () => {
   if (isCreate.value) {
-    await store.fetchCollections()
+    report(await store.fetchCollections())
   } else {
-    await Promise.all([store.fetchCollection(collectionName.value), store.fetchCollections()])
+    const [collection, collections] = await Promise.all([store.fetchCollection(collectionName.value), store.fetchCollections()])
+    // A missing collection is the not-found message; other failures are reported, without the list the name
+    // check cannot tell taken names.
+    loadFailed.value = !collection.success && collection.status !== 404
+    for (const result of [collection, collections]) {
+      if (!result.success && result.status !== 404) {
+        report(result)
+      }
+    }
 
     if (store.currentCollection) {
       const loaded = cloneState(store.currentCollection)
@@ -128,6 +153,11 @@ const onSave = async () => {
 
   if (report(result, isCreate.value ? 'XML data collection created.' : 'XML data collection saved.')) {
     router.push(collectionPath(collection.name))
+  } else if (!isCreate.value && isPreconditionFailed(result)) {
+    // The store has loaded the current collection. Saving this draft again would overwrite the other change
+    // with the stale name and RRD settings, so drop it and show the current collection instead, as the source
+    // and threshold edit pages do.
+    goBack()
   }
 }
 </script>

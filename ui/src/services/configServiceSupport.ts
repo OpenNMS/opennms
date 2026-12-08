@@ -21,59 +21,25 @@
 ///
 
 import axios from 'axios'
-import { createFailureResult, createResultWithPayload } from '@/types/validation'
+import { createFailureResult } from '@/types/validation'
 import type { ValidationResult, ValidationResultWithPayload } from '@/types/validation'
+import { serverMessage } from './serverMessage'
 
 // Error handling shared by the configuration services that write with If-Match (thresholds, XML collector).
 
 /**
- * Pulls the server's own message out of an axios error so validation failures reach the user verbatim
- * ("ds-name ... is longer than 19 characters") instead of a generic "request failed".
+ * A failed request as a result: the server's own message when it sent one (so validation failures such as
+ * "ds-name ... is longer than 19 characters" reach the user verbatim), else the fallback; never an HTML error
+ * page. Carries the HTTP status, so callers tell a 404 from a 500 and a stale copy (412) from an invalid change.
  */
-export const getErrorMessage = (error: unknown, fallbackMessage: string): string => {
-  if (axios.isAxiosError(error)) {
-    const responseData = error.response?.data
-
-    if (typeof responseData === 'string' && responseData.trim().length > 0) {
-      return responseData
-    }
-
-    if (
-      responseData &&
-      typeof responseData === 'object' &&
-      'message' in responseData &&
-      typeof responseData.message === 'string' &&
-      responseData.message.trim().length > 0
-    ) {
-      return responseData.message
-    }
-
-    if (typeof error.message === 'string' && error.message.trim().length > 0) {
-      return error.message
-    }
-  }
-
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message
-  }
-
-  return fallbackMessage
-}
-
 export const failure = (error: unknown, fallbackMessage: string): ValidationResult => {
   console.error(fallbackMessage, error)
-  const result = createFailureResult(getErrorMessage(error, fallbackMessage))
-  // The stores tell a 412 apart: it means the copy they hold is stale, not that the change was invalid.
+  const result = createFailureResult(serverMessage(error, fallbackMessage))
   if (axios.isAxiosError(error) && error.response) {
     result.status = error.response.status
   }
   return result
 }
 
-export const failureWithPayload = <T>(error: unknown, fallbackMessage: string): ValidationResultWithPayload<T> => {
-  console.error(fallbackMessage, error)
-  return createResultWithPayload<T>(false, getErrorMessage(error, fallbackMessage))
-}
-
-/** The ETag a GET returned, ready to be sent back as If-Match. */
-export const ifMatchHeaders = (version?: string) => (version ? { headers: { 'If-Match': `"${version}"` }} : undefined)
+export const failureWithPayload = <T>(error: unknown, fallbackMessage: string): ValidationResultWithPayload<T> =>
+  ({ ...failure(error, fallbackMessage), payload: undefined })

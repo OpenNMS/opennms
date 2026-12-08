@@ -31,8 +31,8 @@ import type {
   XmlGroupFileSummary,
   XmlUploadResult
 } from '@/types/xmlCollectionConfig'
-import { v2 } from './axiosInstances'
-import { failure, failureWithPayload, ifMatchHeaders } from './configServiceSupport'
+import { ifMatch, v2 } from './axiosInstances'
+import { failure, failureWithPayload } from './configServiceSupport'
 
 const endpoint = '/xml-collection'
 
@@ -89,7 +89,7 @@ export const createXmlCollection = async (collection: XmlCollection): Promise<Va
 
 export const updateXmlCollection = async (name: string, collection: XmlCollection): Promise<ValidationResult> => {
   try {
-    await v2.put(`${endpoint}/collections/${encode(name)}`, collection, ifMatchHeaders(collection.version))
+    await v2.put(`${endpoint}/collections/${encode(name)}`, collection, ifMatch(collection.version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to save XML data collection '${name}'.`)
@@ -98,7 +98,7 @@ export const updateXmlCollection = async (name: string, collection: XmlCollectio
 
 export const deleteXmlCollection = async (name: string, version?: string): Promise<ValidationResult> => {
   try {
-    await v2.delete(`${endpoint}/collections/${encode(name)}`, ifMatchHeaders(version))
+    await v2.delete(`${endpoint}/collections/${encode(name)}`, ifMatch(version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to delete XML data collection '${name}'.`)
@@ -136,7 +136,7 @@ export const createXmlGroupFile = async (groupFile: XmlGroupFile): Promise<Valid
 
 export const updateXmlGroupFile = async (groupFile: XmlGroupFile): Promise<ValidationResult> => {
   try {
-    await v2.put(`${endpoint}/groups/${encode(groupFile.id)}`, groupFile, ifMatchHeaders(groupFile.version))
+    await v2.put(`${endpoint}/groups/${encode(groupFile.id)}`, groupFile, ifMatch(groupFile.version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to save group file '${groupFile.id}'.`)
@@ -145,7 +145,7 @@ export const updateXmlGroupFile = async (groupFile: XmlGroupFile): Promise<Valid
 
 export const deleteXmlGroupFile = async (id: string, version?: string): Promise<ValidationResult> => {
   try {
-    await v2.delete(`${endpoint}/groups/${encode(id)}`, ifMatchHeaders(version))
+    await v2.delete(`${endpoint}/groups/${encode(id)}`, ifMatch(version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to delete group file '${id}'.`)
@@ -200,6 +200,6 @@ export const uploadXmlCollectionXml = async (file: File, id?: string): Promise<V
     const response = await v2.post(`${endpoint}/upload/xml`, formData)
     return createResultWithPayload<XmlUploadResult>(true, '', response.data)
   } catch (error) {
-    return { ...failure(error, `Failed to import '${file.name}'.`), payload: undefined }
+    return failureWithPayload<XmlUploadResult>(error, `Failed to import '${file.name}'.`)
   }
 }

@@ -76,7 +76,7 @@
       </template>
     </OnmsConfirmationDialog>
 
-    <ThresholdHelpDialog
+    <ConfigHelpDialog
       :visible="isHelpVisible"
       title="Group files"
       :text="GROUP_FILES_HELP"
@@ -90,7 +90,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import ThresholdHelpDialog from '@/components/ThresholdConfiguration/Common/ThresholdHelpDialog.vue'
+import ConfigHelpDialog from '@/components/Common/ConfigHelpDialog.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { GROUP_FILES_HELP } from '@/lib/xmlCollectionHelpText'
 import { GROUP_FILE_CREATE_PATH, groupFilePath } from '@/lib/xmlCollectionRoutes'
@@ -128,7 +128,7 @@ const onConfirmDelete = async () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/components/ThresholdConfiguration/Common/info-icon-button' as *;
+@use '@/components/Common/info-icon-button' as *;
 @use '@/components/XmlCollectionConfiguration/xml-table' as *;
 
 .info-icon-button {

@@ -5,7 +5,7 @@
         <BreadCrumbs :items="breadcrumbs" />
       </div>
     </div>
-    <ThresholdEditPage
+    <ConfigEditPage
       v-if="isLoaded"
       :title="isCreate ? 'Create New Group File' : `Group File '${groupFileId}'`"
       sectionTitle="Groups"
@@ -45,7 +45,7 @@
         :resourceTypes="store.metadata.resourceTypes"
         :attributeTypes="store.metadata.attributeTypes"
       />
-    </ThresholdEditPage>
+    </ConfigEditPage>
   </div>
 </template>
 
@@ -54,7 +54,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FormField from '@/components/Common/FormField.vue'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
-import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
+import ConfigEditPage from '@/components/Common/ConfigEditPage.vue'
 import XmlGroupListEditor from '@/components/XmlCollectionConfiguration/XmlGroupListEditor.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { cloneState } from '@/lib/utils'
@@ -77,6 +77,8 @@ const { report } = useActionFeedback()
 
 const isLoaded = ref(false)
 const isSaving = ref(false)
+// Set when loading failed for another reason than a missing group file, e.g. a 500.
+const loadFailed = ref(false)
 const draft = ref<XmlGroupFile>(getDefaultGroupFile())
 
 const isCreate = computed(() => route.name === 'XML Group File Create')
@@ -89,9 +91,14 @@ const breadcrumbs = computed(() =>
   ])
 )
 
-const notFoundMessage = computed(() =>
-  !isCreate.value && !store.currentGroupFile ? `No group file with id '${groupFileId.value}' exists.` : undefined
-)
+const notFoundMessage = computed(() => {
+  if (isCreate.value || store.currentGroupFile) {
+    return undefined
+  }
+  return loadFailed.value
+    ? `Group file '${groupFileId.value}' could not be loaded.`
+    : `No group file with id '${groupFileId.value}' exists.`
+})
 
 const usedBy = computed(() => store.groupFiles.find(groupFile => groupFile.id === groupFileId.value)?.usedBy ?? [])
 const idError = computed(() => (isCreate.value ? validateGroupFileId(draft.value.id, store.groupFileIds) : undefined))
@@ -100,11 +107,18 @@ const error = computed(() => idError.value || groupsError.value)
 
 const load = async () => {
   isLoaded.value = false
-  const loads: Promise<unknown>[] = [store.fetchGroupFiles(), store.fetchMetadata()]
-  if (!isCreate.value) {
-    loads.push(store.fetchGroupFile(groupFileId.value))
+  const [groupFiles, metadata, groupFile] = await Promise.all([
+    store.fetchGroupFiles(),
+    store.fetchMetadata(),
+    isCreate.value ? Promise.resolve(null) : store.fetchGroupFile(groupFileId.value)
+  ])
+  // A missing group file is the not-found message; other failures are reported.
+  loadFailed.value = !!groupFile && !groupFile.success && groupFile.status !== 404
+  for (const result of [groupFiles, metadata, groupFile]) {
+    if (result && !result.success && result.status !== 404) {
+      report(result)
+    }
   }
-  await Promise.all(loads)
 
   draft.value = !isCreate.value && store.currentGroupFile ? cloneState(store.currentGroupFile) : getDefaultGroupFile()
   isLoaded.value = true
@@ -131,8 +145,9 @@ const onSave = async () => {
   isSaving.value = false
 
   if (!report(result, isCreate.value ? 'Group file created.' : 'Group file saved.')) {
-    // After a 412 the store holds the current version; show it rather than the stale edit. Other failures keep
-    // the edit, so the user can fix it.
+    // After a 412 the store holds the current version. As on the other edit pages, the stale edit is dropped
+    // and the current version shown; this page is the group file's own page, so that happens in place rather
+    // than by going back. Other failures keep the edit, so the user can fix it.
     if (isPreconditionFailed(result) && store.currentGroupFile) {
       draft.value = cloneState(store.currentGroupFile)
     }

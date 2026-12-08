@@ -54,21 +54,24 @@ import javax.xml.stream.XMLStreamReader;
 import org.apache.cxf.jaxrs.ext.multipart.Attachment;
 import org.codehaus.jackson.map.ObjectMapper;
 import org.opennms.core.xml.JaxbUtils;
-import org.opennms.features.config.dao.api.ConfigDefinition;
 import org.opennms.features.config.exception.ValidationException;
 import org.opennms.features.config.service.api.ConfigurationManagerService;
-import org.opennms.features.config.service.api.JsonAsString;
-import org.opennms.features.config.service.util.ConfigConvertUtil;
 import org.opennms.netmgt.collection.api.AttributeType;
+import org.opennms.netmgt.config.api.CollectdConfigFactory;
+import org.opennms.netmgt.config.collectd.Collector;
+import org.opennms.netmgt.config.collectd.Package;
+import org.opennms.netmgt.config.collectd.Parameter;
+import org.opennms.netmgt.config.collectd.Service;
 import org.opennms.netmgt.dao.api.ResourceDao;
 import org.opennms.netmgt.dao.support.GenericIndexResourceType;
 import org.opennms.netmgt.model.OnmsResourceType;
 import org.opennms.protocols.xml.config.XmlDataCollection;
 import org.opennms.protocols.xml.config.XmlDataCollectionConfig;
 import org.opennms.protocols.xml.config.XmlGroups;
+import org.opennms.protocols.xml.collector.XmlCollector;
 import org.opennms.protocols.xml.config.XmlSource;
 import org.opennms.protocols.xml.dao.cm.XmlDataCollectionConfigDaoCm;
-import org.opennms.web.api.Authentication;
+import org.opennms.protocols.xml.dao.cm.XmlDataCollectionConfigStorage;
 import org.opennms.web.rest.v2.api.XmlCollectionConfigRestApi;
 import org.opennms.web.rest.v2.mapper.XmlCollectionConfigMapper;
 import org.opennms.web.rest.v2.model.DsTypeDto;
@@ -82,7 +85,6 @@ import org.opennms.web.rest.v2.model.XmlGroupFileSummaryDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
 
 /**
  * Edits the XML collector configuration held by the configuration manager: {@code xml-datacollection-config}
@@ -90,22 +92,24 @@ import org.springframework.stereotype.Service;
  * configuration each).
  *
  * <p>Reads go straight to the configuration manager and return the configuration as stored, that is without the
- * {@code import-groups} resolution {@link XmlDataCollectionConfigDaoCm} applies for the collector. Writes are
- * serialized by a lock of this service, which is the only writer apart from upgrades. The collector picks every
- * change up by itself: {@link XmlDataCollectionConfigDaoCm} drops its cache on each configuration manager event.</p>
+ * {@code import-groups} resolution {@link XmlDataCollectionConfigDaoCm} applies for the collector; both share
+ * {@link XmlDataCollectionConfigStorage} for that. The collector picks every change up by itself:
+ * {@link XmlDataCollectionConfigDaoCm} drops its cache on each configuration manager event.</p>
+ *
+ * <p>A lock of this service serializes its own read-modify-write cycles, so two requests to it never overwrite each
+ * other. It does not cover other writers: the generic configuration manager REST API and upgrades write the same
+ * configurations without it. The ETags still catch such a change between a client's read and its write.</p>
  */
-@Service
+@org.springframework.stereotype.Service
 public class XmlCollectionConfigRestService implements XmlCollectionConfigRestApi {
 
     private static final Logger LOG = LoggerFactory.getLogger(XmlCollectionConfigRestService.class);
 
-    static final String CONFIG_NAME = XmlDataCollectionConfigDaoCm.CONFIG_NAME;
-    static final String GROUPS_CONFIG_NAME = XmlDataCollectionConfigDaoCm.GROUPS_CONFIG_NAME;
-    static final String CONFIG_ID = ConfigDefinition.DEFAULT_CONFIG_ID;
+    /** The collectd service parameter that names the XML data collection. */
+    private static final String COLLECTION_PARAMETER = "collection";
 
     private static final String READ_FAILED = "Failed to retrieve the XML collector configuration.";
     private static final String WRITE_FAILED = "Failed to persist the XML collector configuration.";
-    private static final String XML_EXTENSION = ".xml";
 
     // The REST stack is wired to the codehaus JsonProvider; ETags and the download must use the same mapper.
     private static final ObjectMapper objectMapper = new ObjectMapper();
@@ -115,6 +119,9 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
 
     @Autowired
     private ResourceDao resourceDao;
+
+    @Autowired
+    private CollectdConfigFactory collectdConfigFactory;
 
     private final ReentrantLock writeLock = new ReentrantLock();
 
@@ -151,9 +158,14 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
     @Override
     public Response getCollections(final SecurityContext securityContext) {
         try {
+            final Map<String, List<String>> users = collectdUsers();
             final List<XmlCollectionSummaryDto> summaries = readConfig().getXmlDataCollections().stream()
                     .sorted(Comparator.comparing(XmlDataCollection::getName, Comparator.nullsLast(String::compareTo)))
-                    .map(XmlCollectionConfigMapper::toSummaryDto)
+                    .map(collection -> {
+                        final XmlCollectionSummaryDto dto = XmlCollectionConfigMapper.toSummaryDto(collection);
+                        dto.setUsedBy(users.getOrDefault(collection.getName(), List.of()));
+                        return dto;
+                    })
                     .collect(Collectors.toList());
             return Response.ok(summaries).build();
         } catch (final Exception e) {
@@ -170,8 +182,10 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
                 return notFound(unknownCollection(name));
             }
             final XmlCollectionDto dto = XmlCollectionConfigMapper.toDto(collection.get());
+            // the version covers the stored collection only; usedBy comes from collectd's configuration
             final String etag = ConfigEtags.etagOf(objectMapper, dto);
             dto.setVersion(etag);
+            dto.setUsedBy(collectdUsers().getOrDefault(name, List.of()));
             return Response.ok(dto).tag(etag).build();
         } catch (final Exception e) {
             LOG.error("Failed to retrieve XML data collection {}.", name, e);
@@ -185,6 +199,10 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
             final String message = XmlCollectionConfigValidator.validateCollection(collection, groupFileIds());
             if (message != null) {
                 return badRequest(message);
+            }
+            final String nameMessage = XmlCollectionConfigValidator.validateCollectionName(collection.getName());
+            if (nameMessage != null) {
+                return badRequest(nameMessage);
             }
             final String name = collection.getName().trim();
             final XmlDataCollectionConfig config = readConfig();
@@ -208,6 +226,12 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
                 return badRequest(message);
             }
             final String newName = collection.getName().trim();
+            if (!newName.equals(name)) {
+                final String nameMessage = XmlCollectionConfigValidator.validateCollectionName(newName);
+                if (nameMessage != null) {
+                    return badRequest(nameMessage);
+                }
+            }
             final XmlDataCollectionConfig config = readConfig();
             final Optional<XmlDataCollection> existing = findCollection(config, name);
             if (existing.isEmpty()) {
@@ -238,6 +262,10 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
             }
             if (!ConfigEtags.matchesIfMatch(ifMatch, ConfigEtags.etagOf(objectMapper, XmlCollectionConfigMapper.toDto(existing.get())))) {
                 return preconditionFailed("XML data collection '" + name + "' has changed since it was read.");
+            }
+            final List<String> users = collectdUsers().getOrDefault(name, List.of());
+            if (!users.isEmpty()) {
+                return conflict("XML data collection '" + name + "' is used by collectd services: " + String.join(", ", users) + ".");
             }
             config.setXmlDataCollections(config.getXmlDataCollections().stream()
                     .filter(candidate -> candidate != existing.get())
@@ -282,7 +310,7 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
 
     @Override
     public Response createGroupFile(final XmlGroupFileDto groupFile, final SecurityContext securityContext) {
-        final String message = XmlCollectionConfigValidator.validateGroupFile(groupFile);
+        final String message = XmlCollectionConfigValidator.validateGroupFile(groupFile, true);
         if (message != null) {
             return badRequest(message);
         }
@@ -291,8 +319,7 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
             if (groupFileIds().contains(id)) {
                 return conflict("Group file '" + id + "' already exists.");
             }
-            configurationManagerService.registerConfiguration(GROUPS_CONFIG_NAME, id,
-                    toJson(XmlCollectionConfigMapper.toEntity(groupFile)));
+            XmlDataCollectionConfigStorage.writeGroupFile(configurationManagerService, id, XmlCollectionConfigMapper.toEntity(groupFile), false);
             return Response.created(UriBuilder.fromPath("xml-collection/groups/{id}").build(id)).build();
         });
     }
@@ -306,7 +333,8 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
         if (groupFile != null) {
             groupFile.setId(id);
         }
-        final String message = XmlCollectionConfigValidator.validateGroupFile(groupFile);
+        // an existing id is kept as it is, also when the upgrade gave it a form GROUP_FILE_ID does not allow
+        final String message = XmlCollectionConfigValidator.validateGroupFile(groupFile, false);
         if (message != null) {
             return badRequest(message);
         }
@@ -318,8 +346,7 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
             if (!ConfigEtags.matchesIfMatch(ifMatch, ConfigEtags.etagOf(objectMapper, XmlCollectionConfigMapper.toGroupFileDto(id, existing.get())))) {
                 return preconditionFailed("Group file '" + id + "' has changed since it was read.");
             }
-            configurationManagerService.updateConfiguration(GROUPS_CONFIG_NAME, id,
-                    toJson(XmlCollectionConfigMapper.toEntity(groupFile)), true);
+            XmlDataCollectionConfigStorage.writeGroupFile(configurationManagerService, id, XmlCollectionConfigMapper.toEntity(groupFile), true);
             return Response.noContent().build();
         });
     }
@@ -338,7 +365,7 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
             if (!users.isEmpty()) {
                 return conflict("Group file '" + id + "' is imported by collections: " + String.join(", ", users) + ".");
             }
-            configurationManagerService.unregisterConfiguration(GROUPS_CONFIG_NAME, id);
+            XmlDataCollectionConfigStorage.deleteGroupFile(configurationManagerService, id);
             return Response.noContent().build();
         });
     }
@@ -351,7 +378,6 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
             final XmlCollectionMetadataDto dto = new XmlCollectionMetadataDto();
             dto.setAttributeTypes(Arrays.stream(AttributeType.values()).map(AttributeType::getName).collect(Collectors.toList()));
             dto.setResourceTypes(buildResourceTypes());
-            dto.setGroupFiles(new ArrayList<>(groupFileIds()));
             return Response.ok(dto).build();
         } catch (final Exception e) {
             LOG.error("Failed to build the XML collector metadata.", e);
@@ -381,9 +407,7 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
 
     @Override
     public Response downloadConfiguration(final SecurityContext securityContext) {
-        if (!isAdmin(securityContext)) {
-            return forbidden("Admin role required to download the XML collector configuration.");
-        }
+        // Like every endpoint here, admin only by the Spring Security rule for /api/v2/xml-collection/**.
         try {
             final XmlDataCollectionConfig config = readConfig();
             final XmlCollectionConfigDto dto = new XmlCollectionConfigDto();
@@ -408,9 +432,6 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
 
     @Override
     public Response uploadConfiguration(final Attachment attachment, final SecurityContext securityContext) {
-        if (!isAdmin(securityContext)) {
-            return forbidden("Admin role required to upload the XML collector configuration.");
-        }
         if (attachment == null) {
             return badRequest("Missing uploaded file.");
         }
@@ -423,42 +444,58 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
             return badRequest("Invalid XML collector JSON configuration.");
         }
 
-        // Validate everything before anything is written.
         final String rrdMessage = XmlCollectionConfigValidator.validateRrdRepository(dto.getRrdRepository());
         if (rrdMessage != null) {
             return badRequest(rrdMessage);
         }
         final List<XmlGroupFileDto> groupFiles = dto.getGroupFiles() == null ? List.of() : dto.getGroupFiles();
-        final Set<String> uploadedIds = new LinkedHashSet<>();
-        for (final XmlGroupFileDto groupFile : groupFiles) {
-            final String message = XmlCollectionConfigValidator.validateGroupFile(groupFile);
-            if (message != null) {
-                return badRequest(message);
-            }
-            if (!uploadedIds.add(groupFile.getId().trim())) {
-                return badRequest("The uploaded configuration contains group file '" + groupFile.getId().trim() + "' more than once.");
-            }
-        }
         final List<XmlCollectionDto> collections = dto.getCollections() == null ? List.of() : dto.getCollections();
-        final String collectionsMessage = validateCollections(collections, uploadedIds);
-        if (collectionsMessage != null) {
-            return badRequest(collectionsMessage);
-        }
 
         return write(() -> {
+            // Validate everything before anything is written. Ids and names stored before need not follow the
+            // rules for new ones.
+            final XmlDataCollectionConfig stored = readConfig();
             final Set<String> existingIds = groupFileIds();
+            final Set<String> uploadedIds = new LinkedHashSet<>();
             for (final XmlGroupFileDto groupFile : groupFiles) {
-                writeGroupFile(groupFile.getId().trim(), XmlCollectionConfigMapper.toEntity(groupFile), existingIds);
-            }
-            final XmlDataCollectionConfig config = new XmlDataCollectionConfig();
-            config.setRrdRepository(dto.getRrdRepository().trim());
-            config.setXmlDataCollections(collections.stream().map(XmlCollectionConfigMapper::toEntity).collect(Collectors.toCollection(ArrayList::new)));
-            writeConfig(config);
-            // Last, so that no collection ever refers to a group file that is gone.
-            for (final String id : existingIds) {
-                if (!uploadedIds.contains(id)) {
-                    configurationManagerService.unregisterConfiguration(GROUPS_CONFIG_NAME, id);
+                final String id = groupFile == null || groupFile.getId() == null ? null : groupFile.getId().trim();
+                final String message = XmlCollectionConfigValidator.validateGroupFile(groupFile, !existingIds.contains(id));
+                if (message != null) {
+                    return badRequest(message);
                 }
+                if (!uploadedIds.add(id)) {
+                    return badRequest("The uploaded configuration contains group file '" + id + "' more than once.");
+                }
+            }
+            final String collectionsMessage = validateCollections(collections, uploadedIds, stored);
+            if (collectionsMessage != null) {
+                return badRequest(collectionsMessage);
+            }
+
+            // The configuration manager validates each write against the schema and may refuse any of them. Put
+            // everything back then, so a failed upload leaves no part of it behind.
+            final XmlDataCollectionConfigStorage.Snapshot snapshot = XmlDataCollectionConfigStorage.snapshot(configurationManagerService);
+            try {
+                for (final XmlGroupFileDto groupFile : groupFiles) {
+                    final String id = groupFile.getId().trim();
+                    XmlDataCollectionConfigStorage.writeGroupFile(configurationManagerService, id,
+                            XmlCollectionConfigMapper.toEntity(groupFile), existingIds.contains(id));
+                }
+                final XmlDataCollectionConfig config = new XmlDataCollectionConfig();
+                config.setRrdRepository(dto.getRrdRepository().trim());
+                config.setXmlDataCollections(collections.stream().map(XmlCollectionConfigMapper::toEntity).collect(Collectors.toCollection(ArrayList::new)));
+                writeConfig(config);
+                // Last, so that no collection ever refers to a group file that is gone.
+                for (final String id : existingIds) {
+                    if (!uploadedIds.contains(id)) {
+                        XmlDataCollectionConfigStorage.deleteGroupFile(configurationManagerService, id);
+                    }
+                }
+            } catch (final RuntimeException e) {
+                if (!snapshot.restore()) {
+                    LOG.error("The XML collector configuration could not be fully restored after a failed upload; check it.");
+                }
+                throw e;
             }
             return Response.ok().build();
         });
@@ -466,9 +503,6 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
 
     @Override
     public Response uploadXml(final Attachment attachment, final String id, final SecurityContext securityContext) {
-        if (!isAdmin(securityContext)) {
-            return forbidden("Admin role required to upload the XML collector configuration.");
-        }
         if (attachment == null) {
             return badRequest("Missing uploaded file.");
         }
@@ -507,7 +541,7 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
                 .map(XmlCollectionConfigMapper::toDto)
                 .collect(Collectors.toList());
         return write(() -> {
-            final String message = validateCollections(collections, groupFileIds());
+            final String message = validateCollections(collections, groupFileIds(), readConfig());
             if (message != null) {
                 return badRequest(message + (message.contains("does not exist") ? " Upload the group files first." : ""));
             }
@@ -524,13 +558,14 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
 
     private Response importGroupFileXml(final String id, final XmlGroups uploaded) {
         final XmlGroupFileDto dto = XmlCollectionConfigMapper.toGroupFileDto(id, uploaded);
-        final String message = XmlCollectionConfigValidator.validateGroupFile(dto);
-        if (message != null) {
-            return badRequest(message);
-        }
-        final String groupFileId = id.trim();
         return write(() -> {
-            writeGroupFile(groupFileId, XmlCollectionConfigMapper.toEntity(dto), groupFileIds());
+            final boolean exists = id != null && groupFileIds().contains(id.trim());
+            final String message = XmlCollectionConfigValidator.validateGroupFile(dto, !exists);
+            if (message != null) {
+                return badRequest(message);
+            }
+            final String groupFileId = id.trim();
+            XmlDataCollectionConfigStorage.writeGroupFile(configurationManagerService, groupFileId, XmlCollectionConfigMapper.toEntity(dto), exists);
             final Map<String, Object> result = new LinkedHashMap<>();
             result.put("type", "groupFile");
             result.put("id", groupFileId);
@@ -538,12 +573,24 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
         });
     }
 
-    private static String validateCollections(final List<XmlCollectionDto> collections, final Set<String> groupFileIds) {
+    /**
+     * Validates collections that replace every stored one.
+     *
+     * @param stored the configuration they replace; only names not in it are checked as new names
+     */
+    private static String validateCollections(final List<XmlCollectionDto> collections, final Set<String> groupFileIds,
+                                              final XmlDataCollectionConfig stored) {
         final Set<String> names = new HashSet<>();
         for (final XmlCollectionDto collection : collections) {
             final String message = XmlCollectionConfigValidator.validateCollection(collection, groupFileIds);
             if (message != null) {
                 return message;
+            }
+            if (findCollection(stored, collection.getName().trim()).isEmpty()) {
+                final String nameMessage = XmlCollectionConfigValidator.validateCollectionName(collection.getName());
+                if (nameMessage != null) {
+                    return nameMessage;
+                }
             }
             if (!names.add(collection.getName().trim())) {
                 return "XML data collection '" + collection.getName().trim() + "' is defined more than once.";
@@ -585,53 +632,57 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
      * @return the stored configuration as is, without resolved {@code import-groups}; an empty one when none is stored
      */
     private XmlDataCollectionConfig readConfig() {
-        return configurationManagerService.getJSONConfiguration(CONFIG_NAME, CONFIG_ID)
-                .map(json -> ConfigConvertUtil.jsonToObject(XmlDataCollectionConfigDaoCm.withoutEmptyContainers(json).toString(),
-                        XmlDataCollectionConfig.class))
-                .orElseGet(XmlDataCollectionConfig::new);
+        return XmlDataCollectionConfigStorage.readConfig(configurationManagerService).orElseGet(XmlDataCollectionConfig::new);
     }
 
     private void writeConfig(final XmlDataCollectionConfig config) {
-        final JsonAsString json = toJson(config);
-        if (configurationManagerService.getJSONConfiguration(CONFIG_NAME, CONFIG_ID).isPresent()) {
-            configurationManagerService.updateConfiguration(CONFIG_NAME, CONFIG_ID, json, true);
-        } else {
-            configurationManagerService.registerConfiguration(CONFIG_NAME, CONFIG_ID, json);
-        }
+        XmlDataCollectionConfigStorage.writeConfig(configurationManagerService, config);
     }
 
     private Set<String> groupFileIds() {
-        return new TreeSet<>(configurationManagerService.getConfigIds(GROUPS_CONFIG_NAME));
+        return XmlDataCollectionConfigStorage.groupFileIds(configurationManagerService);
     }
 
     private Optional<XmlGroups> readGroupFile(final String id) {
-        if (id == null || !groupFileIds().contains(id)) {
-            return Optional.empty();
-        }
-        return configurationManagerService.getJSONConfiguration(GROUPS_CONFIG_NAME, id)
-                .map(json -> ConfigConvertUtil.jsonToObject(XmlDataCollectionConfigDaoCm.withoutEmptyContainers(json).toString(),
-                        XmlGroups.class));
+        return XmlDataCollectionConfigStorage.readGroupFile(configurationManagerService, id);
     }
 
-    /** @return every group file, sorted by id */
+    /** @return every group file, sorted by id, read with one access to the configuration manager */
     private Map<String, XmlGroups> readGroupFiles() {
-        final Map<String, XmlGroups> groupFiles = new TreeMap<>();
-        for (final String id : groupFileIds()) {
-            readGroupFile(id).ifPresent(groups -> groupFiles.put(id, groups));
-        }
-        return groupFiles;
+        return XmlDataCollectionConfigStorage.readGroupFiles(configurationManagerService);
     }
 
-    private void writeGroupFile(final String id, final XmlGroups groups, final Set<String> existingIds) {
-        if (existingIds.contains(id)) {
-            configurationManagerService.updateConfiguration(GROUPS_CONFIG_NAME, id, toJson(groups), true);
-        } else {
-            configurationManagerService.registerConfiguration(GROUPS_CONFIG_NAME, id, toJson(groups));
+    /**
+     * The collectd services that collect XML data collections, as collectd runs them: the configuration it has
+     * loaded, which an edit of {@code collectd-configuration.xml} only changes once collectd reloads it.
+     *
+     * @return for each collection name, the {@code package/service} entries that name it in their
+     * {@value #COLLECTION_PARAMETER} parameter, of services whose collector is an {@link XmlCollector}
+     */
+    private Map<String, List<String>> collectdUsers() {
+        final Set<String> xmlServices = collectdConfigFactory.getCollectors().stream()
+                .filter(collector -> XmlCollector.class.getName().equals(collector.getClassName()))
+                .map(Collector::getService)
+                .collect(Collectors.toSet());
+        final Map<String, List<String>> users = new TreeMap<>();
+        if (xmlServices.isEmpty()) {
+            return users;
         }
-    }
-
-    private static JsonAsString toJson(final Object config) {
-        return new JsonAsString(ConfigConvertUtil.objectToJson(config));
+        for (final Package pkg : collectdConfigFactory.getPackages()) {
+            for (final Service service : pkg.getServices()) {
+                if (!xmlServices.contains(service.getName())) {
+                    continue;
+                }
+                service.getParameters().stream()
+                        .filter(parameter -> COLLECTION_PARAMETER.equals(parameter.getKey()))
+                        .map(Parameter::getValue)
+                        .filter(Objects::nonNull)
+                        .findFirst()
+                        .ifPresent(collection -> users.computeIfAbsent(collection.trim(), k -> new ArrayList<>())
+                                .add(pkg.getName() + "/" + service.getName()));
+            }
+        }
+        return users;
     }
 
     /** @return for each group file id, the names of the collections that import it */
@@ -677,10 +728,6 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
         }
     }
 
-    private static boolean isAdmin(final SecurityContext securityContext) {
-        return securityContext != null && securityContext.isUserInRole(Authentication.ROLE_ADMIN);
-    }
-
     private static String unknownCollection(final String name) {
         return "XML data collection '" + name + "' does not exist.";
     }
@@ -691,10 +738,6 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
 
     private static Response badRequest(final String message) {
         return Response.status(Status.BAD_REQUEST).entity(message).build();
-    }
-
-    private static Response forbidden(final String message) {
-        return Response.status(Status.FORBIDDEN).entity(message).build();
     }
 
     private static Response notFound(final String message) {

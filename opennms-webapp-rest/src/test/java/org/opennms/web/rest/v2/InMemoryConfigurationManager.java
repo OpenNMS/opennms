@@ -37,8 +37,10 @@ import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.json.JSONObject;
+import org.opennms.features.config.dao.api.ConfigData;
 import org.opennms.features.config.exception.ConfigAlreadyExistsException;
 import org.opennms.features.config.exception.ConfigNotFoundException;
+import org.opennms.features.config.exception.ValidationException;
 import org.opennms.features.config.service.api.ConfigurationManagerService;
 import org.opennms.features.config.service.api.JsonAsString;
 
@@ -51,13 +53,24 @@ final class InMemoryConfigurationManager {
     private final Map<String, Map<String, JSONObject>> store = new HashMap<>();
     private final AtomicInteger writes = new AtomicInteger();
     private final ConfigurationManagerService cms = mock(ConfigurationManagerService.class);
+    private volatile String refused;
 
     InMemoryConfigurationManager() {
         when(cms.getJSONConfiguration(anyString(), anyString())).thenAnswer(inv -> Optional
                 .ofNullable(configs(inv.getArgument(0)).get(inv.<String>getArgument(1)))
                 .map(json -> new JSONObject(json.toString())));
         when(cms.getConfigIds(anyString())).thenAnswer(inv -> new TreeSet<>(configs(inv.getArgument(0)).keySet()));
+        when(cms.getConfigData(anyString())).thenAnswer(inv -> {
+            final Map<String, JSONObject> configs = configs(inv.getArgument(0));
+            if (configs.isEmpty()) {
+                return Optional.empty();
+            }
+            final ConfigData<JSONObject> data = new ConfigData<>();
+            configs.forEach((id, json) -> data.getConfigs().put(id, new JSONObject(json.toString())));
+            return Optional.of(data);
+        });
         doAnswer(inv -> {
+            refuse(inv.getArgument(0), inv.getArgument(1));
             final Map<String, JSONObject> configs = configs(inv.getArgument(0));
             if (configs.containsKey(inv.<String>getArgument(1))) {
                 throw new ConfigAlreadyExistsException("exists: " + inv.getArgument(1));
@@ -67,6 +80,7 @@ final class InMemoryConfigurationManager {
             return null;
         }).when(cms).registerConfiguration(anyString(), anyString(), any(JsonAsString.class));
         doAnswer(inv -> {
+            refuse(inv.getArgument(0), inv.getArgument(1));
             final Map<String, JSONObject> configs = configs(inv.getArgument(0));
             if (!configs.containsKey(inv.<String>getArgument(1))) {
                 throw new ConfigNotFoundException("not found: " + inv.getArgument(1));
@@ -80,6 +94,17 @@ final class InMemoryConfigurationManager {
             writes.incrementAndGet();
             return null;
         }).when(cms).unregisterConfiguration(anyString(), anyString());
+    }
+
+    /** Makes the next writes of the configuration fail like a schema violation does, until cleared with null. */
+    void refuseWritesOf(final String configName, final String configId) {
+        refused = configName == null ? null : configName + "/" + configId;
+    }
+
+    private void refuse(final String configName, final String configId) {
+        if ((configName + "/" + configId).equals(refused)) {
+            throw new ValidationException("refused: " + configName + "/" + configId);
+        }
     }
 
     ConfigurationManagerService service() {

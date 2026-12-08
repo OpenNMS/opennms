@@ -10,7 +10,9 @@ import {
 } from '@/services/xmlCollectionConfigService'
 import { v2 } from '@/services/axiosInstances'
 
-vi.mock('@/services/axiosInstances', () => ({
+vi.mock('@/services/axiosInstances', async importOriginal => ({
+  // The real If-Match helper, so the tests check the header the services send.
+  ifMatch: (await importOriginal<typeof import('@/services/axiosInstances')>()).ifMatch,
   v2: {
     get: vi.fn(),
     post: vi.fn(),
@@ -74,6 +76,26 @@ describe('xmlCollectionConfigService', () => {
     expect(result.success).toBe(false)
     expect(result.message).toBe('Group file \'f\' is imported by collections: c.')
     expect(result.status).toBe(409)
+    expect(consoleError).toHaveBeenCalled()
+  })
+
+  test('shows the specific fallback instead of an HTML error page', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(v2.get).mockRejectedValue(httpError(502, '<html><body>Bad Gateway</body></html>'))
+
+    const result = await getXmlCollection('c')
+
+    expect(result.message).toBe('Failed to retrieve XML data collection \'c\'.')
+    expect(consoleError).toHaveBeenCalled()
+  })
+
+  test('tells a missing collection from a failed read', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(v2.get).mockRejectedValueOnce(httpError(404, 'XML data collection \'c\' does not exist.'))
+    vi.mocked(v2.get).mockRejectedValueOnce(httpError(500, 'Failed to retrieve the XML collector configuration.'))
+
+    expect((await getXmlCollection('c')).status).toBe(404)
+    expect((await getXmlCollection('c')).status).toBe(500)
     expect(consoleError).toHaveBeenCalled()
   })
 

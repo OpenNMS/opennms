@@ -35,9 +35,6 @@ public class XmlCollectionMetadataDto {
     @Schema(description = "Valid resource types of a group.")
     private List<DsTypeDto> resourceTypes;
 
-    @Schema(description = "Ids of every shared group file.")
-    private List<String> groupFiles;
-
     public List<String> getAttributeTypes() {
         return attributeTypes;
     }
@@ -52,13 +49,5 @@ public class XmlCollectionMetadataDto {
 
     public void setResourceTypes(final List<DsTypeDto> resourceTypes) {
         this.resourceTypes = resourceTypes;
-    }
-
-    public List<String> getGroupFiles() {
-        return groupFiles;
-    }
-
-    public void setGroupFiles(final List<String> groupFiles) {
-        this.groupFiles = groupFiles;
     }
 }

@@ -17,14 +17,26 @@
             <ul class="rras">
               <li v-for="rra in collection.rrd?.rras ?? []" :key="rra"><code>{{ rra }}</code></li>
             </ul>
+            <p class="meta" data-test="xml-collection-used-by">
+              {{ usedBy.length ? `Collected by collectd services ${usedBy.join(', ')}.` : 'No collectd service collects it.' }}
+            </p>
           </div>
           <div class="header-actions">
             <OnmsButton variant="outlined" data-test="xml-collection-edit" @click="router.push(collectionEditPath(collectionName))">
               Edit
             </OnmsButton>
-            <OnmsButton variant="outlined" severity="danger" data-test="xml-collection-detail-delete" @click="isDeleteVisible = true">
-              Delete
-            </OnmsButton>
+            <!-- Like the group files an import uses: the server refuses to delete a collection collectd uses. -->
+            <span v-onms-tooltip="usedBy.length ? 'Collectd services use this collection; remove them first.' : undefined">
+              <OnmsButton
+                variant="outlined"
+                severity="danger"
+                :disabled="usedBy.length > 0"
+                data-test="xml-collection-detail-delete"
+                @click="isDeleteVisible = true"
+              >
+                Delete
+              </OnmsButton>
+            </span>
           </div>
         </div>
       </TableCard>
@@ -118,7 +130,7 @@
 
     <EmptyList
       v-else-if="isLoaded"
-      :content="{ msg: `No XML data collection named '${collectionName}' exists.` }"
+      :content="{ msg: loadFailed ? `XML data collection '${collectionName}' could not be loaded.` : `No XML data collection named '${collectionName}' exists.` }"
       data-test="xml-collection-not-found"
     />
   </div>
@@ -154,19 +166,24 @@ const store = useXmlCollectionConfigStore()
 const { report } = useActionFeedback()
 
 const isLoaded = ref(false)
+// Set when loading failed for another reason than a missing collection, e.g. a 500.
+const loadFailed = ref(false)
 const isDeleteVisible = ref(false)
 const pendingSourceDelete = ref<number | null>(null)
 
 const collectionName = computed(() => nameFromParam(route.params.name))
 // Only show the loaded collection when it is the one the route asks for, not a leftover of another page.
 const collection = computed(() => (store.currentCollection?.name === collectionName.value ? store.currentCollection : null))
+const usedBy = computed(() => collection.value?.usedBy ?? [])
 const sourceRows = computed(() => (collection.value?.sources ?? []).map((source, index) => ({ source, index })))
 
 const breadcrumbs = computed(() => xmlBreadcrumbs(menuStore.mainMenu, [{ label: collectionName.value }]))
 
 const load = async () => {
   isLoaded.value = false
-  report(await store.fetchCollection(collectionName.value))
+  const result = await store.fetchCollection(collectionName.value)
+  loadFailed.value = !result.success && result.status !== 404
+  report(result)
   isLoaded.value = true
 }
 

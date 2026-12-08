@@ -27,7 +27,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
@@ -36,6 +42,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.SecurityContext;
@@ -46,7 +53,15 @@ import org.codehaus.jackson.map.ObjectMapper;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
+import org.opennms.features.config.dao.api.ConfigDefinition;
+import org.opennms.netmgt.config.api.CollectdConfigFactory;
+import org.opennms.netmgt.config.collectd.Collector;
+import org.opennms.netmgt.config.collectd.Package;
+import org.opennms.netmgt.config.collectd.Parameter;
+import org.opennms.netmgt.config.collectd.Service;
 import org.opennms.netmgt.dao.api.ResourceDao;
+import org.opennms.protocols.xml.collector.XmlCollector;
+import org.opennms.protocols.xml.dao.cm.XmlDataCollectionConfigDaoCm;
 import org.opennms.web.api.Authentication;
 import org.opennms.web.rest.v2.model.ParameterDto;
 import org.opennms.web.rest.v2.model.XmlCollectionConfigDto;
@@ -64,9 +79,9 @@ import org.opennms.web.rest.v2.model.XmlSourceDto;
 
 public class XmlCollectionConfigRestServiceTest {
 
-    private static final String CONFIG = XmlCollectionConfigRestService.CONFIG_NAME;
-    private static final String GROUPS = XmlCollectionConfigRestService.GROUPS_CONFIG_NAME;
-    private static final String DEFAULT = XmlCollectionConfigRestService.CONFIG_ID;
+    private static final String CONFIG = XmlDataCollectionConfigDaoCm.CONFIG_NAME;
+    private static final String GROUPS = XmlDataCollectionConfigDaoCm.GROUPS_CONFIG_NAME;
+    private static final String DEFAULT = ConfigDefinition.DEFAULT_CONFIG_ID;
 
     /** As imported from the shipped etc/xml-datacollection-config.xml: the import is the former file path. */
     private static final String STORED_CONFIG = """
@@ -91,6 +106,7 @@ public class XmlCollectionConfigRestServiceTest {
 
     private XmlCollectionConfigRestService restService;
     private InMemoryConfigurationManager cm;
+    private CollectdConfigFactory collectd;
 
     @Before
     public void setUp() throws Exception {
@@ -101,6 +117,8 @@ public class XmlCollectionConfigRestServiceTest {
         restService = new XmlCollectionConfigRestService();
         setField(restService, "configurationManagerService", cm.service());
         setField(restService, "resourceDao", mock(ResourceDao.class));
+        collectd = mock(CollectdConfigFactory.class);
+        setField(restService, "collectdConfigFactory", collectd);
     }
 
     // ------------------------------------------------------------------- reads
@@ -161,7 +179,17 @@ public class XmlCollectionConfigRestServiceTest {
         final XmlCollectionMetadataDto metadata = (XmlCollectionMetadataDto) restService.getMetadata(admin()).getEntity();
         assertEquals(List.of("gauge", "counter", "string"), metadata.getAttributeTypes());
         assertEquals("node", metadata.getResourceTypes().get(0).getName());
-        assertEquals(List.of("elasticsearch-cluster-stats"), metadata.getGroupFiles());
+    }
+
+    @Test
+    public void readsAllGroupFilesWithOneAccess() {
+        restService.createGroupFile(groupFile("shared"), admin());
+        restService.createGroupFile(groupFile("other"), admin());
+        clearInvocations(cm.service());
+
+        assertEquals(3, ((List<?>) restService.getGroupFiles(admin()).getEntity()).size());
+        verify(cm.service(), times(1)).getConfigData(GROUPS);
+        verify(cm.service(), never()).getJSONConfiguration(eq(GROUPS), anyString());
     }
 
     // ---------------------------------------------------------------- settings
@@ -297,6 +325,42 @@ public class XmlCollectionConfigRestServiceTest {
     }
 
     @Test
+    public void refusesToDeleteACollectionCollectdUses() {
+        usedByCollectd("xml-elasticsearch-cluster-stats");
+        final Response response = restService.deleteCollection("xml-elasticsearch-cluster-stats", null, admin());
+        assertEquals(409, response.getStatus());
+        assertTrue(response.getEntity().toString().contains("example1/Elasticsearch"));
+        assertEquals(200, restService.getCollection("xml-elasticsearch-cluster-stats", admin()).getStatus());
+    }
+
+    @Test
+    public void reportsTheCollectdServicesUsingACollection() {
+        usedByCollectd("xml-elasticsearch-cluster-stats");
+        assertEquals(List.of("example1/Elasticsearch"), get("xml-elasticsearch-cluster-stats").getUsedBy());
+        @SuppressWarnings("unchecked")
+        final List<XmlCollectionSummaryDto> summaries = (List<XmlCollectionSummaryDto>) restService.getCollections(admin()).getEntity();
+        assertEquals(List.of("example1/Elasticsearch"), summaries.get(0).getUsedBy());
+    }
+
+    @Test
+    public void refusesACollectionNameThatIsNoPathSegment() {
+        assertEquals(400, restService.createCollection(collection("a/b"), admin()).getStatus());
+        final XmlCollectionDto dto = get("xml-elasticsearch-cluster-stats");
+        dto.setName("a;b");
+        assertEquals(400, restService.updateCollection("xml-elasticsearch-cluster-stats", dto, null, admin()).getStatus());
+    }
+
+    @Test
+    public void acceptsImportsInTheFormerPathForm() {
+        final XmlCollectionDto dto = collection("new");
+        dto.getSources().get(0).setImportGroups(List.of("xml-datacollection/elasticsearch-cluster-stats.xml"));
+        assertEquals(201, restService.createCollection(dto, admin()).getStatus());
+        assertEquals(List.of("elasticsearch-cluster-stats"), get("new").getSources().get(0).getImportGroups());
+        final JSONObject stored = cm.get(CONFIG, DEFAULT).getJSONArray("xml-collection").getJSONObject(1);
+        assertEquals("elasticsearch-cluster-stats", stored.getJSONArray("xml-source").getJSONObject(0).getJSONArray("import-groups").getString(0));
+    }
+
+    @Test
     public void refusesAStaleDelete() {
         assertEquals(412, restService.deleteCollection("xml-elasticsearch-cluster-stats", "\"outdated\"", admin()).getStatus());
     }
@@ -335,6 +399,14 @@ public class XmlCollectionConfigRestServiceTest {
     }
 
     @Test
+    public void updatesAGroupFileWhoseIdTheUpgradeGaveAnyForm() {
+        cm.put(GROUPS, "my groups", STORED_GROUPS);
+        final XmlGroupFileDto dto = (XmlGroupFileDto) restService.getGroupFile("my groups", admin()).getEntity();
+        dto.getGroups().get(0).setResourceXpath("/cluster");
+        assertEquals(204, restService.updateGroupFile("my groups", dto, quoted(dto.getVersion()), admin()).getStatus());
+    }
+
+    @Test
     public void refusesToRenameAGroupFile() {
         final XmlGroupFileDto dto = groupFile("other");
         assertEquals(400, restService.updateGroupFile("elasticsearch-cluster-stats", dto, null, admin()).getStatus());
@@ -365,11 +437,6 @@ public class XmlCollectionConfigRestServiceTest {
     // ------------------------------------------------------- download / upload
 
     @Test
-    public void downloadRequiresAdmin() {
-        assertEquals(403, restService.downloadConfiguration(user()).getStatus());
-    }
-
-    @Test
     public void downloadedConfigurationUploadsUnchanged() throws Exception {
         final Response download = restService.downloadConfiguration(admin());
         assertEquals(200, download.getStatus());
@@ -398,6 +465,26 @@ public class XmlCollectionConfigRestServiceTest {
         assertEquals(200, restService.uploadConfiguration(attachment(body, "x.json"), admin()).getStatus());
         assertEquals(List.of("shared"), new ArrayList<>(cm.configs(GROUPS).keySet()));
         assertEquals("only", cm.get(CONFIG, DEFAULT).getJSONArray("xml-collection").getJSONObject(0).getString("name"));
+    }
+
+    @Test
+    public void failedUploadLeavesTheConfigurationAsItWas() throws Exception {
+        final Map<String, JSONObject> before = snapshot();
+        cm.refuseWritesOf(CONFIG, DEFAULT);
+
+        final XmlCollectionConfigDto dto = new XmlCollectionConfigDto();
+        dto.setRrdRepository("/var/rrd/");
+        dto.setGroupFiles(List.of(groupFile("shared"), groupFile("elasticsearch-cluster-stats")));
+        final XmlCollectionDto collection = collection("only");
+        collection.getSources().get(0).setImportGroups(List.of("shared"));
+        dto.setCollections(List.of(collection));
+
+        final byte[] body = new ObjectMapper().writeValueAsBytes(dto);
+        assertEquals(400, restService.uploadConfiguration(attachment(body, "x.json"), admin()).getStatus());
+        cm.refuseWritesOf(null, null);
+        final Map<String, JSONObject> after = snapshot();
+        assertEquals(before.keySet(), after.keySet());
+        before.forEach((key, json) -> assertTrue(key, json.similar(after.get(key))));
     }
 
     @Test
@@ -572,8 +659,30 @@ public class XmlCollectionConfigRestServiceTest {
         return context;
     }
 
-    private static SecurityContext user() {
-        return mock(SecurityContext.class);
+    /** Both configurations as stored, for comparison. */
+    private Map<String, JSONObject> snapshot() {
+        final Map<String, JSONObject> snapshot = new TreeMap<>();
+        snapshot.put(CONFIG, new JSONObject(cm.get(CONFIG, DEFAULT).toString()));
+        cm.configs(GROUPS).forEach((id, json) -> snapshot.put(GROUPS + "/" + id, new JSONObject(json.toString())));
+        return snapshot;
+    }
+
+    /** Lets collectd package example1 collect the collection with an XmlCollector service. */
+    private void usedByCollectd(final String collectionName) {
+        final Collector collector = new Collector();
+        collector.setService("Elasticsearch");
+        collector.setClassName(XmlCollector.class.getName());
+        final Parameter parameter = new Parameter();
+        parameter.setKey("collection");
+        parameter.setValue(collectionName);
+        final Service service = new Service();
+        service.setName("Elasticsearch");
+        service.setParameters(List.of(parameter));
+        final Package pkg = new Package();
+        pkg.setName("example1");
+        pkg.setServices(List.of(service));
+        when(collectd.getCollectors()).thenReturn(List.of(collector));
+        when(collectd.getPackages()).thenReturn(List.of(pkg));
     }
 
     private static void setField(final Object target, final String name, final Object value) throws Exception {

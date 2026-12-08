@@ -13,6 +13,7 @@ vi.mock('@/services', () => ({
     getXmlGroupFiles: vi.fn(),
     getXmlGroupFile: vi.fn(),
     updateXmlGroupFile: vi.fn(),
+    deleteXmlGroupFile: vi.fn(),
     getXmlCollectionMetadata: vi.fn(),
     getXmlCollectionSettings: vi.fn(),
     updateXmlCollectionSettings: vi.fn()
@@ -111,12 +112,67 @@ describe('xmlCollectionConfigStore', () => {
 
   test('loads settings and metadata', async () => {
     vi.mocked(API.getXmlCollectionSettings).mockResolvedValue(ok({ rrdRepository: '/rrd' }))
-    vi.mocked(API.getXmlCollectionMetadata).mockResolvedValue(ok({ attributeTypes: ['gauge'], resourceTypes: [], groupFiles: ['f'] }))
+    vi.mocked(API.getXmlCollectionMetadata).mockResolvedValue(ok({ attributeTypes: ['gauge'], resourceTypes: [] }))
+    vi.mocked(API.getXmlGroupFiles).mockResolvedValue(ok([{ id: 'f', groupCount: 1, usedBy: [] }]))
 
     const result = await store.fetchAll()
 
     expect(result.success).toBe(true)
     expect(store.rrdRepository).toBe('/rrd')
-    expect(store.metadata.groupFiles).toEqual(['f'])
+    expect(store.metadata.attributeTypes).toEqual(['gauge'])
+    expect(store.groupFileIds).toEqual(['f'])
+  })
+
+  test('reloads the collection after a 412 on delete', async () => {
+    store.currentCollection = collection()
+    vi.mocked(API.deleteXmlCollection).mockResolvedValue(fail('changed since it was read.', 412))
+    vi.mocked(API.getXmlCollection).mockResolvedValue(ok({ ...collection(), version: 'v2' }))
+
+    const result = await store.deleteCollection('c', 'v1')
+
+    expect(result.message).toBe('changed since it was read. The current version has been loaded.')
+    expect(store.currentCollection?.version).toBe('v2')
+  })
+
+  test('reloads a group file after a 412 on delete', async () => {
+    vi.mocked(API.deleteXmlGroupFile).mockResolvedValue(fail('stale', 412))
+    vi.mocked(API.getXmlGroupFile).mockResolvedValue(ok({ id: 'f', groups: [], version: 'v2' }))
+
+    const result = await store.deleteGroupFile('f', 'v1')
+
+    expect(result.success).toBe(false)
+    expect(store.currentGroupFile?.version).toBe('v2')
+  })
+
+  test('keeps the loaded collection when a refresh fails with other than a 404', async () => {
+    store.currentCollection = collection()
+    vi.mocked(API.getXmlCollection).mockResolvedValue(fail('Failed to retrieve.', 500))
+
+    expect((await store.fetchCollection('c')).status).toBe(500)
+    expect(store.currentCollection?.name).toBe('c')
+
+    vi.mocked(API.getXmlCollection).mockResolvedValue(fail('Not found.', 404))
+    await store.fetchCollection('c')
+    expect(store.currentCollection).toBeNull()
+  })
+
+  test('drops a collection of another name when loading fails', async () => {
+    store.currentCollection = collection()
+    vi.mocked(API.getXmlCollection).mockResolvedValue(fail('Failed to retrieve.', 500))
+
+    await store.fetchCollection('other')
+
+    expect(store.currentCollection).toBeNull()
+  })
+
+  test('reports a failed refresh after a successful write', async () => {
+    store.currentCollection = collection()
+    vi.mocked(API.updateXmlCollection).mockResolvedValue(ok())
+    vi.mocked(API.getXmlCollections).mockResolvedValue(fail('Failed to retrieve the XML data collections.', 500))
+
+    const result = await store.saveSource(0, { ...getDefaultSource(), url: 'http://changed' })
+
+    expect(result.success).toBe(true)
+    expect(result.errors).toEqual(['Failed to retrieve the XML data collections.'])
   })
 })

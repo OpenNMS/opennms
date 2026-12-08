@@ -78,6 +78,8 @@ export interface XmlCollection {
   sources: XmlSource[]
   /** The ETag of the collection as read; sent back as If-Match. */
   version?: string
+  /** Collectd services (package/service) that collect the collection; read only. */
+  usedBy?: string[]
 }
 
 export interface XmlCollectionSummary {
@@ -86,6 +88,8 @@ export interface XmlCollectionSummary {
   sourceCount: number
   groupCount: number
   importGroups: string[]
+  /** Collectd services (package/service) that collect the collection. */
+  usedBy: string[]
 }
 
 export interface XmlGroupFile {
@@ -112,7 +116,6 @@ export interface XmlResourceType {
 export interface XmlCollectionMetadata {
   attributeTypes: string[]
   resourceTypes: XmlResourceType[]
-  groupFiles: string[]
 }
 
 export interface XmlUploadResult {

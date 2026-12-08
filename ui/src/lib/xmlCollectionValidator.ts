@@ -20,6 +20,7 @@
 /// License.
 ///
 
+import { hasErrors, isBlank } from '@/lib/formValidation'
 import type { XmlGroup, XmlKeyValue, XmlObject, XmlRrd, XmlSource } from '@/types/xmlCollectionConfig'
 
 // Client copy of the rules in XmlCollectionConfigValidator.java, so the forms can point at the offending field
@@ -33,14 +34,24 @@ export const RRA_PATTERN = /^RRA:(AVERAGE|MIN|MAX|LAST):(0(\.\d+)?|1(\.0+)?|\.\d
 
 const METHOD_PATTERN = /^[A-Za-z]+$/
 
+/** Characters a collection name cannot have, as it is a path segment of the REST API. */
+const COLLECTION_NAME_INVALID = /[/\\;%]/
+
 /** The attribute types and the aliases AttributeType.parse() accepts. */
 const ATTRIBUTE_TYPES = ['gauge', 'gauge32', 'integer32', 'counter', 'counter32', 'string']
 
 export type Errors<T extends string> = Partial<Record<T, string>>
 
-export const hasErrors = (errors: object): boolean => Object.values(errors).some(message => !!message)
+export { hasErrors }
 
-const isBlank = (value?: string | null) => !value || value.trim().length === 0
+/**
+ * The id a group file gets from the name of its uploaded file: without directory and '.xml'. Case sensitive, like
+ * XmlDataCollectionConfigDaoCm.toGroupsConfigId on the server.
+ */
+export const groupFileIdOf = (fileName: string): string => {
+  const name = fileName.trim().replace(/\\/g, '/').split('/').pop() ?? ''
+  return name.endsWith('.xml') ? name.slice(0, -'.xml'.length) : name
+}
 
 export const validateRra = (rra: string): string | undefined => {
   if (isBlank(rra)) {
@@ -53,14 +64,24 @@ export const validateRra = (rra: string): string | undefined => {
 
 export type CollectionErrors = Errors<'name' | 'step' | 'rras'>
 
-/** Checks name and RRD settings; existingNames are the names the collection must not take. */
-export const validateCollectionBasics = (name: string, rrd: XmlRrd, existingNames: string[]): CollectionErrors => {
+/**
+ * Checks name and RRD settings; existingNames are the names the collection must not take. The characters of the
+ * name are only checked when it differs from storedName, so a collection stored before stays editable.
+ */
+export const validateCollectionBasics = (
+  name: string,
+  rrd: XmlRrd,
+  existingNames: string[],
+  storedName?: string
+): CollectionErrors => {
   const errors: CollectionErrors = {}
 
   if (isBlank(name)) {
     errors.name = 'The name is required.'
   } else if (existingNames.includes(name.trim())) {
     errors.name = `A collection named '${name.trim()}' already exists.`
+  } else if (name.trim() !== storedName && COLLECTION_NAME_INVALID.test(name)) {
+    errors.name = 'The name must not contain \'/\', \'\\\', \';\' or \'%\'.'
   }
 
   if (rrd.step === null || rrd.step === undefined || !Number.isInteger(rrd.step) || rrd.step <= 0) {

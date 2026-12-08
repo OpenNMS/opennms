@@ -41,7 +41,7 @@ describe('ThresholdDefinitionEdit.vue', () => {
     wrapper = mount(ThresholdDefinitionEdit, {
       global: {
         plugins: [PrimeVue],
-        stubs: { ThresholdDefinitionForm: true, ResourceFilterEditor: true, ThresholdHelpDialog: true }
+        stubs: { ThresholdDefinitionForm: true, ResourceFilterEditor: true, ConfigHelpDialog: true }
       }
     })
     await flushPromises()

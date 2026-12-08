@@ -1,5 +1,5 @@
 <template>
-  <ThresholdEditPage
+  <ConfigEditPage
     v-if="isLoaded"
     :title="isCreate ? `Add Source to '${collectionName}'` : `Edit Source of '${collectionName}'`"
     sectionTitle="Source"
@@ -71,6 +71,7 @@
           v-model="draft.request.parameters"
           idPrefix="xml-source-parameter"
           itemLabel="parameter"
+          keyLabel="Name"
           :error="errors.parameters"
         />
       </FormField>
@@ -79,6 +80,7 @@
           v-model="draft.request.headers"
           idPrefix="xml-source-header"
           itemLabel="header"
+          keyLabel="Name"
           :error="errors.headers"
         />
       </FormField>
@@ -108,21 +110,22 @@
       :attributeTypes="store.metadata.attributeTypes"
       emptyMessage="No groups of its own; the source collects the groups of the imported group files only."
     />
-  </ThresholdEditPage>
+  </ConfigEditPage>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FormField from '@/components/Common/FormField.vue'
-import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
-import KeyValueListEditor from '@/components/XmlCollectionConfiguration/KeyValueListEditor.vue'
+import ConfigEditPage from '@/components/Common/ConfigEditPage.vue'
+import KeyValueListEditor from '@/components/Common/KeyValueListEditor.vue'
 import XmlGroupListEditor from '@/components/XmlCollectionConfiguration/XmlGroupListEditor.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { XML_FIELD_HINTS } from '@/lib/xmlCollectionHelpText'
 import { collectionPath, indexFromParam, nameFromParam } from '@/lib/xmlCollectionRoutes'
 import { hasErrors, validateSource } from '@/lib/xmlCollectionValidator'
 import { getDefaultRequest, getDefaultSource, useXmlCollectionConfigStore } from '@/stores/xmlCollectionConfigStore'
+import { isPreconditionFailed } from '@/types/validation'
 import type { XmlSource } from '@/types/xmlCollectionConfig'
 import { OnmsInputText, OnmsMultiSelect, OnmsSelect, OnmsTextarea, OnmsToggleSwitch } from '@opennms/onms-ui'
 
@@ -135,6 +138,10 @@ const { report } = useActionFeedback()
 
 const isLoaded = ref(false)
 const isSaving = ref(false)
+// Set when loading failed for another reason than a missing collection, e.g. a 500.
+const loadFailed = ref(false)
+// False when the group files could not be loaded: then imports cannot be checked and are not flagged as missing.
+const groupFilesLoaded = ref(false)
 const draft = ref<XmlSource>(getDefaultSource())
 
 const collectionName = computed(() => nameFromParam(route.params.name))
@@ -143,7 +150,9 @@ const isCreate = computed(() => index.value < 0)
 
 const notFoundMessage = computed(() => {
   if (!store.currentCollection) {
-    return `No XML data collection named '${collectionName.value}' exists.`
+    return loadFailed.value
+      ? `XML data collection '${collectionName.value}' could not be loaded.`
+      : `No XML data collection named '${collectionName.value}' exists.`
   }
   return !isCreate.value && index.value >= store.currentCollection.sources.length
     ? `Collection '${collectionName.value}' has no source ${index.value + 1}.`
@@ -156,17 +165,30 @@ const methodOptions = computed(() => {
 })
 
 // A stored import of a group file that is gone stays visible, so the user can see and remove it.
-const importOptions = computed(() => [...new Set([...store.metadata.groupFiles, ...draft.value.importGroups])].sort())
+const importOptions = computed(() => [...new Set([...store.groupFileIds, ...draft.value.importGroups])].sort())
 
 const errors = computed(() => {
   const otherUrls = (store.currentCollection?.sources ?? [])
     .filter((_, i) => i !== index.value)
     .map(source => source.url)
-  return validateSource(draft.value, otherUrls, store.metadata.groupFiles)
+  return validateSource(draft.value, otherUrls, groupFilesLoaded.value ? store.groupFileIds : draft.value.importGroups)
 })
 
 onMounted(async () => {
-  await Promise.all([store.fetchCollection(collectionName.value), store.fetchMetadata()])
+  const [collection, metadata, groupFiles] = await Promise.all([
+    store.fetchCollection(collectionName.value),
+    store.fetchMetadata(),
+    store.fetchGroupFiles()
+  ])
+  // A missing collection is the not-found message; other failures are reported, so a choice that stays empty
+  // or a disabled Save has a reason.
+  loadFailed.value = !collection.success && collection.status !== 404
+  groupFilesLoaded.value = groupFiles.success
+  for (const result of [collection, metadata, groupFiles]) {
+    if (!result.success && result.status !== 404) {
+      report(result)
+    }
+  }
 
   const source = store.sourceAt(isCreate.value ? null : index.value)
   if (source) {
@@ -190,7 +212,9 @@ const onSave = async () => {
   const result = await store.saveSource(isCreate.value ? null : index.value, source)
   isSaving.value = false
 
-  if (report(result, isCreate.value ? 'Source added.' : 'Source saved.')) {
+  // After a 412 the store has loaded the current collection, in which the index may address another source.
+  // Saving the draft again would overwrite that one, so go back to the collection to start over from it.
+  if (report(result, isCreate.value ? 'Source added.' : 'Source saved.') || (!isCreate.value && isPreconditionFailed(result))) {
     goBack()
   }
 }
