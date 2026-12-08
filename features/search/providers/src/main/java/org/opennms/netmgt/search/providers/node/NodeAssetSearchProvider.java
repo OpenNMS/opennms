@@ -45,12 +45,63 @@ import org.opennms.netmgt.search.api.SearchProvider;
 import org.opennms.netmgt.search.api.SearchQuery;
 import org.opennms.netmgt.search.api.SearchResult;
 import org.opennms.netmgt.search.api.SearchResultItem;
-import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.providers.SearchResultItemBuilder;
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 
 import com.google.common.collect.Lists;
 
 public class NodeAssetSearchProvider implements SearchProvider {
+
+    private static final List<String> ATTRIBUTES = List.of(
+            "assetRecord.category",
+            "assetRecord.manufacturer",
+            "assetRecord.vendor",
+            "assetRecord.modelNumber",
+            "assetRecord.serialNumber",
+            "assetRecord.description",
+            "assetRecord.circuitId",
+            "assetRecord.assetNumber",
+            "assetRecord.operatingSystem",
+            "assetRecord.rack",
+            "assetRecord.slot",
+            "assetRecord.port",
+            "assetRecord.region",
+            "assetRecord.division",
+            "assetRecord.department",
+            "assetRecord.building",
+            "assetRecord.floor",
+            "assetRecord.room",
+            "assetRecord.vendorPhone",
+            "assetRecord.vendorFax",
+            "assetRecord.vendorAssetNumber",
+            "assetRecord.username",
+            "assetRecord.connection",
+            "assetRecord.lease",
+            "assetRecord.leaseExpires",
+            "assetRecord.supportPhone",
+            "assetRecord.maintContractExpiration",
+            "assetRecord.maintcontract",
+            "assetRecord.displayCategory",
+            "assetRecord.pollerCategory",
+            "assetRecord.thresholdCategory",
+            "assetRecord.comment",
+            "assetRecord.cpu",
+            "assetRecord.ram",
+            "assetRecord.hdd1",
+            "assetRecord.hdd2",
+            "assetRecord.hdd3",
+            "assetRecord.hdd4",
+            "assetRecord.hdd5",
+            "assetRecord.hdd6",
+            "assetRecord.numpowersupplies",
+            "assetRecord.inputpower",
+            "assetRecord.additionalhardware",
+            "assetRecord.admin",
+            "assetRecord.rackunitheight",
+            "assetRecord.managedObjectType",
+            "assetRecord.managedObjectInstance",
+            "assetRecord.storagectrl"
+    );
 
     private final NodeDao nodeDao;
     private final EntityScopeProvider entityScopeProvider;
@@ -67,61 +118,12 @@ public class NodeAssetSearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
             .alias("assetRecord", "assetRecord")
             .and(
                 Restrictions.isNotNull("assetRecord"),
-                    Restrictions.or(
-                        Restrictions.ilike("assetRecord.category", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.manufacturer", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.vendor", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.modelNumber", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.serialNumber", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.description", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.circuitId", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.assetNumber", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.operatingSystem", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.rack", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.slot", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.port", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.region", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.division", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.department", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.building", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.floor", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.room", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.vendorPhone", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.vendorFax", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.vendorAssetNumber", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.username", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.connection", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.lease", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.leaseExpires", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.supportPhone", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.maintContractExpiration", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.maintcontract", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.displayCategory", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.pollerCategory", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.thresholdCategory", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.comment", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.cpu", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.ram", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.hdd1", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.hdd2", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.hdd3", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.hdd4", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.hdd5", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.hdd6", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.numpowersupplies", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.inputpower", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.additionalhardware", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.admin", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.rackunitheight", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.managedObjectType", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.managedObjectInstance", QueryUtils.ilike(input)),
-                        Restrictions.ilike("assetRecord.storagectrl", QueryUtils.ilike(input))
-                    )
+                    TokenRestrictions.ilikeAllInAny(ATTRIBUTES, tokens)
             )
             .distinct();
         final int totalCount = nodeDao.countMatching(criteriaBuilder.toCriteria());
@@ -180,7 +182,7 @@ public class NodeAssetSearchProvider implements SearchProvider {
                         new Matcher("Managed Object Instance", record.getManagedObjectInstance()),
                         new Matcher("Storage Controller", record.getStoragectrl())
                 );
-                result.addMatches(matcherList, input);
+                result.addMatches(matcherList, tokens);
                 return result;
             })
             .collect(Collectors.toList());
