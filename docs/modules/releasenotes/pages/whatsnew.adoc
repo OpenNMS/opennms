@@ -52,7 +52,7 @@ See xref:reference:daemons/daemon-config-files/trapd.adoc#trap-audit-log[Trap au
 The legacy FreeMarker navigation bar and the `?oldmenu=true` switch that selected it have been removed.
 
 * `maps.htm` and `dashboards.htm` now return 404; the Maps and Dashboards entries of the side menu replace them.
-* If you edited `${OPENNMS_HOME}/jetty-webapps/opennms/WEB-INF/dispatcher-servlet.xml` and kept your copy during the upgrade (Debian/Ubuntu packages ask about it), or supply one through the container's `/opt/opennms-jetty-webinf-overlay`, re-apply your changes to the new file: the old one refers to classes that have been removed, and the web UI does not start with it.
+* If you edited `$\{OPENNMS_HOME}/jetty-webapps/opennms/WEB-INF/dispatcher-servlet.xml` and kept your copy during the upgrade (Debian/Ubuntu packages ask about it), or supply one through the container's `/opt/opennms-jetty-webinf-overlay`, re-apply your changes to the new file: the old one refers to classes that have been removed, and the web UI does not start with it.
 * `menu-template-default.json` is the default menu shipped with the product, identical to the stock `menu-template.json`; do not edit it.
 * Admin-only entries now carry `roles` in `menu-template.json`.
 * Package upgrades replace `menu-template.json`, so a customized copy is lost: back it up before upgrading and re-apply your changes to the new file. A copy supplied through the container's `/opt/opennms-jetty-webinf-overlay` is kept; compare it with `menu-template-default.json` to pick up the new `roles`.
@@ -75,7 +75,7 @@ A `org.opennms.web.console.centerUrl` that still names the heatmap or trend box 
 === AMQP integration removed
 The AMQP event forwarder, event receiver and alarm northbounder (`opennms-amqp-*` Karaf features) have been removed, together with their `org.opennms.features.amqp.*` configuration PIDs, the `opennms-camel-amqp` feature and the Qpid JMS client.
 Before upgrading, remove `opennms-amqp-event-forwarder`, `opennms-amqp-event-receiver` and `opennms-amqp-alarm-northbounder` from `featuresBoot` in `etc/org.apache.karaf.features.cfg` and from any file under `etc/featuresBoot.d/`.
-A stale entry in `featuresBoot` is skipped at startup, but a stale entry in a `featuresBoot.d` file stops every feature listed in that directory from being installed.
+A stale entry in `featuresBoot` is skipped at startup, but a stale entry in a `featuresBoot.d` file stops {page-component-title} from starting (see <<boot-feature-startup-failure>>).
 The `etc/org.opennms.features.amqp.eventforwarder.cfg`, `etc/org.opennms.features.amqp.eventreceiver.cfg` and `etc/org.opennms.features.amqp.alarmnorthbounder.cfg` files are no longer used and can be deleted.
 
 === Statsd removed
@@ -116,8 +116,8 @@ Use the *Manage Event Configurations* and *Manage SNMP Data Collection Config* p
 Before upgrading, remove `vaadin-snmp-events-and-metrics` from the Karaf boot features:
 
 * In `featuresBoot` in `etc/org.apache.karaf.features.cfg`, a stale entry is skipped at startup, but remove it to keep the file current.
-* In a file under `etc/featuresBoot.d/`, a stale entry stops every feature listed in that directory from being installed, for example plugins and the Kafka producer.
-{page-component-title} still starts, but the Karaf extender health check reports a failure, and `karaf.log` contains `No matching features for vaadin-snmp-events-and-metrics/0.0.0`.
+* In a file under `etc/featuresBoot.d/`, a stale entry stops {page-component-title} from starting.
+See <<boot-feature-startup-failure>>.
 
 === Snmp Config file `snmp-config.xml` moved to DB with new UI
 The contents of `snmp-config.xml` are migrated into the database during the upgrade process,
@@ -258,6 +258,43 @@ The event carries the version and the startup time in seconds, measured from the
 No notification is configured for this event by default; to be notified when {page-component-title} restarts, create a notification for `opennmsStarted`.
 
 == Breaking changes
+
+[[boot-feature-startup-failure]]
+=== Startup fails when a boot feature is missing or invalid
+The Karaf extender installs the boot features listed in `etc/featuresBoot.d/` and in the `features.boot` files of repositories, for example plugins and Minion's `repositories/core`.
+An entry is missing if no feature repository provides it, for example a removed feature, a typo, or an entry left behind by an uninstalled plugin.
+An entry is invalid if Karaf cannot parse it, for example an incomplete version range.
+Previously, one missing or invalid entry stopped all of those boot features from installing, but {page-component-title} started without them.
+`karaf.log` named only the first such entry, and not the file that lists it.
+
+Now the extender checks every entry before it installs anything.
+If any entry is missing or invalid, it installs none of the boot features, and {page-component-title} does not start: the `KarafStartupMonitor` service fails, and {page-component-title} stops.
+The same happens after any other Karaf extender error before or during the install, for example a feature repository that cannot be added, or a feature that is found but fails to install.
+Before you upgrade, remove the entries of features that this release removes from `etc/featuresBoot.d/`, for example `vaadin-snmp-events-and-metrics` and the `opennms-amqp-*` features.
+
+The startup error, in `logs/output.log` and `logs/manager.log` (or the container output), lists each problem.
+For each missing or invalid entry, it names the entry and each file that lists it, and says how to fix it, for example `Feature 'no-such-feature' listed in etc/featuresBoot.d/test.boot was not found. Remove it from that file, or add 'wait-for-kar=<kar-name>' if a .kar file provides it.`
+`karaf.log` contains the same errors.
+
+Features that wait for a `.kar` file are checked and installed separately, after Karaf installs the `.kar` file, with the same rule.
+Their errors do not stop the startup, but they make the health check fail.
+An entry for a feature that a `.kar` file provides must have `wait-for-kar`; otherwise it is missing, and {page-component-title} does not start.
+Minion and Sentinel do not stop either: they run without the boot features and report the errors in the health check.
+
+The Karaf extender health check (`opennms:health-check`, `/rest/health`, and `/rest/health/probe`) reports a failure that lists every error.
+It now stays at failure until the next restart after any extender error.
+Previously, some errors changed back to success when the extender finished.
+The `health.sh` scripts of the {page-component-title} core, Minion, and Sentinel container images, and Kubernetes probes that call `/rest/health/probe`, report the container as unhealthy after these errors.
+
+To fix the errors, fix every entry that they list, then restart {page-component-title}, Minion, or Sentinel:
+
+* If the entry is in a file in `etc/featuresBoot.d/`, remove it from that file.
+* If the entry is in a file that a package or plugin installs, for example `repositories/core/features.boot`, do not edit that file.
+Add a `!` line for the entry to a file in `etc/featuresBoot.d/`.
+The `!` line must have exactly the same name and version text as the entry: `!foo` does not remove `foo/1.0`.
+A `!` line cannot remove an entry with `wait-for-kar`.
+
+For more information and `!` examples, see xref:deployment:core/boot-features.adoc[].
 
 === Kafka SASL/OAUTHBEARER endpoint URLs are blocked by default
 The Kafka client libraries have been upgraded to 3.9.1, which adds the `org.apache.kafka.sasl.oauthbearer.allowed.urls` system property for CVE-2025-27817.

@@ -38,10 +38,10 @@ A missing or blank `name` returns `400`.
 |===
 | Path form | Query form
 
-| `GET /oncall-roles/{name}` | `GET /oncall-roles/item?name={name}`
-| `PUT /oncall-roles/{name}` | `PUT /oncall-roles/item?name={name}`
-| `POST /oncall-roles/{name}/rename` | `POST /oncall-roles/item/rename?name={name}`
-| `DELETE /oncall-roles/{name}` | `DELETE /oncall-roles/item?name={name}`
+| `GET /oncall-roles/\{name}` | `GET /oncall-roles/item?name=\{name}`
+| `PUT /oncall-roles/\{name}` | `PUT /oncall-roles/item?name=\{name}`
+| `POST /oncall-roles/\{name}/rename` | `POST /oncall-roles/item/rename?name=\{name}`
+| `DELETE /oncall-roles/\{name}` | `DELETE /oncall-roles/item?name=\{name}`
 |===
 
 == GETs (reading data)

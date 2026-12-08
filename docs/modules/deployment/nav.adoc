@@ -9,6 +9,7 @@
 ** xref:core/system-requirements.adoc[]
 ** xref:core/install.adoc[]
 ** xref:core/containers.adoc[]
+** xref:core/boot-features.adoc[]
 ** xref:core/setup-message-broker.adoc[]
 ** xref:core/admin-password-reset.adoc[]
 ** xref:core/installing-jdbc-driver.adoc[]
