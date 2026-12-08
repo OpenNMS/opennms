@@ -183,6 +183,23 @@ public class SessionPasswordCheckFilterTest {
     }
 
     @Test
+    public void keepsSessionWhenAConcurrentRequestHoldsTheOldPrincipal() throws Exception {
+        when(m_userManager.getOnmsUser(USERNAME)).thenReturn(user(NEW_HASH));
+        final Authentication oldAuthentication = sessionLogin(OLD_HASH);
+        SessionPasswordCheckFilter.keepSession(m_session, NEW_HASH);
+
+        doFilter();
+        assertEquals(NEW_HASH, sessionPassword());
+
+        // a second request of the session that read the authentication before the first request replaced it
+        SecurityContextHolder.getContext().setAuthentication(oldAuthentication);
+        doFilter();
+
+        assertFalse(m_session.isInvalid());
+        assertEquals(NEW_HASH, sessionPassword());
+    }
+
+    @Test
     public void logsOutKeptSessionAtTheNextPasswordChange() throws Exception {
         when(m_userManager.getOnmsUser(USERNAME)).thenReturn(user(NEW_HASH), user("third-hash"));
         sessionLogin(OLD_HASH);

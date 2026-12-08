@@ -101,8 +101,8 @@ public class SessionPasswordCheckFilter extends OncePerRequestFilter {
             principal.setAuthorities(sessionUser.getAuthorities());
             final OnmsAuthenticationToken token = new OnmsAuthenticationToken(principal);
             token.setDetails(authentication.getDetails());
+            // the accepted password stays in the session: a concurrent request can still hold the old principal
             SecurityContextHolder.getContext().setAuthentication(token);
-            request.getSession(false).removeAttribute(ACCEPTED_PASSWORD_ATTRIBUTE);
             return;
         }
         LOG.info("Logging out a session of user {}: the password changed or the user was deleted.", authentication.getName());
