@@ -83,6 +83,8 @@ The biggest addition is a new Quick Start Guide that provides simple steps to se
 * writing a group through the REST API (`POST`/`PUT`/`DELETE` on `/rest/groups/**`, and the category-to-group endpoints) now requires `ROLE_ADMIN`. An account with only `ROLE_REST` now gets a `403` response. Reading groups is unchanged.
 * the BSF detector and the BSF monitor now run scripts only from a dedicated directory, `$OPENNMS_HOME/etc/bsf-scripts`. Set the `org.opennms.bsf.scriptDir` system property to use a different directory. The `file-name` parameter is a path relative to this directory. After an upgrade, move existing BSF scripts into this directory and change `file-name` to the relative path. A monitor with a script outside the directory marks the service down, and a detector with such a script does not detect the service. On a Minion, `opennms.home` is not set, so set the `org.opennms.bsf.scriptDir` system property in the Minion `etc/system.properties` file to the directory that holds the scripts.
 * the Hawtio console at `/hawtio` now shows a login page; previously it was reachable without a login. Only local users with `ROLE_ADMIN` can log in. LDAP or SSO accounts cannot log in to Hawtio.
+* users with `ROLE_READONLY` can no longer use web UI actions that change data. This includes acknowledging alarms, events and notifications, changing alarm severity, alarm tickets, asset and SNMP interface changes, and the KSC report editor. Users with `ROLE_ADMIN` can still use these actions.
+* rescanning a node from the web UI now requires `ROLE_ADMIN`.
 
 === SNMP4J upgrade
 The SNMP4J library has been upgraded to version 2.8.15.
