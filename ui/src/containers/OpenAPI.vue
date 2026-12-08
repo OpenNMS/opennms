@@ -394,10 +394,6 @@ html.openapi-no-page-scroll {
   --sidebar-border: var(--onms-border-on-surface);
 }
 
-rapi-doc::part(section-tag) {
-  display: none;
-}
-
 // height is a fallback only; fitColumnToViewport sets the real one. clip, not
 // hidden: a hidden box is still programmatically scrollable.
 .doc-tabs {
