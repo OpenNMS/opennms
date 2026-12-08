@@ -45,7 +45,7 @@ Can reload with `uei.opennms.org/internal/schedOutagesChanged`.
 
 == Poll timing metrics
 
-Pollerd publishes poll timers over JMX under `org.opennms.netmgt.poller:name=polls*`, overall and for each service name.
+Pollerd publishes poll timers over JMX under `+org.opennms.netmgt.poller:name=polls*+`, overall and for each service name.
 They report the average, minimum, and maximum poll time, and the polls per second.
 {page-component-title} collects them and graphs them under the *Pollerd Poll Stats* resource.
 

@@ -111,7 +111,7 @@ Attributes are extracted from the HTTP responses using a regular expression.
 
 == Collection timing metrics
 
-Collectd publishes collection timers over JMX under `org.opennms.netmgt.collectd:name=collections*`, overall and for each service name.
+Collectd publishes collection timers over JMX under `+org.opennms.netmgt.collectd:name=collections*+`, overall and for each service name.
 They report the average, minimum, and maximum collection time, and the collections per second.
 {page-component-title} collects them and graphs them under the *Collectd Collection Stats* resource.
 The same rules apply as for the xref:reference:daemons/daemon-config-files/pollerd.adoc[Pollerd] poll timers.
