@@ -153,7 +153,7 @@ Escape the node part as one URL path segment, and do not append query parameters
 
 === Web UI actions that change data require ROLE_ADMIN
 Users with `ROLE_READONLY` can no longer use web UI actions that change data.
-These include acknowledging alarms, events and notifications, changing alarm severity, alarm tickets, asset and SNMP interface changes, and the graph collection editor.
+These include acknowledging alarms, events and notifications, changing alarm severity, alarm tickets, and asset and SNMP interface changes.
 A node rescan from the web UI now requires `ROLE_ADMIN`.
 
 === Group writes through the REST API require ROLE_ADMIN
