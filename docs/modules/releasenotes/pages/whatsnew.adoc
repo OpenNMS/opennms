@@ -151,6 +151,30 @@ To turn the intrinsics back on, add `-XX:+UseBASE64Intrinsics` to `ADDITIONAL_MA
 The `link` field of node resources in `/rest/resources` and `/rest/graphs`, and the `baseNodeUrl` field of `/api/v2/menu`, now point to `ui/index.html#/node/<node>`.
 Escape the node part as one URL path segment, and do not append query parameters.
 
+=== Web UI actions that change data require ROLE_ADMIN
+Users with `ROLE_READONLY` can no longer use web UI actions that change data.
+These include acknowledging alarms, events and notifications, changing alarm severity, alarm tickets, asset and SNMP interface changes, and the graph collection editor.
+A node rescan from the web UI now requires `ROLE_ADMIN`.
+
+=== Group writes through the REST API require ROLE_ADMIN
+A group write through the REST API (`POST`, `PUT` or `DELETE` on `/rest/groups/**`, and the category-to-group endpoints) now requires `ROLE_ADMIN`.
+An account with only `ROLE_REST` gets a `403` response.
+
+=== Hawtio console requires a login
+The Hawtio console at `/hawtio` now shows a login page.
+Only local users with `ROLE_ADMIN` can log in; LDAP and SSO accounts cannot.
+
+=== Kerberos login limited to allowed realms
+Kerberos login now accepts only users of the realms in the new `allowedRealms` property.
+If the property is not set, only the default realm is allowed.
+See xref:operation:deep-dive/admin/configuration/external-auth.adoc#kerberos-realms[Kerberos realms].
+
+=== BSF scripts run only from a dedicated directory
+The BSF detector and the BSF monitor now run scripts only from `$OPENNMS_HOME/etc/bsf-scripts`, or from the directory in the `org.opennms.bsf.scriptDir` system property.
+After the upgrade, move your BSF scripts into this directory and change `file-name` to the relative path.
+A script outside the directory marks the service down, or stops its detection.
+On a Minion, set `org.opennms.bsf.scriptDir` in `etc/system.properties`, because there is no default directory.
+
 === Legacy node page removed
 The legacy node page, `element/node.jsp`, is removed; its URL redirects to the new node details page.
 The new page does not show links that plugins add with `ConditionalPageNavEntry` services registered with `Page=node`.
