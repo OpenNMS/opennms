@@ -155,7 +155,64 @@ public class SessionPasswordCheckFilterTest {
         assertNotNull(m_chain.getRequest());
     }
 
+    @Test
+    public void keepsSessionThatChangedThePassword() throws Exception {
+        when(m_userManager.getOnmsUser(USERNAME)).thenReturn(user(NEW_HASH));
+        sessionLogin(OLD_HASH);
+        SessionPasswordCheckFilter.keepSession(m_session, NEW_HASH);
+
+        doFilter();
+
+        assertFalse(m_session.isInvalid());
+        assertEquals(NEW_HASH, sessionPassword());
+    }
+
+    @Test
+    public void keepsSessionWhileTheOldPasswordIsStillRead() throws Exception {
+        when(m_userManager.getOnmsUser(USERNAME)).thenReturn(user(OLD_HASH), user(NEW_HASH));
+        sessionLogin(OLD_HASH);
+        SessionPasswordCheckFilter.keepSession(m_session, NEW_HASH);
+
+        doFilter();
+        assertFalse(m_session.isInvalid());
+        assertEquals(OLD_HASH, sessionPassword());
+
+        doFilter();
+        assertFalse(m_session.isInvalid());
+        assertEquals(NEW_HASH, sessionPassword());
+    }
+
+    @Test
+    public void logsOutKeptSessionAtTheNextPasswordChange() throws Exception {
+        when(m_userManager.getOnmsUser(USERNAME)).thenReturn(user(NEW_HASH), user("third-hash"));
+        sessionLogin(OLD_HASH);
+        SessionPasswordCheckFilter.keepSession(m_session, NEW_HASH);
+
+        doFilter();
+        assertFalse(m_session.isInvalid());
+
+        doFilter();
+        assertTrue(m_session.isInvalid());
+    }
+
+    @Test
+    public void logsOutSessionWhenAnotherPasswordWasAccepted() throws Exception {
+        when(m_userManager.getOnmsUser(USERNAME)).thenReturn(user(NEW_HASH));
+        sessionLogin(OLD_HASH);
+        SessionPasswordCheckFilter.keepSession(m_session, "other-hash");
+
+        doFilter();
+
+        assertTrue(m_session.isInvalid());
+    }
+
+    private static String sessionPassword() {
+        final Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        return ((SpringSecurityUser) principal).getPassword();
+    }
+
     private void doFilter() throws Exception {
+        m_chain = new MockFilterChain();
         m_filter.doFilter(m_request, new MockHttpServletResponse(), m_chain);
     }
 

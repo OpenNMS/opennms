@@ -69,6 +69,12 @@ public abstract class AbstractBasePasswordChangeActionServlet extends HttpServle
         return isPasswordComplexityValid && !isPasswordWithSameCharacters;
     }
 
+    /**
+     * Called after the new password is saved and before the response is sent. Does nothing by default.
+     */
+    protected void passwordSaved(final HttpSession userSession, final String encryptedPassword) {
+    }
+
     protected void verifyAndChangePassword(UserManager userFactory, HttpSession userSession, User user,
                                            HttpServletRequest request, HttpServletResponse response,
                                            String currentPassword, String newPassword,
@@ -93,6 +99,7 @@ public abstract class AbstractBasePasswordChangeActionServlet extends HttpServle
                 } catch (Throwable e) {
                     throw new ServletException("Error saving user " + user.getUserId(), e);
                 }
+                passwordSaved(userSession, pass.getEncryptedPassword());
 
                 // forward the request for proper display
                 if (redirectAfterSuccess) {
