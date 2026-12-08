@@ -481,8 +481,9 @@ On the Minion container, `CUSTOM_JAVA_OPTS` from confd works as well.
 === Timestamp format in karaf.log
 Core, Minion and Sentinel now write the timestamps in `karaf.log` as `yyyy-MM-dd HH:mm:ss,SSS`, the same format as the other log files.
 Before this release, `karaf.log` used ISO 8601 timestamps with a `T` between the date and the time, for example `2023-01-13T16:51:41,164`.
+On Minion and Sentinel, the security audit log `data/security/audit.log` uses the same pattern, so its timestamps change too.
 An upgrade that keeps a customized `etc/org.ops4j.pax.logging.cfg` keeps the previous pattern.
-Scripts and log tooling that parse timestamps in `karaf.log` may need to be updated.
+Scripts and log tooling that parse timestamps in these files may need to be updated.
 
 === Ops Board and Wallboard removed
 
