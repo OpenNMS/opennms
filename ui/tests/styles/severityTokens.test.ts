@@ -20,44 +20,9 @@
 /// License.
 ///
 
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import * as sass from 'sass'
 import { describe, expect, it } from 'vitest'
-import { parse } from 'vue/compiler-sfc'
 import OpenNMSPreset from '@/theme/opennms-preset'
-
-// happy-dom cannot compute CSS custom properties, so the stylesheets are compiled with sass, as
-// the build does, and the custom properties are resolved here through their var() chains.
-const SRC = resolve(__dirname, '../../src')
-
-const options = {
-  importers: [{
-    findFileUrl: (url: string) => url.startsWith('@/') ? new URL(pathToFileURL(resolve(SRC, url.slice(2)))) : null
-  }],
-  logger: sass.Logger.silent
-}
-
-const compile = (file: string): string => sass.compile(resolve(SRC, file), options).css
-
-// A component's <style> blocks, compiled as the build does except for scoping, which adds only an
-// attribute selector.
-const compileStyles = (file: string): string => parse(readFileSync(resolve(SRC, file), 'utf8')).descriptor.styles
-  .map(style => sass.compileString(style.content, { ...options, syntax: style.lang === 'scss' ? 'scss' : 'css' }).css)
-  .join('\n')
-
-// The declarations of the first rule with exactly this selector (after a rule or a comment).
-const rule = (css: string, selector: string): string => {
-  const match = new RegExp(`(^|\\}|\\*/)\\s*${selector.replaceAll('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)
-
-  expect(match, `${selector} rule`).not.toBeNull()
-
-  return match![2]!
-}
-
-const customProperties = (declarations: string): Map<string, string> =>
-  new Map([...declarations.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1]!, m[2]!.trim()]))
+import { compile, compileStyles, customProperties, rule } from './styleTestUtils'
 
 // A theme's value for a custom property, following var() through the theme block and then :root.
 // Every --onms-* token must be defined here; another one (PrimeVue's --p-*) is set at runtime, so
