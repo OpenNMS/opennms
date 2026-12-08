@@ -20,7 +20,6 @@
 /// License.
 ///
 
-
 import { describe, expect, it } from 'vitest'
 import { compile, compileStyles, customProperties, rule } from './styleTestUtils'
 
@@ -29,26 +28,16 @@ import { compile, compileStyles, customProperties, rule } from './styleTestUtils
 const mapping = () => customProperties(rule(compileStyles('containers/OpenAPI.vue'), '.doc'))
 
 describe('OpenAPI RapiDoc theme mapping', () => {
-  it('maps RapiDoc tokens to the app tokens', () => {
-    expect(Object.fromEntries(mapping())).toEqual({
-      '--font-sans': 'var(--onms-font-family)',
-      '--heading-font': 'var(--onms-font-family)',
-      '--background': 'var(--onms-surface)',
-      '--foreground': 'var(--onms-primary-text-on-surface)',
-      '--heading-color': 'var(--onms-primary-text-on-surface)',
-      '--sidebar-foreground': 'var(--onms-primary-text-on-surface)',
-      '--muted-foreground': 'var(--onms-secondary-text-on-surface)',
-      '--border': 'var(--onms-border-on-surface)',
-      '--sidebar-border': 'var(--onms-border-on-surface)',
-      '--card': 'var(--onms-background)',
-      '--sidebar': 'var(--onms-background)',
-      '--destructive': 'var(--onms-error)',
-      '--primary': 'var(--onms-primary)',
-      '--primary-text': 'var(--onms-primary)',
-      '--ring': 'var(--onms-primary)',
-      '--sidebar-primary': 'var(--onms-primary)',
-      '--primary-foreground': 'var(--onms-primary-text-on-color)'
-    })
+  // RapiDoc ignores a property it does not read, so a renamed one would quietly bring back its
+  // default colours. Each mapped name must still be read by RapiDoc's own stylesheet.
+  it('maps only properties RapiDoc reads', async () => {
+    await import('rapidoc')
+    const styles = (customElements.get('rapi-doc') as unknown as { elementStyles: { cssText: string }[] }).elementStyles
+    const css = styles.map(style => style.cssText).join('\n')
+    const names = [...mapping().keys()]
+
+    expect(names.length).toBeGreaterThan(0)
+    expect(names.filter(name => !new RegExp(`var\\(\\s*${name}\\s*[,)]`).test(css))).toEqual([])
   })
 
   // An undefined var() resolves to nothing, which RapiDoc would draw as transparent or black.
