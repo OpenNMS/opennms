@@ -103,6 +103,7 @@ public class DefaultSearchService implements SearchService {
     /**
      * Groups the results of all providers by context, then orders the items of each context by weight,
      * relevance and label and limits them to {@link SearchQuery#getMaxResults()}.
+     * The matches of the returned items are trimmed to {@link #MAX_MATCHES_PER_FIELD} values per field.
      */
     static List<SearchResult> mergeAndRank(final List<SearchResult> providerResults, final SearchQuery query) {
         final Map<SearchContext, SearchResult> resultMap = new HashMap<>();
@@ -112,7 +113,7 @@ public class DefaultSearchService implements SearchService {
             providerResult.getResults().forEach(mergedResult::addItem);
         }
 
-        return resultMap.values().stream()
+        final List<SearchResult> rankedResults = resultMap.values().stream()
                 .filter(searchResult -> !searchResult.isEmpty())
                 .map(searchResult -> {
                         final Map<SearchResultItem, Integer> scores = new IdentityHashMap<>();
@@ -123,13 +124,16 @@ public class DefaultSearchService implements SearchService {
                                         .thenComparing(SearchResultItem::getLabel))
                                 .limit(query.getMaxResults())
                                 .collect(Collectors.toList());
-                        limitedAndSortedItems.forEach(item -> limitMatches(item, query));
                         final boolean more = searchResult.hasMore() || searchResult.getResults().size() > limitedAndSortedItems.size();
                         return new SearchResult(searchResult.getContext()).withMore(more).withResults(limitedAndSortedItems);
                     }
                 )
                 .sorted(Comparator.comparingInt(searchResult -> searchResult.getContext().getWeight()))
                 .collect(Collectors.toList());
+        for (SearchResult rankedResult : rankedResults) {
+            rankedResult.getResults().forEach(item -> limitMatches(item, query));
+        }
+        return rankedResults;
     }
 
     // A node may match with hundreds of addresses or services, only the closest ones are returned
