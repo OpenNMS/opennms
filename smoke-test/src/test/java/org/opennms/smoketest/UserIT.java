@@ -154,6 +154,12 @@ public class UserIT extends OpenNMSSeleniumIT {
         enterText(By.cssSelector("input[type=password][name=pass2]"), "OpenNMS.!123");
         driver.findElement(By.cssSelector("button[type=submit]")).click();
         assertTrue(wait.until(pageContainsText("Password successfully changed")));
+
+        // The user data reloads at most once a second, so the logout can come one request later
+        wait.until(d -> {
+            d.get(getBaseUrlInternal() + "opennms/index.jsp");
+            return d.getCurrentUrl().contains("/opennms/login.jsp");
+        });
     }
 
     @Test
