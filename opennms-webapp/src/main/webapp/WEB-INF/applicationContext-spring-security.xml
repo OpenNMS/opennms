@@ -35,6 +35,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -157,6 +158,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -178,6 +180,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -221,6 +224,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -236,6 +240,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -253,6 +258,7 @@
     <!-- should this have a custom logout? <logout logout-url="/j_spring_security_logout" success-handler-ref="openNMSlLogoutSuccessHandler" invalidate-session="true"/> -->
 
     <custom-filter position="FORM_LOGIN_FILTER" ref="onmsUsernamePasswordAuthenticationFilter" />
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -407,6 +413,7 @@
     <logout logout-url="/j_spring_security_logout" success-handler-ref="openNMSlLogoutSuccessHandler" invalidate-session="true"/>
 
     <!-- added for custom authentication filter -->
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -426,6 +433,10 @@
   <beans:bean id="authFilterEnabler" class="org.opennms.web.springframework.security.AuthFilterEnabler">
     <beans:property name="filterManager" ref="filterManager" />
     <beans:property name="groupDao" ref="groupDao" />
+  </beans:bean>
+
+  <beans:bean id="sessionPasswordCheckFilter" class="org.opennms.web.springframework.security.SessionPasswordCheckFilter">
+    <beans:constructor-arg ref="userManager" />
   </beans:bean>
 
   <!-- Custom Authentication Filter -->
