@@ -76,7 +76,7 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
         notifyAll();
     }
 
-    private void waitUntilReadyOrFailed() {
+    private synchronized void waitUntilReadyOrFailed() {
         while (true) {
             switch (state) {
                 case READY:
@@ -118,13 +118,13 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
     }
 
     @Override
-    public synchronized String classify(ClassificationRequest classificationRequest) {
+    public String classify(ClassificationRequest classificationRequest) {
         waitUntilReadyOrFailed();
         return delegate.classify(classificationRequest);
     }
 
     @Override
-    public synchronized List<Rule> getInvalidRules() {
+    public List<Rule> getInvalidRules() {
         waitUntilReadyOrFailed();
         return delegate.getInvalidRules();
     }
