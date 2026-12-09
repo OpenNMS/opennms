@@ -73,7 +73,7 @@ import liquibase.exception.LiquibaseException;
         "classpath:/META-INF/opennms/applicationContext-config-service.xml"})
 @JUnitTemporaryDatabase
 public class HttpDatacollectionConfigUpgradeIT implements TemporaryDatabaseAware<TemporaryDatabase> {
-    private static final String CHANGELOG = "changelog-cm/37.0.0/changelog-cm.xml";
+    private static final String CHANGELOG = "changelog-cm/38.0.0/changelog-cm.xml";
     private static final String CONFIG_NAME = HttpDatacollectionConfig.CM_CONFIG_NAME;
     private static final String FILE_NAME = "http-datacollection-config.xml";
     private static final String SYSTEM_PROP_OPENNMS_HOME = "opennms.home";

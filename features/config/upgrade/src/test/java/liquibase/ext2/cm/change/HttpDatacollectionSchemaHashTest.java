@@ -29,7 +29,7 @@ import org.junit.Test;
 
 /**
  * Tripwire: the SHA-256 hash below MUST match the xsdFileHash in
- * changelog-cm/37.0.0/changelog-cm.xml for the http-datacollection-config changeSet.
+ * changelog-cm/38.0.0/changelog-cm.xml for the http-datacollection-config changeSet.
  * The upgrade refuses to import the schema when they differ, so a change to
  * http-datacollection-config.xsd needs a new schema version and changeSet instead.
  */
