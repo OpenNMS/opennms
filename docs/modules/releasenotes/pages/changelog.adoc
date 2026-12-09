@@ -55,7 +55,7 @@ Review the xref:releasenotes:whatsnew.adoc[breaking changes] before you upgrade.
 * Syslog TCP with TLS does not start with a PKCS#1 or SEC1 private key (Issue https://issues.opennms.org/browse/NMS-20636[NMS-20636])
 * Threshold definitions keep whitespace around custom triggered/rearmed UEIs (Issue https://issues.opennms.org/browse/NMS-20624[NMS-20624])
 * Top of page search reports a lot of errors in log (Issue https://issues.opennms.org/browse/NMS-16408[NMS-16408])
-* Update GHSA-355h-qmc2-wpwf library (Issue https://issues.opennms.org/browse/NMS-19774[NMS-19774])
+* Patch Jetty library (Issue https://issues.opennms.org/browse/NMS-19774[NMS-19774])
 * Update Karaf to version 4.4.9 in foundation-2024 (Issue https://issues.opennms.org/browse/NMS-20332[NMS-20332])
 * Update at.yawk.lz4:lz4-java library (Issue https://issues.opennms.org/browse/NMS-20439[NMS-20439])
 * Update com.fasterxml.jackson.core:jackson-core library (Issues https://issues.opennms.org/browse/NMS-19786[NMS-19786], https://issues.opennms.org/browse/NMS-20132[NMS-20132], https://issues.opennms.org/browse/NMS-20226[NMS-20226], https://issues.opennms.org/browse/NMS-20399[NMS-20399], https://issues.opennms.org/browse/NMS-20437[NMS-20437], https://issues.opennms.org/browse/NMS-20646[NMS-20646])
