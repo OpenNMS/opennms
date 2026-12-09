@@ -98,7 +98,7 @@ public class MenuRestService {
                       "displayAddNodeButton": false,
                       "sideMenuInitialExpand": false,
                       "copyrightDates": "2002-2026",
-                      "version": "37.0.0-SNAPSHOT",
+                      "version": "37.0.0",
                       "product": "horizon",
                       "docsVersion": "37",
                       "menus": [
