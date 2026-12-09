@@ -83,6 +83,22 @@ public class DefaultSearchServiceTest {
     }
 
     @Test
+    public void verifyClosestMatchesOfFieldAreKept() {
+        final SearchResultItem item = action("node1");
+        for (int i = 50; i < 60; i++) {
+            item.addMatch(new Match("ipInterface.ipAddress", "IP Address", "110.1.1." + i).asIdentifier());
+        }
+        item.addMatch(new Match("ipInterface.ipAddress", "IP Address", "10.1.1.5").asIdentifier());
+        item.addMatch(new Match("category.name", "Category", "10.1.1.5-peers"));
+
+        final List<SearchResult> results = DefaultSearchService.mergeAndRank(List.of(
+                new SearchResult(Contexts.Node).withResults(List.of(item))), query("10.1.1.5", 10));
+
+        final List<String> values = results.get(0).getResults().get(0).getMatches().stream().map(Match::getValue).collect(Collectors.toList());
+        assertThat(values, contains("10.1.1.5", "110.1.1.50", "110.1.1.51", "10.1.1.5-peers"));
+    }
+
+    @Test
     public void verifyWeightOutranksRelevance() {
         final SearchResultItem pinned = action("Configure OpenNMS");
         pinned.setWeight(1000);
