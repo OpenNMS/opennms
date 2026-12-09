@@ -102,12 +102,20 @@ do_chown() {
   fi
 }
 
+finish() {
+  if [ "${FAILED}" -ne 0 ]; then
+    echo "WARNING: some files could not be checked or changed; see the errors above."
+    exit 1
+  fi
+  exit 0
+}
+
 if [ -n "$1" ]; then
   # user has passed specific files to change
   for CHANGEME in "$@"; do
     do_chown "$CHANGEME"
   done
-  exit "${FAILED}"
+  finish
 fi
 
 do_chown "${OPENNMS_HOME}/"
@@ -122,7 +130,4 @@ for TOOLFILE in "/etc/default/opennms" "/etc/sysconfig/opennms"; do
   fi
 done
 
-if [ "${FAILED}" -ne 0 ]; then
-  echo "WARNING: some files could not be checked or changed; see the errors above."
-  exit 1
-fi
+finish
