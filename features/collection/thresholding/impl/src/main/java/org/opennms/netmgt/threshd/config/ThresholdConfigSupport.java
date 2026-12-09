@@ -35,10 +35,15 @@ import org.slf4j.Logger;
 /** Helpers shared by the services for the two threshold configuration documents. */
 abstract class ThresholdConfigSupport {
 
-    /** Matches the source string the JSP threshold editor used, so event history stays continuous. */
-    private static final String EVENT_SOURCE = "Web UI";
-
     private ThresholdConfigSupport() {
+    }
+
+    /** Refuses a change that does not say where it came from, before anything is stored under no name. */
+    static String requireOrigin(final String origin) {
+        if (origin == null || origin.trim().isEmpty()) {
+            throw new IllegalArgumentException("The origin of a threshold configuration change is required.");
+        }
+        return origin;
     }
 
     static ThresholdConfigException invalid(final String message) {
@@ -98,9 +103,10 @@ abstract class ThresholdConfigSupport {
      * <p>A failure is logged and not thrown: the configuration is stored at this point, so to fail the
      * change would be misleading.</p>
      */
-    static void sendConfigChanged(final EventForwarder eventForwarder, final Logger log, final String document) {
+    static void sendConfigChanged(final EventForwarder eventForwarder, final Logger log, final String document,
+                                  final String origin) {
         try {
-            final EventBuilder builder = new EventBuilder(EventConstants.THRESHOLDCONFIG_CHANGED_EVENT_UEI, EVENT_SOURCE);
+            final EventBuilder builder = new EventBuilder(EventConstants.THRESHOLDCONFIG_CHANGED_EVENT_UEI, origin);
             builder.setHost(InetAddressUtils.getLocalHostName());
             eventForwarder.sendNow(builder.getEvent());
         } catch (final Exception e) {

@@ -36,6 +36,12 @@ import org.opennms.netmgt.threshd.api.config.ThresholdConfigException;
  */
 abstract class ThresholdRestSupport {
 
+    /**
+     * The origin of the changes made through the REST services. Matches the source string the JSP threshold
+     * editor used, so event history stays continuous.
+     */
+    static final String ORIGIN = "Web UI";
+
     private ThresholdRestSupport() {
     }
 

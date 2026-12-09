@@ -28,6 +28,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -245,12 +246,12 @@ public class ThresholdingConfigRestServiceTest {
             assertEquals(201, response.getStatus());
         }
 
-        verify(eventDefinitionService).ensureEventDefinitions(any());
+        verify(eventDefinitionService).ensureEventDefinitions(any(), eq("Web UI"));
     }
 
     @Test
     public void reloadsEventConfOncePerRequestWhenDefinitionsWereCreated() {
-        when(eventDefinitionService.ensureEventDefinitions(any())).thenReturn(true);
+        when(eventDefinitionService.ensureEventDefinitions(any(), any())).thenReturn(true);
 
         try (Response response = restService.createThresholdGroup(groupDto("newGroup"), adminContext())) {
             assertEquals(201, response.getStatus());
@@ -264,7 +265,7 @@ public class ThresholdingConfigRestServiceTest {
 
     @Test
     public void skipsTheEventConfReloadWhenNoDefinitionWasCreated() {
-        when(eventDefinitionService.ensureEventDefinitions(any())).thenReturn(false);
+        when(eventDefinitionService.ensureEventDefinitions(any(), any())).thenReturn(false);
 
         try (Response response = restService.createThresholdGroup(groupDto("newGroup"), adminContext())) {
             assertEquals(201, response.getStatus());
@@ -277,7 +278,7 @@ public class ThresholdingConfigRestServiceTest {
     public void stillReloadsEventConfWhenTheConfigSaveFailsAfterDefinitionsWereCreated() {
         // The definitions are committed before the config save; without the reload eventconf would not know
         // them, and the next save would create them again.
-        when(eventDefinitionService.ensureEventDefinitions(any())).thenReturn(true);
+        when(eventDefinitionService.ensureEventDefinitions(any(), any())).thenReturn(true);
         thresholdingDao.failNextSaveWith(new RuntimeException("db down"));
 
         try (Response response = restService.createThresholdGroup(groupDto("newGroup"), adminContext())) {
@@ -619,14 +620,14 @@ public class ThresholdingConfigRestServiceTest {
 
     @Test
     public void uploadCreatesEventDefinitionsForCustomUeisLikeAWriteDoes() {
-        when(eventDefinitionService.ensureEventDefinitions(any())).thenReturn(true);
+        when(eventDefinitionService.ensureEventDefinitions(any(), any())).thenReturn(true);
 
         try (Response response = restService.uploadThresholdingConfigurationXml(
                 attachment(xmlWith("cisco")), adminContext())) {
             assertEquals(200, response.getStatus());
         }
 
-        verify(eventDefinitionService).ensureEventDefinitions(any());
+        verify(eventDefinitionService).ensureEventDefinitions(any(), eq("Web UI"));
         verify(eventDefinitionService).reloadEventDefinitions();
     }
 
@@ -686,6 +687,8 @@ public class ThresholdingConfigRestServiceTest {
         }
         assertEquals(List.of(EventConstants.THRESHOLDCONFIG_CHANGED_EVENT_UEI),
                 captor.getAllValues().stream().map(Event::getUei).toList());
+        // The source the JSP threshold editor used, so event history stays continuous.
+        assertEquals("Web UI", captor.getValue().getSource());
     }
 
     private static ThresholdGroupSummaryDto byName(final List<ThresholdGroupSummaryDto> groups, final String name) {

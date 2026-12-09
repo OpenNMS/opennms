@@ -36,9 +36,10 @@ public interface ThresholdEventDefinitionService {
      * <p>This does not reload the event configuration into memory. The caller does that one time, with
      * {@link #reloadEventDefinitions()}, when this method returns true.</p>
      *
+     * @param author the name that the created event definitions are attributed to
      * @return true when at least one event definition was created
      */
-    boolean ensureEventDefinitions(Collection<? extends Basethresholddef> defs);
+    boolean ensureEventDefinitions(Collection<? extends Basethresholddef> defs, String author);
 
     /** Reloads the event configuration into memory. The reload is asynchronous. */
     void reloadEventDefinitions();

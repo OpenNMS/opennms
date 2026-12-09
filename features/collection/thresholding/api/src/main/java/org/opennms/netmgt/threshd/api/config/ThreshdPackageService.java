@@ -38,7 +38,7 @@ import org.opennms.netmgt.config.threshd.ThreshdConfiguration;
  * {@link ThresholdConfigException}; a failure to store the configuration throws the exception of the
  * configuration store.</p>
  *
- * <p>The {@code unchanged} tests work as in {@link ThresholdGroupService}.</p>
+ * <p>The {@code unchanged} tests and the {@code origin} work as in {@link ThresholdGroupService}.</p>
  */
 public interface ThreshdPackageService {
 
@@ -55,25 +55,25 @@ public interface ThreshdPackageService {
     ThreshdConfiguration getStoredConfig();
 
     /** Adds a package. */
-    void createPackage(Package pkg);
+    void createPackage(String origin, Package pkg);
 
     /** Replaces the package with the given name. The replacement can have a different name. */
-    void updatePackage(String packageName, Package pkg, Predicate<Package> unchanged);
+    void updatePackage(String origin, String packageName, Package pkg, Predicate<Package> unchanged);
 
     /**
      * Changes the package with the given name in place. The modifier receives a private copy of the stored
      * package while the configuration is locked and edits it; the result is then handled as in
      * {@link #updatePackage}. The modifier can throw a {@link ThresholdConfigException} to refuse the change.
      */
-    void modifyPackage(String packageName, Predicate<Package> unchanged, Consumer<Package> modifier);
+    void modifyPackage(String origin, String packageName, Predicate<Package> unchanged, Consumer<Package> modifier);
 
     /** Removes the package with the given name. The last package cannot be removed. */
-    void deletePackage(String packageName, Predicate<Package> unchanged);
+    void deletePackage(String origin, String packageName, Predicate<Package> unchanged);
 
     /**
      * Replaces all stored packages. Each package name can occur one time only. The rules for the content of
      * a package are not applied: the caller checks the packages before it calls this, in the way that fits
      * their source.
      */
-    void replacePackages(List<Package> packages, Predicate<ThreshdConfiguration> unchanged);
+    void replacePackages(String origin, List<Package> packages, Predicate<ThreshdConfiguration> unchanged);
 }

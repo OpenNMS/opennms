@@ -26,6 +26,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -41,6 +42,7 @@ import java.util.stream.Collectors;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.opennms.netmgt.config.threshd.Filter;
 import org.opennms.netmgt.config.threshd.Group;
 import org.opennms.netmgt.config.threshd.Package;
@@ -66,6 +68,8 @@ import org.opennms.netmgt.xml.event.Event;
  */
 public class DefaultThresholdGroupServiceTest {
 
+    private static final String ORIGIN = "Karaf shell";
+
     private FakeThresholdingDao thresholdingDao;
     private FakeThreshdDao threshdDao;
     private ThresholdEventDefinitionService eventDefinitionService;
@@ -83,7 +87,7 @@ public class DefaultThresholdGroupServiceTest {
 
     @Test
     public void modifyAddsAThresholdAndStoresTheGroup() {
-        service.modifyGroup("mib2", null, group -> {
+        service.modifyGroup(ORIGIN, "mib2", null, group -> {
             final List<Threshold> thresholds = new ArrayList<>(group.getThresholds());
             thresholds.add(threshold("ifOutOctets"));
             group.setThresholds(thresholds);
@@ -91,15 +95,27 @@ public class DefaultThresholdGroupServiceTest {
 
         assertEquals(List.of("ifInOctets", "ifOutOctets"), dsNamesOf("mib2"));
         assertEquals(1, thresholdingDao.getSaveCount());
-        verify(eventDefinitionService).ensureEventDefinitions(any());
-        verify(eventForwarder, times(1)).sendNow(any(Event.class));
+        verify(eventDefinitionService).ensureEventDefinitions(any(), eq(ORIGIN));
+        final ArgumentCaptor<Event> event = ArgumentCaptor.forClass(Event.class);
+        verify(eventForwarder, times(1)).sendNow(event.capture());
+        assertEquals(ORIGIN, event.getValue().getSource());
+    }
+
+    @Test
+    public void refusesAChangeWithoutAnOrigin() {
+        try {
+            service.deleteGroup(" ", "mib2", null);
+            fail("Expected the change to be refused");
+        } catch (final IllegalArgumentException e) {
+            assertNothingStored();
+        }
     }
 
     @Test
     public void modifyRefusesAGroupThatChangedAndDoesNotRunTheModifier() {
         final AtomicBoolean ran = new AtomicBoolean();
 
-        assertRefused(Reason.STALE, () -> service.modifyGroup("mib2", stored -> false, group -> ran.set(true)));
+        assertRefused(Reason.STALE, () -> service.modifyGroup(ORIGIN, "mib2", stored -> false, group -> ran.set(true)));
 
         assertFalse(ran.get());
         assertNothingStored();
@@ -107,7 +123,7 @@ public class DefaultThresholdGroupServiceTest {
 
     @Test
     public void modifyGivesTheStoredGroupToTheUnchangedTest() {
-        service.modifyGroup("mib2", stored -> stored.getThresholds().size() == 1, group -> group.setRrdRepository("/tmp/rrd"));
+        service.modifyGroup(ORIGIN, "mib2", stored -> stored.getThresholds().size() == 1, group -> group.setRrdRepository("/tmp/rrd"));
 
         assertEquals("/tmp/rrd", storedGroup("mib2").getRrdRepository());
     }
@@ -115,7 +131,7 @@ public class DefaultThresholdGroupServiceTest {
     @Test
     public void modifyRefusesAnInvalidResultAndLeavesTheStoredGroupUntouched() {
         // The fake DAO hands out the stored configuration itself, as a DAO without drafts does.
-        assertRefused(Reason.INVALID, () -> service.modifyGroup("mib2", null,
+        assertRefused(Reason.INVALID, () -> service.modifyGroup(ORIGIN, "mib2", null,
                 group -> group.getThresholds().get(0).setValue("not a number")));
 
         assertEquals("1", storedGroup("mib2").getThresholds().get(0).getValue());
@@ -124,7 +140,7 @@ public class DefaultThresholdGroupServiceTest {
 
     @Test
     public void modifyLetsTheModifierRefuseTheChange() {
-        assertRefused(Reason.NOT_FOUND, () -> service.modifyGroup("mib2", null, group -> {
+        assertRefused(Reason.NOT_FOUND, () -> service.modifyGroup(ORIGIN, "mib2", null, group -> {
             throw new ThresholdConfigException(Reason.NOT_FOUND, "There is no threshold at index 7.");
         }));
 
@@ -133,7 +149,7 @@ public class DefaultThresholdGroupServiceTest {
 
     @Test
     public void modifyRenamesTheGroupAndUpdatesThePackagesThatUseIt() {
-        service.modifyGroup("cisco", null, group -> group.setName("cisco-routers"));
+        service.modifyGroup(ORIGIN, "cisco", null, group -> group.setName("cisco-routers"));
 
         assertTrue(service.getGroup("cisco-routers").isPresent());
         assertFalse(service.getGroup("cisco").isPresent());
@@ -143,7 +159,7 @@ public class DefaultThresholdGroupServiceTest {
 
     @Test
     public void modifyRefusesARenameToANameThatIsInUse() {
-        assertRefused(Reason.CONFLICT, () -> service.modifyGroup("cisco", null, group -> group.setName("mib2")));
+        assertRefused(Reason.CONFLICT, () -> service.modifyGroup(ORIGIN, "cisco", null, group -> group.setName("mib2")));
 
         assertNothingStored();
     }
@@ -152,15 +168,15 @@ public class DefaultThresholdGroupServiceTest {
     public void modifyRefusesAGroupThatAnExtensionProvides() {
         thresholdingDao.setMergedConfig(configWith(group("mib2"), group("cisco"), group("from-extension")));
 
-        assertRefused(Reason.READ_ONLY, () -> service.modifyGroup("from-extension", null, group -> { }));
-        assertRefused(Reason.NOT_FOUND, () -> service.modifyGroup("no-such-group", null, group -> { }));
+        assertRefused(Reason.READ_ONLY, () -> service.modifyGroup(ORIGIN, "from-extension", null, group -> { }));
+        assertRefused(Reason.NOT_FOUND, () -> service.modifyGroup(ORIGIN, "no-such-group", null, group -> { }));
     }
 
     @Test
     public void reloadsTheEventDefinitionsAfterAModifyThatCreatedSome() {
-        when(eventDefinitionService.ensureEventDefinitions(any())).thenReturn(true);
+        when(eventDefinitionService.ensureEventDefinitions(any(), any())).thenReturn(true);
 
-        service.modifyGroup("mib2", null, group -> group.getThresholds().get(0).setTriggeredUEI("uei.opennms.org/example/exceeded"));
+        service.modifyGroup(ORIGIN, "mib2", null, group -> group.getThresholds().get(0).setTriggeredUEI("uei.opennms.org/example/exceeded"));
 
         verify(eventDefinitionService, times(1)).reloadEventDefinitions();
     }
@@ -182,21 +198,21 @@ public class DefaultThresholdGroupServiceTest {
         };
         service = new DefaultThresholdGroupService(dao, threshdDao, eventDefinitionService, eventForwarder);
 
-        assertRefused(Reason.NOT_FOUND, () -> service.deleteGroup("no-such-group", null));
-        assertRefused(Reason.CONFLICT, () -> service.deleteGroup("cisco", null));
-        assertRefused(Reason.CONFLICT, () -> service.createGroup(group("mib2")));
-        assertRefused(Reason.STALE, () -> service.updateGroup("mib2", group("mib2"), stored -> false));
-        assertRefused(Reason.STALE, () -> service.modifyGroup("mib2", stored -> false, group -> { }));
-        assertRefused(Reason.CONFLICT, () -> service.replaceGroups(List.of(group("mib2"))));
+        assertRefused(Reason.NOT_FOUND, () -> service.deleteGroup(ORIGIN, "no-such-group", null));
+        assertRefused(Reason.CONFLICT, () -> service.deleteGroup(ORIGIN, "cisco", null));
+        assertRefused(Reason.CONFLICT, () -> service.createGroup(ORIGIN, group("mib2")));
+        assertRefused(Reason.STALE, () -> service.updateGroup(ORIGIN, "mib2", group("mib2"), stored -> false));
+        assertRefused(Reason.STALE, () -> service.modifyGroup(ORIGIN, "mib2", stored -> false, group -> { }));
+        assertRefused(Reason.CONFLICT, () -> service.replaceGroups(ORIGIN, List.of(group("mib2"))));
 
         assertFalse(escaped.get());
     }
 
     @Test
     public void createRefusesAGroupThatBreaksARule() {
-        assertRefused(Reason.INVALID, () -> service.createGroup(group("newGroup", threshold("aDatasourceNameThatIsTooLong"))));
+        assertRefused(Reason.INVALID, () -> service.createGroup(ORIGIN, group("newGroup", threshold("aDatasourceNameThatIsTooLong"))));
 
-        verify(eventDefinitionService, never()).ensureEventDefinitions(any());
+        verify(eventDefinitionService, never()).ensureEventDefinitions(any(), any());
         assertNothingStored();
     }
 

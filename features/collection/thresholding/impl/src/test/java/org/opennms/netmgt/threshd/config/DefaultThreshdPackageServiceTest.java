@@ -39,6 +39,7 @@ import java.util.stream.Collectors;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.opennms.netmgt.config.threshd.Filter;
 import org.opennms.netmgt.config.threshd.Package;
 import org.opennms.netmgt.config.threshd.Service;
@@ -56,6 +57,8 @@ import org.opennms.netmgt.xml.event.Event;
  */
 public class DefaultThreshdPackageServiceTest {
 
+    private static final String ORIGIN = "Karaf shell";
+
     private FakeThreshdDao threshdDao;
     private EventForwarder eventForwarder;
     private ThreshdPackageService service;
@@ -69,7 +72,7 @@ public class DefaultThreshdPackageServiceTest {
 
     @Test
     public void modifyAddsAServiceAndStoresThePackage() {
-        service.modifyPackage("example1", null, pkg -> {
+        service.modifyPackage(ORIGIN, "example1", null, pkg -> {
             final List<Service> services = new ArrayList<>(pkg.getServices());
             services.add(service("HTTP", 60000L));
             pkg.setServices(services);
@@ -77,14 +80,16 @@ public class DefaultThreshdPackageServiceTest {
 
         assertEquals(List.of("SNMP", "HTTP"), serviceNamesOf("example1"));
         assertEquals(1, threshdDao.getSaveCount());
-        verify(eventForwarder, times(1)).sendNow(any(Event.class));
+        final ArgumentCaptor<Event> event = ArgumentCaptor.forClass(Event.class);
+        verify(eventForwarder, times(1)).sendNow(event.capture());
+        assertEquals(ORIGIN, event.getValue().getSource());
     }
 
     @Test
     public void modifyRefusesAPackageThatChangedAndDoesNotRunTheModifier() {
         final AtomicBoolean ran = new AtomicBoolean();
 
-        assertRefused(Reason.STALE, () -> service.modifyPackage("example1", stored -> false, pkg -> ran.set(true)));
+        assertRefused(Reason.STALE, () -> service.modifyPackage(ORIGIN, "example1", stored -> false, pkg -> ran.set(true)));
 
         assertFalse(ran.get());
         assertNothingStored();
@@ -93,7 +98,7 @@ public class DefaultThreshdPackageServiceTest {
     @Test
     public void modifyRefusesAnInvalidResultAndLeavesTheStoredPackageUntouched() {
         // The fake DAO hands out the stored configuration itself, as a DAO without drafts does.
-        assertRefused(Reason.INVALID, () -> service.modifyPackage("example1", null,
+        assertRefused(Reason.INVALID, () -> service.modifyPackage(ORIGIN, "example1", null,
                 pkg -> pkg.getServices().get(0).setInterval(0L)));
 
         assertEquals(Long.valueOf(300000L), service.getPackage("example1").orElseThrow().getServices().get(0).getInterval());
@@ -102,7 +107,7 @@ public class DefaultThreshdPackageServiceTest {
 
     @Test
     public void modifyLetsTheModifierRefuseTheChange() {
-        assertRefused(Reason.NOT_FOUND, () -> service.modifyPackage("example1", null, pkg -> {
+        assertRefused(Reason.NOT_FOUND, () -> service.modifyPackage(ORIGIN, "example1", null, pkg -> {
             throw new ThresholdConfigException(Reason.NOT_FOUND, "Package 'example1' has no service 'HTTP'.");
         }));
 
@@ -111,7 +116,7 @@ public class DefaultThreshdPackageServiceTest {
 
     @Test
     public void modifyRenamesThePackage() {
-        service.modifyPackage("example1", null, pkg -> pkg.setName("routers"));
+        service.modifyPackage(ORIGIN, "example1", null, pkg -> pkg.setName("routers"));
 
         assertEquals(List.of("example2", "routers"),
                 service.getPackages().stream().map(Package::getName).collect(Collectors.toList()));
@@ -119,14 +124,14 @@ public class DefaultThreshdPackageServiceTest {
 
     @Test
     public void modifyRefusesARenameToANameThatIsInUse() {
-        assertRefused(Reason.CONFLICT, () -> service.modifyPackage("example1", null, pkg -> pkg.setName("example2")));
+        assertRefused(Reason.CONFLICT, () -> service.modifyPackage(ORIGIN, "example1", null, pkg -> pkg.setName("example2")));
 
         assertNothingStored();
     }
 
     @Test
     public void modifyRefusesAPackageThatDoesNotExist() {
-        assertRefused(Reason.NOT_FOUND, () -> service.modifyPackage("no-such-package", null, pkg -> { }));
+        assertRefused(Reason.NOT_FOUND, () -> service.modifyPackage(ORIGIN, "no-such-package", null, pkg -> { }));
     }
 
     @Test
@@ -146,11 +151,11 @@ public class DefaultThreshdPackageServiceTest {
         };
         service = new DefaultThreshdPackageService(dao, eventForwarder);
 
-        assertRefused(Reason.NOT_FOUND, () -> service.deletePackage("no-such-package", null));
-        assertRefused(Reason.CONFLICT, () -> service.createPackage(pkg("example1")));
-        assertRefused(Reason.STALE, () -> service.updatePackage("example1", pkg("example1"), stored -> false));
-        assertRefused(Reason.STALE, () -> service.modifyPackage("example1", stored -> false, pkg -> { }));
-        assertRefused(Reason.STALE, () -> service.replacePackages(List.of(pkg("a")), stored -> false));
+        assertRefused(Reason.NOT_FOUND, () -> service.deletePackage(ORIGIN, "no-such-package", null));
+        assertRefused(Reason.CONFLICT, () -> service.createPackage(ORIGIN, pkg("example1")));
+        assertRefused(Reason.STALE, () -> service.updatePackage(ORIGIN, "example1", pkg("example1"), stored -> false));
+        assertRefused(Reason.STALE, () -> service.modifyPackage(ORIGIN, "example1", stored -> false, pkg -> { }));
+        assertRefused(Reason.STALE, () -> service.replacePackages(ORIGIN, List.of(pkg("a")), stored -> false));
 
         assertFalse(escaped.get());
     }
@@ -160,16 +165,16 @@ public class DefaultThreshdPackageServiceTest {
         final Package pkg = pkg("example3");
         pkg.getServices().get(0).setInterval(-1L);
 
-        assertRefused(Reason.INVALID, () -> service.createPackage(pkg));
+        assertRefused(Reason.INVALID, () -> service.createPackage(ORIGIN, pkg));
 
         assertNothingStored();
     }
 
     @Test
     public void refusesToRemoveTheLastPackage() {
-        service.deletePackage("example2", null);
+        service.deletePackage(ORIGIN, "example2", null);
 
-        assertRefused(Reason.INVALID, () -> service.deletePackage("example1", null));
+        assertRefused(Reason.INVALID, () -> service.deletePackage(ORIGIN, "example1", null));
 
         assertTrue(service.getPackage("example1").isPresent());
         assertEquals(1, threshdDao.getSaveCount());
@@ -177,7 +182,7 @@ public class DefaultThreshdPackageServiceTest {
 
     @Test
     public void replaceRefusesAPackageNameThatOccursTwoTimes() {
-        assertRefused(Reason.INVALID, () -> service.replacePackages(List.of(pkg("a"), pkg("a")), null));
+        assertRefused(Reason.INVALID, () -> service.replacePackages(ORIGIN, List.of(pkg("a"), pkg("a")), null));
 
         assertNothingStored();
     }

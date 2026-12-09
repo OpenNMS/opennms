@@ -35,6 +35,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.junit.Before;
@@ -42,6 +43,7 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.opennms.core.xml.JaxbUtils;
 import org.opennms.netmgt.config.api.EventConfDao;
+import org.opennms.netmgt.config.threshd.Basethresholddef;
 import org.opennms.netmgt.config.threshd.Threshold;
 import org.opennms.netmgt.config.threshd.ThresholdType;
 import org.opennms.netmgt.events.api.EventConstants;
@@ -72,7 +74,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
 
     @Test
     public void createsNothingWhenTheThresholdUsesTheStandardUeis() {
-        thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, null, null)));
+        ensure(List.of(threshold(ThresholdType.HIGH, null, null)));
 
         verify(eventStore, never()).save(any(), anyString());
     }
@@ -81,7 +83,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
     public void createsNothingWhenTheCustomUeiIsAlreadyKnown() {
         when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of(new Event()));
 
-        thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
+        ensure(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
 
         verify(eventStore, never()).save(any(), anyString());
     }
@@ -92,7 +94,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
                 .thenReturn(List.of(sourceEvent("uei.opennms.org/threshold/highThresholdExceeded:%uei%:%dsname%")));
         when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of());
 
-        thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
+        ensure(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
 
         final Event created = captureSavedEvent();
         assertEquals(CUSTOM_TRIGGER_UEI, created.getUei());
@@ -113,7 +115,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
     public void fallsBackToWarningDefaultsWhenTheBuiltInEventIsMissing() {
         when(eventConfDao.getEvents(anyString())).thenReturn(List.of());
 
-        thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
+        ensure(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
 
         final Event created = captureSavedEvent();
         assertEquals("Warning", created.getSeverity());
@@ -131,7 +133,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
         when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of());
         when(eventConfDao.getEvents(CUSTOM_REARM_UEI)).thenReturn(List.of());
 
-        thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI)));
+        ensure(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI)));
 
         final List<Event> saved = captureSavedEvents();
         assertEquals(2, saved.size());
@@ -147,7 +149,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
         when(eventConfDao.getEvents(anyString())).thenReturn(List.of());
 
         final Threshold threshold = threshold(ThresholdType.RELATIVE_CHANGE, CUSTOM_TRIGGER_UEI, null);
-        thresholdUeiService.ensureEventDefinitions(List.of(threshold));
+        ensure(List.of(threshold));
 
         assertEquals(1, captureSavedEvents().size());
     }
@@ -159,7 +161,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
         when(eventConfDao.getEvents(anyString())).thenReturn(List.of());
         when(eventStore.save(any(), anyString())).thenReturn(2);
 
-        final boolean created = thresholdUeiService.ensureEventDefinitions(List.of(
+        final boolean created = ensure(List.of(
                 threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI),
                 threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI)));
 
@@ -173,7 +175,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
         when(eventConfDao.getEvents(anyString())).thenReturn(List.of());
         when(eventStore.save(any(), anyString())).thenReturn(0);
 
-        assertFalse(thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null))));
+        assertFalse(ensure(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null))));
     }
 
     @Test
@@ -208,7 +210,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
         defs.add(null);
         defs.add(new Threshold());
 
-        assertFalse(thresholdUeiService.ensureEventDefinitions(defs));
+        assertFalse(ensure(defs));
         verify(eventStore, never()).save(any(), anyString());
     }
 
@@ -216,7 +218,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
     public void paddedCustomUeiIsSavedTrimmed() {
         when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of());
 
-        thresholdUeiService.ensureEventDefinitions(List.of(parsedHighThreshold(" " + CUSTOM_TRIGGER_UEI + " ")));
+        ensure(List.of(parsedHighThreshold(" " + CUSTOM_TRIGGER_UEI + " ")));
 
         assertEquals(CUSTOM_TRIGGER_UEI, captureSavedEvent().getUei());
         verify(eventConfDao, never()).getEvents(" " + CUSTOM_TRIGGER_UEI + " ");
@@ -226,7 +228,7 @@ public class DefaultThresholdEventDefinitionServiceTest {
     public void paddedCustomUeiAlreadyKnownCreatesNothing() {
         when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of(new Event()));
 
-        thresholdUeiService.ensureEventDefinitions(List.of(parsedHighThreshold(" " + CUSTOM_TRIGGER_UEI + " ")));
+        ensure(List.of(parsedHighThreshold(" " + CUSTOM_TRIGGER_UEI + " ")));
 
         verify(eventStore, never()).save(any(), anyString());
     }
@@ -244,6 +246,10 @@ public class DefaultThresholdEventDefinitionServiceTest {
         final ArgumentCaptor<List<Event>> captor = ArgumentCaptor.forClass(List.class);
         verify(eventStore, times(1)).save(captor.capture(), eq("Web UI"));
         return captor.getValue();
+    }
+
+    private boolean ensure(final Collection<? extends Basethresholddef> defs) {
+        return thresholdUeiService.ensureEventDefinitions(defs, "Web UI");
     }
 
     private static Threshold threshold(final ThresholdType type, final String triggeredUei, final String rearmedUei) {

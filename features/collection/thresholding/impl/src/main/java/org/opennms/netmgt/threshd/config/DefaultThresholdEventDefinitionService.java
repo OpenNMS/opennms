@@ -59,8 +59,6 @@ public class DefaultThresholdEventDefinitionService implements ThresholdEventDef
 
     private static final Logger LOG = LoggerFactory.getLogger(DefaultThresholdEventDefinitionService.class);
 
-    private static final String AUTHOR = "Web UI";
-
     /** Where generated event definitions go. A seam, so that the rules here can be tested without a database. */
     interface EventStore {
         /** @return the number of events actually saved */
@@ -108,7 +106,7 @@ public class DefaultThresholdEventDefinitionService implements ThresholdEventDef
      * never re-arm, so that this method does not have to know that rule a second time.</p>
      */
     @Override
-    public boolean ensureEventDefinitions(final Collection<? extends Basethresholddef> defs) {
+    public boolean ensureEventDefinitions(final Collection<? extends Basethresholddef> defs, final String author) {
         // Keyed by UEI: several thresholds of a group may name the same custom UEI, and eventconf will not
         // show the first one's new definition until the reload, so it has to be deduplicated here.
         final Map<String, Event> missing = new LinkedHashMap<>();
@@ -122,7 +120,7 @@ public class DefaultThresholdEventDefinitionService implements ThresholdEventDef
         }
 
         LOG.info("Creating event definitions for user-defined threshold UEIs {}.", missing.keySet());
-        return eventStore.save(List.copyOf(missing.values()), AUTHOR) > 0;
+        return eventStore.save(List.copyOf(missing.values()), author) > 0;
     }
 
     @Override

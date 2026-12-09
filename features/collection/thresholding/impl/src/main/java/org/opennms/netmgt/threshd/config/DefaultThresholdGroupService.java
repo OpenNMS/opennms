@@ -26,6 +26,7 @@ import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.inWriteLo
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.invalid;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.notFound;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.readOnly;
+import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.requireOrigin;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.stale;
 
 import java.util.ArrayList;
@@ -132,7 +133,8 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
     // ------------------------------------------------------------------ writes
 
     @Override
-    public void createGroup(final Group group) {
+    public void createGroup(final String origin, final Group group) {
+        requireOrigin(origin);
         requireValid(group);
         final String groupName = group.getName();
         final AtomicBoolean eventsCreated = new AtomicBoolean();
@@ -142,7 +144,7 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
                 requireConfig(config);
                 requireNameFree(config, groupName);
 
-                eventsCreated.set(eventDefinitionService.ensureEventDefinitions(group.getThresholdsAndExpressions()));
+                eventsCreated.set(eventDefinitionService.ensureEventDefinitions(group.getThresholdsAndExpressions(), origin));
 
                 final List<Group> groups = new ArrayList<>(config.getGroups());
                 groups.add(group);
@@ -155,11 +157,13 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
             reloadEventDefinitionsIf(eventsCreated.get());
         }
 
-        sendConfigChanged();
+        sendConfigChanged(origin);
     }
 
     @Override
-    public void updateGroup(final String groupName, final Group group, final Predicate<Group> unchanged) {
+    public void updateGroup(final String origin, final String groupName, final Group group,
+                            final Predicate<Group> unchanged) {
+        requireOrigin(origin);
         requireValid(group);
         final AtomicBoolean eventsCreated = new AtomicBoolean();
 
@@ -169,18 +173,20 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
                 final Group existing = requireStoredGroup(config, groupName);
                 requireRenamePossible(config, groupName, group.getName());
                 requireUnchanged(groupName, existing, unchanged);
-                store(config, groupName, group, eventsCreated);
+                store(origin, config, groupName, group, eventsCreated);
             });
         } finally {
             reloadEventDefinitionsIf(eventsCreated.get());
         }
 
         // One notification covers both documents: the thresholding sets are rebuilt from both either way.
-        sendConfigChanged();
+        sendConfigChanged(origin);
     }
 
     @Override
-    public void modifyGroup(final String groupName, final Predicate<Group> unchanged, final Consumer<Group> modifier) {
+    public void modifyGroup(final String origin, final String groupName, final Predicate<Group> unchanged,
+                            final Consumer<Group> modifier) {
+        requireOrigin(origin);
         Objects.requireNonNull(modifier);
         final AtomicBoolean eventsCreated = new AtomicBoolean();
 
@@ -198,17 +204,18 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
 
                 requireValid(group);
                 requireRenamePossible(config, groupName, group.getName());
-                store(config, groupName, group, eventsCreated);
+                store(origin, config, groupName, group, eventsCreated);
             });
         } finally {
             reloadEventDefinitionsIf(eventsCreated.get());
         }
 
-        sendConfigChanged();
+        sendConfigChanged(origin);
     }
 
     @Override
-    public void deleteGroup(final String groupName, final Predicate<Group> unchanged) {
+    public void deleteGroup(final String origin, final String groupName, final Predicate<Group> unchanged) {
+        requireOrigin(origin);
         inWriteLock(thresholdingDao::withWriteLock, config -> {
             requireConfig(config);
             final Group existing = requireStoredGroup(config, groupName);
@@ -228,11 +235,12 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
             thresholdingDao.saveConfig();
         });
 
-        sendConfigChanged();
+        sendConfigChanged(origin);
     }
 
     @Override
-    public void replaceGroups(final List<Group> groups) {
+    public void replaceGroups(final String origin, final List<Group> groups) {
+        requireOrigin(origin);
         Objects.requireNonNull(groups);
 
         final Set<String> newNames = new HashSet<>();
@@ -277,7 +285,7 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
 
                 final List<Basethresholddef> defs = new ArrayList<>();
                 groups.forEach(group -> defs.addAll(group.getThresholdsAndExpressions()));
-                eventsCreated.set(eventDefinitionService.ensureEventDefinitions(defs));
+                eventsCreated.set(eventDefinitionService.ensureEventDefinitions(defs, origin));
 
                 config.setGroups(groups);
                 thresholdingDao.saveConfig();
@@ -286,7 +294,7 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
             reloadEventDefinitionsIf(eventsCreated.get());
         }
 
-        sendConfigChanged();
+        sendConfigChanged(origin);
     }
 
     // ----------------------------------------------------------------- helpers
@@ -295,11 +303,11 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
      * Puts {@code replacement} in the place of the stored group {@code groupName} and saves. When the name
      * changes, the stored threshd packages that use the group are changed with it.
      */
-    private void store(final ThresholdingConfig config, final String groupName, final Group replacement,
+    private void store(final String origin, final ThresholdingConfig config, final String groupName, final Group replacement,
                        final AtomicBoolean eventsCreated) {
         final String newName = replacement.getName();
 
-        eventsCreated.set(eventDefinitionService.ensureEventDefinitions(replacement.getThresholdsAndExpressions()));
+        eventsCreated.set(eventDefinitionService.ensureEventDefinitions(replacement.getThresholdsAndExpressions(), origin));
 
         final List<Group> previousGroups = new ArrayList<>(config.getGroups());
         final List<Group> groups = new ArrayList<>();
@@ -517,7 +525,7 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
         }
     }
 
-    private void sendConfigChanged() {
-        ThresholdConfigSupport.sendConfigChanged(eventForwarder, LOG, "thresholding");
+    private void sendConfigChanged(final String origin) {
+        ThresholdConfigSupport.sendConfigChanged(eventForwarder, LOG, "thresholding", origin);
     }
 }

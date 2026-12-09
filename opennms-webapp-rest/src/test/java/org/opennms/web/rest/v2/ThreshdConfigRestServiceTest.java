@@ -424,6 +424,8 @@ public class ThreshdConfigRestServiceTest {
         }
         assertEquals(List.of(EventConstants.THRESHOLDCONFIG_CHANGED_EVENT_UEI),
                 captor.getAllValues().stream().map(Event::getUei).toList());
+        // The source the JSP threshold editor used, so event history stays continuous.
+        assertEquals("Web UI", captor.getValue().getSource());
     }
 
     private static ThreshdConfiguration configWith(final Package... packages) {

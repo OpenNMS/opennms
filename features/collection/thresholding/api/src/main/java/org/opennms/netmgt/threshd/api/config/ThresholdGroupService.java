@@ -44,6 +44,10 @@ import org.opennms.netmgt.config.threshd.ThresholdingConfig;
  * <p>Some methods accept an {@code unchanged} test. It receives the stored item while the configuration is
  * locked and returns false when the item is not the one the caller read; the change is then refused as
  * {@link ThresholdConfigException.Reason#STALE}. Pass null to change the item whatever its state.</p>
+ *
+ * <p>Every method that changes the configuration takes an {@code origin}: a short name for the interface
+ * that the change came through, for example {@code "Web UI"}. It becomes the source of the notification to
+ * the thresholding service and the author of the event definitions that the change creates.</p>
  */
 public interface ThresholdGroupService {
 
@@ -67,23 +71,23 @@ public interface ThresholdGroupService {
     Set<String> getPackagesUsing(String groupName);
 
     /** Adds a group. */
-    void createGroup(Group group);
+    void createGroup(String origin, Group group);
 
     /**
      * Replaces the group with the given name. When the replacement has a different name, the group is renamed
      * and the stored threshd packages that use it are updated.
      */
-    void updateGroup(String groupName, Group group, Predicate<Group> unchanged);
+    void updateGroup(String origin, String groupName, Group group, Predicate<Group> unchanged);
 
     /**
      * Changes the group with the given name in place. The modifier receives a private copy of the stored
      * group while the configuration is locked and edits it; the result is then handled as in
      * {@link #updateGroup}. The modifier can throw a {@link ThresholdConfigException} to refuse the change.
      */
-    void modifyGroup(String groupName, Predicate<Group> unchanged, Consumer<Group> modifier);
+    void modifyGroup(String origin, String groupName, Predicate<Group> unchanged, Consumer<Group> modifier);
 
     /** Removes the group with the given name. A group that a threshd package uses cannot be removed. */
-    void deleteGroup(String groupName, Predicate<Group> unchanged);
+    void deleteGroup(String origin, String groupName, Predicate<Group> unchanged);
 
     /**
      * Replaces all stored groups. Each group name can occur one time only, a name must not collide with a
@@ -91,5 +95,5 @@ public interface ThresholdGroupService {
      * content of a group are not applied: the caller checks the groups before it calls this, in the way that
      * fits their source.
      */
-    void replaceGroups(List<Group> groups);
+    void replaceGroups(String origin, List<Group> groups);
 }

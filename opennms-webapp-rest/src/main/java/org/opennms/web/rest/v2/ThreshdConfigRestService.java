@@ -131,7 +131,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
         }
 
         try {
-            threshdPackageService.replacePackages(ThreshdConfigMapper.toEntity(configDto).getPackages(),
+            threshdPackageService.replacePackages(ThresholdRestSupport.ORIGIN, ThreshdConfigMapper.toEntity(configDto).getPackages(),
                     config -> ThresholdRestSupport.matchesIfMatch(ifMatch,
                             ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(config))));
         } catch (final ThresholdConfigException e) {
@@ -157,7 +157,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
         final String packageName = pkg.getName().trim();
 
         try {
-            threshdPackageService.createPackage(ThreshdConfigMapper.toEntity(pkg));
+            threshdPackageService.createPackage(ThresholdRestSupport.ORIGIN, ThreshdConfigMapper.toEntity(pkg));
         } catch (final ThresholdConfigException e) {
             return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
@@ -180,7 +180,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
         }
 
         try {
-            threshdPackageService.updatePackage(packageName, ThreshdConfigMapper.toEntity(pkg), matches(ifMatch));
+            threshdPackageService.updatePackage(ThresholdRestSupport.ORIGIN, packageName, ThreshdConfigMapper.toEntity(pkg), matches(ifMatch));
         } catch (final ThresholdConfigException e) {
             return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
@@ -198,7 +198,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
     public Response deleteThreshdPackage(final String packageName, final String ifMatch,
                                          final SecurityContext securityContext) {
         try {
-            threshdPackageService.deletePackage(packageName, matches(ifMatch));
+            threshdPackageService.deletePackage(ThresholdRestSupport.ORIGIN, packageName, matches(ifMatch));
         } catch (final ThresholdConfigException e) {
             return ThresholdRestSupport.toResponse(e);
         } catch (final Exception e) {
@@ -293,7 +293,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
         try {
             // The service refuses a package name that occurs more than one time. The JSON path checks this
             // in the validator; the XML path only had the schema, which does not.
-            threshdPackageService.replacePackages(replacement.getPackages(), null);
+            threshdPackageService.replacePackages(ThresholdRestSupport.ORIGIN, replacement.getPackages(), null);
         } catch (final ThresholdConfigException e) {
             return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {

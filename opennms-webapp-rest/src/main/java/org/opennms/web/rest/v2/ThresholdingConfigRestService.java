@@ -190,7 +190,7 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
         final String groupName = group.getName().trim();
 
         try {
-            thresholdGroupService.createGroup(ThresholdingConfigMapper.toEntity(group));
+            thresholdGroupService.createGroup(ThresholdRestSupport.ORIGIN, ThresholdingConfigMapper.toEntity(group));
         } catch (final ThresholdConfigException e) {
             return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
@@ -213,7 +213,7 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
         }
 
         try {
-            thresholdGroupService.updateGroup(groupName, ThresholdingConfigMapper.toEntity(group), matches(ifMatch));
+            thresholdGroupService.updateGroup(ThresholdRestSupport.ORIGIN, groupName, ThresholdingConfigMapper.toEntity(group), matches(ifMatch));
         } catch (final ThresholdConfigException e) {
             return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
@@ -231,7 +231,7 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
     public Response deleteThresholdGroup(final String groupName, final String ifMatch,
                                          final SecurityContext securityContext) {
         try {
-            thresholdGroupService.deleteGroup(groupName, matches(ifMatch));
+            thresholdGroupService.deleteGroup(ThresholdRestSupport.ORIGIN, groupName, matches(ifMatch));
         } catch (final ThresholdConfigException e) {
             return ThresholdRestSupport.toResponse(e);
         } catch (final Exception e) {
@@ -332,7 +332,7 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
         }
 
         try {
-            thresholdGroupService.replaceGroups(groups);
+            thresholdGroupService.replaceGroups(ThresholdRestSupport.ORIGIN, groups);
         } catch (final ThresholdConfigException e) {
             return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {

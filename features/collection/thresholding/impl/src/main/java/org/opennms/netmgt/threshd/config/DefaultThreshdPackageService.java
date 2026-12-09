@@ -25,6 +25,7 @@ import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.conflict;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.inWriteLock;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.invalid;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.notFound;
+import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.requireOrigin;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.stale;
 
 import java.util.ArrayList;
@@ -99,7 +100,8 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
     // ------------------------------------------------------------------ writes
 
     @Override
-    public void createPackage(final Package pkg) {
+    public void createPackage(final String origin, final Package pkg) {
+        requireOrigin(origin);
         requireValid(pkg);
         final String packageName = pkg.getName();
 
@@ -116,11 +118,13 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
             threshdDao.saveConfig();
         });
 
-        sendConfigChanged();
+        sendConfigChanged(origin);
     }
 
     @Override
-    public void updatePackage(final String packageName, final Package pkg, final Predicate<Package> unchanged) {
+    public void updatePackage(final String origin, final String packageName, final Package pkg,
+                              final Predicate<Package> unchanged) {
+        requireOrigin(origin);
         requireValid(pkg);
 
         inWriteLock(threshdDao::withWriteLock, config -> {
@@ -131,11 +135,13 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
             store(config, packageName, pkg);
         });
 
-        sendConfigChanged();
+        sendConfigChanged(origin);
     }
 
     @Override
-    public void modifyPackage(final String packageName, final Predicate<Package> unchanged, final Consumer<Package> modifier) {
+    public void modifyPackage(final String origin, final String packageName, final Predicate<Package> unchanged,
+                              final Consumer<Package> modifier) {
+        requireOrigin(origin);
         Objects.requireNonNull(modifier);
 
         inWriteLock(threshdDao::withWriteLock, config -> {
@@ -152,11 +158,12 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
             store(config, packageName, pkg);
         });
 
-        sendConfigChanged();
+        sendConfigChanged(origin);
     }
 
     @Override
-    public void deletePackage(final String packageName, final Predicate<Package> unchanged) {
+    public void deletePackage(final String origin, final String packageName, final Predicate<Package> unchanged) {
+        requireOrigin(origin);
         inWriteLock(threshdDao::withWriteLock, config -> {
             requireConfig(config);
             final Package existing = requirePackage(config, packageName);
@@ -173,11 +180,13 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
             threshdDao.saveConfig();
         });
 
-        sendConfigChanged();
+        sendConfigChanged(origin);
     }
 
     @Override
-    public void replacePackages(final List<Package> packages, final Predicate<ThreshdConfiguration> unchanged) {
+    public void replacePackages(final String origin, final List<Package> packages,
+                                final Predicate<ThreshdConfiguration> unchanged) {
+        requireOrigin(origin);
         Objects.requireNonNull(packages);
 
         final Set<String> names = new HashSet<>();
@@ -197,7 +206,7 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
             threshdDao.saveConfig();
         });
 
-        sendConfigChanged();
+        sendConfigChanged(origin);
     }
 
     // ----------------------------------------------------------------- helpers
@@ -251,7 +260,7 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
                 .findFirst();
     }
 
-    private void sendConfigChanged() {
-        ThresholdConfigSupport.sendConfigChanged(eventForwarder, LOG, "threshd");
+    private void sendConfigChanged(final String origin) {
+        ThresholdConfigSupport.sendConfigChanged(eventForwarder, LOG, "threshd", origin);
     }
 }
