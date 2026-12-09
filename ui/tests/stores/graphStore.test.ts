@@ -146,6 +146,24 @@ describe('graphStore', () => {
     })
   })
 
+  it('a load that finishes after a newer one does not overwrite it', async () => {
+    let releaseFirst: (value: unknown) => void = () => {}
+    getResourceById.mockImplementation((id: string) => id === RT1
+      ? new Promise((resolve) => {
+        releaseFirst = resolve
+      })
+      : Promise.resolve({ id, label: 'two' }))
+    prefabs({ 1: { icmp: 1 }})
+    graphNames({ [RT1]: ['icmp'], [RT2]: ['icmp'] })
+
+    const first = store.loadGraphsForResourceIds([RT1], null)
+    await store.loadGraphsForResourceIds([RT2], null)
+    releaseFirst({ id: RT1, label: 'one' })
+    await first
+
+    expect(store.definitions.map(d => d.id)).toEqual([RT2])
+  })
+
   it('clearDefinitions empties both lists', () => {
     store.definitions = [{ id: RT1, label: 'one', definitions: ['icmp'] }]
     store.definitionsList = ['icmp']

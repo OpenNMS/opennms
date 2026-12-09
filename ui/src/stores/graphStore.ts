@@ -46,6 +46,8 @@ export const useGraphStore = defineStore('graphStore', () => {
   const graphMetrics = ref<GraphMetricsResponse[]>([])
   const definitionsList = ref<string[]>([])
   const nameOrderMap = ref(new Map<string, number>())
+  // Numbers each loadGraphsForResourceIds call, so only the latest one writes the lists.
+  let latestLoad = 0
 
   const getGraphDefinitionsByResourceIds = async (ids: string[], nodeResources: Resource[]) => {
     let idsWithDefinitions: GraphDefinition[] = []
@@ -101,8 +103,8 @@ export const useGraphStore = defineStore('graphStore', () => {
     definitionsList.value = []
   }
 
-  const sortByPrefabOrder = (names: string[]) => names
-    .map(name => ({ name, order: nameOrderMap.value.get(name) }))
+  const sortByPrefabOrder = (names: string[], order: Map<string, number>) => names
+    .map(name => ({ name, order: order.get(name) }))
     .sort((a, b) => compareValues(a.order, b.order))
     .map(definition => definition.name)
 
@@ -112,11 +114,14 @@ export const useGraphStore = defineStore('graphStore', () => {
    * filtered to `reports` unless it is null. A resource left without graphs is not shown.
    *
    * Fails only when none of the ids could be loaded; `payload.missing` names those that couldn't.
+   * A call that a newer one overtook returns its result without changing the store.
    */
   const loadGraphsForResourceIds = async (
     ids: string[],
     reports: string[] | null
   ): Promise<ValidationResultWithPayload<{ missing: string[] }>> => {
+    const load = ++latestLoad
+    const isLatest = () => load === latestLoad
     clearDefinitions()
 
     const loaded = await Promise.all(ids.map(id => API.getResourceById(id)))
@@ -135,20 +140,24 @@ export const useGraphStore = defineStore('graphStore', () => {
     for (const graph of prefabs.flat()) {
       merged.set(graph.name, graph.order)
     }
-    nameOrderMap.value = merged
+    if (isLatest()) {
+      nameOrderMap.value = merged
+    }
 
     const names = await Promise.all(found.map(item => API.getGraphDefinitionsByResourceId(item.id)))
     const loadedDefinitions: GraphDefinition[] = []
     found.forEach((item, i) => {
-      const sorted = sortByPrefabOrder(names[i].name)
+      const sorted = sortByPrefabOrder(names[i].name, merged)
       const shown = reports === null ? sorted : sorted.filter(name => reports.includes(name))
       if (shown.length > 0) {
         loadedDefinitions.push({ id: item.id, label: item.resource.label, definitions: shown })
       }
     })
 
-    definitions.value = loadedDefinitions
-    definitionsList.value = [...new Set(loadedDefinitions.flatMap(item => item.definitions))]
+    if (isLatest()) {
+      definitions.value = loadedDefinitions
+      definitionsList.value = [...new Set(loadedDefinitions.flatMap(item => item.definitions))]
+    }
     return createResultWithPayload(true, '', { missing })
   }
 
