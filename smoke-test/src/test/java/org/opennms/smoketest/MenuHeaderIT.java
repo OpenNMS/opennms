@@ -202,6 +202,9 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         // now a /ui (Vue) page rather than the legacy JSP card header
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[@class='page-title' and normalize-space(text())='Surveillance Categories']")));
 
+        clickMenuItem("Administration", "Configure HTTP Data Collection");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[text()='HTTP Data Collection Configuration']")));
+
         clickMenuItem("Administration", "Configure Thresholds");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[text()='Threshold Configuration']")));
 
