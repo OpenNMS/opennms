@@ -2,7 +2,7 @@
   smoke-test-sentinel:
     executor: smoke-test-executor
     parallelism: 3
-    resource_class: medium+
+    resource_class: medium+.gen2
     steps:
       - cached-checkout
       - attach_workspace:
