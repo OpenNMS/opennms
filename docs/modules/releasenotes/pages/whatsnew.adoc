@@ -26,6 +26,13 @@ Use the *Administration -> Configure Thresholds* page, or the REST API under `/a
 The legacy JSP editor at `admin/thresholds/index.htm` is removed.
 See xref:development:rest/thresholds-rest-api.adoc[Thresholds REST API (v2)] for details.
 
+=== XML collector configuration moved to DB with new UI
+The upgrade moves `xml-datacollection-config.xml` and the group files in `xml-datacollection/` into the database and archives the files in `etc_archive/`.
+Use the *Administration -> Configure XML Data Collection* page, or the REST API under `/api/v2/xml-collection`, to manage collections, their sources and requests, and the shared group files, and to import XML files of the former format.
+Edits to the archived XML files no longer take effect.
+Changes take effect with the next collection, including changes to group files, which previously were only picked up after a restart.
+See xref:development:rest/xml-collection-rest-api.adoc[XML Collector Configuration REST API (v2)] for details.
+
 === Users, groups and roles moved to the DB
 The upgrade moves `users.xml`, `groups.xml` and `security-roles.properties` into the database and archives the files in `etc_archive/`.
 New pages replace the JSP pages for users, groups and on-call roles.

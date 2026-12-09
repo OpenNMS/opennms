@@ -13,7 +13,7 @@ describe('ThresholdGroupHeader.vue', () => {
   const mountComponent = () =>
     mount(ThresholdGroupHeader, {
       props: { group: { name: 'mib2', rrdRepository: '/rrd', thresholds: [], expressions: [] }},
-      global: { plugins: [PrimeVue], stubs: { ThresholdHelpDialog: true }}
+      global: { plugins: [PrimeVue], stubs: { ConfigHelpDialog: true }}
     })
 
   beforeEach(() => {

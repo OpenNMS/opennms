@@ -1,5 +1,5 @@
 <template>
-  <ThresholdEditPage
+  <ConfigEditPage
     v-if="isLoaded"
     :title="isCreate ? 'Create New Service' : 'Edit Service Details'"
     sectionTitle="Basic Information"
@@ -82,21 +82,22 @@
       />
     </FormField>
     <div class="spacer"></div>
-    <ParameterListEditor
+    <KeyValueListEditor
       :modelValue="draft.parameters"
       idPrefix="package-service-parameter"
       :lockedKeys="[THRESHOLDING_GROUP_PARAMETER]"
+      :validateEntry="validateParameter"
       @update:modelValue="draft.parameters = $event"
     />
-  </ThresholdEditPage>
+  </ConfigEditPage>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import FormField from '@/components/Common/FormField.vue'
-import ParameterListEditor from '@/components/ThresholdConfiguration/Common/ParameterListEditor.vue'
-import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
+import KeyValueListEditor from '@/components/Common/KeyValueListEditor.vue'
+import ConfigEditPage from '@/components/Common/ConfigEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { THRESHOLD_FIELD_HINTS } from '@/lib/thresholdHelpText'
 import { indexFromParam, isPackagePageOf, nameFromParam, packagePath } from '@/lib/thresholdRoutes'
@@ -105,6 +106,7 @@ import {
   THRESHOLDING_GROUP_PARAMETER,
   ThreshdServiceStatus,
   hasErrors,
+  validateParameter,
   validateThreshdService
 } from '@/lib/thresholdValidator'
 import { getDefaultThreshdService, useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
