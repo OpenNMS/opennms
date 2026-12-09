@@ -47,7 +47,9 @@ const restFile = axios.create({
   }
 })
 
-// Optimistic-lock header for the v2 admin APIs.
-const ifMatch = (version: number) => ({ headers: { 'If-Match': `"${version}"` }})
+// Optimistic-lock header for the v2 admin and configuration APIs: the version (or ETag) a GET returned. Without
+// one there is nothing to send, and the write keeps the last writer.
+const ifMatch = (version?: number | string) =>
+  version === undefined || version === '' ? undefined : { headers: { 'If-Match': `"${version}"` }}
 
 export { ifMatch, v2, rest, restFile }

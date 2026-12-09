@@ -17,7 +17,7 @@
 
     <ThresholdPackagesTable />
 
-    <ThresholdHelpDialog
+    <ConfigHelpDialog
       :visible="isHelpVisible"
       title="Threshd packages"
       :text="PACKAGE_HELP"
@@ -29,7 +29,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import ThresholdPackagesTable from '@/components/ThresholdConfiguration/ThresholdPackagesTable.vue'
-import ThresholdHelpDialog from '@/components/ThresholdConfiguration/Common/ThresholdHelpDialog.vue'
+import ConfigHelpDialog from '@/components/Common/ConfigHelpDialog.vue'
 import { PACKAGE_HELP } from '@/lib/thresholdHelpText'
 import { OnmsIconButton } from '@opennms/onms-ui'
 import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
@@ -38,7 +38,7 @@ const isHelpVisible = ref(false)
 </script>
 
 <style lang="scss" scoped>
-@use '@/components/ThresholdConfiguration/Common/info-icon-button' as *;
+@use '@/components/Common/info-icon-button' as *;
 
 .info-icon-button {
   @include info-icon-button;

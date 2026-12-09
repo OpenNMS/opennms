@@ -152,7 +152,7 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
 
             final boolean readOnly = !writeableGroupNames().contains(groupName);
             final ThresholdGroupDto dto = ThresholdingConfigMapper.toDto(group.get(), readOnly);
-            final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
+            final String etag = ConfigEtags.etagOf(objectMapper, dto);
             dto.setVersion(etag);
 
             return Response.ok(dto).tag(etag).build();
@@ -310,9 +310,9 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
                     }
                 }
 
-                final String currentEtag = ThresholdRestSupport.etagOf(objectMapper,
+                final String currentEtag = ConfigEtags.etagOf(objectMapper,
                         ThresholdingConfigMapper.toDto(existing.get(), false));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, currentEtag)) {
+                if (!ConfigEtags.matchesIfMatch(ifMatch, currentEtag)) {
                     failure.set(Response.status(Status.PRECONDITION_FAILED)
                             .entity("Threshold group '" + groupName + "' has changed since it was read.").build());
                     return;
@@ -388,9 +388,9 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
                     return;
                 }
 
-                final String currentEtag = ThresholdRestSupport.etagOf(objectMapper,
+                final String currentEtag = ConfigEtags.etagOf(objectMapper,
                         ThresholdingConfigMapper.toDto(existing.get(), false));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, currentEtag)) {
+                if (!ConfigEtags.matchesIfMatch(ifMatch, currentEtag)) {
                     failure.set(Response.status(Status.PRECONDITION_FAILED)
                             .entity("Threshold group '" + groupName + "' has changed since it was read.").build());
                     return;

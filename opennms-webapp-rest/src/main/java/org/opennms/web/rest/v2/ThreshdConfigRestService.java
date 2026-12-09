@@ -90,7 +90,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             }
 
             final ThreshdConfigDto dto = ThreshdConfigMapper.toDto(config);
-            final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
+            final String etag = ConfigEtags.etagOf(objectMapper, dto);
             dto.setVersion(etag);
 
             return Response.ok(dto).tag(etag).build();
@@ -129,7 +129,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             }
 
             final ThreshdPackageDto dto = ThreshdConfigMapper.toDto(pkg.get());
-            final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
+            final String etag = ConfigEtags.etagOf(objectMapper, dto);
             dto.setVersion(etag);
 
             return Response.ok(dto).tag(etag).build();
@@ -158,8 +158,8 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
                     return;
                 }
 
-                final String currentEtag = ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(config));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, currentEtag)) {
+                final String currentEtag = ConfigEtags.etagOf(objectMapper, ThreshdConfigMapper.toDto(config));
+                if (!ConfigEtags.matchesIfMatch(ifMatch, currentEtag)) {
                     failure.set(Response.status(Status.PRECONDITION_FAILED)
                             .entity("The threshd configuration has changed since it was read.").build());
                     return;
@@ -260,8 +260,8 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
                     return;
                 }
 
-                final String currentEtag = ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(existing.get()));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, currentEtag)) {
+                final String currentEtag = ConfigEtags.etagOf(objectMapper, ThreshdConfigMapper.toDto(existing.get()));
+                if (!ConfigEtags.matchesIfMatch(ifMatch, currentEtag)) {
                     failure.set(Response.status(Status.PRECONDITION_FAILED)
                             .entity("Threshd package '" + packageName + "' has changed since it was read.").build());
                     return;
@@ -316,8 +316,8 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
                     return;
                 }
 
-                final String currentEtag = ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(existing.get()));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, currentEtag)) {
+                final String currentEtag = ConfigEtags.etagOf(objectMapper, ThreshdConfigMapper.toDto(existing.get()));
+                if (!ConfigEtags.matchesIfMatch(ifMatch, currentEtag)) {
                     failure.set(Response.status(Status.PRECONDITION_FAILED)
                             .entity("Threshd package '" + packageName + "' has changed since it was read.").build());
                     return;

@@ -17,7 +17,9 @@ import {
 import { v2 } from '@/services/axiosInstances'
 import type { ThresholdGroup, ThreshdPackage } from '@/types/thresholdConfig'
 
-vi.mock('@/services/axiosInstances', () => ({
+vi.mock('@/services/axiosInstances', async importOriginal => ({
+  // The real If-Match helper, so the tests check the header the services send.
+  ifMatch: (await importOriginal<typeof import('@/services/axiosInstances')>()).ifMatch,
   v2: {
     get: vi.fn(),
     post: vi.fn(),

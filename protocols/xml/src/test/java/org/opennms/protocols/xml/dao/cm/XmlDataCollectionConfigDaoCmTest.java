@@ -52,6 +52,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.opennms.core.xml.JaxbUtils;
+import org.opennms.features.config.dao.api.ConfigData;
 import org.opennms.features.config.dao.api.ConfigDefinition;
 import org.opennms.features.config.dao.impl.util.XsdHelper;
 import org.opennms.features.config.service.api.ConfigUpdateInfo;
@@ -111,6 +112,19 @@ public class XmlDataCollectionConfigDaoCmTest {
                                 (String) definitions.get(configName).getMetaValue(ConfigDefinition.TOP_LEVEL_ELEMENT_NAME_TAG), json);
                         return json;
                     });
+        });
+        // like the configuration manager: the whole set as stored, without filled in defaults
+        when(cms.getConfigData(anyString())).thenAnswer(inv -> {
+            reads.incrementAndGet();
+            beforeRead.run();
+            final String prefix = inv.getArgument(0) + "/";
+            final ConfigData<JSONObject> data = new ConfigData<>();
+            store.forEach((key, json) -> {
+                if (key.startsWith(prefix)) {
+                    data.getConfigs().put(key.substring(prefix.length()), new JSONObject(json));
+                }
+            });
+            return data.getConfigs().isEmpty() ? Optional.empty() : Optional.of(data);
         });
         doAnswer(inv -> {
             handlers.add(new Registration(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2)));
@@ -280,7 +294,7 @@ public class XmlDataCollectionConfigDaoCmTest {
     public void emptyContainersAreRemoved() {
         final JSONObject json = new JSONObject("{\"a\":{\"b\":[],\"c\":{}},\"d\":[{\"e\":{}}],\"f\":\"x\",\"g\":{\"h\":1}}");
         final JSONObject expected = new JSONObject("{\"d\":[{}],\"f\":\"x\",\"g\":{\"h\":1}}");
-        assertThat(json + " is " + expected, XmlDataCollectionConfigDaoCm.withoutEmptyContainers(json).similar(expected), equalTo(true));
+        assertThat(json + " is " + expected, XmlDataCollectionConfigStorage.withoutEmptyContainers(json).similar(expected), equalTo(true));
     }
 
     @Test
