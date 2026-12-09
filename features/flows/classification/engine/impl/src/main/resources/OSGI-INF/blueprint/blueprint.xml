@@ -62,7 +62,6 @@
     </bean>
     <bean id="asyncReloadingClassificationEngine" class="org.opennms.netmgt.flows.classification.internal.AsyncReloadingClassificationEngine">
         <argument ref="timingClassificationEngine" />
-        <argument ref="sessionUtils" />
     </bean>
 
     <service ref="asyncReloadingClassificationEngine" interface="org.opennms.netmgt.flows.classification.ClassificationEngine"/>

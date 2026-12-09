@@ -24,19 +24,13 @@ package org.opennms.netmgt.flows.classification.internal;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 
 import org.junit.Test;
-import org.opennms.netmgt.dao.api.SessionUtils;
 import org.opennms.netmgt.flows.classification.ClassificationEngine;
 import org.opennms.netmgt.flows.classification.ClassificationRequest;
 import org.opennms.netmgt.flows.classification.persistence.api.Rule;
@@ -45,125 +39,76 @@ public class AsyncReloadClassificationEngineTest {
 
     @Test
     public void reloadsAreInterrupted() {
-        var ce = new SleepingEngine();
-        var x = new AsyncReloadingClassificationEngine(ce, null);
 
-        // first reload is triggered right away
-        await().untilAsserted(() -> assertThat(ce.started.get(), is(1)));
-        await().untilAsserted(() -> assertThat(ce.interrupted.get(), is(0)));
+        var started = new AtomicInteger();
+        var interrupted = new AtomicInteger();
+        var sleep = new AtomicBoolean(true);
+        var completed = new AtomicBoolean(false);
 
-        x.reload();
-        await().untilAsserted(() -> assertThat(ce.started.get(), is(2)));
-        // if a load process is under way then a reload triggers an interruption
-        await().untilAsserted(() -> assertThat(ce.interrupted.get(), is(1)));
+        ClassificationEngine ce = new ClassificationEngine() {
+            private List<ClassificationRulesReloadedListener> classificationRulesReloadedListeners = new ArrayList<>();
 
-        x.reload();
-        await().untilAsserted(() -> assertThat(ce.started.get(), is(3)));
-        await().untilAsserted(() -> assertThat(ce.interrupted.get(), is(2)));
-        x.reload();
-        await().untilAsserted(() -> assertThat(ce.started.get(), is(4)));
-        await().untilAsserted(() -> assertThat(ce.interrupted.get(), is(3)));
-
-        ce.sleep.set(false);
-        await().untilAsserted(() -> assertThat(ce.completed.get(), is(true)));
-
-        ce.sleep.set(true);
-
-        x.reload();
-        await().untilAsserted(() -> assertThat(ce.started.get(), is(5)));
-        await().untilAsserted(() -> assertThat(ce.interrupted.get(), is(3)));
-        x.reload();
-        await().untilAsserted(() -> assertThat(ce.started.get(), is(6)));
-        await().untilAsserted(() -> assertThat(ce.interrupted.get(), is(4)));
-        ce.sleep.set(false);
-    }
-
-    /**
-     * Each reload runs inside the read-only transaction on the reload thread. An interrupted reload
-     * must leave the transaction as an interruption, so that the replacement reload and a waiting
-     * classification complete.
-     */
-    @Test
-    public void reloadsRunInsideTheTransaction() throws Exception {
-        var ce = new SleepingEngine();
-        var transactions = new AtomicInteger();
-        var transactionThread = new AtomicReference<Thread>();
-        var sessionUtils = new SessionUtils() {
             @Override
-            public <V> V withTransaction(Supplier<V> supplier) {
-                return supplier.get();
+            public String classify(ClassificationRequest classificationRequest) {
+                return null;
             }
 
             @Override
-            public <V> V withReadOnlyTransaction(Supplier<V> supplier) {
-                transactions.incrementAndGet();
-                transactionThread.set(Thread.currentThread());
-                return supplier.get();
+            public List<Rule> getInvalidRules() {
+                return null;
             }
 
             @Override
-            public <V> V withManualFlush(Supplier<V> supplier) {
-                return supplier.get();
+            public void reload() throws InterruptedException {
+                started.incrementAndGet();
+                try {
+                    while (sleep.get()) Thread.sleep(1000);
+                    completed.set(true);
+                } catch (InterruptedException e) {
+                    interrupted.incrementAndGet();
+                    throw e;
+                }
+            }
+
+            public void addClassificationRulesReloadedListener(final ClassificationRulesReloadedListener classificationRulesReloadedListener) {
+                this.classificationRulesReloadedListeners.add(classificationRulesReloadedListener);
+            }
+
+            public void removeClassificationRulesReloadedListener(final ClassificationRulesReloadedListener classificationRulesReloadedListener) {
+                this.classificationRulesReloadedListeners.remove(classificationRulesReloadedListener);
             }
         };
 
-        var x = new AsyncReloadingClassificationEngine(ce, sessionUtils);
-        await().untilAsserted(() -> assertThat(ce.started.get(), is(1)));
-        assertThat(transactions.get(), is(1));
-        assertThat(transactionThread.get(), not(nullValue()));
-        assertThat(transactionThread.get(), not(Thread.currentThread()));
+        var x = new AsyncReloadingClassificationEngine(ce);
 
-        // blocks until a reload completes
-        var classified = CompletableFuture.supplyAsync(() -> x.classify(new ClassificationRequest()));
+        // first reload is triggered right away
+        await().untilAsserted(() -> assertThat(started.get(), is(1)));
+        await().untilAsserted(() -> assertThat(interrupted.get(), is(0)));
 
-        // interrupt the first reload inside its transaction
         x.reload();
-        await().untilAsserted(() -> assertThat(ce.interrupted.get(), is(1)));
-        await().untilAsserted(() -> assertThat(ce.started.get(), is(2)));
+        await().untilAsserted(() -> assertThat(started.get(), is(2)));
+        // if a load process is under way then a reload triggers an interruption
+        await().untilAsserted(() -> assertThat(interrupted.get(), is(1)));
 
-        ce.sleep.set(false);
-        await().untilAsserted(() -> assertThat(ce.completed.get(), is(true)));
+        x.reload();
+        await().untilAsserted(() -> assertThat(started.get(), is(3)));
+        await().untilAsserted(() -> assertThat(interrupted.get(), is(2)));
+        x.reload();
+        await().untilAsserted(() -> assertThat(started.get(), is(4)));
+        await().untilAsserted(() -> assertThat(interrupted.get(), is(3)));
 
-        // the interrupted reload did not fail the engine: the waiting classification completes
-        assertThat(classified.get(10, TimeUnit.SECONDS), is(nullValue()));
-        assertThat(transactions.get(), is(2));
-    }
+        sleep.set(false);
+        await().untilAsserted(() -> assertThat(completed.get(), is(true)));
 
-    /** Sleeps in reload() until released, and counts starts, interruptions and completions. */
-    private static class SleepingEngine implements ClassificationEngine {
-        final AtomicInteger started = new AtomicInteger();
-        final AtomicInteger interrupted = new AtomicInteger();
-        final AtomicBoolean sleep = new AtomicBoolean(true);
-        final AtomicBoolean completed = new AtomicBoolean(false);
+        sleep.set(true);
 
-        @Override
-        public String classify(ClassificationRequest classificationRequest) {
-            return null;
-        }
+        x.reload();
+        await().untilAsserted(() -> assertThat(started.get(), is(5)));
+        await().untilAsserted(() -> assertThat(interrupted.get(), is(3)));
+        x.reload();
+        await().untilAsserted(() -> assertThat(started.get(), is(6)));
+        await().untilAsserted(() -> assertThat(interrupted.get(), is(4)));
+        sleep.set(false);
 
-        @Override
-        public List<Rule> getInvalidRules() {
-            return null;
-        }
-
-        @Override
-        public void reload() throws InterruptedException {
-            started.incrementAndGet();
-            try {
-                while (sleep.get()) Thread.sleep(1000);
-                completed.set(true);
-            } catch (InterruptedException e) {
-                interrupted.incrementAndGet();
-                throw e;
-            }
-        }
-
-        @Override
-        public void addClassificationRulesReloadedListener(final ClassificationRulesReloadedListener classificationRulesReloadedListener) {
-        }
-
-        @Override
-        public void removeClassificationRulesReloadedListener(final ClassificationRulesReloadedListener classificationRulesReloadedListener) {
-        }
     }
 }
