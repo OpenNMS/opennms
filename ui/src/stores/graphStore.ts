@@ -29,7 +29,9 @@ import {
   Resource,
   ResourceDefinitionsApiResponse
 } from '@/types'
+import { nodeCriteriaOf } from '@/lib/resourceGraphLinks'
 import { compareValues } from '@/lib/sorting'
+import { createResultWithPayload, ValidationResultWithPayload } from '@/types/validation'
 import { ref } from 'vue'
 
 export interface GraphDefinition {
@@ -94,6 +96,62 @@ export const useGraphStore = defineStore('graphStore', () => {
     definitions.value = idsWithDefinitions
   }
 
+  const clearDefinitions = () => {
+    definitions.value = []
+    definitionsList.value = []
+  }
+
+  const sortByPrefabOrder = (names: string[]) => names
+    .map(name => ({ name, order: nameOrderMap.value.get(name) }))
+    .sort((a, b) => compareValues(a.order, b.order))
+    .map(definition => definition.name)
+
+  /**
+   * Loads the graphs of these resources, needing nothing the picker loaded: each resource for its
+   * label, the prefab graph order of each node they belong to, then each resource's graph names,
+   * filtered to `reports` unless it is null. A resource left without graphs is not shown.
+   *
+   * Fails only when none of the ids could be loaded; `payload.missing` names those that couldn't.
+   */
+  const loadGraphsForResourceIds = async (
+    ids: string[],
+    reports: string[] | null
+  ): Promise<ValidationResultWithPayload<{ missing: string[] }>> => {
+    clearDefinitions()
+
+    const loaded = await Promise.all(ids.map(id => API.getResourceById(id)))
+    const missing = ids.filter((_id, i) => loaded[i] === null)
+    const found = ids
+      .map((id, i) => ({ id, resource: loaded[i] }))
+      .filter((item): item is { id: string, resource: Resource } => item.resource !== null)
+
+    if (found.length === 0) {
+      return createResultWithPayload(false, 'None of the requested resources could be loaded.', { missing })
+    }
+
+    const nodes = [...new Set(found.map(item => nodeCriteriaOf(item.id)).filter((node): node is string => node !== null))]
+    const prefabs = await Promise.all(nodes.map(node => API.getPreFabGraphs(node)))
+    const merged = new Map<string, number>()
+    for (const graph of prefabs.flat()) {
+      merged.set(graph.name, graph.order)
+    }
+    nameOrderMap.value = merged
+
+    const names = await Promise.all(found.map(item => API.getGraphDefinitionsByResourceId(item.id)))
+    const loadedDefinitions: GraphDefinition[] = []
+    found.forEach((item, i) => {
+      const sorted = sortByPrefabOrder(names[i].name)
+      const shown = reports === null ? sorted : sorted.filter(name => reports.includes(name))
+      if (shown.length > 0) {
+        loadedDefinitions.push({ id: item.id, label: item.resource.label, definitions: shown })
+      }
+    })
+
+    definitions.value = loadedDefinitions
+    definitionsList.value = [...new Set(loadedDefinitions.flatMap(item => item.definitions))]
+    return createResultWithPayload(true, '', { missing })
+  }
+
   const getDefinitionData = async (definition: string): Promise<PreFabGraph | null> => {
     const definitionData = await API.getDefinitionData(definition)
 
@@ -137,6 +195,8 @@ export const useGraphStore = defineStore('graphStore', () => {
     definitionsList,
     nameOrderMap,
     getGraphDefinitionsByResourceIds,
+    loadGraphsForResourceIds,
+    clearDefinitions,
     getDefinitionData,
     getPreFabGraphs,
     getGraphMetrics

@@ -38,12 +38,12 @@ export const useResourceStore = defineStore('resourceStore', () => {
     }
   }
 
-  const getResourcesForNode = async (name: string) => {
+  /** Loads the node's resources; on failure clears them, so a previous node's don't stay on screen. */
+  const getResourcesForNode = async (name: string): Promise<boolean> => {
     const resp = await API.getResourceForNode(name)
 
-    if (resp) {
-      nodeResource.value = resp
-    }
+    nodeResource.value = resp ?? ({} as Resource)
+    return resp !== null
   }
 
   const getFilteredResourcesList = (): Resource[] => {

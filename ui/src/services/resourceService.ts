@@ -41,7 +41,7 @@ const getResources = async (): Promise<ResourcesApiResponse | null> => {
 
 const getResourceForNode = async (name: string): Promise<Resource | null> => {
   try {
-    const resp = await rest.get(`${endpoint}/fornode/${name}`)
+    const resp = await rest.get(`${endpoint}/fornode/${encodeURIComponent(name)}`)
 
     if (resp.status === 204) {
       return null
