@@ -22,11 +22,11 @@
 
 import { OnmsColorPicker, OnmsToggleSwitch } from '@opennms/onms-ui'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import TopologyInspector from '@/components/Topology/TopologyInspector.vue'
-import { powerStateColor } from '@/components/Topology/deviceIcons'
+import { powerStateColor } from '@/lib/topology/deviceIcons'
 import { getInterfaceState } from '@/services/topologyService'
 import { useTopologyStore } from '@/stores/topologyStore'
 
@@ -57,7 +57,7 @@ const shapeB = { id: 'shape-b', type: 'rect', x: 20, y: 0, w: 10, h: 10, stroke:
 const mountInspector = async () => {
   const wrapper = mount(TopologyInspector, {
     props: { canvas: null },
-    global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })] }
+    global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })], stubs: { RouterLink: RouterLinkStub }}
   })
   const store = useTopologyStore()
   store.shapes = [{ ...shapeA }, { ...shapeB }] as never
@@ -85,7 +85,7 @@ describe('TopologyInspector discovered vertices', () => {
   const mountFull = async (nodes: unknown[], selected: string) => {
     const wrapper = mount(TopologyInspector, {
       props: { canvas: null },
-      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })] }
+      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })], stubs: { RouterLink: RouterLinkStub }}
     })
     const store = useTopologyStore()
     store.discoveredGraph = {
@@ -209,6 +209,7 @@ describe('TopologyInspector node details', () => {
         // Leaflet needs real layout, which happy-dom has none of; the props it
         // is handed are what matters here.
         stubs: {
+          RouterLink: RouterLinkStub,
           TopologyLocationMap: {
             name: 'TopologyLocationMap',
             props: ['lat', 'lon'],
@@ -232,6 +233,13 @@ describe('TopologyInspector node details', () => {
     expect(wrapper.text()).not.toMatch(/(?<!Highest Alarm )Severity/)
   })
 
+  it('draws the severity dot from the theme token', async () => {
+    const { wrapper, store } = await mountWithNode({ id: 7, label: 'core-sw1' })
+    store.severities = { 7: 'MAJOR' } as never
+    await flushPromises()
+    expect(wrapper.find('.ti-severity-dot').attributes('style')).toContain('var(--onms-severity-major-bg)')
+  })
+
   // The legacy map calls sysObjectId the Enterprise OID, and omits the row
   // entirely for a node with no SNMP data rather than showing a blank.
   it('shows the Enterprise OID when the node has one', async () => {
@@ -245,6 +253,16 @@ describe('TopologyInspector node details', () => {
   it('omits the Enterprise OID row when the node has none', async () => {
     const { wrapper } = await mountWithNode({ id: 7, label: 'core-sw1' })
     expect(wrapper.text()).not.toContain('Enterprise OID')
+  })
+
+  // Like the node context menu's Node Details action, it opens in a new tab so the
+  // topology stays put.
+  it('links the node id to the Vue Node Details page in a new tab', async () => {
+    const { wrapper } = await mountWithNode({ id: 7, label: 'core-sw1' })
+    const link = wrapper.findComponent(RouterLinkStub)
+    expect(link.props('to')).toEqual({ name: 'Node Details', params: { id: '7' }})
+    expect(link.attributes('target')).toBe('_blank')
+    expect(link.text()).toBe('7')
   })
 })
 
@@ -307,6 +325,7 @@ describe('TopologyInspector geographic location', () => {
       global: {
         plugins: [PrimeVue, createTestingPinia({ stubActions: false })],
         stubs: {
+          RouterLink: RouterLinkStub,
           TopologyLocationMap: {
             name: 'TopologyLocationMap',
             props: ['lat', 'lon'],
@@ -414,7 +433,7 @@ describe('TopologyInspector link interface state', () => {
     }
     const wrapper = mount(TopologyInspector, {
       props: { canvas: canvas as never },
-      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })] }
+      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })], stubs: { RouterLink: RouterLinkStub }}
     })
     const store = useTopologyStore()
     store.selectedIds = ['e1'] as never
@@ -459,7 +478,7 @@ describe('TopologyInspector geomap background', () => {
   const mountBackground = async (background: Record<string, unknown>) => {
     const wrapper = mount(TopologyInspector, {
       props: { canvas: null },
-      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })] }
+      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })], stubs: { RouterLink: RouterLinkStub }}
     })
     const store = useTopologyStore()
     store.currentView = {

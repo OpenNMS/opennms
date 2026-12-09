@@ -115,7 +115,11 @@ public class SentinelContainer extends GenericContainer<SentinelContainer> imple
                 .withNetworkAliases(ALIAS)
                 .withCommand("-f")
                 .waitingFor(new WaitForSentinel(this))
-                .withCreateContainerCmdModifier(TestContainerUtils::setGlobalMemAndCpuLimits)
+                .withCreateContainerCmdModifier(createCmd -> {
+                    TestContainerUtils.setGlobalMemAndCpuLimits(createCmd);
+                    // Karaf RMI server
+                    TestContainerUtils.reserveEphemeralPorts(createCmd, "46444");
+                })
                 .addFileSystemBind(overlay.toString(),
                         "/opt/sentinel-overlay", BindMode.READ_ONLY, SelinuxContext.SINGLE);
 
@@ -203,7 +207,8 @@ public class SentinelContainer extends GenericContainer<SentinelContainer> imple
         final List<String> featuresOnBoot = new ArrayList<>();
         featuresOnBoot.add("sentinel-persistence");
         featuresOnBoot.add("sentinel-core");
-        featuresOnBoot.add("opennms-health-rest-service");
+        // opennms-health-rest-service is not added here: the image boots it by default and
+        // WaitForSentinel relies on that (NMS-20617)
         if (TimeSeriesStrategy.NEWTS.equals(model.getTimeSeriesStrategy())) {
             featuresOnBoot.add("sentinel-newts");
         }

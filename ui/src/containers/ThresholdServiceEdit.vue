@@ -111,7 +111,8 @@ import { getDefaultThreshdService, useThreshdConfigurationStore } from '@/stores
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import type { ISelectItemType } from '@/types'
 import type { ThreshdService } from '@/types/thresholdConfig'
-import { cloneDeep } from 'lodash'
+import { isPreconditionFailed } from '@/types/validation'
+import { cloneState } from '@/lib/utils'
 import { OnmsInputNumber, OnmsInputText, OnmsSelect, OnmsToggleSwitch } from '@opennms/onms-ui'
 
 const route = useRoute()
@@ -160,7 +161,7 @@ onMounted(async () => {
   if (isCreate.value) {
     hasService.value = true
   } else if (index.value < services.length) {
-    draft.value = cloneDeep(services[index.value])
+    draft.value = cloneState(services[index.value])
     hasService.value = true
   }
 
@@ -200,7 +201,9 @@ const onSave = async () => {
   const result = await store.saveService(isCreate.value ? null : index.value, draft.value)
   isSaving.value = false
 
-  if (report(result, 'Service saved.')) {
+  // After a 412 the store has loaded the current package, in which the index may address another service.
+  // Saving the draft again would overwrite that one, so the user reselects from the package page instead.
+  if (report(result, 'Service saved.') || (!isCreate.value && isPreconditionFailed(result))) {
     goBack()
   }
 }

@@ -130,6 +130,12 @@ const router = createRouter({
       redirect: { path: '/distributed-monitoring', query: { tab: 'locations' }}
     },
     {
+      path: '/admin/surveillance-categories',
+      name: 'Surveillance Categories',
+      component: () => import('@/containers/ManageCategories.vue'),
+      beforeEnter: requireRole('adminRole', 'Must be admin to manage surveillance categories.')
+    },
+    {
       path: '/configuration',
       name: 'Configuration',
       component: () => import('@/containers/ProvisionDConfig.vue'),
@@ -163,6 +169,12 @@ const router = createRouter({
       name: 'Manage Groups',
       component: () => import('@/containers/ManageGroups.vue'),
       beforeEnter: requireRole('adminRole', 'Must be admin to manage groups.')
+    },
+    {
+      path: '/admin/oncall-roles',
+      name: 'Manage On-Call Roles',
+      component: () => import('@/containers/ManageOnCallRoles.vue'),
+      beforeEnter: requireRole('adminRole', 'Must be admin to manage on-call roles.')
     },
     {
       path: '/admin/wsman-config',
@@ -217,12 +229,25 @@ const router = createRouter({
       component: () => import('@/containers/Nodes.vue')
     },
     {
-      // Constrain :id to a positive integer (1+, no leading zeros). Non-matching
-      // paths (e.g. /node/abc, /node/0) fall through to the catch-all redirect.
-      path: '/node/:id([1-9]\\d*)',
+      path: '/inventory-search',
+      name: 'Search Inventory',
+      component: () => import('@/containers/InventorySearch.vue')
+    },
+    {
+      // :id is a node id or foreignSource:foreignId, as the legacy element/node.jsp?node= took.
+      // NodeDetails parses it: a foreign id is resolved and replaced with the node id, and an
+      // invalid or unknown one shows its own message instead of falling through to the catch-all.
+      path: '/node/:id',
       name: 'Node Details',
       props: true,
       component: () => import('@/containers/NodeDetails.vue')
+    },
+    {
+      // The same id as Node Details: a foreign id is resolved and replaced with the node id here.
+      path: '/node/:id/availability',
+      name: 'Node Availability',
+      props: true,
+      component: () => import('@/containers/NodeAvailability.vue')
     },
     {
       path: '/adhoc-graphs',
@@ -250,6 +275,12 @@ const router = createRouter({
         {
           path: 'graphs/:label/:singleGraphDefinition/:singleGraphResourceId',
           component: Graphs,
+          props: true
+        },
+        {
+          path: 'forecast/:label/:forecastDefinition/:forecastResourceId',
+          name: 'Forecast',
+          component: () => import('@/components/Resources/ForecastGraph.vue'),
           props: true
         },
         {

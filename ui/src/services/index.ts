@@ -24,17 +24,30 @@ import {
   getNodes,
   getNodesByFilterRule,
   getNodeById,
+  lookupNodeById,
+  resolveNodeId,
   getNodeAlarmStatus,
+  getNodeNotificationStatus,
   getNodeCriticalPath,
   getNodeIpInterfaces,
   getNodeSnmpInterfaces,
-  getNodeAvailabilityPercentage
+  getNodeAvailabilityPercentage,
+  getNodeIdsInCategory,
+  getNodeIdsByIpAddress
 } from './nodeService'
 import { getNodeOutageTimeline } from './nodeAvailabilityTimelineService'
 import { getNodeOutages, getOutages } from './outageService'
 import { nodeExistsInRequisition } from './requisitionService'
 import { getNodeEnlinkdElements } from './enlinkdService'
 import { getCategories } from './categoryService'
+import {
+  addNodeToCategory,
+  createCategory,
+  deleteCategory,
+  listCategories,
+  removeNodeFromCategory,
+  updateCategoryDescription
+} from './categoryAdminService'
 import { getMonitoringLocations } from './monitoringLocationService'
 import {
   createMonitoringLocation,
@@ -126,6 +139,7 @@ import {
   createManagedUser,
   deleteManagedUser,
   getAvailableUserRoles,
+  getManagedUserSummaries,
   getManagedUsers,
   renameManagedUser,
   setManagedUserPassword,
@@ -172,11 +186,21 @@ import {
 import {
   createManagedGroup,
   deleteManagedGroup,
+  getAvailableGroupCategories,
   getGroupMemberCandidates,
   getManagedGroups,
   renameManagedGroup,
   updateManagedGroup
 } from './groupAdminService'
+import {
+  createManagedOnCallRole,
+  deleteManagedOnCallRole,
+  getManagedOnCallRoles,
+  getOnCallScheduleSettings,
+  previewOnCallCalendar,
+  renameManagedOnCallRole,
+  updateManagedOnCallRole
+} from './onCallRoleAdminService'
 
 export default {
   createThresholdGroup,
@@ -209,11 +233,16 @@ export default {
   getInfo,
   getNodes,
   getNodesByFilterRule,
+  getNodeIdsInCategory,
+  getNodeIdsByIpAddress,
   getAlarms,
   getEvents,
   modifyAlarm,
   getNodeById,
+  lookupNodeById,
+  resolveNodeId,
   getNodeAlarmStatus,
+  getNodeNotificationStatus,
   getNodeCriticalPath,
   getNodeOutages,
   getOutages,
@@ -232,6 +261,12 @@ export default {
   getNodeAvailabilityPercentage,
   getNodeOutageTimeline,
   getCategories,
+  addNodeToCategory,
+  createCategory,
+  deleteCategory,
+  listCategories,
+  removeNodeFromCategory,
+  updateCategoryDescription,
   getMonitoringLocations,
   createMonitoringLocation,
   deleteMonitoringLocation,
@@ -293,6 +328,7 @@ export default {
   createManagedUser,
   deleteManagedUser,
   getAvailableUserRoles,
+  getManagedUserSummaries,
   getManagedUsers,
   renameManagedUser,
   setManagedUserPassword,
@@ -324,10 +360,18 @@ export default {
   validateNotificationRule,
   createManagedGroup,
   deleteManagedGroup,
+  getAvailableGroupCategories,
   getGroupMemberCandidates,
   getManagedGroups,
   renameManagedGroup,
   updateManagedGroup,
+  createManagedOnCallRole,
+  deleteManagedOnCallRole,
+  getManagedOnCallRoles,
+  getOnCallScheduleSettings,
+  previewOnCallCalendar,
+  renameManagedOnCallRole,
+  updateManagedOnCallRole,
   getWsmanConfig,
   getWsmanDataCollection,
   getWsmanStatus,

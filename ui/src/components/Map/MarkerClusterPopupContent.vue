@@ -16,17 +16,22 @@
       <div id="wrap">
         <table>
           <thead>
-            <th>Node</th>
-            <th>IP Address</th>
-            <th>Status</th>
+            <tr>
+              <th>Node</th>
+              <th>IP Address</th>
+              <th>Status</th>
+            </tr>
           </thead>
           <tbody>
             <template v-for="info of getItems()" :key="info.name">
               <tr>
                 <td><a :href="info.link">{{ info.name }}</a></td>
-                <td>{{ info.ipAddress }}</td>
                 <td>
-                  <div :class="['alarm-severity', `${info.severity || 'NORMAL'}`]">
+                  <!-- one line per address: joined on one line, several widened the column and pushed Status out of view -->
+                  <div v-for="ip in info.ipAddresses" :key="ip" data-test="ip-address">{{ ip }}</div>
+                </td>
+                <td>
+                  <div :class="['alarm-severity', `severity-badge--${severityKey(info.severity ?? 'NORMAL')}`]">
                     <span>{{ info.severity || 'NORMAL' }}</span>
                   </div>
                 </td>
@@ -41,7 +46,8 @@
 
 <script setup lang ="ts">
 import { PropType, computed } from 'vue'
-import { orderBy } from 'lodash'
+import { compareBy } from '@/lib/sorting'
+import { severityKey } from '@/lib/severity'
 import { Marker, MarkerCluster as Cluster } from 'leaflet'
 import { OnmsIcon } from '@opennms/onms-ui'
 import Location from '@opennms/onms-ui/icons/action/Location.vue'
@@ -49,11 +55,13 @@ import { useMapStore } from '@/stores/mapStore'
 import { useMenuStore } from '@/stores/menuStore'
 import { IpInterface, Node } from '@/types'
 import { MainMenu } from '@/types/mainMenu'
+import { useRouter } from 'vue-router'
+import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 
 interface ClusterInfo {
   description: string
   id: string
-  ipAddress: string
+  ipAddresses: string[]
   link: string
   name: string
   severity: string
@@ -66,19 +74,20 @@ const props = defineProps({
   ipListForNode: { type: Function as PropType<(node: Node | null) => IpInterface[]>, required: true }
 })
 
+const router = useRouter()
 const mapStore = useMapStore()
 const menuStore = useMenuStore()
 
 const mainMenu = computed<MainMenu>(() => menuStore.mainMenu)
-const baseNodeUrl = computed<string>(() => `${mainMenu.value.baseHref}${mainMenu.value.baseNodeUrl}`)
 const nodes = computed<Node[]>(() => mapStore.getNodes())
 const nodeLabelAlarmSeverityMap = computed(() => mapStore.getNodeAlarmSeverityMap())
 const latitude = computed(() => props.cluster.getLatLng().lat.toFixed(6))
 const longitude = computed(() => props.cluster.getLatLng().lng.toFixed(6))
 
-const ipAddressesForNode = (node: Node | null) => {
-  const ifList = props.ipListForNode(node)
-  return ifList.map(ip => ip?.ipAddress).join(', ') || 'N/A'
+const ipAddressesForNode = (node: Node | null): string[] => {
+  // the same address can sit on two interfaces; list it once
+  const addresses = [...new Set(props.ipListForNode(node).map(ip => ip?.ipAddress).filter(ip => !!ip))]
+  return addresses.length ? addresses : ['N/A']
 }
 
 const nodeFromMarker = (marker: Marker<any>) => {
@@ -102,22 +111,22 @@ const getItems = () => {
 
   const items = currentNodes.map((node) => {
     const nodeId = node?.id || ''
-    const nodeLink = (nodeId && `${baseNodeUrl.value}${nodeId}`) || '#'
+    const nodeLink = (nodeId && router.resolve(nodeDetailsRoute(nodeId)).href) || '#'
     const description = node?.assetRecord?.description || 'N/A'
     const severity = nodeLabelAlarmSeverityMap.value[node?.label || '']
-    const ipAddress = ipAddressesForNode(node)
+    const ipAddresses = ipAddressesForNode(node)
 
     return {
       name: node?.label || '',
       description,
       id: nodeId,
-      ipAddress,
+      ipAddresses,
       link: nodeLink,
       severity
     } as ClusterInfo
   })
 
-  return orderBy(items, 'name', 'asc')
+  return items.sort(compareBy<ClusterInfo>('name'))
 }
 </script>
 
@@ -161,20 +170,6 @@ const getItems = () => {
       padding: 4px;
       text-align: center;
       font-weight: var($font-semibold);
-
-      &.NORMAL {
-        background: var($success);
-        color: var($state-text-color-on-surface-dark);
-      }
-      &.WARNING,
-      &.MINOR,
-      &.MAJOR {
-        background: var($warning);
-      }
-      &.CRITICAL {
-        background: var($error);
-        color: var($state-text-color-on-surface-dark);
-      }
     }
    }
 }

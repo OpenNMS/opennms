@@ -42,7 +42,7 @@
       filter-placeholder="Filter by name or vendor — several terms match any"
       :saving="store.isSavingSourceOrder"
       :save="store.saveSourcesOrder"
-      :refetch="store.fetchOrderedSources"
+      :refetch="refetchOrderedSources"
       @close="store.stopSourcesReorder()"
     >
       <template #item="{ item }">
@@ -190,6 +190,7 @@
 import { computed, onMounted, ref, useId } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
+import useActionFeedback from '@/composables/useActionFeedback'
 import { VENDOR_OPENNMS } from '@/lib/utils'
 import { downloadEventConfXmlBySourceId } from '@/services/eventConfigService'
 import { useEventConfigStore } from '@/stores/eventConfigStore'
@@ -212,7 +213,7 @@ import Lock from '@opennms/onms-ui/icons/action/Lock.vue'
 import ViewDetails from '@opennms/onms-ui/icons/action/ViewDetails.vue'
 import MenuIcon from '@opennms/onms-ui/icons/navigation/MoreHoriz.vue'
 import Refresh from '@opennms/onms-ui/icons/navigation/Refresh.vue'
-import { debounce } from 'lodash'
+import { useDebounceFn } from '@vueuse/core'
 import EmptyList from '../Common/EmptyList.vue'
 import FormField from '@/components/Common/FormField.vue'
 import StagedReorderList from '@/components/Common/StagedReorderList.vue'
@@ -222,6 +223,10 @@ import DeleteEventConfigSourceDialog from './Dialog/DeleteEventConfigSourceDialo
 
 const router = useRouter()
 const store = useEventConfigStore()
+const { report } = useActionFeedback()
+
+// StagedReorderList calls this only after a save fails with 400/404, to reload the current order; a failed load needs saying
+const refetchOrderedSources = async () => report(await store.fetchOrderedSources())
 const searchId = useId()
 const emptyListContent = {
   msg: 'No results found.'
@@ -295,7 +300,7 @@ const onPage = (event: OnmsTablePageEvent) => {
   }
 }
 
-const debouncedSearch = debounce((value: string) => {
+const debouncedSearch = useDebounceFn((value: string) => {
   store.onChangeSourcesSearchTerm(value)
 }, 500)
 

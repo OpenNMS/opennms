@@ -77,19 +77,19 @@ public class StaticActionSearchProvider implements SearchProvider {
         Objects.requireNonNull(query.getPrincipal());
         final PrincipalCacheKey cacheKey = new PrincipalCacheKey(query);
         final Actions actions = cache.getUnchecked(cacheKey);
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final List<SearchResultItem> allItemsForUser = actions.getActions().stream()
                 .filter(action -> action.getPrivilegedRoles().isEmpty() || action.getPrivilegedRoles().stream().anyMatch(query::isUserInRole))
-                .filter(action -> QueryUtils.matches(action.getLabel(), input) || QueryUtils.matches(action.getAliases(), input))
+                .filter(action -> QueryUtils.matchesAll(action.getLabel(), tokens) || QueryUtils.anyMatchesAll(action.getAliases(), tokens))
                 .sorted(Comparator.comparing(Action::getLabel))
                 .map(action -> {
                     final SearchResultItem searchResultItem = new SearchResultItem();
                     // If the label matches, use the label
-                    if (QueryUtils.matches(action.getLabel(), input)) {
+                    if (QueryUtils.matchesAll(action.getLabel(), tokens)) {
                         searchResultItem.setLabel(action.getLabel());
                     } else {
                         // Otherwise at least one alias matched, use it as label
-                        searchResultItem.setLabel(QueryUtils.getFirstMatch(action.getAliases(), input));
+                        searchResultItem.setLabel(QueryUtils.getFirstMatch(action.getAliases(), tokens));
                     }
                     searchResultItem.setUrl(action.getUrl());
                     searchResultItem.setIdentifier(action.getUrl());

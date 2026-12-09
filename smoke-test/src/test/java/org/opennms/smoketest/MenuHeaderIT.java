@@ -84,7 +84,8 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='content']//div[@class='card-header']/span[text()='Search Asset Information']")));
 
         clickMenuItem("Inventory", "Search Inventory");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Search for Nodes']")));
+        // now the Vue page (ui/index.html)
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@class='page-title' and text()='Search for Nodes']")));
 
         // Monitoring Menu
         clickMenuItem("Monitoring", "Applications");
@@ -168,7 +169,8 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@class='page-title' and text()='Manage Groups']")));
 
         clickMenuItem("User Management", "Manage On-call Roles");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'Role List')]")));
+        // now the Vue page (ui/index.html)
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@class='page-title' and text()='Manage On-Call Roles']")));
 
         // Integrations Menu
         clickMenuItem("Integrations", "Geocoding Services");
@@ -180,8 +182,9 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         // Omitting Zenith Connect for now
 
         // Tools Menu
+        // the Vue MIB Compiler page (ui/index.html#/mib-compiler)
         clickMenuItem("Tools", "SNMP MIB Compiler");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'SNMP MIB Compiler')]")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//div[@class='mib-compiler-container']//div[@class='heading']/p[text()='SNMP MIB Compiler']")));
 
         clickMenuItem("Tools", "JMX Metric Configuration Generator");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'JMX Configuration Generator')]")));
@@ -196,7 +199,8 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
 
         // Administration Menu
         clickMenuItem("Administration", "Surveillance Categories");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Surveillance Categories']")));
+        // now a /ui (Vue) page rather than the legacy JSP card header
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[@class='page-title' and normalize-space(text())='Surveillance Categories']")));
 
         clickMenuItem("Administration", "Configure Thresholds");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[text()='Threshold Configuration']")));
@@ -440,11 +444,12 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
 
             // Select last element from the now loaded elements
             contextSearchResult.getItem("Configure Users").click();
-            getDriver().getCurrentUrl().endsWith("/opennms/admin/userGroupView/users/list.jsp");
+            wait.until(ExpectedConditions.urlMatches(".*" + java.util.regex.Pattern.quote("/opennms/ui/index.html#/admin/users") + "$"));
 
             // Go back to start page
             new CentralSearch(getDriver()).search("Home").getSingleItem().click();
-            getDriver().getCurrentUrl().endsWith("/opennms/index.jsp");
+            // the start page action opens "/", which the webapp serves as /opennms/ or /opennms/index.jsp
+            wait.until(ExpectedConditions.urlMatches(".*/opennms/(index\\.jsp)?$"));
         }
     }
 

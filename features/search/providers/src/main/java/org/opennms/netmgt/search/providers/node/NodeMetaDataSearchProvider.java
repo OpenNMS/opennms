@@ -59,10 +59,12 @@ public class NodeMetaDataSearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(final SearchQuery query) {
-        final String input = query.getInput();
-
+        final List<String> tokens = query.getTokens();
+        final String valueContainsAllTokens = tokens.stream()
+                .map(token -> "m.value ILIKE '%" + StringEscapeUtils.escapeSql(QueryUtils.escapeLike(token)) + "%'")
+                .collect(Collectors.joining(" AND "));
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
-                .sql("{alias}.nodeid IN (SELECT m.id FROM node_metadata m WHERE m.key !~ '.*([pP]assword|[sS]ecret).*' AND m.value LIKE '%" + StringEscapeUtils.escapeSql(input) + "%')")
+                .sql("{alias}.nodeid IN (SELECT m.id FROM node_metadata m WHERE m.key !~ '.*([pP]assword|[sS]ecret).*' AND " + valueContainsAllTokens + ")")
                 .distinct();
         final int totalCount = nodeDao.countMatching(criteriaBuilder.toCriteria());
         final Criteria criteria = criteriaBuilder.orderBy("label").distinct().limit(query.getMaxResults()).toCriteria();
@@ -71,12 +73,11 @@ public class NodeMetaDataSearchProvider implements SearchProvider {
         final List<SearchResultItem> searchResultItems = matchingNodes.stream().map(node -> {
             final SearchResultItem searchResultItem = new SearchResultItemBuilder().withOnmsNode(node, entityScopeProvider).build();
             for (OnmsMetaData onmsMetaData : node.getMetaData()) {
-                if (onmsMetaData.getValue() != null && !onmsMetaData.getKey().matches(".*([pP]assword|[sS]ecret).*") && onmsMetaData.getValue().contains(input)) {
+                if (onmsMetaData.getValue() != null && !onmsMetaData.getKey().matches(".*([pP]assword|[sS]ecret).*") && QueryUtils.matchesAll(onmsMetaData.getValue(), tokens)) {
                     searchResultItem.addMatch(new Match(onmsMetaData.getContext() + ":" + onmsMetaData.getKey(), "Meta-Data '" + onmsMetaData.getContext() + ":" + onmsMetaData.getKey() + "'", onmsMetaData.getValue()));
                     break;
                 }
             }
-            searchResultItem.setWeight(100);
             return searchResultItem;
         }).collect(Collectors.toList());
         final SearchResult searchResult = new SearchResult(Contexts.Node).withMore(totalCount > searchResultItems.size()).withResults(searchResultItems);

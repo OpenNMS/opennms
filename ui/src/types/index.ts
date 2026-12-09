@@ -372,15 +372,26 @@ export interface NodeLinkService {
 }
 
 // GET /api/v2/nodes/{id}/criticalPath: the node's own row in the pathoutage table.
-// GET /api/v2/nodes/{id}/alarmStatus: the node's problem alarms (above Normal), counted on the server.
+// GET /api/v2/nodes/{id}/alarmStatus: the node's unacknowledged problem alarms (above Normal), counted
+// on the server.
 export interface NodeAlarmStatus {
   // Highest unacknowledged problem severity, as an OnmsSeverity name; NORMAL when there is none.
   severity: string
-  nodeDown: boolean
-  interfacesDown: number
-  servicesDown: number
-  acknowledgedCount: number
   unacknowledgedCount: number
+  // Unacknowledged problem alarms at each severity above Normal (CRITICAL, MAJOR, MINOR and WARNING,
+  // each present, 0 when there are none).
+  unacknowledgedBySeverity: Record<string, number>
+}
+
+// GET /api/v2/nodes/{id}/notificationStatus: the node's notifications, counted on the server.
+export interface NodeNotificationStatus {
+  // The user `yourOutstanding` counts for: the one logged in.
+  user: string
+  // Outstanding (not acknowledged) and sent to that user; one sent by several methods counts once.
+  yourOutstanding: number
+  allOutstanding: number
+  // Outstanding and acknowledged.
+  total: number
 }
 
 export interface NodeCriticalPath {
@@ -479,12 +490,18 @@ export interface NodeAvailabilityService {
   serviceId: number
   availability: number
   up?: boolean
+  // The ifservices status code. Absent from an older server, which returns every service and gives
+  // -1 to one that is not managed. Null in JSON when the server has no status for it.
+  status?: string | null
 }
 
 export interface NodeAvailabilityInterface {
   address: string
   availability: number
   id: number
+  // The ipinterface.ismanaged code (M managed, F forced unmanaged, ...). Only a managed interface has
+  // a figure. Absent from an older server; null in JSON when the interface has no code.
+  'is-managed'?: string | null
   services: NodeAvailabilityService[]
 }
 
@@ -496,6 +513,13 @@ export interface NodeAvailability {
   'service-down-count': number
   // The node's total interfaces, when `ipinterfaces` may hold only a page of them.
   ipinterfaceCount?: number
+  // Managed services on managed interfaces, over every interface, whatever page of them
+  // `ipinterfaces` holds. Null in JSON (absent in XML) when the server did not count them.
+  'managed-service-count'?: number | null
+  // From categories.xml. When the category does not define them both are null in JSON and absent in
+  // XML; an older server sends neither.
+  'normal-threshold'?: number | null
+  'warning-threshold'?: number | null
 }
 
 export interface FileEditorResponseLog {
@@ -632,12 +656,26 @@ export interface Metric {
   transient?: true | false
 }
 
+/** A measurements filter parameter; every value is sent as a string, even numbers. */
+export interface FilterParamDef {
+  key: string
+  value: string
+}
+
+/** A measurements filter (e.g. Outlier, HoltWinters, Trend, Chomp) and its parameters. */
+export interface FilterDef {
+  name: string
+  parameter: FilterParamDef[]
+}
+
 export interface GraphMetricsPayload {
   end: number
   start: number
   step: number
   source: Metric[]
   expression?: { label: string; transient: boolean; value: string }[]
+  /** Server-side filter chain (JSON key is singular "filter", matching QueryRequest). */
+  filter?: FilterDef[]
   /** Cap on returned rows; the server downsamples further if the step would exceed it. */
   maxrows?: number
   /** When true a missing/unknown source yields NaNs instead of failing the whole query. */
@@ -651,7 +689,7 @@ export interface GraphDefinition {
 }
 
 export interface GraphMetricsResponse {
-  columns: [{ values: number[] }]
+  columns: { values: number[] }[]
   constants: Record<string, any>[]
   end: number
   labels: string[]
@@ -693,6 +731,9 @@ export interface PrintStatement {
   text?: string
   metric: string
   value: number | typeof NaN
+  // 'ok' when the value is a finite number, 'nodata' when the source had no
+  // valid samples, 'invalid' when it had samples but the result is non-finite
+  dataState?: 'ok' | 'nodata' | 'invalid'
 }
 
 export interface Series {
@@ -778,6 +819,12 @@ export interface AssetFilter {
   value: string
 }
 
+/**
+ * A choice of the Node List's Flows filter. Ingress and Egress together mean either kind; Both and
+ * No Flows each stand alone (see lib/nodeFlowFilter.ts).
+ */
+export type FlowFilter = 'Ingress' | 'Egress' | 'Both' | 'No Flows'
+
 /** All components of a node list query */
 export interface NodeQueryFilter {
   searchTerm: string
@@ -785,7 +832,7 @@ export interface NodeQueryFilter {
   selectedCategories: Category[]
   selectedCategories2?: Category[]
   selectedServices?: string[]
-  selectedFlows: string[]
+  selectedFlows: FlowFilter[]
   selectedMonitoringLocations: MonitoringLocation[]
   ipAddress?: string
   macAddress?: string

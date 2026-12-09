@@ -8,13 +8,27 @@
       scope="row"
       class="col-label"
     >
-      <a
-        :href="serviceHref"
-        class="service-link"
-        :title="row.serviceName"
-      >{{ row.serviceName }}</a>
+      <div class="service-label">
+        <!-- Hidden from assistive technology: the link's name already says "down now". -->
+        <SeverityIcon
+          v-if="row.down"
+          severity="critical"
+          size="small"
+          aria-hidden="true"
+          data-test="service-down-icon"
+        />
+        <a
+          :href="serviceHref"
+          class="service-link"
+          :class="{ 'service-link--down': row.down }"
+          :title="serviceLinkLabel(row)"
+          :aria-label="row.down ? serviceLinkLabel(row) : undefined"
+          :data-down="row.down ? 'true' : undefined"
+          data-test="timeline-service-link"
+        >{{ row.serviceName }}</a>
+      </div>
     </th>
-    <td>
+    <td class="col-strip">
       <div
         class="strip"
         :class="{ 'strip--unmonitored': !monitored }"
@@ -50,7 +64,10 @@
       </div>
     </td>
     <td class="col-pct">
-      {{ formatAvailability(row.availability) }}
+      <AvailabilityBadge
+        :text="serviceAvailabilityText(row)"
+        :level="serviceAvailabilityClass(row, thresholds)"
+      />
     </td>
   </tr>
 </template>
@@ -58,12 +75,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { outageDetailLink, serviceLink } from '@/lib/linkUtils'
+import AvailabilityBadge from '@/components/Common/AvailabilityBadge.vue'
+import SeverityIcon from '@/components/Common/SeverityIcon.vue'
 import {
-  formatAvailability,
-  isMonitored,
+  AvailabilityThresholds,
+  isServiceMonitored,
   segmentDescription,
+  serviceAvailabilityClass,
+  serviceAvailabilityText,
+  serviceLinkLabel,
   TimelineServiceRow
-} from './availabilityTimelineModel'
+} from '@/components/Nodes/availabilityTimelineModel'
 import { TimelineTick } from './availabilityTimelineAxis'
 
 const props = defineProps<{
@@ -73,12 +95,15 @@ const props = defineProps<{
   nodeId: string | number
   /** Width of the leading band in which the node did not yet exist, 0-100. */
   unmonitoredPct: number
+  thresholds?: AvailabilityThresholds
 }>()
 
 const serviceHref = computed(() =>
   serviceLink(props.baseHref, props.nodeId, props.row.ipAddress, props.row.serviceId))
 
-const monitored = computed(() => isMonitored(props.row.availability))
+// The same test as the text and the badge, so a service that is not managed draws no green strip
+// beside its status label.
+const monitored = computed(() => isServiceMonitored(props.row))
 </script>
 
 <style lang="scss" scoped>
@@ -90,15 +115,53 @@ const monitored = computed(() => isMonitored(props.row.availability))
   overflow: hidden;
 }
 
+// Indented under its interface's heading. A margin, not padding, so the indent is not part of the
+// link; the name still truncates within the narrower width, after the icon of a service that is down.
+.service-label {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 1em;
+  min-width: 0;
+}
+
 .service-link {
   display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+// Down now: the red the legacy page gave the name (severity-Critical), as the critical icon before
+// it. The token is a red in both themes; --onms-error is a pink in the dark one.
+.service-link--down {
+  color: var(--onms-severity-critical-bg);
+}
+
+// The small icon is 20px. A negative block margin lets it overhang the line by 2px at top and
+// bottom rather than push the row taller than the 1rem strip, so a down service's row keeps the
+// height of the others. Its root takes this component's scope, so no :deep() is needed.
+.service-label > .severity-icon {
+  margin-block: -2px;
+}
+
+// The same side padding as the header cell that holds the axis, so the strip spans the axis
+// exactly and each gridline sits under its tick label. The timeline's padding rule is scoped to it
+// and does not reach this cell, which kept the browser's 1px: the strip came out 14px wider than
+// the axis, the labels drifting up to 7px off their gridlines toward the ends.
+.col-strip {
+  padding-inline: 0.5rem;
+}
+
 .col-pct {
   text-align: right;
+  // As the interface rows: the timeline's own rule for this column is scoped to it, and does not
+  // reach the cells of this component.
+  white-space: nowrap;
+  // The interface row above has no side padding, but these cells kept the browser's 1px, which set
+  // each service's fixed-width chip 1px left of its interface's.
+  padding-right: 0;
 }
 
 .strip {
@@ -118,7 +181,7 @@ const monitored = computed(() => isMonitored(props.row.availability))
 }
 
 // Nothing was watching this service over the window, so the strip claims nothing. Green here would
-// read as a full window of uptime; the legacy page leaves the same rows empty.
+// read as a full window of uptime; the legacy page left the same rows empty.
 .strip--unmonitored {
   background: var(--timeline-unmonitored);
 }

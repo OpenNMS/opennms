@@ -20,8 +20,8 @@
 /// License.
 ///
 
-import { filesToFolders, sortFilesAndFolders, getExtensionFromFilenameSafely } from '@/components/FileEditor/utils'
-import { IFile } from '../src/stores/fileEditorStore'
+import { filesToFolders, sortFilesAndFolders, getExtensionFromFilenameSafely } from '@/lib/fileEditor'
+import { IFile } from '@/types/fileEditor'
 import { assert, test, expect } from 'vitest'
 
 test('Creating folders', () => {

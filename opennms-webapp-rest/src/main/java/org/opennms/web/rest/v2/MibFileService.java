@@ -26,17 +26,20 @@ import org.opennms.core.xml.JaxbUtils;
 import org.opennms.features.mibcompiler.api.MibParser;
 import org.opennms.features.mibcompiler.services.JsmiMibParser;
 import org.opennms.features.mibcompiler.services.PrefabGraphDumper;
+import org.opennms.netmgt.config.api.EventConfDao;
 import org.opennms.netmgt.config.datacollection.DatacollectionGroup;
 import org.opennms.netmgt.model.PrefabGraph;
 import org.opennms.netmgt.xml.eventconf.Events;
 import org.opennms.web.rest.v2.model.mibcompiler.MibCompileResultDto;
 import org.opennms.web.rest.v2.model.mibcompiler.MibDataCollectionPreviewDto;
+import org.opennms.web.rest.v2.model.mibcompiler.MibEventSourceDto;
 import org.opennms.web.rest.v2.model.mibcompiler.MibEventsPreviewDto;
 import org.opennms.web.rest.v2.model.mibcompiler.MibFileDto;
 import org.opennms.web.rest.v2.model.mibcompiler.MibGraphTemplatesDto;
 import org.opennms.web.rest.v2.model.mibcompiler.MibParseResultDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
@@ -60,14 +63,18 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Filesystem and parser operations behind the MIB compiler REST API.
  *
- * MIB files live on the local filesystem under $OPENNMS_HOME/share/mibs/{pending,compiled},
- * the same layout the Vaadin MIB compiler uses. A fresh {@link JsmiMibParser} is created per
- * operation because the parser is stateful; the blueprint-published singleton must not be shared.
+ * MIB files live on the local filesystem under $OPENNMS_HOME/share/mibs/{pending,compiled}.
+ * A fresh {@link JsmiMibParser} is created per operation because the parser is stateful
+ * and must not be shared between requests.
  */
 @Component
 public class MibFileService {
@@ -78,12 +85,21 @@ public class MibFileService {
     public static final String COMPILED = "compiled";
 
     private static final String MIB_FILE_EXTENSION = ".mib";
-    private static final long MAX_MIB_FILE_SIZE = 10L * 1024 * 1024;
+    static final long MAX_MIB_FILE_SIZE = 10L * 1024 * 1024;
+    /** Far more than any MIB defines traps, and well below the bind-parameter limit of the lookup query. */
+    public static final int MAX_UEIS_TO_CHECK = 10_000;
 
     private final Object compileLock = new Object();
 
     private File mibsRootDir = new File(ConfigFileConstants.getHome(), "share" + File.separatorChar + "mibs");
     private File graphTemplatesDir = new File(ConfigFileConstants.getHome(), "etc" + File.separatorChar + "snmp-graph.properties.d");
+
+    @Autowired
+    private EventConfPersistenceService eventConfPersistenceService;
+
+    /** The loaded event configuration, for the trap check; it holds only enabled definitions. */
+    @Autowired
+    private EventConfDao eventConfDao;
 
     /** Thrown when a generated file with the same name already exists and overwrite was not requested. */
     public static class MibExistsException extends RuntimeException {
@@ -153,6 +169,12 @@ public class MibFileService {
         return buffer.toByteArray();
     }
 
+    /** Whether the text, encoded as UTF-8 as it is stored and sent, exceeds {@link #MAX_MIB_FILE_SIZE} bytes. */
+    private static boolean exceedsMaxSize(String text) {
+        // UTF-8 never takes fewer bytes than chars, so a long text needs no encoding to be refused
+        return text.length() > MAX_MIB_FILE_SIZE || text.getBytes(StandardCharsets.UTF_8).length > MAX_MIB_FILE_SIZE;
+    }
+
     /**
      * Vendor MIBs are frequently Latin-1 (e.g. a raw {@code ©} in the copyright banner) rather
      * than UTF-8, so decode leniently instead of failing the whole read on one bad byte.
@@ -171,7 +193,7 @@ public class MibFileService {
     }
 
     public void updatePendingMibFile(String name, String content) throws IOException {
-        if (content == null || content.getBytes(StandardCharsets.UTF_8).length > MAX_MIB_FILE_SIZE) {
+        if (content == null || exceedsMaxSize(content)) {
             throw new IllegalArgumentException("Content is missing or exceeds the maximum allowed size of " + MAX_MIB_FILE_SIZE + " bytes");
         }
         final File file = existingFile(PENDING, name);
@@ -237,13 +259,162 @@ public class MibFileService {
             populateFailure(result, parser);
             return result;
         }
+        final String suggestedFileName = mibName + ".events.xml";
         result.setSuccess(true);
         result.setMibName(mibName);
         result.setUeiBase(effectiveUeiBase);
         result.setEventCount(events.getEvents().size());
-        result.setSuggestedFileName(mibName + ".events.xml");
+        result.setSuggestedFileName(suggestedFileName);
         result.setEventsXml(JaxbUtils.marshal(events));
+        result.setConflicts(findConflicts(events, eventsSourceName(mibName)));
         return result;
+    }
+
+    /**
+     * Checks the events XML, typically the edited XML right before it is saved, against the event
+     * configuration: the preview's {@code conflicts} only covers the generated events as they were when
+     * the preview was made. The source the events will be saved as is left out, as in the preview.
+     * <p>
+     * The whole document is taken, not only its UEIs, because the trap check uses the masks: an edited mask
+     * matters as much as an edited UEI. The compiled MIB is not needed, so a save still works after the MIB
+     * was deleted.
+     *
+     * @param sourceName the event source the events will be saved as; its own definitions are left out
+     * @param eventsXml the events document, at most {@link #MAX_MIB_FILE_SIZE} bytes in UTF-8 and
+     *                  {@link #MAX_UEIS_TO_CHECK} distinct UEIs
+     */
+    public Map<String, List<MibEventSourceDto>> findEventConflicts(String sourceName, String eventsXml) {
+        if (sourceName == null || sourceName.isBlank()) {
+            throw new IllegalArgumentException("The name of the target event source is required.");
+        }
+        return findConflicts(parseEventsToCheck(eventsXml), sourceName);
+    }
+
+    /**
+     * The definitions of other sources that conflict with the events, by generated UEI in the order of the
+     * events: first the sources that define the same UEI (from the database, so disabled definitions count),
+     * then the loaded definitions that match the same traps under another UEI (see {@link MibTrapConflicts}).
+     * A definition found both ways is listed once, at its same-UEI place, but with the trap match's partial
+     * flag and priority: if it matches only some instances of the trap, the others still pass it.
+     * <p>
+     * The trap check reads the loaded configuration, which can be older than the database. One database read
+     * covers the generated UEIs and those of the trap matches, so every entry's enabled flag comes from the
+     * database, and a trap match whose definition the database no longer has enabled is dropped.
+     */
+    private Map<String, List<MibEventSourceDto>> findConflicts(Events events, String targetSourceName) {
+        final Set<String> ueis = ueisOf(events);
+        final Map<String, List<MibEventSourceDto>> sameTraps =
+                MibTrapConflicts.find(events, eventConfDao.getRootEvents(), targetSourceName,
+                        evaluatedBefore(targetSourceName));
+        final Set<String> lookup = new LinkedHashSet<>(ueis);
+        sameTraps.values().forEach(sources -> sources.forEach(source -> lookup.add(source.getUei())));
+        final Map<String, Map<String, Boolean>> stored =
+                lookup.isEmpty() ? Map.of() : eventConfPersistenceService.findSourcesByUei(lookup);
+        final Map<String, List<MibEventSourceDto>> sameUei = findSameUeis(ueis, stored, targetSourceName);
+        final Map<String, List<MibEventSourceDto>> conflicts = new LinkedHashMap<>();
+        for (final String uei : ueis) {
+            final List<MibEventSourceDto> sources = new ArrayList<>(sameUei.getOrDefault(uei, List.of()));
+            for (final MibEventSourceDto source : sameTraps.getOrDefault(uei, List.of())) {
+                if (!Boolean.TRUE.equals(stored.getOrDefault(source.getUei(), Map.of()).get(source.getName()))) {
+                    continue;
+                }
+                final int known = indexOf(sources, source.getName(), source.getUei());
+                if (known < 0) {
+                    sources.add(source);
+                } else {
+                    sources.set(known, source);
+                }
+            }
+            if (!sources.isEmpty()) {
+                conflicts.put(uei, sources);
+            }
+        }
+        return conflicts;
+    }
+
+    /**
+     * The sources evaluated before the target, by the stored order, which the UI uses too: none for a new
+     * target. The loaded configuration cannot tell, since it leaves out a target whose definitions are all
+     * disabled, although the saved definitions will be enabled at its position.
+     */
+    private Set<String> evaluatedBefore(String targetSourceName) {
+        final List<String> order = eventConfPersistenceService.findSourceNamesInEvaluationOrder();
+        final int target = order.indexOf(targetSourceName);
+        return target < 0 ? Set.of() : Set.copyOf(order.subList(0, target));
+    }
+
+    private static int indexOf(final List<MibEventSourceDto> sources, final String name, final String uei) {
+        for (int i = 0; i < sources.size(); i++) {
+            if (sources.get(i).getName().equals(name) && sources.get(i).getUei().equals(uei)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Parses an events document to check; rejects a missing, oversized or invalid one, or one with too many UEIs. */
+    private static Events parseEventsToCheck(String eventsXml) {
+        if (eventsXml == null || eventsXml.isBlank()) {
+            throw new IllegalArgumentException("An events XML document is required.");
+        }
+        if (exceedsMaxSize(eventsXml)) {
+            throw new IllegalArgumentException("The events XML exceeds the maximum allowed size of " + MAX_MIB_FILE_SIZE + " bytes.");
+        }
+        final Events events;
+        try {
+            // no DOCTYPE: an events document does not need one, and it blocks entity expansion
+            events = JaxbUtils.unmarshal(Events.class, eventsXml, false, true);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("The events XML is not valid: " + e.getMessage(), e);
+        }
+        if (ueisOf(events).size() > MAX_UEIS_TO_CHECK) {
+            throw new IllegalArgumentException("At most " + MAX_UEIS_TO_CHECK + " UEIs can be checked at once.");
+        }
+        return events;
+    }
+
+    /**
+     * The distinct UEIs of the events, trimmed, without blank ones. Whitespace around a UEI is never part
+     * of it, so every comparison uses the trimmed value.
+     */
+    private static Set<String> ueisOf(Events events) {
+        final Set<String> ueis = new LinkedHashSet<>();
+        events.getEvents().stream()
+                .map(event -> event.getUei())
+                .filter(uei -> uei != null && !uei.isBlank())
+                .map(String::trim)
+                .forEach(ueis::add);
+        return ueis;
+    }
+
+    /** The source the UI saves a MIB's events as: the suggested file name without its .xml suffix. */
+    private static String eventsSourceName(String mibName) {
+        return mibName + ".events";
+    }
+
+    /**
+     * Which of the UEIs other event sources already define, from the stored sources by UEI. The target source
+     * is left out: saving replaces it wholesale, and the UI asks for consent to that separately.
+     */
+    private static Map<String, List<MibEventSourceDto>> findSameUeis(Set<String> ueis,
+                                                                     Map<String, Map<String, Boolean>> stored,
+                                                                     String targetSourceName) {
+        final Map<String, List<MibEventSourceDto>> existing = new LinkedHashMap<>();
+        stored.forEach((uei, sources) -> {
+            if (!ueis.contains(uei)) {
+                return;
+            }
+            final List<MibEventSourceDto> others = new ArrayList<>();
+            sources.forEach((name, enabled) -> {
+                if (!name.equals(targetSourceName)) {
+                    others.add(new MibEventSourceDto(name, enabled, uei, false));
+                }
+            });
+            if (!others.isEmpty()) {
+                existing.put(uei, others);
+            }
+        });
+        return existing;
     }
 
     public MibDataCollectionPreviewDto generateDataCollection(String name) throws IOException {
@@ -407,5 +578,13 @@ public class MibFileService {
 
     public void setGraphTemplatesDir(File graphTemplatesDir) {
         this.graphTemplatesDir = graphTemplatesDir;
+    }
+
+    public void setEventConfDao(EventConfDao eventConfDao) {
+        this.eventConfDao = eventConfDao;
+    }
+
+    public void setEventConfPersistenceService(EventConfPersistenceService eventConfPersistenceService) {
+        this.eventConfPersistenceService = eventConfPersistenceService;
     }
 }

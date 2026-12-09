@@ -22,6 +22,7 @@
 package org.opennms.web.alarm;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -29,6 +30,7 @@ import java.util.Date;
 
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 public class AlarmQueryServletTest {
 
@@ -50,6 +52,15 @@ public class AlarmQueryServletTest {
         assertEquals(LocalDateTime.of(2026, 10, 29, 11, 59), parse("11", "59", "am"));
         assertEquals(LocalDateTime.of(2026, 10, 29, 13, 0), parse("1", "00", "pm"));
         assertEquals(LocalDateTime.of(2026, 10, 29, 23, 59), parse("11", "59", "pm"));
+    }
+
+    @Test
+    public void testPartialUei() throws Exception {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addParameter("partialuei", "nodes/node");
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        new AlarmQueryServlet().doPost(request, response);
+        assertTrue(response.getRedirectedUrl(), response.getRedirectedUrl().endsWith("filter=partialUei%3Dnodes%2Fnode"));
     }
 
     private static LocalDateTime parse(String hour, String minute, String ampm) throws Exception {
