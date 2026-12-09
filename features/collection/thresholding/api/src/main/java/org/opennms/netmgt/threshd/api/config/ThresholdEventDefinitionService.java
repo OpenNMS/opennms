@@ -33,6 +33,9 @@ public interface ThresholdEventDefinitionService {
      * given threshold definition, and creates the definitions that are missing. All of them are saved in one
      * transaction.
      *
+     * <p>The definitions are committed when this method returns. They stay when the caller then fails to
+     * store the threshold configuration; the next call finds them and does not create them again.</p>
+     *
      * <p>This does not reload the event configuration into memory. The caller does that one time, with
      * {@link #reloadEventDefinitions()}, when this method returns true.</p>
      *

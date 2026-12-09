@@ -21,15 +21,13 @@
  */
 package org.opennms.netmgt.threshd.config;
 
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Consumer;
-
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.events.api.EventConstants;
 import org.opennms.netmgt.events.api.EventForwarder;
 import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.netmgt.threshd.api.config.ThresholdConfigException;
 import org.opennms.netmgt.threshd.api.config.ThresholdConfigException.Reason;
+import org.opennms.netmgt.threshd.api.config.ThresholdConfigRules;
 import org.slf4j.Logger;
 
 /** Helpers shared by the services for the two threshold configuration documents. */
@@ -44,6 +42,19 @@ abstract class ThresholdConfigSupport {
             throw new IllegalArgumentException("The origin of a threshold configuration change is required.");
         }
         return origin;
+    }
+
+    /**
+     * Refuses a list entry that cannot be addressed: a missing entry, or a name that is blank or that starts
+     * or ends with white space. For the methods that replace a full list and do not apply the content rules.
+     */
+    static void requireUsableName(final String what, final String name) {
+        if (name == null || name.trim().isEmpty()) {
+            throw invalid("The uploaded configuration contains a " + what + " without a name.");
+        }
+        if (ThresholdConfigRules.hasOuterWhiteSpace(name)) {
+            throw invalid("The name of " + what + " '" + name.trim() + "' must not start or end with white space.");
+        }
     }
 
     static ThresholdConfigException invalid(final String message) {
@@ -64,32 +75,6 @@ abstract class ThresholdConfigSupport {
 
     static ThresholdConfigException stale(final String message) {
         return new ThresholdConfigException(Reason.STALE, message);
-    }
-
-    /**
-     * Runs a change inside the write lock of a DAO. A refusal that the change throws is held until the DAO has
-     * released the lock, and is thrown then.
-     *
-     * <p>The change must not leave the DAO through an exception when it is only refused: the DAO does the
-     * reload that a configuration manager update asked for while the lock was held only when the change
-     * returns. A refusal that escaped would leave that reload undone, and the DAO would serve the old
-     * configuration until the next write.</p>
-     *
-     * @param withWriteLock the {@code withWriteLock} method of the DAO
-     * @param change the change; it receives the configuration that the DAO hands out for the write
-     */
-    static <T> void inWriteLock(final Consumer<Consumer<T>> withWriteLock, final Consumer<T> change) {
-        final AtomicReference<ThresholdConfigException> refusal = new AtomicReference<>();
-        withWriteLock.accept(config -> {
-            try {
-                change.accept(config);
-            } catch (final ThresholdConfigException e) {
-                refusal.set(e);
-            }
-        });
-        if (refusal.get() != null) {
-            throw refusal.get();
-        }
     }
 
     /**

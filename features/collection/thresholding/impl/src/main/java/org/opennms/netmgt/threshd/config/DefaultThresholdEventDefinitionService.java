@@ -22,10 +22,14 @@
 package org.opennms.netmgt.threshd.config;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 
 import org.opennms.netmgt.config.api.EventConfDao;
 import org.opennms.netmgt.config.threshd.Basethresholddef;
@@ -104,17 +108,20 @@ public class DefaultThresholdEventDefinitionService implements ThresholdEventDef
      *
      * <p>Call this with entities in which the rearmed UEI is already absent for the threshold types that
      * never re-arm, so that this method does not have to know that rule a second time.</p>
+     *
+     * <p>A lookup in eventconf reads every event definition, and this method runs while the thresholding
+     * configuration is locked. Thus each UEI is looked up one time for each call, and the built-in events
+     * are looked up only when a definition is missing.</p>
      */
     @Override
     public boolean ensureEventDefinitions(final Collection<? extends Basethresholddef> defs, final String author) {
-        // Keyed by UEI: several thresholds of a group may name the same custom UEI, and eventconf will not
-        // show the first one's new definition until the reload, so it has to be deduplicated here.
-        final Map<String, Event> missing = new LinkedHashMap<>();
+        final Lookups lookups = new Lookups();
 
         for (final Basethresholddef def : defs) {
-            collectMissingEvents(def, missing);
+            collectMissingEvents(def, lookups);
         }
 
+        final Map<String, Event> missing = lookups.missing;
         if (missing.isEmpty()) {
             return false;
         }
@@ -128,26 +135,30 @@ public class DefaultThresholdEventDefinitionService implements ThresholdEventDef
         eventStore.reload();
     }
 
-    private void collectMissingEvents(final Basethresholddef def, final Map<String, Event> missing) {
+    private void collectMissingEvents(final Basethresholddef def, final Lookups lookups) {
         if (def == null || def.getType() == null) {
             return;
         }
-
-        String clearKey = null;
+        final ThresholdType type = def.getType();
 
         final String triggeredUei = def.getTriggeredUEI().orElse(null);
-        if (triggeredUei != null) {
-            final Event source = getSourceEvent(def.getType(), true);
-            if (source != null && source.getAlarmData() != null && source.getAlarmData().getReductionKey() != null) {
-                clearKey = source.getAlarmData().getReductionKey().replace("%uei%", triggeredUei);
-            }
-            addIfMissing(missing, source, triggeredUei, def.getType(), null, true);
+        if (triggeredUei != null && lookups.needsDefinition(triggeredUei)) {
+            lookups.missing.put(triggeredUei,
+                    newEvent(lookups.sourceEvent(type, true), triggeredUei, type, null, true));
         }
 
         final String rearmedUei = def.getRearmedUEI().orElse(null);
-        if (rearmedUei != null) {
-            final Event source = getSourceEvent(def.getType(), false);
-            addIfMissing(missing, source, rearmedUei, def.getType(), clearKey, false);
+        if (rearmedUei != null && lookups.needsDefinition(rearmedUei)) {
+            String clearKey = null;
+            if (triggeredUei != null) {
+                final Event triggerSource = lookups.sourceEvent(type, true);
+                if (triggerSource != null && triggerSource.getAlarmData() != null
+                        && triggerSource.getAlarmData().getReductionKey() != null) {
+                    clearKey = triggerSource.getAlarmData().getReductionKey().replace("%uei%", triggeredUei);
+                }
+            }
+            lookups.missing.put(rearmedUei,
+                    newEvent(lookups.sourceEvent(type, false), rearmedUei, type, clearKey, false));
         }
     }
 
@@ -156,48 +167,71 @@ public class DefaultThresholdEventDefinitionService implements ThresholdEventDef
      *         is none (the change thresholds have no rearm event, and eventconf may simply not hold it)
      */
     Event getSourceEvent(final ThresholdType thresholdType, final boolean isTrigger) {
-        String sourceUei = null;
-
-        switch (thresholdType) {
-            case HIGH:
-                sourceUei = isTrigger ? EventConstants.HIGH_THRESHOLD_EVENT_UEI : EventConstants.HIGH_THRESHOLD_REARM_EVENT_UEI;
-                break;
-            case LOW:
-                sourceUei = isTrigger ? EventConstants.LOW_THRESHOLD_EVENT_UEI : EventConstants.LOW_THRESHOLD_REARM_EVENT_UEI;
-                break;
-            case RELATIVE_CHANGE:
-                sourceUei = isTrigger ? EventConstants.RELATIVE_CHANGE_THRESHOLD_EVENT_UEI : null;
-                break;
-            case ABSOLUTE_CHANGE:
-                sourceUei = isTrigger ? EventConstants.ABSOLUTE_CHANGE_THRESHOLD_EVENT_UEI : null;
-                break;
-            case REARMING_ABSOLUTE_CHANGE:
-                sourceUei = isTrigger ? EventConstants.REARMING_ABSOLUTE_CHANGE_EXCEEDED_EVENT_UEI
-                        : EventConstants.REARMING_ABSOLUTE_CHANGE_REARM_EVENT_UEI;
-                break;
-        }
-
-        if (sourceUei == null) {
-            return null;
-        }
-
-        final List<Event> eventsForUei = eventConfDao.getEvents(sourceUei);
-        if (eventsForUei != null && !eventsForUei.isEmpty()) {
-            return eventsForUei.get(0);
-        }
-        return null;
+        final String sourceUei = sourceUei(thresholdType, isTrigger);
+        return sourceUei == null ? null : firstEvent(sourceUei);
     }
 
-    private void addIfMissing(final Map<String, Event> missing, final Event source, final String targetUei,
-                              final ThresholdType thresholdType, final String clearKey, final boolean isTrigger) {
-        if (missing.containsKey(targetUei)) {
-            return;
+    private static String sourceUei(final ThresholdType thresholdType, final boolean isTrigger) {
+        switch (thresholdType) {
+            case HIGH:
+                return isTrigger ? EventConstants.HIGH_THRESHOLD_EVENT_UEI : EventConstants.HIGH_THRESHOLD_REARM_EVENT_UEI;
+            case LOW:
+                return isTrigger ? EventConstants.LOW_THRESHOLD_EVENT_UEI : EventConstants.LOW_THRESHOLD_REARM_EVENT_UEI;
+            case RELATIVE_CHANGE:
+                return isTrigger ? EventConstants.RELATIVE_CHANGE_THRESHOLD_EVENT_UEI : null;
+            case ABSOLUTE_CHANGE:
+                return isTrigger ? EventConstants.ABSOLUTE_CHANGE_THRESHOLD_EVENT_UEI : null;
+            case REARMING_ABSOLUTE_CHANGE:
+                return isTrigger ? EventConstants.REARMING_ABSOLUTE_CHANGE_EXCEEDED_EVENT_UEI
+                        : EventConstants.REARMING_ABSOLUTE_CHANGE_REARM_EVENT_UEI;
+            default:
+                return null;
         }
-        final List<Event> eventsForUei = eventConfDao.getEvents(targetUei);
-        if (eventsForUei != null && !eventsForUei.isEmpty()) {
-            return;
+    }
+
+    /** @return the first event definition that eventconf has for the UEI, or null. This reads every definition. */
+    private Event firstEvent(final String uei) {
+        final List<Event> eventsForUei = eventConfDao.getEvents(uei);
+        return eventsForUei == null || eventsForUei.isEmpty() ? null : eventsForUei.get(0);
+    }
+
+    /** The results of the eventconf lookups of one call, so that no UEI is looked up a second time. */
+    private final class Lookups {
+        /** The built-in events by UEI; an empty value is a UEI that eventconf does not have. */
+        private final Map<String, Optional<Event>> sourceEvents = new HashMap<>();
+
+        /** The user-defined UEIs that eventconf has a definition for. */
+        private final Set<String> knownUeis = new HashSet<>();
+
+        /**
+         * The definitions to create, by UEI. Many thresholds of a group can name the same UEI, and eventconf
+         * does not show a new definition before the reload.
+         */
+        private final Map<String, Event> missing = new LinkedHashMap<>();
+
+        Event sourceEvent(final ThresholdType thresholdType, final boolean isTrigger) {
+            final String sourceUei = sourceUei(thresholdType, isTrigger);
+            if (sourceUei == null) {
+                return null;
+            }
+            return sourceEvents.computeIfAbsent(sourceUei, uei -> Optional.ofNullable(firstEvent(uei))).orElse(null);
         }
 
+        /** @return true when eventconf has no definition for the UEI and this call has not made one */
+        boolean needsDefinition(final String uei) {
+            if (missing.containsKey(uei) || knownUeis.contains(uei)) {
+                return false;
+            }
+            if (firstEvent(uei) != null) {
+                knownUeis.add(uei);
+                return false;
+            }
+            return true;
+        }
+    }
+
+    private static Event newEvent(final Event source, final String targetUei, final ThresholdType thresholdType,
+                                  final String clearKey, final boolean isTrigger) {
         final String typeDesc = isTrigger ? "exceeded" : "rearmed";
         final Event event = new Event();
         event.setUei(targetUei);
@@ -233,6 +267,6 @@ public class DefaultThresholdEventDefinitionService implements ThresholdEventDef
             }
         }
 
-        missing.put(targetUei, event);
+        return event;
     }
 }

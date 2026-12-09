@@ -22,11 +22,11 @@
 package org.opennms.netmgt.threshd.config;
 
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.conflict;
-import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.inWriteLock;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.invalid;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.notFound;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.readOnly;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.requireOrigin;
+import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.requireUsableName;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.stale;
 
 import java.util.ArrayList;
@@ -140,7 +140,7 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
         final AtomicBoolean eventsCreated = new AtomicBoolean();
 
         try {
-            inWriteLock(thresholdingDao::withWriteLock, config -> {
+            thresholdingDao.withWriteLock(config -> {
                 requireConfig(config);
                 requireNameFree(config, groupName);
 
@@ -168,7 +168,7 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
         final AtomicBoolean eventsCreated = new AtomicBoolean();
 
         try {
-            inWriteLock(thresholdingDao::withWriteLock, config -> {
+            thresholdingDao.withWriteLock(config -> {
                 requireConfig(config);
                 final Group existing = requireStoredGroup(config, groupName);
                 requireRenamePossible(config, groupName, group.getName());
@@ -191,14 +191,18 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
         final AtomicBoolean eventsCreated = new AtomicBoolean();
 
         try {
-            inWriteLock(thresholdingDao::withWriteLock, config -> {
+            thresholdingDao.withWriteLock(config -> {
                 requireConfig(config);
                 final Group existing = requireStoredGroup(config, groupName);
                 // Before the modifier runs: it can address a threshold by index, and the index is only
                 // right for the group that the caller read.
                 requireUnchanged(groupName, existing, unchanged);
 
-                // Not every DAO hands out a private draft, and a refused change must leave no trace.
+                // The modifier gets a copy of this one group, not the group in the draft. The checks and
+                // the store step below compare the new group with the draft as it was: a modifier that
+                // changed the name in the draft would be refused as a duplicate of itself. The copy also keeps
+                // a refused change out of the configuration when a DAO uses the default withWriteLock of its
+                // interface, which hands out the configuration that readers see.
                 final Group group = JaxbUtils.unmarshal(Group.class, JaxbUtils.marshal(existing), false);
                 modifier.accept(group);
 
@@ -216,7 +220,7 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
     @Override
     public void deleteGroup(final String origin, final String groupName, final Predicate<Group> unchanged) {
         requireOrigin(origin);
-        inWriteLock(thresholdingDao::withWriteLock, config -> {
+        thresholdingDao.withWriteLock(config -> {
             requireConfig(config);
             final Group existing = requireStoredGroup(config, groupName);
             requireUnchanged(groupName, existing, unchanged);
@@ -245,6 +249,7 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
 
         final Set<String> newNames = new HashSet<>();
         for (final Group group : groups) {
+            requireUsableName("threshold group", group == null ? null : group.getName());
             if (!newNames.add(group.getName())) {
                 throw invalid("The uploaded configuration contains threshold group '" + group.getName()
                         + "' more than once.");
@@ -254,7 +259,7 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
         final AtomicBoolean eventsCreated = new AtomicBoolean();
 
         try {
-            inWriteLock(thresholdingDao::withWriteLock, config -> {
+            thresholdingDao.withWriteLock(config -> {
                 requireConfig(config);
 
                 final Set<String> extensionGroups = extensionGroupNames(config);

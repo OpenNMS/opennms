@@ -22,10 +22,10 @@
 package org.opennms.netmgt.threshd.config;
 
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.conflict;
-import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.inWriteLock;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.invalid;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.notFound;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.requireOrigin;
+import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.requireUsableName;
 import static org.opennms.netmgt.threshd.config.ThresholdConfigSupport.stale;
 
 import java.util.ArrayList;
@@ -105,7 +105,7 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
         requireValid(pkg);
         final String packageName = pkg.getName();
 
-        inWriteLock(threshdDao::withWriteLock, config -> {
+        threshdDao.withWriteLock(config -> {
             requireConfig(config);
             if (findPackage(config, packageName).isPresent()) {
                 throw conflict("Threshd package '" + packageName + "' already exists.");
@@ -127,7 +127,7 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
         requireOrigin(origin);
         requireValid(pkg);
 
-        inWriteLock(threshdDao::withWriteLock, config -> {
+        threshdDao.withWriteLock(config -> {
             requireConfig(config);
             final Package existing = requirePackage(config, packageName);
             requireNameFree(config, packageName, pkg.getName());
@@ -144,12 +144,16 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
         requireOrigin(origin);
         Objects.requireNonNull(modifier);
 
-        inWriteLock(threshdDao::withWriteLock, config -> {
+        threshdDao.withWriteLock(config -> {
             requireConfig(config);
             final Package existing = requirePackage(config, packageName);
             requireUnchanged(packageName, existing, unchanged);
 
-            // Not every DAO hands out a private draft, and a refused change must leave no trace.
+            // The modifier gets a copy of this one package, not the package in the draft. The checks and
+            // the store step below compare the new package with the draft as it was: a modifier that
+            // changed the name in the draft would be refused as a duplicate of itself. The copy also keeps
+            // a refused change out of the configuration when a DAO uses the default withWriteLock of its
+            // interface, which hands out the configuration that readers see.
             final Package pkg = JaxbUtils.unmarshal(Package.class, JaxbUtils.marshal(existing), false);
             modifier.accept(pkg);
 
@@ -164,7 +168,7 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
     @Override
     public void deletePackage(final String origin, final String packageName, final Predicate<Package> unchanged) {
         requireOrigin(origin);
-        inWriteLock(threshdDao::withWriteLock, config -> {
+        threshdDao.withWriteLock(config -> {
             requireConfig(config);
             final Package existing = requirePackage(config, packageName);
             // thresholding.xsd declares package with minOccurs=1, so an empty list would not validate.
@@ -191,12 +195,13 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
 
         final Set<String> names = new HashSet<>();
         for (final Package pkg : packages) {
+            requireUsableName("threshd package", pkg == null ? null : pkg.getName());
             if (!names.add(pkg.getName())) {
                 throw invalid("Duplicate package name '" + pkg.getName() + "'.");
             }
         }
 
-        inWriteLock(threshdDao::withWriteLock, config -> {
+        threshdDao.withWriteLock(config -> {
             requireConfig(config);
             if (unchanged != null && !unchanged.test(config)) {
                 throw stale("The threshd configuration has changed since it was read.");

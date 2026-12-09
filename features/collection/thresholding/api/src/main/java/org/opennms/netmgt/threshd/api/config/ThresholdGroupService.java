@@ -48,6 +48,12 @@ import org.opennms.netmgt.config.threshd.ThresholdingConfig;
  * <p>Every method that changes the configuration takes an {@code origin}: a short name for the interface
  * that the change came through, for example {@code "Web UI"}. It becomes the source of the notification to
  * the thresholding service and the author of the event definitions that the change creates.</p>
+ *
+ * <p>Each change has a cost that does not depend on its size. The configuration is stored as one document.
+ * The notification makes the thresholding service build all its thresholding sets again. When the change
+ * creates an event definition, the full event configuration is loaded again. A caller that makes many
+ * changes in a loop pays this cost for each change. To change many groups in one step, use
+ * {@link #replaceGroups}.</p>
  */
 public interface ThresholdGroupService {
 
@@ -86,14 +92,20 @@ public interface ThresholdGroupService {
      */
     void modifyGroup(String origin, String groupName, Predicate<Group> unchanged, Consumer<Group> modifier);
 
-    /** Removes the group with the given name. A group that a threshd package uses cannot be removed. */
+    /**
+     * Removes the group with the given name. A group that a threshd package uses is not removed. The
+     * packages are read when the group is removed, without a lock on them: a package that starts to use the
+     * group at the same moment is not seen.
+     */
     void deleteGroup(String origin, String groupName, Predicate<Group> unchanged);
 
     /**
      * Replaces all stored groups. Each group name can occur one time only, a name must not collide with a
-     * group that an extension provides, and a group that a threshd package uses must stay. The rules for the
-     * content of a group are not applied: the caller checks the groups before it calls this, in the way that
-     * fits their source.
+     * group that an extension provides, and a group that a threshd package uses must stay. As in
+     * {@link #deleteGroup}, the packages are read without a lock on them. A missing list entry and a name
+     * that is blank or that starts or ends with white space are refused. The other rules for the content of
+     * a group are not applied: the caller checks the groups before it calls this, in the way that fits their
+     * source.
      */
     void replaceGroups(String origin, List<Group> groups);
 }

@@ -39,6 +39,11 @@ import org.opennms.netmgt.config.threshd.ThreshdConfiguration;
  * configuration store.</p>
  *
  * <p>The {@code unchanged} tests and the {@code origin} work as in {@link ThresholdGroupService}.</p>
+ *
+ * <p>Each change has a cost that does not depend on its size. The configuration is stored as one document,
+ * and the notification makes the thresholding service build all its thresholding sets again. A caller that
+ * makes many changes in a loop pays this cost for each change. To change many packages in one step, use
+ * {@link #replacePackages}.</p>
  */
 public interface ThreshdPackageService {
 
@@ -71,9 +76,10 @@ public interface ThreshdPackageService {
     void deletePackage(String origin, String packageName, Predicate<Package> unchanged);
 
     /**
-     * Replaces all stored packages. Each package name can occur one time only. The rules for the content of
-     * a package are not applied: the caller checks the packages before it calls this, in the way that fits
-     * their source.
+     * Replaces all stored packages. Each package name can occur one time only. A missing list entry and a
+     * name that is blank or that starts or ends with white space are refused. The other rules for the
+     * content of a package are not applied: the caller checks the packages before it calls this, in the way
+     * that fits their source.
      */
     void replacePackages(String origin, List<Package> packages, Predicate<ThreshdConfiguration> unchanged);
 }

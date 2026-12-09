@@ -205,6 +205,37 @@ public class DefaultThresholdEventDefinitionServiceTest {
     }
 
     @Test
+    public void looksUpAKnownUeiOneTimeAndNoBuiltInEvent() {
+        when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of(new Event()));
+        when(eventConfDao.getEvents(CUSTOM_REARM_UEI)).thenReturn(List.of(new Event()));
+
+        assertFalse(ensure(List.of(
+                threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI),
+                threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI),
+                threshold(ThresholdType.LOW, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI))));
+
+        verify(eventConfDao, times(1)).getEvents(CUSTOM_TRIGGER_UEI);
+        verify(eventConfDao, times(1)).getEvents(CUSTOM_REARM_UEI);
+        verify(eventConfDao, times(2)).getEvents(anyString());
+    }
+
+    @Test
+    public void looksUpABuiltInEventOneTimeForManyMissingUeis() {
+        when(eventConfDao.getEvents(anyString())).thenReturn(List.of());
+        when(eventStore.save(any(), anyString())).thenReturn(6);
+
+        assertTrue(ensure(List.of(
+                threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI),
+                threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI + "/b", CUSTOM_REARM_UEI + "/b"),
+                threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI + "/c", CUSTOM_REARM_UEI + "/c"))));
+
+        assertEquals(6, captureSavedEvents().size());
+        verify(eventConfDao, times(1)).getEvents(EventConstants.HIGH_THRESHOLD_EVENT_UEI);
+        verify(eventConfDao, times(1)).getEvents(EventConstants.HIGH_THRESHOLD_REARM_EVENT_UEI);
+        verify(eventConfDao, times(8)).getEvents(anyString());
+    }
+
+    @Test
     public void ignoresADefinitionWithoutAType() {
         final List<Threshold> defs = new java.util.ArrayList<>();
         defs.add(null);

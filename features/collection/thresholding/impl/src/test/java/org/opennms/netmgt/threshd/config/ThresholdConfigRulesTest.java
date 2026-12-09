@@ -156,6 +156,22 @@ public class ThresholdConfigRulesTest {
 
     // ----------------------------------------------------------------- helpers
 
+    @Test
+    public void refusesANameWithWhiteSpaceAtItsStartOrEnd() {
+        final Group group = group(threshold("ifInOctets"));
+        group.setName(group.getName() + " ");
+        assertRefused(ThresholdConfigRules.validateGroup(group), "must not start or end with white space");
+
+        assertNull(ThresholdConfigRules.validatePackage(pkg("two words")));
+        assertRefused(ThresholdConfigRules.validatePackage(pkg(" padded")), "must not start or end with white space");
+        assertRefused(ThresholdConfigRules.validatePackage(pkg("padded\t")), "must not start or end with white space");
+
+        final Service service = new Service();
+        service.setName("SNMP ");
+        service.setInterval(300000L);
+        assertRefused(ThresholdConfigRules.validateService(service), "must not start or end with white space");
+    }
+
     private static void assertRefused(final String message, final String expectedPart) {
         assertNotNull("Expected a refusal that contains: " + expectedPart, message);
         assertTrue(message, message.contains(expectedPart));

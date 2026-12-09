@@ -135,32 +135,6 @@ public class DefaultThreshdPackageServiceTest {
     }
 
     @Test
-    public void aRefusedChangeLeavesTheDaoWithoutAnException() {
-        // The DAO does a pending reload only when the change returns, so a refusal must not escape from it.
-        final AtomicBoolean escaped = new AtomicBoolean();
-        final FakeThreshdDao dao = new FakeThreshdDao(threshdDao.getWriteableConfig()) {
-            @Override
-            public void withWriteLock(final Consumer<ThreshdConfiguration> change) {
-                try {
-                    change.accept(getWriteableConfig());
-                } catch (final RuntimeException e) {
-                    escaped.set(true);
-                    throw e;
-                }
-            }
-        };
-        service = new DefaultThreshdPackageService(dao, eventForwarder);
-
-        assertRefused(Reason.NOT_FOUND, () -> service.deletePackage(ORIGIN, "no-such-package", null));
-        assertRefused(Reason.CONFLICT, () -> service.createPackage(ORIGIN, pkg("example1")));
-        assertRefused(Reason.STALE, () -> service.updatePackage(ORIGIN, "example1", pkg("example1"), stored -> false));
-        assertRefused(Reason.STALE, () -> service.modifyPackage(ORIGIN, "example1", stored -> false, pkg -> { }));
-        assertRefused(Reason.STALE, () -> service.replacePackages(ORIGIN, List.of(pkg("a")), stored -> false));
-
-        assertFalse(escaped.get());
-    }
-
-    @Test
     public void createRefusesAPackageThatBreaksARule() {
         final Package pkg = pkg("example3");
         pkg.getServices().get(0).setInterval(-1L);
@@ -211,6 +185,24 @@ public class DefaultThreshdPackageServiceTest {
         final ThreshdConfiguration config = new ThreshdConfiguration();
         config.setPackages(new ArrayList<>(List.of(packages)));
         return config;
+    }
+
+    @Test
+    public void refusesANameWithWhiteSpaceAtItsStartOrEnd() {
+        assertRefused(Reason.INVALID, () -> service.createPackage(ORIGIN, pkg("padded ")));
+        assertRefused(Reason.INVALID, () -> service.updatePackage(ORIGIN, "example1", pkg(" example1"), null));
+        assertRefused(Reason.INVALID, () -> service.modifyPackage(ORIGIN, "example1", null, pkg -> pkg.setName("example1 ")));
+        assertRefused(Reason.INVALID, () -> service.replacePackages(ORIGIN, List.of(pkg("a ")), null));
+        // The same name with and without the white space must not get in as two packages.
+        assertRefused(Reason.INVALID, () -> service.replacePackages(ORIGIN, List.of(pkg("a"), pkg("a ")), null));
+    }
+
+    @Test
+    public void replaceRefusesAMissingEntryAndAMissingName() {
+        final List<Package> withNull = new ArrayList<>();
+        withNull.add(null);
+        assertRefused(Reason.INVALID, () -> service.replacePackages(ORIGIN, withNull, null));
+        assertRefused(Reason.INVALID, () -> service.replacePackages(ORIGIN, List.of(new Package()), null));
     }
 
     private static Package pkg(final String name) {

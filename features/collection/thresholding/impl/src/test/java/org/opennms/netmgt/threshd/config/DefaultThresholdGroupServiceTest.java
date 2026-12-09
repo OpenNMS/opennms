@@ -182,33 +182,6 @@ public class DefaultThresholdGroupServiceTest {
     }
 
     @Test
-    public void aRefusedChangeLeavesTheDaoWithoutAnException() {
-        // The DAO does a pending reload only when the change returns, so a refusal must not escape from it.
-        final AtomicBoolean escaped = new AtomicBoolean();
-        final FakeThresholdingDao dao = new FakeThresholdingDao(thresholdingDao.getWriteableConfig()) {
-            @Override
-            public void withWriteLock(final Consumer<ThresholdingConfig> change) {
-                try {
-                    change.accept(getWriteableConfig());
-                } catch (final RuntimeException e) {
-                    escaped.set(true);
-                    throw e;
-                }
-            }
-        };
-        service = new DefaultThresholdGroupService(dao, threshdDao, eventDefinitionService, eventForwarder);
-
-        assertRefused(Reason.NOT_FOUND, () -> service.deleteGroup(ORIGIN, "no-such-group", null));
-        assertRefused(Reason.CONFLICT, () -> service.deleteGroup(ORIGIN, "cisco", null));
-        assertRefused(Reason.CONFLICT, () -> service.createGroup(ORIGIN, group("mib2")));
-        assertRefused(Reason.STALE, () -> service.updateGroup(ORIGIN, "mib2", group("mib2"), stored -> false));
-        assertRefused(Reason.STALE, () -> service.modifyGroup(ORIGIN, "mib2", stored -> false, group -> { }));
-        assertRefused(Reason.CONFLICT, () -> service.replaceGroups(ORIGIN, List.of(group("mib2"))));
-
-        assertFalse(escaped.get());
-    }
-
-    @Test
     public void createRefusesAGroupThatBreaksARule() {
         assertRefused(Reason.INVALID, () -> service.createGroup(ORIGIN, group("newGroup", threshold("aDatasourceNameThatIsTooLong"))));
 
@@ -248,6 +221,34 @@ public class DefaultThresholdGroupServiceTest {
         assertEquals(0, thresholdingDao.getSaveCount());
         assertEquals(0, threshdDao.getSaveCount());
         verify(eventForwarder, never()).sendNow(any(Event.class));
+    }
+
+    @Test
+    public void refusesANameWithWhiteSpaceAtItsStartOrEnd() {
+        assertRefused(Reason.INVALID, () -> service.createGroup(ORIGIN, group("padded ")));
+        assertRefused(Reason.INVALID, () -> service.updateGroup(ORIGIN, "mib2", group(" mib2"), null));
+        assertRefused(Reason.INVALID, () -> service.modifyGroup(ORIGIN, "mib2", null, group -> group.setName("mib2 ")));
+        assertRefused(Reason.INVALID, () -> service.replaceGroups(ORIGIN, List.of(group("mib2 "))));
+    }
+
+    @Test
+    public void replaceRefusesAMissingEntryAndAMissingName() {
+        final List<Group> withNull = new ArrayList<>();
+        withNull.add(null);
+        assertRefused(Reason.INVALID, () -> service.replaceGroups(ORIGIN, withNull));
+        assertRefused(Reason.INVALID, () -> service.replaceGroups(ORIGIN, List.of(new Group())));
+    }
+
+    @Test
+    public void anExceptionOfTheModifierIsThrownAsItIs() {
+        try {
+            service.modifyGroup(ORIGIN, "mib2", null, group -> {
+                throw new IndexOutOfBoundsException("no such threshold");
+            });
+            fail("the exception of the modifier should have been thrown");
+        } catch (final IndexOutOfBoundsException expected) {
+            assertEquals("no such threshold", expected.getMessage());
+        }
     }
 
     static void assertRefused(final Reason reason, final Runnable change) {

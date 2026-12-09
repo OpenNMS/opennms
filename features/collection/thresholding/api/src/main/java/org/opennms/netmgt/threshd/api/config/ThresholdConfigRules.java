@@ -84,6 +84,9 @@ public abstract class ThresholdConfigRules {
         if (isBlank(group.getName())) {
             return "Threshold group name is required.";
         }
+        if (hasOuterWhiteSpace(group.getName())) {
+            return "Threshold group name must not start or end with white space.";
+        }
         if (isBlank(group.getRrdRepository())) {
             return "Threshold group rrdRepository is required.";
         }
@@ -196,6 +199,9 @@ public abstract class ThresholdConfigRules {
         if (isBlank(pkg.getName())) {
             return "package name is required.";
         }
+        if (hasOuterWhiteSpace(pkg.getName())) {
+            return "package name must not start or end with white space.";
+        }
         if (pkg.getFilter() == null || isBlank(pkg.getFilter().getContent().orElse(null))) {
             return "package filter is required.";
         }
@@ -230,6 +236,9 @@ public abstract class ThresholdConfigRules {
         if (isBlank(service.getName())) {
             return "service name is required.";
         }
+        if (hasOuterWhiteSpace(service.getName())) {
+            return "service name must not start or end with white space.";
+        }
         if (service.getInterval() == null || service.getInterval() < 1) {
             return "service interval is required and must be greater than 0.";
         }
@@ -244,6 +253,16 @@ public abstract class ThresholdConfigRules {
             }
         }
         return null;
+    }
+
+    /**
+     * A name is the identity of its item and is compared as it is stored. A name with white space at its
+     * start or end looks the same as the name without it, but does not match it.
+     *
+     * @return true when the value starts or ends with white space
+     */
+    public static boolean hasOuterWhiteSpace(final String value) {
+        return value != null && !value.equals(value.trim());
     }
 
     private static boolean isBlank(final String value) {
