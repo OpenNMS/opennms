@@ -172,6 +172,27 @@ public class ThresholdConfigRulesTest {
         assertRefused(ThresholdConfigRules.validateService(service), "must not start or end with white space");
     }
 
+    @Test
+    public void aChangeIsCheckedOnlyWhereItDiffersFromTheStoredGroup() {
+        final Group stored = group(threshold("morethan19characters"));
+        stored.setName("padded ");
+        assertNotNull(ThresholdConfigRules.validateGroup(stored));
+
+        final Group same = group(threshold("morethan19characters"));
+        same.setName("padded ");
+        assertNull(ThresholdConfigRules.validateGroupChange(stored, same));
+
+        same.addThreshold(threshold("ifInOctets"));
+        assertNull(ThresholdConfigRules.validateGroupChange(stored, same));
+
+        same.addThreshold(threshold("alsomorethan19characters"));
+        assertRefused(ThresholdConfigRules.validateGroupChange(stored, same), "Invalid threshold at index 2");
+
+        final Group renamed = group(threshold("morethan19characters"));
+        renamed.setName("other ");
+        assertRefused(ThresholdConfigRules.validateGroupChange(stored, renamed), "must not start or end with white space");
+    }
+
     private static void assertRefused(final String message, final String expectedPart) {
         assertNotNull("Expected a refusal that contains: " + expectedPart, message);
         assertTrue(message, message.contains(expectedPart));

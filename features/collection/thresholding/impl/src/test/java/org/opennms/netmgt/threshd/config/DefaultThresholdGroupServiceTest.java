@@ -251,6 +251,26 @@ public class DefaultThresholdGroupServiceTest {
         }
     }
 
+    @Test
+    public void modifyChecksOnlyWhatTheModifierChanged() {
+        // replaceGroups does not apply the content rules, so this ds-name of 25 characters gets in.
+        final String longName = "aDatasourceNameOf25Chars0";
+        service.replaceGroups(ORIGIN, List.of(group("mib2", threshold(longName)), group("cisco")));
+
+        // A change to a different part of the group is not refused because of it.
+        service.modifyGroup(ORIGIN, "mib2", null, group -> group.addThreshold(threshold("ifInOctets")));
+        service.modifyGroup(ORIGIN, "mib2", null, group -> group.setRrdRepository("/tmp/rrd/"));
+        assertEquals(2, service.getGroup("mib2").get().getGroup().getThresholds().size());
+
+        // A change to the threshold itself, and a new threshold, must obey the rules.
+        assertRefused(Reason.INVALID, () -> service.modifyGroup(ORIGIN, "mib2", null,
+                group -> group.getThresholds().get(0).setValue("2")));
+        assertRefused(Reason.INVALID, () -> service.modifyGroup(ORIGIN, "mib2", null,
+                group -> group.addThreshold(threshold(longName + "x"))));
+        // The full replacement of a group is checked in full.
+        assertRefused(Reason.INVALID, () -> service.updateGroup(ORIGIN, "mib2", group("mib2", threshold(longName)), null));
+    }
+
     static void assertRefused(final Reason reason, final Runnable change) {
         try {
             change.run();

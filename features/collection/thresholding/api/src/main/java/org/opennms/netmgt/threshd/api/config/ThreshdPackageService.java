@@ -69,6 +69,9 @@ public interface ThreshdPackageService {
      * Changes the package with the given name in place. The modifier receives a private copy of the stored
      * package while the configuration is locked and edits it; the result is then handled as in
      * {@link #updatePackage}. The modifier can throw a {@link ThresholdConfigException} to refuse the change.
+     *
+     * <p>The rules are applied only to what the modifier added or edited, as in
+     * {@link ThresholdGroupService#modifyGroup}.</p>
      */
     void modifyPackage(String origin, String packageName, Predicate<Package> unchanged, Consumer<Package> modifier);
 

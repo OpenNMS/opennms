@@ -157,7 +157,12 @@ public class DefaultThreshdPackageService implements ThreshdPackageService {
             final Package pkg = JaxbUtils.unmarshal(Package.class, JaxbUtils.marshal(existing), false);
             modifier.accept(pkg);
 
-            requireValid(pkg);
+            // Only what the modifier changed: the stored package can have content that an upload put
+            // there without a check, and that content must not make this change fail.
+            final String message = ThresholdConfigRules.validatePackageChange(existing, pkg);
+            if (message != null) {
+                throw invalid(message);
+            }
             requireNameFree(config, packageName, pkg.getName());
             store(config, packageName, pkg);
         });

@@ -89,6 +89,10 @@ public interface ThresholdGroupService {
      * Changes the group with the given name in place. The modifier receives a private copy of the stored
      * group while the configuration is locked and edits it; the result is then handled as in
      * {@link #updateGroup}. The modifier can throw a {@link ThresholdConfigException} to refuse the change.
+     *
+     * <p>The rules are applied only to what the modifier added or edited. A stored threshold that does not
+     * obey the rules, for example from {@link #replaceGroups}, does not make a change to a different part
+     * of the group fail.</p>
      */
     void modifyGroup(String origin, String groupName, Predicate<Group> unchanged, Consumer<Group> modifier);
 

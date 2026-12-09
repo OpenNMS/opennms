@@ -205,6 +205,23 @@ public class DefaultThreshdPackageServiceTest {
         assertRefused(Reason.INVALID, () -> service.replacePackages(ORIGIN, List.of(new Package()), null));
     }
 
+    @Test
+    public void modifyChecksOnlyWhatTheModifierChanged() {
+        // replacePackages does not apply the content rules, so this service without an interval gets in.
+        final Package stored = pkg("stored");
+        stored.getServices().get(0).setInterval(0L);
+        service.replacePackages(ORIGIN, List.of(stored), null);
+
+        // A change to a different part of the package is not refused because of it.
+        service.modifyPackage(ORIGIN, "stored", null, pkg -> pkg.addService(service("ICMP", 300000L)));
+        assertEquals(2, service.getPackage("stored").get().getServices().size());
+
+        // A change to the service itself must obey the rules.
+        assertRefused(Reason.INVALID, () -> service.modifyPackage(ORIGIN, "stored", null,
+                pkg -> pkg.getServices().get(0).setName("SNMPv3")));
+        service.modifyPackage(ORIGIN, "stored", null, pkg -> pkg.getServices().get(0).setInterval(300000L));
+    }
+
     private static Package pkg(final String name) {
         final Package pkg = new Package();
         pkg.setName(name);

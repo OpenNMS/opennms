@@ -23,6 +23,7 @@ package org.opennms.netmgt.threshd.api.config;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -78,29 +79,57 @@ public abstract class ThresholdConfigRules {
     // ------------------------------------------------------------------ groups
 
     public static String validateGroup(final Group group) {
+        return validateGroupChange(null, group);
+    }
+
+    /**
+     * Checks a group that is a changed copy of a stored group. Only the parts that the change added or
+     * edited are checked: a name, a repository, a threshold or an expression that is equal to one of the
+     * stored group is accepted as it is.
+     *
+     * <p>The stored configuration can have content that does not obey these rules, because an upload of the
+     * full document does not apply them. Such content must not make a change to a different part of the
+     * same group fail.</p>
+     *
+     * @param stored the group as it is stored, or null to check all of {@code group}
+     */
+    public static String validateGroupChange(final Group stored, final Group group) {
         if (group == null) {
             return "Missing threshold group.";
         }
-        if (isBlank(group.getName())) {
-            return "Threshold group name is required.";
+        if (stored == null || !Objects.equals(stored.getName(), group.getName())) {
+            if (isBlank(group.getName())) {
+                return "Threshold group name is required.";
+            }
+            if (hasOuterWhiteSpace(group.getName())) {
+                return "Threshold group name must not start or end with white space.";
+            }
         }
-        if (hasOuterWhiteSpace(group.getName())) {
-            return "Threshold group name must not start or end with white space.";
-        }
-        if (isBlank(group.getRrdRepository())) {
+        if ((stored == null || !Objects.equals(stored.getRrdRepository(), group.getRrdRepository()))
+                && isBlank(group.getRrdRepository())) {
             return "Threshold group rrdRepository is required.";
         }
 
+        final List<Threshold> storedThresholds = stored == null ? List.of() : stored.getThresholds();
         final List<Threshold> thresholds = group.getThresholds();
         for (int i = 0; i < thresholds.size(); i++) {
-            final String message = validateThreshold(thresholds.get(i));
+            final Threshold threshold = thresholds.get(i);
+            if (threshold != null && storedThresholds.contains(threshold)) {
+                continue;
+            }
+            final String message = validateThreshold(threshold);
             if (message != null) {
                 return "Invalid threshold at index " + i + ": " + message;
             }
         }
+        final List<Expression> storedExpressions = stored == null ? List.of() : stored.getExpressions();
         final List<Expression> expressions = group.getExpressions();
         for (int i = 0; i < expressions.size(); i++) {
-            final String message = validateExpression(expressions.get(i));
+            final Expression expression = expressions.get(i);
+            if (expression != null && storedExpressions.contains(expression)) {
+                continue;
+            }
+            final String message = validateExpression(expression);
             if (message != null) {
                 return "Invalid expression at index " + i + ": " + message;
             }
@@ -193,35 +222,62 @@ public abstract class ThresholdConfigRules {
     }
 
     public static String validatePackage(final Package pkg) {
+        return validatePackageChange(null, pkg);
+    }
+
+    /**
+     * Checks a package that is a changed copy of a stored package. Only the parts that the change added or
+     * edited are checked, as in {@link #validateGroupChange}: a name, a filter, a range or a service that is
+     * equal to one of the stored package is accepted as it is.
+     *
+     * @param stored the package as it is stored, or null to check all of {@code pkg}
+     */
+    public static String validatePackageChange(final Package stored, final Package pkg) {
         if (pkg == null) {
             return "Missing threshd package.";
         }
-        if (isBlank(pkg.getName())) {
-            return "package name is required.";
+        if (stored == null || !Objects.equals(stored.getName(), pkg.getName())) {
+            if (isBlank(pkg.getName())) {
+                return "package name is required.";
+            }
+            if (hasOuterWhiteSpace(pkg.getName())) {
+                return "package name must not start or end with white space.";
+            }
         }
-        if (hasOuterWhiteSpace(pkg.getName())) {
-            return "package name must not start or end with white space.";
-        }
-        if (pkg.getFilter() == null || isBlank(pkg.getFilter().getContent().orElse(null))) {
+        if ((stored == null || !Objects.equals(stored.getFilter(), pkg.getFilter()))
+                && (pkg.getFilter() == null || isBlank(pkg.getFilter().getContent().orElse(null)))) {
             return "package filter is required.";
         }
+        final List<IncludeRange> storedIncludeRanges = stored == null ? List.of() : stored.getIncludeRanges();
         final List<IncludeRange> includeRanges = pkg.getIncludeRanges();
         for (int i = 0; i < includeRanges.size(); i++) {
             final IncludeRange range = includeRanges.get(i);
+            if (range != null && storedIncludeRanges.contains(range)) {
+                continue;
+            }
             if (range == null || isBlank(range.getBegin()) || isBlank(range.getEnd())) {
                 return "include range at index " + i + " needs both a begin and an end address.";
             }
         }
+        final List<ExcludeRange> storedExcludeRanges = stored == null ? List.of() : stored.getExcludeRanges();
         final List<ExcludeRange> excludeRanges = pkg.getExcludeRanges();
         for (int i = 0; i < excludeRanges.size(); i++) {
             final ExcludeRange range = excludeRanges.get(i);
+            if (range != null && storedExcludeRanges.contains(range)) {
+                continue;
+            }
             if (range == null || isBlank(range.getBegin()) || isBlank(range.getEnd())) {
                 return "exclude range at index " + i + " needs both a begin and an end address.";
             }
         }
+        final List<Service> storedServices = stored == null ? List.of() : stored.getServices();
         final List<Service> services = pkg.getServices();
         for (int i = 0; i < services.size(); i++) {
-            final String message = validateService(services.get(i));
+            final Service service = services.get(i);
+            if (service != null && storedServices.contains(service)) {
+                continue;
+            }
+            final String message = validateService(service);
             if (message != null) {
                 return "invalid service at index " + i + ": " + message;
             }

@@ -206,7 +206,12 @@ public class DefaultThresholdGroupService implements ThresholdGroupService {
                 final Group group = JaxbUtils.unmarshal(Group.class, JaxbUtils.marshal(existing), false);
                 modifier.accept(group);
 
-                requireValid(group);
+                // Only what the modifier changed: the stored group can have content that an upload put
+                // there without a check, and that content must not make this change fail.
+                final String message = ThresholdConfigRules.validateGroupChange(existing, group);
+                if (message != null) {
+                    throw invalid(message);
+                }
                 requireRenamePossible(config, groupName, group.getName());
                 store(origin, config, groupName, group, eventsCreated);
             });
