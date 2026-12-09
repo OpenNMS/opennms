@@ -21,6 +21,7 @@
 ///
 
 import { nodeOutageListLink } from '@/lib/linkUtils'
+import { nodeTopologyHref } from '@/lib/topology/nodeFocusLink'
 import { IpInterface, Node } from '@/types'
 
 // The node action links, shared by every place the actions menu is rendered: the Node Details
@@ -146,7 +147,7 @@ export const mapLink = (name: string, node: Node, context: NodeActionLinkContext
       // otherwise swallow the parameters that follow.
       return `admin/sched-outages/editoutage.jsp?newName=${encodeURIComponent(node.label)}&addNew=true&nodeID=${node.id}`
     case 'topology':
-      return `topology?provider=Enhanced+Linkd&szl=1&focus-vertices=${node.id}`
+      return nodeTopologyHref(node.id)
     // The legacy node page linked to this as "View Node Link Detailed Info".
     case 'node-link':
       return `element/linkednode.jsp?node=${node.id}`

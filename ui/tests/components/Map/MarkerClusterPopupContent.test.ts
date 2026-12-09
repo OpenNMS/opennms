@@ -22,25 +22,27 @@
 
 import MarkerClusterPopupContent from '@/components/Map/MarkerClusterPopupContent.vue'
 import { useMapStore } from '@/stores/mapStore'
-import { useMenuStore } from '@/stores/menuStore'
 import { createTestingPinia } from '@pinia/testing'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ resolve: () => ({ href: '/node/1' }) }) }))
+const resolve = vi.fn((_to: unknown) => ({ href: '/node/1' }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ resolve }) }))
 
-const mountContent = (severities: Record<string, string>, ipAddresses: string[] = []) => {
+const mountContent = (severities: Record<string, string>, ipAddresses: string[] = [], labels = ['n1']) => {
   const pinia = createTestingPinia()
   const store = useMapStore(pinia)
 
-  store.getNodes = (() => [{ id: '1', label: 'n1', assetRecord: {}, categories: [] }]) as any
+  store.getNodes = (() => [
+    { id: '1', label: 'n1', assetRecord: {}, categories: [] },
+    { id: '2', label: 'n2', assetRecord: {}, categories: [] }
+  ]) as any
   store.getNodeAlarmSeverityMap = (() => severities) as any
-  useMenuStore(pinia).mainMenu = { baseHref: '/' } as any
 
   const cluster = {
     getLatLng: () => ({ lat: 1, lng: 2 }),
     getChildCount: () => 1,
-    getAllChildMarkers: () => [{ options: { name: 'n1' }}]
+    getAllChildMarkers: () => labels.map(name => ({ options: { name }}))
   }
 
   return mount(MarkerClusterPopupContent, {
@@ -72,6 +74,16 @@ describe('MarkerClusterPopupContent', () => {
     const lines = mountContent({}, ['192.0.2.3', '192.0.2.3']).findAll('[data-test="ip-address"]')
 
     expect(lines.map(line => line.text())).toEqual(['192.0.2.3'])
+  })
+
+  it('links to the topology map focused on every node of the cluster', () => {
+    mountContent({}, [], ['n1', 'n2'])
+
+    expect(resolve).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Topology',
+      params: { source: 'all-protocols' },
+      query: { focus: ['placed-1', 'placed-2'], szl: '1' }
+    }))
   })
 
   it('shows N/A for a node with no IP address', () => {

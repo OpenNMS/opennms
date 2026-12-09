@@ -50,7 +50,13 @@
       >
         <OnmsColumn header="" :style="{ width: '2rem' }">
           <template #body="{ data }">
-            <span class="te-dot" :style="{ background: severityDotBackground(data.severity) }" />
+            <SeverityIcon
+              v-if="store.severities[data.nodeId]"
+              :severity="data.severity"
+              size="small"
+              :label="nodeSeverityHintFor(store.severities[data.nodeId])"
+              :title="nodeSeverityHintFor(store.severities[data.nodeId])"
+            />
           </template>
         </OnmsColumn>
         <OnmsColumn field="label" header="Node" sortable />
@@ -107,7 +113,7 @@
       >
         <OnmsColumn header="" :style="{ width: '2rem' }">
           <template #body="{ data }">
-            <span class="te-dot" :style="{ background: severityDotBackground(data.severity) }" />
+            <SeverityIcon :severity="data.severity" size="small" :title="`${severityName(data.severity)} alarm`" />
           </template>
         </OnmsColumn>
         <OnmsColumn field="nodeLabel" header="Node" sortable />
@@ -137,7 +143,9 @@
 import { computed, ref, watch } from 'vue'
 import { OnmsColumn, OnmsTable } from '@opennms/onms-ui'
 import { useTopologyStore } from '@/stores/topologyStore'
-import { severityDotBackground } from '@/components/Topology/severity'
+import SeverityIcon from '@/components/Common/SeverityIcon.vue'
+import { nodeSeverityHintFor } from '@/components/Topology/severity'
+import { severityName } from '@/lib/severity'
 import { nodeIdFromPlacedId } from '@/lib/topology/nodeIds'
 import { getNodes } from '@/services/nodeService'
 import { getAlarms } from '@/services/alarmService'
@@ -486,12 +494,6 @@ watch(tabs, (available) => {
   padding: 0.75rem;
   color: var(--onms-secondary-text-on-surface);
   font-size: 0.85rem;
-}
-.te-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
 }
 .te-msg {
   display: inline-block;
