@@ -5,23 +5,31 @@
     </div>
   </div>
   <div class="onms-row">
-    <div class="onms-col-11">
+    <div class="onms-col-11" ref="graphsContainerRef">
       <div class="controls">
         <TimeControls
           label="Time Range:"
           @updateTime="updateTime"
         />
-        <FormField
-          v-if="!singleGraphDefinition"
-          class="search-input"
-        >
-          <OnmsInputText
-            placeholder="Search"
-            aria-label="Search"
-            :modelValue="searchVal"
-            @update:modelValue="(val) => searchHandler(val as string)"
+        <div class="controls-right" v-if="!singleGraphDefinition">
+          <OnmsIconButton
+            variant="outlined"
+            :icon="PdfIcon"
+            iconSize="1rem"
+            tooltip="Download the graphs currently loaded on this page as a PDF"
+            tooltipPosition="bottom"
+            data-test="pdf-download-btn"
+            @click="downloadPdf"
           />
-        </FormField>
+          <OnmsSearchInput
+            class="search-input"
+            placeholder="Search graphs"
+            ariaLabel="Search graphs"
+            dataTest="graph-search"
+            :modelValue="searchVal"
+            @update:modelValue="(val) => searchHandler(val ?? '')"
+          />
+        </div>
       </div>
       <GraphContainer
         v-for="resource in resources"
@@ -37,16 +45,18 @@
 </template>
 
 <script setup lang="ts">
-import { OnmsInputText } from '@opennms/onms-ui'
+import { OnmsIconButton, OnmsSearchInput } from '@opennms/onms-ui'
+import PdfIcon from '@opennms/onms-ui/icons/file/Pdf.vue'
 import { computed, onBeforeMount, onMounted, reactive, ref, watch } from 'vue'
 import { useDebounceFn, useScroll } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 
 import GraphContainer from './GraphContainer.vue'
 import TimeControls from '@/components/Common/TimeControls.vue'
+import { exportGraphsToPdf } from './utils/graphExport'
+import useSnackbar from '@/composables/useSnackbar'
 import { sub, getUnixTime } from 'date-fns'
 import { StartEndTime } from '@/types'
-import FormField from '@/components/Common/FormField.vue'
 import useSpinner from '@/composables/useSpinner'
 import { UpdateModelFunction } from '@/types'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
@@ -67,6 +77,22 @@ const { startSpinner, stopSpinner } = useSpinner()
 const now = new Date()
 const initNumOfGraphs = 4
 const searchVal = ref<string>('')
+const { showSnackBar } = useSnackbar()
+const graphsContainerRef = ref<HTMLElement | null>(null)
+
+const downloadPdf = () => {
+  if (!graphsContainerRef.value) {
+    return
+  }
+  const exported = exportGraphsToPdf(graphsContainerRef.value, 'Resource Graphs')
+  if (!exported) {
+    showSnackBar({ msg: 'No graphs are ready to export yet.' })
+  } else {
+    // only DOM-mounted graphs are captured; tell the user how many so a partially
+    // scrolled page isn't mistaken for the whole set
+    showSnackBar({ msg: `Exported ${exported} loaded graph${exported === 1 ? '' : 's'} to PDF.` })
+  }
+}
 
 const props = defineProps({
   singleGraphDefinition: {
@@ -189,10 +215,17 @@ onBeforeMount(() => {
   display: flex;
   justify-content: space-between;
 
+  align-items: center;
+  margin-bottom: 0.75rem;
+
+  .controls-right {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
   .search-input {
     width: 230px;
-    margin-top: 5px;
-    margin-bottom: -7px;
   }
 }
 </style>

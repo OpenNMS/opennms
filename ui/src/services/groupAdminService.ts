@@ -1,0 +1,111 @@
+///
+/// Licensed to The OpenNMS Group, Inc (TOG) under one or more
+/// contributor license agreements.  See the LICENSE.md file
+/// distributed with this work for additional information
+/// regarding copyright ownership.
+///
+/// TOG licenses this file to You under the GNU Affero General
+/// Public License Version 3 (the "License") or (at your option)
+/// any later version.  You may not use this file except in
+/// compliance with the License.  You may obtain a copy of the
+/// License at:
+///
+///      https://www.gnu.org/licenses/agpl-3.0.txt
+///
+/// Unless required by applicable law or agreed to in writing,
+/// software distributed under the License is distributed on an
+/// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+/// either express or implied.  See the License for the specific
+/// language governing permissions and limitations under the
+/// License.
+///
+
+import { adminWriteSuccess, AdminWriteResult } from '@/types/adminWrite'
+import { ManagedGroup, ManagedGroupCreate } from '@/types/groupAdmin'
+import { createResultWithPayload, ValidationResultWithPayload } from '@/types/validation'
+import { adminItemConfig, adminItemUrl } from './adminItemUrl'
+import { v2 } from './axiosInstances'
+import { adminWriteError } from './adminWrite'
+import { serverMessage } from './serverMessage'
+import { getManagedUserSummaries } from './userAdminService'
+
+// Reads return a ValidationResultWithPayload and writes an AdminWriteResult; the
+// component that started the action shows any feedback.
+const endpoint = '/groups'
+
+const getManagedGroups = async (): Promise<ValidationResultWithPayload<ManagedGroup[]>> => {
+  try {
+    const resp = await v2.get(endpoint)
+    return createResultWithPayload(true, '', Array.isArray(resp.data) ? resp.data : [])
+  } catch (err: any) {
+    return createResultWithPayload<ManagedGroup[]>(false, serverMessage(err, 'Failed to load groups.'))
+  }
+}
+
+// member picker options: the user ids of the user summaries
+const getGroupMemberCandidates = async (): Promise<ValidationResultWithPayload<string[]>> => {
+  const result = await getManagedUserSummaries()
+  if (!result.success) {
+    return createResultWithPayload<string[]>(false, result.message)
+  }
+  return createResultWithPayload(true, '', (result.payload ?? []).map(u => u.userId).filter((id): id is string => !!id))
+}
+
+// category picker options: the names of the categories a group can be limited to
+const getAvailableGroupCategories = async (): Promise<ValidationResultWithPayload<string[]>> => {
+  try {
+    const resp = await v2.get(`${endpoint}/available-categories`)
+    return createResultWithPayload(true, '', Array.isArray(resp.data) ? resp.data : [])
+  } catch (err: any) {
+    return createResultWithPayload<string[]>(false, serverMessage(err, 'Failed to load available categories.'))
+  }
+}
+
+const createManagedGroup = async (group: ManagedGroupCreate): Promise<AdminWriteResult> => {
+  try {
+    await v2.post(endpoint, group)
+    return adminWriteSuccess()
+  } catch (err: any) {
+    return adminWriteError(err, `Failed to create group '${group.name}'.`)
+  }
+}
+
+const updateManagedGroup = async (group: ManagedGroup): Promise<AdminWriteResult> => {
+  try {
+    const target = adminItemUrl('groups', group.name)
+    await v2.put(target.url, group, adminItemConfig(target, group.version))
+    return adminWriteSuccess()
+  } catch (err: any) {
+    return adminWriteError(err, `Failed to update group '${group.name}'.`)
+  }
+}
+
+const renameManagedGroup = async (name: string, newName: string, version: number): Promise<AdminWriteResult> => {
+  try {
+    const target = adminItemUrl('groups', name, 'rename')
+    await v2.post(target.url, { newName }, adminItemConfig(target, version))
+    return adminWriteSuccess()
+  } catch (err: any) {
+    return adminWriteError(err, `Failed to rename group '${name}'.`)
+  }
+}
+
+const deleteManagedGroup = async (name: string, version: number): Promise<AdminWriteResult> => {
+  try {
+    const target = adminItemUrl('groups', name)
+    await v2.delete(target.url, adminItemConfig(target, version))
+    return adminWriteSuccess()
+  } catch (err: any) {
+    return adminWriteError(err, `Failed to delete group '${name}'.`)
+  }
+}
+
+export {
+  createManagedGroup,
+  deleteManagedGroup,
+  getAvailableGroupCategories,
+  getGroupMemberCandidates,
+  getManagedGroups,
+  renameManagedGroup,
+  updateManagedGroup
+}

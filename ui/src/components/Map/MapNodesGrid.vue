@@ -90,7 +90,7 @@
       </thead>
       <tbody>
         <tr v-for="node in nodes" :key="node.id" @dblclick="doubleClickHandler(node)">
-          <td class="first-td" :class="nodeLabelAlarmSeverityMap[node.label]">
+          <td class="first-td" :class="`severity-edge--${severityKey(nodeLabelAlarmSeverityMap[node.label] ?? 'NORMAL')}`">
             <a href="#" @click.prevent="onNodeIdClick(node.id)">{{ node.id }}</a>
           </td>
           <td>{{ node.foreignSource }}</td>
@@ -114,6 +114,7 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
 
+import { severityKey } from '@/lib/severity'
 import { useMapStore } from '@/stores/mapStore'
 import { Coordinates, Node, ISortObject } from '@/types'
 import { SORT } from '@/types'
@@ -124,7 +125,7 @@ const nodes = computed<Node[]>(() => mapStore.getNodes())
 const nodeLabelAlarmSeverityMap = computed(() => mapStore.getNodeAlarmSeverityMap())
 
 const doubleClickHandler = (node: Node) => {
-  const coordinate: Coordinates = { latitude: node.assetRecord.latitude, longitude: node.assetRecord.longitude }
+  const coordinate: Coordinates = { latitude: node.assetRecord.latitude ?? 0, longitude: node.assetRecord.longitude ?? 0 }
   mapStore.setMapCenter(coordinate)
 }
 
@@ -194,15 +195,5 @@ thead th {
 }
 .first-td {
   padding-left: 12px;
-  border-left: 4px solid var($success);
-}
-.WARNING,
-.MINOR,
-.MAJOR {
-  border-left: 4px solid var($warning);
-}
-
-.CRITICAL {
-  border-left: 4px solid var($error);
 }
 </style>

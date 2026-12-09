@@ -312,8 +312,8 @@ import {
   useOnmsToast
 } from '@opennms/onms-ui'
 import type { OnmsMenuItem } from '@opennms/onms-ui'
-import type { SourceGroup } from '@/components/Topology/sources'
-import { PLACED_PREFIX } from '@/components/Topology/nodeIds'
+import type { SourceGroup } from '@/lib/topology/sources'
+import { PLACED_PREFIX } from '@/lib/topology/nodeIds'
 import ExpandMore from '@opennms/onms-ui/icons/navigation/ExpandMore.vue'
 import MoreVert from '@opennms/onms-ui/icons/navigation/MoreVert.vue'
 import SaveIcon from '@opennms/onms-ui/icons/action/Save.vue'
@@ -337,11 +337,12 @@ import {
   sourceForSlug,
   variantForKey,
   graphSourceFor
-} from '@/components/Topology/sources'
-import { focusSubgraph, highestDegreeVertexId } from '@/components/Topology/focus'
+} from '@/lib/topology/sources'
+import { focusSubgraph, highestDegreeVertexId } from '@/lib/topology/focus'
 import { searchFieldLabel, searchTopology, type SearchMatch } from '@/components/Topology/search'
 import type { CanvasNode } from '@/types/topology'
 import { nodeActionLinks } from '@/components/Topology/nodeActions'
+import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 
 const store = useTopologyStore()
 const { showToast } = useOnmsToast()
@@ -487,7 +488,7 @@ const onNodeContextMenu = (payload: { event: MouseEvent; nodeId: number | null; 
   const { event, nodeId, nodeKey } = payload
   const items: OnmsMenuItem[] = []
   if (nodeId != null) {
-    for (const link of nodeActionLinks(nodeId)) {
+    for (const link of nodeActionLinks(nodeId, router.resolve(nodeDetailsRoute(nodeId)).href)) {
       items.push({ label: link.label, command: () => window.open(link.url, '_blank', 'noopener') })
     }
   }

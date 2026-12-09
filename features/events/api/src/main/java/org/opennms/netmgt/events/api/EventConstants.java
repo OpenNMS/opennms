@@ -428,6 +428,11 @@ public abstract class EventConstants {
     /** Constant <code>PARM_CONFIG_FILE_NAME="configFile"</code> */
     public static final String PARM_CONFIG_FILE_NAME = "configFile";
 
+    /**
+     * OpenNMS finished starting all services.
+     */
+    public static final String OPENNMS_STARTED_UEI = "uei.opennms.org/internal/opennmsStarted";
+
     /*
      * Reportd UEIs.
      */
@@ -515,7 +520,8 @@ public abstract class EventConstants {
     public static final String HARDWARE_INVENTORY_FAILED_UEI = "uei.opennms.org/internal/discovery/hardwareInventoryFailed";
     public static final String HARDWARE_INVENTORY_SUCCESSFUL_UEI = "uei.opennms.org/internal/discovery/hardwareInventorySuccessful";
 
-    public static final String KSC_REPORT_UPDATED_UEI = "uei.opennms.org/internal/kscReportUpdated";
+    /** The UEI keeps its historical value: the event definition in eventconf_events.sql is keyed on it. */
+    public static final String GRAPH_COLLECTION_UPDATED_UEI = "uei.opennms.org/internal/kscReportUpdated";
     public static final String PARAM_REPORT_TITLE = "reportTitle";
     public static final String PARAM_REPORT_GRAPH_COUNT = "graphCount";
 

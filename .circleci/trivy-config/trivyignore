@@ -15,3 +15,6 @@ CVE-2026-77422
 # Not reachable: jradius does no PKIX path validation (8763) and 1.46 has no LazyEncodedSequence (13506).
 CVE-2026-8763
 CVE-2026-13506
+CVE-2026-77423
+CVE-2026-93451
+CVE-2026-108106

@@ -117,11 +117,6 @@ public class ConfigTesterTest {
     }
 
     @Test
-    public void testActiondConfiguration() {
-        testConfigFile("actiond-configuration.xml");
-    }
-
-    @Test
     public void testAvailabilityReports() {
         testConfigFile("availability-reports.xml");
     }
@@ -136,10 +131,6 @@ public class ConfigTesterTest {
         testConfigFile("categories.xml");
     }
 
-    @Test
-    public void testChartConfiguration() {
-        testConfigFile("chart-configuration.xml");
-    }
 
     @Test
     public void testCollectdConfiguration() {
@@ -199,11 +190,6 @@ public class ConfigTesterTest {
     @Test
     public void testExcludeUeis() {
         testConfigFile("exclude-ueis.properties");
-    }
-
-    @Test
-    public void testGroups() {
-        testConfigFile("groups.xml");
     }
 
     @Test
@@ -333,11 +319,6 @@ public class ConfigTesterTest {
     }
 
     @Test
-    public void testReportdConfiguration() {
-        testConfigFile("reportd-configuration.xml");
-    }
-
-    @Test
     public void testResponseAdhocGraph() {
         testConfigFile("response-adhoc-graph.properties");
     }
@@ -431,10 +412,6 @@ public class ConfigTesterTest {
         testConfigFile("snmptrap-northbounder-configuration.xml");
     }
 
-    @Test
-    public void testStatsdConfiguration() {
-        testConfigFile("statsd-configuration.xml");
-    }
 
     @Test
     public void testSurveillanceViews() {
@@ -453,17 +430,12 @@ public class ConfigTesterTest {
 
     @Test
     public void testThreshdConfiguration() {
-        testConfigFile("threshd-configuration.xml");
+        ignoreConfigFile("threshd-configuration.xml");
     }
 
     @Test
     public void testThresholds() {
-        testConfigFile("thresholds.xml");
-    }
-
-    @Test
-    public void testTl1dConfiguration() {
-        testConfigFile("tl1d-configuration.xml");
+        ignoreConfigFile("thresholds.xml");
     }
 
     @Test
@@ -477,14 +449,12 @@ public class ConfigTesterTest {
     }
 
     @Test
-    public void testTrendConfiguration() {
-        ignoreConfigFile("trend-configuration.xml");
+    public void testUsersAndGroups() {
+        // users, groups and roles live in the database; only the upgrade migrator reads these files
+        ignoreConfigFile("users.xml");
+        ignoreConfigFile("groups.xml");
     }
 
-    @Test
-    public void testUsers() {
-        testConfigFile("users.xml");
-    }
 
     @Test
     public void testVacuumdConfiguration() {

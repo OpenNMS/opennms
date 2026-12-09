@@ -21,19 +21,11 @@
 ///
 
 import { defineStore } from 'pinia'
-import { uniq } from 'lodash'
-import { filesToFolders } from '@/components/FileEditor/utils'
+import { filesToFolders } from '@/lib/fileEditor'
 import API from '@/services'
 import { FileEditorResponseLog } from '@/types'
+import { IFile } from '@/types/fileEditor'
 import { ref } from 'vue'
-
-export interface IFile {
-  name: string
-  children?: IFile[]
-  fullPath?: string
-  isEditing?: boolean
-  isHidden?: boolean
-}
 
 export const useFileEditorStore = defineStore('fileEditorStore', () => {
   const fileNames = ref([] as string[])
@@ -57,7 +49,7 @@ export const useFileEditorStore = defineStore('fileEditorStore', () => {
     fileNames.value = resp
 
     // save folder file structure
-    const savedAndUnsavedFiles = uniq([...resp, ...unsavedFiles.value])
+    const savedAndUnsavedFiles = [...new Set([...resp, ...unsavedFiles.value])]
 
     const filteredFileNames = savedAndUnsavedFiles.filter((fileName) => {
       const searchValueLower = searchValue.value.toLowerCase()
@@ -94,7 +86,7 @@ export const useFileEditorStore = defineStore('fileEditorStore', () => {
   }
 
   const saveFolderFileStructure = (names: string[]) => {
-    const savedAndUnsavedFiles = uniq([...names, ...unsavedFiles.value])
+    const savedAndUnsavedFiles = [...new Set([...names, ...unsavedFiles.value])]
 
     const filteredFileNames = savedAndUnsavedFiles.filter((fileName) => {
       const searchVal = searchValue.value.toLowerCase()

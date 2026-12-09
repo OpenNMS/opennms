@@ -1,9 +1,9 @@
 name: horizon
-version: '36'
+version: '37'
 title: Horizon
 asciidoc:
   attributes:
-    full-display-version: '36.0.6'
+    full-display-version: '37.0.0'
     package-prefix: opennms
     experimental: true
     source-language: asciidoc@
@@ -13,15 +13,15 @@ asciidoc:
     compatible-ubuntu: '24.04 LTS'
     compatible-debian: '11, 12'
     compatible-opennms-plugin: '9 - 11.2'
-    compatible-oia: '1.6.1'
+    compatible-oia: '2.0.1'
     compatible-cassandra: '4.17.0'
-    compatible-elasticsearch: '8.18.2'
-    compatible-javajdk: '21'
+    compatible-elasticsearch: '7.17.x - 9.x, or OpenSearch 2.x - 3.x'
+    compatible-javajdk: '25'
     compatible-kafka: '1.x - 4.x'
     compatible-postgresql: '14.x - 18.x'
     compatible-rrdtool: '1.7.x'
-    jasperreportsversion: '6.3.0'
-    latest-meridian-stable: '2025'
+    jasperreportsversion: '7.0.7'
+    latest-meridian-stable: '2026'
     postgresql-version: '15'
     jmx-prom-exporter-version: '1.4.0'
 nav:

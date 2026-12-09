@@ -12,8 +12,9 @@
 
 <script setup lang="ts">
 import { OnmsInputText } from '@opennms/onms-ui'
-import { useFileEditorStore, IFile } from '@/stores/fileEditorStore'
-import { getExtensionFromFilenameSafely } from './utils'
+import { useFileEditorStore } from '@/stores/fileEditorStore'
+import { getExtensionFromFilenameSafely } from '@/lib/fileEditor'
+import { IFile } from '@/types/fileEditor'
 import { PropType, computed, onMounted, ref } from 'vue'
 
 const fileEditorStore = useFileEditorStore()

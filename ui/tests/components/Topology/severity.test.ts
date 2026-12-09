@@ -20,79 +20,68 @@
 /// License.
 ///
 
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import {
   DEFAULT_NODE_COLOR,
-  severityColor,
-  highestSeverity,
-  aggregateNodeSeverities
+  createSeverityColors,
+  severityDotBackground
 } from '@/components/Topology/severity'
 
+const root = document.documentElement
+
 describe('topology severity utilities', () => {
-  describe('severityColor', () => {
-    it('maps known severities to distinct colors (case-insensitive)', () => {
-      expect(severityColor('CRITICAL')).toBe('#c9292c')
-      expect(severityColor('major')).toBe('#ff8d00')
-      expect(severityColor('Normal')).toBe('#3bb44a')
+  afterEach(() => {
+    root.style.removeProperty('--onms-severity-major-bg')
+  })
+
+  describe('createSeverityColors', () => {
+    it('reads the token for the severity', () => {
+      const { colorFor } = createSeverityColors()
+      root.style.setProperty('--onms-severity-major-bg', '#112233')
+      expect(colorFor('MAJOR')).toBe('#112233')
+      expect(colorFor('major')).toBe('#112233')
     })
 
-    it('falls back to the default node color for missing/unknown severities', () => {
-      expect(severityColor(undefined)).toBe(DEFAULT_NODE_COLOR)
-      expect(severityColor('')).toBe(DEFAULT_NODE_COLOR)
-      expect(severityColor('BOGUS')).toBe(DEFAULT_NODE_COLOR)
+    it('serves the cached value until cleared', () => {
+      const { colorFor, clear } = createSeverityColors()
+      root.style.setProperty('--onms-severity-major-bg', '#112233')
+      expect(colorFor('MAJOR')).toBe('#112233')
+
+      root.style.setProperty('--onms-severity-major-bg', '#445566')
+      expect(colorFor('MAJOR')).toBe('#112233')
+
+      clear()
+      expect(colorFor('MAJOR')).toBe('#445566')
+    })
+
+    it('keeps a separate cache per instance', () => {
+      root.style.setProperty('--onms-severity-major-bg', '#112233')
+      expect(createSeverityColors().colorFor('MAJOR')).toBe('#112233')
+
+      root.style.setProperty('--onms-severity-major-bg', '#445566')
+      expect(createSeverityColors().colorFor('MAJOR')).toBe('#445566')
+    })
+
+    it('does not cache a token it could not read yet', () => {
+      const { colorFor } = createSeverityColors()
+      expect(colorFor('MAJOR')).toBe(DEFAULT_NODE_COLOR)
+
+      root.style.setProperty('--onms-severity-major-bg', '#112233')
+      expect(colorFor('MAJOR')).toBe('#112233')
+    })
+
+    it('returns the default node color for a missing severity', () => {
+      const { colorFor } = createSeverityColors()
+      expect(colorFor()).toBe('#1f5fb0')
+      expect(colorFor('')).toBe('#1f5fb0')
+      expect(DEFAULT_NODE_COLOR).toBe('#1f5fb0')
     })
   })
 
-  describe('highestSeverity', () => {
-    it('returns the most severe by OpenNMS rank', () => {
-      expect(highestSeverity(['NORMAL', 'MAJOR', 'MINOR'])).toBe('MAJOR')
-      expect(highestSeverity(['WARNING', 'CRITICAL', 'NORMAL'])).toBe('CRITICAL')
+  describe('severityDotBackground', () => {
+    it('is a var() reference for a severity and the default otherwise', () => {
+      expect(severityDotBackground('MAJOR')).toBe('var(--onms-severity-major-bg)')
+      expect(severityDotBackground(undefined)).toBe(DEFAULT_NODE_COLOR)
     })
-
-    it('ignores empty entries and returns undefined for none', () => {
-      expect(highestSeverity([undefined, '', undefined])).toBeUndefined()
-      expect(highestSeverity([])).toBeUndefined()
-    })
-  })
-
-  describe('aggregateNodeSeverities', () => {
-    it('rolls alarms up to the highest severity per node id', () => {
-      const result = aggregateNodeSeverities([
-        { nodeId: 1, severity: 'WARNING' },
-        { nodeId: 1, severity: 'MAJOR' },
-        { nodeId: 1, severity: 'MINOR' },
-        { nodeId: 2, severity: 'NORMAL' }
-      ])
-      expect(result).toEqual({ 1: 'MAJOR', 2: 'NORMAL' })
-    })
-
-    it('skips alarms with no node id or no severity', () => {
-      const result = aggregateNodeSeverities([
-        { severity: 'CRITICAL' },
-        { nodeId: 3 },
-        { nodeId: 4, severity: 'MINOR' }
-      ])
-      expect(result).toEqual({ 4: 'MINOR' })
-    })
-  })
-})
-
-// A cleared alarm is history, not a state. Its level is 0 and the first alarm
-// seen for a node was taken unconditionally, so a node whose only alarms were
-// cleared painted grey instead of keeping its default color.
-describe('aggregateNodeSeverities and cleared alarms', () => {
-  it('ignores a cleared alarm entirely', () => {
-    expect(aggregateNodeSeverities([{ nodeId: 7, severity: 'CLEARED' }])).toEqual({})
-  })
-
-  it('is case-insensitive about it', () => {
-    expect(aggregateNodeSeverities([{ nodeId: 7, severity: 'Cleared' }])).toEqual({})
-  })
-
-  it('still reports a real severity alongside a cleared one', () => {
-    expect(aggregateNodeSeverities([
-      { nodeId: 7, severity: 'CLEARED' },
-      { nodeId: 7, severity: 'MINOR' }
-    ])).toEqual({ 7: 'MINOR' })
   })
 })

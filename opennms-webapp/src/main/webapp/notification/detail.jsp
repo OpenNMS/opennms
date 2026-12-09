@@ -25,6 +25,7 @@
 	contentType="text/html"
 	session="true"
 	import="org.opennms.core.utils.WebSecurityUtils,
+		org.opennms.web.api.Authentication,
 		org.opennms.web.notification.*,
 		org.opennms.web.element.*,
 		org.opennms.web.event.*,
@@ -75,6 +76,7 @@
 %>
 
 <%@ page import="org.opennms.web.utils.Bootstrap" %>
+<%@ page import="org.opennms.web.api.ElementConstants" %>
 <% Bootstrap.with(pageContext)
           .headTitle("Notice Detail")
           .breadcrumb("Notifications", "notification/index.jsp")
@@ -125,9 +127,7 @@
     <th class="col-md-1">Node</th>
     <td class="col-md-2">
       <%if (nodeLabel!=null) { %>
-        <c:url var="nodeLink" value="element/node.jsp">
-          <c:param name="node" value="<%=String.valueOf(notice.getNodeId())%>"/>
-        </c:url>
+        <c:url var="nodeLink" value='<%= ElementConstants.NODE_DETAILS_URI + notice.getNodeId() %>'/>
         <a href="${nodeLink}"><c:out value="<%=nodeLabel%>"/></a>
       <% } else { %>
         &nbsp;
@@ -169,10 +169,7 @@
     <td class="col-md-2">
       <c:choose>
         <c:when test="<%= nodeLocation != null %>">
-          <c:url var="nodeLocationLink" value="element/node.jsp">
-            <c:param name="node" value="<%=String.valueOf(notice.getNodeId())%>"/>
-          </c:url>
-          <a href="${nodeLink}"><c:out value="<%=nodeLocation%>"/></a>
+          <a href="<%= ElementConstants.NODE_DETAILS_URI + notice.getNodeId() %>"><c:out value="<%=nodeLocation%>"/></a>
         </c:when>
         <c:otherwise>
           &nbsp;
@@ -254,7 +251,7 @@
 
       <td>
         <% if (sentTo.getContactInfo()!=null && !"".equals(sentTo.getContactInfo().trim())) { %>
-          <%=sentTo.getContactInfo()%>
+          <%=WebSecurityUtils.sanitizeString(sentTo.getContactInfo())%>
         <% } else { %>
           &nbsp;
         <% } %>
@@ -264,7 +261,7 @@
   </table>
 </div>
 
-<% if (notice.getTimeReplied() == null) { %>
+<% if (notice.getTimeReplied() == null && (request.isUserInRole(Authentication.ROLE_ADMIN) || !request.isUserInRole(Authentication.ROLE_READONLY))) { %>
   <form class="mb-3" method="post" name="acknowledge" action="notification/acknowledge">
     <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
     <input type="hidden" name="notices" value="<%=notice.getId()%>"/>

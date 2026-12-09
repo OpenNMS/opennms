@@ -6,7 +6,9 @@
 {page-component-title} can receive and process SNMP traps/informs from SNMP-capable devices out of the box.
 It receives SNMP traps via the xref:reference:daemons/daemon-config-files/trapd.adoc[trapd service daemon], which is enabled by default.
 
-To manage trapd configuration through REST, see xref:development:rest/trapd-rest-api.adoc[Trapd REST API (v2)].
+The trapd configuration is stored in the database.
+To manage it in the web UI, use the *Trap Configuration* page (see xref:reference:daemons/daemon-config-files/trapd.adoc#trapd-config-storage[trapd configuration storage]).
+To manage it through REST, see xref:development:rest/trapd-rest-api.adoc[Trapd REST API (v2)].
 
 {page-component-title} transforms these traps into events based on event definitions.
 {page-component-title} includes trap definitions from many major manufacturers by default, and you can create your own event definitions.
@@ -348,18 +350,29 @@ If the value of the first OID in this trap is 6, the log message will be the fol
 <p>Cisco Event: HSRP State Change to active.</p>
 ----
 
-== Trap value representation
+== Non-English characters and UTF-8 in trap values
 
 When octet Strings are translated into event parameters, {page-component-title} first attempts to treat them as character encodings.
 If all bytes in the String are valid UTF-8 or ISO-8859-1 characters, the String is stored as these characters.
 If this is not possible, the value is encoded as a Base64 String.
+
+The bytes are converted using the default character set of the JVM.
+On Java 17 and earlier, that default follows the system locale.
+On Java 18 and later, the default is UTF-8 regardless of the system locale, so the setting below should not be needed.
+
+If non-ASCII characters appear as `�` on Java 17 or earlier, the default can be set to UTF-8 in `$\{OPENNMS_HOME}/etc/opennms.conf`, followed by a restart of {page-component-title}:
+
+[source, console]
+----
+ADDITIONAL_MANAGER_OPTIONS="-Dfile.encoding=UTF-8"
+----
 
 == Traps forwarded via proxy
 
 When SNMP traps are forwarded through a proxy using SNMPv2c or SNMPv3, preserving the original source IP address is a challenge due to the lack of an `agent-addr` field in the `TRAP-V2` PDU used in those protocol versions.
 https://tools.ietf.org/html/rfc3584#page-42[RFC 3584] defines an optional varbind `snmpTrapAddress (.1.3.6.1.6.3.18.1.3.0)` that you can add to forwarded traps to convey the original source IP address.
 
-To configure {page-component-title} to honor `snmpTrapAddress` when present, set `use-address-from-varbind="true"` in the top-level element of `$\{OPENNMS_HOME}/etc/trapd-configuration.xml` and restart {page-component-title}.
+To configure {page-component-title} to honor `snmpTrapAddress` when present, set `use-address-from-varbind="true"` in the trapd configuration; the change takes effect without a restart.
 
 .Configuration example for using RFC 3584 helper varbinds in forwarded traps
 [source, xml]

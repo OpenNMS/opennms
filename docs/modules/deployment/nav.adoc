@@ -9,11 +9,13 @@
 ** xref:core/system-requirements.adoc[]
 ** xref:core/install.adoc[]
 ** xref:core/containers.adoc[]
+** xref:core/boot-features.adoc[]
 ** xref:core/setup-message-broker.adoc[]
 ** xref:core/admin-password-reset.adoc[]
 ** xref:core/installing-jdbc-driver.adoc[]
 
 * xref:minion/introduction.adoc[]
+** xref:minion/ipc.adoc[]
 ** xref:minion/system-requirements.adoc[]
 ** xref:minion/install.adoc[]
 ** xref:minion/tuning.adoc[]
@@ -43,6 +45,7 @@
 ** xref:upgrade/git-diff.adoc[]
 ** xref:upgrade/basic.adoc[]
 ** xref:upgrade/git-upgrade.adoc[]
+** xref:upgrade/minion-sentinel.adoc[]
 * xref:upgrade/backup/introduction.adoc[]
 * xref:upgrade/restore/introduction.adoc[]
 

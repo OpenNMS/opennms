@@ -84,13 +84,19 @@ public class MenuActionSearchProvider implements SearchProvider {
     @Override
     public SearchResult query(final SearchQuery query) {
         final List<MenuEntry> searchableMenuItems = getSearchableMenuItems(query);
-        final List<MenuEntry> menuEntries = searchableMenuItems.stream().filter(item -> QueryUtils.matches(item.getName(), query.getInput())).collect(Collectors.toList());
+        final List<MenuEntry> menuEntries = searchableMenuItems.stream().filter(item -> QueryUtils.matchesAll(item.getName(), query.getTokens())).collect(Collectors.toList());
         final List<MenuEntry> subList = QueryUtils.shrink(menuEntries, query.getMaxResults());
         final List<SearchResultItem> resultItems = subList.stream().map(entry -> {
             final SearchResultItem searchResultItem = new SearchResultItem();
             searchResultItem.setIdentifier(entry.getUrl());
             searchResultItem.setUrl(entry.getUrl());
             searchResultItem.setLabel(String.format("Open %s", entry.getName()));
+            if (entry.isExternalLink()) {
+                searchResultItem.getProperties().put("isExternalLink", "true");
+            }
+            if (entry.getLinkTarget() != null) {
+                searchResultItem.getProperties().put("linkTarget", entry.getLinkTarget());
+            }
             return searchResultItem;
         }).collect(Collectors.toList());
         final SearchResult searchResult = new SearchResult(Contexts.Action)

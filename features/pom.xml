@@ -3,7 +3,7 @@
   <parent>
     <groupId>org.opennms</groupId>
     <artifactId>opennms</artifactId>
-    <version>36.0.6</version>
+    <version>37.0.0</version>
   </parent>
   <modelVersion>4.0.0</modelVersion>
   <artifactId>org.opennms.features</artifactId>
@@ -33,9 +33,6 @@
 
     <!-- Alarms -->
     <module>alarms</module>
-
-    <!-- AMQP Event Gateway and Alarm Northbounder -->
-    <module>amqp</module>
 
     <!-- DHCP integration -->
     <module>dhcpd</module>
@@ -92,9 +89,8 @@
     <module>jmx-config-generator</module>
     <module>vaadin-jmxconfiggenerator</module>
  
-    <!-- SNMP MIB Parser and Event/Collection Configuration -->
+    <!-- SNMP MIB Parser -->
     <module>mib-compiler</module>
-    <module>vaadin-snmp-events-and-metrics</module>
 
     <!-- Near Real Time Graphing -->
     <module>nrtg</module>
@@ -173,8 +169,6 @@
     <!-- IfTtt integration -->
     <module>ifttt</module>
 
-    <!-- JFreeChart charts -->
-    <module>charts</module>
 
     <module>jest</module>
     <module>dnsresolver</module>

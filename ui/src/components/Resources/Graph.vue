@@ -1,13 +1,47 @@
 <template>
   <div class="onms-row">
-    <div class="onms-col-12 container">
-      <router-link
-        v-if="!isSingleGraph"
-        :to="`/resource-graphs/graphs/${label}/${definition}/${resourceId}`"
-        target="_blank"
-      >
-        <OnmsButton variant="outlined" class="single-graph-btn">Open</OnmsButton>
-      </router-link>
+    <div class="onms-col-12 container" :data-pdf-title="convertedGraphDataRef.title">
+      <div class="graph-header">
+        <div class="graph-title" data-test="graph-title">{{ convertedGraphDataRef.title }}</div>
+        <div v-if="showActions" class="graph-actions">
+          <OnmsIconButton
+            v-if="graphData"
+            variant="outlined"
+            :icon="DownloadFile"
+            iconSize="1rem"
+            tooltip="Download this graph's data as CSV"
+            tooltipPosition="top"
+            data-test="csv-download-btn"
+            @click="downloadCsv"
+          />
+          <router-link
+            v-if="!isSingleGraph"
+            :to="`/resource-graphs/graphs/${label}/${definition}/${resourceId}`"
+            target="_blank"
+          >
+            <OnmsButton
+              v-onms-tooltip.top="'Open this graph on its own page in a new tab'"
+              variant="outlined"
+              label="Open"
+              data-test="open-graph-btn"
+            />
+          </router-link>
+          <OnmsButton
+            v-if="canAddToCollection && canEditCollections"
+            variant="outlined"
+            label="Add to collection"
+            data-test="add-to-collection-btn"
+            @click="addToCollectionOpen = true"
+          />
+        </div>
+      </div>
+      <AddToGraphCollectionDialog
+        v-if="addToCollectionOpen"
+        :visible="addToCollectionOpen"
+        :graph="{ kind: 'prefab', title: convertedGraphDataRef.title || definition, resourceId, graphtype: definition, timespan: '1_day' }"
+        :details="[{ label: 'Resource', value: label }, { label: 'Graph', value: definition }]"
+        @update:visible="(value: boolean) => addToCollectionOpen = value"
+      />
       <OnmsTabs value="0" class="graph-data-tabs">
         <OnmsTabList>
           <OnmsTab value="0">Graph</OnmsTab>
@@ -16,14 +50,14 @@
         <OnmsTabPanels>
           <OnmsTabPanel value="0">
             <div class="canvas-wrapper">
-              <canvas :id="`${label}-${definition}`"></canvas>
-              <div ref="legendRef" class="lc" :id="`${label}-${definition}-lc`"></div>
+              <canvas :id="chartId"></canvas>
+              <div ref="legendRef" class="lc" :id="`${chartId}-lc`"></div>
             </div>
           </OnmsTabPanel>
           <OnmsTabPanel value="1">
             <div class="canvas-wrapper" v-if="graphData">
               <GraphDataTable
-                :id="`${label}-${definition}`"
+                :id="chartId"
                 :convertedGraphData="convertedGraphDataRef"
                 :graphData="graphData"
               />
@@ -38,6 +72,7 @@
 <script setup lang="ts">
 import RrdGraphConverter from './utils/RrdGraphConverter.class'
 import { formatTimestamps, getFormattedLegendStatements } from './utils/LegendFormatter'
+import { downloadGraphCsv } from './utils/graphExport'
 import GraphDataTable from './GraphDataTable.vue'
 import { ConvertedGraphData, GraphMetricsPayload, GraphMetricsResponse, Metric, PreFabGraph, StartEndTime } from '@/types'
 import { useGraphStore } from '@/stores/graphStore'
@@ -47,8 +82,11 @@ import { Chart, registerables } from 'chart.js'
 import zoomPlugin from 'chartjs-plugin-zoom'
 import HtmlLegendPlugin from './plugins/HtmlLegendPlugin'
 import { format } from 'd3'
-import { OnmsButton, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
+import { OnmsButton, OnmsIconButton, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
+import DownloadFile from '@opennms/onms-ui/icons/action/DownloadFile.vue'
 import { PropType, computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AddToGraphCollectionDialog from '@/components/GraphCollections/AddToGraphCollectionDialog.vue'
+import useRole from '@/composables/useRole'
 
 Chart.register(...registerables)
 Chart.register(zoomPlugin)
@@ -75,8 +113,31 @@ const props = defineProps({
   isSingleGraph: {
     required: true,
     type: Boolean
+  },
+  // The canvas and legend element ids default to label and definition, which is unique on the
+  // resource graphs page. A page that draws the same graph for the same resource more than once
+  // (a graph collection with two timespans of one graph) passes its own id.
+  canvasId: {
+    type: String
+  },
+  // Offer "Add to collection" (the resource graphs pages do; a collection's own view does not).
+  canAddToCollection: {
+    type: Boolean,
+    default: false
+  },
+  // A graph collection's cell puts the CSV download in its own header instead.
+  showActions: {
+    type: Boolean,
+    default: true
   }
 })
+
+const chartId = computed(() => props.canvasId || `${props.label}-${props.definition}`)
+
+const { readOnlyRole, rolesAreLoaded } = useRole()
+const canEditCollections = computed(() => rolesAreLoaded.value && !readOnlyRole.value)
+// the dialog is only created while open, since a page draws many graphs
+const addToCollectionOpen = ref(false)
 
 const graphStore = useGraphStore()
 const graphData = ref<GraphMetricsResponse | null>(null)
@@ -102,14 +163,14 @@ const options = computed<ChartOptions>(() => ({
   plugins: {
     htmlLegend: {
       // ID of the container to put the legend in
-      containerID: `${props.label}-${props.definition}-lc`
+      containerID: `${chartId.value}-lc`
     },
     legend: {
       display: false
     },
+    // the title is in the header row beside the buttons
     title: {
-      display: true,
-      text: convertedGraphDataRef.value.title
+      display: false
     } as TitleOptions,
     zoom: {
       zoom: {
@@ -281,7 +342,7 @@ const render = async (update?: boolean) => {
       chart.data = chartData.value
       chart.update()
     } else {
-      const ctx: any = document.getElementById(`${props.label}-${props.definition}`)
+      const ctx: any = document.getElementById(chartId.value)
       // Chart.js throws "Canvas is already in use" if a chart still owns this
       // canvas — e.g. a stale instance left on a reused canvas after navigating
       // away and back. Destroy any prior chart on it before creating the new one.
@@ -302,7 +363,19 @@ const render = async (update?: boolean) => {
   }
 }
 
-watch(props.time, () => render(true))
+const downloadCsv = () => {
+  if (!graphData.value) {
+    return
+  }
+  downloadGraphCsv(graphData.value, convertedGraphDataRef.value, convertedGraphDataRef.value.title || props.definition)
+}
+
+const hasData = computed(() => !!graphData.value)
+defineExpose({ downloadCsv, hasData })
+
+// A getter: a plain object (the graph collection cell builds one per render) is not a watch
+// source. Deep, so the resource graphs page's in-place changes to its reactive object still count.
+watch(() => props.time, () => render(true), { deep: true })
 
 onMounted(() => render())
 
@@ -327,14 +400,27 @@ onBeforeUnmount(() => {
   height: 370px;
 }
 .graph-data-tabs {
-  margin-top: 50px;
   margin-bottom: v-bind(legendHeight);
 }
-.single-graph-btn {
-  position: absolute;
-  top: 12px;
-  right: 70px;
-  z-index: 1;
+.graph-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.25rem;
+  margin: 0.75rem 0 0.25rem 0;
+  // lines the title up with the Graph/Data tabs below
+  padding: 0 1rem 0 37px;
+}
+.graph-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.graph-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
 }
 .lc {
   @include onms-body-small;

@@ -164,6 +164,7 @@
     <property name="importSchedule" ref="provisiondImportSchedule" />
     <property name="importActivities" ref="coreImportActivities" />
     <property name="taskCoordinator" ref="taskCoordinator" />
+    <property name="provisiondConfigDao" ref="provisiondConfigDao" />
     <property name="agentConfigFactory" ref="snmpPeerFactory" />
   </bean>
   
@@ -175,10 +176,6 @@
   <bean id="adapterManagerListener" class="org.opennms.netmgt.events.api.AnnotationBasedEventListenerAdapter">
     <property name="annotatedListener" ref="adapterManager" />
     <property name="eventSubscriptionService" ref="eventSubscriptionService" />
-  </bean>
-
-  <bean id="provisiondConfigResourceLocation" class="java.lang.String">
-    <constructor-arg value="file:${opennms.home}/etc/provisiond-configuration.xml" />
   </bean>
 
   <bean id="quartzScheduler" class="org.springframework.scheduling.quartz.SchedulerFactoryBean">

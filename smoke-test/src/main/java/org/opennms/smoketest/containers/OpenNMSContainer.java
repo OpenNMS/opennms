@@ -51,6 +51,7 @@ import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.awaitility.core.ConditionTimeoutException;
 import org.opennms.smoketest.stacks.InternetProtocol;
 import org.opennms.smoketest.stacks.IpcStrategy;
 import org.opennms.smoketest.stacks.NetworkProtocol;
@@ -211,6 +212,8 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
                 // ServiceConfigFactory reads CORE_SERVICE_* from the environment; Syslogd is off by default
                 // Mixed case also exercises the case-insensitive boolean parsing
                 .withEnv("CORE_SERVICE_SYSLOGD_ENABLED", "True")
+                // SnmpPoller is off by default; smoke tests run with it enabled
+                .withEnv("CORE_SERVICE_SNMPPOLLER_ENABLED", "true")
                 .withEnv("JAVA_OPTS", javaOpts)
                 .withNetwork(Network.SHARED)
                 .withNetworkAliases(ALIAS)
@@ -516,23 +519,6 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
 
         @Override
         protected void waitUntilReady() {
-            try {
-                waitUntilReadyWrapped();
-            } catch (Exception e) {
-                var logs =
-                        "\n\t\t----------------------------------------------------------\n"
-                                + container.getLogs()
-                                .replaceFirst(
-                                        "(?ms).*?(^An error occurred while attempting to start the .*?)\\s*^\\[INFO\\].*",
-                                        "$1\n")
-                                .replaceAll("(?m)^", "\t\t")
-                                + "\t\t----------------------------------------------------------";
-
-                throw e;
-            }
-        }
-
-        protected void waitUntilReadyWrapped() {
             LOG.info("Waiting for startup to begin.");
             final Path managerLog = CONTAINER_LOG_DIR.resolve("manager.log");
             await("waiting for startup to begin")
@@ -570,12 +556,18 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
             // in order to give all the health checks a chance to load.
             LOG.info("Waiting for OpenNMS health check...");
             RestHealthClient client = new RestHealthClient(container.getWebUrl(), Optional.of(ALIAS));
-            await("waiting for good health check probe")
-                    .atMost(5, MINUTES)
-                    .pollInterval(10, SECONDS)
-                    .failFast("container is no longer running", () -> !container.isRunning())
-                    .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
-                    .until(client::getProbeHealthResponse, containsString(client.getProbeSuccessMessage()));
+            try {
+                await("waiting for good health check probe")
+                        .atMost(5, MINUTES)
+                        .pollInterval(10, SECONDS)
+                        .failFast("container is no longer running", () -> !container.isRunning())
+                        .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
+                        .until(client::getProbeHealthResponse, containsString(client.getProbeSuccessMessage()));
+            } catch (ConditionTimeoutException e) {
+                // The probe only says "Oh no, something is wrong"; log which check failed and why.
+                LOG.error("OpenNMS health check never passed. Health detail:\n{}", client.getHealthDetail());
+                throw e;
+            }
             LOG.info("Health check passed.");
 
             container.assertNoKarafDestroy(Paths.get("/opt", ALIAS, "logs", "karaf.log"));

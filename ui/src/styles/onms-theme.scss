@@ -44,6 +44,25 @@
   --onms-spacing-xl: 1.5rem;
   --onms-zindex-dropdown: 1000;
   --onms-zindex-fixed: 1030;
+
+  // Availability timeline fills. Deliberately theme-independent: a service's strip should look the
+  // same whichever theme the page is in, so these are the open-dark values of success/error/cleared
+  // rather than aliases that would flip. The strips are read side by side and compared with each
+  // other, not with the surrounding text, which is what makes a fixed palette the right call here.
+  --onms-timeline-available: #83ee7d;
+  --onms-timeline-outage: #ffa3b5;
+  --onms-timeline-unmonitored: #b7b7b7;
+  // The hairline between hours, over those three fills. Fixed for the same reason, and dark
+  // because all three fills are light.
+  --onms-timeline-gridline: rgba(0, 0, 0, 0.35);
+  // Frames the strip. The fills are light enough to sit at 1.5:1 to 2:1 against a white card, well
+  // under the 3:1 WCAG asks of a meaningful graphic, so without this edge a bar's extent is hard to
+  // make out in the light theme. Redundant in the dark theme, where the fills reach 9:1 or better,
+  // and invisible there against the dark card.
+  --onms-timeline-edge: rgba(0, 0, 0, 0.3);
+  // Keyboard focus on an outage segment. Fixed and dark for the same reason as the edge: it has to
+  // read against three light fills, in either theme.
+  --onms-timeline-focus: #10131f;
 }
 
 .open-light {
@@ -68,11 +87,50 @@
   --onms-shade-3: rgba(10, 12, 27, 0.24);
   --onms-success: #0b720c;
   --onms-error: #a5021f;
+  // An error icon on a tag or badge: a red that still reads as red. Same as --onms-error here.
+  --onms-error-icon: #a5021f;
   --onms-warning: #fbe947;
   --onms-major: #e35302;
   --onms-minor: #ffac26;
+  // Severity colors: Critical is the error red and Normal the success green, in both themes.
+  --onms-critical: var(--onms-error);
+  --onms-normal: var(--onms-success);
   --onms-cleared: #757575;
   --onms-indeterminate: #0092c7;
+
+  // Severity icons (SeverityIcon): the circle (bg) and the glyph on it (fg). Each glyph is the one
+  // of white and near-black with the higher contrast on its circle.
+  --onms-severity-critical-bg: var(--onms-critical);
+  --onms-severity-critical-fg: #ffffff;
+  --onms-severity-major-bg: var(--onms-major);
+  --onms-severity-major-fg: #0a0c1b;
+  --onms-severity-minor-bg: var(--onms-minor);
+  --onms-severity-minor-fg: #0a0c1b;
+  --onms-severity-warning-bg: var(--onms-warning);
+  --onms-severity-warning-fg: #0a0c1b;
+  --onms-severity-normal-bg: var(--onms-normal);
+  --onms-severity-normal-fg: #ffffff;
+  --onms-severity-indeterminate-bg: var(--onms-indeterminate);
+  --onms-severity-indeterminate-fg: #0a0c1b;
+  --onms-severity-none-bg: var(--onms-cleared);
+  --onms-severity-none-fg: #ffffff;
+
+  // Availability figures (AvailabilityBadge): the level's text colour on a chip of its severity
+  // colour mixed into the panel surface. Mixed over the surface rather than transparent, so a chip
+  // looks the same, and keeps its contrast, on a Dashboard row with a severity tint of its own.
+  // The text has tokens of its own because a severity colour is a fill and not always usable as
+  // text: warning yellow is 1.25:1 on white, so this theme's warning text is a dark amber.
+  // tests/styles/severityTokens.test.ts evaluates these chips and holds each text to 4.5:1 on its
+  // chip and on the bare surface.
+  --onms-availability-critical-text: var(--onms-severity-critical-bg);
+  --onms-availability-critical-chip: color-mix(in srgb, var(--onms-severity-critical-bg) 12%, var(--onms-surface));
+  --onms-availability-warning-text: #806300;
+  // 40%, not 12%: a chip shows by its colour, not its contrast (critical's and normal's are 1.2:1
+  // on white), and 12% of a pale yellow left almost none. No yellow chip can reach 2:1 on white,
+  // because the yellow itself is 1.25:1; a darker one turns mustard and needs near-black text.
+  --onms-availability-warning-chip: color-mix(in srgb, var(--onms-severity-warning-bg) 40%, var(--onms-surface));
+  --onms-availability-normal-text: var(--onms-severity-normal-bg);
+  --onms-availability-normal-chip: color-mix(in srgb, var(--onms-severity-normal-bg) 12%, var(--onms-surface));
 }
 
 .open-dark {
@@ -93,9 +151,40 @@
   --onms-shade-3: rgba(255, 255, 255, 0.24);
   --onms-success: #83ee7d;
   --onms-error: #ffa3b5;
+  // --onms-error is a pink in this theme, so an error icon would read as pink; PrimeVue's red instead.
+  --onms-error-icon: var(--p-red-500);
   --onms-warning: #fbe947;
   --onms-major: #e35302;
   --onms-minor: #ffac26;
+  // Critical is the red error icon, not the pink --onms-error. Normal is the success green.
+  --onms-critical: var(--onms-error-icon);
+  --onms-normal: var(--onms-success);
   --onms-cleared: #b7b7b7;
   --onms-indeterminate: #20b9f0;
+
+  // As in the light theme.
+  --onms-severity-critical-bg: var(--onms-critical);
+  --onms-severity-critical-fg: #0a0c1b;
+  --onms-severity-major-bg: var(--onms-major);
+  --onms-severity-major-fg: #0a0c1b;
+  --onms-severity-minor-bg: var(--onms-minor);
+  --onms-severity-minor-fg: #0a0c1b;
+  --onms-severity-warning-bg: var(--onms-warning);
+  --onms-severity-warning-fg: #0a0c1b;
+  --onms-severity-normal-bg: var(--onms-normal);
+  --onms-severity-normal-fg: #0a0c1b;
+  --onms-severity-indeterminate-bg: var(--onms-indeterminate);
+  --onms-severity-indeterminate-fg: #0a0c1b;
+  --onms-severity-none-bg: var(--onms-cleared);
+  --onms-severity-none-fg: #0a0c1b;
+
+  // Availability figures, as in the light theme, with a 14% tint for each level so the chips show
+  // on the dark card. Critical text is a lighter red than the icon's: #ef4444 is only 4.07:1 on its
+  // chip.
+  --onms-availability-critical-text: var(--p-red-400);
+  --onms-availability-critical-chip: color-mix(in srgb, var(--onms-severity-critical-bg) 14%, var(--onms-surface));
+  --onms-availability-warning-text: var(--onms-severity-warning-bg);
+  --onms-availability-warning-chip: color-mix(in srgb, var(--onms-severity-warning-bg) 14%, var(--onms-surface));
+  --onms-availability-normal-text: var(--onms-severity-normal-bg);
+  --onms-availability-normal-chip: color-mix(in srgb, var(--onms-severity-normal-bg) 14%, var(--onms-surface));
 }

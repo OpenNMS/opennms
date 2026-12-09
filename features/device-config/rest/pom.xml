@@ -5,7 +5,7 @@
     <parent>
         <artifactId>org.opennms.features.device-config</artifactId>
         <groupId>org.opennms.features</groupId>
-        <version>36.0.6</version>
+        <version>37.0.0</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -24,12 +24,21 @@
                         <Bundle-RequiredExecutionEnvironment>JavaSE-1.8</Bundle-RequiredExecutionEnvironment>
                         <Bundle-SymbolicName>${project.artifactId}</Bundle-SymbolicName>
                         <Bundle-Version>${project.version}</Bundle-Version>
+                        <!-- Optional, so the bundle resolves without swagger. Only the build-time OpenAPI generator reads the annotations. -->
+                        <Import-Package>io.swagger.v3.oas.annotations;resolution:=optional,io.swagger.v3.oas.annotations.*;resolution:=optional,*</Import-Package>
                     </instructions>
                 </configuration>
             </plugin>
         </plugins>
     </build>
     <dependencies>
+        <!-- Annotations only, read by opennms-openapi-docs when it generates the v1 document. -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+            <version>${swaggerVersion}</version>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>

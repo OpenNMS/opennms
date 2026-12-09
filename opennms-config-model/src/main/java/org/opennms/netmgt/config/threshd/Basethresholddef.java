@@ -39,6 +39,8 @@ import javax.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 import org.opennms.core.xml.ValidateUsing;
 import org.opennms.netmgt.config.utils.ConfigUtils;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 @XmlRootElement(name = "basethresholddef")
 @XmlAccessorType(XmlAccessType.FIELD)
 @ValidateUsing("thresholding.xsd")
@@ -53,6 +55,7 @@ public abstract class Basethresholddef implements Serializable {
      *  This can be useful when processing expressions with conditionals. Default: false
      */
     @XmlAttribute(name = "relaxed")
+    @JsonProperty("relaxed")
     private Boolean m_relaxed;
 
     /**
@@ -60,6 +63,7 @@ public abstract class Basethresholddef implements Serializable {
      * purpose.
      */
     @XmlAttribute(name = "description")
+    @JsonProperty("description")
     private String m_description;
 
     /**
@@ -71,6 +75,7 @@ public abstract class Basethresholddef implements Serializable {
      * threshold value
      */
     @XmlAttribute(name = "type", required = true)
+    @JsonProperty("type")
     private ThresholdType m_type;
 
     /**
@@ -78,6 +83,7 @@ public abstract class Basethresholddef implements Serializable {
      *  "if" indicates an interface level datasource.
      */
     @XmlAttribute(name = "ds-type", required = true)
+    @JsonProperty("ds-type")
     private String m_dsType;
 
     /**
@@ -92,6 +98,7 @@ public abstract class Basethresholddef implements Serializable {
      *  reaches the trigger value then a threshold event is generated.
      */
     @XmlAttribute(name = "value", required = true)
+    @JsonProperty("value")
     private String m_value;
 
     /**
@@ -101,6 +108,7 @@ public abstract class Basethresholddef implements Serializable {
      *  rearm, and once again be eligible to generate an event.
      */
     @XmlAttribute(name = "rearm", required = true)
+    @JsonProperty("rearm")
     private String m_rearm;
 
     /**
@@ -109,6 +117,7 @@ public abstract class Basethresholddef implements Serializable {
      *  before a threshold event is generated.
      */
     @XmlAttribute(name = "trigger", required = true)
+    @JsonProperty("trigger")
     private String m_trigger;
 
     /**
@@ -116,12 +125,14 @@ public abstract class Basethresholddef implements Serializable {
      *  datasource.
      */
     @XmlAttribute(name = "ds-label")
+    @JsonProperty("ds-label")
     private String m_dsLabel;
 
      /**
      * An optional, human-readable label for an expression
      */
     @XmlAttribute(name = "expr-label")
+    @JsonProperty("expr-label")
     private String m_exprLabel;
 
     /**
@@ -129,6 +140,7 @@ public abstract class Basethresholddef implements Serializable {
      *  specified, defaults to standard threshold UEIs
      */
     @XmlAttribute(name = "triggeredUEI")
+    @JsonProperty("triggeredUEI")
     private String m_triggeredUEI;
 
     /**
@@ -136,6 +148,7 @@ public abstract class Basethresholddef implements Serializable {
      *  specified, defaults to standard threshold UEIs
      */
     @XmlAttribute(name = "rearmedUEI")
+    @JsonProperty("rearmedUEI")
     private String m_rearmedUEI;
 
     /**
@@ -144,6 +157,7 @@ public abstract class Basethresholddef implements Serializable {
      *  you should specify "and";
      */
     @XmlAttribute(name = "filterOperator")
+    @JsonProperty("filterOperator")
     @XmlJavaTypeAdapter(FilterOperatorAdapter.class)
     private FilterOperator m_filterOperator;
 
@@ -151,6 +165,7 @@ public abstract class Basethresholddef implements Serializable {
      * The filter used to select the ds by a string
      */
     @XmlElement(name = "resource-filter")
+    @JsonProperty("resource-filter")
     private List<ResourceFilter> m_resourceFilters = new ArrayList<>();
 
     public Basethresholddef() { }
@@ -227,20 +242,41 @@ public abstract class Basethresholddef implements Serializable {
         m_exprLabel = ConfigUtils.normalizeString(exprLabel);
     }
 
+    /**
+     * @return the custom UEI to send when this threshold triggers, without surrounding whitespace; empty when
+     *         none is set, so the threshold type's default UEI applies
+     */
     public Optional<String> getTriggeredUEI() {
-        return Optional.ofNullable(m_triggeredUEI);
+        return Optional.ofNullable(normalizeUei(m_triggeredUEI));
     }
 
     public void setTriggeredUEI(final String triggeredUEI) {
-        m_triggeredUEI = ConfigUtils.normalizeString(triggeredUEI);
+        m_triggeredUEI = normalizeUei(triggeredUEI);
     }
 
+    /**
+     * @return the custom UEI to send when this threshold re-arms, without surrounding whitespace; empty when
+     *         none is set, so the threshold type's default UEI applies
+     */
     public Optional<String> getRearmedUEI() {
-        return Optional.ofNullable(m_rearmedUEI);
+        return Optional.ofNullable(normalizeUei(m_rearmedUEI));
     }
 
     public void setRearmedUEI(final String rearmedUEI) {
-        m_rearmedUEI = ConfigUtils.normalizeString(rearmedUEI);
+        m_rearmedUEI = normalizeUei(rearmedUEI);
+    }
+
+    /**
+     * Whitespace around a UEI is never part of it, and a UEI that is blank after the trim is no UEI at all. The
+     * getters apply this too, because JAXB and the JSON config store fill the fields without calling the setters.
+     * Same rule as EventConfServiceHelper.isBlankUei, which this module cannot reach.
+     */
+    private static String normalizeUei(final String uei) {
+        if (uei == null) {
+            return null;
+        }
+        final String trimmed = uei.trim();
+        return trimmed.isBlank() ? null : trimmed;
     }
 
     public FilterOperator getFilterOperator() {
@@ -287,8 +323,8 @@ public abstract class Basethresholddef implements Serializable {
                             m_trigger, 
                             m_dsLabel, 
                             m_exprLabel, 
-                            m_triggeredUEI, 
-                            m_rearmedUEI, 
+                            getTriggeredUEI().orElse(null),
+                            getRearmedUEI().orElse(null),
                             m_filterOperator, 
                             m_resourceFilters);
     }
@@ -316,8 +352,8 @@ public abstract class Basethresholddef implements Serializable {
                     && Objects.equals(this.m_trigger, that.m_trigger)
                     && Objects.equals(this.m_dsLabel, that.m_dsLabel)
                     && Objects.equals(this.m_exprLabel, that.m_exprLabel)
-                    && Objects.equals(this.m_triggeredUEI, that.m_triggeredUEI)
-                    && Objects.equals(this.m_rearmedUEI, that.m_rearmedUEI)
+                    && Objects.equals(this.getTriggeredUEI(), that.getTriggeredUEI())
+                    && Objects.equals(this.getRearmedUEI(), that.getRearmedUEI())
                     && Objects.equals(this.m_filterOperator, that.m_filterOperator)
                     && Objects.equals(this.m_resourceFilters, that.m_resourceFilters);
         }
