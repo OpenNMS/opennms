@@ -1,7 +1,7 @@
 jobs:
   tarball-assembly-only:
     executor: build-executor
-    resource_class: large
+    resource_class: medium+
     parameters:
       number-vcpu:
         default: 4
