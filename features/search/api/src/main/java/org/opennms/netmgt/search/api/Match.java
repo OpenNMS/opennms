@@ -33,7 +33,7 @@ import java.util.Objects;
  * @author mvrueden
  */
 public class Match {
-    /** Unique ID */
+    /** ID of the matched field */
     private String id;
 
     /** User friendly label */

@@ -26,11 +26,13 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.opennms.netmgt.search.api.Match;
 import org.opennms.netmgt.search.api.SearchContext;
 import org.opennms.netmgt.search.api.SearchProvider;
 import org.opennms.netmgt.search.api.SearchQuery;
@@ -50,6 +52,9 @@ public class DefaultSearchService implements SearchService {
 
     // Number of items requested from each provider, unless the query asks for more
     static final int MIN_CANDIDATES = 50;
+
+    // Number of values returned for each matched field of an item
+    static final int MAX_MATCHES_PER_FIELD = 3;
 
     private final BundleContext bundleContext;
 
@@ -98,6 +103,7 @@ public class DefaultSearchService implements SearchService {
     /**
      * Groups the results of all providers by context, then orders the items of each context by weight,
      * relevance and label and limits them to {@link SearchQuery#getMaxResults()}.
+     * The matches of the returned items are trimmed to {@link #MAX_MATCHES_PER_FIELD} values per field.
      */
     static List<SearchResult> mergeAndRank(final List<SearchResult> providerResults, final SearchQuery query) {
         final Map<SearchContext, SearchResult> resultMap = new HashMap<>();
@@ -107,7 +113,7 @@ public class DefaultSearchService implements SearchService {
             providerResult.getResults().forEach(mergedResult::addItem);
         }
 
-        return resultMap.values().stream()
+        final List<SearchResult> rankedResults = resultMap.values().stream()
                 .filter(searchResult -> !searchResult.isEmpty())
                 .map(searchResult -> {
                         final Map<SearchResultItem, Integer> scores = new IdentityHashMap<>();
@@ -124,5 +130,23 @@ public class DefaultSearchService implements SearchService {
                 )
                 .sorted(Comparator.comparingInt(searchResult -> searchResult.getContext().getWeight()))
                 .collect(Collectors.toList());
+        for (SearchResult rankedResult : rankedResults) {
+            rankedResult.getResults().forEach(item -> limitMatches(item, query));
+        }
+        return rankedResults;
+    }
+
+    // A node may match with hundreds of addresses or services, only the closest ones are returned
+    private static void limitMatches(final SearchResultItem item, final SearchQuery query) {
+        final Map<String, List<Match>> matchesByField = item.getMatches().stream()
+                .collect(Collectors.groupingBy(Match::getId, LinkedHashMap::new, Collectors.toList()));
+        if (matchesByField.values().stream().allMatch(matches -> matches.size() <= MAX_MATCHES_PER_FIELD)) {
+            return;
+        }
+        item.getMatches().clear();
+        matchesByField.values().forEach(matches -> matches.stream()
+                .sorted(Comparator.comparingDouble((Match match) -> RelevanceScorer.rate(match.getValue(), query)).reversed())
+                .limit(MAX_MATCHES_PER_FIELD)
+                .forEach(item.getMatches()::add));
     }
 }

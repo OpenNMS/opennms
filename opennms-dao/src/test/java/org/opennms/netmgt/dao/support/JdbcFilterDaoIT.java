@@ -29,6 +29,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.net.InetAddress;
 import java.util.ArrayList;
@@ -50,6 +51,7 @@ import org.junit.runners.MethodSorters;
 import org.opennms.core.network.IPAddress;
 import org.opennms.core.network.IPAddressRange;
 import org.opennms.core.spring.BeanUtils;
+import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.utils.InetAddressUtils;
@@ -61,6 +63,7 @@ import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.dao.api.ServiceTypeDao;
 import org.opennms.netmgt.filter.FilterDaoFactory;
 import org.opennms.netmgt.filter.JdbcFilterDao;
+import org.opennms.netmgt.filter.api.FilterParseException;
 import org.opennms.netmgt.model.AbstractEntityVisitor;
 import org.opennms.netmgt.model.EntityVisitor;
 import org.opennms.netmgt.model.OnmsIpInterface;
@@ -141,6 +144,20 @@ public class JdbcFilterDaoIT implements InitializingBean {
     @Test
     public void testInstantiate() {
         new JdbcFilterDao();
+    }
+
+    @Test
+    public void testGetNodeMapLeavesReportingOfInvalidRulesToCaller() {
+        MockLogAppender.resetState();
+        for (String rule : new String[]{"AT&T", "looks like core", "categoryName == 'Rou", "nodeLabel == \"core"}) {
+            try {
+                m_dao.getNodeMap(rule);
+                fail("Expected a FilterParseException for: " + rule);
+            } catch (FilterParseException e) {
+                // expected
+            }
+        }
+        MockLogAppender.assertNoWarningsOrGreater();
     }
 
     @Test
