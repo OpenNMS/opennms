@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Configure PUBLIC "-//Jetty//Configure//EN" "http://www.eclipse.org/jetty/configure.dtd">
+<!--
+  Hawtio decides that "Spring Security protects this web application" when it can load
+  org.springframework.security.core.SpringSecurityCoreVersion, and then stops enforcing its own
+  login (LoginRedirectFilter, AuthenticationFilter). In OpenNMS the class comes from the core
+  class path, while the OpenNMS Spring Security filter chain only covers the /opennms context.
+  Hiding the package from this web application keeps Hawtio's own authentication active.
+-->
+<Configure class="org.eclipse.jetty.webapp.WebAppContext">
+  <Call name="addServerClass"><Arg>org.springframework.security.</Arg></Call>
+</Configure>

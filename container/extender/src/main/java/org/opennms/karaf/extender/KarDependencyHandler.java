@@ -28,7 +28,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -50,15 +49,22 @@ public class KarDependencyHandler implements Runnable {
     private final KarService karService;
     private final FeaturesService featuresService;
     private final KarafExtender.ExtenderStatus extenderStatus;
+    private final Path karStorage;
 
     private static final String FEATURE_CONFIG_FILE = "features.cfg";
     private static final String KAR_STORAGE = System.getProperty("karaf.data") + File.separator + "kar";
 
     public KarDependencyHandler(List<Feature> features, KarService karService, FeaturesService featuresService, KarafExtender.ExtenderStatus extenderStatus) {
+        this(features, karService, featuresService, extenderStatus, Paths.get(KAR_STORAGE));
+    }
+
+    /** @param karStorage the folder where Karaf unpacks installed .kar files ({@code $karaf.data/kar}) */
+    KarDependencyHandler(List<Feature> features, KarService karService, FeaturesService featuresService, KarafExtender.ExtenderStatus extenderStatus, Path karStorage) {
         this.features = Objects.requireNonNull(features);
         this.karService = Objects.requireNonNull(karService);
         this.featuresService = Objects.requireNonNull(featuresService);
         this.extenderStatus = Objects.requireNonNull(extenderStatus);
+        this.karStorage = Objects.requireNonNull(karStorage);
     }
 
     @Override
@@ -120,21 +126,12 @@ public class KarDependencyHandler implements Runnable {
         }
 
         // All set, install the features
-        final Set<String> featuresToInstall = features.stream()
-                .map(Feature::toInstallString)
-                .collect(Collectors.toSet());
-        try {
-            LOG.info("Installing features: {}", featuresToInstall);
-            featuresService.installFeatures(featuresToInstall, EnumSet.noneOf(FeaturesService.Option.class));
-        } catch (Exception e) {
-            extenderStatus.error("Failed to install one or more features", e);
-        }
-
-        extenderStatus.karsDone(String.format("%s KAR features installed", featuresToInstall.size()));
+        final int installed = new BootFeatureInstaller(featuresService, extenderStatus).install(features, "KAR");
+        extenderStatus.karsDone(String.format("%s KAR features installed", installed));
     }
 
     private List<URI> getFeaturesUrisForKar(String kar) {
-        final Path featureConfig = Paths.get(KAR_STORAGE, kar, FEATURE_CONFIG_FILE);
+        final Path featureConfig = karStorage.resolve(kar).resolve(FEATURE_CONFIG_FILE);
         final File featureConfigFile = featureConfig.toFile();
 
         if (!featureConfigFile.isFile()) {
