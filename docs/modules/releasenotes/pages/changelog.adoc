@@ -9,8 +9,11 @@
 Release 37.0.0 is the first major release in the 37.x series.
 
 Horizon 37 requires JDK 25 and no longer needs the Elasticsearch Drift plugin to store flows.
+
 New features include syslog over TCP/TLS, mutual TLS for collectors, and improvements to the Kafka producer.
+
 Thresholds and users now live in the database, and new Vue pages replace many legacy pages.
+
 Review the xref:releasenotes:whatsnew.adoc[breaking changes] before you upgrade.
 
 === Bug
