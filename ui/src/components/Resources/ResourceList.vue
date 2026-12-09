@@ -23,23 +23,24 @@
 <script setup lang="ts">
 import { OnmsInputText } from '@opennms/onms-ui'
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import FormField from '@/components/Common/FormField.vue'
-import { useGraphStore } from '@/stores/graphStore'
+import { pickerLocation } from '@/lib/resourceGraphLinks'
 import { useResourceStore } from '@/stores/resourceStore'
 import { Resource } from '@/types'
 
-const graphStore = useGraphStore()
 const resourceStore = useResourceStore()
+const router = useRouter()
 const searchValue = ref('')
 
 const resources = computed<Resource[]>(() => resourceStore.getFilteredResourcesList())
 
 const search = (val: string) => resourceStore.setSearchValue(val || '')
 
+// Only the URL changes: Resources.vue loads the node named in it, so a reload keeps the node.
 const selectResource = (name: string) => {
-  resourceStore.getResourcesForNode(name)
-  graphStore.getPreFabGraphs(name)
+  router.replace(pickerLocation(name))
 }
 </script>
 

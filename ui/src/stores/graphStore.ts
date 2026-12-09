@@ -26,8 +26,7 @@ import {
   GraphMetricsPayload,
   GraphMetricsResponse,
   PreFabGraph,
-  Resource,
-  ResourceDefinitionsApiResponse
+  Resource
 } from '@/types'
 import { nodeCriteriaOf } from '@/lib/resourceGraphLinks'
 import { compareValues } from '@/lib/sorting'
@@ -45,58 +44,8 @@ export const useGraphStore = defineStore('graphStore', () => {
   const definitionDataObjects = ref<PreFabGraph[]>([])
   const graphMetrics = ref<GraphMetricsResponse[]>([])
   const definitionsList = ref<string[]>([])
-  const nameOrderMap = ref(new Map<string, number>())
   // Numbers each loadGraphsForResourceIds call, so only the latest one writes the lists.
   let latestLoad = 0
-
-  const getGraphDefinitionsByResourceIds = async (ids: string[], nodeResources: Resource[]) => {
-    let idsWithDefinitions: GraphDefinition[] = []
-    const resourceAndPromises: { [x: string]: Promise<ResourceDefinitionsApiResponse>[] } = {}
-
-    const resources: Resource[] = JSON.parse(
-      JSON.stringify(nodeResources)
-    )
-
-    const getLabelFromId = (id: string) => {
-      for (const resource of resources) {
-        if (resource.id === id) {
-          return resource.label
-        }
-      }
-      return ''
-    }
-
-    for (const id of ids) {
-      if (resourceAndPromises[id]) {
-        resourceAndPromises[id] = [...resourceAndPromises[id], API.getGraphDefinitionsByResourceId(id)]
-      } else {
-        resourceAndPromises[id] = [API.getGraphDefinitionsByResourceId(id)]
-      }
-    }
-
-    for (const id in resourceAndPromises) {
-      let defs: string[] = []
-      const promises = resourceAndPromises[id]
-      const results = await Promise.all(promises)
-
-      for (const result of results) {
-        defs = [...defs, ...result.name]
-      }
-
-      // sorts by preFabGraph order value
-      const sortedDefinitions = defs
-        .map(definition => ({ name: definition, order: nameOrderMap.value.get(definition) }))
-        .sort((a, b) => compareValues(a.order, b.order))
-        .map(definition => definition.name)
-
-      idsWithDefinitions = [...idsWithDefinitions, { id, definitions: sortedDefinitions, label: getLabelFromId(id) }]
-    }
-
-    const totalDefinitionsList = [...new Set(idsWithDefinitions.flatMap(item => item.definitions))]
-
-    definitionsList.value = totalDefinitionsList
-    definitions.value = idsWithDefinitions
-  }
 
   const clearDefinitions = () => {
     definitions.value = []
@@ -140,10 +89,6 @@ export const useGraphStore = defineStore('graphStore', () => {
     for (const graph of prefabs.flat()) {
       merged.set(graph.name, graph.order)
     }
-    if (isLatest()) {
-      nameOrderMap.value = merged
-    }
-
     const names = await Promise.all(found.map(item => API.getGraphDefinitionsByResourceId(item.id)))
     const loadedDefinitions: GraphDefinition[] = []
     found.forEach((item, i) => {
@@ -171,22 +116,6 @@ export const useGraphStore = defineStore('graphStore', () => {
     return definitionData
   }
 
-  const saveNameOrderMap = (graphs: PreFabGraph[]) => {
-    const newMap = new Map<string, number>()
-
-    for (const graph of graphs) {
-      newMap.set(graph.name, graph.order)
-    }
-
-    nameOrderMap.value = newMap
-  }
-
-  const getPreFabGraphs = async (node: string) => {
-    const preFabGraphs = await API.getPreFabGraphs(node)
-
-    saveNameOrderMap(preFabGraphs)
-  }
-
   const getGraphMetrics = async (payload: GraphMetricsPayload): Promise<GraphMetricsResponse | null> => {
     const metrics = await API.getGraphMetrics(payload)
 
@@ -202,12 +131,9 @@ export const useGraphStore = defineStore('graphStore', () => {
     definitionDataObjects,
     graphMetrics,
     definitionsList,
-    nameOrderMap,
-    getGraphDefinitionsByResourceIds,
     loadGraphsForResourceIds,
     clearDefinitions,
     getDefinitionData,
-    getPreFabGraphs,
     getGraphMetrics
   }
 })

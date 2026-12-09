@@ -47,6 +47,23 @@ describe('resourceStore', () => {
     expect(store.nodeResource.id).toBe('node[1]')
   })
 
+  it('getResourcesForNode lets a newer call win over an older one that finishes later', async () => {
+    const store = useResourceStore()
+    let releaseFirst: (value: unknown) => void = () => {}
+    getResourceForNode.mockImplementation((name: string) => name === '1'
+      ? new Promise((resolve) => {
+        releaseFirst = resolve
+      })
+      : Promise.resolve({ id: `node[${name}]`, label: name }))
+
+    const first = store.getResourcesForNode('1')
+    await store.getResourcesForNode('2')
+    releaseFirst({ id: 'node[1]', label: '1' })
+    await first
+
+    expect(store.nodeResource.id).toBe('node[2]')
+  })
+
   it('getResourcesForNode returns false and clears nodeResource when the node can\'t be loaded', async () => {
     const store = useResourceStore()
     store.nodeResource = { id: 'node[1]', label: 'one' } as Resource

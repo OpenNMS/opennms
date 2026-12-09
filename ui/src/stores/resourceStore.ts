@@ -29,6 +29,8 @@ export const useResourceStore = defineStore('resourceStore', () => {
   const resources = ref([] as Resource[])
   const nodeResource = ref({} as Resource)
   const searchValue = ref('')
+  // Numbers each getResourcesForNode call, so an older one finishing late doesn't replace a newer node.
+  let latestNodeLoad = 0
 
   const getResources = async () => {
     const resp = await API.getResources()
@@ -38,12 +40,23 @@ export const useResourceStore = defineStore('resourceStore', () => {
     }
   }
 
-  /** Loads the node's resources; on failure clears them, so a previous node's don't stay on screen. */
+  /**
+   * Loads the node's resources; on failure clears them, so a previous node's don't stay on screen.
+   * A call that a newer one overtook returns its answer without changing the store.
+   */
   const getResourcesForNode = async (name: string): Promise<boolean> => {
+    const load = ++latestNodeLoad
     const resp = await API.getResourceForNode(name)
 
-    nodeResource.value = resp ?? ({} as Resource)
+    if (load === latestNodeLoad) {
+      nodeResource.value = resp ?? ({} as Resource)
+    }
     return resp !== null
+  }
+
+  const clearNodeResource = () => {
+    latestNodeLoad++
+    nodeResource.value = {} as Resource
   }
 
   const getFilteredResourcesList = (): Resource[] => {
@@ -61,6 +74,7 @@ export const useResourceStore = defineStore('resourceStore', () => {
     getFilteredResourcesList,
     getResources,
     getResourcesForNode,
+    clearNodeResource,
     setSearchValue
   }
 })
