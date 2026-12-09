@@ -79,7 +79,7 @@ public class AsyncReloadClassificationEngineTest {
             }
         };
 
-        var x = new AsyncReloadingClassificationEngine(ce);
+        var x = new AsyncReloadingClassificationEngine(ce, null);
 
         // first reload is triggered right away
         await().untilAsserted(() -> assertThat(started.get(), is(1)));

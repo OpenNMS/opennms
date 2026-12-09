@@ -66,10 +66,6 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
     private Throwable reloadException;
     private Future<?> reloadFuture;
 
-    public AsyncReloadingClassificationEngine(ClassificationEngine delegate) {
-        this(delegate, null);
-    }
-
     /**
      * @param sessionUtils runs each reload in a read-only transaction, which the rule provider
      *                     needs to load the rules from the database. May be null in tests.
