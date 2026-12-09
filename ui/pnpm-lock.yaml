@@ -127,8 +127,8 @@ importers:
         specifier: ^2.1.6
         version: 2.3.1(typescript@5.9.3)(vue@3.5.46(typescript@5.9.3))
       primeicons:
-        specifier: ^7.0.0
-        version: 7.0.0
+        specifier: ^8.1.0
+        version: 8.1.0
       primevue:
         specifier: ^4.5.4
         version: 4.5.5(patch_hash=b57f20c9405bdd95bd746bb0510722f26934054eccdd7f0ac11d1936ba90c6e6)(vue@3.5.46(typescript@5.9.3))
@@ -2143,8 +2143,8 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  primeicons@7.0.0:
-    resolution: {integrity: sha512-jK3Et9UzwzTsd6tzl2RmwrVY/b8raJ3QZLzoDACj+oTJ0oX7L9Hy+XnVwgo4QVKlKpnP/Ur13SXV/pVh4LzaDw==}
+  primeicons@8.1.0:
+    resolution: {integrity: sha512-IzkmsF957XVhx8wWabeCJ8fzzKQY+zLNrkOo7ta8fr03lC+E6A1EpcRpkP3Q0T/HLhaK9SR+Z4IMybZOT+19EA==}
 
   primevue@4.5.5:
     resolution: {integrity: sha512-Kv5REIewCdP806QaoU+4nBXfmpzOGFKkZ9qH4KsL6MjiAQVc4PUzypt8erl4r3Vzh3nr3aWZIxkxYRRsLGiX2A==}
@@ -4385,7 +4385,7 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  primeicons@7.0.0: {}
+  primeicons@8.1.0: {}
 
   primevue@4.5.5(patch_hash=b57f20c9405bdd95bd746bb0510722f26934054eccdd7f0ac11d1936ba90c6e6)(vue@3.5.46(typescript@5.9.3)):
     dependencies:
