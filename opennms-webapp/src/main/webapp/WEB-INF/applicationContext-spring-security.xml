@@ -80,6 +80,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -311,6 +312,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
