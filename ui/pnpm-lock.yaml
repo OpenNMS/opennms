@@ -157,8 +157,8 @@ importers:
         specifier: ^1.2.4
         version: 1.2.4(vue@3.5.46(typescript@5.9.3))
       vue-router:
-        specifier: ^4.2.4
-        version: 4.6.4(vue@3.5.46(typescript@5.9.3))
+        specifier: ^4.6.5
+        version: 4.6.5(vue@3.5.46(typescript@5.9.3))
       vue3-ace-editor:
         specifier: ^2.2.4
         version: 2.2.4(ace-builds@1.44.0)(vue@3.5.46(typescript@5.9.3))
@@ -2488,8 +2488,8 @@ packages:
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
 
-  vue-router@4.6.4:
-    resolution: {integrity: sha512-Hz9q5sa33Yhduglwz6g9skT8OBPii+4bFn88w6J+J4MfEo4KRRpmiNG/hHHkdbRFlLBOqxN8y8gf2Fb0MTUgVg==}
+  vue-router@4.6.5:
+    resolution: {integrity: sha512-HBoGqixpB2ej1kI17NotdOatUdKIsi3yfOQ5vhwAhcoHk90+JtwtIy7MEeOqdPi1+npmQVMEu5F+Hvw+3TU48w==}
     peerDependencies:
       vue: ^3.5.0
 
@@ -4704,7 +4704,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  vue-router@4.6.4(vue@3.5.46(typescript@5.9.3)):
+  vue-router@4.6.5(vue@3.5.46(typescript@5.9.3)):
     dependencies:
       '@vue/devtools-api': 6.6.4
       vue: 3.5.46(typescript@5.9.3)
