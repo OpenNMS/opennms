@@ -78,6 +78,16 @@ public class RelevanceScorerTest {
     }
 
     @Test
+    public void verifyBestValueOfFieldCounts() {
+        final SearchQuery query = new SearchQuery("10.1.1.5");
+        final SearchResultItem item = item("node1",
+                new Match("ipInterface.ipAddress", "IP Address", "110.1.1.5").asIdentifier(),
+                new Match("ipInterface.ipAddress", "IP Address", "10.1.1.5").asIdentifier());
+        // Several values of the same field add no bonus
+        assertEquals(100, RelevanceScorer.score(item, query));
+    }
+
+    @Test
     public void verifyEachWordIsRated() {
         final SearchQuery query = new SearchQuery("core sw1");
         final SearchResultItem wholeWords = item("dal-core-sw1", new Match("label", "Node Label", "dal-core-sw1").asIdentifier());

@@ -32,6 +32,7 @@ import org.junit.Test;
 import org.junit.runners.MethodSorters;
 import org.openqa.selenium.Alert;
 import org.openqa.selenium.By;
+import org.openqa.selenium.UnhandledAlertException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.slf4j.Logger;
@@ -99,5 +100,18 @@ public class UserIT extends OpenNMSSeleniumIT {
         enterText(By.cssSelector("input[type=password][name=pass2]"), "OpenNMS.!123");
         driver.findElement(By.cssSelector("button[type=submit]")).click();
         assertTrue(wait.until(pageContainsText("Password successfully changed")));
+
+        // The user data reloads at most once a second, so the logout can come one request later
+        wait.until(d -> {
+            try {
+                d.get(getBaseUrlInternal() + "opennms/index.jsp");
+            } catch (final UnhandledAlertException e) {
+                // A REST call of the page can get a Basic auth challenge when the logout comes while
+                // the page loads. The browser shows a sign-in prompt, which the driver dismisses: try again.
+                LOG.debug("Dismissed a prompt while waiting for the logout.", e);
+                return false;
+            }
+            return d.getCurrentUrl().contains("/opennms/login.jsp");
+        });
     }
 }

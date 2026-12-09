@@ -115,6 +115,8 @@
     <bean id="filterSearchProvider" class="org.opennms.netmgt.search.providers.FilterSearchProvider">
         <argument ref="filterDao" />
         <argument ref="nodeDao" />
+        <argument ref="serviceTypeDao" />
+        <argument ref="categoryDao" />
         <argument ref="entityScopeProvider" />
     </bean>
     <service ref="filterSearchProvider" interface="org.opennms.netmgt.search.api.SearchProvider" />
