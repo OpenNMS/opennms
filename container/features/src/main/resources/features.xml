@@ -1597,6 +1597,11 @@
         <bundle>mvn:org.opennms.features.collection/org.opennms.features.collection.thresholding.shell/${project.version}</bundle>
     </feature>
 
+    <!-- Core only: the services that these commands use do not exist on Sentinel or Minion. -->
+    <feature name="opennms-threshold-config-shell" description="OpenNMS :: Features :: Collection :: Thresholding :: Config Shell" version="${project.version}">
+        <bundle>mvn:org.opennms.features.collection/org.opennms.features.collection.thresholding.config.shell/${project.version}</bundle>
+    </feature>
+
     <feature name="opennms-core-ipc-grpc-server" description="OpenNMS :: Core :: IPC :: GRPC :: Server" version="${project.version}">
         <feature>dropwizard-metrics</feature>
         <feature>opennms-core-ipc-sink-api</feature>
