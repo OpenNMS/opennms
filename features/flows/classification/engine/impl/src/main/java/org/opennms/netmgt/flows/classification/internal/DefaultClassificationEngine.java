@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.opennms.netmgt.flows.classification.ClassificationEngine;
@@ -46,7 +47,8 @@ import com.google.common.collect.Lists;
  */
 public class DefaultClassificationEngine implements ClassificationEngine {
 
-    private List<ClassificationRulesReloadedListener> classificationRulesReloadedListeners = new ArrayList<>();
+    // The flow processing bundle registers its listener while the first reload runs on the reload thread.
+    private final List<ClassificationRulesReloadedListener> classificationRulesReloadedListeners = new CopyOnWriteArrayList<>();
 
     private static Logger LOG = LoggerFactory.getLogger(DefaultClassificationEngine.class);
 

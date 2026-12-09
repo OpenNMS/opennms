@@ -83,7 +83,6 @@
           destroy-method="stop" />
 
     <!-- Expose Services -->
-    <service interface="org.opennms.netmgt.flows.classification.ClassificationEngine" ref="timingClassificationEngine"/>
     <service interface="org.opennms.netmgt.flows.classification.ClassificationService">
         <bean class="org.opennms.netmgt.flows.classification.internal.DefaultClassificationService">
             <argument ref="classificationRuleDao"/>
