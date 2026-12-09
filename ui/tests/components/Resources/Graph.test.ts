@@ -67,6 +67,22 @@ describe('Graph.vue', () => {
     expect(consoleLog).toHaveBeenCalled()
   })
 
+  it('encodes the label, definition and resource id in the single-graph and forecast links', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const resourceId = 'node[1].hrStorageIndex[/var]'
+    const wrapper = mount(Graph, {
+      props: { definition: 'hrStorage', resourceId, time: timeFrom(0), label: 'a/b', isSingleGraph: false },
+      global: { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+    })
+    await flushPromises()
+
+    const targets = wrapper.findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    expect(targets).toEqual([
+      `/resource-graphs/forecast/a%2Fb/hrStorage/${encodeURIComponent(resourceId)}`,
+      `/resource-graphs/graphs/a%2Fb/hrStorage/${encodeURIComponent(resourceId)}`
+    ])
+  })
+
   it('shows the actions beside the title, and none when the host draws its own', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     const props = { definition: 'mib2.bits', resourceId: 'node[1].nodeSnmp[]', time: timeFrom(0), label: 'rtr', isSingleGraph: false }
