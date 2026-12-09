@@ -28,6 +28,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -56,11 +57,13 @@ import org.opennms.netmgt.config.threshd.ThreshdConfiguration;
 import org.opennms.netmgt.config.threshd.ThresholdingConfig;
 import org.opennms.netmgt.dao.api.ResourceDao;
 import org.opennms.netmgt.events.api.EventConstants;
-import org.opennms.netmgt.events.api.EventProxy;
+import org.opennms.netmgt.events.api.EventForwarder;
+import org.opennms.netmgt.threshd.api.config.ThresholdEventDefinitionService;
+import org.opennms.netmgt.threshd.config.DefaultThresholdGroupService;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.api.Authentication;
-import org.opennms.web.rest.v2.FakeThresholdingDaos.FakeThreshdDao;
-import org.opennms.web.rest.v2.FakeThresholdingDaos.FakeThresholdingDao;
+import org.opennms.netmgt.threshd.config.FakeThresholdingDaos.FakeThreshdDao;
+import org.opennms.netmgt.threshd.config.FakeThresholdingDaos.FakeThresholdingDao;
 import org.opennms.web.rest.v2.model.ExpressionDto;
 import org.opennms.web.rest.v2.model.ResourceFilterDto;
 import org.opennms.web.rest.v2.model.ThresholdDto;
@@ -73,9 +76,8 @@ public class ThresholdingConfigRestServiceTest {
     private ThresholdingConfigRestService restService;
     private FakeThresholdingDao thresholdingDao;
     private FakeThreshdDao threshdDao;
-    private ThresholdUeiService thresholdUeiService;
-    private EventConfPersistenceService eventConfPersistenceService;
-    private EventProxy eventProxy;
+    private ThresholdEventDefinitionService eventDefinitionService;
+    private EventForwarder eventForwarder;
 
     @Before
     public void setUp() throws Exception {
@@ -83,15 +85,12 @@ public class ThresholdingConfigRestServiceTest {
         thresholdingDao = new FakeThresholdingDao(configWith(group("mib2"), group("cisco")));
         // example1 uses cisco; mib2 is unused unless a test says otherwise.
         threshdDao = new FakeThreshdDao(threshdWith(pkgUsing("example1", "cisco")));
-        thresholdUeiService = mock(ThresholdUeiService.class);
-        eventConfPersistenceService = mock(EventConfPersistenceService.class);
-        eventProxy = mock(EventProxy.class);
+        eventDefinitionService = mock(ThresholdEventDefinitionService.class);
+        eventForwarder = mock(EventForwarder.class);
 
-        setField(restService, "thresholdingDao", thresholdingDao);
-        setField(restService, "threshdDao", threshdDao);
-        setField(restService, "thresholdUeiService", thresholdUeiService);
-        setField(restService, "eventConfPersistenceService", eventConfPersistenceService);
-        setField(restService, "eventProxy", eventProxy);
+        // The real service on fake DAOs: these tests cover the REST layer and the rules behind it together.
+        setField(restService, "thresholdGroupService", new DefaultThresholdGroupService(
+                thresholdingDao, threshdDao, eventDefinitionService, eventForwarder));
         setField(restService, "resourceDao", mock(ResourceDao.class));
     }
 
@@ -125,8 +124,7 @@ public class ThresholdingConfigRestServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     public void listsNothingRatherThanFailingWhenNoConfigurationIsStored() {
-        thresholdingDao = new FakeThresholdingDao(null);
-        setFieldQuietly(restService, "thresholdingDao", thresholdingDao);
+        useDao(new FakeThresholdingDao(null));
 
         try (Response response = restService.getThresholdGroups(adminContext())) {
             assertEquals(200, response.getStatus());
@@ -248,12 +246,12 @@ public class ThresholdingConfigRestServiceTest {
             assertEquals(201, response.getStatus());
         }
 
-        verify(thresholdUeiService).ensureUeisInEventConf(any());
+        verify(eventDefinitionService).ensureEventDefinitions(any(), eq("Web UI"));
     }
 
     @Test
     public void reloadsEventConfOncePerRequestWhenDefinitionsWereCreated() {
-        when(thresholdUeiService.ensureUeisInEventConf(any())).thenReturn(true);
+        when(eventDefinitionService.ensureEventDefinitions(any(), any())).thenReturn(true);
 
         try (Response response = restService.createThresholdGroup(groupDto("newGroup"), adminContext())) {
             assertEquals(201, response.getStatus());
@@ -262,32 +260,32 @@ public class ThresholdingConfigRestServiceTest {
             assertEquals(204, response.getStatus());
         }
 
-        verify(eventConfPersistenceService, times(2)).reloadEventsIntoMemory();
+        verify(eventDefinitionService, times(2)).reloadEventDefinitions();
     }
 
     @Test
     public void skipsTheEventConfReloadWhenNoDefinitionWasCreated() {
-        when(thresholdUeiService.ensureUeisInEventConf(any())).thenReturn(false);
+        when(eventDefinitionService.ensureEventDefinitions(any(), any())).thenReturn(false);
 
         try (Response response = restService.createThresholdGroup(groupDto("newGroup"), adminContext())) {
             assertEquals(201, response.getStatus());
         }
 
-        verify(eventConfPersistenceService, never()).reloadEventsIntoMemory();
+        verify(eventDefinitionService, never()).reloadEventDefinitions();
     }
 
     @Test
     public void stillReloadsEventConfWhenTheConfigSaveFailsAfterDefinitionsWereCreated() {
         // The definitions are committed before the config save; without the reload eventconf would not know
         // them, and the next save would create them again.
-        when(thresholdUeiService.ensureUeisInEventConf(any())).thenReturn(true);
+        when(eventDefinitionService.ensureEventDefinitions(any(), any())).thenReturn(true);
         thresholdingDao.failNextSaveWith(new RuntimeException("db down"));
 
         try (Response response = restService.createThresholdGroup(groupDto("newGroup"), adminContext())) {
             assertEquals(500, response.getStatus());
         }
 
-        verify(eventConfPersistenceService, times(1)).reloadEventsIntoMemory();
+        verify(eventDefinitionService, times(1)).reloadEventDefinitions();
     }
 
     @Test
@@ -297,7 +295,7 @@ public class ThresholdingConfigRestServiceTest {
         try (Response response = restService.createThresholdGroup(groupDto("newGroup"), adminContext())) {
             assertEquals(500, response.getStatus());
         }
-        verify(eventProxy, never()).send(any(Event.class));
+        verify(eventForwarder, never()).sendNow(any(Event.class));
     }
 
     // ------------------------------------------------------------------ update
@@ -392,7 +390,7 @@ public class ThresholdingConfigRestServiceTest {
         final ThresholdingConfig config = thresholdingDao.getWriteableConfig();
         assertNotNull(config.getGroup("cisco"));
         assertEquals(List.of("mib2", "cisco"), config.getGroups().stream().map(Group::getName).toList());
-        verify(eventProxy, never()).send(any(Event.class));
+        verify(eventForwarder, never()).sendNow(any(Event.class));
     }
 
     @Test
@@ -528,7 +526,7 @@ public class ThresholdingConfigRestServiceTest {
     @Test
     public void stillReportsSuccessWhenTheReloadEventCannotBeSent() throws Exception {
         // The configuration is stored by then; failing the request would tell the user nothing was saved.
-        org.mockito.Mockito.doThrow(new RuntimeException("no event bus")).when(eventProxy).send(any(Event.class));
+        org.mockito.Mockito.doThrow(new RuntimeException("no event bus")).when(eventForwarder).sendNow(any(Event.class));
 
         try (Response response = restService.createThresholdGroup(groupDto("newGroup"), adminContext())) {
             assertEquals(201, response.getStatus());
@@ -570,7 +568,7 @@ public class ThresholdingConfigRestServiceTest {
 
     @Test
     public void downloadReportsNotFoundWhenNoConfigurationIsStored() {
-        setFieldQuietly(restService, "thresholdingDao", new FakeThresholdingDao(null));
+        useDao(new FakeThresholdingDao(null));
 
         try (Response response = restService.downloadThresholdingConfiguration("xml", adminContext())) {
             assertEquals(404, response.getStatus());
@@ -622,15 +620,15 @@ public class ThresholdingConfigRestServiceTest {
 
     @Test
     public void uploadCreatesEventDefinitionsForCustomUeisLikeAWriteDoes() {
-        when(thresholdUeiService.ensureUeisInEventConf(any())).thenReturn(true);
+        when(eventDefinitionService.ensureEventDefinitions(any(), any())).thenReturn(true);
 
         try (Response response = restService.uploadThresholdingConfigurationXml(
                 attachment(xmlWith("cisco")), adminContext())) {
             assertEquals(200, response.getStatus());
         }
 
-        verify(thresholdUeiService).ensureUeisInEventConf(any());
-        verify(eventConfPersistenceService).reloadEventsIntoMemory();
+        verify(eventDefinitionService).ensureEventDefinitions(any(), eq("Web UI"));
+        verify(eventDefinitionService).reloadEventDefinitions();
     }
 
     // ------------------------------------------------------------------ helpers
@@ -683,12 +681,14 @@ public class ThresholdingConfigRestServiceTest {
     private void assertSentOneConfigChangedEvent() {
         final ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
         try {
-            verify(eventProxy, org.mockito.Mockito.atLeastOnce()).send(captor.capture());
+            verify(eventForwarder, org.mockito.Mockito.atLeastOnce()).sendNow(captor.capture());
         } catch (final Exception e) {
             throw new AssertionError(e);
         }
         assertEquals(List.of(EventConstants.THRESHOLDCONFIG_CHANGED_EVENT_UEI),
                 captor.getAllValues().stream().map(Event::getUei).toList());
+        // The source the JSP threshold editor used, so event history stays continuous.
+        assertEquals("Web UI", captor.getValue().getSource());
     }
 
     private static ThresholdGroupSummaryDto byName(final List<ThresholdGroupSummaryDto> groups, final String name) {
@@ -750,6 +750,13 @@ public class ThresholdingConfigRestServiceTest {
         final Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
         field.set(target, value);
+    }
+
+    /** Puts the REST service on a service that uses the given thresholding DAO. */
+    private void useDao(final FakeThresholdingDao dao) {
+        thresholdingDao = dao;
+        setFieldQuietly(restService, "thresholdGroupService", new DefaultThresholdGroupService(
+                dao, threshdDao, eventDefinitionService, eventForwarder));
     }
 
     private static void setFieldQuietly(final Object target, final String name, final Object value) {
