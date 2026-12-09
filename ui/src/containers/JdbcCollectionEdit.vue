@@ -66,7 +66,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { isEqual } from 'lodash'
 import FormField from '@/components/Common/FormField.vue'
 import JdbcQueriesTable from '@/components/JdbcDataCollection/JdbcQueriesTable.vue'
 import StringListEditor from '@/components/ThresholdConfiguration/Common/StringListEditor.vue'
@@ -109,10 +108,12 @@ const notFoundMessage = computed(() => {
 const errors = computed(() =>
   validateCollection(draft.value, store.takenCollectionNames(sourceId.value, isCreate.value ? undefined : collectionName.value)))
 
+const sameStrings = (a: string[], b: string[]) => a.length === b.length && a.every((item, i) => item === b[i])
+
 const isDirty = computed(() => isCreate.value || !stored.value ||
   draft.value.name.trim() !== stored.value.name ||
   draft.value.rrdStep !== stored.value.rrdStep ||
-  !isEqual(draft.value.rras.map(rra => rra.trim()), stored.value.rras))
+  !sameStrings(draft.value.rras.map(rra => rra.trim()), stored.value.rras))
 
 const renameHint = computed(() =>
   !isCreate.value && stored.value?.usedBy?.length && draft.value.name.trim() !== stored.value.name
