@@ -70,6 +70,13 @@ public abstract class AbstractBasePasswordChangeActionServlet extends HttpServle
     }
 
     /**
+     * Called before the new password is saved. Does nothing by default, so the password change logs out
+     * all sessions of the user, and this session too.
+     */
+    protected void beforePasswordSave(final HttpServletRequest request, final HttpSession userSession, final String encryptedPassword) {
+    }
+
+    /**
      * @return true if the password was changed and the response was sent to nextUrl
      */
     protected boolean verifyAndChangePassword(UserManager userFactory, HttpSession userSession, User user,
@@ -92,6 +99,7 @@ public abstract class AbstractBasePasswordChangeActionServlet extends HttpServle
 
                 userSession.setAttribute("user.newPassword.jsp", user);
 
+                beforePasswordSave(request, userSession, pass.getEncryptedPassword());
                 try {
                     userFactory.saveUser(user.getUserId(), user);
                 } catch (Throwable e) {
