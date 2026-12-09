@@ -25,19 +25,16 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
+import javax.ws.rs.core.Response;
+import javax.ws.rs.core.Response.Status;
+
 import org.codehaus.jackson.map.ObjectMapper;
-import org.opennms.core.utils.InetAddressUtils;
-import org.opennms.netmgt.events.api.EventConstants;
-import org.opennms.netmgt.events.api.EventProxy;
-import org.opennms.netmgt.model.events.EventBuilder;
+import org.opennms.netmgt.threshd.api.config.ThresholdConfigException;
 
 /**
  * Helpers shared by the two threshold configuration REST services.
  */
 abstract class ThresholdRestSupport {
-
-    /** Matches the source string the JSP threshold editor used, so event history stays continuous. */
-    private static final String EVENT_SOURCE = "Web UI";
 
     private ThresholdRestSupport() {
     }
@@ -96,17 +93,29 @@ abstract class ThresholdRestSupport {
         return false;
     }
 
-    /**
-     * Tells the thresholding service that its configuration changed, so it rebuilds its thresholding sets.
-     *
-     * <p>Not {@code reloadDaemonConfig}: the save already reloaded the DAOs, which the webapp shares with the
-     * daemons, through the configuration manager's update notification. A daemon reload would re-read both
-     * documents from the database a second time, outside the lock the write held, before doing the one thing
-     * still needed here.</p>
-     */
-    static void sendConfigChangedEvent(final EventProxy eventProxy) throws Exception {
-        final EventBuilder builder = new EventBuilder(EventConstants.THRESHOLDCONFIG_CHANGED_EVENT_UEI, EVENT_SOURCE);
-        builder.setHost(InetAddressUtils.getLocalHostName());
-        eventProxy.send(builder.getEvent());
+    /** Maps a change that the service refused to the response that tells the client why. */
+    static Response toResponse(final ThresholdConfigException e) {
+        final Status status;
+        switch (e.getReason()) {
+            case INVALID:
+                status = Status.BAD_REQUEST;
+                break;
+            case NOT_FOUND:
+                status = Status.NOT_FOUND;
+                break;
+            case READ_ONLY:
+                status = Status.FORBIDDEN;
+                break;
+            case CONFLICT:
+                status = Status.CONFLICT;
+                break;
+            case STALE:
+                status = Status.PRECONDITION_FAILED;
+                break;
+            default:
+                status = Status.INTERNAL_SERVER_ERROR;
+                break;
+        }
+        return Response.status(status).entity(e.getMessage()).build();
     }
 }

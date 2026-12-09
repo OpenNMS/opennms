@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <beans xmlns="http://www.springframework.org/schema/beans"
        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans-4.2.xsd">
+       xmlns:onmsgi="http://xmlns.opennms.org/xsd/spring/onms-osgi"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans-4.2.xsd
+       http://xmlns.opennms.org/xsd/spring/onms-osgi http://xmlns.opennms.org/xsd/spring/onms-osgi.xsd">
 
     <import resource="classpath:/META-INF/opennms/applicationContext-thresholding.xml" />
+
+    <!-- The services that change the threshold configuration. They are here and not in component-dao.xml,
+         because that file is also loaded by test contexts that do not have the event configuration DAOs. -->
+    <bean id="thresholdEventDefinitionService" class="org.opennms.netmgt.threshd.config.DefaultThresholdEventDefinitionService">
+        <constructor-arg ref="eventConfDao"/>
+        <constructor-arg ref="eventConfSourceDao"/>
+        <constructor-arg ref="eventConfEventDao"/>
+        <constructor-arg ref="eventConfGlobalSecurityDao"/>
+        <constructor-arg ref="sessionUtils"/>
+    </bean>
+
+    <bean id="thresholdGroupService" class="org.opennms.netmgt.threshd.config.DefaultThresholdGroupService">
+        <constructor-arg ref="thresholdingDao"/>
+        <constructor-arg ref="threshdDao"/>
+        <constructor-arg ref="thresholdEventDefinitionService"/>
+        <constructor-arg ref="eventForwarder"/>
+    </bean>
+    <onmsgi:service interface="org.opennms.netmgt.threshd.api.config.ThresholdGroupService" ref="thresholdGroupService"/>
+
+    <bean id="threshdPackageService" class="org.opennms.netmgt.threshd.config.DefaultThreshdPackageService">
+        <constructor-arg ref="threshdDao"/>
+        <constructor-arg ref="eventForwarder"/>
+    </bean>
+    <onmsgi:service interface="org.opennms.netmgt.threshd.api.config.ThreshdPackageService" ref="threshdPackageService"/>
 
 </beans>

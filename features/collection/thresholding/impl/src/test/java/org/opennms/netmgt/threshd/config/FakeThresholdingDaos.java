@@ -19,7 +19,7 @@
  * language governing permissions and limitations under the
  * License.
  */
-package org.opennms.web.rest.v2;
+package org.opennms.netmgt.threshd.config;
 
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -38,12 +38,12 @@ import org.opennms.netmgt.config.threshd.ThresholdingConfig;
  * actually runs. These fakes keep the real lock and the real read-modify-write semantics, including the
  * distinction between the merged read-only view and the writeable one.</p>
  */
-abstract class FakeThresholdingDaos {
+public abstract class FakeThresholdingDaos {
 
     private FakeThresholdingDaos() {
     }
 
-    static class FakeThresholdingDao implements WriteableThresholdingDao {
+    public static class FakeThresholdingDao implements WriteableThresholdingDao {
         private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
 
         private ThresholdingConfig writeableConfig;
@@ -54,19 +54,19 @@ abstract class FakeThresholdingDaos {
         private int saveCount;
         private RuntimeException saveFailure;
 
-        FakeThresholdingDao(final ThresholdingConfig writeableConfig) {
+        public FakeThresholdingDao(final ThresholdingConfig writeableConfig) {
             this.writeableConfig = writeableConfig;
         }
 
-        void setMergedConfig(final ThresholdingConfig mergedConfig) {
+        public void setMergedConfig(final ThresholdingConfig mergedConfig) {
             this.mergedConfig = mergedConfig;
         }
 
-        void failNextSaveWith(final RuntimeException saveFailure) {
+        public void failNextSaveWith(final RuntimeException saveFailure) {
             this.saveFailure = saveFailure;
         }
 
-        int getSaveCount() {
+        public int getSaveCount() {
             return saveCount;
         }
 
@@ -107,7 +107,7 @@ abstract class FakeThresholdingDaos {
         }
     }
 
-    static class FakeThreshdDao implements WriteableThreshdDao {
+    public static class FakeThreshdDao implements WriteableThreshdDao {
         private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
 
         private ThreshdConfiguration config;
@@ -118,19 +118,19 @@ abstract class FakeThresholdingDaos {
         private int saveCount;
         private RuntimeException saveFailure;
 
-        FakeThreshdDao(final ThreshdConfiguration config) {
+        public FakeThreshdDao(final ThreshdConfiguration config) {
             this.config = config;
         }
 
-        void setMergedConfig(final ThreshdConfiguration mergedConfig) {
+        public void setMergedConfig(final ThreshdConfiguration mergedConfig) {
             this.mergedConfig = mergedConfig;
         }
 
-        void failNextSaveWith(final RuntimeException saveFailure) {
+        public void failNextSaveWith(final RuntimeException saveFailure) {
             this.saveFailure = saveFailure;
         }
 
-        int getSaveCount() {
+        public int getSaveCount() {
             return saveCount;
         }
 

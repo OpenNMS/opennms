@@ -19,7 +19,7 @@
  * language governing permissions and limitations under the
  * License.
  */
-package org.opennms.web.rest.v2;
+package org.opennms.netmgt.threshd.config;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -35,7 +35,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.util.List;
 
 import org.junit.Before;
@@ -55,38 +54,36 @@ import org.opennms.netmgt.xml.eventconf.Logmsg;
  * Covers the event definitions generated for a threshold's custom UEIs. Without them a custom UEI produces
  * an event that raises no alarm and fires no notification, and nothing tells the user.
  */
-public class ThresholdUeiServiceTest {
+public class DefaultThresholdEventDefinitionServiceTest {
 
     private static final String CUSTOM_TRIGGER_UEI = "uei.opennms.org/example/highCpuExceeded";
     private static final String CUSTOM_REARM_UEI = "uei.opennms.org/example/highCpuRearmed";
 
-    private ThresholdUeiService thresholdUeiService;
+    private DefaultThresholdEventDefinitionService thresholdUeiService;
     private EventConfDao eventConfDao;
-    private EventConfPersistenceService eventConfPersistenceService;
+    private DefaultThresholdEventDefinitionService.EventStore eventStore;
 
     @Before
     public void setUp() throws Exception {
-        thresholdUeiService = new ThresholdUeiService();
         eventConfDao = mock(EventConfDao.class);
-        eventConfPersistenceService = mock(EventConfPersistenceService.class);
-        setField(thresholdUeiService, "eventConfDao", eventConfDao);
-        setField(thresholdUeiService, "eventConfPersistenceService", eventConfPersistenceService);
+        eventStore = mock(DefaultThresholdEventDefinitionService.EventStore.class);
+        thresholdUeiService = new DefaultThresholdEventDefinitionService(eventConfDao, eventStore);
     }
 
     @Test
     public void createsNothingWhenTheThresholdUsesTheStandardUeis() {
-        thresholdUeiService.ensureUeisInEventConf(List.of(threshold(ThresholdType.HIGH, null, null)));
+        thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, null, null)));
 
-        verify(eventConfPersistenceService, never()).saveProgrammaticEvents(any(), anyString());
+        verify(eventStore, never()).save(any(), anyString());
     }
 
     @Test
     public void createsNothingWhenTheCustomUeiIsAlreadyKnown() {
         when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of(new Event()));
 
-        thresholdUeiService.ensureUeisInEventConf(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
+        thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
 
-        verify(eventConfPersistenceService, never()).saveProgrammaticEvents(any(), anyString());
+        verify(eventStore, never()).save(any(), anyString());
     }
 
     @Test
@@ -95,7 +92,7 @@ public class ThresholdUeiServiceTest {
                 .thenReturn(List.of(sourceEvent("uei.opennms.org/threshold/highThresholdExceeded:%uei%:%dsname%")));
         when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of());
 
-        thresholdUeiService.ensureUeisInEventConf(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
+        thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
 
         final Event created = captureSavedEvent();
         assertEquals(CUSTOM_TRIGGER_UEI, created.getUei());
@@ -108,15 +105,15 @@ public class ThresholdUeiServiceTest {
         assertEquals(Integer.valueOf(1), created.getAlarmData().getAlarmType());
         // A trigger event carries no clear key; only the rearm event clears the alarm the trigger raised.
         assertNull(created.getAlarmData().getClearKey());
-        // The reload is asynchronous and reads every event, so the REST service does it once per request.
-        verify(eventConfPersistenceService, never()).reloadEventsIntoMemory();
+        // The reload is asynchronous and reads every event, so the caller does it once per change.
+        verify(eventStore, never()).reload();
     }
 
     @Test
     public void fallsBackToWarningDefaultsWhenTheBuiltInEventIsMissing() {
         when(eventConfDao.getEvents(anyString())).thenReturn(List.of());
 
-        thresholdUeiService.ensureUeisInEventConf(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
+        thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null)));
 
         final Event created = captureSavedEvent();
         assertEquals("Warning", created.getSeverity());
@@ -134,7 +131,7 @@ public class ThresholdUeiServiceTest {
         when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of());
         when(eventConfDao.getEvents(CUSTOM_REARM_UEI)).thenReturn(List.of());
 
-        thresholdUeiService.ensureUeisInEventConf(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI)));
+        thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI)));
 
         final List<Event> saved = captureSavedEvents();
         assertEquals(2, saved.size());
@@ -150,7 +147,7 @@ public class ThresholdUeiServiceTest {
         when(eventConfDao.getEvents(anyString())).thenReturn(List.of());
 
         final Threshold threshold = threshold(ThresholdType.RELATIVE_CHANGE, CUSTOM_TRIGGER_UEI, null);
-        thresholdUeiService.ensureUeisInEventConf(List.of(threshold));
+        thresholdUeiService.ensureEventDefinitions(List.of(threshold));
 
         assertEquals(1, captureSavedEvents().size());
     }
@@ -160,9 +157,9 @@ public class ThresholdUeiServiceTest {
         // eventconf does not show a new definition until the asynchronous reload, so a UEI named by two
         // thresholds of the same group would otherwise be created twice.
         when(eventConfDao.getEvents(anyString())).thenReturn(List.of());
-        when(eventConfPersistenceService.saveProgrammaticEvents(any(), anyString())).thenReturn(2);
+        when(eventStore.save(any(), anyString())).thenReturn(2);
 
-        final boolean created = thresholdUeiService.ensureUeisInEventConf(List.of(
+        final boolean created = thresholdUeiService.ensureEventDefinitions(List.of(
                 threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI),
                 threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, CUSTOM_REARM_UEI)));
 
@@ -174,9 +171,9 @@ public class ThresholdUeiServiceTest {
     @Test
     public void reportsNothingCreatedWhenThePersistenceLayerSkippedEverything() {
         when(eventConfDao.getEvents(anyString())).thenReturn(List.of());
-        when(eventConfPersistenceService.saveProgrammaticEvents(any(), anyString())).thenReturn(0);
+        when(eventStore.save(any(), anyString())).thenReturn(0);
 
-        assertFalse(thresholdUeiService.ensureUeisInEventConf(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null))));
+        assertFalse(thresholdUeiService.ensureEventDefinitions(List.of(threshold(ThresholdType.HIGH, CUSTOM_TRIGGER_UEI, null))));
     }
 
     @Test
@@ -211,15 +208,15 @@ public class ThresholdUeiServiceTest {
         defs.add(null);
         defs.add(new Threshold());
 
-        assertFalse(thresholdUeiService.ensureUeisInEventConf(defs));
-        verify(eventConfPersistenceService, never()).saveProgrammaticEvents(any(), anyString());
+        assertFalse(thresholdUeiService.ensureEventDefinitions(defs));
+        verify(eventStore, never()).save(any(), anyString());
     }
 
     @Test
     public void paddedCustomUeiIsSavedTrimmed() {
         when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of());
 
-        thresholdUeiService.ensureUeisInEventConf(List.of(parsedHighThreshold(" " + CUSTOM_TRIGGER_UEI + " ")));
+        thresholdUeiService.ensureEventDefinitions(List.of(parsedHighThreshold(" " + CUSTOM_TRIGGER_UEI + " ")));
 
         assertEquals(CUSTOM_TRIGGER_UEI, captureSavedEvent().getUei());
         verify(eventConfDao, never()).getEvents(" " + CUSTOM_TRIGGER_UEI + " ");
@@ -229,9 +226,9 @@ public class ThresholdUeiServiceTest {
     public void paddedCustomUeiAlreadyKnownCreatesNothing() {
         when(eventConfDao.getEvents(CUSTOM_TRIGGER_UEI)).thenReturn(List.of(new Event()));
 
-        thresholdUeiService.ensureUeisInEventConf(List.of(parsedHighThreshold(" " + CUSTOM_TRIGGER_UEI + " ")));
+        thresholdUeiService.ensureEventDefinitions(List.of(parsedHighThreshold(" " + CUSTOM_TRIGGER_UEI + " ")));
 
-        verify(eventConfPersistenceService, never()).saveProgrammaticEvents(any(), anyString());
+        verify(eventStore, never()).save(any(), anyString());
     }
 
     // ------------------------------------------------------------------ helpers
@@ -245,7 +242,7 @@ public class ThresholdUeiServiceTest {
     @SuppressWarnings("unchecked")
     private List<Event> captureSavedEvents() {
         final ArgumentCaptor<List<Event>> captor = ArgumentCaptor.forClass(List.class);
-        verify(eventConfPersistenceService, times(1)).saveProgrammaticEvents(captor.capture(), eq("Web UI"));
+        verify(eventStore, times(1)).save(captor.capture(), eq("Web UI"));
         return captor.getValue();
     }
 
@@ -283,11 +280,5 @@ public class ThresholdUeiServiceTest {
         event.setAlarmData(alarmData);
 
         return event;
-    }
-
-    private static void setField(final Object target, final String name, final Object value) throws Exception {
-        final Field field = target.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
     }
 }

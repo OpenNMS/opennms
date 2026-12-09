@@ -24,6 +24,10 @@
          with it by type. -->
     <onmsgi:reference id="thresholdingDao" interface="org.opennms.netmgt.config.dao.thresholding.api.WriteableThresholdingDao" />
     <onmsgi:reference id="threshdDao" interface="org.opennms.netmgt.config.dao.thresholding.api.WriteableThreshdDao" />
+    <!-- The services that hold the rules for the threshold configuration and store it. Exported by the
+         component-shared-services.xml of the thresholding implementation. -->
+    <onmsgi:reference id="thresholdGroupService" interface="org.opennms.netmgt.threshd.api.config.ThresholdGroupService" />
+    <onmsgi:reference id="threshdPackageService" interface="org.opennms.netmgt.threshd.api.config.ThreshdPackageService" />
 
     <!-- Backs SystemReportRestService. serviceRegistry is a root-context bean from
          applicationContext-soa.xml (the CXF servlet context has the root as parent),

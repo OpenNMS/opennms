@@ -23,13 +23,9 @@ package org.opennms.web.rest.v2;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import javax.ws.rs.core.Response;
@@ -41,10 +37,10 @@ import org.apache.cxf.jaxrs.ext.multipart.Attachment;
 import org.codehaus.jackson.map.ObjectMapper;
 import org.opennms.core.xml.JaxbUtils;
 import org.opennms.features.config.exception.ValidationException;
-import org.opennms.netmgt.config.dao.thresholding.api.WriteableThreshdDao;
 import org.opennms.netmgt.config.threshd.Package;
 import org.opennms.netmgt.config.threshd.ThreshdConfiguration;
-import org.opennms.netmgt.events.api.EventProxy;
+import org.opennms.netmgt.threshd.api.config.ThreshdPackageService;
+import org.opennms.netmgt.threshd.api.config.ThresholdConfigException;
 import org.opennms.web.api.Authentication;
 import org.opennms.web.rest.v2.api.ThreshdConfigRestApi;
 import org.opennms.web.rest.v2.mapper.ThreshdConfigMapper;
@@ -54,46 +50,36 @@ import org.opennms.web.rest.v2.model.ThreshdPackageSummaryDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 /**
  * REST service for the threshd daemon configuration, formerly {@code threshd-configuration.xml}.
  *
- * <p>Every mutation runs inside {@link WriteableThreshdDao#withWriteLock}, because the scheduled outages
- * service writes the same document to maintain package outage calendars.</p>
+ * <p>This class maps between the REST representation and {@link ThreshdPackageService}, which holds the
+ * rules and stores the configuration.</p>
  */
 @Service
 public class ThreshdConfigRestService implements ThreshdConfigRestApi {
 
     private static final Logger LOG = LoggerFactory.getLogger(ThreshdConfigRestService.class);
 
-    private static final String NO_CONFIG_MESSAGE = "Threshd configuration not found.";
-
     private static final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
-    private WriteableThreshdDao threshdDao;
-
-    @Autowired
-    @Qualifier("eventProxy")
-    private EventProxy eventProxy;
+    private ThreshdPackageService threshdPackageService;
 
     // ------------------------------------------------------------------- reads
 
     @Override
     public Response getThreshdConfiguration(final SecurityContext securityContext) {
         try {
-            final ThreshdConfiguration config = threshdDao.getWriteableConfig();
-            if (config == null) {
-                return Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build();
-            }
-
-            final ThreshdConfigDto dto = ThreshdConfigMapper.toDto(config);
+            final ThreshdConfigDto dto = ThreshdConfigMapper.toDto(threshdPackageService.getStoredConfig());
             final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
             dto.setVersion(etag);
 
             return Response.ok(dto).tag(etag).build();
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final Exception e) {
             LOG.error("Failed to retrieve the threshd configuration.", e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Failed to retrieve threshd configuration.").build();
@@ -103,13 +89,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
     @Override
     public Response getThreshdPackages(final SecurityContext securityContext) {
         try {
-            final ThreshdConfiguration config = threshdDao.getWriteableConfig();
-            if (config == null) {
-                return Response.ok(new ArrayList<ThreshdPackageSummaryDto>()).build();
-            }
-
-            final List<ThreshdPackageSummaryDto> summaries = config.getPackages().stream()
-                    .sorted(Comparator.comparing(Package::getName, Comparator.nullsLast(String::compareTo)))
+            final List<ThreshdPackageSummaryDto> summaries = threshdPackageService.getPackages().stream()
                     .map(ThreshdConfigMapper::toSummaryDto)
                     .collect(Collectors.toList());
 
@@ -123,9 +103,10 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
     @Override
     public Response getThreshdPackage(final String packageName, final SecurityContext securityContext) {
         try {
-            final Optional<Package> pkg = findPackage(threshdDao.getWriteableConfig(), packageName);
+            final Optional<Package> pkg = threshdPackageService.getPackage(packageName);
             if (pkg.isEmpty()) {
-                return Response.status(Status.NOT_FOUND).entity(unknownPackage(packageName)).build();
+                return Response.status(Status.NOT_FOUND)
+                        .entity("Threshd package '" + packageName + "' does not exist.").build();
             }
 
             final ThreshdPackageDto dto = ThreshdConfigMapper.toDto(pkg.get());
@@ -149,28 +130,12 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             return Response.status(Status.BAD_REQUEST).entity(validationMessage).build();
         }
 
-        final AtomicReference<Response> failure = new AtomicReference<>();
-
         try {
-            threshdDao.withWriteLock(config -> {
-                if (config == null) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build());
-                    return;
-                }
-
-                final String currentEtag = ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(config));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, currentEtag)) {
-                    failure.set(Response.status(Status.PRECONDITION_FAILED)
-                            .entity("The threshd configuration has changed since it was read.").build());
-                    return;
-                }
-
-                final ThreshdConfiguration replacement = ThreshdConfigMapper.toEntity(configDto);
-                // config is the DAO's draft for this write: saveConfig() persists it, not an argument.
-                config.setPackages(replacement.getPackages());
-
-                threshdDao.saveConfig();
-            });
+            threshdPackageService.replacePackages(ThreshdConfigMapper.toEntity(configDto).getPackages(),
+                    config -> ThresholdRestSupport.matchesIfMatch(ifMatch,
+                            ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(config))));
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
             LOG.warn("The threshd configuration failed schema validation.", e);
             return Response.status(Status.BAD_REQUEST).entity(e.getMessage()).build();
@@ -179,11 +144,6 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Failed to persist threshd configuration.").build();
         }
 
-        if (failure.get() != null) {
-            return failure.get();
-        }
-
-        sendConfigChanged();
         return Response.noContent().build();
     }
 
@@ -195,26 +155,11 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
         }
 
         final String packageName = pkg.getName().trim();
-        final AtomicReference<Response> failure = new AtomicReference<>();
 
         try {
-            threshdDao.withWriteLock(config -> {
-                if (config == null) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build());
-                    return;
-                }
-                if (findPackage(config, packageName).isPresent()) {
-                    failure.set(Response.status(Status.CONFLICT)
-                            .entity("Threshd package '" + packageName + "' already exists.").build());
-                    return;
-                }
-
-                final List<Package> packages = new ArrayList<>(config.getPackages());
-                packages.add(ThreshdConfigMapper.toEntity(pkg));
-                config.setPackages(packages);
-
-                threshdDao.saveConfig();
-            });
+            threshdPackageService.createPackage(ThreshdConfigMapper.toEntity(pkg));
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
             LOG.warn("Threshd package {} failed schema validation.", packageName, e);
             return Response.status(Status.BAD_REQUEST).entity(e.getMessage()).build();
@@ -223,11 +168,6 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Failed to persist threshd configuration.").build();
         }
 
-        if (failure.get() != null) {
-            return failure.get();
-        }
-
-        sendConfigChanged();
         return Response.created(UriBuilder.fromPath("threshd/packages/{name}").build(packageName)).build();
     }
 
@@ -239,43 +179,10 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             return Response.status(Status.BAD_REQUEST).entity(validationMessage).build();
         }
 
-        final String newName = pkg.getName().trim();
-        final AtomicReference<Response> failure = new AtomicReference<>();
-
         try {
-            threshdDao.withWriteLock(config -> {
-                if (config == null) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build());
-                    return;
-                }
-
-                final Optional<Package> existing = findPackage(config, packageName);
-                if (existing.isEmpty()) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(unknownPackage(packageName)).build());
-                    return;
-                }
-                if (!newName.equals(packageName) && findPackage(config, newName).isPresent()) {
-                    failure.set(Response.status(Status.CONFLICT)
-                            .entity("Threshd package '" + newName + "' already exists.").build());
-                    return;
-                }
-
-                final String currentEtag = ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(existing.get()));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, currentEtag)) {
-                    failure.set(Response.status(Status.PRECONDITION_FAILED)
-                            .entity("Threshd package '" + packageName + "' has changed since it was read.").build());
-                    return;
-                }
-
-                final Package replacement = ThreshdConfigMapper.toEntity(pkg);
-                final List<Package> packages = new ArrayList<>();
-                for (final Package candidate : config.getPackages()) {
-                    packages.add(packageName.equals(candidate.getName()) ? replacement : candidate);
-                }
-                config.setPackages(packages);
-
-                threshdDao.saveConfig();
-            });
+            threshdPackageService.updatePackage(packageName, ThreshdConfigMapper.toEntity(pkg), matches(ifMatch));
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
             LOG.warn("Threshd package {} failed schema validation.", packageName, e);
             return Response.status(Status.BAD_REQUEST).entity(e.getMessage()).build();
@@ -284,61 +191,21 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Failed to persist threshd configuration.").build();
         }
 
-        if (failure.get() != null) {
-            return failure.get();
-        }
-
-        sendConfigChanged();
         return Response.noContent().build();
     }
 
     @Override
     public Response deleteThreshdPackage(final String packageName, final String ifMatch,
                                          final SecurityContext securityContext) {
-        final AtomicReference<Response> failure = new AtomicReference<>();
-
         try {
-            threshdDao.withWriteLock(config -> {
-                if (config == null) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build());
-                    return;
-                }
-
-                final Optional<Package> existing = findPackage(config, packageName);
-                if (existing.isEmpty()) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(unknownPackage(packageName)).build());
-                    return;
-                }
-                // thresholding.xsd declares package with minOccurs=1, so an empty list would not validate.
-                if (config.getPackages().size() == 1) {
-                    failure.set(Response.status(Status.BAD_REQUEST)
-                            .entity("At least one threshd package is required; '" + packageName + "' cannot be deleted.").build());
-                    return;
-                }
-
-                final String currentEtag = ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(existing.get()));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, currentEtag)) {
-                    failure.set(Response.status(Status.PRECONDITION_FAILED)
-                            .entity("Threshd package '" + packageName + "' has changed since it was read.").build());
-                    return;
-                }
-
-                config.setPackages(config.getPackages().stream()
-                        .filter(candidate -> !packageName.equals(candidate.getName()))
-                        .collect(Collectors.toList()));
-
-                threshdDao.saveConfig();
-            });
+            threshdPackageService.deletePackage(packageName, matches(ifMatch));
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final Exception e) {
             LOG.error("Failed to delete the threshd package {}.", packageName, e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Failed to persist threshd configuration.").build();
         }
 
-        if (failure.get() != null) {
-            return failure.get();
-        }
-
-        sendConfigChanged();
         return Response.noContent().build();
     }
 
@@ -357,10 +224,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
 
         final byte[] body;
         try {
-            final ThreshdConfiguration config = threshdDao.getWriteableConfig();
-            if (config == null) {
-                return Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build();
-            }
+            final ThreshdConfiguration config = threshdPackageService.getStoredConfig();
 
             if (isXml) {
                 body = JaxbUtils.marshal(config).getBytes(StandardCharsets.UTF_8);
@@ -368,6 +232,8 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
                 body = objectMapper.writerWithDefaultPrettyPrinter()
                         .writeValueAsString(ThreshdConfigMapper.toDto(config)).getBytes(StandardCharsets.UTF_8);
             }
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final Exception e) {
             LOG.error("Error serializing the threshd configuration.", e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Error retrieving the threshd configuration.").build();
@@ -424,25 +290,12 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             return Response.status(Status.BAD_REQUEST).entity("Invalid threshd " + fileType + " configuration.").build();
         }
 
-        // The JSON path checks this in the validator; the XML path only had the schema, which does not.
-        final Set<String> names = new HashSet<>();
-        for (final Package pkg : replacement.getPackages()) {
-            if (!names.add(pkg.getName())) {
-                return Response.status(Status.BAD_REQUEST).entity("Duplicate package name '" + pkg.getName() + "'.").build();
-            }
-        }
-
-        final AtomicReference<Response> failure = new AtomicReference<>();
-
         try {
-            threshdDao.withWriteLock(config -> {
-                if (config == null) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build());
-                    return;
-                }
-                config.setPackages(replacement.getPackages());
-                threshdDao.saveConfig();
-            });
+            // The service refuses a package name that occurs more than one time. The JSON path checks this
+            // in the validator; the XML path only had the schema, which does not.
+            threshdPackageService.replacePackages(replacement.getPackages(), null);
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
             LOG.warn("The uploaded threshd configuration failed schema validation.", e);
             return Response.status(Status.BAD_REQUEST).entity(e.getMessage()).build();
@@ -451,35 +304,17 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Failed to persist threshd configuration.").build();
         }
 
-        if (failure.get() != null) {
-            return failure.get();
-        }
-
-        sendConfigChanged();
         return Response.ok().build();
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private static Optional<Package> findPackage(final ThreshdConfiguration config, final String packageName) {
-        if (config == null || packageName == null) {
-            return Optional.empty();
-        }
-        return config.getPackages().stream()
-                .filter(pkg -> packageName.equals(pkg.getName()))
-                .findFirst();
-    }
-
-    private static String unknownPackage(final String packageName) {
-        return "Threshd package '" + packageName + "' does not exist.";
-    }
-
-    private void sendConfigChanged() {
-        try {
-            ThresholdRestSupport.sendConfigChangedEvent(eventProxy);
-        } catch (final Exception e) {
-            // The configuration is already stored at this point, so failing the request would be misleading.
-            LOG.warn("Saved the threshd configuration but could not tell the thresholding service it changed.", e);
-        }
+    /**
+     * The test that tells the service whether the stored package is still the one the client read. The
+     * entity tag is derived from the REST representation, so it is computed here and not in the service.
+     */
+    private static Predicate<Package> matches(final String ifMatch) {
+        return existing -> ThresholdRestSupport.matchesIfMatch(ifMatch,
+                ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(existing)));
     }
 }

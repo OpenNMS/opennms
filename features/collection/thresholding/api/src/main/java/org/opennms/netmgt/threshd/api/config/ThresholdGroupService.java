@@ -1,0 +1,95 @@
+/*
+ * Licensed to The OpenNMS Group, Inc (TOG) under one or more
+ * contributor license agreements.  See the LICENSE.md file
+ * distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * TOG licenses this file to You under the GNU Affero General
+ * Public License Version 3 (the "License") or (at your option)
+ * any later version.  You may not use this file except in
+ * compliance with the License.  You may obtain a copy of the
+ * License at:
+ *
+ *      https://www.gnu.org/licenses/agpl-3.0.txt
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied.  See the License for the specific
+ * language governing permissions and limitations under the
+ * License.
+ */
+package org.opennms.netmgt.threshd.api.config;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+import org.opennms.netmgt.config.threshd.Group;
+import org.opennms.netmgt.config.threshd.ThresholdingConfig;
+
+/**
+ * Reads and changes the threshold groups, formerly {@code thresholds.xml}.
+ *
+ * <p>The group is the unit of change. A threshold or an expression has no identity of its own, so a change
+ * to one of them is a change to its group; use {@link #modifyGroup} for that.</p>
+ *
+ * <p>Every method that changes the configuration applies the same rules, stores the result, creates the
+ * event definitions that user-defined UEIs need and tells the thresholding service that the configuration
+ * changed. A refused change throws a {@link ThresholdConfigException}; a failure to store the configuration
+ * throws the exception of the configuration store.</p>
+ *
+ * <p>Some methods accept an {@code unchanged} test. It receives the stored item while the configuration is
+ * locked and returns false when the item is not the one the caller read; the change is then refused as
+ * {@link ThresholdConfigException.Reason#STALE}. Pass null to change the item whatever its state.</p>
+ */
+public interface ThresholdGroupService {
+
+    /** Service parameter through which a threshd package binds a service to a threshold group. */
+    String THRESHOLDING_GROUP_PARAMETER = "thresholding-group";
+
+    /** @return all groups, stored or provided by an extension, sorted by name */
+    List<ThresholdGroupInfo> getGroups();
+
+    /** @return the group with the given name, stored or provided by an extension */
+    Optional<ThresholdGroupInfo> getGroup(String groupName);
+
+    /**
+     * @return the stored configuration, without the groups that extensions provide. It is shared with other
+     *         readers and must not be modified.
+     * @throws ThresholdConfigException when there is no stored configuration
+     */
+    ThresholdingConfig getStoredConfig();
+
+    /** @return the names of the threshd packages, stored or provided by an extension, that use the group */
+    Set<String> getPackagesUsing(String groupName);
+
+    /** Adds a group. */
+    void createGroup(Group group);
+
+    /**
+     * Replaces the group with the given name. When the replacement has a different name, the group is renamed
+     * and the stored threshd packages that use it are updated.
+     */
+    void updateGroup(String groupName, Group group, Predicate<Group> unchanged);
+
+    /**
+     * Changes the group with the given name in place. The modifier receives a private copy of the stored
+     * group while the configuration is locked and edits it; the result is then handled as in
+     * {@link #updateGroup}. The modifier can throw a {@link ThresholdConfigException} to refuse the change.
+     */
+    void modifyGroup(String groupName, Predicate<Group> unchanged, Consumer<Group> modifier);
+
+    /** Removes the group with the given name. A group that a threshd package uses cannot be removed. */
+    void deleteGroup(String groupName, Predicate<Group> unchanged);
+
+    /**
+     * Replaces all stored groups. Each group name can occur one time only, a name must not collide with a
+     * group that an extension provides, and a group that a threshd package uses must stay. The rules for the
+     * content of a group are not applied: the caller checks the groups before it calls this, in the way that
+     * fits their source.
+     */
+    void replaceGroups(List<Group> groups);
+}

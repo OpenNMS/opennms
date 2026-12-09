@@ -19,64 +19,96 @@
  * language governing permissions and limitations under the
  * License.
  */
-package org.opennms.web.rest.v2;
+package org.opennms.netmgt.threshd.config;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.opennms.netmgt.config.api.EventConfDao;
 import org.opennms.netmgt.config.threshd.Basethresholddef;
 import org.opennms.netmgt.config.threshd.ThresholdType;
+import org.opennms.netmgt.dao.api.EventConfEventDao;
+import org.opennms.netmgt.dao.api.EventConfGlobalSecurityDao;
+import org.opennms.netmgt.dao.api.EventConfSourceDao;
+import org.opennms.netmgt.dao.api.SessionUtils;
+import org.opennms.netmgt.dao.support.EventConfServiceHelper;
 import org.opennms.netmgt.events.api.EventConstants;
+import org.opennms.netmgt.threshd.api.config.ThresholdEventDefinitionService;
 import org.opennms.netmgt.xml.eventconf.AlarmData;
 import org.opennms.netmgt.xml.eventconf.Event;
 import org.opennms.netmgt.xml.eventconf.LogDestType;
 import org.opennms.netmgt.xml.eventconf.Logmsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
 
 /**
  * Creates event definitions for the custom UEIs a threshold names.
  *
  * <p>A threshold may declare its own {@code triggeredUEI}/{@code rearmedUEI} instead of using the built-in
  * threshold events. If eventconf has no definition for such a UEI, the event still gets sent but carries no
- * description, no severity and no alarm data, so it raises no alarm and fires no notification — and the user
+ * description, no severity and no alarm data, so it raises no alarm and fires no notification, and the user
  * gets no indication that anything is wrong. To avoid that, a definition is generated here by cloning the
  * built-in threshold event that matches the threshold's type.</p>
  *
- * <p>Ported from the JSP threshold editor's controller, which was the only place this behaviour lived.</p>
+ * <p>Ported from the JSP threshold editor's controller, by way of the REST layer.</p>
  */
-@Service
-public class ThresholdUeiService {
+public class DefaultThresholdEventDefinitionService implements ThresholdEventDefinitionService {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ThresholdUeiService.class);
+    private static final Logger LOG = LoggerFactory.getLogger(DefaultThresholdEventDefinitionService.class);
 
     private static final String AUTHOR = "Web UI";
 
-    @Autowired
-    private EventConfDao eventConfDao;
+    /** Where generated event definitions go. A seam, so that the rules here can be tested without a database. */
+    interface EventStore {
+        /** @return the number of events actually saved */
+        int save(List<Event> events, String author);
 
-    @Autowired
-    private EventConfPersistenceService eventConfPersistenceService;
+        void reload();
+    }
+
+    private final EventConfDao eventConfDao;
+
+    private final EventStore eventStore;
+
+    public DefaultThresholdEventDefinitionService(final EventConfDao eventConfDao,
+                                                  final EventConfSourceDao eventConfSourceDao,
+                                                  final EventConfEventDao eventConfEventDao,
+                                                  final EventConfGlobalSecurityDao eventConfGlobalSecurityDao,
+                                                  final SessionUtils sessionUtils) {
+        this(eventConfDao, new EventStore() {
+            @Override
+            public int save(final List<Event> events, final String author) {
+                return sessionUtils.withTransaction(() -> EventConfServiceHelper.saveProgrammaticEvents(
+                        eventConfSourceDao, eventConfEventDao, events, author));
+            }
+
+            @Override
+            public void reload() {
+                EventConfServiceHelper.reloadEventsFromDBAsync(eventConfEventDao, eventConfDao, eventConfGlobalSecurityDao);
+            }
+        });
+        Objects.requireNonNull(eventConfSourceDao);
+        Objects.requireNonNull(eventConfEventDao);
+        Objects.requireNonNull(eventConfGlobalSecurityDao);
+        Objects.requireNonNull(sessionUtils);
+    }
+
+    DefaultThresholdEventDefinitionService(final EventConfDao eventConfDao, final EventStore eventStore) {
+        this.eventConfDao = Objects.requireNonNull(eventConfDao);
+        this.eventStore = Objects.requireNonNull(eventStore);
+    }
 
     /**
-     * Ensures eventconf knows the triggered and rearmed UEIs of the given threshold definitions, creating
-     * definitions for any that are missing. All of them are saved in one transaction.
+     * {@inheritDoc}
      *
-     * <p>Call this with the mapped entities rather than the request DTOs: the mapper has already dropped the
-     * rearmed UEI for the threshold types that never re-arm, so this method does not have to know about
-     * that rule a second time.</p>
-     *
-     * <p>Does not reload eventconf into memory, because that happens asynchronously and is a full reload:
-     * the caller does it once per request, when this returns true.</p>
-     *
-     * @return true when at least one event definition was created
+     * <p>Call this with entities in which the rearmed UEI is already absent for the threshold types that
+     * never re-arm, so that this method does not have to know that rule a second time.</p>
      */
-    public boolean ensureUeisInEventConf(final Collection<? extends Basethresholddef> defs) {
+    @Override
+    public boolean ensureEventDefinitions(final Collection<? extends Basethresholddef> defs) {
         // Keyed by UEI: several thresholds of a group may name the same custom UEI, and eventconf will not
         // show the first one's new definition until the reload, so it has to be deduplicated here.
         final Map<String, Event> missing = new LinkedHashMap<>();
@@ -90,7 +122,12 @@ public class ThresholdUeiService {
         }
 
         LOG.info("Creating event definitions for user-defined threshold UEIs {}.", missing.keySet());
-        return eventConfPersistenceService.saveProgrammaticEvents(List.copyOf(missing.values()), AUTHOR) > 0;
+        return eventStore.save(List.copyOf(missing.values()), AUTHOR) > 0;
+    }
+
+    @Override
+    public void reloadEventDefinitions() {
+        eventStore.reload();
     }
 
     private void collectMissingEvents(final Basethresholddef def, final Map<String, Event> missing) {
