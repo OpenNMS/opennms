@@ -29,6 +29,7 @@ import javax.servlet.http.HttpSession;
 import org.opennms.netmgt.config.UserFactory;
 import org.opennms.netmgt.config.UserManager;
 import org.opennms.netmgt.config.users.User;
+import org.opennms.web.springframework.security.SessionPasswordCheckFilter;
 import org.springframework.security.web.savedrequest.DefaultSavedRequest;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
@@ -64,6 +65,17 @@ public class PasswordGateActionServlet extends AbstractBasePasswordChangeActionS
             "/account/selfService/passwordGate.jsp?action=redo",
             getRedirectPath(request, response),
             true);
+    }
+
+    /**
+     * The user logged in a moment ago and continues to the requested page, so this session stays logged in.
+     * The session accepts the new password before the save: a concurrent request of this session that reads
+     * the saved password must not log out the session. The session gets a new ID, as it does at login.
+     */
+    @Override
+    protected void beforePasswordSave(final HttpServletRequest request, final HttpSession userSession, final String encryptedPassword) {
+        SessionPasswordCheckFilter.keepSession(userSession, encryptedPassword);
+        request.changeSessionId();
     }
 
     private String getRedirectPath(HttpServletRequest request, HttpServletResponse response) {
