@@ -120,7 +120,7 @@ const deleteMinion = async (id: string): Promise<ValidationResult> => {
 }
 
 // The core's own version from /rest/info ("37.0.0", no qualifier). Minions report
-// VersionBean.toString() ("v37.0.0"), so callers compare through
+// VersionBean.toString() ("v37.0.1-SNAPSHOT"), so callers compare through
 // lib/version rather than verbatim.
 const getCoreVersion = async (): Promise<string | null> => {
   try {
