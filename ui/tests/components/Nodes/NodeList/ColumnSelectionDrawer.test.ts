@@ -22,7 +22,7 @@
 
 import ColumnSelectionDrawer from '@/components/Nodes/NodeList/ColumnSelectionDrawer.vue'
 import { useNodeListStore } from '@/stores/nodeListStore'
-import { defaultColumns } from '@/components/Nodes/utils'
+import { defaultColumns } from '@/lib/nodeColumns'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
@@ -35,7 +35,7 @@ vi.mock('@/services/localStorageService', () => ({
   saveNodePreferences: vi.fn()
 }))
 
-vi.mock('@/components/Nodes/NodeList/hooks/useNodeQuery', () => {
+vi.mock('@/lib/nodeQuery', () => {
   const makeDefaultFilter = () => ({
     searchTerm: '',
     categoryMode: 'Union',

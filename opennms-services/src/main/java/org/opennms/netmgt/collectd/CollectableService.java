@@ -593,16 +593,13 @@ public class CollectableService implements ReadyRunnable {
                     throw new CollectionFailed(result.getStatus());
                 }
             }
-        } catch (IllegalArgumentException e) {
-            LOG.warn("run: failed collection for {}/{}/{}/{}", m_nodeId, getHostAddress(), m_spec.getServiceName(), m_spec.getPackageName());
-            throw new CollectionException("Illegal Argument Exception was caught during data collection for interface " + m_nodeId + "/" + getHostAddress() + "/" + m_spec.getServiceName()
-                    + " with message: " + e.getMessage(), e);
         } catch (CollectionException e) {
             LOG.warn("run: failed collection for {}/{}/{}/{}", m_nodeId, getHostAddress(), m_spec.getServiceName(), m_spec.getPackageName());
             throw e;
         } catch (Throwable t) {
             LOG.warn("run: failed collection for {}/{}/{}/{}", m_nodeId, getHostAddress(), m_spec.getServiceName(), m_spec.getPackageName());
-            throw new CollectionException("An undeclared throwable was caught during data collection for interface " + m_nodeId + "/" + getHostAddress() + "/" + m_spec.getServiceName(), t);
+            throw new CollectionException(t.getClass().getSimpleName() + " was caught during data collection for interface " + m_nodeId + "/" + getHostAddress() + "/" + m_spec.getServiceName()
+                    + " with message: " + t.getMessage(), t);
         } finally {
             final long elapsedNanos = System.nanoTime() - startNanos;
             m_collectionTimer.update(elapsedNanos, TimeUnit.NANOSECONDS);

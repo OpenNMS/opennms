@@ -1,4 +1,5 @@
 import { ISelectItemType } from '@/types'
+import { Severity } from '@/types/eventSeverity'
 
 export const MAX_MASK_ELEMENTS = 12
 
@@ -6,16 +7,6 @@ export const statusOptions: ISelectItemType[] = [
   { _text: 'Enable', _value: 'enable' },
   { _text: 'Disable', _value: 'disable' }
 ]
-
-export enum Severity {
-  Critical = 'Critical',
-  Major = 'Major',
-  Minor = 'Minor',
-  Warning = 'Warning',
-  Normal = 'Normal',
-  Indeterminate = 'Indeterminate',
-  Cleared = 'Cleared'
-}
 
 export const SeverityOptions: ISelectItemType[] = [
   { _text: Severity.Critical, _value: Severity.Critical },

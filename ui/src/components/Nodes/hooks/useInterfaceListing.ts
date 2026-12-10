@@ -29,6 +29,7 @@
 // - legacy `snmpParm`/`snmpParmValue`/`snmpParmMatchType` (ifAlias/ifName/ifDescr, contains/equals)
 //     -> filter.extendedSearch.snmpParams.{snmpIfAlias,snmpIfName,snmpIfDescription}
 //        + filter.extendedSearch.snmpParams.snmpMatchType (MatchType.Equals / MatchType.Contains)
+import { normalizeMacSearch } from '@/lib/macAddress'
 import { interfaceByIdLink, snmpInterfaceLink } from '@/lib/linkUtils'
 import { IpInterface, MatchType, NodeQueryFilter, SnmpInterface } from '@/types'
 
@@ -77,7 +78,7 @@ export const getInterfaceListMode = (filter: NodeQueryFilter): InterfaceListMode
   // Gate on the NORMALIZED value, not just a non-blank trim(): a value that trims non-empty but
   // normalizes to '' (e.g. '--', '::', punctuation-only) must fall through to default mode. If it
   // entered maclike mode instead, filterMaclikeModeSnmp's `physAddr.includes('')` would match every
-  // (non-deleted) SNMP interface on every node, while buildMaclikeQuery (useNodeQuery.ts) already
+  // (non-deleted) SNMP interface on every node, while buildMaclikeQuery (lib/nodeQuery.ts) already
   // guards on the same normalized-empty check and applies no node-narrowing filter at all — the
   // client-side panel and the server-side node list would disagree about which nodes qualify.
   if (filter.macAddress && normalizeMacSearch(filter.macAddress).length > 0) {
@@ -326,18 +327,6 @@ const buildSnmpInterfaceRow = (
 }
 
 /**
- * Normalize a MAC-like search value for matching/narrowing: lowercase, strip every non-hex
- * character (not just ':' and '-' — also '.', spaces, etc). This is a DELIBERATE DIFFERENCE from
- * the legacy backend's maclike behavior, not parity with it: legacy stripped only '[:-]', so a
- * Cisco-style dotted MAC like 'aabb.ccdd' never matched anything there. Stripping every non-hex
- * character means our maclike/snmpParm matching treats 'aabb.ccdd', 'aabb:ccdd', and 'aabbccdd' as
- * the same search, which is an improvement, not a port of the old behavior. Shared by the
- * client-side maclike match here, utils.ts's buildSnmpNarrowing, and useNodeQuery.ts's
- * buildMaclikeQuery so all three treat a given input identically.
- */
-export const normalizeMacSearch = (mac: string): string => mac.replace(/[^0-9a-fA-F]/g, '').toLowerCase()
-
-/**
  * Filter predicate for default-mode IP interface rows (unsorted). Shared by getDefaultModeRows
  * (panel display, sorted+mapped) and countInterfaceRowsForNode (count-only, no sort needed).
  */
@@ -385,7 +374,7 @@ const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
 
 /**
  * Build the regex for a snmpParm value with the same rules as the v2 REST search that selected
- * the node (useNodeQuery.ts's buildSnmpQuery):
+ * the node (lib/nodeQuery.ts's buildSnmpQuery):
  * - '*' is a wildcard. The server has no escape for '*' (see @/lib/fiql).
  * - All other characters are literal, also '%', '_' and '\'. The server escapes them.
  * - Case is ignored (the server uses ilike).

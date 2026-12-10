@@ -22,6 +22,7 @@
 package org.opennms.netmgt.search.api;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -53,6 +54,26 @@ public class SearchQuery {
 
     public String getInput() {
         return input;
+    }
+
+    /**
+     * The whitespace-separated words of the input, in the order they were entered and without duplicates.
+     * A provider matches an entity if all of them occur in the fields it searches.
+     */
+    public List<String> getTokens() {
+        return QueryUtils.tokenize(input);
+    }
+
+    /**
+     * @return a copy of this query which asks for the given number of results.
+     */
+    public SearchQuery withMaxResults(int maxResults) {
+        final SearchQuery copy = new SearchQuery(input);
+        copy.maxResults = maxResults;
+        copy.principal = principal;
+        copy.userInRoleFunction = userInRoleFunction;
+        copy.context = context;
+        return copy;
     }
 
     public void setInput(String input) {

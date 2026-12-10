@@ -25,6 +25,7 @@
 	contentType="text/html"
 	session="true"
 	import="org.opennms.core.utils.WebSecurityUtils,
+		org.opennms.web.api.Authentication,
 		org.opennms.web.notification.*,
 		org.opennms.web.element.*,
 		org.opennms.web.event.*,
@@ -260,7 +261,7 @@
   </table>
 </div>
 
-<% if (notice.getTimeReplied() == null) { %>
+<% if (notice.getTimeReplied() == null && (request.isUserInRole(Authentication.ROLE_ADMIN) || !request.isUserInRole(Authentication.ROLE_READONLY))) { %>
   <form class="mb-3" method="post" name="acknowledge" action="notification/acknowledge">
     <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
     <input type="hidden" name="notices" value="<%=notice.getId()%>"/>

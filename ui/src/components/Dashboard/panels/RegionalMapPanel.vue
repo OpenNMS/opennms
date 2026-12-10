@@ -48,12 +48,9 @@ License.
           v-for="m in markers"
           :key="m.id"
           :lat-lng="[m.lat, m.lng]"
-        >
-          <LIcon
-            :icon-url="iconFor(m.severity)"
-            :icon-size="[16, 16]"
-          />
-        </LMarker>
+          :icon="dotIcon(m.severity, m.label)"
+          :options="{ title: m.label }"
+        />
       </template>
     </LMap>
     <div
@@ -72,9 +69,9 @@ License.
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import 'leaflet/dist/leaflet.css'
-import { LMap, LTileLayer, LMarker, LIcon } from '@vue-leaflet/vue-leaflet'
+import { LMap, LTileLayer, LMarker } from '@vue-leaflet/vue-leaflet'
 import type { Map as LeafletMapType } from 'leaflet'
 import API from '@/services'
 import { SORT } from '@/types'
@@ -83,12 +80,8 @@ import type { PanelComponentProps } from '@/types/dashboard'
 import { useGeolocationStore } from '@/stores/geolocationStore'
 import { filterFiqlClauses } from '@/lib/dashboardFilter'
 import { resolveFilterNodeIds } from '@/services/dashboardFilterService'
-import { highestSeverity } from '@/lib/severity'
-import CriticalIcon from '@/assets/Critical-icon.png'
-import MajorIcon from '@/assets/Major-icon.png'
-import MinorIcon from '@/assets/Minor-icon.png'
-import WarningIcon from '@/assets/Warning-icon.png'
-import NormalIcon from '@/assets/Normal-icon.png'
+import { aggregateNodeSeverities } from '@/lib/severity'
+import { createSeverityMarkerIcons } from '@/lib/mapMarkers'
 
 const props = defineProps<PanelComponentProps>()
 
@@ -123,6 +116,9 @@ const mapRef = ref()
 const ready = ref(false)
 const loading = ref(true)
 const markers = ref<MapMarker[]>([])
+// the dots for the markers shown now; a dot keeps its icon across refreshes while its node's severity is unchanged
+const dotIcons = createSeverityMarkerIcons('dot')
+const dotIcon = computed(() => dotIcons(markers.value))
 const center = ref<[number, number]>(saved ? [saved.lat, saved.lng] : [20, 0])
 const zoom = ref<number>(saved ? saved.zoom : 2)
 
@@ -152,21 +148,6 @@ const saveView = () => {
     localStorage.setItem(VIEW_KEY, JSON.stringify({ lat: c.lat, lng: c.lng, zoom: leaflet.getZoom() }))
   } catch {
     /* ignore storage errors */
-  }
-}
-
-const iconFor = (severity: string) => {
-  switch ((severity || '').toUpperCase()) {
-    case 'CRITICAL':
-      return CriticalIcon
-    case 'MAJOR':
-      return MajorIcon
-    case 'MINOR':
-      return MinorIcon
-    case 'WARNING':
-      return WarningIcon
-    default:
-      return NormalIcon
   }
 }
 
@@ -202,15 +183,8 @@ const load = async () => {
   const nodes: Node[] = nodesResp ? nodesResp.node : []
   const alarms: Alarm[] = alarmsResp ? alarmsResp.alarm : []
 
-  // highest alarm severity per node id
-  const sevByNode = new Map<number, string>()
-  for (const a of alarms) {
-    if (a.nodeId == null) {
-      continue
-    }
-    const cur = sevByNode.get(a.nodeId)
-    sevByNode.set(a.nodeId, cur ? (highestSeverity([cur, a.severity]) ?? a.severity) : a.severity)
-  }
+  // each node's rolled-up severity; a node without an entry is Normal
+  const severities = aggregateNodeSeverities(alarms)
 
   const result: MapMarker[] = []
   for (const n of nodes) {
@@ -221,7 +195,7 @@ const load = async () => {
       continue
     }
     const id = Number(n.id)
-    result.push({ id, lat, lng, severity: sevByNode.get(id) ?? 'NORMAL', label: n.label })
+    result.push({ id, lat, lng, severity: severities[id] ?? 'NORMAL', label: n.label })
   }
   markers.value = result
   loading.value = false

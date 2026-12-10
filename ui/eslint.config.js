@@ -9,6 +9,8 @@ import tseslint from 'typescript-eslint'
 
 const UI_FEEDBACK_MESSAGE = 'UI feedback belongs in components; return a result instead (see ui/CLAUDE.md "UI feedback").'
 
+const LAYERING_MESSAGE = 'services, stores, lib, types and composables must not import from components/ — move the helper to lib/ or types/.'
+
 const PRIMEVUE_WRAPPER_PATHS = [
   { name: 'primevue/autocomplete', message: 'Use OnmsAutoComplete from @opennms/onms-ui.' },
   { name: 'primevue/button', message: 'Use OnmsButton / OnmsIconButton from @opennms/onms-ui.' },
@@ -58,6 +60,24 @@ const PRIMEVUE_WRAPPER_PATHS = [
   { name: 'primevue/usetoast', message: 'Use useOnmsToast from @opennms/onms-ui.' },
   { name: 'primevue/virtualscroller', message: 'Use OnmsVirtualScroller from @opennms/onms-ui.' }
 ]
+
+const UI_FEEDBACK_PATHS = [
+  { name: '@/composables/useSpinner', message: UI_FEEDBACK_MESSAGE },
+  { name: '@/composables/useSnackbar', message: UI_FEEDBACK_MESSAGE },
+  { name: '@/composables/useActionFeedback', message: UI_FEEDBACK_MESSAGE },
+  { name: '@/composables/useAdminWriteFeedback', message: UI_FEEDBACK_MESSAGE },
+  { name: '@opennms/onms-ui', importNames: ['useOnmsToast'], message: UI_FEEDBACK_MESSAGE }
+]
+
+const UI_FEEDBACK_PATTERN = {
+  group: ['**/composables/useSpinner', '**/composables/useSnackbar', '**/composables/useActionFeedback', '**/composables/useAdminWriteFeedback'],
+  message: UI_FEEDBACK_MESSAGE
+}
+
+// gitignore-style globs: * stops at /, so ** is needed to match nested paths.
+// no-restricted-imports sees static imports and re-exports only, not a dynamic
+// import('@/components/...'), so the guard is not complete on its own.
+const LAYERING_PATTERN = { group: ['@/components/**', '**/components/**'], message: LAYERING_MESSAGE }
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -163,27 +183,33 @@ export default tseslint.config(
     }
   },
 
-  // ── UI feedback seam ──────────────────────────────────────────────────────
+  // ── UI feedback seam and layering ─────────────────────────────────────────
   // Services and stores return results; the component that started the user
-  // action decides what to show. A flat-config rule's options are replaced per
-  // matching file, so this block repeats the PrimeVue wrapper paths. For the same
-  // reason, a later block that sets no-restricted-imports for any of these files
-  // replaces these paths: it must spread them in again, or the guard silently drops.
+  // action decides what to show. Services, stores, lib, types and composables must
+  // not import from components/ (move the helper to lib/ or types/); the one
+  // exception, dashboardStore's import of the panel registry, is an inline
+  // eslint-disable on that import alone. A flat-config
+  // rule's options are replaced per matching file, so each block below repeats
+  // the PrimeVue wrapper paths. For the same reason, a later block that sets
+  // no-restricted-imports for any of these files replaces these options: it must
+  // spread them in again, or the guard silently drops.
+  // Composables are not under the feedback ban: useActionFeedback and
+  // useAdminWriteFeedback legitimately import useSnackbar/useSpinner.
   {
     files: ['src/services/**/*.ts', 'src/stores/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', {
-        paths: [
-          ...PRIMEVUE_WRAPPER_PATHS,
-          { name: '@/composables/useSpinner', message: UI_FEEDBACK_MESSAGE },
-          { name: '@/composables/useSnackbar', message: UI_FEEDBACK_MESSAGE },
-          { name: '@/composables/useActionFeedback', message: UI_FEEDBACK_MESSAGE },
-          { name: '@/composables/useAdminWriteFeedback', message: UI_FEEDBACK_MESSAGE },
-          { name: '@opennms/onms-ui', importNames: ['useOnmsToast'], message: UI_FEEDBACK_MESSAGE }
-        ],
-        patterns: [
-          { group: ['**/composables/useSpinner', '**/composables/useSnackbar', '**/composables/useActionFeedback', '**/composables/useAdminWriteFeedback'], message: UI_FEEDBACK_MESSAGE }
-        ]
+        paths: [...PRIMEVUE_WRAPPER_PATHS, ...UI_FEEDBACK_PATHS],
+        patterns: [UI_FEEDBACK_PATTERN, LAYERING_PATTERN]
+      }]
+    }
+  },
+  {
+    files: ['src/lib/**/*.ts', 'src/types/**/*.ts', 'src/composables/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: PRIMEVUE_WRAPPER_PATHS,
+        patterns: [LAYERING_PATTERN]
       }]
     }
   },

@@ -20,34 +20,36 @@
 /// License.
 ///
 
-// A translucent tint of the severity color for dashboard panel rows (see severityTintClass in lib/severity).
+// A translucent tint of the severity color for dashboard panel rows (see severityTintClass in lib/severity),
+// from the same --onms-severity-<key>-bg tokens as the Map's marks in _severity-marks.scss. The class is
+// named for the OnmsSeverity name (`cleared`), while the token and the marks use severityKey (`none`).
 // Loaded from themes.scss, so main SPA only: the menu bundle (src/menu/main.ts) loads onms-theme.scss
 // directly and does not get these classes. NodeDetailsBanner has its own tints.
 
 .severity-tint--critical {
-  background-color: color-mix(in srgb, var(--onms-critical) 20%, transparent);
+  background-color: color-mix(in srgb, var(--onms-severity-critical-bg) 20%, transparent);
 }
 
 .severity-tint--major {
-  background-color: color-mix(in srgb, var(--onms-major) 20%, transparent);
+  background-color: color-mix(in srgb, var(--onms-severity-major-bg) 20%, transparent);
 }
 
 .severity-tint--minor {
-  background-color: color-mix(in srgb, var(--onms-minor) 20%, transparent);
+  background-color: color-mix(in srgb, var(--onms-severity-minor-bg) 20%, transparent);
 }
 
 .severity-tint--warning {
-  background-color: color-mix(in srgb, var(--onms-warning) 20%, transparent);
+  background-color: color-mix(in srgb, var(--onms-severity-warning-bg) 20%, transparent);
 }
 
 .severity-tint--normal {
-  background-color: color-mix(in srgb, var(--onms-normal) 20%, transparent);
+  background-color: color-mix(in srgb, var(--onms-severity-normal-bg) 20%, transparent);
 }
 
 .severity-tint--indeterminate {
-  background-color: color-mix(in srgb, var(--onms-indeterminate) 20%, transparent);
+  background-color: color-mix(in srgb, var(--onms-severity-indeterminate-bg) 20%, transparent);
 }
 
 .severity-tint--cleared {
-  background-color: color-mix(in srgb, var(--onms-cleared) 20%, transparent);
+  background-color: color-mix(in srgb, var(--onms-severity-none-bg) 20%, transparent);
 }

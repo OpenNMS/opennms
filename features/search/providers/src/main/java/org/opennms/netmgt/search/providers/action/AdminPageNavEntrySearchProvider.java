@@ -86,7 +86,7 @@ public class AdminPageNavEntrySearchProvider implements SearchProvider {
                 for (ServiceReference<PageNavEntry> serviceReference : serviceReferences) {
                     try {
                         final PageNavEntry pageNavEntry = bundleContext.getService(serviceReference);
-                        if (QueryUtils.matches(pageNavEntry.getName(), query.getInput())) {
+                        if (QueryUtils.matchesAll(pageNavEntry.getName(), query.getTokens())) {
                             totalMatches.add(pageNavEntry);
                         }
                     } finally {

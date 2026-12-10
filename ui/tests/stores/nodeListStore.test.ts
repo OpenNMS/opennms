@@ -23,10 +23,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useNodeListStore } from '@/stores/nodeListStore'
-import { defaultColumns } from '@/components/Nodes/utils'
+import { defaultColumns } from '@/lib/nodeColumns'
 import API from '@/services'
 import { FlowFilter, SetOperator } from '@/types'
-import { categories, monitoringLocations } from '../components/Nodes/NodeList/hooks/utils'
+import { categories, monitoringLocations } from '../lib/nodeQueryFixtures'
 
 vi.mock('@/services', () => ({
   default: {

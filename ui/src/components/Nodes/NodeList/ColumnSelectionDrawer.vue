@@ -66,7 +66,7 @@ import { OnmsButton, OnmsDrawer, OnmsIconButton, OnmsSelect } from '@opennms/onm
 import { saveNodePreferences } from '@/services/localStorageService'
 import { useNodeListStore } from '@/stores/nodeListStore'
 import { NodeColumnSelectionItem } from '@/types/index'
-import { defaultColumns } from '@/components/Nodes/utils'
+import { defaultColumns } from '@/lib/nodeColumns'
 
 const nodeListStore = useNodeListStore()
 const columns = ref<NodeColumnSelectionItem[]>(defaultColumns)

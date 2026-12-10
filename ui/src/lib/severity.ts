@@ -39,8 +39,8 @@ const nameOf = (severity: string | null | undefined): OnmsSeverityName | undefin
 
 /**
  * The severities with a look of their own: an icon and its color (the --onms-severity-<key>-bg/-fg
- * tokens). Every other severity (cleared, one that is unknown or missing) is `none`, which is grey,
- * like the --onms-cleared color that severityColorVar gives it.
+ * tokens, which severityColorVar names too). Every other severity (cleared, one that is unknown or
+ * missing) is `none`, which is grey.
  */
 export type SeverityKey = 'none' | 'indeterminate' | 'normal' | 'warning' | 'minor' | 'major' | 'critical'
 
@@ -92,6 +92,61 @@ export const highestSeverity = (severities: Iterable<string | null | undefined>)
   return highest
 }
 
+/**
+ * The highest severity of a group that is a state to show: Cleared is skipped, like a severity OpenNMS
+ * does not have; undefined when nothing is left. Used to roll a node's alarms up to one color.
+ */
+export const rollUpSeverity = (severities: Iterable<string | null | undefined>): OnmsSeverityName | undefined =>
+  highestSeverity([...severities].filter(severity => nameOf(severity) !== 'CLEARED'))
+
+/** The part of an alarm that rolls up per node. */
+export interface NodeSeverityAlarm {
+  nodeId?: number
+  severity?: string
+}
+
+/**
+ * Each key's rolled-up severity, grouping the alarms by `keyOf` (a node id, a node label): the one place
+ * a group of alarms becomes one severity. Alarms with no key or no severity, and keys with nothing to
+ * show, are left out.
+ */
+export const aggregateSeveritiesBy = <A extends { severity?: string | null }, K>(
+  alarms: Iterable<A>,
+  keyOf: (alarm: A) => K | null | undefined
+): Map<K, OnmsSeverityName> => {
+  const severitiesByKey = new Map<K, string[]>()
+
+  for (const alarm of alarms) {
+    const key = keyOf(alarm)
+
+    if (key != null && alarm.severity) {
+      const list = severitiesByKey.get(key)
+
+      if (list) {
+        list.push(alarm.severity)
+      } else {
+        severitiesByKey.set(key, [alarm.severity])
+      }
+    }
+  }
+
+  const result = new Map<K, OnmsSeverityName>()
+
+  for (const [key, severities] of severitiesByKey) {
+    const rolled = rollUpSeverity(severities)
+
+    if (rolled !== undefined) {
+      result.set(key, rolled)
+    }
+  }
+
+  return result
+}
+
+/** Node id -> the alarms' rolled-up severity; alarms with no node id, and nodes with nothing to show, are left out. */
+export const aggregateNodeSeverities = (alarms: NodeSeverityAlarm[]): Record<number, OnmsSeverityName> =>
+  Object.fromEntries(aggregateSeveritiesBy(alarms, alarm => alarm.nodeId))
+
 /** Whether the severity is Warning or above. */
 export const isProblemSeverity = (severity: string | null | undefined): boolean => {
   const name = nameOf(severity)
@@ -116,9 +171,12 @@ export const severityTag = (severity: string | null | undefined): OnmsTagSeverit
   return name === undefined ? 'secondary' : SEVERITY_TAGS[name]
 }
 
-/** The CSS custom property that holds the severity's color; the cleared one for an unknown or missing severity. */
+/**
+ * The CSS custom property that holds the severity's color: the same --onms-severity-<key>-bg token the
+ * icons, badges and markers fill with, so the grey `none` one for Cleared and an unknown or missing severity.
+ */
 export const severityColorVar = (severity: string | null | undefined): string =>
-  `--onms-${(nameOf(severity) ?? 'CLEARED').toLowerCase()}`
+  `--onms-severity-${severityKey(severity)}-bg`
 
 /** The CSS class that tints a panel for the severity; undefined for an unknown or missing one. */
 export const severityTintClass = (severity: string | null | undefined): string | undefined => {

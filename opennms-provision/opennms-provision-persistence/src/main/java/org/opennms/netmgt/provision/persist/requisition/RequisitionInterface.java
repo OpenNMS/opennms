@@ -427,7 +427,7 @@ public class RequisitionInterface implements Comparable<RequisitionInterface> {
         if (m_snmpPrimary == PrimaryType.PRIMARY) {
             long otherPrimaryInterfaces = node.getInterfaces().stream()
                     .filter(iface -> PrimaryType.PRIMARY == iface.getSnmpPrimary())
-                    .filter(iface -> !iface.getIpAddr().equals(this.getIpAddr()))
+                    .filter(iface -> iface.getIpAddr() != null && !iface.getIpAddr().equals(this.getIpAddr()))
                     .count();
             if (otherPrimaryInterfaces > 0) {
                 throw new ValidationException("Node foreign ID (" + node.getForeignId() + ") contains multiple primary interfaces. Maximum one is allowed.");

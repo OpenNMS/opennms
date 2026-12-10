@@ -4,7 +4,7 @@ import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { useNodeListStore } from '@/stores/nodeListStore'
 import { FilterTypeEnum } from '@/types/index'
-import { defaultColumns } from '@/components/Nodes/utils'
+import { defaultColumns } from '@/lib/nodeColumns'
 import { SORT } from '@/types/index'
 import { OnmsChip } from '@opennms/onms-ui'
 import { createTestingPinia } from '@pinia/testing'
@@ -50,13 +50,13 @@ vi.mock('@/components/Nodes/hooks/useNodeExport', () => ({
   })
 }))
 
-vi.mock('@/components/Nodes/NodeList/hooks/useNodeQuery', async () => {
+vi.mock('@/lib/nodeQuery', async () => {
   // Real (unmocked) module — delegated to below for buildUpdatedNodeListQueryParameters, so
   // tests that write a searchTerm directly into the store can assert on the ACTUAL request shape
   // (e.g. that a term with FIQL-special characters really does get double-encoded end-to-end),
   // rather than a naive passthrough stub.
-  const actual = await vi.importActual<typeof import('@/components/Nodes/NodeList/hooks/useNodeQuery')>(
-    '@/components/Nodes/NodeList/hooks/useNodeQuery'
+  const actual = await vi.importActual<typeof import('@/lib/nodeQuery')>(
+    '@/lib/nodeQuery'
   )
 
   const makeDefaultFilter = () => ({

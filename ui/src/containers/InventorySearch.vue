@@ -206,7 +206,7 @@ import AboutDialogButton from '@/components/Common/AboutDialogButton.vue'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import InventorySearchHelp from '@/components/InventorySearch/InventorySearchHelp.vue'
 import SearchField from '@/components/InventorySearch/SearchField.vue'
-import { ALL_ASSET_COLUMN_OPTIONS } from '@/components/Nodes/NodeList/hooks/queryStringParser'
+import { ALL_ASSET_COLUMN_OPTIONS } from '@/lib/nodeQueryStringParser'
 import {
   ASSET_CATEGORIES,
   FLOW_OPTIONS,

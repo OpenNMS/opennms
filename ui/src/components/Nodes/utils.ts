@@ -28,7 +28,8 @@ import {
 } from '@/types'
 import { encodeFiqlPattern } from '@/lib/fiql'
 import { isNumber } from '@/lib/utils'
-import { normalizeMacSearch, type InterfaceListMode } from './hooks/useInterfaceListing'
+import { normalizeMacSearch } from '@/lib/macAddress'
+import type { InterfaceListMode } from './hooks/useInterfaceListing'
 
 /**
  * Construct an array of Feather Table CSS classes for the given configured node table columns.
@@ -75,19 +76,6 @@ const isRecentFlow = (lastFlow: unknown, now: number) =>
  */
 export const hasRecentFlows = (node: Node, now = Date.now()): boolean =>
   isRecentFlow(node.lastIngressFlow, now) || isRecentFlow(node.lastEgressFlow, now)
-
-export const defaultColumns: NodeColumnSelectionItem[] = [
-  { id: 'id', label: 'ID', selected: false, order: 0 },
-  { id: 'label', label: 'Node Label', selected: true, order: 1 },
-  { id: 'ipaddress', label: 'IP Address', selected: true, order: 2 },
-  { id: 'location', label: 'Monitoring Location', selected: true, order: 3 },
-  { id: 'foreignSource', label: 'Foreign Source', selected: true, order: 4 },
-  { id: 'foreignId', label: 'Foreign ID', selected: true, order: 5 },
-  { id: 'sysContact', label: 'Sys Contact', selected: false, order: 6 },
-  { id: 'sysLocation', label: 'Sys Location', selected: false, order: 7 },
-  { id: 'sysDescription', label: 'Sys Description', selected: false, order: 8 },
-  { id: 'flows', label: 'Flows', selected: false, order: 9 }
-]
 
 export const getNodeStatusString = (node: Node) => {
   const status = (node?.type ?? ' ').toUpperCase()
