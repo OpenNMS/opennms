@@ -27,19 +27,19 @@ import java.util.List;
 public class FilesystemPermissionException extends Exception {
     private static final long serialVersionUID = 2L;
 
-    /** A path and the access the runtime user lacks on it, e.g. "read" or "write". */
+    /** A path and what is wrong with it, e.g. "needs read and write". */
     public static final class Problem {
         public final Path path;
-        public final String missing;
+        public final String description;
 
-        public Problem(final Path path, final String missing) {
+        public Problem(final Path path, final String description) {
             this.path = path;
-            this.missing = missing;
+            this.description = description;
         }
 
         @Override
         public String toString() {
-            return path + " (needs " + missing + ")";
+            return path + " (" + description + ")";
         }
     }
 
@@ -51,7 +51,7 @@ public class FilesystemPermissionException extends Exception {
         super("Failed to validate " + path + " for access by " + user, e);
         this.path = path;
         this.user = user;
-        this.problems = List.of(new Problem(path, "read"));
+        this.problems = List.of(new Problem(path, "cannot be read"));
     }
 
     public FilesystemPermissionException(final String user, final List<Problem> problems) {

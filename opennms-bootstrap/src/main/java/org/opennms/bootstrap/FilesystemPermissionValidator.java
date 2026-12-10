@@ -27,12 +27,14 @@ import java.nio.file.FileSystemLoopException;
 import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
@@ -44,16 +46,21 @@ import java.util.stream.Collectors;
 /**
  * Checks that the current process (the installer runs as $RUNAS) can read everything OpenNMS reads
  * and write what OpenNMS writes. Ownership is not checked: any owner or mode that grants the access passes.
+ * Writers that an operator must opt into (the REST file editor, Karaf config:edit, HA config sync) are not covered.
  */
 public class FilesystemPermissionValidator {
     public static boolean VERBOSE = false;
     private static final Random RAND = new Random();
     private static final int MAX_PROBLEMS = 1000;
+    private static final int MAX_SPOT_DEPTH = 64;
 
     public static String OPENNMS_HOME = System.getProperty("opennms.home", null);
     public static String DEFAULT_USER = System.getProperty("user.name");
 
     enum Access { READ, WRITE }
+
+    // must exist; reported as a warning when missing
+    private static final Set<String> EXPECTED_DIRS = Set.of("etc", "logs");
 
     // read by OpenNMS, never written: every file must be readable, every directory listable
     public static final String[] READ_DIRS = { "lib", "system", "deploy", "jetty-webapps" };
@@ -64,22 +71,27 @@ public class FilesystemPermissionValidator {
     // written throughout, but could hold loads of user data: spot-check one random path
     public static final String[] SPOTDIRS = { "data", "instances", "share" };
 
+    // where the configuration migrations move retired files; created in $OPENNMS_HOME when missing
+    static final String ARCHIVE_DIR = "etc_archive";
+
     // etc/ must be readable throughout; only the entries below must be writable
 
     // directories (relative to etc) whose entries OpenNMS creates, deletes or renames
     static final Set<String> ETC_WRITABLE_DIRS = Set.of(
             "",                                  // etc itself: new configs, installer output, upgrade archiving
             "datacollection",                    // emptied by the SNMP data collection migration
-            "snmp-graph.properties.d");
+            "report-templates/subreports");      // compiled .jasper files are saved next to the sources
 
     // directories (relative to etc) whose contents are rewritten as well
     static final Set<String> ETC_WRITABLE_TREES = Set.of(
-            "imports",
             "foreign-sources",
             "graphml",
-            "snmptrap-northbounder-mappings.d");
+            "imports",
+            "snmp-graph.properties.d",
+            "snmptrap-northbounder-mappings.d",
+            "wsman-datacollection.d");
 
-    // files directly in etc that OpenNMS rewrites in place
+    // files (relative to etc) that OpenNMS rewrites in place
     static final Set<String> ETC_WRITABLE_FILES = Set.of(
             "collectd-configuration.xml",
             "configured",
@@ -89,33 +101,43 @@ public class FilesystemPermissionValidator {
             "email-northbounder-configuration.xml",
             "ha-configuration.xml",
             "host.key",
-            "include",
             "javamail-configuration.xml",
+            "ksc-performance-reports.xml",
             "libraries.properties",
             "notifd-configuration.xml",
             "notifications.xml",
             "opennms-upgrade-status.properties",
             "org.opennms.features.topology.plugins.topo.asset.xml",
-            "org.ops4j.pax.url.mvn.cfg",
             "poll-outages.xml",
             "poller-configuration.xml",
+            "profile.cfg",
             "scv.jce",
             "scv.pk12",
             "snmptrap-northbounder-configuration.xml",
             "surveillance-views.xml",
             "syslog-northbounder-configuration.xml",
-            "threshd-configuration.xml",
-            "thresholds.xml");
+            "wsman-config.xml",
+            "wsman-datacollection-config.xml");
 
-    // Karaf configs that OpenNMS updates through ConfigAdmin (written back by Felix fileinstall)
     static final List<Pattern> ETC_WRITABLE_PATTERNS = List.of(
-            Pattern.compile("org\\.opennms\\.features\\.topology\\.app\\.icons\\..+\\.cfg"),
-            Pattern.compile("org\\.opennms\\.features\\.topology\\.plugins\\.topo\\.graphml-.+\\.cfg"),
-            Pattern.compile("org\\.opennms\\.netmgt\\.graph\\.provider\\.graphml-.+\\.cfg"),
-            Pattern.compile("org\\.opennms\\.features\\.geocoder(\\..+)?\\.cfg"));
+            // updated through ConfigAdmin and written back by Felix fileinstall
+            Pattern.compile("org\\.opennms\\.features\\.topology\\.app\\.icons\\.[^/]+\\.cfg"),
+            Pattern.compile("org\\.opennms\\.features\\.topology\\.plugins\\.topo\\.graphml-[^/]+\\.cfg"),
+            Pattern.compile("org\\.opennms\\.netmgt\\.graph\\.provider\\.graphml-[^/]+\\.cfg"),
+            Pattern.compile("org\\.opennms\\.features\\.geocoder(\\.[^/]+)?\\.cfg"),
+            // restored from share/etc-pristine by fix-karaf-setup.sh, which bin/install runs first
+            Pattern.compile("(jmx|org\\.apache|org\\.ops4j\\.pax)\\.[^/]+\\.cfg"),
+            Pattern.compile("report-templates/subreports/[^/]+\\.jasper"));
 
     // the paths (and their contents) that should be skipped
     private static final List<Path> SKIP_PATHS = Arrays.asList(Path.of(".git"), Path.of("lost+found"));
+
+    private final List<FilesystemPermissionException.Problem> warnings = new ArrayList<>();
+
+    /** Findings that do not fail the validation, such as broken symlinks, from the last {@link #validate} call. */
+    public List<FilesystemPermissionException.Problem> getWarnings() {
+        return Collections.unmodifiableList(warnings);
+    }
 
     public boolean validate(final String user, Path path) throws FilesystemPermissionException {
         if (path == null) {
@@ -126,7 +148,12 @@ public class FilesystemPermissionValidator {
             System.out.println("Validating: user " + user + " can access " + path + "\n");
         }
 
+        warnings.clear();
         final List<FilesystemPermissionException.Problem> problems = new ArrayList<>();
+
+        if (check(path, Access.READ, problems) != FileVisitResult.CONTINUE) {
+            throw new FilesystemPermissionException(user, problems);
+        }
 
         final Path etc = path.resolve("etc");
         walk(etc, problems, p -> etcAccess(etc.relativize(p)));
@@ -140,6 +167,14 @@ public class FilesystemPermissionValidator {
             spotCheck(path.resolve(dir), problems);
         }
 
+        final Path archive = path.resolve(ARCHIVE_DIR);
+        if (Files.isDirectory(archive)) {
+            check(archive, Access.WRITE, problems);
+        } else {
+            // the migrations have yet to run and must create it
+            check(path, Access.WRITE, problems);
+        }
+
         if (!problems.isEmpty()) {
             throw new FilesystemPermissionException(user, problems);
         }
@@ -148,7 +183,7 @@ public class FilesystemPermissionValidator {
 
     static Access etcAccess(final Path relative) {
         final String rel = relative.toString().replace(File.separatorChar, '/');
-        if (ETC_WRITABLE_DIRS.contains(rel)) {
+        if (ETC_WRITABLE_DIRS.contains(rel) || ETC_WRITABLE_FILES.contains(rel)) {
             return Access.WRITE;
         }
         for (final String tree : ETC_WRITABLE_TREES) {
@@ -156,8 +191,7 @@ public class FilesystemPermissionValidator {
                 return Access.WRITE;
             }
         }
-        if (relative.getNameCount() == 1
-                && (ETC_WRITABLE_FILES.contains(rel) || ETC_WRITABLE_PATTERNS.stream().anyMatch(p -> p.matcher(rel).matches()))) {
+        if (ETC_WRITABLE_PATTERNS.stream().anyMatch(p -> p.matcher(rel).matches())) {
             return Access.WRITE;
         }
         return Access.READ;
@@ -165,8 +199,10 @@ public class FilesystemPermissionValidator {
 
     private void walk(final Path root, final List<FilesystemPermissionException.Problem> problems, final Function<Path, Access> required) {
         if (!Files.exists(root)) {
-            if (VERBOSE) {
-                System.out.println("! expected directory " + root + " was not found. Skipping.");
+            if (EXPECTED_DIRS.contains(root.getFileName().toString())) {
+                warnings.add(new FilesystemPermissionException.Problem(root, "expected directory not found"));
+            } else if (VERBOSE) {
+                System.out.println("! directory " + root + " was not found. Skipping.");
             }
             return;
         }
@@ -186,6 +222,11 @@ public class FilesystemPermissionValidator {
 
                 @Override
                 public FileVisitResult visitFile(final Path file, final BasicFileAttributes attrs) {
+                    if (attrs.isSymbolicLink()) {
+                        // FOLLOW_LINKS only reports the link itself when its target cannot be reached
+                        warnings.add(new FilesystemPermissionException.Problem(file, "broken symlink"));
+                        return FileVisitResult.CONTINUE;
+                    }
                     return check(file, required.apply(file), problems);
                 }
 
@@ -194,20 +235,21 @@ public class FilesystemPermissionValidator {
                     // FileSystemLoopException: a symlink back into the tree, already visited
                     if (!isSkipped(file) && !(exc instanceof FileSystemLoopException)) {
                         // e.g. a directory that cannot be listed, so preVisitDirectory never saw it
-                        problems.add(new FilesystemPermissionException.Problem(file, describe(required.apply(file), true)));
+                        problems.add(new FilesystemPermissionException.Problem(file,
+                                describe(required.apply(file), Files.isDirectory(file, LinkOption.NOFOLLOW_LINKS))));
                     }
                     return problems.size() >= MAX_PROBLEMS ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
                 }
             });
         } catch (final IOException e) {
-            problems.add(new FilesystemPermissionException.Problem(root, "read (" + e.getMessage() + ")"));
+            problems.add(new FilesystemPermissionException.Problem(root, "cannot be read: " + e.getMessage()));
         }
     }
 
     private void spotCheck(final Path dirPath, final List<FilesystemPermissionException.Problem> problems) {
         if (!Files.exists(dirPath)) {
             if (VERBOSE) {
-                System.out.println("! expected directory " + dirPath + " was not found. Skipping.");
+                System.out.println("! directory " + dirPath + " was not found. Skipping.");
             }
             return;
         }
@@ -218,14 +260,9 @@ public class FilesystemPermissionValidator {
             return;
         }
 
-        File deepest;
-        try {
-            deepest = dirPath.toRealPath().toFile();
-        } catch (final IOException e) {
-            problems.add(new FilesystemPermissionException.Problem(dirPath, "read (" + e.getMessage() + ")"));
-            return;
-        }
-        while (deepest.isDirectory()) {
+        // report paths below dirPath as found, not canonicalized; the depth cap stops symlink loops
+        File deepest = dirPath.toFile();
+        for (int depth = 0; depth < MAX_SPOT_DEPTH && deepest.isDirectory(); depth++) {
             File[] files = deepest.listFiles(File::isDirectory);
             if (files == null) {
                 problems.add(new FilesystemPermissionException.Problem(deepest.toPath(), describe(Access.WRITE, true)));
@@ -241,12 +278,7 @@ public class FilesystemPermissionValidator {
             if (remainders.isEmpty()) {
                 break;
             }
-            try {
-                deepest = remainders.get(RAND.nextInt(remainders.size())).getCanonicalFile();
-            } catch (final IOException e) {
-                problems.add(new FilesystemPermissionException.Problem(deepest.toPath(), "read (" + e.getMessage() + ")"));
-                return;
-            }
+            deepest = remainders.get(RAND.nextInt(remainders.size()));
             if (check(deepest.toPath(), Access.WRITE, problems) != FileVisitResult.CONTINUE) {
                 return;
             }
@@ -280,9 +312,9 @@ public class FilesystemPermissionValidator {
 
     private static String describe(final Access required, final boolean directory) {
         if (required == Access.WRITE) {
-            return directory ? "read, write and execute" : "read and write";
+            return directory ? "needs read, write and execute" : "needs read and write";
         }
-        return directory ? "read and execute" : "read";
+        return directory ? "needs read and execute" : "needs read";
     }
 
     public static void main(final String[] args) throws Exception {
@@ -307,6 +339,8 @@ public class FilesystemPermissionValidator {
             System.err.println("\nERROR: " + user + " lacks access OpenNMS needs in " + path + ":");
             e.problems.forEach(p -> System.err.println("  " + p));
             System.err.println();
+        } finally {
+            validator.getWarnings().forEach(w -> System.err.println("WARNING: " + w));
         }
     }
 }

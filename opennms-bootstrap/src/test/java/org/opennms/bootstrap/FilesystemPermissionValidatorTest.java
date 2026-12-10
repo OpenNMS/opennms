@@ -22,8 +22,6 @@
 package org.opennms.bootstrap;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 
 import java.io.IOException;
@@ -64,6 +62,10 @@ public class FilesystemPermissionValidatorTest {
     }
 
     private static void delete(final Path path) throws IOException {
+        if (Files.isSymbolicLink(path)) {
+            Files.delete(path);
+            return;
+        }
         // restore access first so the walk and the deletes succeed
         Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"));
         if (Files.isDirectory(path)) {
@@ -80,13 +82,24 @@ public class FilesystemPermissionValidatorTest {
         Files.setPosixFilePermissions(home.resolve(file), PosixFilePermissions.fromString(mode));
     }
 
+    private FilesystemPermissionValidator validator;
+
     private Set<Path> problems() {
+        return problems(home);
+    }
+
+    private Set<Path> problems(final Path root) {
+        validator = new FilesystemPermissionValidator();
         try {
-            new FilesystemPermissionValidator().validate("opennms", home);
+            validator.validate("opennms", root);
             return Set.of();
         } catch (final FilesystemPermissionException e) {
-            return e.problems.stream().map(p -> home.relativize(p.path)).collect(Collectors.toSet());
+            return e.problems.stream().map(p -> root.relativize(p.path)).collect(Collectors.toSet());
         }
+    }
+
+    private Set<Path> warnings() {
+        return validator.getWarnings().stream().map(p -> home.relativize(p.path)).collect(Collectors.toSet());
     }
 
     @Test
@@ -135,18 +148,68 @@ public class FilesystemPermissionValidatorTest {
 
     @Test
     public void testEtcAccess() {
-        assertEquals(FilesystemPermissionValidator.Access.WRITE, FilesystemPermissionValidator.etcAccess(Path.of("")));
-        assertEquals(FilesystemPermissionValidator.Access.WRITE, FilesystemPermissionValidator.etcAccess(Path.of("foreign-sources/pending/x.xml")));
-        assertEquals(FilesystemPermissionValidator.Access.WRITE, FilesystemPermissionValidator.etcAccess(Path.of("org.opennms.features.geocoder.google.cfg")));
-        assertEquals(FilesystemPermissionValidator.Access.READ, FilesystemPermissionValidator.etcAccess(Path.of("datacollection/mib2.xml")));
-        assertEquals(FilesystemPermissionValidator.Access.READ, FilesystemPermissionValidator.etcAccess(Path.of("examples/poller-configuration.xml")));
-        assertEquals(FilesystemPermissionValidator.Access.READ, FilesystemPermissionValidator.etcAccess(Path.of("importsfoo.xml")));
+        for (final String path : new String[] { "", "foreign-sources/pending/x.xml", "org.opennms.features.geocoder.google.cfg",
+                "ksc-performance-reports.xml", "wsman-datacollection.d/windows.xml", "snmp-graph.properties.d/mib2-graph.properties",
+                "report-templates/subreports", "report-templates/subreports/a.jasper", "jmx.acl.org.apache.karaf.bundle.cfg",
+                "org.ops4j.pax.url.mvn.cfg", "profile.cfg" }) {
+            assertEquals(path, FilesystemPermissionValidator.Access.WRITE, FilesystemPermissionValidator.etcAccess(Path.of(path)));
+        }
+        for (final String path : new String[] { "datacollection/mib2.xml", "examples/poller-configuration.xml", "importsfoo.xml",
+                "thresholds.xml", "threshd-configuration.xml", "include", "report-templates/subreports/a.jrxml",
+                "report-templates/a.jasper", "examples/jmx.acl.cfg", "examples/profile.cfg" }) {
+            assertEquals(path, FilesystemPermissionValidator.Access.READ, FilesystemPermissionValidator.etcAccess(Path.of(path)));
+        }
     }
 
     @Test
     public void testMissingDirectoriesAreSkipped() throws IOException {
         Files.delete(home.resolve("system/b.jar"));
         Files.delete(home.resolve("system"));
-        assertTrue(problems().isEmpty());
+        assertEquals(Set.of(), problems());
+        assertEquals(Set.of(), warnings());
+    }
+
+    @Test
+    public void testMissingEtcIsAWarning() throws IOException {
+        delete(home.resolve("etc"));
+        assertEquals(Set.of(), problems());
+        assertEquals(Set.of(Path.of("etc")), warnings());
+    }
+
+    @Test
+    public void testBrokenSymlinkIsAWarning() throws IOException {
+        Files.createSymbolicLink(home.resolve("system/gone.jar"), home.resolve("lib/gone.jar"));
+        assertEquals(Set.of(), problems());
+        assertEquals(Set.of(Path.of("system/gone.jar")), warnings());
+    }
+
+    @Test
+    public void testUnreadableHomeFails() throws IOException {
+        chmod(".", "---------");
+        assertEquals(Set.of(Path.of("")), problems());
+    }
+
+    @Test
+    public void testHomeMustBeWritableUntilTheArchiveExists() throws IOException {
+        chmod(".", "r-xr-xr-x");
+        assertEquals(Set.of(Path.of("")), problems());
+        chmod(".", "rwxr-xr-x");
+        Files.createDirectory(home.resolve("etc_archive"));
+        chmod(".", "r-xr-xr-x");
+        assertEquals(Set.of(), problems());
+        chmod("etc_archive", "r-xr-xr-x");
+        assertEquals(Set.of(Path.of("etc_archive")), problems());
+    }
+
+    @Test
+    public void testHomeBehindASymlinkReportsPathsBelowIt() throws IOException {
+        final Path links = Files.createTempDirectory("fspv-link");
+        try {
+            final Path link = Files.createSymbolicLink(links.resolve("home"), home);
+            chmod("share/rrd/y.jrb", "r--r--r--");
+            assertEquals(Set.of(Path.of("share/rrd/y.jrb")), problems(link));
+        } finally {
+            delete(links);
+        }
     }
 }

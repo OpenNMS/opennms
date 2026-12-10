@@ -233,7 +233,8 @@ public class Installer {
             if (e.problems.size() > MAX_REPORTED_PERMISSION_PROBLEMS) {
                 LOG.error("  ... and {} more", e.problems.size() - MAX_REPORTED_PERMISSION_PROBLEMS);
             }
-            LOG.error("Grant that access (ownership does not matter), or run '{}/bin/fix-permissions' as root to make '{}' the owner of everything.", m_opennms_home, getRunas());
+            LOG.error("Grant that access (ownership does not matter), or make '{}' the owner of everything by running"
+                    + " '{}/bin/fix-permissions' as root (with -f when RUNAS is not 'opennms').", getRunas(), m_opennms_home);
             System.out.println();
 
             if (m_validate_ownership) {
@@ -684,7 +685,11 @@ public class Installer {
         final var user = getRunas();
 
         final Path opennmsHome = Paths.get(m_opennms_home);
-        validator.validate(user, opennmsHome);
+        try {
+            validator.validate(user, opennmsHome);
+        } finally {
+            validator.getWarnings().forEach(w -> LOG.warn("{}", w));
+        }
     }
 
     protected String getRunas() throws IOException {
