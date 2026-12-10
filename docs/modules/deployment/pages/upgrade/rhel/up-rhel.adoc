@@ -80,6 +80,9 @@ If any `.rpmnew` or `.rpmsave` files exist within the configuration directory, s
 ${OPENNMS_HOME}/bin/install -dis
 ----
 +
+WARNING: If the installer stops with a permission error, such as "Permission denied" or "is not writable by that account", run `/opt/opennms/bin/fix-permissions` as root, then run the installer again.
+The installer runs as the user that {page-component-title} runs as (`opennms` by default) and needs read and write access to the {page-component-title} files, which it may not have for files that have altered permissions.
++
 The upgrade may take some time.
 An "Upgrade completed successfully!" message confirms that the upgrade has completed.
 If you do not get this message, check the output of the install command for any errors.
