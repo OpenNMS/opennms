@@ -115,9 +115,22 @@
   --onms-severity-none-bg: var(--onms-cleared);
   --onms-severity-none-fg: #ffffff;
 
-  // Availability badges (AvailabilityBadge): the normal level shares the severity-normal colors.
-  --onms-availability-normal-bg: var(--onms-severity-normal-bg);
-  --onms-availability-normal-fg: var(--onms-severity-normal-fg);
+  // Availability figures (AvailabilityBadge): the level's text colour on a chip of its severity
+  // colour mixed into the panel surface. Mixed over the surface rather than transparent, so a chip
+  // looks the same, and keeps its contrast, on a Dashboard row with a severity tint of its own.
+  // The text has tokens of its own because a severity colour is a fill and not always usable as
+  // text: warning yellow is 1.25:1 on white, so this theme's warning text is a dark amber.
+  // tests/styles/severityTokens.test.ts evaluates these chips and holds each text to 4.5:1 on its
+  // chip and on the bare surface.
+  --onms-availability-critical-text: var(--onms-severity-critical-bg);
+  --onms-availability-critical-chip: color-mix(in srgb, var(--onms-severity-critical-bg) 12%, var(--onms-surface));
+  --onms-availability-warning-text: #806300;
+  // 40%, not 12%: a chip shows by its colour, not its contrast (critical's and normal's are 1.2:1
+  // on white), and 12% of a pale yellow left almost none. No yellow chip can reach 2:1 on white,
+  // because the yellow itself is 1.25:1; a darker one turns mustard and needs near-black text.
+  --onms-availability-warning-chip: color-mix(in srgb, var(--onms-severity-warning-bg) 40%, var(--onms-surface));
+  --onms-availability-normal-text: var(--onms-severity-normal-bg);
+  --onms-availability-normal-chip: color-mix(in srgb, var(--onms-severity-normal-bg) 12%, var(--onms-surface));
 }
 
 .open-dark {
@@ -165,7 +178,13 @@
   --onms-severity-none-bg: var(--onms-cleared);
   --onms-severity-none-fg: #0a0c1b;
 
-  // Availability badges, as in the light theme.
-  --onms-availability-normal-bg: var(--onms-severity-normal-bg);
-  --onms-availability-normal-fg: var(--onms-severity-normal-fg);
+  // Availability figures, as in the light theme, with a 14% tint for each level so the chips show
+  // on the dark card. Critical text is a lighter red than the icon's: #ef4444 is only 4.07:1 on its
+  // chip.
+  --onms-availability-critical-text: var(--p-red-400);
+  --onms-availability-critical-chip: color-mix(in srgb, var(--onms-severity-critical-bg) 14%, var(--onms-surface));
+  --onms-availability-warning-text: var(--onms-severity-warning-bg);
+  --onms-availability-warning-chip: color-mix(in srgb, var(--onms-severity-warning-bg) 14%, var(--onms-surface));
+  --onms-availability-normal-text: var(--onms-severity-normal-bg);
+  --onms-availability-normal-chip: color-mix(in srgb, var(--onms-severity-normal-bg) 14%, var(--onms-surface));
 }

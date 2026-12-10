@@ -108,3 +108,10 @@ Attributes are extracted from the HTTP responses using a regular expression.
 | instrumentation.log
 | Collection statistics used to populate the xref:operation:deep-dive/admin/logging/log-reader.adoc[Instrumentation Log Reader].
 |===
+
+== Collection timing metrics
+
+Collectd publishes collection timers over JMX under `+org.opennms.netmgt.collectd:name=collections*+`, overall and for each service name.
+They report the average, minimum, and maximum collection time, and the collections per second.
+{page-component-title} collects them and graphs them under the *Collectd Collection Stats* resource.
+The same rules apply as for the xref:reference:daemons/daemon-config-files/pollerd.adoc[Pollerd] poll timers.

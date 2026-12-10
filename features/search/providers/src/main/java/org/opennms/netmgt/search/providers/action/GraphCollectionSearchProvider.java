@@ -55,7 +55,7 @@ public class GraphCollectionSearchProvider implements SearchProvider {
     public SearchResult query(SearchQuery query) {
         final Collection<GraphCollection> reportList = graphCollectionService.getCollectionMap().values();
         final List<SearchResultItem> results = reportList.stream()
-                .filter(report -> QueryUtils.matches(report.getTitle(), query.getInput()))
+                .filter(report -> QueryUtils.matchesAll(report.getTitle(), query.getTokens()))
                 .sorted(Comparator.comparing(GraphCollection::getTitle))
                 .map(report -> {
                     final SearchResultItem result = new SearchResultItem();

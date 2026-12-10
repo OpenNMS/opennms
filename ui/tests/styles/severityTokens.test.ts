@@ -20,33 +20,9 @@
 /// License.
 ///
 
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import * as sass from 'sass'
 import { describe, expect, it } from 'vitest'
-
-// happy-dom cannot compute CSS custom properties, so the stylesheets are compiled with sass, as
-// the build does, and the custom properties are resolved here through their var() chains.
-const SRC = resolve(__dirname, '../../src')
-
-const compile = (file: string): string => sass.compile(resolve(SRC, file), {
-  importers: [{
-    findFileUrl: (url: string) => url.startsWith('@/') ? new URL(pathToFileURL(resolve(SRC, url.slice(2)))) : null
-  }],
-  logger: sass.Logger.silent
-}).css
-
-// The declarations of the first rule with exactly this selector (after a rule or a comment).
-const rule = (css: string, selector: string): string => {
-  const match = new RegExp(`(^|\\}|\\*/)\\s*${selector.replaceAll('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)
-
-  expect(match, `${selector} rule`).not.toBeNull()
-
-  return match![2]!
-}
-
-const customProperties = (declarations: string): Map<string, string> =>
-  new Map([...declarations.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1]!, m[2]!.trim()]))
+import OpenNMSPreset from '@/theme/opennms-preset'
+import { compile, compileStyles, customProperties, rule } from './styleTestUtils'
 
 // A theme's value for a custom property, following var() through the theme block and then :root.
 // Every --onms-* token must be defined here; another one (PrimeVue's --p-*) is set at runtime, so
@@ -78,12 +54,11 @@ const menu = compile('styles/onms-theme.scss')
 const themes = [['light', '.open-light'], ['dark', '.open-dark']] as const
 
 describe('severity theme tokens', () => {
-  it.each(themes)('%s theme draws Normal in the success green, icon and availability badge alike', (_name, selector) => {
+  it.each(themes)('%s theme draws Normal in the success green, icon and availability figure alike', (_name, selector) => {
     const value = resolver(spa, selector)
 
     expect(value('--onms-severity-normal-bg')).toBe(value('--onms-success'))
-    expect(value('--onms-availability-normal-bg')).toBe(value('--onms-success'))
-    expect(value('--onms-availability-normal-fg')).toBe(value('--onms-severity-normal-fg'))
+    expect(value('--onms-availability-normal-text')).toBe(value('--onms-success'))
   })
 
   it('draws Critical in the error red in light, and the red error icon colour in dark', () => {
@@ -114,9 +89,31 @@ describe('severity theme tokens', () => {
     }
   })
 
+  // PrimeVue sets its own tokens at runtime, so a value that stops at one is read from the preset:
+  // a palette shade (--p-red-400) from Aura's primitives, which definePreset merges in, or the
+  // content background from the scheme. definePreset types its result as Aura's preset, which
+  // declares neither our overrides nor the merge.
+  const preset = OpenNMSPreset as unknown as {
+    primitive: Record<string, Record<string, string>>
+    semantic: { colorScheme: Record<string, { content: { background: string }}> }
+  }
+
+  const fromPrimeVue = (raw: string, scheme: string): string => {
+    const shade = /^var\(--p-([a-z]+)-(\d+)\)$/.exec(raw)
+
+    if (shade) {
+      return preset.primitive[shade[1]!]![shade[2]!]!.toLowerCase()
+    }
+
+    if (raw === 'var(--p-content-background)') {
+      return preset.semantic.colorScheme[scheme]!.content.background.toLowerCase()
+    }
+
+    return raw.toLowerCase()
+  }
+
   // The rule onms-theme.scss states: each glyph is whichever of white and near-black contrasts more
-  // with its circle. PrimeVue's own tokens are set at runtime, so their values are given here.
-  const PRIMEVUE = new Map([['var(--p-red-500)', '#ef4444']])
+  // with its circle.
   const GLYPHS = ['#ffffff', '#0a0c1b']
 
   const luminance = (hex: string): number => {
@@ -132,18 +129,65 @@ describe('severity theme tokens', () => {
     return (hi! + 0.05) / (lo! + 0.05)
   }
 
-  it.each(themes)('%s theme draws each severity glyph in the higher-contrast of white and near-black', (_name, selector) => {
+  it.each(themes)('%s theme draws each severity glyph in the higher-contrast of white and near-black', (name, selector) => {
     const value = resolver(spa, selector)
 
     for (const key of ['critical', 'major', 'minor', 'warning', 'normal', 'indeterminate', 'none']) {
-      const raw = value(`--onms-severity-${key}-bg`)
-      const bg = PRIMEVUE.get(raw) ?? raw
+      const bg = fromPrimeVue(value(`--onms-severity-${key}-bg`), name)
 
       expect(bg, `${key} circle`).toMatch(/^#[0-9a-f]{6}$/i)
 
       const best = [...GLYPHS].sort((a, b) => contrast(bg, b) - contrast(bg, a))[0]
 
       expect(value(`--onms-severity-${key}-fg`).toLowerCase(), `${key} glyph on ${bg}`).toBe(best)
+    }
+  })
+
+  // AvailabilityBadge draws a figure in --onms-availability-<level>-text on --onms-availability-<level>-chip,
+  // a color-mix() of a severity colour into the surface. The chip is computed here from the
+  // expression as written in onms-theme.scss, the way the browser mixes it, and the text must hold
+  // body-text contrast on it, and on the bare surface, so the text tokens also work without a chip.
+  const MIX = /^color-mix\(in srgb, var\((--[\w-]+)\) (\d+(?:\.\d+)?)%, var\((--[\w-]+)\)\)$/
+  const hexChannels = (hex: string): number[] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+  const mix = (top: string, bottom: string, share: number): string => {
+    const [t, b] = [hexChannels(top), hexChannels(bottom)]
+
+    return '#' + t.map((c, i) => Math.round(c * share + b[i]! * (1 - share)).toString(16).padStart(2, '0')).join('')
+  }
+
+  it.each(themes)('%s theme draws each availability figure at 4.5:1 or better, on its chip and on the bare surface', (name, selector) => {
+    const value = resolver(spa, selector)
+    const hexOf = (token: string): string => fromPrimeVue(value(token), name)
+    const surface = hexOf('--onms-surface')
+
+    for (const key of ['critical', 'warning', 'normal']) {
+      const expression = value(`--onms-availability-${key}-chip`)
+      const parts = MIX.exec(expression)
+
+      expect(parts, `${key} chip is a color-mix() of two tokens: ${expression}`).not.toBeNull()
+
+      const [, top, share, bottom] = parts!
+      const chip = mix(hexOf(top!), hexOf(bottom!), Number(share) / 100)
+      const text = hexOf(`--onms-availability-${key}-text`)
+
+      for (const colour of [text, chip, surface]) {
+        expect(colour, `${key} colours resolve to hex`).toMatch(/^#[0-9a-f]{6}$/)
+      }
+
+      expect(contrast(text, chip), `${key} text ${text} on chip ${chip}`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(text, surface), `${key} text ${text} on ${surface}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('colours each availability level from its own tokens in AvailabilityBadge', () => {
+    const badge = compileStyles('components/Common/AvailabilityBadge.vue')
+
+    // The level's own rule, not the one it shares with the other levels for the chip's shape.
+    for (const key of ['critical', 'warning', 'normal']) {
+      const declarations = rule(badge, `.availability-badge--${key}`)
+
+      expect(declarations).toContain(`color: var(--onms-availability-${key}-text)`)
+      expect(declarations).toContain(`background: var(--onms-availability-${key}-chip)`)
     }
   })
 })

@@ -185,10 +185,11 @@ public class JdbcFilterDao implements FilterDao, InitializingBean {
                 }
             }
         } catch (final FilterParseException e) {
-            LOG.warn("Filter Parse Exception occurred getting node map.", e);
+            // The caller decides whether this is worth reporting, the rule may be user input
+            LOG.debug("Filter Parse Exception occurred getting node map.", e);
             throw new FilterParseException("Filter Parse Exception occurred getting node map: " + e.getLocalizedMessage(), e);
         } catch (final SQLException e) {
-            LOG.warn("SQL Exception occurred getting node map.", e);
+            LOG.debug("SQL Exception occurred getting node map.", e);
             throw new FilterParseException("SQL Exception occurred getting node map: " + e.getLocalizedMessage(), e);
         } catch (final Throwable e) {
             LOG.error("Exception getting database connection.", e);
@@ -686,12 +687,10 @@ public class JdbcFilterDao implements FilterDao, InitializingBean {
             regex.appendTail(tempStringBuff);
             if (tempStringBuff.substring(tempIndex).indexOf('\'') > -1) {
                 final String message = "Unmatched ' in filter rule '" + rule + "'";
-				LOG.error(message);
                 throw new FilterParseException(message);
             }
             if (tempStringBuff.substring(tempIndex).indexOf('"') > -1) {
                 final String message = "Unmatched \" in filter rule '" + rule + "'";
-				LOG.error(message);
                 throw new FilterParseException(message);
             }
             sqlRule = tempStringBuff.toString();
