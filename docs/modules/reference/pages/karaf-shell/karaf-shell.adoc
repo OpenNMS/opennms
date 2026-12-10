@@ -614,11 +614,74 @@ endif::[]
 |opennms:threshold-clear-all
 |Clears all threshold states
 |Enabled By Default
+|opennms:threshold-config-export
+|Prints the stored threshold groups or threshd packages as XML
+|Enabled By Default
+|opennms:threshold-config-import
+|Replaces all stored threshold groups or all stored threshd packages with the content of an XML file
+|Enabled By Default
+|opennms:threshold-def-add
+|Adds a threshold or an expression to a threshold group
+|Enabled By Default
+|opennms:threshold-def-delete
+|Deletes a threshold or an expression from a threshold group
+|Enabled By Default
+|opennms:threshold-def-list
+|Lists the thresholds and expressions of a threshold group
+|Enabled By Default
+|opennms:threshold-def-show
+|Shows one threshold or expression of a threshold group
+|Enabled By Default
+|opennms:threshold-def-update
+|Changes a threshold or an expression of a threshold group
+|Enabled By Default
 |opennms:threshold-details
 |Prints the details of a specific threshold state
 |Enabled By Default
 |opennms:threshold-enumerate
 |Enumerates threshold states
+|Enabled By Default
+|opennms:threshold-group-create
+|Creates an empty threshold group
+|Enabled By Default
+|opennms:threshold-group-delete
+|Deletes a threshold group that no threshd package uses
+|Enabled By Default
+|opennms:threshold-group-list
+|Lists the threshold groups
+|Enabled By Default
+|opennms:threshold-group-show
+|Shows one threshold group and its thresholds and expressions
+|Enabled By Default
+|opennms:threshold-group-update
+|Changes the name or the RRD repository of a threshold group
+|Enabled By Default
+|opennms:threshold-package-create
+|Creates a threshd package without services
+|Enabled By Default
+|opennms:threshold-package-delete
+|Deletes a threshd package
+|Enabled By Default
+|opennms:threshold-package-list
+|Lists the threshd packages
+|Enabled By Default
+|opennms:threshold-package-service-add
+|Adds a service to a threshd package
+|Enabled By Default
+|opennms:threshold-package-service-delete
+|Deletes a service from a threshd package
+|Enabled By Default
+|opennms:threshold-package-service-list
+|Lists the services of a threshd package
+|Enabled By Default
+|opennms:threshold-package-service-update
+|Changes a service of a threshd package
+|Enabled By Default
+|opennms:threshold-package-show
+|Shows one threshd package and its services
+|Enabled By Default
+|opennms:threshold-package-update
+|Changes a threshd package
 |Enabled By Default
 |opennms:topo-delete-history
 |Deletes history of all users
