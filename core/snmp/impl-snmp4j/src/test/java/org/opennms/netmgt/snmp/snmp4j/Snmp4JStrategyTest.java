@@ -21,12 +21,20 @@
  */
 package org.opennms.netmgt.snmp.snmp4j;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
 
+import java.util.concurrent.CompletableFuture;
+
 import org.junit.Test;
+import org.opennms.core.test.Level;
+import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.snmp.SnmpAgentConfig;
+import org.opennms.netmgt.snmp.SnmpAgentTimeoutException;
+import org.opennms.netmgt.snmp.SnmpException;
+import org.opennms.netmgt.snmp.SnmpValue;
 import org.snmp4j.PDU;
 import org.snmp4j.PDUv1;
 import org.snmp4j.ScopedPDU;
@@ -91,4 +99,30 @@ public class Snmp4JStrategyTest {
         assertEquals(config.getPrivProtocol(), privProocol);
     }
 
+    @Test
+    public void agentTimeoutIsNotLoggedAgainOnSynchronousRequests() {
+        MockLogAppender.setupLogging();
+        final SnmpAgentTimeoutException timeout = new SnmpAgentTimeoutException(InetAddressUtils.addr("192.0.2.1"));
+
+        final CompletableFuture<SnmpValue[]> direct = new CompletableFuture<>();
+        direct.completeExceptionally(timeout);
+        assertArrayEquals(new SnmpValue[] { null }, Snmp4JStrategy.awaitResponse(direct));
+
+        // as completed by the ResponseListener in send()
+        final CompletableFuture<SnmpValue[]> wrapped = new CompletableFuture<>();
+        wrapped.completeExceptionally(new SnmpException(timeout));
+        assertArrayEquals(new SnmpValue[] { null }, Snmp4JStrategy.awaitResponse(wrapped));
+
+        MockLogAppender.assertNotGreaterOrEqual(Level.INFO);
+    }
+
+    @Test
+    public void otherFailuresAreLoggedAtErrorOnSynchronousRequests() {
+        MockLogAppender.setupLogging();
+        final CompletableFuture<SnmpValue[]> future = new CompletableFuture<>();
+        future.completeExceptionally(new SnmpException("boom"));
+
+        assertArrayEquals(new SnmpValue[] { null }, Snmp4JStrategy.awaitResponse(future));
+        MockLogAppender.assertLogAtLevel(Level.ERROR);
+    }
 }

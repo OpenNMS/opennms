@@ -34,8 +34,8 @@ import org.opennms.netmgt.search.api.SearchProvider;
 import org.opennms.netmgt.search.api.SearchQuery;
 import org.opennms.netmgt.search.api.SearchResult;
 import org.opennms.netmgt.search.api.SearchResultItem;
-import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.api.UrlUtils;
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 
 public class ServiceSearchProvider implements SearchProvider {
 
@@ -52,9 +52,9 @@ public class ServiceSearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(final SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder builder = new CriteriaBuilder(OnmsServiceType.class)
-                .ilike("name", QueryUtils.ilike(input))
+                .and(TokenRestrictions.ilikeAll("name", tokens))
                 .orderBy("name")
                 .distinct();
         final int totalCount = serviceTypeDao.countMatching(builder.toCriteria());;

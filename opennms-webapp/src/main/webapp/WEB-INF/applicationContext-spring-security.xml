@@ -36,6 +36,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -79,6 +80,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -253,6 +255,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -275,6 +278,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -308,6 +312,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -554,6 +559,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -570,6 +576,7 @@
 
     <http-basic entry-point-ref="xRequestedWithAwareBasicAuthEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -600,6 +607,7 @@
     <!-- Basic auth, as in the main block. Bad credentials also get the plain 401. -->
     <http-basic entry-point-ref="noStoreUnauthorizedEntryPoint" />
 
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
   </http>
@@ -626,6 +634,14 @@
         <!-- see NMS-14716 -->
         <beans:bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
           <beans:constructor-arg name="pattern" value="/element/rescan.jsp"/>
+          <beans:constructor-arg name="httpMethod" value="POST"/>
+        </beans:bean>
+        <beans:bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
+          <beans:constructor-arg name="pattern" value="/element/rescan"/>
+          <beans:constructor-arg name="httpMethod" value="POST"/>
+        </beans:bean>
+        <beans:bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
+          <beans:constructor-arg name="pattern" value="/asset/modifyAsset"/>
           <beans:constructor-arg name="httpMethod" value="POST"/>
         </beans:bean>
         <beans:bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
@@ -723,8 +739,21 @@
     <intercept-url pattern="/admin/classification/index.jsp" access="hasAnyRole('ROLE_FLOW_MANAGER','ROLE_ADMIN')" />
     <intercept-url pattern="/admin/**" access="hasAnyRole('ROLE_ADMIN')" />
     <intercept-url pattern="/rtc/post/**" access="hasAnyRole('ROLE_RTC')" />
-    <intercept-url pattern="/element/rescan.jsp" access="hasAnyRole('ROLE_ADMIN')" />
-    
+    <intercept-url pattern="/element/rescan*" access="hasAnyRole('ROLE_ADMIN')" />
+
+    <!-- Web UI actions that change data. ROLE_READONLY users cannot use them. ROLE_ADMIN can always use them.
+         The patterns end in '*' to also match the 'ByFilter' form of a handler and the '.htm' form of /event/acknowledge. -->
+    <intercept-url pattern="/alarm/acknowledge*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/alarm/changeSeverity*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/alarm/ticket/**" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/event/acknowledge*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/notification/acknowledge*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/asset/modifyAsset*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/element/ManageSnmpIntf*" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <!-- The KSC report editor. /KSC/formProcView.htm and /KSC/formProcMain.htm also serve the report view, thus they are not in this list. -->
+    <intercept-url pattern="/KSC/formProcReport.htm" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+    <intercept-url pattern="/KSC/formProcGraph.htm" access="hasRole('ROLE_ADMIN') or (hasRole('ROLE_USER') and !hasRole('ROLE_READONLY'))" />
+
     <intercept-url pattern="/frontpage.htm" access="hasAnyRole('ROLE_USER','ROLE_DASHBOARD')" />
     <intercept-url pattern="/dashboard.jsp" access="hasAnyRole('ROLE_USER','ROLE_DASHBOARD')" />
     <intercept-url pattern="/VAADIN/**" access="hasAnyRole('ROLE_USER','ROLE_DASHBOARD')" />
@@ -759,6 +788,7 @@
     <logout logout-url="/j_spring_security_logout" success-handler-ref="openNMSlLogoutSuccessHandler" invalidate-session="true"/>
 
     <!-- added for custom authentication filter -->
+    <custom-filter after="SECURITY_CONTEXT_FILTER" ref="sessionPasswordCheckFilter"/>
     <custom-filter position="PRE_AUTH_FILTER" ref="attributePreAuthFilter"/>
     <custom-filter after="PRE_AUTH_FILTER" ref="headerPreAuthFilter"/>
     <custom-filter position="LAST" ref="authFilterEnabler"/>
@@ -778,6 +808,10 @@
   <beans:bean id="authFilterEnabler" class="org.opennms.web.springframework.security.AuthFilterEnabler">
     <beans:property name="filterManager" ref="filterManager" />
     <beans:property name="groupDao" ref="groupDao" />
+  </beans:bean>
+
+  <beans:bean id="sessionPasswordCheckFilter" class="org.opennms.web.springframework.security.SessionPasswordCheckFilter">
+    <beans:constructor-arg ref="userManager" />
   </beans:bean>
 
   <!-- Custom Authentication Filter -->

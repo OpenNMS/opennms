@@ -51,6 +51,7 @@ import javax.annotation.PostConstruct;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -206,6 +207,21 @@ public class EventConfPersistenceService {
                     .merge(row.sourceName(), row.enabled(), Boolean::logicalOr);
         }
         return result;
+    }
+
+    /**
+     * The names of all stored sources in evaluation order (first evaluated first), disabled ones and
+     * sources without enabled events included: the order the event configuration page shows.
+     */
+    @Transactional(readOnly = true)
+    public List<String> findSourceNamesInEvaluationOrder() {
+        final List<String> names = new ArrayList<>();
+        for (final EventConfSource source : eventConfSourceDao.findAllByFileOrder()) {
+            names.add(source.getName());
+        }
+        // findAllByFileOrder is ascending, and the highest fileOrder is evaluated first
+        Collections.reverse(names);
+        return names;
     }
 
     /** What {@link #upsertEventConfSourceEvent} did, and to which row. */

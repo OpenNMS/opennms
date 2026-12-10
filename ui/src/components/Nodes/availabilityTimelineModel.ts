@@ -21,15 +21,10 @@
 ///
 
 import { NodeAvailability } from '@/types'
-import { NodeOutageTimeline, NodeOutageTimelineEntry } from '@/types/nodeAvailabilityTimeline'
+import { AvailabilityClass } from '@/types/availability'
+import { NodeOutageTimeline, NodeOutageTimelineEntry, TimelineWindow } from '@/types/nodeAvailabilityTimeline'
 import { formatInDisplayZone } from '@/lib/displayTimeZone'
 import { ipInterfaceStatus, monitoredServiceStatus } from './utils'
-
-/** The window the panel is showing, in epoch milliseconds. */
-export interface TimelineWindow {
-  start: number
-  end: number
-}
 
 /** One outage, already clamped to the window and expressed as percentages of it. */
 export interface TimelineSegment {
@@ -52,9 +47,6 @@ export interface TimelineSegment {
   /** Still down when the window ends, so its right edge is a cut rather than an end. */
   openAtWindowEnd: boolean
 }
-
-/** Which badge colour a figure earns, by the node's configured thresholds. */
-export type AvailabilityClass = 'normal' | 'warning' | 'critical'
 
 export interface AvailabilityThresholds {
   normal: number

@@ -268,13 +268,14 @@ import { drawOnCanvas } from '@sigma/export-image'
 import { PALETTE_DRAG_MIME, type PaletteDragPayload } from '@/components/Topology/dragTypes'
 import { useTopologyStore } from '@/stores/topologyStore'
 import { useAppStore } from '@/stores/appStore'
-import { DEFAULT_NODE_COLOR, severityColor } from '@/components/Topology/severity'
+import { DEFAULT_NODE_COLOR, createSeverityColors } from '@/components/Topology/severity'
+import { readCssColor } from '@/lib/themeColors'
 import {
   DEVICE_ICON_SVG,
   deviceIconImage,
   powerStateForIconKey,
   resolveDeviceIcon
-} from '@/components/Topology/deviceIcons'
+} from '@/lib/topology/deviceIcons'
 import {
   LABEL_PREFIX,
   SHAPE_PREFIX,
@@ -283,7 +284,7 @@ import {
   placedIdFor,
   paletteIdFromPlacedId,
   nodeIdFromPlacedId
-} from '@/components/Topology/nodeIds'
+} from '@/lib/topology/nodeIds'
 import { computeEdgeCurvatures, layoutDiscoveredGraph, layoutHierarchyGraph,
   clampToRect
 } from '@/components/Topology/layout'
@@ -303,7 +304,7 @@ import {
   DARK_TILE_FILTER,
   type ExportMapResult,
   type GraphPoint
-} from '@/components/Topology/geo'
+} from '@/lib/topology/geo'
 import DOMPurify from 'dompurify'
 import { OnmsIconButton } from '@opennms/onms-ui'
 import ChevronLeft from '@opennms/onms-ui/icons/navigation/ChevronLeft.vue'
@@ -323,6 +324,8 @@ import type {
 
 const store = useTopologyStore()
 const appStore = useAppStore()
+// node colors for the reducer, read once per theme (cleared by the theme watcher below)
+const severityColors = createSeverityColors()
 
 /**
  * Resolve a node's persisted icon override to an image URL the sigma image
@@ -657,7 +660,7 @@ const mountSigma = (g: Graph) => {
       if (resolvedNodeId !== null) {
         const severity = store.severities[resolvedNodeId]
         if (severity) {
-          res = { ...res, color: severityColor(severity) }
+          res = { ...res, color: severityColors.colorFor(severity) }
         }
       }
       // Icon resolution, most specific first: a user-chosen override, then the
@@ -2725,10 +2728,7 @@ const onShapeDrawEnd = () => {
  * cannot use a CSS variable. Presentation only; persisted colors stay
  * theme-independent (see DEFAULT_NODE_COLOR).
  */
-const themeColor = (token: string, fallback: string): string => {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(token).trim()
-  return value || fallback
-}
+const themeColor = (token: string, fallback: string): string => readCssColor(token) || fallback
 
 const accentColor = (): string => themeColor('--onms-topology-accent', DEFAULT_NODE_COLOR)
 
@@ -2877,10 +2877,14 @@ watch(
   { deep: true }
 )
 
-// Re-derive the canvas-drawn label default when the app theme flips.
+// Re-derive the canvas-drawn label default and the severity colors when the app theme flips.
+// setTheme applies the theme class before this watcher runs, so the repaint reads the new tokens.
 watch(
   () => appStore.theme,
-  () => applyViewStyle()
+  () => {
+    severityColors.clear()
+    applyViewStyle()
+  }
 )
 
 /* ---- Ghost links (assisted composition) -------------------------------- */
@@ -3245,7 +3249,7 @@ const applyGeoLayout = () => {
   }
   const g = graph
   const locatedIds: string[] = []
-  const locations: import('@/components/Topology/geo').GeoPoint[] = []
+  const locations: import('@/lib/topology/geo').GeoPoint[] = []
   const parked: string[] = []
   g.forEachNode((id) => {
     const nodeId = nodeIdFromPlacedId(id)

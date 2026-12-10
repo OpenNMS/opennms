@@ -4,7 +4,7 @@
   <parent>
     <groupId>org.opennms</groupId>
     <artifactId>opennms</artifactId>
-    <version>37.0.0-SNAPSHOT</version>
+    <version>38.0.0-SNAPSHOT</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
   <artifactId>opennms-full-assembly</artifactId>
@@ -484,8 +484,6 @@
                 <feature>opennms-syslogd-listener-camel-netty</feature>
                 <feature>opennms-trapd</feature>
                 <feature>opennms-util</feature>
-                <feature>jax-rs-connector</feature>
-                <feature>jax-rs-shell-commands</feature>
                 <feature>opennms-osgi-core-rest</feature>
                 <feature>org.json</feature>
                 <feature>postgresql</feature>

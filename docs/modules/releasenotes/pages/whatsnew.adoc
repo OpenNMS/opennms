@@ -1,239 +1,106 @@
-[[releasenotes-37]]
+[[releasenotes-38]]
 
-= What's New in OpenNMS {page-component-title} 37
+= What's New in OpenNMS {page-component-title} 38
 
 == System requirements and Dependencies
 
-* Java 21: OpenNMS {page-component-title} requires JDK 21.
-* PostgreSQL 14 or higher: This version of OpenNMS {page-component-title} requires a supported version of PostgreSQL.
+* Java 25: OpenNMS {page-component-title} requires JDK 25.
+* PostgreSQL 14 to 18: OpenNMS {page-component-title} requires a supported version of PostgreSQL in this range.
+* Elasticsearch 7.17 to 9.x and OpenSearch 2.x to 3.x: OpenNMS {page-component-title} supports both for flow storage. The Elasticsearch Drift plugin is not required.
 
-== New features and important changes
-
-=== Spring, Hibernate, and Camel platform upgrade
-The core application frameworks have been upgraded to currently supported versions:
-Spring Framework 5.3, Spring Security 5.8, Hibernate 5.6, Hibernate Validator 6.2, and Apache Camel 3.22.
-The OpenNMS-patched forks of Spring, Spring Security, and Hibernate have been removed in favor of stock releases,
-and Eclipse Gemini Blueprint has been replaced by an OpenNMS Spring OSGi extender.
-
-Most installations require no action, but there are behavior and compatibility changes for installations with
-custom Spring Security configuration (SSO, LDAP), custom Camel routes, or plugins that use the OpenNMS persistence APIs.
-See xref:spring-hibernate-upgrade.adoc[Spring, Hibernate, and Camel Platform Upgrade] for details.
+== New features
 
 === Elasticsearch Drift plugin no longer required for flows
-Flow series and total queries now compute proportional per-bucket sums with inline Painless scripts instead of the `proportional_sum` aggregation from the https://github.com/OpenNMS/elasticsearch-drift-plugin[Elasticsearch Drift plugin].
-This removes the need to install a plugin build that exactly matches the Elasticsearch version, and allows flow data to be stored on stock Elasticsearch or OpenSearch clusters.
-Flow totals and series values may increase after upgrading, because the plugin undercounts traffic when a query window does not align with the graph resolution.
-See xref:operation:deep-dive/flows/basic.adoc#flows-drift-plugin[Elasticsearch Drift plugin] for details, including how to keep using the plugin.
+Flow queries no longer need the Elasticsearch Drift plugin, so you can store flows on a stock Elasticsearch or OpenSearch cluster.
+Flow queries now use inline Painless scripts; if your cluster restricts inline scripts, allow them before you upgrade.
+Flow totals can increase after the upgrade, because the plugin counted too little traffic.
+See xref:operation:deep-dive/flows/basic.adoc[Flows] for details.
 
 === Faster IP address filtering (IPLIKE)
+Filter expressions that use IPLIKE now run as indexed native PostgreSQL `inet` comparisons, and the compiled iplike extension is no longer needed.
+The upgrade builds new indexes, which can take several minutes on a large `events` table; set the system property `org.opennms.iplike.native=false` to restore the previous query behavior.
 
-Filter expressions that use IPLIKE are now translated to native PostgreSQL `inet` comparisons where possible, and new expression indexes on the `ipinterface`, `events`, `alarms`, and `notifications` tables let the database answer them without scanning every row.
-This primarily benefits large environments: filter evaluation and event searches by IP address that previously took seconds to minutes generally complete in milliseconds.
+=== Threshold configuration moved to DB with new UI
+The upgrade moves `thresholds.xml` and `threshd-configuration.xml` into the database and archives the files in `etc_archive/`.
+Use the *Administration -> Configure Thresholds* page, or the REST API under `/api/v2/thresholding` and `/api/v2/threshd`, to manage thresholds, threshold groups, and threshd packages.
+The legacy JSP editor at `admin/thresholds/index.htm` is removed.
+See xref:development:rest/thresholds-rest-api.adoc[Thresholds REST API (v2)] for details.
 
-Expressions that cannot be translated (for example, patterns that contain an IPv6 zone identifier, or that expand to many separate address ranges, such as `*.*.*.1`) continue to use the `iplike` stored procedure.
-The bundled PL/pgSQL implementation of `iplike` has been reworked for speed and is installed automatically during the upgrade; installs that use the optional compiled iplike extension keep it, but it is no longer needed.
-On installs that use the compiled extension, translated expressions follow the PL/pgSQL implementation's semantics; the one visible difference is the match-all patterns (`*.*.*.*` and `*:*:*:*:*:*:*:*`), which now match every non-null address regardless of address family, as they always have under the PL/pgSQL implementation.
-Hexadecimal digits in IPv6 addresses and patterns now match regardless of case; previously, addresses stored with uppercase digits never matched.
-The upgrade builds the new indexes, which can take several minutes on an `events` table with tens of millions of rows that have an IP address.
-If necessary, set the system property `org.opennms.iplike.native=false` to restore the previous query behavior.
+=== Users, groups and roles moved to the DB
+The upgrade moves `users.xml`, `groups.xml` and `security-roles.properties` into the database and archives the files in `etc_archive/`.
+New pages replace the JSP pages for users, groups and on-call roles.
+The v1 `/rest/users` and `/rest/groups` APIs are deprecated.
+See xref:operation:deep-dive/user-management/user-data-in-database.adoc[Users, Groups and Roles in the Database] for the upgrade steps.
+
+=== Syslog over TCP and TLS
+Syslogd on Core and Minion can now receive syslog messages over TCP, with optional TLS and client certificate authentication.
+TCP is off by default, and the UDP listener is not changed.
+See xref:operation:deep-dive/events/sources/syslog.adoc[Syslog] for the configuration.
+
+=== Kafka producer metric identifiers
+Metric messages from the Kafka producer now carry an `agent_protocol` for each resource and a `metric_id` for each attribute.
+The `metric_id` identifies the metric at its source, for example the OID for SNMP or the MBean attribute for JMX.
+See xref:operation:deep-dive/kafka-producer/kafka-producer.adoc#metric-identifiers[Metric identifiers] for details.
+
+=== Kafka producer alarm stream and clear modes
+The Kafka producer has two alarm options.
+With `alarmSyncClear`, alarm synchronization publishes a deleted alarm with severity `CLEARED` and does not write a `null` record.
+With `alarmStream`, the alarm topic is an append-only stream.
+See xref:operation:deep-dive/kafka-producer/configure-kafka.adoc#alarm-stream-mode[Alarm stream mode] for details.
+
+=== Mutual TLS for collectors
+The Prometheus, HTTP, and XML/JSON collectors can present a client certificate with the `key-store` parameters.
+See xref:reference:performance-data-collection/collectors/prometheus.adoc#ga-performance-mgmt-collectors-prometheus-collector-tls[Prometheus collector] and xref:reference:performance-data-collection/collectors/http.adoc#ref-collector-http-tls[HTTP collector] for details.
+
+=== Graph Collections replace KSC Reports
+KSC Reports are now Graph Collections, with new pages in the Vue UI under *Dashboards -> Graph Collections*.
+You can add graphs from the custom performance graph builder to a collection, and export a collection to PDF.
+Existing reports in `etc/ksc-performance-reports.xml` continue to work.
+
+=== New pages in the web UI
+These pages are new in the Vue UI:
+
+* *Dashboard (Preview)*: a configurable dashboard with panels for alarms, outages, availability, Top-N, and metric charts. Open it with the *Try the new Dashboard* button on the home page.
+* *Administration -> Notifications Config (Preview)*: event notifications, destination paths, and path outages.
+* *Administration -> Scheduled Outages*
+* *Administration -> Surveillance Categories*
+* *Distributed Monitoring -> Manage Minions and Locations*
+* *Distributed Monitoring -> Manage Applications*
+* *Inventory -> Search Inventory*
+* *Manage Inventory -> Manage WS-Man*
+
+The legacy pages for Minions, Locations, and Search Inventory are removed.
+
+=== Search improvements
+The central search now ranks results by relevance and matches all words of the input in any order.
+The event and alarm advanced searches have a new *UEI Contains* filter, which accepts `_` and `%` as wildcards.
+
+=== Thread pool sizes apply on reload
+Pollerd, Collectd, Snmpinterfacepollerd, Enlinkd, and Provisiond now apply changed thread counts on a `reloadDaemonConfig` event.
+A restart is no longer necessary.
+
+=== Sentinel database connection pool is configurable
+Set the `+OPENNMS_DATABASE_CONNECTION_*+` environment variables to change the size of the Sentinel connection pool.
+The defaults are not changed: each Sentinel keeps 50 connections open.
+
+=== Timestamps and log rotation for `output.log`
+Each line in `output.log` now has a timestamp.
+The RPM and Debian packages install a logrotate configuration that rotates the file at 100 MB and keeps four files.
 
 === Trap audit log
 Trapd on core and Minion can now write one line per received SNMP trap, with the sender address and trap OID, to a dedicated `trap-audit.log`.
 It is disabled by default and is enabled by setting the `trap-audit` logger to `INFO` in `etc/log4j2.xml` (core) or `etc/org.ops4j.pax.logging.cfg` (Minion).
 See xref:reference:daemons/daemon-config-files/trapd.adoc#trap-audit-log[Trap audit log].
 
-=== Legacy navigation bar removed
-The legacy FreeMarker navigation bar and the `?oldmenu=true` switch that selected it have been removed.
-
-* `maps.htm` and `dashboards.htm` now return 404; the Maps and Dashboards entries of the side menu replace them.
-* If you edited `${OPENNMS_HOME}/jetty-webapps/opennms/WEB-INF/dispatcher-servlet.xml` and kept your copy during the upgrade (Debian/Ubuntu packages ask about it), or supply one through the container's `/opt/opennms-jetty-webinf-overlay`, re-apply your changes to the new file: the old one refers to classes that have been removed, and the web UI does not start with it.
-* `menu-template-default.json` is the default menu shipped with the product, identical to the stock `menu-template.json`; do not edit it.
-* Admin-only entries now carry `roles` in `menu-template.json`.
-* Package upgrades replace `menu-template.json`, so a customized copy is lost: back it up before upgrading and re-apply your changes to the new file. A copy supplied through the container's `/opt/opennms-jetty-webinf-overlay` is kept; compare it with `menu-template-default.json` to pick up the new `roles`.
-* `locationMatch` in menu templates is ignored.
-* The "Action" results of the central search ("Open ...") now come from `menu-template.json` and follow the same `roles` as the menu.
-* The search "Open ..." results are cached per user for up to 5 minutes. They pick up edits to the menu template, and a user's changed roles (which take effect at the user's next login), within that time. The side menu picks up both on the next page load.
-* Pages displayed inside an iframe, both legacy JSP pages and the `ui/` app, no longer show the menu, and pressing Escape does not bring it back. To keep the menu in a frame, put `-with-header` in the frame's name, for example `<iframe name="noc-with-header" src="...">`. See xref:operation:deep-dive/admin/configuration/http-security-headers.adoc[HTTP Security Headers].
-
-=== Trends removed
-The Trends page has been removed from the Dashboards menu and from the product. `etc/trend-configuration.xml` is no longer read and can be deleted.
-
-=== Charts removed
-The Charts page, its JFreeChart rendering and the `features/charts` module have been removed from the Dashboards menu and from the product. `etc/chart-configuration.xml` and its configuration model go with it; the file is no longer read.
-
-=== Heatmap removed
-The Heatmap page has been removed from the Dashboards menu and from the product, together with the `/rest/heatmap` endpoint and the `org.opennms.heatmap.*` system properties, which are no longer read.
-The `getHeatMapItemsForEntity` methods are gone from the internal `AlarmDao` and `OutageDao` interfaces; they were not part of the Integration API.
-A `org.opennms.web.console.centerUrl` that still names the heatmap or trend box is skipped when the legacy home page renders.
-
-=== AMQP integration removed
-The AMQP event forwarder, event receiver and alarm northbounder (`opennms-amqp-*` Karaf features) have been removed, together with their `org.opennms.features.amqp.*` configuration PIDs, the `opennms-camel-amqp` feature and the Qpid JMS client.
-Before upgrading, remove `opennms-amqp-event-forwarder`, `opennms-amqp-event-receiver` and `opennms-amqp-alarm-northbounder` from `featuresBoot` in `etc/org.apache.karaf.features.cfg` and from any file under `etc/featuresBoot.d/`.
-A stale entry in `featuresBoot` is skipped at startup, but a stale entry in a `featuresBoot.d` file stops every feature listed in that directory from being installed.
-The `etc/org.opennms.features.amqp.eventforwarder.cfg`, `etc/org.opennms.features.amqp.eventreceiver.cfg` and `etc/org.opennms.features.amqp.alarmnorthbounder.cfg` files are no longer used and can be deleted.
-
-=== Statsd removed
-The Metrics Statistics (statsd) page and the Statsd daemon have been removed, together with `etc/statsd-configuration.xml` and the `CORE_SERVICE_STATSD_ENABLED` variable.
-A Statsd entry left in an existing `etc/service-configuration.xml` is ignored with a warning at startup and can be deleted, as can `etc/statsd-configuration.xml`.
-The "TOP 20 nodes by I/O Wait" database report and the response-time offenders section of the Response Time Summary report, which only Statsd could feed, are removed as well.
-Existing rows in the `statisticsreport` tables are left in place and continue to be purged by Vacuumd.
-
-=== Tl1d removed
-The TL1 autonomous message daemon (Tl1d) has been removed, together with `etc/tl1d-configuration.xml`, its example file and its configuration model.
-It could no longer be enabled in `etc/service-configuration.xml`, so running systems are not affected; a leftover `etc/tl1d-configuration.xml` is no longer read and can be deleted.
-The `uei.opennms.org/api/tl1d/message/autonomous` event definition is kept.
-
-=== Reportd removed
-The Reportd daemon, which ran the reports listed in `etc/reportd-configuration.xml` on a schedule, has been removed together with that file, its configuration model and the `opennms-reportd` module.
-It could no longer be enabled in `etc/service-configuration.xml`, so running systems are not affected; a leftover `etc/reportd-configuration.xml` is no longer read and can be deleted.
-On-demand and scheduled database reports from the web UI are not affected, and reports Reportd persisted earlier stay listed with their stored format.
-
-=== SNMP datacollection config moved to DB with new UI
-The contents of `etc/datacollection-config.xml` and `etc/datacollection/\*.xml` are migrated into the database during the upgrade process, and the original files are moved to `etc_archive/`.
-After upgrade, manage SNMP data collection through the *Administration -> Manage SNMP Data Collection Config* page (or the REST API under `/api/v2/datacollectionconf`).
-Direct edits to the archived XML files no longer take effect.
-
-=== SNMP MIB compiler: new UI and REST API
-The SNMP MIB compiler has a new UI and a REST API under `/api/v2/mibs`.
-Use the *Tools -> SNMP MIB Compiler* page to upload, view, edit, compile, and delete MIB files.
-From a compiled MIB, you can generate event definitions, an SNMP data collection group, and graph templates.
-Generated event definitions and data collection groups are stored in the database, the same as manual uploads on the event configuration and SNMP data collection pages.
-When you generate event definitions, the page warns about UEIs that other event sources already define.
-Before it saves the events, it shows which existing definitions the new ones replace and asks you to confirm.
-A new event source is evaluated before all existing sources.
-The generated definitions do not contain alarm data, so unless you add it before the save, traps that an existing definition turned into alarms no longer create or clear alarms.
-Graph templates are written to `etc/snmp-graph.properties.d/`.
-
-The legacy Vaadin MIB compiler (`admin/mibCompiler.jsp`) has been removed, together with the `vaadin-snmp-events-and-metrics` Karaf feature.
-That feature also held the unlinked Vaadin event and SNMP collection editors (`admin/manageEvents.jsp`, `admin/manageSnmpCollections.jsp`), which edited XML files that now live in the database.
-Use the *Manage Event Configurations* and *Manage SNMP Data Collection Config* pages instead.
-Before upgrading, remove `vaadin-snmp-events-and-metrics` from the Karaf boot features:
-
-* In `featuresBoot` in `etc/org.apache.karaf.features.cfg`, a stale entry is skipped at startup, but remove it to keep the file current.
-* In a file under `etc/featuresBoot.d/`, a stale entry stops every feature listed in that directory from being installed, for example plugins and the Kafka producer.
-{page-component-title} still starts, but the Karaf extender health check reports a failure, and `karaf.log` contains `No matching features for vaadin-snmp-events-and-metrics/0.0.0`.
-
-=== Snmp Config file `snmp-config.xml` moved to DB with new UI
-The contents of `snmp-config.xml` are migrated into the database during the upgrade process,
-and the original file is moved to `etc_archive/`.
-
-After upgrade, manage SNMP configuration through the *Integrations -> SNMP Agent Configuration* page
-(or the REST v2 API under `/api/v2/snmp-config`). Direct edits to the archived XML file no longer take effect.
-
-The new UI supports definition lookup by IP address and location, profile management, and supports both IPv4 and IPv6.
-
-The legacy file-based SNMP credential encryption feature (the `org.opennms.snmp.encryption.enabled` property
-and the `snmp-config-encrypt` / `snmp-config-decrypt` Karaf commands) has been removed.
-The upgrade handles existing encrypted configurations automatically.
-For protecting SNMP credentials, use Secure Credentials Vault (SCV) metadata expressions in your SNMP configuration.
-
-See xref:development:rest/snmp_configuration.adoc[SNMP Configuration REST API] for details.
-
-=== Trapd Config file `trapd-configuration.xml` moved to DB with new UI
-The contents of `trapd-configuration.xml` are migrated into the database during the upgrade process,
-and the original file is moved to `etc_archive/`.
-
-After upgrade, manage trapd configuration through the *Integrations -> Trap Configuration* page
-(or the REST v2 API under `/api/v2/trapd`). Direct edits to the archived XML file no longer take effect.
-
-See xref:development:rest/trapd-rest-api.adoc[Trapd REST API (v2)] for details.
-
-=== Threshold configuration moved to DB with new UI
-The contents of `thresholds.xml` and `threshd-configuration.xml` are migrated into the database during the
-upgrade process, and the original files are moved to `etc_archive/`.
-
-After upgrade, manage thresholds through the *Administration -> Configure Thresholds* page (or the REST v2
-API under `/api/v2/thresholding` and `/api/v2/threshd`). Direct edits to the archived XML files no longer
-take effect.
-
-The page also covers threshd packages and services, which previously had no UI at all, and adds creating,
-renaming and deleting threshold groups, which previously required editing the XML by hand.
-
-The legacy JSP threshold editor at `admin/thresholds/index.htm` has been removed. Update any bookmarks or
-external links to `ui/index.html#/threshold-config`.
-
-See xref:development:rest/thresholds-rest-api.adoc[Thresholds REST API (v2)] for details.
-
-=== Environment variable support in service configuration
-Individual services in `service-configuration.xml` can now be enabled or disabled at runtime via environment variables,
-using the pattern `CORE_SERVICE_<NAME>_ENABLED`. For example, set `CORE_SERVICE_TELEMETRYD_ENABLED=false`
-to disable Telemetryd without editing the configuration file.
-
-This is particularly useful for containerized deployments where service composition is controlled via environment.
-Existing `enabled="true|false"` values in the file remain the default when no environment variable is set.
-
-NOTE: The `Manager` and `Eventd` services must always be enabled and cannot be disabled via environment variable.
-
-=== Ticketing plugin is now automatic
-
-The `OSGiBasedTicketerPlugin` is now the default ticketer plugin.
-Ticketing is automatically enabled when an OSGi-based ticketer plugin is installed and disabled when it is removed.
-The `NullTicketerPlugin` and the `opennms.ticketer.plugin` property have been removed.
-
-IMPORTANT: Remove any `opennms.ticketer.plugin` line from `etc/opennms.properties` and `etc/opennms.properties.d/` before upgrading.
-Older releases, including the Docker stock config, shipped `opennms.ticketer.plugin=org.opennms.netmgt.ticketd.NullTicketerPlugin` by default, so it's likely present even if you never touched your config -- leaving it in causes a `ClassNotFoundException` on startup.
-An `opennms.ticketer.plugin=...OSGiBasedTicketerPlugin` entry is also now redundant and can be removed.
-The `opennms.alarmTroubleTicketEnabled` property is no longer required but can still be used to explicitly enable or disable ticketing.
-
-=== MCP server for AI agents
-{page-component-title} can now be accessed by AI agents through the https://modelcontextprotocol.io[Model Context Protocol] (MCP): installing the optional `opennms-mcp-server` feature exposes tools to query nodes and alarms, acknowledge or clear alarms, and send events, governed by the user's existing roles.
-See xref:development:oia/mcp-server.adoc[MCP Server] for installation and details.
-
-=== Light and dark mode for the Vue UI
-The Vue-based web UI now supports a light/dark theme toggle, in addition to the system-default option.
-
-=== File `eventconf.xml` moved to DB
-The contents of the file `eventconf.xml` will be stored in the database during the upgrade process and all files in `etc/events` will be moved to `etc_archive`.
-These events will not be imported into the database.
-
-After upgrade, manage event configurations through the *Administration -> Manage Event Configurations* page
-(or the REST API under `/api/v2/eventconf`).
-
-See xref:operation:deep-dive/events/event-configuration.adoc#migrating-event-files-after-upgrade[Migrating event files after upgrade] for the steps to re-upload your customized event files from `etc_archive/events/`.
-
-=== Users, groups and roles moved to the DB
-{page-component-title} now stores users, groups, on-call roles and custom security roles in the database.
-The upgrade copies `users.xml`, `groups.xml` and `security-roles.properties` into the database and moves the files to `etc_archive`; new pages replace the JSP pages for users, groups and on-call roles, and the v1 `/rest/users` and `/rest/groups` APIs are deprecated.
-
-See xref:operation:deep-dive/user-management/user-data-in-database.adoc[Users, Groups and Roles in the Database] for the upgrade steps and all changes.
-
-=== ActiveMQ store and JVM temp directory moved out of the Karaf cache
-`java.io.tmpdir` moved from `$\{OPENNMS_HOME}/data/tmp` to `$\{OPENNMS_HOME}/tmp`, and the embedded ActiveMQ broker's on-disk store (`activemq.data`) moved from `$\{OPENNMS_HOME}/data/tmp/activemq` to `$\{OPENNMS_HOME}/var/activemq`.
-
-To keep the previous behavior, see xref:operation:deep-dive/admin/configuration/startup.adoc[Startup Configuration], or xref:reference:configuration/core-docker.adoc[Core Docker] for container deployments.
-
-=== WSMan WinRS support, WsManShellMonitor, and WsManShellDetector
-The OpenNMS WSMan library has added support for WinRS remote shell commands.
-A corresponding monitor and detector have been added to leverage these new capabilities.
-
-=== WSMan Kerberos message encryption
-The OpenNMS WSMan library has added support for Kerberos message encryption over unencrypted channels.
-The existing configuration has been extended to take advantage of this new feature.
-This should greatly reduce friction when deploying WS-Man / WinRM-based monitoring on Windows.
-
-=== Custom Performance Graphs preview
-A preview interface has been added to eventually replace the previous Ad-Hoc Graphing workflow with a more modern UI that takes advantage of current OpenNMS REST APIs for nodes, resources, and metric measurements.
-
-=== Notifd modernization
-The `notifd` daemon has had much of its underlying software infrastructure modernized, including mail libraries, to improve support for modern protocols.
-
-=== Kafka producer JSON payloads for metrics
-The Kafka producer feature now supports producing metric payloads to Kafka as JSON format.
-
-=== OpenAPI docs improvements
-There are extensive improvements to how our OpenAPI docs are generated and rendered.
-This includes more reliable rendering with reduced load times as well as expected payloads and responses for many more API endpoints.
-
-=== Karaf shell pubkey auth
-Support has been added for configuring Karaf shell authentication using ssh public keys.
+=== Startup event
+{page-component-title} now sends `uei.opennms.org/internal/opennmsStarted` when all of its services have started.
+The event carries the version and the startup time in seconds, measured from the start of the JVM.
+No notification is configured for this event by default; to be notified when {page-component-title} restarts, create a notification for `opennmsStarted`.
 
 === Poll and collection timing metrics
-Pollerd and Collectd now publish timers over JMX, both overall and per service name, under `org.opennms.netmgt.poller:name=polls*` and `org.opennms.netmgt.collectd:name=collections*`.
-They report average, minimum, and maximum poll and collection times along with polls and collections per second.
-The overall timers combine every service, so the per-service timers are generally more useful for timing.
-Failed polls and collections are timed as well, often at their full timeout including retries, and poll times include any Minion queueing, so a few unreachable nodes can raise a service's average.
-The average, minimum, and maximum are weighted toward recent values, but a single slow poll can remain the maximum for up to about half a day.
-OpenNMS collects them about itself and graphs them under the *Pollerd Poll Stats* and *Collectd Collection Stats* resources.
+Pollerd and Collectd now publish poll and collection timers over JMX, overall and for each service, under `+org.opennms.netmgt.poller:name=polls*+` and `+org.opennms.netmgt.collectd:name=collections*+`.
+The timers include failed polls and collections, and the time in the Minion queue.
+{page-component-title} graphs them under the *Pollerd Poll Stats* and *Collectd Collection Stats* resources.
 
 === EnhancedLinkd executor graphs
 OpenNMS now collects EnhancedLinkd's discovery executor statistics about itself over JMX and graphs its threads, task rates, and queue.
@@ -241,10 +108,18 @@ If you customized `etc/jmx-datacollection-config.xml`, the upgrade keeps your co
 To add them, copy the `OpenNMS:Name=EnhancedLinkd` `mbean` element from `share/etc-pristine/jmx-datacollection-config.xml` into your file.
 
 === LDAP services are polled by default
-The default `etc/poller-configuration.xml` now polls the `LDAP` service with the LDAP monitor on port 389 in the `example1` package.
-Previously, provisioning detected LDAP but never polled it, so after upgrading, interfaces with a detected LDAP service start being monitored, and an unreachable LDAP server can raise outages and notifications.
-If you customized `etc/poller-configuration.xml`, the upgrade keeps your copy and LDAP stays unpolled; to poll it, copy the `LDAP` `service` and `monitor` elements from `share/etc-pristine/poller-configuration.xml` into your file.
-To keep LDAP unpolled on an install that uses the shipped file, set the `LDAP` service's `status` to `off`.
+The default `etc/poller-configuration.xml` now polls the `LDAP` service on port 389 in the `example1` package.
+After the upgrade, interfaces with a detected LDAP service are monitored, and an unreachable LDAP server can cause outages and notifications.
+To keep LDAP unpolled, set the `status` of the `LDAP` service to `off`.
+If you customized `etc/poller-configuration.xml`, the upgrade keeps your file and LDAP stays unpolled.
+
+=== Updated example event files
+Three example event files in `$\{OPENNMS_HOME}/etc/examples/events/` have changed.
+Copies already uploaded to the database are not replaced; upload a file again through the UI or the `POST /api/v2/eventconf/upload` REST endpoint to pick up its changes.
+
+* `APC.events.xml`: `communicationEstablished` now clears the `communicationLost` alarm instead of the on-battery alarm. The upgrade also corrects uploaded copies that still carry the shipped clear-key, so this fix needs no upload.
+* `Cisco.events.xml`: the `clogMessageDiscarded` definition, which matched every Cisco syslog-message (clog) trap and discarded it, has been removed, and the clog alarm reduction key now includes the message name. Uploaded copies are not changed by the upgrade, because clog traps would then start creating events and alarms that an installation has not had before.
+* `Syslogd.events.xml`: each syslog facility now has one definition per severity, under the facility name that Syslogd puts in the UEI. Definitions for facility 3 (`system`) and `Debug` definitions for `alert`, `audit`, `authpriv`, `clock`, `ftp`, and `ntp` have been added, the facility 6 definitions have been renamed from `lpr` to `lpd`, and the `daemon` definitions, which no facility produces, have been removed; before, events from the missing facilities and severities had no matching definition. Uploaded copies are not changed by the upgrade, because it would have to change definitions in a source that may have been edited or renamed, and these events are still received without them.
 
 === Plugin Management page
 Administrators can fetch a plugin KAR from its GitHub releases or upload one from the web UI, review structural and compatibility checks, choose which of its top-level features to start, stage it into `deploy/` together with a `featuresBoot.d` boot file, list deployed plugins (including those installed by hand), and unload one again.
@@ -252,273 +127,169 @@ Karaf loads a staged plugin within seconds; when its manifest sets `Karaf-Featur
 
 == Breaking changes
 
-=== Kafka SASL/OAUTHBEARER endpoint URLs are blocked by default
-The Kafka client libraries have been upgraded to 3.9.1, which adds the `org.apache.kafka.sasl.oauthbearer.allowed.urls` system property for CVE-2025-27817.
-Core, Minion, and Sentinel now ship that property with an empty value in `etc/opennms.properties` and `etc/system.properties`, so the client contacts no token or JWKS endpoint URL.
-If you authenticate to Kafka with SASL/OAUTHBEARER, set the property to a comma-separated list of your endpoint URLs before upgrading.
-Other SASL mechanisms, such as SCRAM, are not affected.
-See xref:deployment:core/message-broker/kafka.adoc[Kafka message broker] for the client configuration.
+=== JDK 25 is required
+Core, Minion, and Sentinel now require JDK 25 and do not start on JDK 21.
+Install JDK 25 before you upgrade.
+The RPM and Debian packages depend on OpenJDK 25.
 
-=== Jakarta Mail migration and OAuth2 (XOAUTH2) SMTP support
-All mail sending and reading now uses Jakarta Mail 2.1 (Eclipse Angus) instead of JavaMail 1.4; existing `javamail-configuration.xml` and `javamail-configuration.properties` files load unchanged.
-The JMTA local-MTA transport is gone (`use-jmta` is still accepted, but mail is sent over SMTP to the configured mail host), `<javamail-property>` entries now reach the mail session instead of being ignored, and SSL/TLS connections now verify that the server certificate covers the mail host.
-See xref:operation:deep-dive/notifications/configuration.adoc#mail-tls[Mail server TLS] for the TLS properties, and xref:operation:deep-dive/admin/configuration/token-authentication.adoc[token authentication] for the OAuth2 (XOAUTH2) SMTP authentication that Microsoft 365 and Gmail now require.
+=== gRPC IPC server requires a complete TLS configuration
+With `tls.enabled=true`, the gRPC IPC server does not start when the certificate or the private key is not set or cannot be read.
+It logs an error.
+Make sure that `server.cert.filepath` and `server.private.key.filepath` are correct before you upgrade.
 
-=== Scripted (BSF) notifications now run on JSR-223
-`BSFNotificationStrategy` executes scripts through the Java scripting API instead of the retired Apache Bean Scripting Framework; existing scripts generally keep working, but see xref:operation:deep-dive/notifications/strategies/scripting.adoc[Scripted Notifications] for the deprecated parameters and behavior changes.
+[[boot-feature-startup-failure]]
+=== Startup fails when a boot feature is missing or invalid
+{page-component-title} Core no longer starts when a boot feature entry is missing or invalid; Minion and Sentinel start, but their health check fails.
+Before you upgrade, remove the entries of removed features from `etc/featuresBoot.d/`.
+See xref:deployment:core/boot-features.adoc[].
 
-=== Slack and Mattermost notification strategies replaced by a webhook strategy
-`SlackNotificationStrategy` and `MattermostNotificationStrategy` have been removed in favor of `WebhookNotificationStrategy`, which takes the URL, method, headers, and body from the notification command and so can also target Microsoft Teams, Discord, and non-chat endpoints.
-The `org.opennms.netmgt.notifd.slack.*` and `org.opennms.netmgt.notifd.mattermost.*` properties no longer have any effect.
+=== Prometheus RemoteWrite plugin is part of Core
+The Prometheus RemoteWrite plugin (formerly the Cortex TSS plugin) is now part of {page-component-title} Core.
+This change affects you only if you use the plugin, that is, the `integration` time series strategy with a Prometheus `remote_write` store such as Cortex, Mimir, or VictoriaMetrics.
+If you use RRDtool or Newts, no action is necessary.
 
-Neither strategy shipped as a stock notification command, so this affects only hand-added commands, which fail when a notice is sent until their `<execute>` element and arguments are updated.
-See xref:operation:deep-dive/notifications/strategies/webhook.adoc#migrating-from-slack-and-mattermost[Webhook Notifications] for the mapping.
-
-=== XMPP (Jabber) notification strategies removed
-The XMPP notification strategies have been removed and `xmpp-configuration.properties` is ignored.
-Existing `users.xml` files with `xmppAddress` contacts still load, but no notifications are sent to them.
-
-=== PercDetector removed
-The PercDetector has been removed.
-Remove any detector that uses the class `org.opennms.netmgt.provision.detector.snmp.PercDetector` from your foreign source definitions before upgrading.
-The xref:reference:service-assurance/monitors/PercMonitor.adoc[PercMonitor] is unchanged; to keep monitoring a PERC array, add the PERC service to nodes in their requisitions, or detect it with an xref:reference:provisioning/detectors/SnmpDetector.adoc[SnmpDetector] on the OID `.1.3.6.1.4.1.3582.1.1.2.1.3.0.0`.
-
-=== IRCcat notification strategy removed
-The IRCcat notification strategy, the stock `ircCat` notification command, and the `irccat.host` and `irccat.port` system properties have been removed.
-An `ircCat` command left in an existing `notificationCommands.xml` still loads, but notices routed to it fail when sent.
-
-=== OpenManageChassisDetector removed
-The OpenManageChassisDetector has been removed.
-Remove any detector that uses the class `org.opennms.netmgt.provision.detector.snmp.OpenManageChassisDetector` from your foreign source definitions before upgrading.
-The xref:reference:service-assurance/monitors/OpenManageChassisMonitor.adoc[OpenManageChassisMonitor] is unchanged; to keep monitoring the chassis status, add the Dell_OpenManageChassis service to nodes in their requisitions, or detect it with an xref:reference:provisioning/detectors/SnmpDetector.adoc[SnmpDetector] on the OID `.1.3.6.1.4.1.674.10892.1.200.10.1.4.1`.
-
-=== Asterisk notification strategy removed
-The Asterisk notification strategy, the AsteriskGateway daemon, the stock `callHomePhone`, `callMobilePhone`, and `callWorkPhone` notification commands, and the `asterisk-configuration.properties` and `ami-config.xml` files have been removed.
-Those commands left in an existing `notificationCommands.xml` still load, but notices routed to them fail when sent.
-
-=== OmsaStorageDetector removed
-The OmsaStorageDetector has been removed.
-Remove any detector that uses the class `org.opennms.netmgt.provision.detector.snmp.OmsaStorageDetector` from your foreign source definitions before upgrading.
-The xref:reference:service-assurance/monitors/OmsaStorageMonitor.adoc[OmsaStorageMonitor] is unchanged; to keep monitoring OMSA storage, add the service to nodes in their requisitions, or detect it with an xref:reference:provisioning/detectors/SnmpDetector.adoc[SnmpDetector] on the OID `.1.3.6.1.4.1.674.10893.1.20.140.1.1.19.1`.
-
-=== SAML and OpenID SSO support removed
-Spring Security 5.8 has no compatible SAML/OpenID extension libraries, so they are no longer shipped.
-If single sign-on is enabled through a custom `spring-security.d/*.xml` file, the web application fails to start after the upgrade — this affects *all* logins, not just SSO.
-See xref:spring-hibernate-upgrade.adoc#spring-hibernate-upgrade[Spring, Hibernate, and Camel Platform Upgrade] for this and other upgrade-related compatibility changes.
-
-=== MSExchangeDetector removed
-The MSExchangeDetector has been removed.
-Remove any detector that uses the class `org.opennms.netmgt.provision.detector.msexchange.MSExchangeDetector` from your foreign source definitions before upgrading.
-Use the xref:reference:provisioning/detectors/WsmanWqlDetector.adoc[WsmanWqlDetector] or the xref:reference:provisioning/detectors/Win32ServiceDetector.adoc[Win32ServiceDetector] to detect Microsoft Exchange services instead.
-
-=== Core, Minion, and Sentinel container images no longer use confd
-The Core, Minion, and Sentinel container images render their configuration directly from environment variables and etc overlay files at startup instead of through confd.
-
-For Core, most variable names and defaults are unchanged, but a few things behave differently:
-
-* Five Trapd variables were renamed; the old names still work as a fallback. As before, the Trapd variables are imported into the database only once, when the database is first initialized or upgraded.
-* `OPENNMS_NOTIFD_SLACK_CHANNEL` and `OPENNMS_NOTIFD_MATTERMOST_CHANNEL` are no longer supported.
-* Boolean and numeric variables are validated, and an invalid value stops the container at startup. `CORE_SERVICE_*_ENABLED` is the exception: {page-component-title} reads it directly, and any value other than `true` disables the service.
-* The JMX exporter `config.yaml` is generated only when the exporter is enabled, and a file mounted at the default path is no longer overwritten.
-
-For Minion and Sentinel:
-
-* The `minion-config.yaml` and `sentinel-config.yaml` files are no longer supported, and the container refuses to start if one is present.
-* The separate Kafka RPC, Sink, and Twin settings for Minion were dropped; use the `KAFKA_IPC_*` variables for all Kafka communication.
-* The `minion-config-schema.yml` file is no longer published.
-
-For details, see:
-
-* xref:reference:configuration/core-docker.adoc#core-oci-confd-migration[Core: Migrating from confd]
-* xref:reference:configuration/minion-docker.adoc#minion-legacy-config-migration[Minion: Migrating from `minion-config.yaml`]
-* xref:reference:configuration/sentinel-features.adoc#sentinel-confd-migration[Sentinel: Migrating from confd-based images]
-
-=== WMI integration removed
-The WMI monitor, detector and collector had been removed, as the WS-Man integration offers better support for newer versions of the Windows operating system.
-
-=== NotesHttpDetector removed
-The NotesHttpDetector has been removed.
-Remove any detector that uses the class `org.opennms.netmgt.provision.detector.simple.NotesHttpDetector` from your foreign source definitions before upgrading.
-To detect a Lotus Notes or HCL Domino web server, use the xref:reference:provisioning/detectors/HttpDetector.adoc[HttpDetector] instead.
-
-=== JoeSNMP removed
-The SNMP implementation JoeSNMP was removed in OpenNMS {page-component-title}.
-
-=== NrpeDetector removed
-The NrpeDetector has been removed, and the default foreign source no longer includes the NRPE detector.
-Remove any detector that uses the class `org.opennms.netmgt.provision.detector.simple.NrpeDetector` from your foreign source definitions, including a customized `default-foreign-source.xml`, before upgrading.
-The xref:reference:service-assurance/monitors/NrpeMonitor.adoc[NrpeMonitor] is unchanged; to keep monitoring NRPE checks, add the NRPE services to nodes in their requisitions.
-
-=== C3P0 connection pool removed
-The C3P0 connection pool factory (`org.opennms.core.db.C3P0ConnectionFactory`) and
-`etc/c3p0.properties` have been removed. HikariCP is now the only supported pool, and has been the default since OpenNMS {page-component-title} 35.
-
-If your `opennms-datasources.xml` explicitly sets `factory="org.opennms.core.db.C3P0ConnectionFactory"`,
-remove that attribute before upgrading.
-
-=== SmbDetector removed
-The SmbDetector has been removed.
-Remove any detector that uses the class `org.opennms.netmgt.provision.detector.smb.SmbDetector` from your foreign source definitions before upgrading.
-The xref:reference:service-assurance/monitors/SmbMonitor.adoc[SmbMonitor] is unchanged; to keep monitoring SMB, add the SMB service to nodes in their requisitions, or detect it with a xref:reference:provisioning/detectors/TcpDetector.adoc[TcpDetector] on port 445.
-
-=== At least PostgreSQL 14.0 is required
-
-OpenNMS {page-component-title} now requires PostgreSQL 14.x or newer.
-If you are running an older version, you must upgrade to PostgreSQL 14 or later.
-Attempting a schema upgrade with `install -dis` will result in an error.
-If upgrading PostgreSQL to at least version 14 isn’t possible and you’re completely blocked, the -Q flag lets you skip the version check.
-Use this only as a last resort, since it may affect compatibility.
-Be aware that doing so takes you beyond supported configurations — here be dragons.
-
-=== CitrixDetector removed
-The CitrixDetector has been removed.
-Remove any detector that uses the class `org.opennms.netmgt.provision.detector.simple.CitrixDetector` from your foreign source definitions before upgrading.
-The xref:reference:service-assurance/monitors/CitrixMonitor.adoc[CitrixMonitor] is unchanged; to keep monitoring the ICA protocol, add the service to nodes in their requisitions, or detect it with a xref:reference:provisioning/detectors/TcpDetector.adoc[TcpDetector] on port 1494.
-
-=== Prometheus RemoteWrite plugin (formerly Cortex TSS plugin)
-
-The OpenNMS Cortex TSS plugin has been renamed to the Prometheus RemoteWrite plugin to reflect that it works with any Prometheus `remote_write`-compatible time series store, not just Cortex.
-As part of the rename, the OSGi configuration PID changed from `org.opennms.plugins.tss.cortex` to `org.opennms.plugins.tss.prometheus`.
-
-IMPORTANT: If you previously configured the plugin via `$\{OPENNMS_HOME}/etc/org.opennms.plugins.tss.cortex.cfg`, rename the file to `$\{OPENNMS_HOME}/etc/org.opennms.plugins.tss.prometheus.cfg` after upgrading. If you do not, the plugin falls back to default values and writes will not reach your configured time series store.
-
-The Karaf feature is now `opennms-plugins-prometheus-remotewrite` (previously `opennms-plugins-cortex-tss`), and the KAR file is `opennms-prometheus-remotewrite-plugin` (previously `opennms-cortex-tss-plugin`).
-See xref:deployment:time-series-storage/timeseries/prometheus-remotewrite.adoc[the Prometheus RemoteWrite plugin documentation] for details.
-
-The Prometheus RemoteWrite plugin is now part of {page-component-title} Core.
-You do not need to download the KAR file.
-The plugin is not active until you enable it.
-
-IMPORTANT: If you copied the KAR file into `$\{OPENNMS_HOME}/deploy` in an earlier release, remove the file and remove `wait-for-kar=opennms-prometheus-remotewrite-plugin` from `$\{OPENNMS_HOME}/etc/featuresBoot.d/prometheus-remotewrite.boot` after the upgrade.
-See xref:deployment:time-series-storage/timeseries/prometheus-remotewrite.adoc#prometheus-remotewrite-upgrade[Upgrade from a manual installation].
-
-NOTE: A container with a persistent `etc` volume keeps its old `org.apache.karaf.features.cfg` file after an upgrade.
-The old file does not contain the feature repository of the plugin.
-Replace the file with `$\{OPENNMS_HOME}/share/etc-pristine/org.apache.karaf.features.cfg` before you enable the plugin.
-
-=== DominoIIOPDetector removed
-The DominoIIOPDetector has been removed.
-Remove any detector that uses the class `org.opennms.netmgt.provision.detector.simple.DominoIIOPDetector` from your foreign source definitions before upgrading.
-The DominoIIOPMonitor is unchanged; to keep monitoring Domino IIOP, add the DominoIIOP service to nodes in their requisitions, or detect it with a xref:reference:provisioning/detectors/TcpDetector.adoc[TcpDetector] on port 63148.
-
-=== Newts and Cassandra time series storage deprecated
-
-Newts, the time series store backed by Apache Cassandra, should be considered deprecated.
-{page-component-title} {page-component-version} still ships with Newts support for existing Newts users: if you are already running on Newts, you can continue to do so through this release.
-
-After {page-component-title} {page-component-version} reaches end of support, OpenNMS will no longer provide official support for the Cassandra backend, and Newts will not be carried forward into subsequent releases.
-If you are using Newts, we suggest planning a move to the xref:deployment:time-series-storage/timeseries/prometheus-remotewrite.adoc[Prometheus RemoteWrite plugin], which stores metrics in any Prometheus `remote_write`-compatible time series database.
-Note that there is no tool to copy existing Newts data into another store, so after a switch the historical metrics remain in Cassandra until its retention period expires.
-
-=== Jasper Reports engine
-We have updated the Jasper Reports engine to version 7.0.7. Custom reports created using version 6.x must be updated to work with the new version.
-
-=== REST API configuration writes require ROLE_ADMIN
-Writing OpenNMS configuration through the REST API (`POST`/`PUT`/`DELETE` on `/rest/config/**`, including the alarm northbounder configurations) now requires `ROLE_ADMIN`; previously an account with only `ROLE_REST` could write these.
-Update any integration that used a `ROLE_REST` account to change configuration to use a `ROLE_ADMIN` account.
-Reading configuration and all other `ROLE_REST` data operations are unchanged.
-
-=== REST API requisition reads require ROLE_PROVISION
-Reading requisitions through the REST API now requires `ROLE_PROVISION` or `ROLE_ADMIN`.
-Give `ROLE_PROVISION` to integration accounts that read requisitions.
-
-=== Write-only asset fields in the REST API
-The asset fields `password`, `enable` and `snmpcommunity` are now write-only in the REST API.
-
-=== Raw SQL query parameter requires ROLE_ADMIN
-The raw SQL `query` parameter of the v1 REST API now requires `ROLE_ADMIN`.
-
-=== v2 REST API SNMP interface and topology searches
-* `/api/v2/snmpinterfaces`: a search with a `*` wildcard on `ifAlias`, `ifDescr`, `ifName` or `physAddr` now ignores case, the same as the `snmpInterface.*` searches of `/api/v2/nodes`.
-A search without `*` is still an exact, case-sensitive match.
-* `/api/v2/nodes`: a search without `*` on `snmpInterface.ifAlias`, `snmpInterface.ifDescr`, `snmpInterface.ifName`, `snmpInterface.physAddr` or `topology` now treats `%`, `_` and `\` as literal characters, not as SQL `LIKE` wildcards.
-For example, `snmpInterface.ifName==Gi0_1` no longer matches `Gi0X1`.
-Use `*` as the wildcard.
-`maclike` is not changed: `%` and `_` are still wildcards.
-
-=== Node links point to the new node details page
-The `link` field of node resources in the `/rest/resources` and `/rest/graphs` REST APIs now holds the URL of the new node details page, `ui/index.html#/node/<node>`, instead of `element/node.jsp?node=<node>`.
-The node part is escaped as one URL path segment, so a `/` in a foreign ID becomes `%2F`.
-The link is still relative to the web application context root.
-Update integrations that read this field.
-
-The `baseNodeUrl` field of the menu REST API (`/api/v2/menu`) is now `ui/index.html#/node/`.
-Plugins append a node ID or `foreignSource:foreignId` to it to link to a node's details page.
-Escape the appended part as one URL path segment, for example with `encodeURIComponent`, so that a `/`, `#` or space in a foreign ID does not break the link.
-It is a hash route, so do not append query parameters such as `&quiet=true`.
-
-=== Legacy node page removed
-The legacy node page, `element/node.jsp`, is removed.
-Its URL, `element/node.jsp?node=<node>`, stays available as a redirect to the new node details page, `ui/index.html#/node/<node>`, so existing links, bookmarks and stored event text continue to work.
-The redirect ignores all query parameters other than `node`, for example `quiet=true`.
-Without a `node` parameter, it goes to the node list.
-
-The new node details page does not show links that plugins add with `ConditionalPageNavEntry` services registered with `Page=node`.
-The legacy node page was the only page that showed them.
-The built-in "View in Topology" link is replaced by the "Topology Map" item in the "Graphs" menu of the new page.
-
-=== DOCTYPE rejected in requisition and foreign-source XML
-Requisition and foreign-source XML that contains a `DOCTYPE` is now rejected on import.
-Remove the `DOCTYPE` from requisitions that external tools write, or set the system property `org.opennms.provision.requisition.allowDoctype=true` to accept it.
-
-=== ROLE_MINION no longer reads /rest/config and /rest/info
-`ROLE_MINION` no longer gives read access to `/rest/config/**` or `/rest/info`.
-Minion does not use these endpoints.
-`ROLE_MINION` still gives access to the embedded ActiveMQ broker.
+* If you installed the KAR file in an earlier release, remove it after the upgrade. See xref:deployment:time-series-storage/timeseries/prometheus-remotewrite.adoc#prometheus-remotewrite-upgrade[Upgrade from a manual installation].
+* A container with a persistent `etc` volume keeps its old `org.apache.karaf.features.cfg`. Replace it with the file from `share/etc-pristine/` before you enable the plugin.
 
 === HotSpot Base64 intrinsics disabled by default
 Core, Minion and Sentinel now start their JVM with `-XX:-UseBASE64Intrinsics`, on native installs and in the container images.
-To turn the intrinsics back on, add `-XX:+UseBASE64Intrinsics` to `ADDITIONAL_MANAGER_OPTIONS` in `$OPENNMS_HOME/etc/opennms.conf` on a native Core, or to `JAVA_OPTS` on Minion, Sentinel and the containers.
-On the Minion container, `CUSTOM_JAVA_OPTS` from confd works as well.
+This is the workaround for CVE-2026-114938 (Java4Shell), a memory-corruption bug in the HotSpot Base64 intrinsic on x86-64 CPUs with AVX-512 VBMI.
+Turn the intrinsics back on only if your JDK has the fix: add `-XX:+UseBASE64Intrinsics` to `ADDITIONAL_MANAGER_OPTIONS` in `$\{OPENNMS_HOME}/etc/opennms.conf` on a native Core, or to `JAVA_OPTS` on Minion, Sentinel and the containers.
 
-=== Ops Board and Wallboard removed
+=== Timestamp format in karaf.log
+Core, Minion and Sentinel now write the timestamps in `karaf.log` as `yyyy-MM-dd HH:mm:ss,SSS`, the same format as the other log files.
+Before this release, `karaf.log` used ISO 8601 timestamps with a `T` between the date and the time, for example `2023-01-13T16:51:41,164`.
+On Minion and Sentinel, the security audit log `data/security/audit.log` uses the same pattern, so its timestamps change too.
+An upgrade that keeps a customized `etc/org.ops4j.pax.logging.cfg` keeps the previous pattern.
+Scripts and log tooling that parse timestamps in these files may need to be updated.
 
-The Vaadin-based Ops Board (operator board) and Wallboard, their dashlets, and the *Wallboard Configuration* admin page have been removed.
-These provided auto-rotating, dashlet-composed displays intended for wall-mounted operations screens.
+=== v2 REST API SNMP interface and topology searches
+* `/api/v2/snmpinterfaces`: a search with a `+*+` wildcard on `ifAlias`, `ifDescr`, `ifName` or `physAddr` now ignores case. A search without `+*+` is still an exact, case-sensitive match.
+* `/api/v2/nodes`: a search without `+*+` on `snmpInterface.ifAlias`, `snmpInterface.ifDescr`, `snmpInterface.ifName`, `snmpInterface.physAddr` or `topology` now treats `%`, `_` and `\` as literal characters. Use `+*+` as the wildcard. `maclike` is not changed.
 
-The *Ops Board* and *Wallboard* main-menu entries and the `admin/wallboardConfig.jsp` page no longer exist, and any existing Ops Board configuration is no longer used.
-There is no drop-in replacement.
+=== Node links point to the new node details page
+The `link` field of node resources in `/rest/resources` and `/rest/graphs`, and the `baseNodeUrl` field of `/api/v2/menu`, now point to `ui/index.html#/node/<node>`.
+Escape the node part as one URL path segment, and do not append query parameters.
+
+=== Web UI actions that change data require ROLE_ADMIN
+Users with `ROLE_READONLY` can no longer use web UI actions that change data.
+These include acknowledging alarms, events and notifications, changing alarm severity, alarm tickets, and asset and SNMP interface changes.
+A node rescan from the web UI now requires `ROLE_ADMIN`.
+
+=== Group writes through the REST API require ROLE_ADMIN
+A group write through the REST API (`POST`, `PUT` or `DELETE` on `+/rest/groups/**+`, and the category-to-group endpoints) now requires `ROLE_ADMIN`.
+An account with only `ROLE_REST` gets a `403` response.
+
+=== Hawtio console requires a login
+The Hawtio console at `/hawtio` now shows a login page.
+Log in with a local {page-component-title} user that has `ROLE_ADMIN`, for example `admin`.
+LDAP and SSO accounts cannot log in.
+
+=== Kerberos login limited to allowed realms
+Kerberos login now accepts only users of the realms in the new `allowedRealms` property.
+If the property is not set, only the default realm is allowed.
+See xref:operation:deep-dive/admin/configuration/external-auth.adoc#kerberos-realms[Kerberos realms].
+
+=== BSF scripts run only from a dedicated directory
+The BSF detector and the BSF monitor now run scripts only from one directory.
+The default directory is `$\{OPENNMS_HOME}/etc/bsf-scripts`; set the `org.opennms.bsf.scriptDir` system property to use a different one.
+After the upgrade, move your BSF scripts into this directory and change `file-name` to the relative path.
+A script outside the directory marks the service down, or stops its detection.
+A Minion has no default directory, so set `org.opennms.bsf.scriptDir` in `$\{MINION_HOME}/etc/system.properties`.
+
+=== Legacy node page removed
+The legacy node page, `element/node.jsp`, is removed; its URL redirects to the new node details page.
+The new page does not show links that plugins add with `ConditionalPageNavEntry` services registered with `Page=node`.
+
+=== Legacy navigation bar removed
+The legacy navigation bar and the `?oldmenu=true` switch are removed.
+
+* Package upgrades replace `menu-template.json`. Back up a customized file before the upgrade, and apply your changes to the new file.
+* If you kept a customized `WEB-INF/dispatcher-servlet.xml`, apply your changes to the new file. The web UI does not start with the old file.
+
+Also, `maps.htm` and `dashboards.htm` return 404, `locationMatch` in menu templates is ignored, and pages inside an iframe no longer show the menu.
+
+=== KSC Reports pages and REST API removed
+The legacy `KSC/` pages are removed; `KSC/index.jsp` and `KSC/customView.htm` redirect to the new Graph Collections pages.
+The REST API under `/rest/ksc` is removed. Use the xref:development:rest/graph_collections.adoc[Graph Collections API] under `/api/v2/graph-collections`.
+
+=== Vaadin MIB compiler removed
+The legacy Vaadin MIB compiler and the Vaadin event and SNMP collection editors are removed, together with the `vaadin-snmp-events-and-metrics` Karaf feature.
+Pages in the Vue UI replace them: *SNMP MIB Compiler*, *Manage Event Configurations*, and *Manage SNMP Data Collection Config*.
+Before you upgrade, remove `vaadin-snmp-events-and-metrics` from `featuresBoot` in `etc/org.apache.karaf.features.cfg` and from the files in `etc/featuresBoot.d/`.
+A stale entry in `etc/featuresBoot.d/` stops the startup; see <<boot-feature-startup-failure>>.
+
+=== Detectors removed
+These detectors are removed.
+Before you upgrade, remove them from your foreign source definitions, including a customized `default-foreign-source.xml`.
+Only the detectors are removed; the monitors with the same names stay.
+To keep a service, add it to the nodes in their requisitions, or use the replacement detector.
+
+[options="header, autowidth"]
+|===
+| Detector class | Replacement
+
+| `org.opennms.netmgt.provision.detector.snmp.PercDetector`
+| xref:reference:provisioning/detectors/SnmpDetector.adoc[SnmpDetector] on the OID `.1.3.6.1.4.1.3582.1.1.2.1.3.0.0`
+
+| `org.opennms.netmgt.provision.detector.snmp.OpenManageChassisDetector`
+| SnmpDetector on the OID `.1.3.6.1.4.1.674.10892.1.200.10.1.4.1`
+
+| `org.opennms.netmgt.provision.detector.snmp.OmsaStorageDetector`
+| SnmpDetector on the OID `.1.3.6.1.4.1.674.10893.1.20.140.1.1.19.1`
+
+| `org.opennms.netmgt.provision.detector.msexchange.MSExchangeDetector`
+| xref:reference:provisioning/detectors/WsmanWqlDetector.adoc[WsmanWqlDetector] or xref:reference:provisioning/detectors/Win32ServiceDetector.adoc[Win32ServiceDetector]
+
+| `org.opennms.netmgt.provision.detector.simple.NotesHttpDetector`
+| xref:reference:provisioning/detectors/HttpDetector.adoc[HttpDetector]
+
+| `org.opennms.netmgt.provision.detector.simple.NrpeDetector`
+| None. The default foreign source no longer includes the NRPE detector.
+
+| `org.opennms.netmgt.provision.detector.smb.SmbDetector`
+| xref:reference:provisioning/detectors/TcpDetector.adoc[TcpDetector] on port 445
+
+| `org.opennms.netmgt.provision.detector.simple.CitrixDetector`
+| TcpDetector on port 1494
+
+| `org.opennms.netmgt.provision.detector.simple.DominoIIOPDetector`
+| TcpDetector on port 63148
+|===
+
+=== AMQP integration removed
+The AMQP event forwarder, event receiver, and alarm northbounder (`+opennms-amqp-*+` Karaf features) are removed.
+Before you upgrade, remove the `+opennms-amqp-*+` features from `featuresBoot` in `etc/org.apache.karaf.features.cfg` and from the files in `etc/featuresBoot.d/`.
+A stale entry in `etc/featuresBoot.d/` stops the startup; see <<boot-feature-startup-failure>>.
+You can delete the `+etc/org.opennms.features.amqp.*.cfg+` files.
+
+=== Statsd removed
+The Statsd daemon and the Metrics Statistics page are removed, together with `etc/statsd-configuration.xml` and the `CORE_SERVICE_STATSD_ENABLED` variable.
+A Statsd entry in `etc/service-configuration.xml` is ignored with a warning; you can delete it.
+The "TOP 20 nodes by I/O Wait" report and the response-time offenders section of the Response Time Summary report are also removed.
 
 === Actiond removed
+The Actiond daemon and `etc/actiond-configuration.xml` are removed.
+Event definitions that contain `<autoaction>` still load, but {page-component-title} no longer runs the command.
 
-The `Actiond` daemon and its configuration `etc/actiond-configuration.xml` have been removed. Actiond-related event fields will still validate but are ignored.
+=== Tl1d removed
+The TL1 daemon (Tl1d) and `etc/tl1d-configuration.xml` are removed.
+Running systems are not affected, because the daemon could not be enabled.
+The `uei.opennms.org/api/tl1d/message/autonomous` event definition stays.
 
-=== KSC Reports replaced by Graph Collections
+=== Reportd removed
+The Reportd daemon and `etc/reportd-configuration.xml` are removed.
+Running systems are not affected, because the daemon could not be enabled.
+Database reports from the web UI are not affected.
 
-The feature formerly labeled *KSC Reports* is now *Graph Collections* throughout the web UI and the documentation, and its pages have moved to the Vue UI under `ui/index.html#/graph-collections`.
-The list, view, editor and the *Add to Graph Collection* dialog on the resource graphs pages are all new; a collection can be created from a blank form, as a copy of another, from the on-the-fly collection of a node, or straight from the dialog when adding a graph.
-Graphs built in the custom performance graph builder can be added to a collection too, and are drawn there over the collection's timespan; the REST API carries them as graphs of kind `adhoc`.
-The global search category formerly named *KSC Report* is now *Graph Collection*.
+=== Trends removed
+The Trends page is removed.
+`etc/trend-configuration.xml` is no longer read; you can delete it.
 
-The legacy `KSC/*.jsp` pages and `KSC/*.htm` controllers have been removed.
-`KSC/index.jsp` and `KSC/customView.htm` redirect to the new list and view pages, with the report, timespan and graph type parameters carried over, so bookmarks and links to a report keep working; the legacy editor URLs do not redirect.
-The view page refreshes itself every five minutes, as the legacy page did.
-The REST API under `/rest/ksc` has been removed; use the xref:development:rest/graph_collections.adoc[Graph Collections API] under `/api/v2/graph-collections` instead.
-The configuration file `etc/ksc-performance-reports.xml` and the `ksc.default.graphsPerLine` property are unchanged, so existing reports keep working.
+=== Charts removed
+The Charts page is removed.
+`etc/chart-configuration.xml` is no longer read; you can delete it.
 
-NOTE: Update any of your own documentation, runbooks, training material, UI automation or API integrations that refer to *KSC Reports*, the `KSC/` page URLs or the `/rest/ksc` endpoints.
-
-=== BeanShell integration deprecated
-
-The last release of the BeanShell interpreter was in 2016.
-As such, we are deprecating support for BeanShell and will remove it in Horizon 37.
-Groovy support remains available everywhere BeanShell was implemented.
-
-=== RT Ticketer plugin (plugin-ticketer-rt) removed
-The deprecated RT Ticketer plugin was removed in this release.
-
-=== CIFS plugin (plugin-protocol-cifs) removed
-The deprecated CIFS plugin was removed in this release.
-
-=== NSClient plugin (plugin-protocol-nsclient) removed
-The deprecated NSClient plugin was removed in this release.
-
-=== JMS-Northbounder plugin (plugin-northbounder-jms) removed
-The deprecated JMS-Northbounder plugin was removed in this release.
-
-=== Juniper TCA Collector plugin (plugin-collector-juniper-tca) removed
-The deprecated Juniper TCA Collector plugin was removed in this release.
-
-=== New Karaf shell commands for mananging foreign sources, requisitions, detectors, and nodes.
-New commands have been added to the Karaf shell for provisioning workflows, specifically: `add-detector-to-fsd`, `add-requisitioned-node`, `delete-detector-from-foreignsource`, `delete-requisitioned-node`, `delete-requisition`, `import-requisition`, `show-foreignsource-definition`, `show-requisition`, and `synchronize-requisition`.
-
+=== Heatmap removed
+The Heatmap page, the `/rest/heatmap` endpoint, and the `+org.opennms.heatmap.*+` system properties are removed.
+A `org.opennms.web.console.centerUrl` value that names the heatmap or trend box is ignored.
