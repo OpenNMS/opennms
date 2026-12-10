@@ -93,6 +93,7 @@ import org.openqa.selenium.Point;
 import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.TimeoutException;
+import org.openqa.selenium.UnhandledAlertException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
@@ -224,7 +225,29 @@ public abstract class AbstractOpenNMSSeleniumHelper {
         protected void finished(final Description description) {
             final String testName = description.getMethodName();
             LOG.debug("Test {} finished.", testName);
+            leavePage();
             cleanUp();
+        }
+
+        /**
+         * Deleting the test user logs out its session. A page of that session that stays open
+         * gets a Basic auth challenge on its next request that is not an XHR, such as the timeline
+         * image that reloads on a window resize, and the sign-in prompt fails the next test.
+         */
+        private void leavePage() {
+            for (int attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    getDriver().manage().deleteAllCookies();
+                    getDriver().get("about:blank");
+                    return;
+                } catch (final UnhandledAlertException e) {
+                    // the driver dismissed the dialog: try again
+                    LOG.debug("Dismissed a dialog while leaving the page.", e);
+                } catch (final WebDriverException e) {
+                    LOG.warn("Failed to leave the page before the cleanup.", e);
+                    return;
+                }
+            }
         }
 
         protected void cleanUp() {
