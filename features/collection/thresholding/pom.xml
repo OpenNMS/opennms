@@ -15,5 +15,6 @@
     <module>impl</module>
     <module>itests</module>
     <module>thresholding-shell</module>
+    <module>config-shell</module>
   </modules>
 </project>

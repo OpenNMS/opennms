@@ -24,6 +24,7 @@ import {
   aggregateNodeSeverities,
   aggregateSeveritiesBy,
   highestSeverity,
+  isClearedSeverity,
   isProblemSeverity,
   PROBLEM_SEVERITIES,
   rollUpSeverity,
@@ -52,6 +53,16 @@ describe('severity', () => {
 
     it.each(['CLEARED', 'BOGUS', '', null, undefined])('gives %s no look of its own', (severity) => {
       expect(severityKey(severity)).toBe('none')
+    })
+  })
+
+  describe('isClearedSeverity', () => {
+    it.each(['CLEARED', 'cleared', 'Cleared'])('is true for %s', (severity) => {
+      expect(isClearedSeverity(severity)).toBe(true)
+    })
+
+    it.each(['NORMAL', 'BOGUS', '', null, undefined])('is false for %s', (severity) => {
+      expect(isClearedSeverity(severity)).toBe(false)
     })
   })
 

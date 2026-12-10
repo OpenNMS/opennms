@@ -1,0 +1,234 @@
+
+[[threshold-shell]]
+= Manage the Threshold Configuration from the Karaf Shell
+:description: How to list, create, change, delete, export, and import threshold groups, thresholds, and threshd packages in {page-component-title} with Karaf shell commands.
+
+You can read and change the threshold configuration with commands in the Karaf shell.
+The commands use the same services as the web UI and the xref:development:rest/thresholds-rest-api.adoc[Thresholds REST API], so the same rules apply.
+A change takes effect immediately; you do not need to restart {page-component-title}.
+
+The commands are available on the {page-component-title} core only.
+
+To open the Karaf shell, connect with SSH:
+
+[source, console]
+----
+ssh -p 8101 admin@localhost
+----
+
+Each command has a help text that lists its arguments and options:
+
+[source, console]
+----
+admin@opennms> opennms:threshold-def-add --help
+----
+
+IMPORTANT: Write the options before the arguments.
+The Karaf shell reads everything after the first argument as an argument.
+
+== Threshold groups
+
+[options="header", cols="2,3"]
+|===
+| Command
+| Description
+
+| `opennms:threshold-group-list`
+| Lists the threshold groups, the threshd packages that use each group, and a hash of the content of each group.
+
+| `opennms:threshold-group-show <group>`
+| Shows one group with its thresholds and expressions.
+Use `--xml` to print the group as XML.
+
+| `opennms:threshold-group-create <group>`
+| Creates an empty group.
+Use `--rrd-repository` to set the directory of the time series files.
+The default is the `snmp` directory below the directory in the system property `rrd.base.dir`.
+
+| `opennms:threshold-group-update <group>`
+| Changes the name (`--name`) or the RRD repository (`--rrd-repository`) of a group.
+When you change the name, the threshd packages that use the group are changed to the new name.
+
+| `opennms:threshold-group-delete <group>`
+| Deletes a group.
+You cannot delete a group that a threshd package uses.
+|===
+
+You cannot change or delete a group that a plugin supplies.
+The list shows such a group as read-only.
+
+== Thresholds and expressions
+
+A threshold has no name.
+The commands address a threshold or an expression by its kind and its position in the group: `threshold:0` is the first threshold, `expression:1` is the second expression.
+`opennms:threshold-def-list` shows the reference of each item.
+
+[options="header", cols="2,3"]
+|===
+| Command
+| Description
+
+| `opennms:threshold-def-list <group>`
+| Lists the thresholds and expressions of a group with their references and hashes.
+
+| `opennms:threshold-def-show <group> <reference>`
+| Shows all fields of one threshold or expression.
+
+| `opennms:threshold-def-add <group>`
+| Adds a threshold (`--ds-name`) or an expression (`--expression`).
+The options `--type`, `--ds-type`, `--value`, `--rearm`, and `--trigger` are necessary.
+
+| `opennms:threshold-def-update <group> <reference>`
+| Changes the fields for which you give an option.
+An empty value removes an optional field, for example `--description ""`.
+`--filter` replaces all resource filters; `--clear-filters` removes them.
+
+| `opennms:threshold-def-delete <group> <reference>`
+| Deletes one threshold or expression.
+|===
+
+.Add a threshold and an expression to a group
+[source, console]
+----
+admin@opennms> opennms:threshold-def-add --ds-name loadavg5 --type high --ds-type node --value 5 --rearm 3 --trigger 2 --description "Load is high" mib2
+Added threshold:1 to threshold group 'mib2'.
+admin@opennms> opennms:threshold-def-add --expression "memAvailReal / memTotalReal * 100" --type low --ds-type node --value 10 --rearm 15 --trigger 1 mib2
+Added expression:6 to threshold group 'mib2'.
+----
+
+The options `--value`, `--rearm`, and `--trigger` accept a metadata reference.
+Put the reference in single quotes.
+Without the quotes, or in double quotes, the Karaf shell tries to expand `${...}` itself and the command fails with the error `bad substitution`.
+
+.Use a metadata reference as the value
+[source, console]
+----
+admin@opennms> opennms:threshold-def-add --ds-name loadavg5 --type high --ds-type node --value '${requisition:load-max}' --rearm 3 --trigger 2 mib2
+Added threshold:1 to threshold group 'mib2'.
+----
+
+When you give a custom UEI with `--triggered-uei` or `--rearmed-uei` and no event definition exists for it, {page-component-title} creates the event definition.
+
+When you delete an item, the items after it move up by one position.
+List the items again before the next change.
+
+== Threshd packages
+
+[options="header", cols="2,3"]
+|===
+| Command
+| Description
+
+| `opennms:threshold-package-list`
+| Lists the threshd packages with the threshold groups that their services use.
+
+| `opennms:threshold-package-show <package>`
+| Shows one package with its address lists and services.
+Use `--xml` to print the package as XML.
+
+| `opennms:threshold-package-create <package>`
+| Creates a package without services.
+The option `--filter` is necessary.
+You can also give `--specific`, `--include-range`, `--exclude-range`, `--include-url`, and `--outage-calendar`, each more than once.
+
+| `opennms:threshold-package-update <package>`
+| Changes the fields for which you give an option.
+A list option replaces all values of that list.
+Use `--clear <list>` to remove all values of `specifics`, `include-ranges`, `exclude-ranges`, `include-urls`, or `outage-calendars`.
+
+| `opennms:threshold-package-delete <package>`
+| Deletes a package.
+You cannot delete the last package.
+
+| `opennms:threshold-package-service-list <package>`
+| Lists the services of a package.
+
+| `opennms:threshold-package-service-add <package> <service>`
+| Adds a service.
+The option `--interval` (milliseconds) is necessary.
+Use `--group` to set the threshold group that the service uses.
+
+| `opennms:threshold-package-service-update <package> <service>`
+| Changes the fields for which you give an option.
+`--parameter key=value` sets a parameter; `--remove-parameter key` removes one.
+
+| `opennms:threshold-package-service-delete <package> <service>`
+| Deletes a service from a package.
+|===
+
+.Create a package that applies a threshold group to an address range
+[source, console]
+----
+admin@opennms> opennms:threshold-package-create --filter "IPADDR != '0.0.0.0'" --include-range 192.0.2.1-192.0.2.254 lab
+Created threshd package 'lab'.
+admin@opennms> opennms:threshold-package-service-add --interval 300000 --status on --group mib2 lab SNMP
+Added service 'SNMP' to threshd package 'lab'.
+----
+
+== Prevent a change to an item that someone else changed
+
+The list and show commands print a hash of the content of each item.
+To make a change only if the item is the same as when you read it, give the hash with `--if-match`:
+
+[source, console]
+----
+admin@opennms> opennms:threshold-def-update --value 90 --if-match bfebbc7fbd7d mib2 threshold:0
+Error executing command: The threshold:0 of threshold group 'mib2' has changed since it was read.
+----
+
+For a threshold or an expression, the hash is that of the item.
+For a group or a package, and for the service commands, the hash is that of the group or the package.
+
+NOTE: Use only a hash that a shell command printed.
+The ETag of the REST API is calculated differently, and you cannot use it with `--if-match`.
+
+== Export and import
+
+The configuration has two documents: `groups` (the content of the former `thresholds.xml`) and `packages` (the content of the former `threshd-configuration.xml`).
+
+[options="header", cols="2,3"]
+|===
+| Command
+| Description
+
+| `opennms:threshold-config-export <document>`
+| Prints the stored document as XML.
+Use `--file` to write it to a file on the {page-component-title} server.
+The command does not replace a file unless you give `--overwrite`.
+The {page-component-title} process writes the file, so the command can write to each path that this process can write to, the configuration directory included.
+Make sure that the path is correct before you give `--overwrite`.
+
+| `opennms:threshold-config-import <document> <file>`
+| Replaces the complete stored document with the content of an XML file on the {page-component-title} server.
+Use `--dry-run` to check the file and to see which items the import adds, changes, and removes, without a change to the stored configuration.
+|===
+
+WARNING: An import replaces the complete document.
+It deletes each group or package that is not in the file.
+Do a dry run first.
+
+.Do a dry run, then import
+[source, console]
+----
+admin@opennms> opennms:threshold-config-export --file /tmp/thresholds.xml groups
+Wrote 10 threshold groups to /tmp/thresholds.xml.
+admin@opennms> opennms:threshold-config-import --dry-run groups /tmp/thresholds.xml
+Added:            none
+Changed:          none
+Removed:          none
+Not changed:      10 threshold groups
+Dry run: nothing was stored.
+admin@opennms> opennms:threshold-config-import groups /tmp/thresholds.xml
+----
+
+The import refuses a file that does not agree with the schema, a file of the other document, a file that has the same name two times, and a file that does not have a group that a threshd package uses.
+The import also refuses a new or changed item that breaks a rule.
+An item that is equal to the stored item is accepted as it is.
+This check makes the import stricter than the XML upload of the REST API, which applies only the schema and the checks on the names.
+A file that the REST API accepts can thus be refused by the import.
+
+The import of the packages is also refused if the stored packages changed while the command ran.
+Do the import again in that case.
+
+When the import refuses a file, it stores nothing and does not print the list of changes.
+Groups that a plugin supplies are not part of the stored configuration and are not exported.
