@@ -14,7 +14,6 @@ asciidoc:
     compatible-debian: '11, 12'
     compatible-opennms-plugin: '9 - 11.2'
     compatible-oia: '2.0.1'
-    compatible-cassandra: '4.17.0'
     compatible-elasticsearch: '7.17.x - 9.x, or OpenSearch 2.x - 3.x'
     compatible-javajdk: '25'
     compatible-kafka: '1.x - 4.x'

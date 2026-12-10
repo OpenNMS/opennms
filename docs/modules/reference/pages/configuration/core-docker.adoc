@@ -100,19 +100,6 @@ If the database is reset, the installer imports the newly written `etc/trapd-con
 | `OPENNMS_KARAF_SSH_PORT`  | SSH port for Karaf shell.         | optional | `8101`
 |===
 
-.Cassandra and Newts configuration
-[options="header, %autowidth"]
-|===
-| Environment variable           | Description                                                               | Required | Default value
-| `REPLICATION_FACTOR`           | Set Cassandra replication factor for the newts keyspace if Newts is used. | optional | `1`
-| `OPENNMS_CASSANDRA_HOSTNAME`   | A comma-separated list with Cassandra hosts for Newts                     | optional | `hostname`
-| `OPENNMS_CASSANDRA_KEYSPACE`   | Name of the keyspace used by Newts                                        | optional | `newts`
-| `OPENNMS_CASSANDRA_PORT`       | Cassandra server port                                                     | optional | `9042`
-| `OPENNMS_CASSANDRA_USERNAME`   | Username with access to Cassandra                                         | optional | `cassandra`
-| `OPENNMS_CASSANDRA_PASSWORD`   | Password for user with access to Cassandra                                | optional | `cassandra`
-| `OPENNMS_CASSANDRA_DATACENTER` | Set this to the value of your local datacenter for the best performance   | optional | `datacenter1`
-|===
-
 The service toggles below are read by {page-component-title} itself from the placeholders in `service-configuration.xml`, so they work the same way outside containers.
 Any value other than `true` (in any case) disables the service.
 The `Manager` and `Eventd` services are always enabled.
@@ -193,7 +180,7 @@ Rename the file in your overlay to `_container.<name>.properties` (for example, 
 * If you mount a persistent `etc/` volume from an earlier image, it still holds the `service-configuration.xml` that confd wrote, with fixed `true` and `false` values.
 Those values take precedence, so the `CORE_SERVICE_*_ENABLED` variables have no effect, and the container logs a `WARNING:` that names the ignored variables.
 To use the variables, replace the file with `/opt/opennms/share/etc-pristine/service-configuration.xml` and reapply any changes you made to it.
-* Boolean and numeric variables (for example, `OPENNMS_TRAPD_*`, `OPENNMS_CASSANDRA_PORT`, and `OPENNMS_RRD_STOREBYFOREIGNSOURCE`, plus `PROM_JMX_*` when the exporter config is generated) are validated at startup.
+* Boolean and numeric variables (for example, `OPENNMS_TRAPD_*` and `OPENNMS_RRD_STOREBYFOREIGNSOURCE`, plus `PROM_JMX_*` when the exporter config is generated) are validated at startup.
 Booleans must be `true` or `false` in any case (for example, `True` is accepted); other values such as `1` or `yes` are rejected.
 An invalid value prints an `ERROR:` message and the container stops before {page-component-title} starts.
 The file that uses the invalid value is not written, but files rendered earlier in the same startup may already have been updated.

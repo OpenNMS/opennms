@@ -13,12 +13,12 @@ OpenNMS {page-component-title} is an open source solution that helps you visuali
 It offers comprehensive fault, performance, traffic monitoring, and alarm generation in one place.
 Highly customizable and scalable, {page-component-title} easily integrates with your core business applications and workflows.
 
-{page-component-title} bundles OpenNMS's core platform, Minion (remote distributed monitoring), Sentinel (scalability), and Newts (time-series database) technologies with other open source components:
+{page-component-title} bundles OpenNMS's core platform, Minion (remote distributed monitoring), and Sentinel (scalability) technologies with other open source components:
 
 * Apache https://kafka.apache.org/[Kafka] or https://activemq.apache.org/[ActiveMQ] (message brokers)
 * https://www.postgresql.org/[PostgreSQL] (database)
 * https://www.elastic.co/elasticsearch/[Elasticsearch] (search and analytics engine)
-* Apache https://cassandra.apache.org/[Cassandra] (time-series data storage)
+* A time series database (RRDtool by default, or an external database through a time series integration plugin)
 * https://grafana.com/[Grafana] and https://www.elastic.co/kibana[Kibana] (for dashboard creation)
 
 to collect, present, and store network monitoring information.
@@ -35,7 +35,7 @@ image::opennms-full-stack.png[]
 . Kafka message broker
 . PostgreSQL database
 . Elasticsearch
-. Apache Cassandra
+. Time series database
 . Sentinel
 . Grafana
 . Kibana

@@ -32,7 +32,7 @@ Use this quick starting point to evaluate and explore how to configure Horizon b
 * Bootstrap a single-node Horizon system on RPM or DEB-based systems quickly, with the latest stable release.
 * Installation follows the best practices from our official docs.
 * Script is only for new installations and does not deal with existing installations or upgrades.
-* Script does not configure or install Minions, Sentinels, or distributed time series storage like Newts or Cortex.
+* Script does not configure or install Minions, Sentinels, or distributed time series storage like Cortex.
 
 endif::[]
 

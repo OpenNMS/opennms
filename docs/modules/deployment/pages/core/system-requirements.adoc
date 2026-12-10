@@ -1,7 +1,7 @@
 
 [[system-requirements]]
 = Minimum System Requirements
-:description: OpenNMS system requirements, supported operating systems, version compatibility with Grafana, Cassandra, Elasticsearch, JDK, Kafka, PostgreSQL.
+:description: OpenNMS system requirements, supported operating systems, version compatibility with Grafana, Elasticsearch, JDK, Kafka, PostgreSQL.
 
 Your system must meet the following minimum specifications to run {page-component-title}:
 
@@ -65,9 +65,6 @@ Components marked with an asterisk are required:
 
 | OpenNMS Plugin API
 | {compatible-oia}
-
-| Cassandra
-| {compatible-cassandra}
 
 | Elasticsearch
 | {compatible-elasticsearch}
