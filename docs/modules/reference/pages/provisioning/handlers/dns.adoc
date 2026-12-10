@@ -102,7 +102,7 @@ dig -t AXFR @<dnsServer> <zone>
 
 You can manually trigger an import by sending a reload event.
 
-[source, console]
+[source, karaf]
 ----
-./send-event.pl -p 'url dns://my-dns-server/hs-fulda.de/?expression=^por[0-9]%3F&location=Raleigh' uei.opennms.org/internal/importer/reloadImport
+opennms:send-event -p 'url=dns://my-dns-server/hs-fulda.de/?expression=^por[0-9]%3F&location=Raleigh' uei.opennms.org/internal/importer/reloadImport
 ----
