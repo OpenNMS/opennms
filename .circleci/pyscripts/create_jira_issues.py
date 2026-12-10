@@ -29,6 +29,9 @@ SECURITY_LEVEL = "TOG (migrated)"
 # Jira rejects descriptions longer than 32767 characters; keep a margin
 JIRA_DESCRIPTION_LIMIT = 32000
 
+# Most paths listed when an issue is created; later updates add the rest
+MAX_PATHS_IN_NEW_ISSUE = 10
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 def validate_environment():
@@ -363,7 +366,7 @@ def add_cves_to_existing_issue(issue_key, vulnerabilities, paths=None):
                                headers={"Content-Type": "application/json"},
                                data=json.dumps(update_payload))
         response.raise_for_status()
-        logging.info(f"Updated issue {issue_key} with new CVEs")
+        logging.info(f"Updated issue {issue_key} with new CVEs and/or paths")
         return True
     except requests.exceptions.RequestException as e:
         logging.error(f"Failed to update issue {issue_key}: {e}")
@@ -379,21 +382,27 @@ def format_vulnerability_details(vulnerability):
         f"*Title:* {vulnerability.get('Title', 'N/A')}\n\n"
     )
 
+def format_paths_list(paths, limit=MAX_PATHS_IN_NEW_ISSUE):
+    """Format unique paths as a bullet list of at most limit paths."""
+    paths = unique_paths(paths)
+    paths_list = "\n".join([f"• {p}" for p in paths[:limit]])
+    if len(paths) > limit:
+        paths_list += f"\n• ... and {len(paths) - limit} more paths"
+    return paths_list
+
 def format_package_details(package):
     """Format a consolidated package entry for Jira description."""
     vuln_list = "\n".join([format_vulnerability_details(v) for v in package['Vulnerabilities']])
-    paths_list = "\n".join([f"• {p}" for p in package['Paths'][:10]])  # Limit to 10 paths
-    if len(package['Paths']) > 10:
-        paths_list += f"\n• ... and {len(package['Paths']) - 10} more paths"
-    
+    paths_list = format_paths_list(package['Paths'])
+
     return (
-        f"**Package Name:** {package['PkgName']}\n"
-        f"**Installed Versions:** {', '.join(package['InstalledVersions'])}\n"
-        f"**Recommended Versions:** {', '.join(package['FixedVersions']) or 'N/A'}\n"
-        f"**Affected Products:** {', '.join(package['Products'])}\n"
-        f"**Vulnerability Count:** {package['VulnerabilityCount']} ({package['CriticalCount']} Critical, {package['HighCount']} High)\n\n"
-        f"**Affected Paths:**\n{paths_list}\n\n"
-        f"**List of CVEs:**\n{vuln_list}"
+        f"*Package Name:* {package['PkgName']}\n"
+        f"*Installed Versions:* {', '.join(package['InstalledVersions'])}\n"
+        f"*Recommended Versions:* {', '.join(package['FixedVersions']) or 'N/A'}\n"
+        f"*Affected Products:* {', '.join(package['Products'])}\n"
+        f"*Vulnerability Count:* {package['VulnerabilityCount']} ({package['CriticalCount']} Critical, {package['HighCount']} High)\n\n"
+        f"*Affected Paths:*\n{paths_list}\n\n"
+        f"*List of CVEs:*\n{vuln_list}"
     )
 
 def extract_component_from_products(products):
@@ -428,10 +437,15 @@ def create_issue_for_package(package_name, vulnerabilities):
     component_prefix = f"[{component}] " if component else ""
 
     summary = f"{component_prefix}Trivy Bug: Vulnerabilities in {package_name}"
-    vulnerabilities_list = "\n".join([format_vulnerability_details(v) for v in vulnerabilities])
+    # The same CVE is reported once per path; list each CVE only once
+    unique_vulnerabilities = list({v['VulnerabilityID']: v for v in reversed(vulnerabilities)}.values())[::-1]
+    vulnerabilities_list = "\n".join([format_vulnerability_details(v) for v in unique_vulnerabilities])
+    paths_list = format_paths_list([v.get('PkgPath') for v in vulnerabilities])
+    paths_section = f"*Affected Paths:*\n{paths_list}\n\n" if paths_list else ""
     description = (
-        f"**Package Name:** {package_name}\n\n"
-        f"**List of CVEs:**\n"
+        f"*Package Name:* {package_name}\n\n"
+        f"{paths_section}"
+        f"*List of CVEs:*\n"
         f"{vulnerabilities_list}"
     )
 
