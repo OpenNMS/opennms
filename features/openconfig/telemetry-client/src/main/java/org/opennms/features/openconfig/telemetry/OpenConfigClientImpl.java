@@ -295,7 +295,7 @@ public class OpenConfigClientImpl implements OpenConfigClient {
     }
 
     // Builds gnmi path based on https://github.com/openconfig/reference/blob/master/rpc/gnmi/gnmi-path-conventions.md
-    static Gnmi.Path buildGnmiPath(String path, String origin) {
+    public static Gnmi.Path buildGnmiPath(String path, String origin) {
         Gnmi.Path.Builder gnmiPathBuilder = Gnmi.Path.newBuilder();
         List<String> elemList =  Splitter.on(PATH_SEPARATOR).omitEmptyStrings().splitToList(path);
         elemList.forEach(elem -> {

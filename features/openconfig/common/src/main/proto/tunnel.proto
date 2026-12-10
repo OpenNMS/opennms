@@ -1,0 +1,118 @@
+//
+// Copyright 2019 Google Inc. All Rights Reserved.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//    http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// 
+//
+// Version: 0.2
+
+syntax = "proto3";
+
+// Package grpctunnel defines a service specification for a TCP over gRPC proxy
+// interface. This interface is set so that the tunnel can act as a transparent
+// TCP proxy between a pair of gRPC client and server endpoints.
+package grpctunnel;
+
+option go_package = "proto/tunnel;grpctunnel";
+option java_package = "org.opennms.features.openconfig.proto.tunnel";
+option java_outer_classname = "GrpcTunnel";
+
+service Tunnel {
+  // Register is used to register targets reachable via either the client
+  // or server and request new Tunnel RPC invocations.
+  rpc Register(stream RegisterOp) returns (stream RegisterOp);
+  // Tunnel allows the tunnel client and server to create a bidirectional stream
+  // in which data can be forwarded.
+  rpc Tunnel(stream Data) returns (stream Data);
+}
+
+message Data {
+  int32 tag = 1;   // Tag associated with the initial TCP stream setup.
+  bytes data = 2;  // Bytes received from client connection.
+  bool close = 3;  // Connection has reached EOF.
+}
+
+message RegisterOp {
+  oneof Registration {
+    Target target = 1;
+    Session session = 2;
+    Subscription subscription = 3;
+  }
+}
+
+enum TargetType {
+  UNKNOWN = 0;
+  // https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml?search=22
+  SSH = 22;
+  // https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml?search=830
+  NETCONF_SSH = 830;
+  // https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml?search=6653
+  OPENFLOW = 6653;
+  // https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml?search=9339
+  GNMI_GNOI = 9339;
+  // https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml?search=9340
+  GRIBI = 9340;
+  // https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml?search=9559
+  P4_RUNTIME = 9559;
+}
+
+message Target {
+  enum TargetOp {
+    UNKNOWN = 0;
+    ADD = 1;
+    REMOVE = 2;
+  }
+  TargetOp op = 1;
+  // Used to ack the registration of target and target_type.
+  bool accept = 2;
+  // Target identifies which handler to use for a tunnel stream.
+  string target = 3;
+  // String value of the corresponding TargetType for a standard protocol.
+  // A non-enumerated protocol is supported so long as both tunnel client and
+  // server are in agreement on a particular value.
+  string target_type = 4;
+  string error = 5;
+}
+
+message Session {
+  // The tag associated with the initial TCP stream setup.
+  int32 tag = 1;
+  // Used to ack the connection tag.
+  bool accept = 2;
+  // Target identifies which handler to use for a tunnel stream.
+  string target = 3;
+  // String value of the corresponding TargetType for a standard protocol.
+  // A non-enumerated protocol is supported so long as both tunnel client and
+  // server are in agreement on a particular value.
+  string target_type = 4;
+  // Error allows the register stream to return an error without breaking the
+  // stream.
+  string error = 5;
+}
+
+
+message Subscription {
+  enum SubscriptionOp {
+    UNKNOWN = 0;
+    SUBCRIBE = 1;
+    UNSUBCRIBE = 2;
+  }
+  SubscriptionOp op = 1;
+  // Used to ack the registration of (un)subscription.
+  bool accept = 2;
+  // String value of the corresponding TargetType for a standard protocol.
+  // Used to filter targets for subscription. If empty, it will subscribe all.
+  string target_type = 3;
+  string error = 4;
+}

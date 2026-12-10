@@ -54,6 +54,32 @@
         </adapter>
     </queue>
 
+    <!-- gNMI dial-out: devices connect to the listener (Calix AXOS tunnel or OpenConfig grpctunnel) -->
+    <listener name="gNMI-DialOut-9339" class-name="org.opennms.netmgt.telemetry.protocols.openconfig.listener.GnmiDialOutListener" enabled="false">
+        <parameter key="port" value="9339"/>
+        <!-- Paths subscribed on OpenConfig grpctunnel targets; AXOS streams its configured sensor groups -->
+        <parameter key="paths" value="/interfaces/interface/state/counters"/>
+        <parameter key="frequency" value="300"/>
+
+        <parser name="gNMI-DialOut-Parser" class-name="org.opennms.netmgt.telemetry.protocols.common.parser.ForwardParser" queue="gNMI-DialOut" />
+    </listener>
+
+    <queue name="gNMI-DialOut">
+        <adapter name="gNMI-DialOut-Adapter" class-name="org.opennms.netmgt.telemetry.protocols.openconfig.adapter.OpenConfigAdapter" enabled="false">
+            <parameter key="script" value="${install.dir}/etc/telemetryd-adapters/openconfig-gnmi-telemetry.groovy"/>
+            <parameter key="mode" value="gnmi"/>
+            <package name="gNMI-DialOut-Default">
+                <rrd step="300">
+                    <rra>RRA:AVERAGE:0.5:1:2016</rra>
+                    <rra>RRA:AVERAGE:0.5:12:1488</rra>
+                    <rra>RRA:AVERAGE:0.5:288:366</rra>
+                    <rra>RRA:MAX:0.5:288:366</rra>
+                    <rra>RRA:MIN:0.5:288:366</rra>
+                </rrd>
+            </package>
+        </adapter>
+    </queue>
+
     <!-- Netflow v5 listener & adapters -->
     <listener name="Netflow-5-UDP-8877" class-name="org.opennms.netmgt.telemetry.listeners.UdpListener" enabled="false">
         <parameter key="port" value="8877"/>

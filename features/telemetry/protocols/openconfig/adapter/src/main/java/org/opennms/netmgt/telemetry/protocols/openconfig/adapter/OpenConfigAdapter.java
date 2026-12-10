@@ -83,14 +83,15 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
             if (JTI_MODE.equalsIgnoreCase(mode)) {
                 Telemetry.OpenConfigData openConfigData = Telemetry.OpenConfigData.parseFrom(message.getByteArray());
                 String systemId = openConfigData.getSystemId();
-                CollectionAgent agent = getCollectionAgent(messageLog, systemId);
-                return buildCollectionSet(agent, openConfigData, openConfigData.getTimestamp());
+                CollectionAgent agent = getCollectionAgent(messageLog, systemId, false);
+                return buildCollectionSet(agent, messageLog, openConfigData, openConfigData.getTimestamp());
             } else {
                 Gnmi.SubscribeResponse subscribeResponse = Gnmi.SubscribeResponse.parseFrom(message.getByteArray());
                 Gnmi.Notification notification = subscribeResponse.getUpdate();
                 long timeStamp = notification.getTimestamp();
-                CollectionAgent agent = getCollectionAgent(messageLog, null);
-                return buildCollectionSet(agent, subscribeResponse, timeStamp);
+                // Devices that dial out, possibly through NAT, are identified by the prefix target
+                CollectionAgent agent = getCollectionAgent(messageLog, notification.getPrefix().getTarget(), true);
+                return buildCollectionSet(agent, messageLog, subscribeResponse, timeStamp);
 
             }
         } catch (InvalidProtocolBufferException e) {
@@ -131,7 +132,7 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
     }
 
 
-    private CollectionAgent getCollectionAgent(TelemetryMessageLog messageLog, String systemId) {
+    private CollectionAgent getCollectionAgent(TelemetryMessageLog messageLog, String systemId, boolean matchLocation) {
         CollectionAgent agent = null;
         try {
             // Match source address to the interface.
@@ -153,8 +154,16 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
                 @Override
                 public CollectionAgent doInTransaction(TransactionStatus status) {
 
-                    final OnmsNode node = Iterables.getFirst(nodeDao.findByLabel(systemId), null);
-                    if (node != null) {
+                    OnmsNode node;
+                    if (matchLocation) {
+                        node = Iterables.getFirst(nodeDao.findByLabelForLocation(systemId, messageLog.getLocation()), null);
+                        if (node == null) {
+                            node = Iterables.getFirst(nodeDao.findByForeignIdForLocation(systemId, messageLog.getLocation()), null);
+                        }
+                    } else {
+                        node = Iterables.getFirst(nodeDao.findByLabel(systemId), null);
+                    }
+                    if (node != null && node.getPrimaryInterface() != null) {
                         final OnmsIpInterface primaryInterface = node.getPrimaryInterface();
                         return collectionAgentFactory.createCollectionAgent(primaryInterface);
                     }
@@ -165,7 +174,13 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
         return agent;
     }
 
-    private Stream<CollectionSetWithAgent> buildCollectionSet(CollectionAgent collectionAgent, Object response, long timeStamp) {
+    private Stream<CollectionSetWithAgent> buildCollectionSet(CollectionAgent collectionAgent, TelemetryMessageLog messageLog,
+                                                              Object response, long timeStamp) {
+        if (collectionAgent == null) {
+            LOG.debug("No node found for source address {} at location {}, dropping the message",
+                    messageLog.getSourceAddress(), messageLog.getLocation());
+            return Stream.empty();
+        }
         final ScriptedCollectionSetBuilder builder = getCollectionBuilder();
         if (builder == null) {
             LOG.error("Error compiling script '{}'. See logs for details.", this.getScript());

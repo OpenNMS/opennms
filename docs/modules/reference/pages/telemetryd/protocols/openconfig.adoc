@@ -249,6 +249,178 @@ This immediately stops the OpenConfig connector for this node.
 
 The OpenConfig service will remain stopped and will not be re-added during future synchronizations.
 
+[[gnmi-dial-out]]
+== gNMI dial-out listener
+
+Some devices do not accept inbound gNMI connections for streaming and instead connect to the collector.
+The gNMI dial-out listener accepts these connections and subscribes to telemetry through a tunnel that the device opens.
+The messages it receives are gNMI `SubscribeResponse` messages, so they are handled by the <<OpenConfig adapter>> in `gnmi` mode.
+
+The listener serves two tunnel protocols on the same port:
+
+* The https://github.com/openconfig/grpctunnel[OpenConfig gRPC tunnel].
+The device registers a target of type `GNMI_GNOI`, and the listener subscribes to the paths set in the `paths` parameter.
+* The Calix AXOS gNMI tunnel.
+The device streams the sensor groups that are configured on it, so the `paths` parameter does not apply.
+
+NOTE: The Calix AXOS tunnel has been tested against a simulated device only.
+
+=== Facts
+
+[options="autowidth"]
+|===
+| Class Name          | `org.opennms.netmgt.telemetry.protocols.openconfig.listener.GnmiDialOutListener`
+| Supported on Minion | Yes
+|===
+
+=== Parameters
+
+.Listener-specific parameters for the GnmiDialOutListener
+[options="header", cols="1,3,1"]
+|===
+| Parameter
+| Description
+| Default
+
+| host
+| IP address on which to bind the port.
+| 0.0.0.0
+
+| port
+| TCP port on which to listen.
+| 9339
+
+| maxMessageSize
+| Maximum size of a gRPC message, in bytes.
+| 10485760
+
+| tlsEnabled
+| Set to `true` to accept TLS connections only.
+Requires `serverCertPath` and `serverKeyPath`.
+| false
+
+| serverCertPath
+| Path to the server certificate chain, in PEM format.
+| none
+
+| serverKeyPath
+| Path to the private key of the server certificate, in PEM format.
+| none
+
+| trustCertPath
+| Path to the CA certificates used to verify devices, in PEM format.
+When set, devices must present a client certificate.
+| none
+
+| paths
+| Comma-separated paths to subscribe to on OpenConfig gRPC tunnel targets.
+Targets are not subscribed to when no path is set.
+| none
+
+| frequency
+| Sample interval for the subscribed paths, in seconds.
+| 300
+
+| origin
+| Origin of the subscribed paths.
+| openconfig
+
+| retryInterval
+| Time to wait before a session to an OpenConfig gRPC tunnel target is requested again after it ended, in seconds.
+| 30
+
+| username
+| User name sent to the device as gRPC metadata.
+| none
+
+| password
+| Password sent to the device as gRPC metadata.
+| none
+
+| targetTlsEnabled
+| Set to `true` if the gNMI server of the device expects TLS inside the tunnel.
+| false
+
+| targetTlsSkipVerify
+| Set to `true` to accept any certificate from the gNMI server of the device.
+| false
+
+| targetTrustCertPath
+| Path to the CA certificates used to verify the gNMI server of the device, in PEM format.
+| none
+|===
+
+=== Configuration and use
+
+.Enable the gNMI dial-out listener in telemetryd-configuration.xml
+[source, xml]
+----
+<listener name="gNMI-DialOut-9339" class-name="org.opennms.netmgt.telemetry.protocols.openconfig.listener.GnmiDialOutListener" enabled="true">
+    <parameter key="port" value="9339"/>
+    <parameter key="paths" value="/interfaces/interface/state/counters"/>
+    <parameter key="frequency" value="300"/>
+
+    <parser name="gNMI-DialOut-Parser" class-name="org.opennms.netmgt.telemetry.protocols.common.parser.ForwardParser" queue="gNMI-DialOut" />
+</listener>
+
+<queue name="gNMI-DialOut">
+    <adapter name="gNMI-DialOut-Adapter" class-name="org.opennms.netmgt.telemetry.protocols.openconfig.adapter.OpenConfigAdapter" enabled="true">
+        <parameter key="script" value="$OPENNMS_HOME/etc/telemetryd-adapters/openconfig-gnmi-telemetry.groovy"/>
+        <parameter key="mode" value="gnmi"/>
+        <package name="gNMI-DialOut-Default">
+            <rrd step="300">
+                <rra>RRA:AVERAGE:0.5:1:2016</rra>
+                <rra>RRA:AVERAGE:0.5:12:1488</rra>
+                <rra>RRA:AVERAGE:0.5:288:366</rra>
+                <rra>RRA:MAX:0.5:288:366</rra>
+                <rra>RRA:MIN:0.5:288:366</rra>
+            </rrd>
+        </package>
+    </adapter>
+</queue>
+----
+
+To run the listener on a Minion, install the feature and add a listener configuration.
+The parser name must match the name of the queue on {page-component-title} Core.
+
+[source, console]
+----
+feature:install minion-telemetry-gnmi-dialout
+----
+
+.$MINION_HOME/etc/org.opennms.features.telemetry.listeners-gnmi-dialout.cfg
+[source, properties]
+----
+name = gNMI-DialOut-9339
+class-name = org.opennms.netmgt.telemetry.protocols.openconfig.listener.GnmiDialOutListener
+parameters.port = 9339
+parameters.paths = /interfaces/interface/state/counters
+parsers.0.name = gNMI-DialOut
+parsers.0.class-name = org.opennms.netmgt.telemetry.protocols.common.parser.ForwardParser
+----
+
+=== Node matching
+
+A message is associated with a node in this order:
+
+. The source address is matched to an IP interface at the location of the listener.
+For Calix AXOS devices, the source address is the one the device reports for itself when it is a valid IP address.
+Otherwise it is the address the connection comes from.
+. The target name of the device is matched to a node label at the location.
+. The target name of the device is matched to a foreign ID at the location.
+
+The target name is the target the device registered or reported when it opened the tunnel, unless the device sets a target in the prefix of its messages.
+Messages that do not match a node are dropped.
+
+=== Calix AXOS configuration
+
+On an AXOS device, gNMI streaming and IPFIX cannot be enabled at the same time.
+The device needs the following gNMI settings; see the Calix AXOS gNMI telemetry guide for the commands:
+
+* A dial-out destination with the address and port of the listener.
+* The sensor groups to stream, each with an export interval and the destination, applied to the entities to monitor.
+* Optionally `subscribe-payload enabled`, so that the device sets its host name as the target in each message.
+
 == OpenConfig adapter
 
 The OpenConfig adapter handles OpenConfig payloads.
