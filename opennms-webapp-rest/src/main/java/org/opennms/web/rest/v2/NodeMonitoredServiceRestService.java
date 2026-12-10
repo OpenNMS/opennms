@@ -46,6 +46,7 @@ import javax.ws.rs.core.UriInfo;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -137,9 +138,12 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
         // 3rd level JOINs
         builder.alias("node.assetRecord", Aliases.assetRecord.toString(), JoinType.LEFT_JOIN);
-        // TODO: Only add this alias when filtering by category so that we can specify a join condition
-        builder.alias("node.categories", Aliases.category.toString(), JoinType.LEFT_JOIN);
         builder.alias("node.location", Aliases.location.toString(), JoinType.LEFT_JOIN);
+
+        // No join on the node's categories: it yielded one row per category, listing each service once per
+        // category of its node (NMS-14917). Nothing needs it: the search bean, OnmsMonitoredService, has no
+        // category property, so a category filter cannot be parsed. Every join here is to-one, so each
+        // service is one row, and any of them can be sorted on.
 
         builder.orderBy("id");
 
@@ -248,6 +252,11 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
         return serviceType;
     }
 
+    private static final String DOC_SERVICES_ORDER_BY = """
+            Property to sort by: one of the service's own, such as `id`, `status` or `lastGood`, or a \
+            joined one, such as `serviceType.name`, `ipInterface.ipAddress` or `node.label`. It replaces \
+            the default ordering by `id`. A name the query cannot resolve is answered with 500.""";
+
     private static final String DOC_METADATA_400 = IpAddressParam.MALFORMED_DESCRIPTION
             + " Also returned when the service name is blank or the interface has no service with that name.";
 
@@ -291,9 +300,8 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
         Return the monitored services of the IP interface named in the path. The criteria are restricted
         to that node and address, so `_s` narrows within the interface. `limit` defaults to 10.
 
-        The criteria join the owning node's categories without a `distinct`, so a node carrying more
-        than one surveillance category yields the same service once per category. `totalCount` and
-        `GET .../services/count` are inflated by the same factor.
+        `orderBy` accepts the service's own properties, such as `id`, `status` or `lastGood`, and joined
+        ones, such as `serviceType.name`, `ipInterface.ipAddress` or `node.label`.
 
         `status` holds the single-letter poller status and `statusLong` its label. `lastGood` and
         `lastFail` (poller) and `collectLastGood` and `collectLastFail` (collectd) are epoch
@@ -350,10 +358,22 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
-            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, the FIQL expression could not be parsed or resolved, or `orderBy` names a property the query cannot resolve.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Error parsing FIQL search")))
+    })
+    @Parameters({
+            @Parameter(name = "_s", in = ParameterIn.QUERY, description = DOC_SEARCH,
+                    schema = @Schema(type = "string")),
+            @Parameter(name = "limit", in = ParameterIn.QUERY, description = DOC_LIMIT,
+                    schema = @Schema(type = "integer", format = "int32", defaultValue = "10"), example = "10"),
+            @Parameter(name = "offset", in = ParameterIn.QUERY, description = DOC_OFFSET,
+                    schema = @Schema(type = "integer", format = "int32", defaultValue = "0"), example = "0"),
+            @Parameter(name = "orderBy", in = ParameterIn.QUERY, description = DOC_SERVICES_ORDER_BY,
+                    schema = @Schema(type = "string"), example = "id"),
+            @Parameter(name = "order", in = ParameterIn.QUERY, description = DOC_ORDER,
+                    schema = @Schema(type = "string", allowableValues = {"asc", "desc"}), example = "asc")
     })
     @Override
     public Response get(@Context final UriInfo uriInfo, @Context final SearchContext searchContext) {
@@ -366,9 +386,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
     @Operation(
             summary = "Count the monitored services of an IP interface",
             description = """
-        Return the number of the interface's services matching `_s` as a bare decimal string. The count
-        carries the same category-join inflation as the collection: a node with two categories reports
-        each service twice.
+        Return the number of the interface's services matching `_s` as a bare decimal string.
 
         Example query: `_s=status==A`.""",
             operationId = "NodeMonitoredServiceRestServiceGETServiceCount",
