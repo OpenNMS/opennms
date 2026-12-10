@@ -121,6 +121,11 @@ Copies already uploaded to the database are not replaced; upload a file again th
 * `Cisco.events.xml`: the `clogMessageDiscarded` definition, which matched every Cisco syslog-message (clog) trap and discarded it, has been removed, and the clog alarm reduction key now includes the message name. Uploaded copies are not changed by the upgrade, because clog traps would then start creating events and alarms that an installation has not had before.
 * `Syslogd.events.xml`: each syslog facility now has one definition per severity, under the facility name that Syslogd puts in the UEI. Definitions for facility 3 (`system`) and `Debug` definitions for `alert`, `audit`, `authpriv`, `clock`, `ftp`, and `ntp` have been added, the facility 6 definitions have been renamed from `lpr` to `lpd`, and the `daemon` definitions, which no facility produces, have been removed; before, events from the missing facilities and severities had no matching definition. Uploaded copies are not changed by the upgrade, because it would have to change definitions in a source that may have been edited or renamed, and these events are still received without them.
 
+=== Email asset field
+Node assets have a new `email` field for one or more contact email addresses, separated by semicolons.
+It is in the *Location* section of the asset editor next to *Admin*, which checks the address format, and it is available in requisitions, the REST API, asset import and export, global search, filter rules, and as the `${asset:email}` metadata value.
+Asset CSV files exported before this change still import as before; the email column is optional and comes last.
+
 == Breaking changes
 
 === JDK 25 is required
