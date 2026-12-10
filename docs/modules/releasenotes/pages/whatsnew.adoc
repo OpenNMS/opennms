@@ -168,7 +168,10 @@ If you use RRDtool, no action is necessary.
 === Newts and Cassandra support removed
 The Newts time series strategy and its Cassandra backend have been removed, along with the `newts` and `newts-repository-converter` tools and the Sentinel `sentinel-newts` and `sentinel-blobstore-cassandra` features.
 {page-component-title} does not start when `org.opennms.timeseries.strategy` is set to `newts`.
-Before you upgrade, set it to `rrd`, or to `integration` with a time series integration plugin such as xref:deployment:time-series-storage/timeseries/prometheus-remotewrite.adoc[Prometheus RemoteWrite], and remove Newts entries from `etc/featuresBoot.d/` on Core and Sentinel.
+Before you upgrade, set it to `rrd`, or to `integration` with a time series integration plugin such as xref:deployment:time-series-storage/timeseries/prometheus-remotewrite.adoc[Prometheus RemoteWrite].
+
+Core and Sentinel also do not start when a file in `etc/featuresBoot.d/` lists a removed feature.
+The upgrade does not remove these entries, so delete any lines for `opennms-newts`, `sentinel-newts`, `sentinel-newts-cassandra`, `sentinel-distributed-cassandra-api` or `sentinel-blobstore-cassandra` before you start the new version.
 There is no tool to copy existing Newts data into another store.
 On Sentinel, use `sentinel-blobstore-postgres` to keep thresholding state.
 
