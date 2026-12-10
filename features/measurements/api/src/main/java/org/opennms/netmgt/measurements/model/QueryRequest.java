@@ -139,7 +139,7 @@ public class QueryRequest {
     }
 
     @Schema(name = "interval",
-            description = "Collection interval in milliseconds, used by the Newts-style fetch strategies to align "
+            description = "Collection interval in milliseconds, used by the timeseries integration layer to align "
                     + "samples.",
             example = "300000")
     @XmlAttribute(name = "interval")

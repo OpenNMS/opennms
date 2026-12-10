@@ -82,9 +82,6 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * Units of time, including timestamps are expressed in milliseconds.
  *
- * This API is designed to be similar to the one provided
- * by Newts.
- *
  * @author Jesse White <jesse@opennms.org>
  * @author Dustin Frisch <fooker@lab.sh>
  */

@@ -79,12 +79,6 @@
             "datatype": "number"
         },
         {
-            "key": "coreNewtsSamplesInserted",
-            "name": "Core Newts Samples Inserted",
-            "description": "",
-            "datatype": "number"
-        },
-        {
             "key": "coreQueuedUpdatesCompleted",
             "name": "Metrics persisted",
             "description": "Number of metric data items persisted to time-series storage since the core last started up",
@@ -441,7 +435,7 @@
         {
             "key": "tssStrategies",
             "name": "Time-series strategy",
-            "description": "Whether the site uses RRDTool / JRobin, Newts, or a TSS plugin for time-series persisting",
+            "description": "Whether the site uses RRDTool / JRobin or a TSS plugin for time-series persisting",
             "datatype": "string"
         },
         {
