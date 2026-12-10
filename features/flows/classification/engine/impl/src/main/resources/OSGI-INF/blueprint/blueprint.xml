@@ -20,9 +20,6 @@
     <reference id="classificationGroupDao" interface="org.opennms.netmgt.flows.classification.persistence.api.ClassificationGroupDao" availability="mandatory"/>
     <reference id="filterDao" interface="org.opennms.netmgt.filter.api.FilterDao" availability="mandatory"/>
     <reference id="sessionUtils" interface="org.opennms.netmgt.dao.api.SessionUtils" availability="mandatory"/>
-    <reference id="sentinelIdentity" interface="org.opennms.distributed.core.api.Identity" filter="(systemType=Sentinel)" availability="optional">
-        <reference-listener ref="classificationEngineReload" bind-method="bind" unbind-method="unbind" />
-    </reference>
 
     <!-- CacheConfig -->
     <bean id="classificationFilterCacheConfig" class="org.opennms.core.cache.CacheConfig">
@@ -94,9 +91,9 @@
         </bean>
     </service>
 
-    <!-- Reloads the rules periodically. The sentinelIdentity reference binds it on Sentinel only. -->
+    <!-- Reloads the rules periodically, so that rule changes made outside this instance are picked up. -->
     <bean id="classificationEngineReload" class="org.opennms.netmgt.flows.classification.internal.ClassificationEngineReloader" destroy-method="shutdown">
-        <argument ref="timingClassificationEngine" />
+        <argument ref="asyncReloadingClassificationEngine" />
         <argument value="${sentinel.cache.engine.reloadInterval}" />
     </bean>
 

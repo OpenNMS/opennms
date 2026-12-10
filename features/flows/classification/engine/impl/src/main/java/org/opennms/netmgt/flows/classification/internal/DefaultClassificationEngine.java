@@ -47,7 +47,7 @@ import com.google.common.collect.Lists;
  */
 public class DefaultClassificationEngine implements ClassificationEngine {
 
-    // The flow processing bundle registers its listener while the first reload runs on the reload thread.
+    // Listeners are added and iterated from different threads.
     private final List<ClassificationRulesReloadedListener> classificationRulesReloadedListeners = new CopyOnWriteArrayList<>();
 
     private static Logger LOG = LoggerFactory.getLogger(DefaultClassificationEngine.class);

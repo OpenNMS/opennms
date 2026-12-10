@@ -103,7 +103,7 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
             LOG.debug("reload was interrupted");
             // another reload is submitted or already under way that changes the state on its completion
         } catch (Throwable e) {
-            LOG.error("reload of classification engine failed, flows are not classified until the next reload", e);
+            LOG.error("reload of classification engine failed, flows are not classified until a reload succeeds", e);
             onReloadFailed(e);
         }
     }
@@ -127,6 +127,14 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
     public List<Rule> getInvalidRules() {
         waitUntilReadyOrFailed();
         return delegate.getInvalidRules();
+    }
+
+    /**
+     * Reloads and returns when the reload has finished. Throws when the reload failed.
+     */
+    public void reloadAndWait() {
+        reload();
+        waitUntilReadyOrFailed();
     }
 
     @Override

@@ -21,57 +21,39 @@
  */
 package org.opennms.netmgt.flows.classification.internal;
 
-import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
-import org.opennms.distributed.core.api.Identity;
-import org.opennms.netmgt.flows.classification.ClassificationEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.google.common.util.concurrent.ThreadFactoryBuilder;
+
 /**
- * Reloads the classification engine periodically on Sentinel, which has no rule editor and must
- * pick up rule changes from the database. The blueprint binds the Sentinel identity service to
- * this bean, so the schedule runs only where that service exists.
+ * Reloads the classification engine periodically, so that rule changes made outside this
+ * instance are picked up. Sentinel has no rule editor and depends on this.
  */
 public class ClassificationEngineReloader {
 
     private static final Logger LOG = LoggerFactory.getLogger(ClassificationEngineReloader.class);
 
-    private final ScheduledExecutorService executorService = Executors.newScheduledThreadPool(1);
-    private final ClassificationEngine engine;
-    private final int reloadInterval;
-    private ScheduledFuture<?> reloadTask;
+    private final ScheduledExecutorService executorService = Executors.newSingleThreadScheduledExecutor(
+            new ThreadFactoryBuilder().setNameFormat("ClassificationEngineReloader").setDaemon(true).build());
 
-    public ClassificationEngineReloader(ClassificationEngine engine, String reloadIntervalString) {
-        this.engine = engine;
-        this.reloadInterval = Integer.parseInt(reloadIntervalString);
-    }
-
-    public synchronized void bind(Identity identity, Map<String, ?> properties) {
-        if (reloadTask != null) {
-            return;
-        }
+    public ClassificationEngineReloader(AsyncReloadingClassificationEngine engine, String reloadIntervalString) {
+        final int reloadInterval = Integer.parseInt(reloadIntervalString);
         LOG.debug("Scheduling reload of classification engine every {} seconds", reloadInterval);
-        reloadTask = executorService.scheduleWithFixedDelay(() -> {
+        executorService.scheduleWithFixedDelay(() -> {
             LOG.debug("Performing reload of Classification Engine...");
             try {
-                engine.reload();
-            } catch (InterruptedException e) {
-                LOG.error("reload was interrupted", e);
+                engine.reloadAndWait();
+                LOG.debug("Reload of Classification Engine performed. Next reload will be in {} seconds", reloadInterval);
+            } catch (Exception e) {
+                // a throwing task would end the schedule
+                LOG.error("reload of classification engine failed, next reload in {} seconds", reloadInterval, e);
             }
-            LOG.debug("Reload of Classification Engine performed. Next reload will be in {} seconds", reloadInterval);
         }, reloadInterval, reloadInterval, TimeUnit.SECONDS);
-    }
-
-    public synchronized void unbind(Identity identity, Map<String, ?> properties) {
-        if (reloadTask != null) {
-            reloadTask.cancel(false);
-            reloadTask = null;
-        }
     }
 
     public void shutdown() {
