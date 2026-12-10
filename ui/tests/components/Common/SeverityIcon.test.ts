@@ -22,6 +22,7 @@
 
 import SeverityIcon from '@/components/Common/SeverityIcon.vue'
 import { OnmsIcon } from '@opennms/onms-ui'
+import Cleared from '@opennms/onms-ui/icons/severity/Cleared.vue'
 import Critical from '@opennms/onms-ui/icons/severity/Critical.vue'
 import Major from '@opennms/onms-ui/icons/severity/Major.vue'
 import Minor from '@opennms/onms-ui/icons/severity/Minor.vue'
@@ -43,21 +44,35 @@ describe('SeverityIcon.vue', () => {
     ['MINOR', 'minor', Minor],
     ['WARNING', 'warning', Warning],
     ['NORMAL', 'normal', Normal]
-  ])('shows %s with its own icon and colors', (severity, key, icon) => {
+  ])('shows %s with its own symbol and colors', (severity, key, icon) => {
     const wrapper = mountIcon({ severity })
 
     expect(iconOf(wrapper)).toBe(icon)
     expect(wrapper.classes()).toContain(`severity-icon--${key}`)
   })
 
-  it('shows INDETERMINATE with the "?" icon in its own colors', () => {
+  it('gives each severity a symbol of its own', () => {
+    const symbols = ['CRITICAL', 'MAJOR', 'MINOR', 'WARNING', 'NORMAL', 'CLEARED', 'INDETERMINATE']
+      .map(severity => mountIcon({ severity }).findComponent(OnmsIcon).html())
+
+    expect(new Set(symbols).size).toBe(7)
+  })
+
+  it('shows INDETERMINATE with the "?" in its own colors', () => {
     const wrapper = mountIcon({ severity: 'INDETERMINATE' })
 
     expect(iconOf(wrapper)).toBe(None)
     expect(wrapper.classes()).toContain('severity-icon--indeterminate')
   })
 
-  it.each(['CLEARED', 'BOGUS', undefined])('shows %s with the grey "?" icon', (severity) => {
+  it('shows CLEARED with a ring in grey', () => {
+    const wrapper = mountIcon({ severity: 'cleared' })
+
+    expect(iconOf(wrapper)).toBe(Cleared)
+    expect(wrapper.classes()).toContain('severity-icon--none')
+  })
+
+  it.each(['BOGUS', undefined])('shows %s with the grey "?"', (severity) => {
     const wrapper = mountIcon({ severity })
 
     expect(iconOf(wrapper)).toBe(None)
