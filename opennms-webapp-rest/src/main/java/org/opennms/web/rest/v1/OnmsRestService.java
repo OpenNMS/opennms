@@ -23,6 +23,7 @@ package org.opennms.web.rest.v1;
 
 import java.beans.IntrospectionException;
 import java.lang.reflect.Method;
+import java.net.InetAddress;
 import java.net.URI;
 import java.util.concurrent.locks.Lock;
 
@@ -41,7 +42,10 @@ import org.opennms.core.criteria.Criteria;
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.core.criteria.restrictions.IplikeRestriction;
 import org.opennms.core.utils.WebSecurityUtils;
+import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.model.InetAddressTypeEditor;
+import org.opennms.netmgt.model.OnmsIpInterface;
+import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsSeverity;
 import org.opennms.netmgt.model.OnmsSeverityEditor;
 import org.opennms.netmgt.model.PrimaryType;
@@ -50,6 +54,7 @@ import org.opennms.netmgt.provision.persist.StringXmlCalendarPropertyEditor;
 import org.opennms.web.api.Authentication;
 import org.opennms.web.api.ISO8601DateEditor;
 import org.opennms.web.api.RestUtils;
+import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.WriteOnlyPropertyGuard;
@@ -253,6 +258,39 @@ public class OnmsRestService {
     	}
     }
     
+    /**
+     * The node's interface named by an {@code {ipAddress}} path value, looked up in the order every v1
+     * interface endpoint uses: the address is checked before anything is read, then the node is looked up,
+     * then the interface with exactly that address and IPv6 scope ({@link IpAddressParam#findInterface}).
+     *
+     * @param ambiguousStatus the caller's status for a missing interface, used to answer an unscoped IPv6
+     *     address that several of the node's interfaces share, with a message naming their scopes
+     * @return the interface, or null when the node has no interface with that address; the caller answers
+     *     that with its own status
+     * @throws WebApplicationException 400 when the value is not a literal address or its IPv6 scope is not
+     *     a numeric interface index, and 400 when no node matches {@code nodeCriteria}
+     */
+    protected static OnmsIpInterface findIpInterface(final NodeDao nodeDao, final String nodeCriteria, final String ipAddress, final Status ambiguousStatus) {
+        final InetAddress address;
+        try {
+            address = IpAddressParam.parseLiteral(ipAddress);
+        } catch (final IllegalArgumentException e) {
+            throw getException(Status.BAD_REQUEST, e.getMessage());
+        }
+        final OnmsNode node = nodeDao.get(nodeCriteria);
+        if (node == null) {
+            throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
+        }
+        final OnmsIpInterface iface = IpAddressParam.findInterface(node, address);
+        if (iface == null) {
+            final String ambiguity = IpAddressParam.ambiguity(node, address, ipAddress, nodeCriteria);
+            if (ambiguity != null) {
+                throw getException(ambiguousStatus, ambiguity);
+            }
+        }
+        return iface;
+    }
+
     /**
      * <p>throwException</p>
      *

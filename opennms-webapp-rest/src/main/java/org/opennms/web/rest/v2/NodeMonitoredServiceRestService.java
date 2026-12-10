@@ -21,9 +21,10 @@
  */
 package org.opennms.web.rest.v2;
 
+import java.net.Inet6Address;
+import java.net.InetAddress;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -38,7 +39,6 @@ import javax.ws.rs.Produces;
 import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.PathSegment;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
 import javax.ws.rs.core.SecurityContext;
@@ -68,12 +68,12 @@ import org.opennms.netmgt.model.OnmsMetaData;
 import org.opennms.netmgt.model.OnmsMetaDataList;
 import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsMonitoredServiceList;
-import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsServiceType;
 import org.opennms.netmgt.model.events.EventUtils;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.Aliases;
+import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.RedirectHelper;
 import org.slf4j.Logger;
@@ -155,7 +155,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
     @Override
     protected Response doCreate(SecurityContext securityContext, UriInfo uriInfo, OnmsMonitoredService service) {
-        final OnmsIpInterface iface = getInterface(uriInfo);
+        final OnmsIpInterface iface = getInterface(uriInfo, Status.BAD_REQUEST);
         if (iface == null) {
             throw getException(Status.BAD_REQUEST, "IP interface was not found");
         } else if (service == null) {
@@ -178,10 +178,25 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
     @Override
     protected void updateCriteria(final UriInfo uriInfo, final CriteriaBuilder builder) {
+        // The address is checked (400) before the node segment is parsed, as on the item endpoints.
+        final String ipAddress = uriInfo.getPathSegments(true).get(3).getPath(); // /nodes/{criteria}/ipinterfaces/{ipAddress}
+        final InetAddress address = parseAddress(ipAddress);
         super.updateCriteria(uriInfo, builder);
-        List<PathSegment> segments = uriInfo.getPathSegments(true);
-        final String ipAddress =  segments.get(3).getPath(); // /nodes/{criteria}/ipinterfaces/{ipAddress}
-        builder.eq("ipInterface.ipAddress", ipAddress);
+        if (address instanceof Inet6Address v6 && v6.getScopeId() == 0) {
+            // An IPv6 address without a scope can stand for the node's only interface with it on some
+            // scope, which the column's text does not match: resolve it as the item endpoints do. An
+            // address several interfaces share matches none, so the list is empty.
+            final OnmsIpInterface iface = findInterface(uriInfo, ipAddress, null);
+            if (iface == null) {
+                builder.isNull("id");
+            } else {
+                builder.eq("ipInterface.id", iface.getId());
+            }
+        } else {
+            // Restricted in the query rather than by loading the node's interfaces. The column holds the
+            // address's normalised text, scope included, so this matches exactly as findInterface does.
+            builder.eq("ipInterface.ipAddress", address);
+        }
     }
 
     @Override
@@ -212,7 +227,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
     @Override
     protected OnmsMonitoredService doGet(UriInfo uriInfo, String serviceName) {
-        final OnmsIpInterface iface = getInterface(uriInfo);
+        final OnmsIpInterface iface = getInterface(uriInfo, Status.NOT_FOUND);
         return iface == null ? null : iface.getMonitoredServiceByServiceType(serviceName);
     }
 
@@ -233,15 +248,36 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
         return serviceType;
     }
 
-    private OnmsIpInterface getInterface(final UriInfo uriInfo) {
-        final OnmsNode node = getNode(uriInfo);
-        final String ipAddress =  uriInfo.getPathSegments(true).get(3).getPath();
-        return node == null ? null : node.getIpInterfaceByIpAddress(ipAddress);
+    private static final String DOC_METADATA_400 = IpAddressParam.MALFORMED_DESCRIPTION
+            + " Also returned when the service name is blank or the interface has no service with that name.";
+
+    /**
+     * @param notFoundStatus the caller's status for a missing interface, used to answer an unscoped IPv6
+     *     address that several interfaces share
+     */
+    private OnmsIpInterface getInterface(final UriInfo uriInfo, final Status notFoundStatus) {
+        return findInterface(uriInfo, uriInfo.getPathSegments(true).get(3).getPath(), notFoundStatus); // /nodes/{criteria}/ipinterfaces/{ipAddress}
     }
 
+    // The service metadata operations answer a missing interface or service with 400.
     protected OnmsMonitoredService getService(final UriInfo uriInfo, final String serviceName) {
-        final var iface = getInterface(uriInfo);
+        final var iface = getInterface(uriInfo, Status.BAD_REQUEST);
         return iface == null? null : iface.getMonitoredServiceByServiceType(serviceName);
+    }
+
+    /**
+     * The service a metadata operation acts on. A blank name, or a service the interface does not have,
+     * is answered with 400 naming the operation.
+     */
+    private OnmsMonitoredService getMetaDataService(final UriInfo uriInfo, final String serviceName, final String operation) {
+        if (serviceName == null || serviceName.isBlank()) {
+            throw getException(Status.BAD_REQUEST, "{}: Empty or invalid service name", operation);
+        }
+        final OnmsMonitoredService service = getService(uriInfo, serviceName);
+        if (service == null) {
+            throw getException(Status.BAD_REQUEST, "{}: Can't find service {}", operation, serviceName);
+        }
+        return service;
     }
 
     // The generic collection and item operations below are inherited from AbstractDaoRestServiceWithDTO.
@@ -269,7 +305,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`. A value that is neither is answered with 500.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Matching monitored services.",
@@ -310,6 +346,10 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     </services>"""))
                     }),
             @ApiResponse(responseCode = "204", description = "The interface has no matching service. No body is returned."),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -336,13 +376,17 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Number of matching services.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "2"))),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -445,6 +489,10 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                       <serviceType id="6"><name>ICMP</name></serviceType>
                     </service>"""))
                     }),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "404", description = "The interface has no service with that name. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment is neither a number nor `foreignSource:foreignId`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -496,7 +544,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @RequestBody(required = true, description = "The monitored service to add.",
             content = {
@@ -513,7 +561,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
             @ApiResponse(responseCode = "201", description = "The service was added. `Location` carries its URI.",
                     headers = @Header(name = "Location", description = "URI of the created monitored service.",
                             schema = @Schema(type = "string", example = "http://localhost:8980/opennms/api/v2/nodes/257/ipinterfaces/192.0.2.31/services/ICMP"))),
-            @ApiResponse(responseCode = "400", description = "The interface was not found, or the body carried no service type name.",
+            @ApiResponse(responseCode = "400", description = "The interface address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, the interface was not found, or the body carried no service type name.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = {
@@ -546,7 +594,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @RequestBody(required = true, description = "Monitored service bean properties to set, form-encoded.",
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
@@ -554,6 +602,10 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     examples = @ExampleObject(value = "status=A")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "All selected services were updated."),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "404", description = "No service matched. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -618,6 +670,10 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The service status changed."),
             @ApiResponse(responseCode = "304", description = "The service was written but its status is unchanged. No body is returned."),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "404", description = "The interface has no service with that name. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment is neither a number nor `foreignSource:foreignId`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -649,10 +705,14 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The selected services were deleted."),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "404", description = "No service matched. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -677,6 +737,10 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The service was deleted."),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "404", description = "The interface has no service with that name. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment is neither a number nor `foreignSource:foreignId`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -700,14 +764,14 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
             summary = "Get all metadata of a monitored service",
             description = """
         Return every metadata entry attached to the service, across all contexts. An empty result is
-        still a 200; `totalCount` and `count` are then `null` rather than `0`. A service name that does
-        not exist on the interface is answered with 500 rather than 400.""",
+        still a 200; `totalCount` and `count` are then `null` rather than `0`. A blank service name, or
+        one the interface does not have, is answered with 400.""",
             operationId = "NodeMonitoredServiceRestServiceGetMetaDataByService",
             parameters = {
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Metadata entries of the service.",
@@ -728,21 +792,21 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                       <meta-data><context>X-ApiDoc</context><key>sla</key><value>gold</value></meta-data>
                     </meta-data-list>"""))
                     }),
-            @ApiResponse(responseCode = "500", description = "The interface has no service with that name, or the node path segment could not be parsed.",
+            @ApiResponse(responseCode = "400", description = DOC_METADATA_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Cannot invoke \"org.opennms.netmgt.model.OnmsMonitoredService.getMetaData()\" because \"service\" is null")))
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "For input string: \"notanumber\"")))
     })
     public OnmsMetaDataList getMetaData(
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "serviceName",
                     description = "Service name.", example = "ICMP")
             @PathParam("serviceName") String serviceName) {
-        final OnmsMonitoredService service = getService(uriInfo, serviceName);
-
-        if (serviceName == null) {
-            throw getException(Status.BAD_REQUEST, "getMetaData: Can't find service " + serviceName);
-        }
+        final OnmsMonitoredService service = getMetaDataService(uriInfo, serviceName, "getMetaData");
 
         return new OnmsMetaDataList(service.getMetaData());
     }
@@ -760,7 +824,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Metadata entries in that context, possibly empty.",
@@ -772,7 +836,11 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                                     @ExampleObject(name = "no match", value = """
                     {"totalCount": null, "count": null, "offset": 0, "metaData": []}""")
                             })),
-            @ApiResponse(responseCode = "500", description = "The interface has no service with that name, or the node path segment could not be parsed.",
+            @ApiResponse(responseCode = "400", description = DOC_METADATA_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -785,11 +853,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
             @Parameter(in = ParameterIn.PATH, name = "context",
                     description = "Metadata context to filter on.", example = "X-ApiDoc")
             @PathParam("context") String context) {
-        final OnmsMonitoredService service = getService(uriInfo, serviceName);
-
-        if (serviceName == null) {
-            throw getException(Status.BAD_REQUEST, "getMetaData: Can't find service " + serviceName);
-        }
+        final OnmsMonitoredService service = getMetaDataService(uriInfo, serviceName, "getMetaData");
 
         return new OnmsMetaDataList(service.getMetaData().stream()
                 .filter(e -> context.equals(e.getContext()))
@@ -809,7 +873,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The matching entry, or an empty list.",
@@ -817,7 +881,11 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                             schema = @Schema(implementation = OnmsMetaDataList.class),
                             examples = @ExampleObject(value = """
                     {"totalCount": 1, "count": 1, "offset": 0, "metaData": [{"context": "X-ApiDoc", "key": "sla", "value": "gold"}]}"""))),
-            @ApiResponse(responseCode = "500", description = "The interface has no service with that name, or the node path segment could not be parsed.",
+            @ApiResponse(responseCode = "400", description = DOC_METADATA_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -833,11 +901,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
             @Parameter(in = ParameterIn.PATH, name = "key",
                     description = "Metadata key within the context.", example = "sla")
             @PathParam("key") String key) {
-        final OnmsMonitoredService service = getService(uriInfo, serviceName);
-
-        if (serviceName == null) {
-            throw getException(Status.BAD_REQUEST, "getMetaData: Can't find service " + serviceName);
-        }
+        final OnmsMonitoredService service = getMetaDataService(uriInfo, serviceName, "getMetaData");
 
         return new OnmsMetaDataList(service.getMetaData().stream()
                 .filter(e -> context.equals(e.getContext()) && key.equals(e.getKey()))
@@ -858,15 +922,19 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The context was removed."),
+            @ApiResponse(responseCode = "400", description = DOC_METADATA_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "403", description = "The context does not start with `X-`. Only user-defined contexts may be written through this API.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Only metadata in contexts starting with 'X-' can be modified"))),
-            @ApiResponse(responseCode = "500", description = "The interface has no service with that name, or the node path segment could not be parsed.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -883,11 +951,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
         writeLock();
         try {
-            final OnmsMonitoredService service = getService(uriInfo, serviceName);
-
-            if (serviceName == null) {
-                throw getException(Status.BAD_REQUEST, "deleteMetaData: Can't find service " + serviceName);
-            }
+            final OnmsMonitoredService service = getMetaDataService(uriInfo, serviceName, "deleteMetaData");
             service.removeMetaData(context);
             getDao().update(service);
             return Response.noContent().build();
@@ -909,15 +973,19 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The entry was removed."),
+            @ApiResponse(responseCode = "400", description = DOC_METADATA_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "403", description = "The context does not start with `X-`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Only metadata in contexts starting with 'X-' can be modified"))),
-            @ApiResponse(responseCode = "500", description = "The interface has no service with that name, or the node path segment could not be parsed.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -937,11 +1005,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
         writeLock();
         try {
-            final OnmsMonitoredService service = getService(uriInfo, serviceName);
-
-            if (serviceName == null) {
-                throw getException(Status.BAD_REQUEST, "deleteMetaData: Can't find service " + serviceName);
-            }
+            final OnmsMonitoredService service = getMetaDataService(uriInfo, serviceName, "deleteMetaData");
             service.removeMetaData(context, key);
             getDao().update(service);
             return Response.noContent().build();
@@ -964,7 +1028,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @RequestBody(required = true, description = "The metadata entry to set. The context must start with `X-`.",
             content = {
@@ -979,11 +1043,15 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
             })
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The entry was stored."),
+            @ApiResponse(responseCode = "400", description = DOC_METADATA_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "403", description = "The context does not start with `X-`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Only metadata in contexts starting with 'X-' can be modified"))),
-            @ApiResponse(responseCode = "500", description = "The interface has no service with that name, the node path segment could not be parsed, or the body could not be deserialised.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the body could not be deserialised.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -998,11 +1066,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
         writeLock();
         try {
-            final OnmsMonitoredService service = getService(uriInfo, serviceName);
-
-            if (serviceName == null) {
-                throw getException(Status.BAD_REQUEST, "postMetaData: Can't find service " + serviceName);
-            }
+            final OnmsMonitoredService service = getMetaDataService(uriInfo, serviceName, "postMetaData");
             service.addMetaData(entity.getContext(), entity.getKey(), entity.getValue());
             getDao().update(service);
             return Response.noContent().build();
@@ -1025,15 +1089,19 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"),
                     @Parameter(in = ParameterIn.PATH, name = "id",
-                            description = "IP address of the owning interface.", example = "192.0.2.31")
+                            description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The entry was stored."),
+            @ApiResponse(responseCode = "400", description = DOC_METADATA_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "403", description = "The context does not start with `X-`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Only metadata in contexts starting with 'X-' can be modified"))),
-            @ApiResponse(responseCode = "500", description = "The interface has no service with that name, or the node path segment could not be parsed.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -1056,11 +1124,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
         writeLock();
         try {
-            final OnmsMonitoredService service = getService(uriInfo, serviceName);
-
-            if (serviceName == null) {
-                throw getException(Status.BAD_REQUEST, "putMetaData: Can't find service " + serviceName);
-            }
+            final OnmsMonitoredService service = getMetaDataService(uriInfo, serviceName, "putMetaData");
             service.addMetaData(context, key, value);
             getDao().update(service);
             return Response.noContent().build();
