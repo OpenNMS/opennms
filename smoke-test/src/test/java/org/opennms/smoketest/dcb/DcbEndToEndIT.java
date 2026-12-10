@@ -35,6 +35,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 
@@ -107,6 +108,8 @@ public class DcbEndToEndIT {
             new ImageFromDockerfile().withDockerfileFromBuilder(builder -> builder.from("linuxserver/openssh-server")
                                                                  .run("apk add --update tftp-hpa")
                                                                  .run("echo \"HostKeyAlgorithms ssh-ed25519\" >> /etc/ssh/sshd_config")
+                                                                 // Only reachable with a key exchange that the SSH client takes from BouncyCastle
+                                                                 .run("echo \"KexAlgorithms sntrup761x25519-sha512\" >> /etc/ssh/sshd_config")
                                                                  .run("kill -SIGHUP $(pgrep -f \"sshd\")")
                                                                  .build()))
             .withEnv("PASSWORD_ACCESS", "true")
@@ -236,6 +239,21 @@ public class DcbEndToEndIT {
                                                  .entrySet())
                         .getValue()
                         .getIpAddress();
+    }
+
+    @Test
+    public void testBouncyCastleIsNotASecurityProviderOnCore() throws Exception {
+        // BouncyCastle is in lib/ for the SSH library only; as a JVM-wide provider it would change TLS everywhere
+        try (final SshClient sshClient = STACK.opennms().ssh(); final PrintStream pipe = sshClient.openShell()) {
+            pipe.println("each ((($.context bundle 0) loadClass java.security.Security) getProviders) { echo PROVIDER ($it name) }");
+            pipe.println("logout");
+
+            await().atMost(1, MINUTES).until(sshClient.isShellClosedCallable());
+
+            final String providers = sshClient.getStdout();
+            assertThat(providers, containsString("PROVIDER SunJSSE"));
+            assertThat(providers, not(containsString("PROVIDER BC")));
+        }
     }
 
     @Test

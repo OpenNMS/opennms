@@ -171,6 +171,103 @@ public class OnmsThresholdingDaosSaveTest {
     }
 
     @Test
+    public void deferredThreshdReloadRunsWhenTheWriterThrows() throws Exception {
+        final FakeCms cms = new FakeCms(OnmsThreshdDao.CONFIG_NAME, threshd("stored"));
+        final OnmsThreshdDao dao = new OnmsThreshdDao(mock(JsonStore.class), cms.mock);
+        dao.getReadOnlyConfig();
+
+        try {
+            dao.withWriteLock(config -> {
+                updateFromAnotherThread(cms, threshd("external"));
+                throw new IllegalStateException("the writer failed");
+            });
+            fail("the exception of the writer should have been thrown");
+        } catch (final IllegalStateException expected) {
+            assertThat(expected.getMessage(), equalTo("the writer failed"));
+        }
+
+        assertThat(packageNames(dao.getReadOnlyConfig()), equalTo(List.of("external")));
+    }
+
+    @Test
+    public void deferredThresholdingReloadRunsWhenTheWriterThrows() throws Exception {
+        final FakeCms cms = new FakeCms(OnmsThresholdingDao.CONFIG_NAME, thresholding("stored"));
+        final OnmsThresholdingDao dao = new OnmsThresholdingDao(mock(JsonStore.class), cms.mock);
+        dao.getReadOnlyConfig();
+
+        try {
+            dao.withWriteLock(config -> {
+                updateFromAnotherThread(cms, thresholding("external"));
+                throw new IllegalStateException("the writer failed");
+            });
+            fail("the exception of the writer should have been thrown");
+        } catch (final IllegalStateException expected) {
+            assertThat(expected.getMessage(), equalTo("the writer failed"));
+        }
+
+        assertThat(dao.getReadOnlyConfig(), equalTo(thresholding("external")));
+    }
+
+    @Test
+    public void deferredThreshdReloadRunsWhenTheSaveIsRejected() throws Exception {
+        final FakeCms cms = new FakeCms(OnmsThreshdDao.CONFIG_NAME, threshd("stored"));
+        final OnmsThreshdDao dao = new OnmsThreshdDao(mock(JsonStore.class), cms.mock);
+        dao.getReadOnlyConfig();
+
+        try {
+            dao.withWriteLock(config -> {
+                updateFromAnotherThread(cms, threshd("external"));
+                cms.rejectUpdates();
+                dao.saveConfig();
+            });
+            fail("the rejected save should have thrown");
+        } catch (final ValidationException expected) {
+        }
+
+        assertThat(packageNames(dao.getReadOnlyConfig()), equalTo(List.of("external")));
+    }
+
+    @Test
+    public void deferredThresholdingReloadRunsWhenTheSaveIsRejected() throws Exception {
+        final FakeCms cms = new FakeCms(OnmsThresholdingDao.CONFIG_NAME, thresholding("stored"));
+        final OnmsThresholdingDao dao = new OnmsThresholdingDao(mock(JsonStore.class), cms.mock);
+        dao.getReadOnlyConfig();
+
+        try {
+            dao.withWriteLock(config -> {
+                updateFromAnotherThread(cms, thresholding("external"));
+                cms.rejectUpdates();
+                dao.saveConfig();
+            });
+            fail("the rejected save should have thrown");
+        } catch (final ValidationException expected) {
+        }
+
+        assertThat(dao.getReadOnlyConfig(), equalTo(thresholding("external")));
+    }
+
+    @Test
+    public void failedDeferredReloadDoesNotHideTheExceptionOfTheWriter() throws Exception {
+        final FakeCms cms = new FakeCms(OnmsThreshdDao.CONFIG_NAME, threshd("stored"));
+        final OnmsThreshdDao dao = new OnmsThreshdDao(mock(JsonStore.class), cms.mock);
+        dao.getReadOnlyConfig();
+
+        try {
+            dao.withWriteLock(config -> {
+                updateFromAnotherThread(cms, threshd("external"));
+                cms.failNextLoad();
+                throw new IllegalStateException("the writer failed");
+            });
+            fail("the exception of the writer should have been thrown");
+        } catch (final IllegalStateException expected) {
+            assertThat(expected.getMessage(), equalTo("the writer failed"));
+            assertThat(expected.getSuppressed().length, equalTo(1));
+        }
+
+        assertThat(packageNames(dao.getReadOnlyConfig()), equalTo(List.of("stored")));
+    }
+
+    @Test
     public void failedFirstThreshdLoadIsRetried() {
         final ThreshdConfiguration stored = threshd("stored");
         final FakeCms cms = new FakeCms(OnmsThreshdDao.CONFIG_NAME, stored);
@@ -285,6 +382,15 @@ public class OnmsThresholdingDaosSaveTest {
         void fireUpdateEvent() {
             handler.get().accept(new ConfigUpdateInfo(configName, ConfigDefinition.DEFAULT_CONFIG_ID));
         }
+    }
+
+    /** Stores a configuration and sends the update event from a second thread, as another writer would. */
+    private static void updateFromAnotherThread(final FakeCms cms, final Object config) {
+        cms.stored.set(ConfigConvertUtil.objectToJson(config));
+        final Thread notifier = new Thread(cms::fireUpdateEvent);
+        notifier.start();
+        join(notifier, TimeUnit.SECONDS.toMillis(10));
+        assertFalse("the update handler must not block on the write lock", notifier.isAlive());
     }
 
     private static void join(final Thread thread, final long millis) {

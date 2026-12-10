@@ -21,6 +21,9 @@
             <Bundle-RequiredExecutionEnvironment>JavaSE-1.8</Bundle-RequiredExecutionEnvironment>
             <Bundle-SymbolicName>${project.artifactId}</Bundle-SymbolicName>
             <Bundle-Version>${project.version}</Bundle-Version>
+            <!-- Only the services that change the threshold configuration use this package. They exist
+                 on the core only, and a Sentinel does not provide the package. -->
+            <Import-Package>org.opennms.netmgt.dao.support;resolution:=optional,*</Import-Package>
           </instructions>
         </configuration>
       </plugin>
@@ -45,6 +48,13 @@
     <dependency>
       <groupId>org.opennms</groupId>
       <artifactId>opennms-dao-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.opennms</groupId>
+      <artifactId>opennms-dao</artifactId>
+      <!-- Only the services that change the threshold configuration use this, and they exist on the core
+           only. Provided, so that the modules that depend on this one do not get it transitively. -->
+      <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>org.opennms.features.events</groupId>

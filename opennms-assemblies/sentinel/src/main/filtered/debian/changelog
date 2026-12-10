@@ -1,3 +1,10 @@
+opennms-sentinel (37.0.0-1) stable; urgency=low
+
+  * For details on what has changed, see:
+    https://docs.opennms.com/horizon/37.0.0/index.html
+
+ -- OpenNMS Release Manager <opennms@opennms.org>  Wed, 09 Dec 2026 08:55:53 -0500
+
 opennms-sentinel (36.0.6-1) stable; urgency=low
 
   * For details on what has changed, see:
