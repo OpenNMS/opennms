@@ -23,18 +23,24 @@ By default, the following events are recorded:
 
 | Authentication failure
 | Any failed authentication attempt (web UI or REST API), including the failure reason.
+
+| Logout
+| A user logs out of the web UI.
+The client IP address is the address the session logged in from.
+A session that expires without a logout is not recorded.
 |===
 
 REST API authentication successes are not logged by default, as API clients authenticate on every request and can generate a high volume of log entries.
 
 == Log format
 
-Each line contains a timestamp, log level, outcome, username, client IP address, and an optional failure reason:
+Each line contains a timestamp, log level, action, outcome, username, client IP address, and an optional failure reason:
 
 [source]
 ----
 2026-03-25 10:15:32,000 INFO  LOGIN SUCCESS user=admin ip=192.168.1.100
 2026-03-25 10:16:01,000 INFO  LOGIN FAILURE user=bob ip=10.0.0.5 reason=Bad credentials
+2026-03-25 10:42:18,000 INFO  LOGOUT SUCCESS user=admin ip=192.168.1.100
 ----
 
 == Configuration

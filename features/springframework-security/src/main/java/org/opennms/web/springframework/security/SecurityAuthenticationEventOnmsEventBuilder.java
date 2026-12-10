@@ -41,6 +41,7 @@ import org.springframework.security.authentication.event.AbstractAuthenticationE
 import org.springframework.security.authentication.event.AbstractAuthenticationFailureEvent;
 import org.springframework.security.authentication.event.AuthenticationSuccessEvent;
 import org.springframework.security.authentication.event.InteractiveAuthenticationSuccessEvent;
+import org.springframework.security.authentication.event.LogoutSuccessEvent;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.util.Assert;
 import org.springframework.web.context.support.ServletRequestHandledEvent;
@@ -56,6 +57,7 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
     public static final String SUCCESS_UEI = "uei.opennms.org/internal/authentication/successfulLogin";
     /** Constant <code>FAILURE_UEI="uei.opennms.org/internal/authentication"{trunked}</code> */
     public static final String FAILURE_UEI = "uei.opennms.org/internal/authentication/failure";
+    public static final String LOGOUT_UEI = "uei.opennms.org/internal/authentication/loggedOut";
 
     private EventProxy m_eventProxy;
     
@@ -73,7 +75,7 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
                 sendEvent(builder.getEvent());
             }
             if ("true".equalsIgnoreCase(System.getProperty("org.opennms.security.auditLog.apiAuth"))) {
-                auditLog("SUCCESS", authEvent, null);
+                auditLog("LOGIN", "SUCCESS", authEvent, null);
             }
         }
 
@@ -87,9 +89,19 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
             builder.addParam("exceptionName", authEvent.getException().getClass().getSimpleName());
             builder.addParam("exceptionMessage", authEvent.getException().getMessage());
             sendEvent(builder.getEvent());
-            auditLog("FAILURE", authEvent, authEvent.getException().getMessage());
+            auditLog("LOGIN", "FAILURE", authEvent, authEvent.getException().getMessage());
         }
         
+        if (event instanceof LogoutSuccessEvent) {
+            LogoutSuccessEvent authEvent = (LogoutSuccessEvent) event;
+            // ip is the address the session logged in from: Spring keeps the login's
+            // WebAuthenticationDetails on the Authentication, not the logout request's address.
+            EventBuilder builder = createEvent(LOGOUT_UEI, authEvent);
+            builder.setTime(new Date(event.getTimestamp()));
+            sendEvent(builder.getEvent());
+            auditLog("LOGOUT", "SUCCESS", authEvent, null);
+        }
+
         if (event instanceof AuthorizedEvent) {
             AuthorizedEvent authEvent = (AuthorizedEvent) event;
             LOG.debug("AuthorizedEvent received - \n  Details - {}\n  Principal - {}", authEvent.getAuthentication().getDetails(), authEvent.getAuthentication().getPrincipal());
@@ -101,7 +113,7 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
         if (event instanceof InteractiveAuthenticationSuccessEvent) {
             InteractiveAuthenticationSuccessEvent authEvent = (InteractiveAuthenticationSuccessEvent) event;
             LOG.debug("InteractiveAuthenticationSuccessEvent received - \n  Details - {}\n  Principal - {}", authEvent.getAuthentication().getDetails(), authEvent.getAuthentication().getPrincipal());
-            auditLog("SUCCESS", authEvent, null);
+            auditLog("LOGIN", "SUCCESS", authEvent, null);
         }
         if (event instanceof ServletRequestHandledEvent) {
             ServletRequestHandledEvent authEvent = (ServletRequestHandledEvent) event;
@@ -127,7 +139,7 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
         return builder;
     }
     
-    private void auditLog(String outcome, AbstractAuthenticationEvent authEvent, String reason) {
+    private void auditLog(String action, String outcome, AbstractAuthenticationEvent authEvent, String reason) {
         String user = null;
         String ip = null;
         if (authEvent.getAuthentication() != null) {
@@ -143,9 +155,9 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
             return;
         }
         if (reason != null) {
-            AUDIT.info("LOGIN {} user={} ip={} reason={}", outcome, user, ip, reason);
+            AUDIT.info("{} {} user={} ip={} reason={}", action, outcome, user, ip, reason);
         } else {
-            AUDIT.info("LOGIN {} user={} ip={}", outcome, user, ip);
+            AUDIT.info("{} {} user={} ip={}", action, outcome, user, ip);
         }
     }
 
