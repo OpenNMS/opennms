@@ -31,18 +31,20 @@ package org.opennms.web.rest.v2;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongSupplier;
 
@@ -74,7 +76,9 @@ import joptsimple.internal.Strings;
  * <ul>
  *   <li>one fetch has a hard time limit, including when the server accepts the connection and
  *       then sends nothing, or sends the body a trickle at a time; the connection is closed when
- *       the limit is reached;</li>
+ *       the limit is reached, or when the fetching thread is interrupted;</li>
+ *   <li>each fetch uses a new connection, because a connection kept idle between fetches may
+ *       have been dropped by a firewall without notice;</li>
  *   <li>only one request at a time fetches; the others are answered at once from what is cached,
  *       instead of queueing behind it;</li>
  *   <li>a failure is cached too, so an install without internet access tries once per
@@ -97,6 +101,8 @@ public class NewsFeedRestService {
     static final Duration FAILURE_TTL = Duration.ofMinutes(5);
     // The OpenNMS feed is well under 1 MiB; anything far bigger is not a news feed.
     static final int MAX_FEED_BYTES = 10 * 1024 * 1024;
+    // Sent with the 503 answered while the first fetch runs
+    static final String RETRY_AFTER_SECONDS = "10";
 
     private final String feedUrl;
     private final Duration connectTimeout;
@@ -107,10 +113,6 @@ public class NewsFeedRestService {
 
     // Held by the one thread that is fetching; others never wait on it.
     private final ReentrantLock fetchLock = new ReentrantLock();
-
-    // Only used while holding fetchLock; created on first fetch so that an install that never
-    // shows the feed does not start the client's threads.
-    private HttpClient httpClient;
 
     private volatile CachedFeed cached;
 
@@ -154,6 +156,7 @@ public class NewsFeedRestService {
         if (lookup.fetchInProgress) {
             // Nothing cached yet and another request is fetching it: ask the client to come back
             return Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                    .header("Retry-After", RETRY_AFTER_SECONDS)
                     .type(MediaType.TEXT_PLAIN)
                     .entity("The news feed is being fetched, try again shortly.").build();
         }
@@ -219,12 +222,12 @@ public class NewsFeedRestService {
         LOG.info("Requesting news feed from url {}.", feedUrl);
         final long deadline = System.nanoTime() + connectTimeout.plus(requestTimeout).toNanos();
 
-        if (httpClient == null) {
-            httpClient = HttpClient.newBuilder()
-                    .version(HttpClient.Version.HTTP_1_1)
-                    .connectTimeout(connectTimeout)
-                    .build();
-        }
+        // A new client, so a new connection, for each fetch: fetches are minutes apart, and a
+        // pooled connection left idle that long may have been dropped silently by a firewall.
+        final HttpClient httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(connectTimeout)
+                .build();
 
         // 'User-Agent' header allows for statistics on News Feed access
         final HttpRequest httpRequest = HttpRequest.newBuilder()
@@ -234,84 +237,120 @@ public class NewsFeedRestService {
             .setHeader("User-Agent", "OpenNMS NewsFeedRestService")
             .build();
 
-        // With a streamed body the response arrives with its headers, which the request timeout
-        // covers; the body is then read below against the same deadline.
-        final CompletableFuture<HttpResponse<InputStream>> future =
-                httpClient.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofInputStream());
-        final HttpResponse<InputStream> response;
+        // The client reads the body on its own threads; this thread only waits for the result,
+        // which the deadline or an interrupt can end. (A blocked read on a body stream does not
+        // react to an interrupt before JDK 21.)
+        final BodyCollector body = new BodyCollector(MAX_FEED_BYTES);
+        final CompletableFuture<HttpResponse<byte[]>> future = httpClient.sendAsync(httpRequest, body::subscriberFor);
         try {
-            response = future.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            final HttpResponse<byte[]> response = future.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            LOG.info("Received news feed response.");
+            return response.body();
         } catch (TimeoutException | InterruptedException e) {
-            // Waiting on the headers is a backstop: the request timeout, which is shorter, ends an
-            // exchange that gets no headers, on every JDK. cancel() also aborts the exchange from
-            // JDK 16 on; before that it only stops this thread waiting.
+            // Cancelling the body subscription closes the connection, on every JDK; cancelling
+            // the future does so only from JDK 16. Before the headers arrive there is no
+            // subscription yet, but the request timeout, which is shorter, ends the exchange.
+            body.abort();
             future.cancel(true);
+            if (e instanceof TimeoutException) {
+                throw new TimeoutException("No complete response within "
+                        + connectTimeout.plus(requestTimeout).getSeconds() + " seconds");
+            }
             throw e;
         } catch (ExecutionException e) {
             throw e.getCause() instanceof Exception ? (Exception) e.getCause() : e;
-        }
-
-        // Closing the body before reading all of it also closes the connection.
-        try (InputStream in = response.body()) {
-            if (response.statusCode() != 200) {
-                throw new IOException("Error response from news feed: HTTP " + response.statusCode());
-            }
-            final byte[] body = readBody(in, deadline);
-            LOG.info("Received news feed response.");
-            return body;
-        }
-    }
-
-    /**
-     * Reads the body, at most {@link #MAX_FEED_BYTES} of it, by the deadline. A blocked read has no
-     * timeout of its own, so a watchdog closes the stream at the deadline, which unblocks the read
-     * and closes the connection, on every JDK version.
-     */
-    private static byte[] readBody(final InputStream in, final long deadline) throws IOException, TimeoutException {
-        final AtomicBoolean timedOut = new AtomicBoolean();
-        final CompletableFuture<Void> done = new CompletableFuture<>();
-        done.orTimeout(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS)
-                .whenComplete((ignored, t) -> {
-                    if (t instanceof TimeoutException) {
-                        timedOut.set(true);
-                        closeQuietly(in);
-                    }
-                });
-        try {
-            final ByteArrayOutputStream out = new ByteArrayOutputStream();
-            final byte[] buffer = new byte[8192];
-            int n;
-            while ((n = in.read(buffer)) != -1) {
-                if (out.size() + n > MAX_FEED_BYTES) {
-                    throw new IOException("The news feed is larger than " + MAX_FEED_BYTES + " bytes");
-                }
-                out.write(buffer, 0, n);
-            }
-            if (timedOut.get()) {
-                throw new TimeoutException("Timed out reading the news feed");
-            }
-            return out.toByteArray();
-        } catch (IOException e) {
-            if (timedOut.get()) {
-                throw new TimeoutException("Timed out reading the news feed");
-            }
-            throw e;
-        } finally {
-            // Completing it normally also cancels the watchdog's timer
-            done.complete(null);
-        }
-    }
-
-    private static void closeQuietly(final InputStream in) {
-        try {
-            in.close();
-        } catch (IOException | RuntimeException e) {
-            LOG.debug("News Feed: error closing the response body", e);
         }
     }
 
     private static String describe(final Throwable t) {
         return t.getMessage() != null ? t.getClass().getSimpleName() + ": " + t.getMessage() : t.getClass().getName();
+    }
+
+    /**
+     * Collects the body of a 200 response, at most {@code maxBytes} of it. {@link #abort()}, at any
+     * time, stops it and closes the connection.
+     */
+    private static final class BodyCollector implements HttpResponse.BodySubscriber<byte[]> {
+        private final int maxBytes;
+        private final CompletableFuture<byte[]> result = new CompletableFuture<>();
+        // Only touched by the client's signals, which come one at a time
+        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        private IOException rejection;
+        // Guarded by this
+        private Flow.Subscription subscription;
+        private boolean aborted;
+
+        private BodyCollector(final int maxBytes) {
+            this.maxBytes = maxBytes;
+        }
+
+        private HttpResponse.BodySubscriber<byte[]> subscriberFor(final HttpResponse.ResponseInfo info) {
+            if (info.statusCode() != 200) {
+                rejection = new IOException("Error response from news feed: HTTP " + info.statusCode());
+            }
+            return this;
+        }
+
+        @Override
+        public void onSubscribe(final Flow.Subscription subscription) {
+            final boolean stop;
+            synchronized (this) {
+                this.subscription = subscription;
+                stop = aborted || rejection != null;
+            }
+            if (stop) {
+                // Do not read the body of an error response, or of an aborted fetch
+                subscription.cancel();
+                result.completeExceptionally(rejection != null ? rejection : new IOException("Aborted"));
+            } else {
+                subscription.request(Long.MAX_VALUE);
+            }
+        }
+
+        @Override
+        public void onNext(final List<ByteBuffer> buffers) {
+            if (result.isDone()) {
+                return;
+            }
+            for (final ByteBuffer buffer : buffers) {
+                if (bytes.size() + buffer.remaining() > maxBytes) {
+                    // Complete with the reason first: abort() would complete with "Aborted"
+                    result.completeExceptionally(new IOException("The news feed is larger than " + maxBytes + " bytes"));
+                    abort();
+                    return;
+                }
+                final byte[] chunk = new byte[buffer.remaining()];
+                buffer.get(chunk);
+                bytes.write(chunk, 0, chunk.length);
+            }
+        }
+
+        @Override
+        public void onError(final Throwable t) {
+            result.completeExceptionally(t);
+        }
+
+        @Override
+        public void onComplete() {
+            result.complete(bytes.toByteArray());
+        }
+
+        @Override
+        public CompletionStage<byte[]> getBody() {
+            return result;
+        }
+
+        private void abort() {
+            final Flow.Subscription current;
+            synchronized (this) {
+                aborted = true;
+                current = subscription;
+            }
+            if (current != null) {
+                current.cancel();
+            }
+            result.completeExceptionally(new IOException("Aborted"));
+        }
     }
 
     /** What to answer: a feed, or why there is none. */

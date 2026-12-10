@@ -44,6 +44,8 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -82,6 +84,8 @@ public class NewsFeedRestServiceTest {
     private final AtomicLong now = new AtomicLong(1_000_000L);
     // Run by the stub feed server on each request
     private volatile Runnable onRequest = () -> {};
+    // Client ports seen by the stub feed server, one per connection
+    private final Set<Integer> clientPorts = ConcurrentHashMap.newKeySet();
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private HttpServer httpServer;
     private SilentServer silentServer;
@@ -194,6 +198,7 @@ public class NewsFeedRestServiceTest {
             final long start = System.nanoTime();
             final Response response = service.getNewsFeed(null);
             assertEquals(503, response.getStatus());
+            assertNotNull("no Retry-After header", response.getHeaderString("Retry-After"));
             assertTrue("took " + elapsedMillis(start) + " ms", elapsedMillis(start) < 1_000);
         }
         assertFalse(fetching.isDone());
@@ -227,6 +232,52 @@ public class NewsFeedRestServiceTest {
             Thread.sleep(20);
         }
         assertEquals(2, silentServer.connections.get());
+    }
+
+    @Test(timeout = 30_000)
+    public void shouldStopWhenInterruptedWhileTheBodyArrives() throws Exception {
+        tricklingServer = new TricklingServer();
+        final NewsFeedRestService service = service(tricklingServer.url(), Duration.ofSeconds(20));
+
+        final AtomicReference<Response> response = new AtomicReference<>();
+        final AtomicBoolean stillInterrupted = new AtomicBoolean();
+        final Thread thread = new Thread(() -> {
+            response.set(service.getNewsFeed(null));
+            stillInterrupted.set(Thread.currentThread().isInterrupted());
+        });
+        thread.start();
+        assertTrue(tricklingServer.headersSent.await(10, TimeUnit.SECONDS));
+        Thread.sleep(500); // let the client get into reading the body
+        thread.interrupt();
+        thread.join(5_000);
+
+        assertFalse("still blocked after the interrupt", thread.isAlive());
+        assertError(response.get());
+        assertTrue("the interrupt flag was lost", stillInterrupted.get());
+        assertTrue("the server could still write to the connection",
+                tricklingServer.disconnected.await(5, TimeUnit.SECONDS));
+
+        // An interrupt is not a problem with the feed, so it is not cached as a failure
+        executor.submit(() -> service.getNewsFeed(null));
+        final long start = System.nanoTime();
+        while (tricklingServer.connections.get() < 2 && elapsedMillis(start) < 10_000) {
+            Thread.sleep(20);
+        }
+        assertEquals(2, tricklingServer.connections.get());
+    }
+
+    @Test
+    public void shouldUseANewConnectionForEachFetch() throws Exception {
+        final AtomicInteger hits = serve(200, RSS);
+        final NewsFeedRestService service = service(httpUrl(), Duration.ofSeconds(5));
+
+        assertOk(service.getNewsFeed(null));
+        now.addAndGet(NewsFeedRestService.SUCCESS_TTL.toNanos());
+        assertOk(service.getNewsFeed(null));
+
+        assertEquals(2, hits.get());
+        // A connection idle between fetches may have been dropped silently by a firewall
+        assertEquals("connections used: " + clientPorts, 2, clientPorts.size());
     }
 
     @Test
@@ -313,6 +364,7 @@ public class NewsFeedRestServiceTest {
         httpServer = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         httpServer.createContext("/feed/", exchange -> {
             hits.incrementAndGet();
+            clientPorts.add(exchange.getRemoteAddress().getPort());
             onRequest.run();
             final byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/rss+xml; charset=UTF-8");
@@ -350,29 +402,46 @@ public class NewsFeedRestServiceTest {
      */
     private static final class TricklingServer implements AutoCloseable {
         private final ServerSocket serverSocket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+        final CountDownLatch headersSent = new CountDownLatch(1);
         final CountDownLatch disconnected = new CountDownLatch(1);
+        final AtomicInteger connections = new AtomicInteger();
 
         TricklingServer() throws IOException {
-            final Thread thread = new Thread(() -> {
-                try (Socket socket = serverSocket.accept()) {
-                    readRequestHeaders(socket);
-                    final OutputStream out = socket.getOutputStream();
-                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/rss+xml\r\n"
-                            + "Content-Length: 100000\r\n\r\n<rss>").getBytes(StandardCharsets.US_ASCII));
-                    out.flush();
+            final Thread acceptor = new Thread(() -> {
+                try {
                     while (!serverSocket.isClosed()) {
-                        Thread.sleep(100);
-                        out.write(' ');
-                        out.flush();
+                        final Socket socket = serverSocket.accept();
+                        connections.incrementAndGet();
+                        final Thread handler = new Thread(() -> trickle(socket), "trickling-server");
+                        handler.setDaemon(true);
+                        handler.start();
                     }
                 } catch (IOException e) {
-                    disconnected.countDown();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+                    // closed
                 }
-            }, "trickling-server");
-            thread.setDaemon(true);
-            thread.start();
+            }, "trickling-server-acceptor");
+            acceptor.setDaemon(true);
+            acceptor.start();
+        }
+
+        private void trickle(final Socket socket) {
+            try (socket) {
+                readRequestHeaders(socket);
+                final OutputStream out = socket.getOutputStream();
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/rss+xml\r\n"
+                        + "Content-Length: 100000\r\n\r\n<rss>").getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+                headersSent.countDown();
+                while (!serverSocket.isClosed()) {
+                    Thread.sleep(100);
+                    out.write(' ');
+                    out.flush();
+                }
+            } catch (IOException e) {
+                disconnected.countDown();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
 
         private static void readRequestHeaders(final Socket socket) throws IOException {
