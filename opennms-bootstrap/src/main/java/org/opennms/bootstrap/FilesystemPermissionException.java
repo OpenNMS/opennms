@@ -22,20 +22,42 @@
 package org.opennms.bootstrap;
 
 import java.nio.file.Path;
+import java.util.List;
 
 public class FilesystemPermissionException extends Exception {
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
-    public Path path;
-    public String user;
+    /** A path and the access the runtime user lacks on it, e.g. "read" or "write". */
+    public static final class Problem {
+        public final Path path;
+        public final String missing;
 
-    public FilesystemPermissionException(final Path path, final String user) {
-        this(path, user, null);
+        public Problem(final Path path, final String missing) {
+            this.path = path;
+            this.missing = missing;
+        }
+
+        @Override
+        public String toString() {
+            return path + " (needs " + missing + ")";
+        }
     }
 
+    public final Path path;
+    public final String user;
+    public final List<Problem> problems;
+
     public FilesystemPermissionException(final Path path, final String user, final Exception e) {
-        super("Failed to validate " + path + " (or its contents) for read/write by " + user, e);
+        super("Failed to validate " + path + " for access by " + user, e);
         this.path = path;
         this.user = user;
+        this.problems = List.of(new Problem(path, "read"));
+    }
+
+    public FilesystemPermissionException(final String user, final List<Problem> problems) {
+        super(problems.size() + " path(s) lack the access OpenNMS needs as " + user + ", first: " + problems.get(0));
+        this.path = problems.get(0).path;
+        this.user = user;
+        this.problems = List.copyOf(problems);
     }
 }

@@ -132,6 +132,8 @@ public class Installer {
 
     private static final String OPENNMS_DATA_SOURCE_NAME = "opennms";
 
+    private static final int MAX_REPORTED_PERMISSION_PROBLEMS = 25;
+
     private static final String ADMIN_DATA_SOURCE_NAME = "opennms-admin";
 
     private String RUNAS_USER = null;
@@ -226,8 +228,12 @@ public class Installer {
         try {
             verifyFilesAndDirectories();
         } catch (final FilesystemPermissionException e) {
-            LOG.error("OpenNMS is configured to run as '{}' but '{}' is not writable by that account.", getRunas(), e.path);
-            LOG.error("To fix permissions, run '{}/bin/fix-permissions' as root", m_opennms_home);
+            LOG.error("OpenNMS is configured to run as '{}', but that account lacks access to {} path(s) OpenNMS needs:", getRunas(), e.problems.size());
+            e.problems.stream().limit(MAX_REPORTED_PERMISSION_PROBLEMS).forEach(p -> LOG.error("  {}", p));
+            if (e.problems.size() > MAX_REPORTED_PERMISSION_PROBLEMS) {
+                LOG.error("  ... and {} more", e.problems.size() - MAX_REPORTED_PERMISSION_PROBLEMS);
+            }
+            LOG.error("Grant that access (ownership does not matter), or run '{}/bin/fix-permissions' as root to make '{}' the owner of everything.", m_opennms_home, getRunas());
             System.out.println();
 
             if (m_validate_ownership) {
@@ -565,7 +571,7 @@ public class Installer {
         options.addOption("r", "rpm-install", false,
                           "RPM install (deprecated)");
         options.addOption("o", "skip-ownership-validation", false,
-                          "whether to skip validating file ownership in OpenNMS home");
+                          "whether to continue when the OpenNMS user lacks access it needs in OpenNMS home");
 
         // upgrade tools options
         options.addOption("S", "skip-upgrade-tools", false,
