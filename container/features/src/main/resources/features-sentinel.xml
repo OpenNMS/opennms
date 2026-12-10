@@ -230,6 +230,16 @@
     </feature>
     
     
+    <feature name="sentinel-blobstore-postgres"
+             description="OpenNMS :: Features :: Distributed :: Key Value Store :: Blob :: Postgres"
+             version="${project.version}">
+        <feature>opennms-blobstore-shell</feature>
+        <feature>sentinel-kvstore-api</feature>
+        <feature>sentinel-timeseries-api</feature>
+        <bundle dependency="true">mvn:org.opennms.features.distributed/org.opennms.features.distributed.kv-store.postgres-shared/${project.version}</bundle>
+        <bundle>mvn:org.opennms.features.distributed/org.opennms.features.distributed.kv-store.blob.postgres/${project.version}</bundle>
+    </feature>
+
     <feature name="sentinel-jsonstore-postgres"
              description="OpenNMS :: Features :: Distributed :: Key Value Store :: JSON :: Postgres"
              version="${project.version}">

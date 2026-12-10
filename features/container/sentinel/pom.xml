@@ -516,6 +516,7 @@
                         <feature>sentinel-coordination-zookeeper</feature>
                         <feature>sentinel-coordination-shell</feature>
                         <feature>sentinel-blobstore-noop</feature>
+                        <feature>sentinel-blobstore-postgres</feature>
                         <feature>sentinel-jsonstore-postgres</feature>
                         <feature>sentinel-thresholding-service</feature>
                         <feature>sentinel-api-layer</feature>
