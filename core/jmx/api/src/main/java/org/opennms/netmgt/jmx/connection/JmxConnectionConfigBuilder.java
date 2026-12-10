@@ -42,6 +42,7 @@ public class JmxConnectionConfigBuilder {
         builder.withUsername(properties.get("username"));
         builder.withPassword(properties.get("password"));
         builder.withFactory(properties.getOrDefault("factory", "STANDARD"));
+        builder.withRmiRegistrySsl(ParameterMap.getKeyedBoolean(properties, "rmiRegistrySsl", false));
 
         // Legacy
         if (properties.get("url") == null) {
@@ -112,6 +113,11 @@ public class JmxConnectionConfigBuilder {
 
     public JmxConnectionConfigBuilder withFactory(String factory) {
         config.setFactory(factory);
+        return this;
+    }
+
+    public JmxConnectionConfigBuilder withRmiRegistrySsl(boolean rmiRegistrySsl) {
+        config.setRmiRegistrySsl(rmiRegistrySsl);
         return this;
     }
 
