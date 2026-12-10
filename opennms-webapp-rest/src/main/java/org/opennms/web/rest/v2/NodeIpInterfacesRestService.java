@@ -21,7 +21,9 @@
  */
 package org.opennms.web.rest.v2;
 
+import java.io.IOException;
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -46,6 +48,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -58,14 +61,17 @@ import org.opennms.core.config.api.JaxbListWrapper;
 import org.opennms.core.criteria.Alias.JoinType;
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.core.utils.InetAddressUtils;
+import org.opennms.netmgt.config.PollerConfigFactory;
 import org.opennms.netmgt.dao.api.IpInterfaceDao;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsIpInterfaceList;
 import org.opennms.netmgt.model.OnmsMetaData;
 import org.opennms.netmgt.model.OnmsMetaDataList;
+import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.events.EventUtils;
 import org.opennms.netmgt.xml.event.Event;
+import org.opennms.web.api.Authentication;
 import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.IpAddressParam;
@@ -75,6 +81,7 @@ import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.opennms.web.rest.support.SearchPropertyCollection;
 import org.opennms.web.rest.support.StringCollection;
+import org.opennms.web.rest.v2.model.IpInterfacePollingPackageDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -797,6 +804,98 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
         return new OnmsMetaDataList(intf.getMetaData().stream()
                 .filter(e -> context.equals(e.getContext()) && key.equals(e.getKey()))
                 .collect(Collectors.toList()));
+    }
+
+    @GET
+    @Path("{ipAddress}/pollingPackages")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(
+            summary = "Get the poller packages of an IP interface",
+            description = """
+        Return the poller packages whose filter and ranges include the interface's address, sorted by name,
+        each with the interface's monitored services that the package defines and enables. Services marked
+        deleted (status `D`) are left out. This is what the legacy interface page listed as "Polling Package"
+        rows.
+
+        Only `ROLE_ADMIN` may call it; anyone else gets 403 before the node or interface is looked up, so the
+        answer reveals nothing about what exists. An interface that is not managed (`isManaged` other than
+        `M`) is not polled, and gets an empty list without the poller configuration being consulted.
+
+        The packages come from Pollerd's own package-to-address map, as Pollerd last built it. The call reads
+        the map without running any package filter, and changes nothing. Pollerd rebuilds the map as it
+        schedules services: when a node gains a service, when a node's categories, assets or location change,
+        and when its configuration is reloaded. A package filter edited in `poller-configuration.xml` shows
+        here after a `reloadDaemonConfig` event for Pollerd, when Pollerd starts to use it.
+
+        Pollerd's map compares addresses alone, without the node or the IPv6 scope. An interface is listed in a
+        package when any interface with the same address passed the package's filter, as Pollerd polls it.
+
+        Pollerd polls each service in one package: the last package in the configuration that includes the
+        interface, enables the service, and is not perspective-only. A service can be listed here under more
+        than one package.""",
+            operationId = "NodeIpInterfacesRestServiceGETPollingPackages",
+            parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
+                            description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The interface's poller packages, possibly none.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                            array = @ArraySchema(schema = @Schema(implementation = IpInterfacePollingPackageDto.class)),
+                            examples = @ExampleObject(value = """
+                    [
+                      {"name": "example1", "services": ["HTTP", "ICMP"]},
+                      {"name": "web-tier", "services": []}
+                    ]"""))),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
+            @ApiResponse(responseCode = "403", description = "The caller does not hold `ROLE_ADMIN`.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "User user does not have access to the polling packages of an IP interface."))),
+            @ApiResponse(responseCode = "404", description = "No node matches `nodeCriteria`, or the node has no interface with that address.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Node 257 has no interface 198.51.100.99."))),
+            @ApiResponse(responseCode = "500", description = "The poller configuration could not be loaded.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Cannot load the poller configuration: poller-configuration.xml (No such file or directory)")))
+    })
+    @Transactional(readOnly = true)
+    public Response getPollingPackages(
+            @Context final SecurityContext securityContext,
+            @Context final UriInfo uriInfo,
+            @Parameter(in = ParameterIn.PATH, name = "ipAddress",
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
+            @PathParam("ipAddress") final String ipAddress) {
+        if (!securityContext.isUserInRole(Authentication.ROLE_ADMIN)) {
+            throw getException(Status.FORBIDDEN, "User {} does not have access to the polling packages of an IP interface.",
+                    securityContext.getUserPrincipal() == null ? "(unknown)" : securityContext.getUserPrincipal().getName());
+        }
+
+        final OnmsIpInterface iface = findInterface(uriInfo, ipAddress);
+        if (iface == null) {
+            throw getException(Status.NOT_FOUND, "Node {} has no interface {}.", getNodeCriteria(uriInfo), ipAddress);
+        }
+
+        if (!"M".equals(iface.getIsManaged())) {
+            return Response.ok(List.of()).build();
+        }
+
+        try {
+            PollerConfigFactory.init();
+        } catch (final IOException e) {
+            throw getException(Status.INTERNAL_SERVER_ERROR, "Cannot load the poller configuration: {}", e.getMessage());
+        }
+
+        // Deleted services ('D') are left out, as the JSP left them out.
+        final List<String> serviceNames = iface.getMonitoredServices().stream()
+                .filter(svc -> !"D".equals(svc.getStatus()))
+                .map(OnmsMonitoredService::getServiceName)
+                .toList();
+        return Response.ok(IpInterfacePollingPackages.compute(PollerConfigFactory.getInstance(),
+                InetAddressUtils.str(iface.getIpAddress()), serviceNames)).build();
     }
 
     @DELETE
