@@ -143,6 +143,20 @@ public class OpenApiDocsContentTest {
         });
     }
 
+    /** Form PUTs that set bean properties say how keys are normalised: a camel-case key is ignored. */
+    @Test
+    public void beanPropertyFormBodiesDescribeKeyNormalisation() throws Exception {
+        final JsonNode paths = load("openapi-v2.json").path("paths");
+        for (final String path : List.of(
+                "/nodes", "/nodes/{id}",
+                "/nodes/{nodeCriteria}/categories", "/nodes/{nodeCriteria}/categories/{id}",
+                "/nodes/{nodeCriteria}/ipinterfaces", "/nodes/{nodeCriteria}/ipinterfaces/{id}",
+                "/nodes/{nodeCriteria}/ipinterfaces/{id}/services", "/nodes/{nodeCriteria}/ipinterfaces/{id}/services/{id}")) {
+            final String description = paths.path(path).path("put").path("requestBody").path("description").asText();
+            assertTrue("PUT " + path + ": " + description, description.contains("the camel-case spelling"));
+        }
+    }
+
     /** Swagger UI shows the tag groups in list order, so the OSGi tags must not trail the webapp tags. */
     @Test
     public void tagsAreSortedByName() throws Exception {

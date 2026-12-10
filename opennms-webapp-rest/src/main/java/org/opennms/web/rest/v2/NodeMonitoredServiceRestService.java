@@ -614,7 +614,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "id",
                             description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             })
-    @RequestBody(required = true, description = "Monitored service bean properties to set, form-encoded.",
+    @RequestBody(required = true, description = "Monitored service bean properties to set. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "status=A")))
@@ -681,7 +681,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
             operationId = "NodeMonitoredServiceRestServicePUTServiceProperties",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
-    @RequestBody(required = true, description = "Monitored service bean properties to set, form-encoded.",
+    @RequestBody(required = true, description = "Monitored service bean properties to set. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "status=F")))

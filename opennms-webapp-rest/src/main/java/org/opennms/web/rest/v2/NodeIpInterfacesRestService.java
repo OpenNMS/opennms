@@ -503,7 +503,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
             operationId = "NodeIpInterfacesRestServicePUTIpInterfaces",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
-    @RequestBody(required = true, description = "IP interface bean properties to set, form-encoded.",
+    @RequestBody(required = true, description = "IP interface bean properties to set. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "is-managed=M")))
@@ -570,7 +570,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
             operationId = "NodeIpInterfacesRestServicePUTIpInterfaceProperties",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
-    @RequestBody(required = true, description = "IP interface bean properties to set, form-encoded.",
+    @RequestBody(required = true, description = "IP interface bean properties to set. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "ip-host-name=apidoc-renamed.example.org&is-managed=M")))
