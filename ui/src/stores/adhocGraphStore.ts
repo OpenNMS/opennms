@@ -35,7 +35,7 @@ import {
   nodeCriteriaOf,
   resourceShortId,
   splitDatasourceKey
-} from '@/components/AdhocGraphs/utils/adhocIds'
+} from '@/lib/adhocIds'
 
 export { nodeCriteriaOf, resourceShortId }
 

@@ -1,6 +1,6 @@
 // ui/tests/components/Nodes/AssetFilterPanel.test.ts
 import AssetFilterPanel from '@/components/Nodes/NodeList/AssetFilterPanel.vue'
-import { ALL_ASSET_COLUMN_OPTIONS, ASSET_COLUMN_OPTIONS } from '@/components/Nodes/NodeList/hooks/queryStringParser'
+import { ALL_ASSET_COLUMN_OPTIONS, ASSET_COLUMN_OPTIONS } from '@/lib/nodeQueryStringParser'
 import { useNodeListStore } from '@/stores/nodeListStore'
 import { createTestingPinia } from '@pinia/testing'
 import { mount } from '@vue/test-utils'

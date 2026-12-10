@@ -28,8 +28,8 @@ import {
   MAX_TICKS,
   tickEdgeClass
 } from '@/components/Nodes/availabilityTimelineAxis'
-import { TIME_RANGE_OPTIONS } from '@/components/Common/utils/timeRangeOptions'
-import { TimelineWindow } from '@/components/Nodes/availabilityTimelineModel'
+import { TIME_RANGE_OPTIONS } from '@/lib/timeRangeOptions'
+import { TimelineWindow } from '@/types/nodeAvailabilityTimeline'
 
 const HOUR = 3_600_000
 const UTC = 'UTC'

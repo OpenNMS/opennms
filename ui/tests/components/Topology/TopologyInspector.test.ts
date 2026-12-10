@@ -26,7 +26,7 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import TopologyInspector from '@/components/Topology/TopologyInspector.vue'
-import { powerStateColor } from '@/components/Topology/deviceIcons'
+import { powerStateColor } from '@/lib/topology/deviceIcons'
 import { getInterfaceState } from '@/services/topologyService'
 import { useTopologyStore } from '@/stores/topologyStore'
 
@@ -231,6 +231,13 @@ describe('TopologyInspector node details', () => {
     // "Severity" alone read as the node's own state, and did not say it is a
     // maximum across every alarm on the node.
     expect(wrapper.text()).not.toMatch(/(?<!Highest Alarm )Severity/)
+  })
+
+  it('draws the severity dot from the theme token', async () => {
+    const { wrapper, store } = await mountWithNode({ id: 7, label: 'core-sw1' })
+    store.severities = { 7: 'MAJOR' } as never
+    await flushPromises()
+    expect(wrapper.find('.ti-severity-dot').attributes('style')).toContain('var(--onms-severity-major-bg)')
   })
 
   // The legacy map calls sysObjectId the Enterprise OID, and omits the row

@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -78,7 +79,9 @@ import org.opennms.netmgt.rrd.util.RrdConvertUtils;
 import org.opennms.netmgt.rrd.rrdtool.MultithreadedJniRrdStrategy;
 import org.opennms.netmgt.scheduler.Scheduler;
 import org.opennms.netmgt.snmp.InetAddrUtils;
+import org.opennms.netmgt.threshd.api.ThresholdInitializationException;
 import org.opennms.netmgt.threshd.api.ThresholdingService;
+import org.opennms.netmgt.threshd.api.ThresholdingSession;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.test.FileAnticipator;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -91,6 +94,7 @@ public class CollectableServiceTest {
     private Scheduler scheduler;
     private CollectableService service;
     private ThresholdingService thresholdingService;
+    private ThresholdingSession thresholdingSession;
     private MonitoredServiceDao monitoredServiceDao;
     private MetricRegistry metricRegistry;
 
@@ -283,6 +287,33 @@ public class CollectableServiceTest {
     }
 
     /**
+     * An unexpected exception after the collector returns, here from thresholding, puts its type and message
+     * in the dataCollectionFailed reason. See NMS-12719.
+     */
+    @Test
+    public void failedEventReasonNamesTheUnexpectedCause() throws Exception {
+        EventIpcManager eventIpcManager = mock(EventIpcManager.class);
+        EventIpcManagerFactory.setIpcManager(eventIpcManager);
+
+        createCollectableService(new HashMap<>());
+        when(spec.collect(any())).thenAnswer(invocation -> new CollectionSetBuilder((CollectionAgent) invocation.getArguments()[0]).build());
+        doThrow(new IllegalStateException("Threshold state store is closed")).when(thresholdingSession).accept(any());
+
+        service.run();
+
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(eventIpcManager, times(1)).sendNow(eventCaptor.capture());
+        final Event event = eventCaptor.getValue();
+        assertEquals(EventConstants.DATA_COLLECTION_FAILED_EVENT_UEI, event.getUei());
+        final String reason = event.getParm("reason").getValue().getContent();
+        assertTrue(reason, reason.startsWith("IllegalStateException was caught during data collection for interface 1/"));
+        assertTrue(reason, reason.endsWith(" with message: Threshold state store is closed"));
+
+        // the failure is logged at ERROR by design
+        MockLogAppender.resetState();
+    }
+
+    /**
      * Only the transition emits, so a service that keeps collecting successfully stays quiet after the
      * first pass rather than sending an event per collection cycle.
      */
@@ -458,6 +489,12 @@ public class CollectableServiceTest {
         when(iface.getIpAddress()).thenReturn(InetAddrUtils.getLocalHostAddress());
 
         thresholdingService = mock(ThresholdingService.class, RETURNS_DEEP_STUBS);
+        thresholdingSession = mock(ThresholdingSession.class);
+        try {
+            when(thresholdingService.createSession(anyInt(), any(), any(), any())).thenReturn(thresholdingSession);
+        } catch (ThresholdInitializationException e) {
+            throw new AssertionError(e);
+        }
 
         // The ifservices row behind this collector: id 42, resolved once and then updated by key
         monitoredServiceDao = mock(MonitoredServiceDao.class);

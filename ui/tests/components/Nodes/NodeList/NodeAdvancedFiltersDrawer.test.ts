@@ -30,7 +30,7 @@ import { nextTick } from 'vue'
 
 // ── Module mocks ───────────────────────────────────────────────────────────────
 
-vi.mock('@/components/Nodes/NodeList/hooks/useNodeQuery', () => {
+vi.mock('@/lib/nodeQuery', () => {
   const makeDefaultFilter = () => ({
     searchTerm: '',
     categoryMode: 'Union',

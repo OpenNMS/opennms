@@ -20,9 +20,9 @@
 /// License.
 ///
 
-import { FlowFilter, flowFilterLabel, normalizeFlowFilters } from '@/components/Nodes/NodeList/flowFilter'
-import { useNodeQuery } from '@/components/Nodes/NodeList/hooks/useNodeQuery'
-import { defaultColumns } from '@/components/Nodes/utils'
+import { FlowFilter, flowFilterLabel, normalizeFlowFilters } from '@/lib/nodeFlowFilter'
+import { useNodeQuery } from '@/lib/nodeQuery'
+import { defaultColumns } from '@/lib/nodeColumns'
 import { hasNonEmptyProperty } from '@/lib/utils'
 import API from '@/services'
 import {

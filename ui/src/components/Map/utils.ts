@@ -22,26 +22,6 @@
 
 import { PopupOptions } from 'leaflet'
 
-const numericSeverityLevel = (severity: string | undefined) => {
-  if (severity) {
-    switch (severity.toUpperCase()) {
-      case 'NORMAL':
-        return 11
-      case 'WARNING':
-        return 22
-      case 'MINOR':
-        return 33
-      case 'MAJOR':
-        return 44
-      case 'CRITICAL':
-        return 55
-      default:
-        return 0
-    }
-  }
-  return 0
-}
-
 // Shared options for marker + cluster popups. Popups open BELOW the marker
 // (the downward offset is applied per-popup in LeafletMap's popupopen handler,
 // and the .onms-popup-below CSS hides the now-pointless tip) instead of
@@ -57,4 +37,4 @@ const mapPopupOptions: PopupOptions = {
   keepInView: false
 }
 
-export { mapPopupOptions, numericSeverityLevel }
+export { mapPopupOptions }

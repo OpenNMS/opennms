@@ -48,6 +48,7 @@ import org.opennms.web.event.filter.LogMessageMatchesAnyFilter;
 import org.opennms.web.event.filter.LogMessageSubstringFilter;
 import org.opennms.web.event.filter.NodeLocationFilter;
 import org.opennms.web.event.filter.NodeNameLikeFilter;
+import org.opennms.web.event.filter.PartialUEIFilter;
 import org.opennms.web.event.filter.ServiceFilter;
 import org.opennms.web.event.filter.SeverityFilter;
 import org.opennms.web.event.filter.SystemIdFilter;
@@ -73,7 +74,7 @@ public class EventQueryServlet extends HttpServlet {
      * The list of parameters that are extracted by this servlet and not passed
      * on to the servlet.
      */
-    protected static String[] IGNORE_LIST = new String[]{"eventid", "eventtext", "msgsub", "msgmatchany", "nodenamelike", "exactuei", "location", "nodelocation", "systemId", "service", "iplike", "severity", "eventId", "relativetime", "usebeforetime", "beforehour", "beforeminute", "beforeampm", "beforedate", "beforemonth", "beforeyear", "useaftertime", "afterhour", "afterminute", "afterampm", "afterdate", "aftermonth", "afteryear", "_csrf"};
+    protected static String[] IGNORE_LIST = new String[]{"eventid", "eventtext", "msgsub", "msgmatchany", "nodenamelike", "exactuei", "partialuei", "location", "nodelocation", "systemId", "service", "iplike", "severity", "eventId", "relativetime", "usebeforetime", "beforehour", "beforeminute", "beforeampm", "beforedate", "beforemonth", "beforeyear", "useaftertime", "afterhour", "afterminute", "afterampm", "afterdate", "aftermonth", "afteryear", "_csrf"};
 
     /**
      * The URL for the servlet. The
@@ -135,6 +136,12 @@ public class EventQueryServlet extends HttpServlet {
         String exactUEI = WebSecurityUtils.sanitizeString(request.getParameter("exactuei"));
         if (exactUEI != null && exactUEI.length() > 0) {
             filterArray.add(new ExactUEIFilter(exactUEI));
+        }
+
+        // convenient syntax for PartialUEIFilter
+        String partialUEI = WebSecurityUtils.sanitizeString(request.getParameter("partialuei"));
+        if (partialUEI != null && partialUEI.length() > 0) {
+            filterArray.add(new PartialUEIFilter(partialUEI));
         }
 
         // convenient syntax for LocationFilter

@@ -130,6 +130,12 @@ const router = createRouter({
       redirect: { path: '/distributed-monitoring', query: { tab: 'locations' }}
     },
     {
+      path: '/admin/surveillance-categories',
+      name: 'Surveillance Categories',
+      component: () => import('@/containers/ManageCategories.vue'),
+      beforeEnter: requireRole('adminRole', 'Must be admin to manage surveillance categories.')
+    },
+    {
       path: '/configuration',
       name: 'Configuration',
       component: () => import('@/containers/ProvisionDConfig.vue'),
@@ -223,6 +229,11 @@ const router = createRouter({
       component: () => import('@/containers/Nodes.vue')
     },
     {
+      path: '/inventory-search',
+      name: 'Search Inventory',
+      component: () => import('@/containers/InventorySearch.vue')
+    },
+    {
       // :id is a node id or foreignSource:foreignId, as the legacy element/node.jsp?node= took.
       // NodeDetails parses it: a foreign id is resolved and replaced with the node id, and an
       // invalid or unknown one shows its own message instead of falling through to the catch-all.
@@ -264,6 +275,12 @@ const router = createRouter({
         {
           path: 'graphs/:label/:singleGraphDefinition/:singleGraphResourceId',
           component: Graphs,
+          props: true
+        },
+        {
+          path: 'forecast/:label/:forecastDefinition/:forecastResourceId',
+          name: 'Forecast',
+          component: () => import('@/components/Resources/ForecastGraph.vue'),
           props: true
         },
         {

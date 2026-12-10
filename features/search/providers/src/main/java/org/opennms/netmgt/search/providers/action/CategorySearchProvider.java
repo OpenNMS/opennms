@@ -30,13 +30,13 @@ import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.netmgt.dao.api.CategoryDao;
 import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.search.api.Contexts;
-import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.api.SearchContext;
 import org.opennms.netmgt.search.api.SearchProvider;
 import org.opennms.netmgt.search.api.SearchQuery;
 import org.opennms.netmgt.search.api.SearchResult;
 import org.opennms.netmgt.search.api.SearchResultItem;
 import org.opennms.netmgt.search.api.UrlUtils;
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 
 public class CategorySearchProvider implements SearchProvider {
 
@@ -53,9 +53,9 @@ public class CategorySearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder builder = new CriteriaBuilder(OnmsCategory.class)
-                .ilike("name", QueryUtils.ilike(input))
+                .and(TokenRestrictions.ilikeAll("name", tokens))
                 .orderBy("name")
                 .distinct();
         final int totalCount = categoryDao.countMatching(builder.toCriteria());

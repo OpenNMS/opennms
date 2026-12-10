@@ -40,6 +40,7 @@
 <%@ page import="org.opennms.web.event.filter.IPAddrLikeFilter" %>
 <%@ page import="org.opennms.web.event.filter.EventIdFilter" %>
 <%@ page import="org.opennms.web.event.filter.ExactUEIFilter" %>
+<%@ page import="org.opennms.web.event.filter.PartialUEIFilter" %>
 <%@ page import="org.opennms.web.event.filter.NodeLocationFilter" %>
 <%@ page import="org.opennms.web.event.filter.SystemIdFilter" %>
 <%@ page import="org.opennms.web.event.filter.AfterDateFilter" %>
@@ -86,6 +87,7 @@
     String prefillEventText = "";
     String prefillIpLike = "";
     String prefillExactUei = "";
+    String prefillPartialUei = "";
     String prefillNodeLocation = "";
     String prefillSystemId = "";
     boolean useAfterTime = false;
@@ -138,6 +140,8 @@
                 prefillEventId = String.valueOf(((EventIdFilter) filter).getValue());
             } else if (filter instanceof ExactUEIFilter) {
                 prefillExactUei = ((ExactUEIFilter) filter).getUEI();
+            } else if (filter instanceof PartialUEIFilter) {
+                prefillPartialUei = ((PartialUEIFilter) filter).getUEI();
             } else if (filter instanceof NodeLocationFilter) {
                 prefillNodeLocation = ((NodeLocationFilter) filter).getValue();
             } else if (filter instanceof SystemIdFilter) {
@@ -213,6 +217,7 @@
         eventtext: '<%= Encode.forJavaScript(prefillEventText) %>',
         iplike: '<%= Encode.forJavaScript(prefillIpLike) %>',
         exactuei: '<%= Encode.forJavaScript(prefillExactUei) %>',
+        partialuei: '<%= Encode.forJavaScript(prefillPartialUei) %>',
         nodelocation: '<%= Encode.forJavaScript(prefillNodeLocation) %>',
         systemId: '<%= Encode.forJavaScript(prefillSystemId) %>',
         sortby: '<%= Encode.forJavaScript(prefillSortStyle) %>',
@@ -238,7 +243,7 @@
     function applyState(s) {
         var form = document.querySelector('#advancedSearchModal form');
 
-        ['eventid', 'nodenamelike', 'eventtext', 'iplike', 'exactuei'].forEach(function(name) {
+        ['eventid', 'nodenamelike', 'eventtext', 'iplike', 'exactuei', 'partialuei'].forEach(function(name) {
             form.querySelector('[name="' + name + '"]').value = s[name];
         });
 
@@ -287,7 +292,7 @@
 
     window.resetAdvancedSearch = function() {
         applyState({
-            eventid: '', nodenamelike: '', eventtext: '', iplike: '', exactuei: '',
+            eventid: '', nodenamelike: '', eventtext: '', iplike: '', exactuei: '', partialuei: '',
             nodelocation: '', systemId: '',
             sortby: 'id', limit: '20',
             severities: [], services: [],
@@ -384,6 +389,13 @@
                 </div>
             <% } %>
         </div>
+	</div>
+
+	<div class="row">
+	<div class="form-group col-sm-12">
+		<label for="partialuei">Event UEI Contains</label>
+		<input class="form-control" type="text" name="partialuei" size="64" maxsize="128" value="<%= Encode.forHtmlAttribute(prefillPartialUei) %>" />
+	</div>
 	</div>
 
 	<div class="row">

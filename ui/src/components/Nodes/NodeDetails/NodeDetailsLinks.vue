@@ -54,7 +54,7 @@ import useRole from '@/composables/useRole'
 import { Node } from '@/types/index'
 import AssetEditConfirmDialog from '@/components/Nodes/AssetEditConfirmDialog.vue'
 import { createLinkGroups, INFO_ITEM, needsAssetEditConfirm } from '@/components/Nodes/nodeActionLinks'
-import { buildServiceLinks, NodeLinkService } from '@/components/Nodes/nodeServiceLinks'
+import { buildServiceLinks, NodeLinkService } from '@/lib/nodeServiceLinks'
 
 defineOptions({ inheritAttrs: false })
 

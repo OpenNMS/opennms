@@ -32,6 +32,9 @@ For information on setting and configuring collectors, collectd, and `collectd-c
 [[threshold-configuration]]
 == Threshold configuration
 
+An upgrade from a release that used `thresholds.xml` and `threshd-configuration.xml` copies both files into the database and moves them to `etc_archive/`.
+Changes to the archived files have no effect.
+
 The thresholding configuration is stored in the database and consists of two parts:
 
 Threshold groups::

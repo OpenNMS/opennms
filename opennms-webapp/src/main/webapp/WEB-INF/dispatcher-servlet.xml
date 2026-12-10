@@ -70,11 +70,7 @@
         <property name="adminApplicationService" ref="adminApplicationService"/>
     </bean>
 
-    <bean name="/admin/categories.htm"
-          class="org.opennms.web.controller.CategoryController">
-        <property name="adminCategoryService" ref="adminCategoryService"/>
-        <property name="surveillanceViewConfigDao" ref="surveillanceViewConfigDao"/>
-    </bean>
+    <bean name="/admin/categories.htm" class="org.opennms.web.controller.SurveillanceCategoriesRedirectController"/>
     <!-- -->
     <bean name="/support/groups/setACLUserGroups" class="org.opennms.web.admin.groups.SetUserGroupController">
         <property name="filterManager" ref="filterManager" />

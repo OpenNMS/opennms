@@ -47,7 +47,7 @@ public class AboutRestServiceTest {
 
     @Before
     public void setUp() {
-        Vault.getProperties().setProperty("version.display", "37.0.0-SNAPSHOT");
+        Vault.getProperties().setProperty("version.display", "38.0.0-SNAPSHOT");
     }
 
     @After
@@ -76,7 +76,7 @@ public class AboutRestServiceTest {
         service.setDataSource(() -> ds);
         final AboutDTO about = service.getAbout(servletContext);
 
-        assertEquals("37.0.0-SNAPSHOT", about.getDisplayVersion());
+        assertEquals("38.0.0-SNAPSHOT", about.getDisplayVersion());
         assertEquals("2002-" + LocalDate.now().getYear(), about.getCopyrightDates());
         assertEquals("PostgreSQL", about.getDatabaseType());
         assertEquals("16.4", about.getDatabaseVersion());
@@ -98,6 +98,6 @@ public class AboutRestServiceTest {
         assertEquals("Unknown", about.getDatabaseType());
         assertEquals("Unknown", about.getDatabaseVersion());
         assertEquals(null, about.getServletContainer());
-        assertEquals("37.0.0-SNAPSHOT", about.getDisplayVersion());
+        assertEquals("38.0.0-SNAPSHOT", about.getDisplayVersion());
     }
 }
