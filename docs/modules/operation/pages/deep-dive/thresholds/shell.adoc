@@ -179,6 +179,9 @@ Error executing command: The threshold:0 of threshold group 'mib2' has changed s
 For a threshold or an expression, the hash is that of the item.
 For a group or a package, and for the service commands, the hash is that of the group or the package.
 
+NOTE: Use only a hash that a shell command printed.
+The ETag of the REST API is calculated differently, and you cannot use it with `--if-match`.
+
 == Export and import
 
 The configuration has two documents: `groups` (the content of the former `thresholds.xml`) and `packages` (the content of the former `threshd-configuration.xml`).
@@ -192,6 +195,8 @@ The configuration has two documents: `groups` (the content of the former `thresh
 | Prints the stored document as XML.
 Use `--file` to write it to a file on the {page-component-title} server.
 The command does not replace a file unless you give `--overwrite`.
+The {page-component-title} process writes the file, so the command can write to each path that this process can write to, the configuration directory included.
+Make sure that the path is correct before you give `--overwrite`.
 
 | `opennms:threshold-config-import <document> <file>`
 | Replaces the complete stored document with the content of an XML file on the {page-component-title} server.
@@ -219,4 +224,11 @@ admin@opennms> opennms:threshold-config-import groups /tmp/thresholds.xml
 The import refuses a file that does not agree with the schema, a file of the other document, a file that has the same name two times, and a file that does not have a group that a threshd package uses.
 The import also refuses a new or changed item that breaks a rule.
 An item that is equal to the stored item is accepted as it is.
+This check makes the import stricter than the XML upload of the REST API, which applies only the schema and the checks on the names.
+A file that the REST API accepts can thus be refused by the import.
+
+The import of the packages is also refused if the stored packages changed while the command ran.
+Do the import again in that case.
+
+When the import refuses a file, it stores nothing and does not print the list of changes.
 Groups that a plugin supplies are not part of the stored configuration and are not exported.

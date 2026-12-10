@@ -104,6 +104,24 @@ class ShellTestSupport {
         return null;
     }
 
+    /** Runs a command that must be refused and gives what it printed, then the reason. */
+    String refusedWithOutput(final AbstractThresholdConfigCommand command) throws Exception {
+        command.groupService = groupService;
+        command.packageService = packageService;
+        final PrintStream original = System.out;
+        final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(buffer, true, StandardCharsets.UTF_8));
+        try {
+            command.execute();
+        } catch (final CommandException e) {
+            return buffer.toString(StandardCharsets.UTF_8) + e.getMessage();
+        } finally {
+            System.setOut(original);
+        }
+        fail("Expected the command to be refused");
+        return null;
+    }
+
     int saves() {
         return thresholdingDao.getSaveCount() + threshdDao.getSaveCount();
     }

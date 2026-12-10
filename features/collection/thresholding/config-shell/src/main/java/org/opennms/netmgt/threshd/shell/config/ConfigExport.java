@@ -49,7 +49,8 @@ public class ConfigExport extends AbstractThresholdConfigCommand {
     @Completion(ConfigDocumentCompleter.class)
     String document;
 
-    @Option(name = "-f", aliases = "--file", description = "Write the XML to this file on the OpenNMS server and do not print it")
+    @Option(name = "-f", aliases = "--file", description = "Write the XML to this file on the OpenNMS server and do not print it. "
+            + "The OpenNMS process writes the file, so it can write to each path that this process can write to.")
     String file;
 
     @Option(name = "--overwrite", description = "Replace the file if it exists")

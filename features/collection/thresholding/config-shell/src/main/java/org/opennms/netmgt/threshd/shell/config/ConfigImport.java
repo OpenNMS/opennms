@@ -153,14 +153,17 @@ public class ConfigImport extends AbstractThresholdConfigCommand {
                         + group.getName() + "' more than once.");
             }
         }
-        printChanges("threshold group", stored, incoming);
 
+        // The changes are printed after the checks and after the store. A change list before an error
+        // would look like an import that was done in part.
         if (dryRun) {
             requireGroupsCanBeReplaced(stored.keySet(), incoming.keySet());
+            printChanges("threshold group", stored, incoming);
             println("Dry run: nothing was stored.");
             return;
         }
         groupService.replaceGroups(ORIGIN, new ArrayList<>(groups));
+        printChanges("threshold group", stored, incoming);
         println("Imported " + groups.size() + " threshold groups.");
     }
 
@@ -218,8 +221,12 @@ public class ConfigImport extends AbstractThresholdConfigCommand {
         if (packages.isEmpty()) {
             throw new ThresholdConfigException(Reason.INVALID, "At least one threshd package is required.");
         }
+        final ThreshdConfiguration read = packageService.getStoredConfig();
+        // The rules below are applied against this state. The service refuses the import if the stored
+        // packages are different when it replaces them, so the import cannot undo a change that it did not see.
+        final String readHash = ShellSupport.hashOf(read);
         final Map<String, Package> stored = new LinkedHashMap<>();
-        packageService.getStoredConfig().getPackages().forEach(pkg -> stored.put(pkg.getName(), pkg));
+        read.getPackages().forEach(pkg -> stored.put(pkg.getName(), pkg));
 
         // The same rules as for the groups: only content that is new or changed is checked.
         final Map<String, Package> incoming = new LinkedHashMap<>();
@@ -233,13 +240,15 @@ public class ConfigImport extends AbstractThresholdConfigCommand {
                         + pkg.getName() + "' more than once.");
             }
         }
-        printChanges("threshd package", stored, incoming);
 
         if (dryRun) {
+            printChanges("threshd package", stored, incoming);
             println("Dry run: nothing was stored.");
             return;
         }
-        packageService.replacePackages(ORIGIN, new ArrayList<>(packages), null);
+        packageService.replacePackages(ORIGIN, new ArrayList<>(packages),
+                config -> ShellSupport.hashOf(config).equals(readHash));
+        printChanges("threshd package", stored, incoming);
         println("Imported " + packages.size() + " threshd packages.");
     }
 

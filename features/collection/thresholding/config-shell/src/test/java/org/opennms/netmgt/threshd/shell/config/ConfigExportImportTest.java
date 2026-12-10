@@ -27,15 +27,22 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.spy;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
+import org.apache.karaf.shell.support.CommandException;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.opennms.netmgt.config.threshd.Filter;
+import org.opennms.netmgt.threshd.api.config.ThreshdPackageService;
 
 public class ConfigExportImportTest {
 
@@ -129,7 +136,10 @@ public class ConfigExportImportTest {
                 + "<group name=\"mib2\" rrdRepository=\"/opt/opennms/share/rrd/snmp/\"/>"
                 + "</thresholding-config>");
 
-        assertThat(shell.refused(importOf("groups", file)), containsString("'cisco' (used by example1)"));
+        final String refused = shell.refusedWithOutput(importOf("groups", file));
+        assertThat(refused, containsString("'cisco' (used by example1)"));
+        // A change list before the error would look like an import that was done in part.
+        assertThat(refused, not(containsString("Removed:")));
 
         // A dry run must not pass a file that the import refuses.
         final ConfigImport dryRun = importOf("groups", file);
@@ -194,6 +204,30 @@ public class ConfigExportImportTest {
         final String pkg = "<package name=\"one\"><filter>IPADDR != '0.0.0.0'</filter></package>";
         final File packagesTwice = write("packages.xml", "<threshd-configuration>" + pkg + pkg + "</threshd-configuration>");
         assertThat(shell.refused(dryRunOf("packages", packagesTwice)), containsString("contains threshd package 'one' more than once"));
+        assertEquals(0, shell.saves());
+    }
+
+    @Test
+    public void importOfThePackagesIsRefusedWhenTheyChangedAfterTheRead() throws Exception {
+        final File packages = new File(folder.getRoot(), "threshd-configuration.xml");
+        shell.run(export("packages", packages));
+
+        // A different user changes a package after the import read the packages and before it replaces them.
+        final ThreshdPackageService changedMeanwhile = spy(shell.packageService);
+        doAnswer(invocation -> {
+            shell.threshdDao.getWriteableConfig().getPackages().get(0).setFilter(new Filter("IPADDR != '192.0.2.1'"));
+            return invocation.callRealMethod();
+        }).when(changedMeanwhile).replacePackages(any(), any(), any());
+        final ConfigImport command = importOf("packages", packages);
+        command.groupService = shell.groupService;
+        command.packageService = changedMeanwhile;
+
+        try {
+            command.execute();
+            fail("Expected the import to be refused");
+        } catch (final CommandException e) {
+            assertThat(e.getMessage(), containsString("has changed since it was read"));
+        }
         assertEquals(0, shell.saves());
     }
 
