@@ -35,6 +35,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -77,10 +78,14 @@ public class NewsFeedRestServiceTest {
             + "<category>News</category><category>meridian</category><category></category></item>"
             + "</channel></rss>";
 
+    // Fake System.nanoTime()
     private final AtomicLong now = new AtomicLong(1_000_000L);
+    // Run by the stub feed server on each request
+    private volatile Runnable onRequest = () -> {};
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private HttpServer httpServer;
     private SilentServer silentServer;
+    private TricklingServer tricklingServer;
 
     @After
     public void tearDown() throws IOException {
@@ -90,6 +95,9 @@ public class NewsFeedRestServiceTest {
         }
         if (silentServer != null) {
             silentServer.close();
+        }
+        if (tricklingServer != null) {
+            tricklingServer.close();
         }
     }
 
@@ -111,7 +119,40 @@ public class NewsFeedRestServiceTest {
         assertSame(feed, assertOk(service.getNewsFeed(null)));
         assertEquals(1, hits.get());
 
-        now.addAndGet(NewsFeedRestService.SUCCESS_TTL.toMillis());
+        now.addAndGet(NewsFeedRestService.SUCCESS_TTL.toNanos());
+        assertOk(service.getNewsFeed(null));
+        assertEquals(2, hits.get());
+    }
+
+    @Test
+    public void shouldCountTheTtlFromTheEndOfTheFetch() throws Exception {
+        final AtomicInteger hits = serve(200, RSS);
+        onRequest = () -> now.addAndGet(Duration.ofSeconds(20).toNanos());
+        final NewsFeedRestService service = service(httpUrl(), Duration.ofSeconds(5));
+        final long start = now.get();
+
+        assertOk(service.getNewsFeed(null));
+        now.set(start + NewsFeedRestService.SUCCESS_TTL.toNanos() + Duration.ofSeconds(10).toNanos());
+        assertOk(service.getNewsFeed(null));
+        assertEquals(1, hits.get());
+    }
+
+    @Test
+    public void shouldExpireCorrectlyWhenTheNanosecondCounterOverflows() throws Exception {
+        now.set(Long.MAX_VALUE - Duration.ofMinutes(1).toNanos());
+        final AtomicInteger hits = serve(200, RSS);
+        final NewsFeedRestService service = service(httpUrl(), Duration.ofSeconds(5));
+
+        assertOk(service.getNewsFeed(null));
+        // The expiry time has wrapped to negative, the clock not yet: a plain now >= expiresAt
+        // would take the fresh entry for an expired one
+        assertOk(service.getNewsFeed(null));
+        assertEquals(1, hits.get());
+        now.addAndGet(Duration.ofMinutes(2).toNanos()); // the clock wraps too, still inside the TTL
+        assertOk(service.getNewsFeed(null));
+        assertEquals(1, hits.get());
+
+        now.addAndGet(NewsFeedRestService.SUCCESS_TTL.toNanos());
         assertOk(service.getNewsFeed(null));
         assertEquals(2, hits.get());
     }
@@ -128,6 +169,19 @@ public class NewsFeedRestServiceTest {
     }
 
     @Test(timeout = 30_000)
+    public void shouldDropTheConnectionWhenTheBodyTrickles() throws Exception {
+        tricklingServer = new TricklingServer();
+        final NewsFeedRestService service = service(tricklingServer.url(), Duration.ofSeconds(1));
+
+        final long start = System.nanoTime();
+        assertError(executor.submit(() -> service.getNewsFeed(null)).get(15, TimeUnit.SECONDS));
+        assertTrue("took " + elapsedMillis(start) + " ms", elapsedMillis(start) < 10_000);
+        // The connection must be closed too, not only the request thread freed
+        assertTrue("the server could still write to the connection",
+                tricklingServer.disconnected.await(5, TimeUnit.SECONDS));
+    }
+
+    @Test(timeout = 30_000)
     public void shouldNotMakeOtherRequestsWaitForAFetchInProgress() throws Exception {
         silentServer = new SilentServer();
         final NewsFeedRestService service = service(silentServer.url(), Duration.ofSeconds(10));
@@ -138,7 +192,8 @@ public class NewsFeedRestServiceTest {
         // Before NMS-16330 these queued behind the stuck fetch, each holding a Jetty thread
         for (int i = 0; i < 5; i++) {
             final long start = System.nanoTime();
-            assertError(service.getNewsFeed(null));
+            final Response response = service.getNewsFeed(null);
+            assertEquals(503, response.getStatus());
             assertTrue("took " + elapsedMillis(start) + " ms", elapsedMillis(start) < 1_000);
         }
         assertFalse(fetching.isDone());
@@ -164,6 +219,14 @@ public class NewsFeedRestServiceTest {
         assertFalse(thread.isAlive());
         assertError(response.get());
         assertTrue(stillInterrupted.get());
+
+        // An interrupt is not a problem with the feed, so it is not cached as a failure
+        executor.submit(() -> service.getNewsFeed(null));
+        final long start = System.nanoTime();
+        while (silentServer.connections.get() < 2 && elapsedMillis(start) < 10_000) {
+            Thread.sleep(20);
+        }
+        assertEquals(2, silentServer.connections.get());
     }
 
     @Test
@@ -175,7 +238,7 @@ public class NewsFeedRestServiceTest {
         assertError(service.getNewsFeed(null));
         assertEquals(1, hits.get());
 
-        now.addAndGet(NewsFeedRestService.FAILURE_TTL.toMillis());
+        now.addAndGet(NewsFeedRestService.FAILURE_TTL.toNanos());
         assertError(service.getNewsFeed(null));
         assertEquals(2, hits.get());
     }
@@ -189,7 +252,7 @@ public class NewsFeedRestServiceTest {
         final NewsFeed feed = assertOk(service.getNewsFeed(null));
 
         status.set(500);
-        now.addAndGet(NewsFeedRestService.SUCCESS_TTL.toMillis());
+        now.addAndGet(NewsFeedRestService.SUCCESS_TTL.toNanos());
         assertSame(feed, assertOk(service.getNewsFeed(null)));
         assertEquals(2, hits.get());
     }
@@ -197,6 +260,17 @@ public class NewsFeedRestServiceTest {
     @Test
     public void shouldAnswerAnErrorForABodyThatIsNotXml() throws Exception {
         serve(200, "<html>captive portal");
+        assertError(service(httpUrl(), Duration.ofSeconds(5)).getNewsFeed(null));
+    }
+
+    @Test
+    public void shouldRefuseAFeedLargerThanTheLimit() throws Exception {
+        final StringBuilder rss = new StringBuilder(NewsFeedRestService.MAX_FEED_BYTES + 100)
+                .append("<rss version=\"2.0\"><channel><title>t</title><!--");
+        while (rss.length() <= NewsFeedRestService.MAX_FEED_BYTES) {
+            rss.append("0123456789abcdef");
+        }
+        serve(200, rss.append("--></channel></rss>").toString());
         assertError(service(httpUrl(), Duration.ofSeconds(5)).getNewsFeed(null));
     }
 
@@ -239,6 +313,7 @@ public class NewsFeedRestServiceTest {
         httpServer = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         httpServer.createContext("/feed/", exchange -> {
             hits.incrementAndGet();
+            onRequest.run();
             final byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/rss+xml; charset=UTF-8");
             exchange.sendResponseHeaders(status.get(), bytes.length);
@@ -269,17 +344,70 @@ public class NewsFeedRestServiceTest {
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
     }
 
+    /**
+     * Answers 200 with a large Content-Length, then sends the body one byte at a time, until it
+     * cannot write any more because the client closed the connection.
+     */
+    private static final class TricklingServer implements AutoCloseable {
+        private final ServerSocket serverSocket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+        final CountDownLatch disconnected = new CountDownLatch(1);
+
+        TricklingServer() throws IOException {
+            final Thread thread = new Thread(() -> {
+                try (Socket socket = serverSocket.accept()) {
+                    readRequestHeaders(socket);
+                    final OutputStream out = socket.getOutputStream();
+                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/rss+xml\r\n"
+                            + "Content-Length: 100000\r\n\r\n<rss>").getBytes(StandardCharsets.US_ASCII));
+                    out.flush();
+                    while (!serverSocket.isClosed()) {
+                        Thread.sleep(100);
+                        out.write(' ');
+                        out.flush();
+                    }
+                } catch (IOException e) {
+                    disconnected.countDown();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }, "trickling-server");
+            thread.setDaemon(true);
+            thread.start();
+        }
+
+        private static void readRequestHeaders(final Socket socket) throws IOException {
+            final InputStream in = socket.getInputStream();
+            int matched = 0;
+            final byte[] end = {'\r', '\n', '\r', '\n'};
+            int b;
+            while (matched < end.length && (b = in.read()) != -1) {
+                matched = b == end[matched] ? matched + 1 : (b == '\r' ? 1 : 0);
+            }
+        }
+
+        String url() {
+            return "http://127.0.0.1:" + serverSocket.getLocalPort() + "/feed/";
+        }
+
+        @Override
+        public void close() throws IOException {
+            serverSocket.close();
+        }
+    }
+
     /** Accepts connections and keeps them open, but never reads or writes. */
     private static final class SilentServer implements AutoCloseable {
         private final ServerSocket serverSocket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
         private final List<Socket> sockets = new CopyOnWriteArrayList<>();
         final CountDownLatch connected = new CountDownLatch(1);
+        final AtomicInteger connections = new AtomicInteger();
 
         SilentServer() throws IOException {
             final Thread acceptor = new Thread(() -> {
                 try {
                     while (!serverSocket.isClosed()) {
                         sockets.add(serverSocket.accept());
+                        connections.incrementAndGet();
                         connected.countDown();
                     }
                 } catch (IOException e) {
