@@ -42,8 +42,9 @@ You can manage the configuration in the following ways:
 
 * Use the *Trap Configuration* page in the web UI (menu:Integrations[Trap Configuration]).
 * Use the xref:development:rest/trapd-rest-api.adoc[Trapd REST API (v2)].
+* Use the <<trapd-config-shell, Karaf shell commands>>.
 
-Changes saved through the web UI or the REST API take effect without restarting {page-component-title}.
+Changes saved through the web UI, the REST API, or the Karaf shell take effect without restarting {page-component-title}.
 Each save updates the configuration that trapd uses and sends a `uei.opennms.org/internal/reloadDaemonConfig` event, which restarts the trap listener with the new settings.
 
 NOTE: The mappings between OIDs and UEIs are stored in the database and can be configured using the Web-UI.
@@ -51,6 +52,159 @@ NOTE: The mappings between OIDs and UEIs are stored in the database and can be c
 The trap listener settings apply to the {page-component-title} core only.
 Minions read their trap listener settings from `$\{MINION_HOME}/etc/org.opennms.netmgt.trapd.cfg`.
 The SNMPv3 users apply to the core and to Minions.
+
+[[trapd-config-shell]]
+== Manage the configuration from the Karaf shell
+
+You can read and change the trapd configuration with commands in the Karaf shell.
+The commands apply the rules of the web UI and the REST API.
+In addition, they refuse a listener address that is not an IP address, and the passphrase `+******+`, which is the text that the REST API returns in the place of a stored passphrase.
+The commands are available on the {page-component-title} core only.
+
+To open the Karaf shell, connect with SSH:
+
+[source, console]
+----
+ssh -p 8101 admin@localhost
+----
+
+Each command has a help text that lists its arguments and options:
+
+[source, console]
+----
+admin@opennms> opennms:trapd-snmpv3-user-add --help
+----
+
+IMPORTANT: Write the options before the arguments.
+The Karaf shell reads everything after the first argument as an argument.
+
+[options="header", cols="2,3"]
+|===
+| Command
+| Description
+
+| `opennms:trapd-config-show`
+| Prints the trap listener settings and the SNMPv3 users.
+
+| `opennms:trapd-config-set`
+| Changes the trap listener settings for which you give an option.
+All other settings and the SNMPv3 users stay as they are.
+
+| `opennms:trapd-snmpv3-user-list`
+| Lists the SNMPv3 users with their ids.
+
+| `opennms:trapd-snmpv3-user-add <security-name>`
+| Adds an SNMPv3 user.
+
+| `opennms:trapd-snmpv3-user-update <id>`
+| Changes the fields of an SNMPv3 user for which you give an option.
+
+| `opennms:trapd-snmpv3-user-delete <id>`
+| Removes an SNMPv3 user.
+
+| `opennms:trapd-config-export`
+| Prints the configuration as XML, or writes it to a file on the {page-component-title} server with `--file`.
+
+| `opennms:trapd-config-import <file>`
+| Replaces the complete configuration with the content of an XML file on the {page-component-title} server.
+Use `--dry-run` to see the changes without storing them.
+|===
+
+=== Change the listener settings
+
+.Change the port and enable newSuspect events
+[source, console]
+----
+admin@opennms> opennms:trapd-config-set --port 162 --new-suspect-on-trap true
+snmp-trap-port: 10162 -> 162
+new-suspect-on-trap: false -> true
+Stored the trapd configuration. Trapd starts its listener again with the new configuration.
+----
+
+The options are `--address`, `--port`, `--new-suspect-on-trap`, `--include-raw-message`, `--use-address-from-varbind`, `--threads`, `--queue-size`, `--batch-size`, and `--batch-interval`.
+The options for `true` or `false` settings need the value.
+The value of `--address` must be `*` or an IP address of the {page-component-title} server.
+The command refuses a value that is not an IP address, but it does not make sure that the address is an address of the server.
+If the listener cannot bind to the address or the port, trapd writes an error to `trapd.log` and receives no traps until you correct the setting.
+
+=== Manage SNMPv3 users
+
+More than one user can have the same security name, for example with different engine ids.
+Thus the update and delete commands identify a user by its id.
+`opennms:trapd-snmpv3-user-list` prints the ids.
+You can give the first characters of an id if no other user has an id that starts with them, and you can complete an id with the kbd:[Tab] key.
+
+The user options are `--engine-id`, `--security-level`, `--auth-protocol`, `--auth-passphrase`, `--privacy-protocol`, and `--privacy-passphrase`.
+If you do not give `--security-level`, the command sets the level from the protocols that the user has: `3` with a privacy protocol, `2` with only an authentication protocol, and `1` with no protocol.
+
+A passphrase that you give as an option stays in the history of the shell.
+If the log level of the Karaf shell or of its SSH server is `DEBUG`, the command line with the passphrase also goes into the log file.
+To prevent this, give the protocol without the passphrase option in an interactive session.
+The command then asks for the passphrase and does not show it:
+
+[source, console]
+----
+admin@opennms> opennms:trapd-snmpv3-user-add --auth-protocol SHA-256 --privacy-protocol AES256 trapUser
+Authentication passphrase: ****************
+Authentication passphrase (again): ****************
+Privacy passphrase: ****************
+Privacy passphrase (again): ****************
+Added SNMPv3 user 'trapUser' (id b0019905-75f8-4856-8c0b-84381e9485a3) with security level 3. Trapd starts its listener again with the new configuration.
+----
+
+You can also store the passphrases in the Secure Credentials Vault and give SCV expressions, which are not secret.
+Put the expression in single quotes.
+Without the quotes, or in double quotes, the shell tries to replace the expression and the command fails with `bad substitution`:
+
+[source, console]
+----
+admin@opennms> opennms:trapd-snmpv3-user-add --auth-protocol SHA-256 --auth-passphrase '${scv:trapd-v3-user:authPassphrase}' --privacy-protocol AES256 --privacy-passphrase '${scv:trapd-v3-user:privacyPassphrase}' trapUser
+----
+
+The list and show commands do not print a passphrase.
+They print an SCV expression as it is stored.
+
+If the options give the values that the user already has, the update command stores nothing and trapd does not start its listener again.
+
+The update command has these additional options:
+
+* `--security-name` changes the security name.
+* `--ask-passphrases` asks for a new passphrase for each protocol that the user has.
+* `--no-privacy` removes the privacy protocol and passphrase.
+* `--no-auth` removes the authentication protocol and passphrase.
+A user with a privacy protocol must have an authentication protocol, so remove the privacy protocol first or in the same command.
+* `--engine-id ""` removes the engine id.
+
+.Change the passphrases of a user
+[source, console]
+----
+admin@opennms> opennms:trapd-snmpv3-user-update --ask-passphrases b0019905
+----
+
+=== Export and import
+
+`opennms:trapd-config-export` writes XML in the format of the XML download of the REST API, and `opennms:trapd-config-import` reads it.
+
+WARNING: The exported XML contains the SNMPv3 passphrases as they are stored, not hidden.
+On a file system with POSIX permissions, a file that the command writes can be read only by the user of the {page-component-title} process.
+
+[source, console]
+----
+admin@opennms> opennms:trapd-config-export --file /tmp/trapd-configuration.xml
+admin@opennms> opennms:trapd-config-import --dry-run /tmp/trapd-configuration.xml
+admin@opennms> opennms:trapd-config-import /tmp/trapd-configuration.xml
+----
+
+The import replaces the complete configuration:
+
+* A setting that is not in the file gets its default value.
+* An SNMPv3 user that is not in the file is removed.
+* An SNMPv3 user in the file that has no `id` attribute is added as a new user.
+
+=== Concurrent changes
+
+The trapd configuration is stored as one document, and each change replaces the document.
+If the web UI or a REST client stores the configuration between the read and the write of a shell command, the change that is stored last replaces the other change.
 
 == Additional information
 
