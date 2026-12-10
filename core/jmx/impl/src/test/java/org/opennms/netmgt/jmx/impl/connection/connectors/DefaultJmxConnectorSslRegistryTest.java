@@ -29,6 +29,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Paths;
 import java.rmi.ConnectIOException;
@@ -81,11 +82,16 @@ public class DefaultJmxConnectorSslRegistryTest {
 
     @BeforeClass
     public static void setUpSsl() throws Exception {
+        // The connector stub advertises java.rmi.server.hostname, or else this host's address, not the
+        // address the client used, and recent JDKs (25, unlike 21) check that address against the certificate.
+        final String stubHost = System.getProperty("java.rmi.server.hostname", InetAddress.getLocalHost().getHostAddress());
+        final String stubSan = (stubHost.matches("[0-9.]+") || stubHost.contains(":") ? "ip:" : "dns:") + stubHost;
+
         final File keyStoreFile = new File(TEMP.getRoot(), "jmx-ssl-test.p12");
         final Process keytool = new ProcessBuilder(
                 Paths.get(System.getProperty("java.home"), "bin", "keytool").toString(),
                 "-genkeypair", "-alias", "jmx", "-keyalg", "RSA", "-keysize", "2048", "-validity", "2",
-                "-dname", "CN=localhost", "-ext", "san=ip:127.0.0.1,dns:localhost",
+                "-dname", "CN=localhost", "-ext", "san=ip:127.0.0.1,dns:localhost," + stubSan,
                 "-storetype", "PKCS12", "-keystore", keyStoreFile.getAbsolutePath(),
                 "-storepass", new String(PASSWORD), "-keypass", new String(PASSWORD))
                 .redirectErrorStream(true)

@@ -67,6 +67,7 @@ Valid values are `STANDARD`, `PASSWORD_CLEAR`, and `SASL`.
 | Set to `true` if the RMI registry of the JMX agent requires SSL, for example when the JVM runs with `com.sun.management.jmxremote.registry.ssl=true`.
 Applies to JMX service URLs that look up the connector in an RMI registry, such as `service:jmx:rmi:///jndi/rmi://$\{ipaddr}:1099/jmxrmi`.
 The {page-component-title} JVM must trust the certificate of the registry through its default trust store.
+The certificate must list, as subject alternative names, the address used to reach the registry and the address that the agent advertises for its connector (`java.rmi.server.hostname` on the agent, or else its host address).
 | false
 
 | object
