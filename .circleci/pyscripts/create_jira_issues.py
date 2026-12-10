@@ -382,8 +382,9 @@ def add_cves_to_existing_issue(issue_key, vulnerabilities, paths=None):
     }
 
     if DRY_RUN:
-        missing_cve_ids = [v['VulnerabilityID'] for v in missing_cves]
-        logging.info(f"[DRY-RUN] Would update issue {issue_key} with {len(missing_cves)} CVEs: {', '.join(missing_cve_ids)}")
+        if missing_cves:
+            missing_cve_ids = [v['VulnerabilityID'] for v in missing_cves]
+            logging.info(f"[DRY-RUN] Would update issue {issue_key} with {len(missing_cves)} CVEs: {', '.join(missing_cve_ids)}")
         if new_paths_text:
             logging.info(f"[DRY-RUN] Would add paths to issue {issue_key}:\n{new_paths_text}")
         return True
