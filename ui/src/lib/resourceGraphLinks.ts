@@ -29,9 +29,10 @@
  *   with any value `all`, every graph of the resources is shown.
  * - Picker: `/resource-graphs?node=<nodeCriteria>`, a database node id or `foreignSource:foreignId`.
  *
- * Callers outside Vue (Java, JSP) build `/opennms/ui/index.html#` followed by the path. They must
- * percent-encode each value, and encode a space as `%20`: Vue Router does not read `+` as a space in
- * a query, so `URLEncoder.encode(id, UTF_8)` needs `.replace("+", "%20")`.
+ * Callers outside Vue (Java, JSP) build `/opennms/ui/index.html#` followed by the path, with each
+ * value form-encoded. Vue Router reads both `+` and `%20` as a space, so a literal `+` in a value must
+ * be sent as `%2B`. Java's `URLEncoder.encode(id, UTF_8)` does all of this; an encoder that leaves `+`
+ * as it is (Spring's `UriComponentsBuilder`, for one) turns it into a space.
  */
 import type { LocationQuery, LocationQueryValue, RouteLocationRaw } from 'vue-router'
 

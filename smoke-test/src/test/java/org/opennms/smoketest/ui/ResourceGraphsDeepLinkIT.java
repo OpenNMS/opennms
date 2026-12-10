@@ -99,9 +99,12 @@ public class ResourceGraphsDeepLinkIT extends OpenNMSSeleniumIT {
         return wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-test='" + dataTest + "']")));
     }
 
-    /** A query value as Java callers must encode it: Vue Router reads `+` literally, so a space is `%20`. */
+    /**
+     * A query value as Java callers encode it. URLEncoder writes a space as `+` and a literal `+` as
+     * `%2B`, which is how Vue Router reads them.
+     */
     private static String encode(final String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
     @Test

@@ -119,6 +119,23 @@ describe('resourceGraphLinks', () => {
       expect(readQueryList(router.currentRoute.value.query.resourceId)).toEqual(ids)
     })
 
+    it('decodes + as a space, as Java URLEncoder writes one', async () => {
+      const router = makeRouter()
+      await router.push('/resource-graphs/graphs?resourceId=node%5B1%5D.hrStorageIndex%5BC%3A+Label%5D')
+      expect(readQueryList(router.currentRoute.value.query.resourceId)).toEqual(['node[1].hrStorageIndex[C: Label]'])
+    })
+
+    it('keeps a literal + sent as %2B, and writes one that way', async () => {
+      const id = 'node[1].x[a+b]'
+      const router = makeRouter()
+      await router.push('/resource-graphs/graphs?resourceId=node%5B1%5D.x%5Ba%2Bb%5D')
+      expect(readQueryList(router.currentRoute.value.query.resourceId)).toEqual([id])
+
+      await router.push(graphsLocation([id, 'node[1].x[c d]']))
+      expect(router.currentRoute.value.fullPath).toContain('a%2Bb')
+      expect(readQueryList(router.currentRoute.value.query.resourceId)).toEqual([id, 'node[1].x[c d]'])
+    })
+
     it('decodes %20 as a space', async () => {
       const router = makeRouter()
       await router.push('/resource-graphs/graphs?resourceId=node%5B1%5D.hrStorageIndex%5BC%3A%20Label%5D')
