@@ -22,9 +22,8 @@
 package org.opennms.smoketest.stacks;
 
 /**
- * RRD vs Newts
+ * Time series persistence used by OpenNMS in the stack.
  */
 public enum TimeSeriesStrategy {
-    RRD,
-    NEWTS
+    RRD
 }

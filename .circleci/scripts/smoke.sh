@@ -62,7 +62,6 @@ for CONTAINER in \
   "alpine:3.5" \
   "testcontainersofficial/ryuk:0.11.0" \
   "selenium/standalone-firefox-debug:latest" \
-  "cassandra:3.11.2" \
   "confluentinc/cp-kafka:5.2.1" \
   "confluentinc/cp-kafka:latest" \
   "docker.elastic.co/elasticsearch/elasticsearch:7.17.9" \

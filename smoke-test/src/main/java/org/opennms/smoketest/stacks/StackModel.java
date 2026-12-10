@@ -195,7 +195,7 @@ public class StackModel {
         /**
          * Type of service used to persist time series data.
          *
-         * @param timeSeriesStrategy RRD vs Newts
+         * @param timeSeriesStrategy time series strategy used by OpenNMS
          * @return this builder
          */
         public Builder withTimeSeriesStrategy(TimeSeriesStrategy timeSeriesStrategy) {
@@ -217,7 +217,7 @@ public class StackModel {
         /**
          * Enable the processing of telemetry & flows.
          *
-         * This will automatically enable Elasticsearch and Newts if Sentinel is being used.
+         * This will automatically enable Elasticsearch.
          *
          * @return this builder
          */
@@ -266,10 +266,6 @@ public class StackModel {
             if (telemetryProcessingEnabled) {
                 // Enable Elasticsearch when telemetry/flows are enabled
                 elasticsearchEnabled = true;
-                // If Sentinels are being used, then enable Newts
-                if (!sentinels.isEmpty()) {
-                    timeSeriesStrategy = TimeSeriesStrategy.NEWTS;
-                }
             }
             return new StackModel(this);
         }

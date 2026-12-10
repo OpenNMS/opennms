@@ -32,7 +32,7 @@ import org.opennms.smoketest.stacks.NetworkProtocol;
 
 
 /**
- * Verifies that NXOS messages are persisted to newts if set up correctly.
+ * Verifies that NXOS messages are persisted if set up correctly.
  */
 @org.junit.experimental.categories.Category(org.opennms.smoketest.junit.SentinelTests.class)
 public class NxosTelemetryAdapterIT extends AbstractAdapterIT {

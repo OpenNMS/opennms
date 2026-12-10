@@ -218,10 +218,9 @@ Breakdown of the heap sizes for the various containers currently is:
 * OpenNMS: 2G
 * Minion: 512M
 * Sentinel: 512M
-* Cassandra: 512M
 * Elasticsearch: 512M
 * Kafka: 256M
 * ZooKeeper: 512MB
-* Total: **6.75G**
+* Total: **6.25G**
 
 We limit the CPU used by each container to 2 cores in order to help maintain more reliable timing between systems and test runs.
