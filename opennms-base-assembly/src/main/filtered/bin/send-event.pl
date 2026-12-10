@@ -2,8 +2,6 @@
 
 use strict;
 use Getopt::Long;
-# -v (verbose) and -V (version) are different options
-Getopt::Long::Configure('no_ignore_case');
 use IO::Socket;
 use POSIX qw(strftime);
 use Sys::Hostname;
