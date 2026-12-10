@@ -113,6 +113,9 @@ NOTE: These are default queue names. If queue names were customized in `telemetr
 | Telemetry-OpenConfig
 | OpenConfig telemetry data
 
+| Telemetry-gNMI-DialOut
+| gNMI dial-out telemetry data
+
 | Telemetry-Graphite
 | Graphite metrics
 |===
