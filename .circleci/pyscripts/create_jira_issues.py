@@ -264,13 +264,33 @@ def unique_paths(paths):
             result.append(path)
     return result
 
-def format_new_paths(paths, max_chars):
+def unique_vulnerabilities(vulnerabilities):
     """
-    Format paths as a bullet list headed "Additional Affected Paths", using at
-    most max_chars characters. Paths that do not fit are counted in a closing
-    "... and N more paths" line. Returns "" when not even one path fits.
+    Return vulnerabilities with each VulnerabilityID only once, keeping the
+    first occurrence and the original order. The text report lists a CVE once
+    per path, so the same ID can appear several times for one package.
     """
-    header = "*Additional Affected Paths:*\n"
+    seen = set()
+    result = []
+    for vulnerability in vulnerabilities:
+        vuln_id = vulnerability['VulnerabilityID']
+        if vuln_id not in seen:
+            seen.add(vuln_id)
+            result.append(vulnerability)
+    return result
+
+def listed_paths(description):
+    """Return the set of paths listed as "• path" bullet lines in an issue description."""
+    return {line.strip()[1:].strip() for line in description.splitlines() if line.strip().startswith("•")}
+
+def format_new_paths(paths, max_chars, title):
+    """
+    Format paths as a bullet list under the heading title, using at most
+    max_chars characters. Paths that do not fit are counted in a closing
+    "... and N more paths" line. Returns the text and the number of paths it
+    lists; the text is "" when not even one path fits.
+    """
+    header = f"*{title}:*\n"
     lines = []
     used = len(header)
     for index, path in enumerate(paths):
@@ -282,11 +302,12 @@ def format_new_paths(paths, max_chars):
         lines.append(line)
         used += len(line)
     if not lines:
-        return ""
-    omitted = len(paths) - len(lines)
+        return "", 0
+    added = len(lines)
+    omitted = len(paths) - added
     if omitted:
         lines.append(f"• ... and {omitted} more paths\n")
-    return header + "".join(lines)
+    return header + "".join(lines), added
 
 def add_cves_to_existing_issue(issue_key, vulnerabilities, paths=None):
     """
@@ -320,10 +341,13 @@ def add_cves_to_existing_issue(issue_key, vulnerabilities, paths=None):
         current_description = ""
 
     # Filter out CVEs and paths that already exist in the description
-    missing_cves = [v for v in vulnerabilities if v['VulnerabilityID'] not in current_description]
+    missing_cves = [v for v in unique_vulnerabilities(vulnerabilities)
+                    if v['VulnerabilityID'] not in current_description]
     if paths is None:
         paths = [v.get('PkgPath') for v in vulnerabilities]
-    missing_paths = [p for p in unique_paths(paths) if p not in current_description]
+    # Compare whole paths, so usr/bin/foobar being listed does not hide usr/bin/foo
+    already_listed = listed_paths(current_description)
+    missing_paths = [p for p in unique_paths(paths) if p not in already_listed]
 
     new_cves_text = "\n".join([format_vulnerability_details(v) for v in missing_cves])
     updated_description = current_description
@@ -331,9 +355,12 @@ def add_cves_to_existing_issue(issue_key, vulnerabilities, paths=None):
         updated_description += "\n" + new_cves_text
 
     new_paths_text = ""
+    added_paths = 0
     if missing_paths:
         space_left = JIRA_DESCRIPTION_LIMIT - len(updated_description) - 1
-        new_paths_text = format_new_paths(missing_paths, space_left)
+        # Issues created before paths were listed have no paths section yet
+        title = "Additional Affected Paths" if "Affected Paths:" in current_description else "Affected Paths"
+        new_paths_text, added_paths = format_new_paths(missing_paths, space_left, title)
         if new_paths_text:
             updated_description += "\n" + new_paths_text
         else:
@@ -343,7 +370,7 @@ def add_cves_to_existing_issue(issue_key, vulnerabilities, paths=None):
         logging.info(f"All CVEs and paths already exist in issue {issue_key}. Skipping update.")
         return False
 
-    logging.info(f"Adding {len(missing_cves)} missing CVEs and {len(missing_paths)} missing paths to issue {issue_key}")
+    logging.info(f"Adding {len(missing_cves)} missing CVEs and {added_paths} of {len(missing_paths)} missing paths to issue {issue_key}")
     if "trivy" not in current_labels:
         current_labels.append("trivy")
 
@@ -438,8 +465,8 @@ def create_issue_for_package(package_name, vulnerabilities):
 
     summary = f"{component_prefix}Trivy Bug: Vulnerabilities in {package_name}"
     # The same CVE is reported once per path; list each CVE only once
-    unique_vulnerabilities = list({v['VulnerabilityID']: v for v in reversed(vulnerabilities)}.values())[::-1]
-    vulnerabilities_list = "\n".join([format_vulnerability_details(v) for v in unique_vulnerabilities])
+    cves = unique_vulnerabilities(vulnerabilities)
+    vulnerabilities_list = "\n".join([format_vulnerability_details(v) for v in cves])
     paths_list = format_paths_list([v.get('PkgPath') for v in vulnerabilities])
     paths_section = f"*Affected Paths:*\n{paths_list}\n\n" if paths_list else ""
     description = (
@@ -477,7 +504,7 @@ def create_issue_for_package(package_name, vulnerabilities):
     }
 
     if DRY_RUN:
-        vuln_ids = [v['VulnerabilityID'] for v in vulnerabilities]
+        vuln_ids = [v['VulnerabilityID'] for v in cves]
         logging.info(f"[DRY-RUN] Would create issue for {package_name}")
         logging.info(f"[DRY-RUN]   Summary: {summary}")
         logging.info(f"[DRY-RUN]   Priority: {priority_name}")
@@ -515,7 +542,7 @@ def create_issues(vulnerabilities):
             logging.info(f"Package {package_name} or its vulnerabilities are in the blocklist. Skipping.")
             continue
 
-        vulnerability_ids = [v['VulnerabilityID'] for v in package_vulnerabilities]
+        vulnerability_ids = [v['VulnerabilityID'] for v in unique_vulnerabilities(package_vulnerabilities)]
         existing_issue = issue_exists_for_package_and_cves(package_name, vulnerability_ids)
 
         if existing_issue:
