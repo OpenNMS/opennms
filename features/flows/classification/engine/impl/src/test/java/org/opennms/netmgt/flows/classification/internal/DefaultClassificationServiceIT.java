@@ -90,8 +90,8 @@ public class DefaultClassificationServiceIT {
         classificationService = new DefaultClassificationService(
                 ruleDao,
                 groupDao,
-                new DefaultClassificationEngine(
-                        new DaoClassificationRuleProvider(ruleDao), filterService),
+                new AsyncReloadingClassificationEngine(new DefaultClassificationEngine(
+                        new DaoClassificationRuleProvider(ruleDao), filterService)),
                 filterService,
                 sessionUtils);
         assertThat("The groups should be pre-populated from liquibase", groupDao.countAll(), is(2));

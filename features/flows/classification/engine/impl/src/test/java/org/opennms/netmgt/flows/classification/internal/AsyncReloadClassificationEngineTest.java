@@ -24,9 +24,12 @@ package org.opennms.netmgt.flows.classification.internal;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertThrows;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -110,5 +113,69 @@ public class AsyncReloadClassificationEngineTest {
         await().untilAsserted(() -> assertThat(interrupted.get(), is(4)));
         sleep.set(false);
 
+    }
+
+    @Test
+    public void classifyWaitsForTheFirstReloadOnly() throws Exception {
+        var sleep = new AtomicBoolean(true);
+        var fail = new AtomicBoolean(false);
+        var started = new AtomicInteger();
+
+        ClassificationEngine ce = new ClassificationEngine() {
+            @Override
+            public String classify(ClassificationRequest classificationRequest) {
+                return "ok";
+            }
+
+            @Override
+            public List<Rule> getInvalidRules() {
+                return List.of();
+            }
+
+            @Override
+            public void reload() throws InterruptedException {
+                started.incrementAndGet();
+                while (sleep.get()) Thread.sleep(100);
+                if (fail.get()) throw new IllegalStateException("database is away");
+            }
+
+            public void addClassificationRulesReloadedListener(final ClassificationRulesReloadedListener listener) {
+            }
+
+            public void removeClassificationRulesReloadedListener(final ClassificationRulesReloadedListener listener) {
+            }
+        };
+
+        var x = new AsyncReloadingClassificationEngine(ce);
+        await().untilAsserted(() -> assertThat(started.get(), is(1)));
+
+        // the first reload is under way -> classification waits
+        var first = CompletableFuture.supplyAsync(() -> x.classify(new ClassificationRequest()));
+        Thread.sleep(500);
+        assertThat(first.isDone(), is(false));
+
+        sleep.set(false);
+        assertThat(first.get(10, TimeUnit.SECONDS), is("ok"));
+
+        // a later reload is under way -> classification uses the previous rules
+        sleep.set(true);
+        x.reload();
+        await().untilAsserted(() -> assertThat(started.get(), is(2)));
+        var second = CompletableFuture.supplyAsync(() -> x.classify(new ClassificationRequest()));
+        assertThat(second.get(10, TimeUnit.SECONDS), is("ok"));
+
+        // the rule editor waits for the latest rules
+        var latest = CompletableFuture.supplyAsync(() -> x.classifyWithLatestRules(new ClassificationRequest()));
+        Thread.sleep(500);
+        assertThat(latest.isDone(), is(false));
+        sleep.set(false);
+        assertThat(latest.get(10, TimeUnit.SECONDS), is("ok"));
+
+        // a later reload fails -> flows use the previous rules, the rule editor sees the failure
+        fail.set(true);
+        x.reload();
+        await().untilAsserted(() -> assertThat(started.get(), is(3)));
+        await().untilAsserted(() -> assertThat(x.classify(new ClassificationRequest()), is("ok")));
+        await().untilAsserted(() -> assertThrows(RuntimeException.class, () -> x.classifyWithLatestRules(new ClassificationRequest())));
     }
 }
