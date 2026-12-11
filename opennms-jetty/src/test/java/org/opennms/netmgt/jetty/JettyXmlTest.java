@@ -26,10 +26,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -117,6 +120,30 @@ public class JettyXmlTest {
         assertTrue(getServer().isStarted());
         assertTrue(((ServerConnector) connectors[0]).getLocalPort() > 0);
         assertEquals(0L, jettyServer.getHttpsConnectionsTotal());
+    }
+
+    /**
+     * Jetty 12 rejects URIs with empty path segments ("//") by default, but Jetty 9 served them,
+     * and the web UI builds some of them, for example /opennms//assets/Critical.png.
+     */
+    @Test
+    public void shippedJettyXmlAcceptsEmptyPathSegments() throws Exception {
+        jettyServer.onInit();
+        jettyServer.onStart();
+
+        // no web application is deployed, so the default handler answers
+        assertEquals("HTTP/1.1 404 Not Found", requestStatusLine("/opennms//login.jsp"));
+    }
+
+    private String requestStatusLine(final String path) throws Exception {
+        final int port = ((ServerConnector) getServer().getConnectors()[0]).getLocalPort();
+        try (Socket socket = new Socket("127.0.0.1", port)) {
+            socket.setSoTimeout(10000);
+            final OutputStream out = socket.getOutputStream();
+            out.write(("GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+            return new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII)).readLine();
+        }
     }
 
     @Test

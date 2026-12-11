@@ -24,6 +24,8 @@
     <Set name="relativeRedirectAllowed"><SystemProperty name="org.opennms.netmgt.jetty.relativeRedirectAllowed" default="true" /></Set>
     <!-- Jetty 12 takes the HTTP compliance mode from the HttpConfiguration, not the HttpConnectionFactory -->
     <Set name="httpCompliance"><Call class="org.eclipse.jetty.http.HttpCompliance" name="from"><Arg><Property name="jetty.http.compliance" default="RFC7230"/></Arg></Call></Set>
+    <!-- Jetty 12 rejects URIs with empty path segments ("//") by default; Jetty 9 accepted them -->
+    <Set name="uriCompliance"><Call class="org.eclipse.jetty.http.UriCompliance" name="from"><Arg><SystemProperty name="org.opennms.netmgt.jetty.uriCompliance" default="DEFAULT,AMBIGUOUS_EMPTY_SEGMENT"/></Arg></Call></Set>
   </New>
 
   <Call name="addConnector">

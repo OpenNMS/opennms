@@ -447,6 +447,11 @@ If you enable it, clients must use a host name from the certificate, not for exa
 | false
 | Whether Jetty sends the `Server` header in responses.
 
+| `org.opennms.netmgt.jetty.uriCompliance`
+| "DEFAULT,AMBIGUOUS_EMPTY_SEGMENT"
+| Which ambiguous URIs Jetty accepts, as a Jetty `UriCompliance` mode followed by the violations to allow.
+The default also accepts empty path segments, such as `/opennms//index.jsp`, as earlier releases did.
+
 | `org.opennms.netmgt.perspectivepoller.trackerRefreshRateLimit`
 | 30000
 | Rate limit, in milliseconds, for refreshing perspective poller jobs.
