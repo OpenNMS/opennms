@@ -180,7 +180,7 @@ public class TrapdConfigDto {
         if (batchInterval != null) config.setBatchInterval(batchInterval);
         if (useAddressFromVarbind != null) config.setUseAddressFromVarbind(useAddressFromVarbind);
         if (snmpv3User != null) {
-            config.setSnmpv3User(snmpv3User.stream().map(Snmpv3UserDto::toEntity).toArray(size -> new org.opennms.netmgt.config.trapd.Snmpv3User[size]));
+            config.setSnmpv3User(snmpv3User.stream().map(user -> user == null ? null : user.toEntity()).toArray(size -> new org.opennms.netmgt.config.trapd.Snmpv3User[size]));
         }
         return config;
     }
