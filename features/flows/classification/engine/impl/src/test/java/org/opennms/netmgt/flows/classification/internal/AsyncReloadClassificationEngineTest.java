@@ -24,6 +24,7 @@ package org.opennms.netmgt.flows.classification.internal;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertThrows;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -117,6 +118,7 @@ public class AsyncReloadClassificationEngineTest {
     @Test
     public void classifyWaitsForTheFirstReloadOnly() throws Exception {
         var sleep = new AtomicBoolean(true);
+        var fail = new AtomicBoolean(false);
         var started = new AtomicInteger();
 
         ClassificationEngine ce = new ClassificationEngine() {
@@ -134,6 +136,7 @@ public class AsyncReloadClassificationEngineTest {
             public void reload() throws InterruptedException {
                 started.incrementAndGet();
                 while (sleep.get()) Thread.sleep(100);
+                if (fail.get()) throw new IllegalStateException("database is away");
             }
 
             public void addClassificationRulesReloadedListener(final ClassificationRulesReloadedListener listener) {
@@ -161,6 +164,18 @@ public class AsyncReloadClassificationEngineTest {
         var second = CompletableFuture.supplyAsync(() -> x.classify(new ClassificationRequest()));
         assertThat(second.get(10, TimeUnit.SECONDS), is("ok"));
 
+        // the rule editor waits for the latest rules
+        var latest = CompletableFuture.supplyAsync(() -> x.classifyWithLatestRules(new ClassificationRequest()));
+        Thread.sleep(500);
+        assertThat(latest.isDone(), is(false));
         sleep.set(false);
+        assertThat(latest.get(10, TimeUnit.SECONDS), is("ok"));
+
+        // a later reload fails -> flows use the previous rules, the rule editor sees the failure
+        fail.set(true);
+        x.reload();
+        await().untilAsserted(() -> assertThat(started.get(), is(3)));
+        await().untilAsserted(() -> assertThat(x.classify(new ClassificationRequest()), is("ok")));
+        await().untilAsserted(() -> assertThrows(RuntimeException.class, () -> x.classifyWithLatestRules(new ClassificationRequest())));
     }
 }

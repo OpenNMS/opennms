@@ -30,7 +30,6 @@ import java.util.function.Supplier;
 import org.opennms.core.criteria.Criteria;
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.netmgt.dao.api.SessionUtils;
-import org.opennms.netmgt.flows.classification.ClassificationEngine;
 import org.opennms.netmgt.flows.classification.ClassificationRequest;
 import org.opennms.netmgt.flows.classification.ClassificationService;
 import org.opennms.netmgt.flows.classification.FilterService;
@@ -48,18 +47,14 @@ import org.opennms.netmgt.flows.classification.persistence.api.ClassificationGro
 import org.opennms.netmgt.flows.classification.persistence.api.ClassificationRuleDao;
 import org.opennms.netmgt.flows.classification.persistence.api.Group;
 import org.opennms.netmgt.flows.classification.persistence.api.Rule;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public class DefaultClassificationService implements ClassificationService {
-
-    private static final Logger LOG = LoggerFactory.getLogger(DefaultClassificationService.class);
 
     private final ClassificationRuleDao classificationRuleDao;
 
     private final ClassificationGroupDao classificationGroupDao;
 
-    private final ClassificationEngine classificationEngine;
+    private final AsyncReloadingClassificationEngine classificationEngine;
 
     private final RuleValidator ruleValidator;
 
@@ -71,7 +66,7 @@ public class DefaultClassificationService implements ClassificationService {
 
     public DefaultClassificationService(ClassificationRuleDao classificationRuleDao,
                                         ClassificationGroupDao classificationGroupDao,
-                                        ClassificationEngine classificationEngine,
+                                        AsyncReloadingClassificationEngine classificationEngine,
                                         FilterService filterService,
                                         SessionUtils sessionUtils) {
         this.classificationRuleDao = Objects.requireNonNull(classificationRuleDao);
@@ -243,8 +238,8 @@ public class DefaultClassificationService implements ClassificationService {
 
     @Override
     public String classify(ClassificationRequest classificationRequest) {
-        final String classification = classificationEngine.classify(classificationRequest);
-        return classification;
+        // the result must reflect rules that were saved a moment ago
+        return classificationEngine.classifyWithLatestRules(classificationRequest);
     }
 
     @Override
@@ -303,7 +298,7 @@ public class DefaultClassificationService implements ClassificationService {
 
     @Override
     public List<Rule> getInvalidRules() {
-        return classificationEngine.getInvalidRules();
+        return classificationEngine.getInvalidRulesOfLatestReload();
     }
 
     @Override
@@ -319,11 +314,7 @@ public class DefaultClassificationService implements ClassificationService {
 
     private <T> T runInTransactionAndThenReload(Supplier<T> supplier) {
         T res = runInTransaction(supplier);
-        try {
-            classificationEngine.reload();
-        } catch (InterruptedException e) {
-            LOG.error("reload was interrupted", e);
-        }
+        classificationEngine.reload();
         return res;
     }
 

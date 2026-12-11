@@ -37,7 +37,7 @@ import org.opennms.netmgt.flows.classification.persistence.api.Rule;
 
 public class ClassificationEngineReloaderTest {
 
-    /** A failed reload must not end the schedule, and the next successful reload clears the failure. */
+    /** A failed first reload and a failed periodic reload must not end the schedule; the next successful reload heals the engine. */
     @Test
     public void keepsReloadingAfterAFailure() throws Exception {
         final AtomicInteger reloads = new AtomicInteger();
@@ -55,7 +55,8 @@ public class ClassificationEngineReloaderTest {
             @Override
             public void reload() {
                 // the first reload runs when the async engine starts; the second one is the first periodic reload
-                if (reloads.incrementAndGet() == 2) {
+                // the first reload runs in the constructor of the engine, the second is the first periodic one
+                if (reloads.incrementAndGet() <= 2) {
                     throw new IllegalStateException("database is away");
                 }
             }
