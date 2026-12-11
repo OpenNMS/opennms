@@ -205,6 +205,15 @@
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="\${console.daemon.output}"/>
     </logger>
+    <!-- The annotation scan of the web applications logs every class of every jar at DEBUG -->
+    <logger name="org.eclipse.jetty.annotations" additivity="false" level="INFO">
+      <appender-ref ref="RoutingAppender"/>
+      <appender-ref ref="\${console.daemon.output}"/>
+    </logger>
+    <logger name="org.eclipse.jetty.ee8.annotations" additivity="false" level="INFO">
+      <appender-ref ref="RoutingAppender"/>
+      <appender-ref ref="\${console.daemon.output}"/>
+    </logger>
     <logger name="org.eclipse.jetty.ee8.webapp" additivity="false" level="INFO">
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="\${console.daemon.output}"/>
