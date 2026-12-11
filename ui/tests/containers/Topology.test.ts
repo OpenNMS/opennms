@@ -753,4 +753,10 @@ describe('Topology page title', () => {
 
     expect(pageItemName.value).toBe('Core switches')
   })
+
+  it('shows no custom view name on a discovered source, though the store still holds one', async () => {
+    await mountPage('layer2')
+
+    expect(pageItemName.value).toBeNull()
+  })
 })

@@ -348,8 +348,6 @@ import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 const store = useTopologyStore()
 const { showToast } = useOnmsToast()
 const route = useRoute()
-
-usePageTitle(() => store.currentView?.name)
 const router = useRouter()
 
 const canvasRef = ref<InstanceType<typeof TopologyCanvas> | null>(null)
@@ -357,6 +355,8 @@ const canvasRef = ref<InstanceType<typeof TopologyCanvas> | null>(null)
 // View-source dimension (the route's :source param). 'custom' is the
 // hand-composed catalog; the rest are discovered (read-only) topologies.
 const sourceSlug = computed<string>(() => (route.params.source as string) || CUSTOM_SOURCE_SLUG)
+// Custom views only: on a discovered source the store still names the last custom view.
+usePageTitle(() => sourceSlug.value === CUSTOM_SOURCE_SLUG ? store.currentView?.name : null)
 const isDiscovered = computed<boolean>(() => isDiscoveredSlug(store.topologySources, sourceSlug.value))
 
 const currentSource = computed(() => sourceForSlug(store.topologySources, sourceSlug.value))
