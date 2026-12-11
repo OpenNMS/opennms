@@ -325,7 +325,6 @@
                 <feature>instance</feature>
                 <feature>jaas-deployer</feature>
                 <feature>jasypt-encryption</feature>
-                <feature>jolokia</feature>
                 <feature>kar</feature>
                 <feature>log</feature>
                 <feature>management</feature>
@@ -373,7 +372,6 @@
                 <feature>jaas-boot</feature>
                 <feature>jaas</feature>
                 <feature>jasypt-encryption</feature>
-                <feature>jolokia</feature>
                 <feature>kar</feature>
                 <feature>log</feature>
                 <feature>management</feature>
@@ -412,7 +410,6 @@
                 <feature>hibernate5</feature>
                 <feature>hibernate-validator6</feature>
                 <feature>jaxb</feature>
-                <feature>jolokia</feature>
                 <feature>json-lib</feature>
                 <feature>opennms-activemq-pool</feature>
                 <feature>opennms-activemq-shell</feature>

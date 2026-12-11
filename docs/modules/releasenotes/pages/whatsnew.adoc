@@ -24,6 +24,8 @@ The web UI, including the Vaadin-based topology map, business service admin, JMX
   To turn it on, set `org.opennms.netmgt.jetty.https-sniHostCheck=true`.
 * *AJP removed:* Jetty 12 has no AJP connector, and the `org.opennms.netmgt.jetty.ajp-port` property is no longer used.
   Connect reverse proxies to OpenNMS over HTTP or HTTPS instead.
+* *Jolokia in the core's Karaf:* the `jolokia` Karaf feature is no longer available in the core, because Jolokia 2 needs the `jakarta.servlet` web server of Karaf 4.5, which the core does not run.
+  Use the Jolokia endpoint of the hawtio console, at `/hawtio/jolokia`, instead.
 * *OSGi plugins:* The Karaf system bundle no longer exports the `org.eclipse.jetty.*` packages.
   Plugins should use the `javax.servlet` API and the OSGi HTTP Whiteboard only.
 
