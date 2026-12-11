@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -71,6 +72,12 @@ public class KarafExtender {
     private static final String PAX_MVN_REPOSITORIES = "org.ops4j.pax.url.mvn.repositories";
 
     public static final String WAIT_FOR_KAR_ATTRIBUTE = "wait-for-kar";
+
+    /** Maximum time to wait until the feature repositories resolve. */
+    private static final long REPOSITORY_WAIT_SECONDS = 30;
+    /** Interval between two checks of the feature repositories. */
+    private static final long REPOSITORY_POLL_MS = 250;
+
     public static final String FEATURES_URI = "features.uri";
     public static final String FEATURES_BOOT = "features.boot";
     private static final String COMMENT_REGEX = "^\\s*(#.*)?$";
@@ -150,14 +157,13 @@ public class KarafExtender {
                 return;
             }
 
-            // The configuration update is async, we need to wait for the feature URLs to be resolvable before we use them
-            LOG.info("Waiting up-to 30 seconds for the Maven repositories to be updated...");
-            // Attempting to resolve a missing features writes an exception to the log
-            // We sleep fix a fixed amount of time before our first try in order to help minimize the logged
-            // exceptions, even if we catch them
-            Thread.sleep(2000);
-            for (int i = 28; i > 0 && !canResolveAllFeatureUris(repositories); i--) {
-                Thread.sleep(1000);
+            // The configuration update is asynchronous. Wait until the feature URLs resolve before we use them.
+            // This code runs on the framework start thread and blocks all later bundles, so check often
+            // instead of a fixed sleep. On a restart, the first check usually succeeds.
+            LOG.info("Waiting up-to {} seconds for the Maven repositories to be updated...", REPOSITORY_WAIT_SECONDS);
+            final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(REPOSITORY_WAIT_SECONDS);
+            while (!canResolveAllFeatureUris(repositories) && System.nanoTime() < deadline) {
+                Thread.sleep(REPOSITORY_POLL_MS);
             }
 
             for (Repository repository : repositories) {
