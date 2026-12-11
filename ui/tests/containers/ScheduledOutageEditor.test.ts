@@ -542,4 +542,36 @@ describe('ScheduledOutageEditor.vue', () => {
 
     expect(pageItemName.value).toBe('nightly')
   })
+
+  it('has no item name while the outage is still loading', async () => {
+    vi.mocked(getScheduledOutage).mockReturnValue(new Promise(() => {}))
+    await mountPage()
+
+    expect(pageItemName.value).toBeNull()
+  })
+
+  it('has no item name when the outage cannot be loaded', async () => {
+    vi.mocked(getScheduledOutage).mockResolvedValue(null)
+    await mountPage()
+
+    expect(pageItemName.value).toBeNull()
+  })
+
+  it('has no item name for a new outage', async () => {
+    query = { name: 'brand-new', new: 'true' }
+    await mountPage()
+
+    expect(pageItemName.value).toBeNull()
+  })
+
+  it('names a "new" outage that turns out to exist, once it has loaded', async () => {
+    query = { name: 'nightly', new: 'true' }
+    vi.mocked(scheduledOutageExists).mockResolvedValue(true)
+    vi.mocked(getScheduledOutage).mockResolvedValue({
+      name: 'nightly', type: 'daily', time: [{ begins: '01:00:00', ends: '02:00:00' }], node: [], interface: [{ address: 'match-any' }]
+    } as any)
+    await mountPage()
+
+    expect(pageItemName.value).toBe('nightly')
+  })
 })

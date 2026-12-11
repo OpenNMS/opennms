@@ -26,6 +26,7 @@ import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import EditMibFile from '@/containers/EditMibFile.vue'
+import { getMibFileContent } from '@/services/mibCompilerService'
 import { pageItemName } from '@/composables/usePageTitle'
 
 vi.mock('vue-router', () => ({
@@ -53,7 +54,7 @@ describe('EditMibFile.vue', () => {
     wrapper?.unmount()
   })
 
-  it('puts the file name in the page title', async () => {
+  const mountPage = async () => {
     wrapper = mount(EditMibFile, {
       global: {
         plugins: [PrimeVue, createTestingPinia()],
@@ -61,7 +62,25 @@ describe('EditMibFile.vue', () => {
       }
     })
     await flushPromises()
+  }
+
+  it('puts the file name in the page title', async () => {
+    await mountPage()
 
     expect(pageItemName.value).toBe('CISCO-SMI.mib')
+  })
+
+  it('has no item name while the file is still loading', async () => {
+    vi.mocked(getMibFileContent).mockReturnValueOnce(new Promise(() => {}))
+    await mountPage()
+
+    expect(pageItemName.value).toBeNull()
+  })
+
+  it('has no item name when the file cannot be loaded', async () => {
+    vi.mocked(getMibFileContent).mockRejectedValueOnce(new Error('missing'))
+    await mountPage()
+
+    expect(pageItemName.value).toBeNull()
   })
 })

@@ -193,7 +193,9 @@ const route = useRoute()
 const router = useRouter()
 
 const name = String(route.query.name ?? '')
-usePageTitle(name)
+// Set once a saved outage has loaded; a new one, or one that failed to load, has no name in the title.
+const loadedName = ref<string | null>(null)
+usePageTitle(loadedName)
 // cleared when the name turns out to exist, so Create cannot replace that outage
 const isNew = ref(route.query.new === 'true')
 
@@ -289,6 +291,7 @@ onMounted(async () => {
       outage.node = loaded.node ?? []
       outage.interface = loaded.interface ?? []
       lastType.value = loaded.type
+      loadedName.value = name
       await resolveNodeLabels()
     } else {
       // Distinguish "could not read the existing outage" from a new one: with
