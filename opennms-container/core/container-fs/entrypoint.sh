@@ -88,13 +88,6 @@ initOrUpdate() {
 
     echo "Run OpenNMS install command to initialize or upgrade the database schema and configurations."
     ${JAVA_HOME}/bin/java -Dopennms.home="${OPENNMS_HOME}" -Dlog4j.configurationFile="${OPENNMS_HOME}"/etc/log4j2-tools.xml -cp "${OPENNMS_HOME}/lib/opennms_bootstrap.jar" org.opennms.bootstrap.InstallerBootstrap "${@}" || exit ${E_INIT_CONFIG}
-
-    # If Newts is used initialize the keyspace with a given REPLICATION_FACTOR which defaults to 1 if unset
-    if [[ "${OPENNMS_TIMESERIES_STRATEGY}" == "newts" ]]; then
-      ${JAVA_HOME}/bin/java -Dopennms.manager.class="org.opennms.netmgt.newts.cli.Newts" -Dopennms.home="${OPENNMS_HOME}" -Dlog4j.configurationFile="${OPENNMS_HOME}"/etc/log4j2-tools.xml -jar ${OPENNMS_HOME}/lib/opennms_bootstrap.jar init -r ${REPLICATION_FACTOR-1} || exit ${E_INIT_CONFIG}
-    else
-      echo "The time series strategy ${OPENNMS_TIMESERIES_STRATEGY} is selected, skip Newts keyspace initialisation. If unset defaults to rrd to use RRDTool."
-    fi
   fi
 }
 
@@ -236,25 +229,9 @@ processEnvConfig() {
   mkdir -p "${OPENNMS_HOME}/etc/opennms.properties.d"
   cp "${CONTAINER_CONFIG_ETC}/org.apache.karaf.shell.cfg" "${OPENNMS_HOME}/etc/"
 
-  # Remove legacy confd-generated property files to prevent stale/duplicate settings
+  # Remove legacy confd-generated and Newts property files to prevent stale/duplicate settings
   rm -f "${OPENNMS_HOME}/etc/opennms.properties.d/"_confd.*.properties
-
-  # Process Newts/Cassandra properties from template with defaults for unset variables
-  (
-    # Don't trace this subshell, it would print OPENNMS_CASSANDRA_PASSWORD to the log
-    set +x
-    export OPENNMS_CASSANDRA_HOSTNAME="${OPENNMS_CASSANDRA_HOSTNAME:-hostname}"
-    export OPENNMS_CASSANDRA_KEYSPACE="${OPENNMS_CASSANDRA_KEYSPACE:-newts}"
-    export OPENNMS_CASSANDRA_PORT="${OPENNMS_CASSANDRA_PORT:-9042}"
-    export OPENNMS_CASSANDRA_USERNAME="${OPENNMS_CASSANDRA_USERNAME:-cassandra}"
-    export OPENNMS_CASSANDRA_PASSWORD="${OPENNMS_CASSANDRA_PASSWORD:-cassandra}"
-    export OPENNMS_CASSANDRA_DATACENTER="${OPENNMS_CASSANDRA_DATACENTER:-datacenter1}"
-
-    validateInt OPENNMS_CASSANDRA_PORT "$OPENNMS_CASSANDRA_PORT"
-
-    envsubst < "${CONTAINER_CONFIG_ETC}/templates/_container.newts.properties.tmpl" \
-              > "${OPENNMS_HOME}/etc/opennms.properties.d/_container.newts.properties"
-  )
+  rm -f "${OPENNMS_HOME}/etc/opennms.properties.d/_container.newts.properties"
 
   # Process timeseries/RRD properties from template with defaults for unset variables
   (

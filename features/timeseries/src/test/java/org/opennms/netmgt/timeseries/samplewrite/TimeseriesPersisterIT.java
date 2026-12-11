@@ -60,7 +60,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 /**
  * Used to verify that numeric attributes in CollectionSets are persisted
- * in Cassandra as Samples when using the NewtsPersister.
+ * to the TimeSeriesStorage when using the TimeseriesPersister.
  *
  * @author jwhite
  */

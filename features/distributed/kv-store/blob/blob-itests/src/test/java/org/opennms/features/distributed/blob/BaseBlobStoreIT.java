@@ -75,7 +75,7 @@ public abstract class BaseBlobStoreIT {
 
     @Test
     public void emptyWhenKeyDoesNotExist() {
-        // If Cassandra is available, but the key does not exist we should get an empty optional back
+        // If the store is available, but the key does not exist we should get an empty optional back
         assertThat(serializingBlobStore.get("test", "emptyWhenKeyDoesNotExist"), equalTo(Optional.empty()));
     }
 

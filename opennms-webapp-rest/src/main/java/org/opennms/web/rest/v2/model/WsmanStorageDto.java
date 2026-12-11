@@ -32,11 +32,11 @@ import javax.xml.bind.annotation.XmlRootElement;
 @XmlRootElement(name = "storage")
 @XmlAccessorType(XmlAccessType.FIELD)
 public class WsmanStorageDto {
-    // org.opennms.timeseries.strategy: rrd, newts, integration, osgi, evaluate, tcp
+    // org.opennms.timeseries.strategy: rrd, integration, osgi, evaluate, tcp
     private String strategy;
-    // human label, e.g. "RRD files (JRobin)", "Newts on Cassandra", "Prometheus remote write plugin"
+    // human label, e.g. "RRD files (JRobin)", "Prometheus remote write plugin"
     private String label;
-    // where: repository path, Cassandra contact point and keyspace, or the plugin class
+    // where: repository path or the plugin class
     private String detail;
     // false when the strategy needs a plugin and none is registered
     private boolean available;
