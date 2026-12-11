@@ -21,17 +21,18 @@
 ///
 
 
-import { afterEach, describe, expect, it } from 'vitest'
-import { EffectScope, effectScope, nextTick, ref } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
-import usePageTitle, { installPageTitle, pageItemName } from '@/composables/usePageTitle'
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EffectScope, KeepAlive, MaybeRefOrGetter, defineComponent, effectScope, h, nextTick, ref } from 'vue'
+import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
+import usePageTitle, { installPageTitle, pageItemName, pageTitleOverride } from '@/composables/usePageTitle'
 
 const scopes: EffectScope[] = []
 
 /** Runs usePageTitle in its own scope, as a mounted page would. */
-const publish = (itemName: Parameters<typeof usePageTitle>[0]) => {
+const publish = (...args: Parameters<typeof usePageTitle>) => {
   const scope = effectScope()
-  scope.run(() => usePageTitle(itemName))
+  scope.run(() => usePageTitle(...args))
   scopes.push(scope)
   return scope
 }
@@ -73,6 +74,20 @@ describe('usePageTitle', () => {
 
     expect(pageItemName.value).toBe('new')
   })
+
+  it('publishes a page title, and none when it is blank or not given', async () => {
+    const title = ref('Edit Event Configuration')
+    publish(() => 'Link Down', () => title.value)
+
+    expect(pageTitleOverride.value).toBe('Edit Event Configuration')
+
+    title.value = ' '
+    await nextTick()
+    expect(pageTitleOverride.value).toBeNull()
+
+    publish(() => 'other')
+    expect(pageTitleOverride.value).toBeNull()
+  })
 })
 
 describe('installPageTitle', () => {
@@ -105,5 +120,117 @@ describe('installPageTitle', () => {
     expect(document.title).toBe('OpenNMS Web Console')
 
     stop()
+  })
+
+  it('uses the page title in place of the route title', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: { render: () => null }, meta: { title: 'Event Configuration' }}]
+    })
+    const stop = installPageTitle(router)
+    await router.push('/')
+
+    const title = ref<string | null>('Edit Event Configuration')
+    publish(() => 'Link Down', () => title.value)
+    await nextTick()
+    expect(document.title).toBe('Link Down | Edit Event Configuration | OpenNMS Web Console')
+
+    title.value = null
+    await nextTick()
+    expect(document.title).toBe('Link Down | Event Configuration | OpenNMS Web Console')
+
+    stop()
+  })
+})
+
+describe('page title across RouterView page swaps', () => {
+  const lateName = ref<string | null>(null)
+  const keptName = ref('mapA')
+
+  /** A route component that publishes the given name, as a page does. */
+  const pageNamed = (itemName: MaybeRefOrGetter<string | null>, componentName?: string) =>
+    defineComponent({
+      name: componentName,
+      setup() {
+        usePageTitle(itemName)
+
+        return () => h('div')
+      }
+    })
+
+  const NodePage = pageNamed('nodeA')
+  const GroupPage = pageNamed(lateName)
+  const PlainPage = pageNamed(null)
+  const KeptPage = pageNamed(keptName, 'KeptPage')
+
+  // As App.vue renders its pages: through RouterView, keeping only the included pages alive.
+  const App = defineComponent({
+    setup: () => () => h(RouterView, null, {
+      default: ({ Component }: { Component: unknown }) => h(KeepAlive, { include: 'KeptPage' }, [Component ? h(Component as never) : null])
+    })
+  })
+
+  const mountApp = async (path: string) => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/node', component: NodePage, meta: { title: 'Node Details' }},
+        { path: '/group', component: GroupPage, meta: { title: 'Threshold Group' }},
+        { path: '/plain', component: PlainPage, meta: { title: 'Nodes' }},
+        { path: '/kept', component: KeptPage, meta: { title: 'Map' }}
+      ]
+    })
+    const stop = installPageTitle(router)
+    await router.push(path)
+    const wrapper = mount(App, { global: { plugins: [router] }})
+    await flushPromises()
+
+    return { router, cleanup: () => {
+      wrapper.unmount(); stop()
+    } }
+  }
+
+  afterEach(() => {
+    lateName.value = null
+    keptName.value = 'mapA'
+    vi.restoreAllMocks()
+  })
+
+  it('never shows the outgoing page name in the next route title', async () => {
+    const { router, cleanup } = await mountApp('/node')
+    expect(document.title).toBe('nodeA | Node Details | OpenNMS Web Console')
+
+    const writes: string[] = []
+    vi.spyOn(document, 'title', 'set').mockImplementation((title: string) => {
+      writes.push(title)
+    })
+
+    await router.push('/group')
+    await flushPromises()
+    lateName.value = 'grpB'
+    await flushPromises()
+
+    expect(writes.filter(title => title.includes('nodeA'))).toEqual([])
+    expect(writes.at(-1)).toBe('grpB | Threshold Group | OpenNMS Web Console')
+    cleanup()
+  })
+
+  it('drops a kept-alive page name while the page is hidden and brings it back when it is shown', async () => {
+    const { router, cleanup } = await mountApp('/kept')
+    expect(document.title).toBe('mapA | Map | OpenNMS Web Console')
+
+    await router.push('/plain')
+    await flushPromises()
+    expect(document.title).toBe('Nodes | OpenNMS Web Console')
+
+    // a hidden page doesn't publish, even when its name changes
+    keptName.value = 'mapB'
+    await flushPromises()
+    expect(document.title).toBe('Nodes | OpenNMS Web Console')
+
+    await router.push('/kept')
+    await flushPromises()
+    expect(document.title).toBe('mapB | Map | OpenNMS Web Console')
+    cleanup()
   })
 })

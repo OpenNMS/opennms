@@ -21,14 +21,28 @@
 ///
 
 
-import { MaybeRefOrGetter, computed, onScopeDispose, shallowRef, toValue, watch, watchEffect } from 'vue'
+import {
+  MaybeRefOrGetter,
+  computed,
+  getCurrentInstance,
+  onActivated,
+  onDeactivated,
+  onScopeDispose,
+  shallowRef,
+  toValue,
+  watch,
+  watchEffect
+} from 'vue'
 import { Router } from 'vue-router'
 import { formatPageTitle, routeTitle } from '@/lib/pageTitle'
 
 interface PublishedName {
   owner: symbol
   name: string | null
+  title: string | null
 }
+
+type Text = string | null | undefined
 
 // Module-level, so the one title watcher sees what the current page published.
 // Tagged with its publisher, so a page that unmounts after the next one has mounted
@@ -38,24 +52,54 @@ const published = shallowRef<PublishedName | null>(null)
 /** The item name the current page put in the browser title, or null. */
 export const pageItemName = computed<string | null>(() => published.value?.name ?? null)
 
+/** The title the current page put in place of its route's title, or null. */
+export const pageTitleOverride = computed<string | null>(() => published.value?.title ?? null)
+
 /**
  * Puts the name of the item a page shows (a node label, a group name, ...) in front of the
- * route's title: 'router01 | Node Details | OpenNMS Web Console'. Call it in the page's setup.
- * Return null or '' while the name isn't known, or isn't the current route's item, and only
- * the route's title shows. The name is dropped when the page unmounts.
+ * route's title: 'router01 | Node Details | OpenNMS Web Console'. Return null or '' while the
+ * name isn't known, or isn't the current route's item, and only the route's title shows.
+ *
+ * A route that serves more than one mode (create and edit) can pass a title, which replaces
+ * the route's title while it isn't blank: 'Link Down | Edit Event Configuration | ...'.
+ *
+ * Call it once per page, in the setup of the route's own component: the last caller wins, so
+ * a second caller, such as a shared child component, would replace the page's name. The name
+ * is dropped when the page unmounts, and while KeepAlive keeps it hidden.
  */
-export default function usePageTitle(itemName: MaybeRefOrGetter<string | null | undefined>): void {
+export default function usePageTitle(itemName: MaybeRefOrGetter<Text>, title?: MaybeRefOrGetter<Text>): void {
   const owner = Symbol('usePageTitle')
+  let shown = true
 
-  watch(() => toValue(itemName), (name) => {
-    published.value = { owner, name: name?.trim() || null }
-  }, { immediate: true })
+  const publish = (name: Text, pageTitle: Text) => {
+    if (shown) {
+      published.value = { owner, name: name?.trim() || null, title: pageTitle?.trim() || null }
+    }
+  }
 
-  onScopeDispose(() => {
+  const release = () => {
     if (published.value?.owner === owner) {
       published.value = null
     }
-  })
+  }
+
+  watch([() => toValue(itemName), () => toValue(title)], ([name, pageTitle]) => {
+    publish(name, pageTitle)
+  }, { immediate: true })
+
+  onScopeDispose(release)
+
+  // Only pages get these hooks; outside a component (as in a plain effect scope) there are none.
+  if (getCurrentInstance()) {
+    onDeactivated(() => {
+      shown = false
+      release()
+    })
+    onActivated(() => {
+      shown = true
+      publish(toValue(itemName), toValue(title))
+    })
+  }
 }
 
 /**
@@ -65,5 +109,5 @@ export default function usePageTitle(itemName: MaybeRefOrGetter<string | null | 
  */
 export const installPageTitle = (router: Router) =>
   watchEffect(() => {
-    document.title = formatPageTitle(pageItemName.value, routeTitle(router.currentRoute.value))
+    document.title = formatPageTitle(pageItemName.value, pageTitleOverride.value ?? routeTitle(router.currentRoute.value))
   }, { flush: 'post' })
