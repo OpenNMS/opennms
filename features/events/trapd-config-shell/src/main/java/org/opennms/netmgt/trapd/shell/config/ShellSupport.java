@@ -57,6 +57,9 @@ final class ShellSupport {
     private static final Pattern IPV4_LITERAL = Pattern.compile(
             "(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])");
 
+    /** Hexadecimal digits, colons and dots with a minimum of one colon, and an optional zone such as "%eth0". */
+    private static final Pattern IPV6_CHARACTERS = Pattern.compile("[0-9a-fA-F:.]*:[0-9a-fA-F:.]*(?:%[0-9a-zA-Z_.-]+)?");
+
     private ShellSupport() {
     }
 
@@ -224,9 +227,11 @@ final class ShellSupport {
         if (IPV4_LITERAL.matcher(value).matches()) {
             return true;
         }
-        // InetAddress.getByName does not use DNS for a text that contains a colon: the text is an IPv6
-        // literal or it is refused. A text without a colon would be resolved as a host name.
-        if (value.indexOf(':') < 0) {
+        // InetAddress.getByName parses a text as a literal only if the text starts with a hexadecimal digit
+        // or a colon. It gives each other text, for example "host:162", to the resolver of the system.
+        // Thus the characters are checked first: only a text that has the characters of an IPv6 address
+        // goes to getByName, which then parses the text as a literal or refuses it.
+        if (!IPV6_CHARACTERS.matcher(value).matches()) {
             return false;
         }
         try {

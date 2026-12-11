@@ -107,12 +107,13 @@ public class SettingsCommandsTest {
     @Test
     public void setAcceptsOnlyAnIpLiteralOrAStar() throws Exception {
         // "localhost" resolves on each server. The listener would accept it, but the shell does not.
-        for (final String address : new String[] { "localhost", "trap.example.org", "256.1.1.1", "1.2.3", "10.0.0.1.", "::zz" }) {
+        for (final String address : new String[] { "localhost", "trap.example.org", "256.1.1.1", "1.2.3", "10.0.0.1.", "::zz",
+                "host:162", "fe:162", "[::1]", "::1%", ":" }) {
             final ConfigSet command = new ConfigSet();
             command.address = address;
             assertEquals("The listener address '" + address + "' is not '*' and is not an IP address.", support.refused(command));
         }
-        for (final String address : new String[] { "192.0.2.1", "::1", "2001:db8::1", "*" }) {
+        for (final String address : new String[] { "192.0.2.1", "::1", "2001:db8::1", "::ffff:192.0.2.1", "*" }) {
             final ConfigSet command = new ConfigSet();
             command.address = address;
             command.port = 1162;

@@ -70,7 +70,7 @@ public class ConfigSet extends AbstractTrapdConfigCommand {
             throw new RefusedChangeException("Give at least one option. Use --help to see the options.");
         }
         if (address != null) {
-            // Before the lock: the check of a host name can use DNS.
+            // Before the lock, so that a refused address does not read the stored configuration.
             address = ShellSupport.requireListenAddress(address);
         }
         final List<String> changes = modify(config -> {
