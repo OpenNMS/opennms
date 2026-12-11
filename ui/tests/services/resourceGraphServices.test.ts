@@ -21,7 +21,7 @@
 ///
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getDefinitionData, getGraphResourcesForNode, getPreFabGraphs } from '@/services/graphService'
+import { getDefinitionData, getGraphResourcesForNode } from '@/services/graphService'
 import { getResourceById, getResourceForNode } from '@/services/resourceService'
 import { rest } from '@/services/axiosInstances'
 
@@ -40,12 +40,6 @@ describe('resource graph services', () => {
     vi.mocked(rest.get).mockResolvedValueOnce({ status: 200, data: { id: 'nodeSource[FS:a/b?c]' }})
     await getResourceForNode('FS:a/b?c')
     expect(rest.get).toHaveBeenCalledWith('/resources/fornode/FS%3Aa%2Fb%3Fc')
-  })
-
-  it('getPreFabGraphs encodes the node criteria as one path segment', async () => {
-    vi.mocked(rest.get).mockResolvedValueOnce({ data: { 'prefab-graphs': { 'prefab-graph': [] }}})
-    await getPreFabGraphs('FS:a/b?c')
-    expect(rest.get).toHaveBeenCalledWith('/graphs/fornode/FS%3Aa%2Fb%3Fc')
   })
 
   it('getGraphResourcesForNode asks for the node and its children, encoding the criteria as one path segment', async () => {

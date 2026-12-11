@@ -78,15 +78,6 @@ const getGraphResourcesForNode = async (node: string): Promise<NodeGraphResource
   }
 }
 
-const getPreFabGraphs = async (node: string): Promise<PreFabGraph[]> => {
-  try {
-    const resp = await rest.get(`/graphs/fornode/${encodeURIComponent(node)}`)
-    return resp.data['prefab-graphs']['prefab-graph']
-  } catch (_err) {
-    return []
-  }
-}
-
 const getDefinitionData = async (definition: string): Promise<PreFabGraph | null> => {
   try {
     const resp = await rest.get(`/graphs/${encodeURIComponent(definition)}`)
@@ -105,4 +96,4 @@ const getGraphMetrics = async (payload: GraphMetricsPayload): Promise<GraphMetri
   }
 }
 
-export { getGraphNodesNodes, getGraphDefinitionsByResourceId, getDefinitionData, getGraphMetrics, getGraphResourcesForNode, getPreFabGraphs }
+export { getGraphNodesNodes, getGraphDefinitionsByResourceId, getDefinitionData, getGraphMetrics, getGraphResourcesForNode }
