@@ -750,8 +750,25 @@ describe('Topology page title', () => {
 
   it('puts the open view\'s name in the page title', async () => {
     await mountPage()
+    // as the page itself does once a view has loaded
+    await router.replace({ path: '/topology/custom', query: { view: 'Core switches' }})
+    await flushPromises()
 
     expect(pageItemName.value).toBe('Core switches')
+  })
+
+  it('shows no name while the view the URL names is still loading', async () => {
+    const { store } = await mountPage()
+    await router.replace({ path: '/topology/custom', query: { view: 'Core switches' }})
+    await flushPromises()
+    store.catalog = [currentView, { id: 'v2', name: 'Access switches' }] as never
+    vi.spyOn(store, 'openView').mockReturnValue(new Promise(() => {}))
+
+    await router.replace({ path: '/topology/custom', query: { view: 'Access switches' }})
+    await flushPromises()
+
+    expect(store.currentView?.name).toBe('Core switches')
+    expect(pageItemName.value).toBeNull()
   })
 
   it('shows no custom view name on a discovered source, though the store still holds one', async () => {

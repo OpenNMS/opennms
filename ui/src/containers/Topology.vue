@@ -355,8 +355,14 @@ const canvasRef = ref<InstanceType<typeof TopologyCanvas> | null>(null)
 // View-source dimension (the route's :source param). 'custom' is the
 // hand-composed catalog; the rest are discovered (read-only) topologies.
 const sourceSlug = computed<string>(() => (route.params.source as string) || CUSTOM_SOURCE_SLUG)
-// Custom views only: on a discovered source the store still names the last custom view.
-usePageTitle(() => sourceSlug.value === CUSTOM_SOURCE_SLUG ? store.currentView?.name : null)
+// Only the custom view the URL names, as loadFromRoute reads it: on a discovered source, or
+// while another view loads, the store still names the last custom view.
+usePageTitle(() => {
+  const name = store.currentView?.name
+  const wanted = (route.query.view as string) || 'Default'
+
+  return sourceSlug.value === CUSTOM_SOURCE_SLUG && name === wanted ? name : null
+})
 const isDiscovered = computed<boolean>(() => isDiscoveredSlug(store.topologySources, sourceSlug.value))
 
 const currentSource = computed(() => sourceForSlug(store.topologySources, sourceSlug.value))
