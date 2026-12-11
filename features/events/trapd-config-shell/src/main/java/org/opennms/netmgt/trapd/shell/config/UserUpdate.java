@@ -53,18 +53,18 @@ public class UserUpdate extends AbstractUserWriteCommand {
     @Override
     protected void doExecute() throws Exception {
         if (noAuth && (authProtocol != null || authPassphrase != null)) {
-            throw new IllegalArgumentException("Give --no-auth or the authentication options, not the two together.");
+            throw new RefusedChangeException("Give --no-auth or the authentication options, not the two together.");
         }
         if (noPrivacy && (privacyProtocol != null || privacyPassphrase != null)) {
-            throw new IllegalArgumentException("Give --no-privacy or the privacy options, not the two together.");
+            throw new RefusedChangeException("Give --no-privacy or the privacy options, not the two together.");
         }
         if (securityName != null && ShellSupport.isBlank(securityName)) {
-            throw new IllegalArgumentException("securityName is required.");
+            throw new RefusedChangeException("securityName is required.");
         }
         if (securityName == null && engineId == null && securityLevel == null && authProtocol == null
                 && authPassphrase == null && privacyProtocol == null && privacyPassphrase == null && !noAuth
                 && !noPrivacy && !askPassphrases) {
-            throw new IllegalArgumentException("Give at least one option. Use --help to see the options.");
+            throw new RefusedChangeException("Give at least one option. Use --help to see the options.");
         }
 
         // The prompt must not hold the write lock. The first pass finds which passphrases are necessary;
@@ -73,7 +73,7 @@ public class UserUpdate extends AbstractUserWriteCommand {
         final String fullId = preview.getId();
         change(preview);
         if (noAuth && !ShellSupport.isBlank(preview.getPrivacyProtocol())) {
-            throw new IllegalArgumentException("The user has a privacy protocol, which is not permitted without an "
+            throw new RefusedChangeException("The user has a privacy protocol, which is not permitted without an "
                     + "authentication protocol. Give --no-privacy together with --no-auth.");
         }
         askForPassphrases(preview, askPassphrases);

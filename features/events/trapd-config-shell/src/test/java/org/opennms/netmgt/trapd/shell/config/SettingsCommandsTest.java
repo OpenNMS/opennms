@@ -27,10 +27,17 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import org.junit.Test;
+import org.opennms.core.xml.JaxbUtils;
+import org.opennms.features.scv.utils.ScvUtils;
 import org.opennms.netmgt.config.trapd.TrapdConfiguration;
+import org.opennms.netmgt.dao.api.TrapdConfigDao;
 
 public class SettingsCommandsTest {
 
@@ -95,6 +102,65 @@ public class SettingsCommandsTest {
         command.port = 10162;
         assertThat(support.run(command), containsString("Nothing was stored"));
         assertEquals(0, support.replaces());
+    }
+
+    @Test
+    public void setAcceptsOnlyAnIpLiteralOrAStar() throws Exception {
+        // "localhost" resolves on each server. The listener would accept it, but the shell does not.
+        for (final String address : new String[] { "localhost", "trap.example.org", "256.1.1.1", "1.2.3", "10.0.0.1.", "::zz" }) {
+            final ConfigSet command = new ConfigSet();
+            command.address = address;
+            assertEquals("The listener address '" + address + "' is not '*' and is not an IP address.", support.refused(command));
+        }
+        for (final String address : new String[] { "192.0.2.1", "::1", "2001:db8::1", "*" }) {
+            final ConfigSet command = new ConfigSet();
+            command.address = address;
+            command.port = 1162;
+            support.run(command);
+            assertEquals(address, support.stored().getSnmpTrapAddress());
+        }
+    }
+
+    @Test
+    public void aWriteDoesNotStoreAValueThatIsNotSet() throws Exception {
+        assertNull(support.stored().getUseAddressFromVarbind());
+        final ConfigSet command = new ConfigSet();
+        command.port = 1162;
+        support.run(command);
+
+        assertEquals(1162, support.stored().getSnmpTrapPort());
+        assertNull(support.stored().getUseAddressFromVarbind());
+        assertThat(JaxbUtils.marshal(support.stored()), not(containsString("use-address-from-varbind")));
+    }
+
+    @Test
+    public void aStoredUserThatIsNotValidIsNamedInTheMessage() throws Exception {
+        support.stored().getSnmpv3UserById(ShellTestSupport.BETA_ID).setAuthProtocol("SHA");
+        final ConfigSet command = new ConfigSet();
+        command.port = 1162;
+        assertEquals("Invalid SNMPv3 user 'beta' (id " + ShellTestSupport.BETA_ID
+                + "): authProtocol and authPassphrase must be provided together.", support.refused(command));
+    }
+
+    @Test
+    public void anExceptionThatIsNotARefusalIsNotHidden() throws Exception {
+        final TrapdConfigDao broken = mock(TrapdConfigDao.class);
+        when(broken.getConfig()).thenThrow(new NumberFormatException("a defect"));
+        final ConfigSet command = new ConfigSet();
+        command.trapdConfigDao = broken;
+        command.port = 1162;
+        try {
+            command.execute();
+            fail("Expected the exception of the defect");
+        } catch (final NumberFormatException e) {
+            assertEquals("a defect", e.getMessage());
+        }
+    }
+
+    @Test
+    public void theCopyOfTheScvPatternIsTheSameAsTheOriginal() {
+        assertEquals(ScvUtils.SCV_EXPRESSION_PATTERN.pattern(), ShellSupport.SCV_EXPRESSION.pattern());
+        assertEquals(ScvUtils.SCV_EXPRESSION_PATTERN.flags(), ShellSupport.SCV_EXPRESSION.flags());
     }
 
     @Test

@@ -21,6 +21,8 @@
  */
 package org.opennms.netmgt.trapd.shell.config;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -33,7 +35,6 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.apache.karaf.shell.support.table.ShellTable;
-import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.config.trapd.Snmpv3User;
 import org.opennms.netmgt.config.trapd.TrapdConfigRules;
 import org.opennms.netmgt.config.trapd.TrapdConfiguration;
@@ -45,12 +46,16 @@ final class ShellSupport {
     /**
      * The same pattern as ScvUtils.SCV_EXPRESSION_PATTERN, which the REST API uses to decide if a passphrase
      * is hidden. The package of ScvUtils is not available to bundles in the Karaf container. A pattern that
-     * accepts more than the REST API accepts would print passphrases that the REST API hides.
+     * accepts more than the REST API accepts would print passphrases that the REST API hides. A unit test
+     * compares the two patterns.
      */
-    private static final Pattern SCV_EXPRESSION = Pattern.compile(
+    static final Pattern SCV_EXPRESSION = Pattern.compile(
             "^\\$\\{scv:[a-zA-Z0-9_](?:[a-zA-Z0-9_.-]*[a-zA-Z0-9_])?"
             + "(?::[a-zA-Z0-9_](?:[a-zA-Z0-9_.-]*[a-zA-Z0-9_])?)?"
             + "(?:\\|[^|}]+)?\\}$");
+
+    private static final Pattern IPV4_LITERAL = Pattern.compile(
+            "(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])");
 
     private ShellSupport() {
     }
@@ -65,7 +70,9 @@ final class ShellSupport {
         copy.setQueueSize(source.getQueueSize());
         copy.setBatchSize(source.getBatchSize());
         copy.setBatchInterval(source.getBatchInterval());
-        copy.setUseAddressFromVarbind(source.shouldUseAddressFromVarbind());
+        // The stored value, which can be null. The effective value would add the attribute to the
+        // stored document at each write.
+        copy.setUseAddressFromVarbind(source.getUseAddressFromVarbind());
         final List<Snmpv3User> users = new ArrayList<>();
         for (final Snmpv3User user : source.getSnmpv3UserCollection()) {
             users.add(copyOf(user));
@@ -151,7 +158,7 @@ final class ShellSupport {
     static Snmpv3User requireUser(final TrapdConfiguration config, final String idOrPrefix) {
         final String wanted = idOrPrefix == null ? "" : idOrPrefix.trim();
         if (wanted.isEmpty()) {
-            throw new IllegalArgumentException("The id of the SNMPv3 user is required.");
+            throw new RefusedChangeException("The id of the SNMPv3 user is required.");
         }
         final List<Snmpv3User> matches = new ArrayList<>();
         for (final Snmpv3User user : config.getSnmpv3UserCollection()) {
@@ -163,10 +170,10 @@ final class ShellSupport {
             }
         }
         if (matches.isEmpty()) {
-            throw new IllegalArgumentException("No SNMPv3 user has an id that starts with '" + wanted + "'.");
+            throw new RefusedChangeException("No SNMPv3 user has an id that starts with '" + wanted + "'.");
         }
         if (matches.size() > 1) {
-            throw new IllegalArgumentException(matches.size() + " SNMPv3 users have an id that starts with '" + wanted
+            throw new RefusedChangeException(matches.size() + " SNMPv3 users have an id that starts with '" + wanted
                     + "'. Give more characters of the id.");
         }
         return matches.get(0);
@@ -177,27 +184,57 @@ final class ShellSupport {
     }
 
     /**
-     * Refuses an address that the trap listener cannot convert to an IP address. The listener accepts "*"
-     * for all interfaces, or a value that InetAddressUtils.addr accepts; that includes a host name that
-     * the server can resolve. With an address that the listener cannot convert, trapd stops its listener
-     * at the reload and does not start it again.
+     * The message for a user that does not obey the rules. It identifies the user by the data that the
+     * shell shows: the security name, and the id if the user has one. A new user has no id before it is
+     * stored. The position, which starts at 1, is used only for a user that has no name and no id.
+     */
+    static String invalidUser(final Snmpv3User user, final int position, final String message) {
+        final String who;
+        if (user == null || (isBlank(user.getSecurityName()) && isBlank(user.getId()))) {
+            who = "SNMPv3 user at position " + position;
+        } else if (isBlank(user.getId())) {
+            who = "SNMPv3 user '" + orEmpty(user.getSecurityName()) + "'";
+        } else {
+            who = describe(user);
+        }
+        return "Invalid " + who + ": " + message;
+    }
+
+    /**
+     * Refuses a listener address that is not "*" (all interfaces) and is not an IP address literal.
      *
-     * <p>This check does not make sure that the address is an address of the server. Do not call it while
-     * the write lock is held: the conversion of a host name can use DNS.</p>
+     * <p>The listener can also convert a host name, but it converts the name again at each reload. If the
+     * name does not resolve then, trapd stops its listener and does not start it again. Thus the shell
+     * does not accept a host name. This check does not use DNS, and it does not make sure that the
+     * address is an address of the server.</p>
      */
     static String requireListenAddress(final String address) {
         final String value = address == null ? "" : address.trim();
         if (value.isEmpty()) {
-            throw new IllegalArgumentException("The listener address must not be empty. Use '*' for all interfaces.");
+            throw new RefusedChangeException("The listener address must not be empty. Use '*' for all interfaces.");
         }
-        if (!"*".equals(value)) {
-            try {
-                InetAddressUtils.addr(value);
-            } catch (final IllegalArgumentException e) {
-                throw new IllegalArgumentException("The listener address '" + value + "' is not '*' and is not an IP address.");
-            }
+        if (!"*".equals(value) && !isIpLiteral(value)) {
+            throw new RefusedChangeException("The listener address '" + value + "' is not '*' and is not an IP address.");
         }
         return value;
+    }
+
+    /** Tells if the text is an IPv4 address in dotted decimal notation or an IPv6 address. Does not use DNS. */
+    static boolean isIpLiteral(final String value) {
+        if (IPV4_LITERAL.matcher(value).matches()) {
+            return true;
+        }
+        // InetAddress.getByName does not use DNS for a text that contains a colon: the text is an IPv6
+        // literal or it is refused. A text without a colon would be resolved as a host name.
+        if (value.indexOf(':') < 0) {
+            return false;
+        }
+        try {
+            InetAddress.getByName(value);
+            return true;
+        } catch (final UnknownHostException e) {
+            return false;
+        }
     }
 
     /** Tells if one of the values is a passphrase that must not be shown: not empty and not an SCV expression. */
@@ -229,7 +266,7 @@ final class ShellSupport {
         if ("false".equalsIgnoreCase(text)) {
             return false;
         }
-        throw new IllegalArgumentException("The value of " + option + " must be true or false, but was '" + text + "'.");
+        throw new RefusedChangeException("The value of " + option + " must be true or false, but was '" + text + "'.");
     }
 
     /** Gives {@code null} for an empty value, so that an option with the value "" removes the field. */

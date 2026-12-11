@@ -38,7 +38,7 @@ public class UserAdd extends AbstractUserWriteCommand {
     @Override
     protected void doExecute() throws Exception {
         if (ShellSupport.isBlank(securityName)) {
-            throw new IllegalArgumentException("securityName is required.");
+            throw new RefusedChangeException("securityName is required.");
         }
         askForPassphrases(build(), false);
         final Snmpv3User added = modify(config -> {

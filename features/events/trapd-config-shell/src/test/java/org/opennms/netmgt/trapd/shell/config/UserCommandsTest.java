@@ -166,12 +166,12 @@ public class UserCommandsTest {
         UserAdd command = add("delta");
         command.authProtocol = "SHA";
         command.authPassphrase = "short";
-        assertEquals("Invalid SNMPv3 user at index 2: authPassphrase must be at least 8 bytes.", support.refused(command));
+        assertEquals("Invalid SNMPv3 user 'delta': authPassphrase must be at least 8 bytes.", support.refused(command));
 
         command = add("delta");
         command.authProtocol = "SHA1";
         command.authPassphrase = "long-enough-secret";
-        assertEquals("Invalid SNMPv3 user at index 2: Unsupported authProtocol.", support.refused(command));
+        assertEquals("Invalid SNMPv3 user 'delta': Unsupported authProtocol.", support.refused(command));
 
         command = add("delta");
         command.authPassphrase = "long-enough-secret";
@@ -350,6 +350,35 @@ public class UserCommandsTest {
         command.noAuth = true;
         command.authProtocol = "SHA";
         assertThat(support.refused(command), containsString("--no-auth or the authentication options"));
+    }
+
+    @Test
+    public void theRulesAreAppliedBeforeThePrompt() throws Exception {
+        // The user beta has no authentication protocol, so a privacy protocol is not permitted.
+        final UserUpdate update = update(ShellTestSupport.BETA_ID);
+        update.privacyProtocol = "AES";
+        assertThat(support.refused(update), containsString("Invalid SNMPv3 user 'beta' (id " + ShellTestSupport.BETA_ID + "): "));
+
+        final UserAdd add = add("delta");
+        add.authProtocol = "SHA1";
+        assertEquals("Invalid SNMPv3 user 'delta': Unsupported authProtocol.", support.refused(add));
+
+        final UserAdd addWithLevel = add("delta");
+        addWithLevel.authProtocol = "SHA";
+        addWithLevel.securityLevel = 3;
+        assertThat(support.refused(addWithLevel), containsString("securityLevel 3 requires both auth and privacy credentials"));
+
+        verify(session, never()).readLine(anyString(), eq('*'));
+    }
+
+    @Test
+    public void aStoredUserThatIsNotValidIsNamedInTheMessage() throws Exception {
+        // The stored document can hold such a user: the schema does not have the rules.
+        support.stored().getSnmpv3UserById(ShellTestSupport.BETA_ID).setAuthProtocol("SHA");
+        final UserUpdate command = update(ShellTestSupport.ALPHA_ID);
+        command.securityName = "renamed";
+        assertEquals("Invalid SNMPv3 user 'beta' (id " + ShellTestSupport.BETA_ID
+                + "): authProtocol and authPassphrase must be provided together.", support.refused(command));
     }
 
     @Test

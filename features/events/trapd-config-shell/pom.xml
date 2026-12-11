@@ -61,10 +61,12 @@
             <artifactId>org.opennms.core.xml</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- Only for the test that compares the copy of the SCV pattern with the original. -->
         <dependency>
-            <groupId>org.opennms.core</groupId>
-            <artifactId>org.opennms.core.lib</artifactId>
-            <scope>provided</scope>
+            <groupId>org.opennms.features.scv</groupId>
+            <artifactId>org.opennms.features.scv.api</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>junit</groupId>

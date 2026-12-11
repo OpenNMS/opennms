@@ -37,6 +37,9 @@ import org.opennms.netmgt.config.trapd.TrapdConfigRules;
  */
 abstract class AbstractUserWriteCommand extends AbstractTrapdConfigCommand {
 
+    /** Replaces a passphrase that is not known yet when the rules are applied before the prompt. */
+    private static final String PASSPHRASE_STAND_IN = "passphrase-not-entered-yet";
+
     static final String PASSPHRASE_HELP = " If a protocol is given and the user has no passphrase for it, the command asks for the "
             + "passphrase and does not show it. A passphrase that is given as an option stays in the history of the shell, and goes into the log file "
             + "if the log level of the shell is DEBUG. "
@@ -101,6 +104,26 @@ abstract class AbstractUserWriteCommand extends AbstractTrapdConfigCommand {
      * @param always ask for the passphrase of each protocol that the user has, also when one is stored
      */
     protected void askForPassphrases(final Snmpv3User user, final boolean always) throws IOException {
+        final boolean askAuth = authPassphrase == null && !ShellSupport.isBlank(user.getAuthProtocol())
+                && (always || ShellSupport.isBlank(user.getAuthPassphrase()));
+        final boolean askPrivacy = privacyPassphrase == null && !ShellSupport.isBlank(user.getPrivacyProtocol())
+                && (always || ShellSupport.isBlank(user.getPrivacyPassphrase()));
+        if (askAuth || askPrivacy) {
+            // The rules are applied before the prompt, so that the operator does not type passphrases for
+            // a change that is then refused. A text that obeys the rules replaces each passphrase that
+            // the prompt will give.
+            final Snmpv3User candidate = ShellSupport.copyOf(user);
+            if (askAuth) {
+                candidate.setAuthPassphrase(PASSPHRASE_STAND_IN);
+            }
+            if (askPrivacy) {
+                candidate.setPrivacyPassphrase(PASSPHRASE_STAND_IN);
+            }
+            final String message = TrapdConfigRules.validateUser(candidate);
+            if (message != null) {
+                throw new RefusedChangeException(ShellSupport.invalidUser(candidate, 1, message));
+            }
+        }
         if (authPassphrase == null && !ShellSupport.isBlank(user.getAuthProtocol())
                 && (always || ShellSupport.isBlank(user.getAuthPassphrase()))) {
             authPassphrase = ask("Authentication passphrase", "--auth-passphrase");
@@ -114,11 +137,11 @@ abstract class AbstractUserWriteCommand extends AbstractTrapdConfigCommand {
     private String ask(final String label, final String option) throws IOException {
         final String first = readHidden(label + ": ", option);
         if (first == null || first.isEmpty()) {
-            throw new IllegalArgumentException("No passphrase was entered. Enter it at the prompt, or give " + option + ".");
+            throw new RefusedChangeException("No passphrase was entered. Enter it at the prompt, or give " + option + ".");
         }
         final String second = readHidden(label + " (again): ", option);
         if (!first.equals(second)) {
-            throw new IllegalArgumentException("The two entries of the passphrase are not the same. Nothing was stored.");
+            throw new RefusedChangeException("The two entries of the passphrase are not the same. Nothing was stored.");
         }
         return first;
     }
@@ -131,7 +154,7 @@ abstract class AbstractUserWriteCommand extends AbstractTrapdConfigCommand {
             return session.readLine(prompt, '*');
         } catch (final UnsupportedOperationException e) {
             // A session without a terminal, for example a command that is given as an argument of ssh.
-            throw new IllegalArgumentException("This session cannot ask for a passphrase. Use an interactive session, or give "
+            throw new RefusedChangeException("This session cannot ask for a passphrase. Use an interactive session, or give "
                     + option + ".");
         }
     }

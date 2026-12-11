@@ -162,7 +162,7 @@ public class ConfigExportImportTest {
                 "<trapd-configuration xmlns=\"http://xmlns.opennms.org/xsd/config/trapd\" new-suspect-on-trap=\"true\"/>"), false)),
                 containsString("is not a valid trapd configuration"));
 
-        assertEquals("Invalid SNMPv3 user at index 0: authPassphrase must be at least 8 bytes.",
+        assertEquals("Invalid SNMPv3 user 'fresh': authPassphrase must be at least 8 bytes.",
                 support.refused(importOf(file("short.xml", "<trapd-configuration xmlns=\"http://xmlns.opennms.org/xsd/config/trapd\" "
                         + "snmp-trap-port=\"1162\" new-suspect-on-trap=\"true\">"
                         + "<snmpv3-user security-name=\"fresh\" auth-protocol=\"SHA\" auth-passphrase=\"short\"/>"

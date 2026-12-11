@@ -67,7 +67,7 @@ public class ConfigSet extends AbstractTrapdConfigCommand {
         if (address == null && port == null && newSuspectOnTrap == null && includeRawMessage == null
                 && useAddressFromVarbind == null && threads == null && queueSize == null && batchSize == null
                 && batchInterval == null) {
-            throw new IllegalArgumentException("Give at least one option. Use --help to see the options.");
+            throw new RefusedChangeException("Give at least one option. Use --help to see the options.");
         }
         if (address != null) {
             // Before the lock: the check of a host name can use DNS.

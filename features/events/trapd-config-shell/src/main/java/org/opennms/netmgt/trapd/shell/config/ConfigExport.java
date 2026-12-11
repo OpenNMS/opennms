@@ -60,10 +60,10 @@ public class ConfigExport extends AbstractTrapdConfigCommand {
         }
         final Path path = Paths.get(file).toAbsolutePath();
         if (Files.isDirectory(path)) {
-            throw new IllegalArgumentException(path + " is a directory. Give the path of a file.");
+            throw new RefusedChangeException(path + " is a directory. Give the path of a file.");
         }
         if (Files.exists(path) && !overwrite) {
-            throw new IllegalArgumentException("The file " + path + " exists. Give --overwrite to replace it.");
+            throw new RefusedChangeException("The file " + path + " exists. Give --overwrite to replace it.");
         }
         write(path, xml.getBytes(StandardCharsets.UTF_8));
         final int users = config.getSnmpv3UserCollection().size();
@@ -76,7 +76,7 @@ public class ConfigExport extends AbstractTrapdConfigCommand {
     private static void write(final Path path, final byte[] content) {
         final Path directory = path.getParent();
         if (directory == null || !Files.isDirectory(directory)) {
-            throw new IllegalArgumentException("The directory " + directory + " does not exist.");
+            throw new RefusedChangeException("The directory " + directory + " does not exist.");
         }
         Path temporary = null;
         try {
@@ -86,7 +86,7 @@ public class ConfigExport extends AbstractTrapdConfigCommand {
             Files.write(temporary, content, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
             Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
         } catch (final IOException e) {
-            throw new IllegalArgumentException("Cannot write the file " + path + ": " + e.getClass().getSimpleName()
+            throw new RefusedChangeException("Cannot write the file " + path + ": " + e.getClass().getSimpleName()
                     + (e.getMessage() == null ? "" : " (" + e.getMessage() + ")") + ".");
         } finally {
             try {

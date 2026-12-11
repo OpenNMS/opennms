@@ -58,7 +58,7 @@ The SNMPv3 users apply to the core and to Minions.
 
 You can read and change the trapd configuration with commands in the Karaf shell.
 The commands apply the rules of the web UI and the REST API.
-In addition, they refuse a listener address that is not an IP address, and the passphrase `+******+`, which is the text that the REST API returns in the place of a stored passphrase.
+In addition, they refuse a listener address that is not `*` or an IP address (a host name is not accepted), and the passphrase `+******+`, which is the text that the REST API returns in the place of a stored passphrase.
 The commands are available on the {page-component-title} core only.
 
 To open the Karaf shell, connect with SSH:
@@ -124,7 +124,7 @@ Stored the trapd configuration. Trapd starts its listener again with the new con
 The options are `--address`, `--port`, `--new-suspect-on-trap`, `--include-raw-message`, `--use-address-from-varbind`, `--threads`, `--queue-size`, `--batch-size`, and `--batch-interval`.
 The options for `true` or `false` settings need the value.
 The value of `--address` must be `*` or an IP address of the {page-component-title} server.
-The command refuses a value that is not an IP address, but it does not make sure that the address is an address of the server.
+The command refuses a host name and each other value that is not an IP address, but it does not make sure that the address is an address of the server.
 If the listener cannot bind to the address or the port, trapd writes an error to `trapd.log` and receives no traps until you correct the setting.
 
 === Manage SNMPv3 users

@@ -62,9 +62,10 @@ public abstract class AbstractTrapdConfigCommand implements Action {
         }
         try {
             doExecute();
-        } catch (final IllegalArgumentException e) {
-            // A refused change is not a defect: show the reason only, without a stack trace.
-            throw new CommandException(ShellSupport.reasonOf(e));
+        } catch (final RefusedChangeException e) {
+            // A refused change is not a defect: show the reason only, without a stack trace. Each other
+            // exception is not caught here, so that a defect keeps its stack trace.
+            throw new CommandException(e.getMessage());
         }
         return null;
     }
@@ -80,7 +81,7 @@ public abstract class AbstractTrapdConfigCommand implements Action {
     protected TrapdConfiguration read() {
         final TrapdConfiguration stored = trapdConfigDao.getConfig();
         if (stored == null) {
-            throw new IllegalArgumentException("No trapd configuration is stored.");
+            throw new RefusedChangeException("No trapd configuration is stored.");
         }
         return ShellSupport.copyOf(stored);
     }
@@ -109,26 +110,33 @@ public abstract class AbstractTrapdConfigCommand implements Action {
             try {
                 trapdConfigDao.replaceConfig(config);
             } catch (final ValidationException e) {
-                throw new IllegalArgumentException("The configuration was refused: " + ShellSupport.reasonOf(e));
+                throw new RefusedChangeException("The configuration was refused: " + ShellSupport.reasonOf(e));
             }
         }
     }
 
     protected static void check(final TrapdConfiguration config) {
+        // The users are checked one at a time and before the other rules. The message of the shared rules
+        // gives the index of the user, which the shell does not show: the operator identifies a user by
+        // its id and its security name.
+        int position = 1;
+        for (final Snmpv3User user : config.getSnmpv3UserCollection()) {
+            String userMessage = TrapdConfigRules.validateUser(user);
+            // The REST API replaces this text with the stored passphrase. The shell has no such step, so
+            // the text would be stored as the passphrase.
+            if (userMessage == null && (TrapdConfigRules.MASKED_PASSPHRASE.equals(user.getAuthPassphrase())
+                    || TrapdConfigRules.MASKED_PASSPHRASE.equals(user.getPrivacyPassphrase()))) {
+                userMessage = "the passphrase '" + TrapdConfigRules.MASKED_PASSPHRASE
+                        + "' is the text that hides a stored passphrase. Give the real passphrase.";
+            }
+            if (userMessage != null) {
+                throw new RefusedChangeException(ShellSupport.invalidUser(user, position, userMessage));
+            }
+            position++;
+        }
         final String message = TrapdConfigRules.validate(config);
         if (message != null) {
-            throw new IllegalArgumentException(message);
-        }
-        // The REST API replaces this text with the stored passphrase. The shell has no such step, so
-        // the text would be stored as the passphrase.
-        int index = 0;
-        for (final Snmpv3User user : config.getSnmpv3UserCollection()) {
-            if (TrapdConfigRules.MASKED_PASSPHRASE.equals(user.getAuthPassphrase())
-                    || TrapdConfigRules.MASKED_PASSPHRASE.equals(user.getPrivacyPassphrase())) {
-                throw new IllegalArgumentException("Invalid SNMPv3 user at index " + index + ": the passphrase '"
-                        + TrapdConfigRules.MASKED_PASSPHRASE + "' is the text that hides a stored passphrase. Give the real passphrase.");
-            }
-            index++;
+            throw new RefusedChangeException(message);
         }
     }
 

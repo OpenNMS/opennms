@@ -59,13 +59,13 @@ public class ConfigImport extends AbstractTrapdConfigCommand {
     protected void doExecute() throws IOException {
         final Path path = Paths.get(file).toAbsolutePath();
         if (!Files.isRegularFile(path)) {
-            throw new IllegalArgumentException("The file " + path + " does not exist.");
+            throw new RefusedChangeException("The file " + path + " does not exist.");
         }
         // JaxbUtils does not check the name of the root element. The name is ASCII, so this decoding is
         // sufficient to find it in each encoding that is compatible with ASCII.
         final String root = rootElementOf(new String(Files.readAllBytes(path), StandardCharsets.ISO_8859_1));
         if (!ROOT_ELEMENT.equals(root)) {
-            throw new IllegalArgumentException("The file " + path + " has the root element '" + (root == null ? "" : root)
+            throw new RefusedChangeException("The file " + path + " has the root element '" + (root == null ? "" : root)
                     + "'. A trapd configuration has the root element '" + ROOT_ELEMENT + "'.");
         }
         final TrapdConfiguration incoming;
@@ -74,7 +74,7 @@ public class ConfigImport extends AbstractTrapdConfigCommand {
             // The parser reads the file, so that it applies the encoding that the file declares.
             incoming = JaxbUtils.unmarshal(TrapdConfiguration.class, path.toFile(), true);
         } catch (final RuntimeException e) {
-            throw new IllegalArgumentException("The file " + path + " is not a valid trapd configuration: " + ShellSupport.reasonOf(e));
+            throw new RefusedChangeException("The file " + path + " is not a valid trapd configuration: " + ShellSupport.reasonOf(e));
         }
         check(incoming);
         incoming.setSnmpTrapAddress(ShellSupport.requireListenAddress(incoming.getSnmpTrapAddress()));
