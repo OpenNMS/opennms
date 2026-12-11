@@ -43,6 +43,10 @@
         </Arg>
         <Set name="host"><SystemProperty name="org.opennms.netmgt.jetty.host" default="0.0.0.0" /></Set>
         <Set name="port"><SystemProperty name="org.opennms.netmgt.jetty.port" default="8980" /></Set>
+        <!-- Connection statistics of this connector, exposed through the OpenNMS:Name=JettyServer MBean -->
+        <Call name="addBean">
+          <Arg><New class="org.eclipse.jetty.io.ConnectionStatistics"/></Arg>
+        </Call>
       </New>
     </Arg>
   </Call>
@@ -115,14 +119,14 @@
         </Arg>
         <Set name="host"><SystemProperty name="org.opennms.netmgt.jetty.https-host" default="0.0.0.0" /></Set>
         <Set name="port"><SystemProperty name="org.opennms.netmgt.jetty.https-port" default="8443" /></Set>
+        <Call name="addBean">
+          <Arg>
+            <New class="org.eclipse.jetty.io.IncludeExcludeConnectionStatistics">
+              <Call name="include"><Arg type="java.lang.String">org.eclipse.jetty.io.ssl.SslConnection</Arg></Call>
+            </New>
+          </Arg>
+        </Call>
       </New>
-    </Arg>
-  </Call>
-
-  <!-- Collect connection statistics on all connectors (exposed through the OpenNMS:Name=JettyServer MBean) -->
-  <Call name="addBeanToAllConnectors">
-    <Arg>
-      <New class="org.eclipse.jetty.io.ConnectionStatistics"/>
     </Arg>
   </Call>
 

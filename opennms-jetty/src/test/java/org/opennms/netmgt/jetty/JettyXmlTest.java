@@ -38,8 +38,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyStore;
+import java.security.cert.X509Certificate;
 import java.util.Arrays;
 import java.util.Properties;
+
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
 
 import org.eclipse.jetty.ee8.webapp.WebAppContext;
 import org.eclipse.jetty.http.HttpCompliance;
@@ -138,26 +143,34 @@ public class JettyXmlTest {
     private String requestStatusLine(final String path) throws Exception {
         final int port = ((ServerConnector) getServer().getConnectors()[0]).getLocalPort();
         try (Socket socket = new Socket("127.0.0.1", port)) {
-            socket.setSoTimeout(10000);
-            final OutputStream out = socket.getOutputStream();
-            out.write(("GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-            out.flush();
-            return new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII)).readLine();
+            return requestStatusLine(socket, path);
         }
     }
 
-    @Test
-    public void shippedJettyXmlWithHttpsEnabledIsValid() throws Exception {
+    private static String requestStatusLine(final Socket socket, final String path) throws Exception {
+        socket.setSoTimeout(10000);
+        final OutputStream out = socket.getOutputStream();
+        out.write(("GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+        out.flush();
+        return new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII)).readLine();
+    }
+
+    /** Writes the shipped jetty.xml to etc/ with the HTTPS section uncommented, as the HTTPS documentation tells operators to do. */
+    private void writeJettyXmlWithHttps() throws Exception {
         final String shipped = readShippedJettyXml();
         final int start = shipped.indexOf(HTTPS_START);
         assertTrue("jetty.xml has no '" + HTTPS_START + "' section", start >= 0);
         final int open = shipped.indexOf("<!--", start + HTTPS_START.length());
         final int close = shipped.indexOf("-->", open);
-        // uncomment the section, as the HTTPS documentation tells operators to do
         final String https = shipped.substring(0, open)
                 + shipped.substring(open + "<!--".length(), close)
                 + shipped.substring(close + "-->".length());
         Files.writeString(new File(home.getRoot(), "etc/jetty.xml").toPath(), https);
+    }
+
+    @Test
+    public void shippedJettyXmlWithHttpsEnabledIsValid() throws Exception {
+        writeJettyXmlWithHttps();
         final File keystore = new File(home.getRoot(), "etc/keystore");
         final KeyStore emptyKeyStore = KeyStore.getInstance("JKS");
         emptyKeyStore.load(null, null);
@@ -180,6 +193,53 @@ public class JettyXmlTest {
                 .getCustomizer(SecureRequestCustomizer.class);
         assertNotNull(customizer);
         assertFalse(customizer.isSniHostCheck());
+    }
+
+    /**
+     * The JettyServer MBean reports HTTP and HTTPS connections separately, so each connector needs
+     * its own statistics, and an HTTPS connection (an SSL connection wrapping an HTTP connection)
+     * must count once.
+     */
+    @Test
+    public void connectionStatisticsAreCountedPerConnector() throws Exception {
+        writeJettyXmlWithHttps();
+        final File keystore = new File(home.getRoot(), "etc/keystore");
+        final Process keytool = new ProcessBuilder(Paths.get(System.getProperty("java.home"), "bin", "keytool").toString(),
+                "-genkeypair", "-alias", "jetty", "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=localhost",
+                "-validity", "1", "-storetype", "JKS", "-keystore", keystore.getAbsolutePath(),
+                "-storepass", "changeit", "-keypass", "changeit")
+                .redirectErrorStream(true).start();
+        final String keytoolOutput = new String(keytool.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(keytoolOutput, 0, keytool.waitFor());
+        System.setProperty("org.opennms.netmgt.jetty.https-keystore", keystore.getAbsolutePath());
+        System.setProperty("org.opennms.netmgt.jetty.https-host", "127.0.0.1");
+        System.setProperty("org.opennms.netmgt.jetty.https-port", "0");
+
+        jettyServer.onInit();
+        jettyServer.onStart();
+
+        final ServerConnector http = (ServerConnector) Arrays.stream(getServer().getConnectors())
+                .filter(c -> c.getConnectionFactory(SslConnectionFactory.class) == null).findFirst().orElseThrow();
+        final ServerConnector https = (ServerConnector) Arrays.stream(getServer().getConnectors())
+                .filter(c -> c.getConnectionFactory(SslConnectionFactory.class) != null).findFirst().orElseThrow();
+
+        for (int i = 0; i < 3; i++) {
+            try (Socket socket = new Socket("127.0.0.1", http.getLocalPort())) {
+                assertEquals("HTTP/1.1 404 Not Found", requestStatusLine(socket, "/"));
+            }
+        }
+        final SSLContext trustAll = SSLContext.getInstance("TLS");
+        trustAll.init(null, new TrustManager[] { new X509TrustManager() {
+            @Override public void checkClientTrusted(final X509Certificate[] chain, final String authType) {}
+            @Override public void checkServerTrusted(final X509Certificate[] chain, final String authType) {}
+            @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+        } }, null);
+        try (Socket socket = trustAll.getSocketFactory().createSocket("127.0.0.1", https.getLocalPort())) {
+            assertEquals("HTTP/1.1 404 Not Found", requestStatusLine(socket, "/"));
+        }
+
+        assertEquals(3L, jettyServer.getHttpConnectionsTotal());
+        assertEquals(1L, jettyServer.getHttpsConnectionsTotal());
     }
 
     /**
