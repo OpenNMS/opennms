@@ -315,3 +315,8 @@ The Charts page is removed.
 === Heatmap removed
 The Heatmap page, the `/rest/heatmap` endpoint, and the `+org.opennms.heatmap.*+` system properties are removed.
 A `org.opennms.web.console.centerUrl` value that names the heatmap or trend box is ignored.
+
+=== Perl scripts removed from bin
+The `send-event.pl`, `send-trap.pl`, `provision.pl`, and `xml.reader.pl` scripts and `configure-snmp.sh`, which called `send-event.pl`, are removed from `$\{OPENNMS_HOME}/bin`, and the Debian packages no longer depend on Perl.
+To send an event, use the `opennms:send-event` command in the xref:reference:karaf-shell/karaf-shell.adoc[Karaf shell], for example `ssh -p 8101 admin@localhost opennms:send-event -p daemonName=Eventd uei.opennms.org/internal/reloadDaemonConfig`; parameters use `key=value` instead of `'key value'`.
+To build requisitions, use the requisitions REST API (see xref:operation:deep-dive/provisioning/fine-grained.adoc[]); to set SNMP configuration, use the web UI or the `/rest/snmpConfig` REST API; to send a trap, use a tool such as Net-SNMP `snmptrap`.

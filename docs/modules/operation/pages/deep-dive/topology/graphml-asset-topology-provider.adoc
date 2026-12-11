@@ -295,23 +295,23 @@ If one graph fails, the command tries to complete the rest of the definitions.
 The Asset Topology Provider listens for events that trigger the generation and installation or removal of topologies.
 These events are defined in `$\{OPENNMS_HOME}/etc/events/GraphMLAssetPluginEvents.xml`, and use the default parameters if none are supplied.
 
-Use the following commands to create a new topology from your current {page-component-title} inventory:
+Use the following xref:reference:karaf-shell/karaf-shell.adoc[Karaf shell] commands to create a new topology from your current {page-component-title} inventory:
 
 .Create topology using default parameters
-[source, console]
-sudo ./send-event.pl  uei.opennms.plugins/assettopology/create localhost
+[source, karaf]
+opennms:send-event uei.opennms.plugins/assettopology/create
 
 .Create topology with defined parameters
-[source, console]
-sudo ./send-event.pl  uei.opennms.plugins/assettopology/create localhost  -p 'providerId test' -p 'label test' -p 'assetLayers asset-country,asset-city,asset-building'-->
+[source, karaf]
+opennms:send-event -p providerId=test -p label=test -p assetLayers=asset-country,asset-city,asset-building uei.opennms.plugins/assettopology/create
 
 You can also use the following parameters:
 
-[source, console]
+[source, karaf]
 ----
--p 'filters asset-displaycategory=!testDisplayCategory'
--p 'preferredLayout Grid Layout'
--p 'breadcrumbStrategy SHORTEST_PATH_TO_ROOT'
+-p 'filters=asset-displaycategory=!testDisplayCategory'
+-p 'preferredLayout=Grid Layout'
+-p breadcrumbStrategy=SHORTEST_PATH_TO_ROOT
 ----
 
 === Uninstall topologies
@@ -319,28 +319,29 @@ You can also use the following parameters:
 Use the following commands to uninstall an asset topology:
 
 .Uninstall using default `providerId`
-[source, console]
-sudo ./send-event.pl  uei.opennms.plugins/assettopology/remove localhost
+[source, karaf]
+opennms:send-event uei.opennms.plugins/assettopology/remove
 
 .Uninstall using defined `providerId`
-[source, console]
-sudo ./send-event.pl  uei.opennms.plugins/assettopology/remove localhost -p 'providerId test'
+[source, karaf]
+opennms:send-event -p providerId=test uei.opennms.plugins/assettopology/remove
 
 === Regenerate topologies
 
 Use the following commands to regenerate an existing asset topology:
 
 .Regenerate using default `providerId`
-[source, console]
-sudo ./send-event.pl  uei.opennms.plugins/assettopology/regenerate localhost
+[source, karaf]
+opennms:send-event uei.opennms.plugins/assettopology/regenerate
 
 .Regenerate using defined `providerId`
-sudo ./send-event.pl  uei.opennms.plugins/assettopology/regenerate localhost-p 'providerId test'
+[source, karaf]
+opennms:send-event -p providerId=test uei.opennms.plugins/assettopology/regenerate
 
 To regenerate all existing asset topologies, use the following command:
 
-[source, console]
-sudo ./send-event.pl  uei.opennms.plugins/assettopology/regenerateall localhost
+[source, karaf]
+opennms:send-event uei.opennms.plugins/assettopology/regenerateall
 
 == View the topology
 

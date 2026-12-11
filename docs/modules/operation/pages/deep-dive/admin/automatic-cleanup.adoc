@@ -71,9 +71,9 @@ end
 
 Reload after editing:
 
-[source, console]
+[source, karaf]
 ----
-${OPENNMS_HOME}/bin/send-event.pl uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName Alarmd'
+opennms:send-event -p daemonName=Alarmd uei.opennms.org/internal/reloadDaemonConfig
 ----
 
 WARNING: Lengthening the windows can let alarms accumulate faster than they are deleted. Watch the `alarms` table row count after changes.  This can manifest as Alarmd memory pressure long before it causes UI symptoms or crashes {page-component-title}.
@@ -150,9 +150,9 @@ Edit `vacuumd-configuration.xml` directly:
 
 Reload after editing:
 
-[source, console]
+[source, karaf]
 ----
-${OPENNMS_HOME}/bin/send-event.pl uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName Vacuumd'
+opennms:send-event -p daemonName=Vacuumd uei.opennms.org/internal/reloadDaemonConfig
 ----
 
 [#auto-clean]
@@ -201,9 +201,9 @@ Edit the appropriate event definition under `$\{OPENNMS_HOME}/etc/events/` (or v
 
 Then reload event configuration:
 
-[source, console]
+[source, karaf]
 ----
-${OPENNMS_HOME}/bin/send-event.pl uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName Eventd'
+opennms:send-event -p daemonName=Eventd uei.opennms.org/internal/reloadDaemonConfig
 ----
 
 WARNING: Enabling `auto-clean` is destructive of historical data. The full event log for that alarm collapses to a single row each time the alarm is reduced into. If you rely on a complete event-by-event audit trail, leave `auto-clean` disabled.

@@ -11,7 +11,7 @@ This includes changes like the name of the business service or its attributes, a
 Reload the BSMD configuration with any of the following mechanisms:
 
 * Click the `Reload Daemon` button in the Business Service Editor.
-* Send the `reloadDaemonConfig` event using `send-event.pl` or use the "Manually Send an Event"  UI with parameter `daemonName bsmd`.
+* Send the `reloadDaemonConfig` event with the `opennms:send-event -p daemonName=bsmd uei.opennms.org/internal/reloadDaemonConfig` Karaf shell command, or use the "Manually Send an Event" UI with parameter `daemonName bsmd`.
 * Use the REST API to perform a `POST` request to `/opennms/api/v2/business-services/daemon/reload`.
 
 .Bsmd log file overview

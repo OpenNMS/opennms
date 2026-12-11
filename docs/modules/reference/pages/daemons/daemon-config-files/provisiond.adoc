@@ -59,9 +59,9 @@ Saving them in the web UI, or updating them through the xref:development:rest/co
 Threads that are busy finish their current task before a pool shrinks, and no queued work is lost.
 Sending the event by hand has the same effect:
 
-[source, console]
+[source, karaf]
 ----
-${OPENNMS_HOME}/bin/send-event.pl uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName Provisiond'
+opennms:send-event -p daemonName=Provisiond uei.opennms.org/internal/reloadDaemonConfig
 ----
 
 
