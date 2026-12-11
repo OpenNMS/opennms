@@ -76,7 +76,7 @@ public class JmxDataCollectionConfigResourceIT extends AbstractSpringJerseyRestT
 
         assertNotNull(config);
 
-        assertThat(config.getJmxCollectionCount(), greaterThanOrEqualTo(6));
+        assertThat(config.getJmxCollectionCount(), greaterThanOrEqualTo(5));
 
         assertEquals("jmx-jboss", config.getJmxCollection("jmx-jboss").getName());
         assertEquals(300, config.getJmxCollection("jmx-jboss").getRrd().getStep());

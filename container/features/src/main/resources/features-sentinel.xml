@@ -95,6 +95,8 @@
     <feature name="sentinel-telemetry" start-level="${earlyStartLevel}" description="OpenNMS :: Sentinel :: Telemetry" version="${project.version}">
         <feature>sentinel-timeseries-api</feature>
 
+        <!-- Script engine for the telemetryd-adapters/*.groovy collection scripts -->
+        <feature>groovy</feature>
         <feature version="${netty4Version}">netty</feature>
         <feature>dropwizard-metrics</feature>
         <!-- Needed to bootstrap opennms-core-ipc-sink-api Spring context -->
