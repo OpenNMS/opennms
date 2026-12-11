@@ -47,7 +47,6 @@
             :options="{ title: node.label }"
           >
             <MarkerPopup
-              :baseHref="mainMenu.baseHref"
               :node="node"
               :ipAddress="ipAddressForNode(node)"
               :nodeLabelToAlarmSeverity="nodeLabelToAlarmSeverity"
@@ -101,16 +100,13 @@ import { isNumber } from '@/lib/utils'
 import { useGeolocationStore } from '@/stores/geolocationStore'
 import { useIpInterfacesStore } from '@/stores/ipInterfacesStore'
 import { useMapStore } from '@/stores/mapStore'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { Coordinates, IpInterface, Node } from '@/types'
-import { MainMenu } from '@/types/mainMenu'
 import { TileProviderItem } from '@/types'
 
 const geolocationStore = useGeolocationStore()
 const ipInterfaceStore = useIpInterfacesStore()
 const mapStore = useMapStore()
-const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
 const map = ref()
 const route = useRoute()
@@ -150,7 +146,6 @@ const nodeLabelAlarmSeverityMap = computed(() => mapStore.getNodeAlarmSeverityMa
 const pinIcons = createSeverityMarkerIcons('pin')
 const pinIcon = computed(() =>
   pinIcons(nodes.value.map(node => ({ severity: nodeLabelAlarmSeverityMap.value[node.label], label: node.label }))))
-const mainMenu = computed<MainMenu>(() => menuStore.mainMenu)
 const ipInterfaces = computed<IpInterface[]>(() => ipInterfaceStore.ipInterfaces)
 
 // cached map of node id -> IpInterface list

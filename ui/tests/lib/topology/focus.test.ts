@@ -45,6 +45,13 @@ describe('focusSubgraph', () => {
     expect(focusSubgraph(graph, 'ghost', 2)).toBe(graph)
   })
 
+  it('grows from every focus node, ignoring ids the graph does not hold', () => {
+    expect(ids(focusSubgraph(graph, ['a1', 'a2', 'ghost'], 0))).toEqual(['a1', 'a2'])
+    expect(ids(focusSubgraph(graph, ['a1', 'a2'], 1))).toEqual(['a1', 'a2', 'd1', 'd2'])
+    expect(focusSubgraph(graph, ['ghost'], 1)).toBe(graph)
+    expect(focusSubgraph(graph, [], 1)).toBe(graph)
+  })
+
   it('hops=0 yields just the focus node and no edges', () => {
     const out = focusSubgraph(graph, 'core', 0)
     expect(ids(out)).toEqual(['core'])

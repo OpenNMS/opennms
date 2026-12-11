@@ -23,22 +23,24 @@
 import type { DiscoveredGraph } from '@/types/topology'
 
 /**
- * Reduce a discovered graph to a focus node plus everything within a given
- * number of hops (the legacy "Semantic Zoom Level"). This keeps the on-screen
- * node count bounded on large discovered topologies: pick a node of interest,
- * see its neighborhood, step the radius out as needed.
+ * Reduce a discovered graph to its focus nodes plus everything within a given
+ * number of hops of any of them (the legacy "Semantic Zoom Level"). This keeps
+ * the on-screen node count bounded on large discovered topologies: pick the
+ * nodes of interest, see their neighborhoods, step the radius out as needed.
  *
- * Pure and non-mutating. Returns the same graph unchanged if the focus id
- * isn't present (e.g. it was filtered out by a prior focus) so callers can
- * treat "no/!invalid focus" as "show everything". hops <= 0 yields just the
- * focus node.
+ * Pure and non-mutating. Focus ids the graph does not hold are ignored; with
+ * none left (or none given) the same graph is returned unchanged, so callers
+ * can treat "no/!invalid focus" as "show everything". hops <= 0 yields just
+ * the focus nodes.
  */
 export const focusSubgraph = (
   graph: DiscoveredGraph,
-  focusId: string | null,
+  focus: string | readonly string[] | null,
   hops: number
 ): DiscoveredGraph => {
-  if (focusId === null || !graph.nodes.some(n => n.id === focusId)) {
+  const wanted = new Set(focus === null ? [] : typeof focus === 'string' ? [focus] : focus)
+  const focusIds = graph.nodes.filter(n => wanted.has(n.id)).map(n => n.id)
+  if (focusIds.length === 0) {
     return graph
   }
 
@@ -55,8 +57,8 @@ export const focusSubgraph = (
   }
 
   // BFS out to `hops` rings.
-  const reached = new Set<string>([focusId])
-  let frontier = [focusId]
+  const reached = new Set<string>(focusIds)
+  let frontier = focusIds
   for (let ring = 0; ring < Math.max(0, hops); ring++) {
     const next: string[] = []
     for (const u of frontier) {

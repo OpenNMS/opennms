@@ -83,12 +83,10 @@ public class NodeDetailPageIT extends OpenNMSSeleniumIT {
 
             // Navigate to the node details page, and view the node in the topology
             new NodeDetailsPage(this).open(nodeId).clickLink("Graphs", "Topology Map");
-            final TopologyIT.TopologyUIPage topologyUIPage = new TopologyIT.TopologyUIPage(this, getBaseUrlInternal());
-            topologyUIPage.open();
 
-            // Verify it works
-            Assert.assertEquals(1, topologyUIPage.getFocusedVertices().size());
-            Assert.assertEquals("TestMachine", topologyUIPage.getFocusedVertices().get(0).getLabel());
+            // The link lands on the Vue topology map, focused on the node
+            wait.until(ExpectedConditions.urlMatches(".*#/topology/all-protocols\\?.*focus=placed-" + nodeId + "(&.*)?$"));
+            wait.until(ExpectedConditions.attributeToBe(By.cssSelector(".topology-search-field input"), "value", "TestMachine"));
         } finally {
             deleteTestRequisition();
         }

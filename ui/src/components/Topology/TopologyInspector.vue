@@ -245,7 +245,14 @@ License.
         <div v-if="nodeLoading" class="ti-empty">Loading node…</div>
         <template v-else-if="nodeDetail">
           <div class="ti-node-header">
-            <span class="ti-severity-dot" :style="{ background: severityDotBackground(nodeSeverity) }" />
+            <!-- Nothing for a node with no alarms: an icon there reads as a message. -->
+            <SeverityIcon
+              v-if="nodeSeverity"
+              :severity="nodeSeverity"
+              size="small"
+              :label="nodeSeverityHint"
+              :title="nodeSeverityHint"
+            />
             <span class="ti-node-label">{{ nodeDetail.label }}</span>
           </div>
           <h4 class="ti-section-title">Node Details</h4>
@@ -448,7 +455,8 @@ import { OnmsButton, OnmsCard, OnmsColorPicker, OnmsInputNumber, OnmsInputText, 
 import { useTopologyStore } from '@/stores/topologyStore'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import { isLabelId, isShapeId, nodeIdFromPlacedId } from '@/lib/topology/nodeIds'
-import { severityDotBackground } from '@/components/Topology/severity'
+import SeverityIcon from '@/components/Common/SeverityIcon.vue'
+import { nodeSeverityHintFor } from '@/components/Topology/severity'
 import TopologyInfoTip from '@/components/Topology/TopologyInfoTip.vue'
 import TopologyLocationMap from '@/components/Topology/TopologyLocationMap.vue'
 import {
@@ -683,6 +691,9 @@ const nodeSeverity = computed<string | undefined>(() => {
   const nid = selectedNodeId.value
   return nid !== null ? store.severities[nid] : undefined
 })
+// What the header icon stands for, as its hover text and its name: the green "i" of a node
+// with no alarms says nothing by itself.
+const nodeSeverityHint = computed<string>(() => nodeSeverityHintFor(nodeSeverity.value))
 
 watch(
   selectedId,
@@ -1150,14 +1161,6 @@ const linkLabel = computed<string>({
   margin-right: 0.35rem;
   /* Tokenized: a black hairline is invisible against a dark surface, and this
      token carries rgba(255, 255, 255, 0.24) in the dark theme. */
-  border: 1px solid var(--onms-border-on-surface);
-}
-
-.ti-severity-dot {
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 50%;
-  flex: 0 0 auto;
   border: 1px solid var(--onms-border-on-surface);
 }
 

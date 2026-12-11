@@ -135,7 +135,8 @@ export const deviceIconForSysObjectId = (sysObjectId?: string | null): DeviceIco
 
 // --- SVG glyphs (white, transparent background) ---------------------------
 // Drawn over the node's severity-colored disc by sigma's node-image program
-// (drawingMode 'background'), so the glyph reads on any severity color.
+// (drawingMode 'background'). White suits the default node color; over a
+// severity color deviceIconImage redraws them in the palette's foreground.
 const stroke =
   'fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'
 
@@ -253,16 +254,30 @@ export const DEVICE_ICON_SVG: Record<DeviceIconId, string> = {
  */
 const badgedIcons = new Map<string, string>()
 
-export const deviceIconImage = (iconId: DeviceIconId, powerState?: PowerState | null): string => {
-  if (!powerState) {
+const GLYPH_WHITE = '#ffffff'
+// The color goes into SVG markup, so anything but a plain hex color stays white.
+const HEX_COLOR = /^#[0-9a-f]{3,8}$/i
+
+/**
+ * `color` redraws the glyph (not the badge) in the severity palette's foreground,
+ * so it stays legible on the lighter severity colors where white washes out.
+ */
+export const deviceIconImage = (
+  iconId: DeviceIconId,
+  powerState?: PowerState | null,
+  color?: string
+): string => {
+  const glyphColor = color && HEX_COLOR.test(color) ? color.toLowerCase() : GLYPH_WHITE
+  if (!powerState && glyphColor === GLYPH_WHITE) {
     return DEVICE_ICON_SVG[iconId]
   }
-  const key = `${iconId}:${powerState}`
+  const key = `${iconId}:${powerState ?? ''}:${glyphColor}`
   const cached = badgedIcons.get(key)
   if (cached) {
     return cached
   }
-  const url = toDataUrl(GLYPHS[iconId] + badgeSvg(powerState))
+  const glyph = glyphColor === GLYPH_WHITE ? GLYPHS[iconId] : GLYPHS[iconId].replaceAll(GLYPH_WHITE, glyphColor)
+  const url = toDataUrl(glyph + (powerState ? badgeSvg(powerState) : ''))
   badgedIcons.set(key, url)
   return url
 }

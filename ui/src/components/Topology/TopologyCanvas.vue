@@ -29,6 +29,7 @@ License.
 
 <template>
   <div
+    ref="rootEl"
     class="topology-canvas-root"
     :class="{ 'is-drop-target': isDropHover, 'is-link-draw-mode': store.isLinkDrawMode, 'is-hovering-link': hoveredLinkId !== null }"
     @dragenter.prevent="onDragEnter"
@@ -138,6 +139,18 @@ License.
         </text>
       </template>
     </svg>
+    <!-- Focus rings: an outline in the label color around each focus node, the
+         same color as its label's pill. Below the canvases, mouse-inert. -->
+    <svg v-if="store.focusNodeId !== null && store.discoveredGraph !== null" class="topology-focus-ring-layer">
+      <circle
+        v-for="ring in focusRings(cameraVersion)"
+        :key="ring.id"
+        :cx="ring.cx"
+        :cy="ring.cy"
+        :r="ring.r"
+        class="topology-focus-ring"
+      />
+    </svg>
     <div v-if="!webglAvailable" class="topology-no-webgl" role="alert">
       <h3 class="topology-no-webgl__title">This view needs WebGL</h3>
       <p>
@@ -146,6 +159,19 @@ License.
       </p>
     </div>
     <div v-show="webglAvailable" ref="canvasEl" class="topology-canvas" />
+    <!-- Severity badges: the shared severity icon on the corner of each node
+         with an alarm of Warning or above, so severity is not carried by
+         color alone. Above the canvases, mouse-inert. -->
+    <div class="topology-severity-badge-layer">
+      <SeverityIcon
+        v-for="badge in severityBadges(cameraVersion)"
+        :key="badge.id"
+        :severity="badge.severity"
+        size="small"
+        class="topology-severity-badge"
+        :style="badge.style"
+      />
+    </div>
     <!-- Tile attribution, above the canvases so its links can be followed; the
          tile licences ask for it to be shown. From the server's own config. -->
     <!-- eslint-disable-next-line vue/no-v-html -->
@@ -268,7 +294,15 @@ import { drawOnCanvas } from '@sigma/export-image'
 import { PALETTE_DRAG_MIME, type PaletteDragPayload } from '@/components/Topology/dragTypes'
 import { useTopologyStore } from '@/stores/topologyStore'
 import { useAppStore } from '@/stores/appStore'
+import SeverityIcon from '@/components/Common/SeverityIcon.vue'
 import { DEFAULT_NODE_COLOR, createSeverityColors } from '@/components/Topology/severity'
+import {
+  BADGE_ICON_PX,
+  BADGE_MAX_COUNT,
+  BADGE_MIN_NODE_RADIUS,
+  badgeGeometry,
+  hasSeverityBadge
+} from '@/components/Topology/severityBadges'
 import { readCssColor } from '@/lib/themeColors'
 import {
   DEVICE_ICON_SVG,
@@ -333,14 +367,16 @@ const severityColors = createSeverityColors()
  * glyph key -> its data URL. Unknown values (e.g. a stale glyph key) resolve
  * to undefined so the automatic icon takes over rather than a broken image.
  */
-const iconOverrideUrl = (override: string | undefined): string | undefined => {
+const iconOverrideUrl = (override: string | undefined, glyphColor?: string): string | undefined => {
   if (!override) {
     return undefined
   }
   if (override.startsWith('asset:')) {
     return assetUrl(override.slice('asset:'.length))
   }
-  return DEVICE_ICON_SVG[override as keyof typeof DEVICE_ICON_SVG]
+  return override in DEVICE_ICON_SVG
+    ? deviceIconImage(override as keyof typeof DEVICE_ICON_SVG, null, glyphColor)
+    : undefined
 }
 
 /**
@@ -354,6 +390,7 @@ const emit = defineEmits<{
   (e: 'clear-focus'): void
 }>()
 
+const rootEl = ref<HTMLDivElement>()
 const canvasEl = ref<HTMLDivElement>()
 
 // Probed once: the answer cannot change within a page, and each probe costs a
@@ -643,12 +680,16 @@ const mountSigma = (g: Graph) => {
       // Prefer the node's own id attribute over parsing the canvas id: a
       // discovered graph can put several vertices on one node, in which case the
       // canvas id cannot encode it (see discoveredNodeCanvasId).
-      const paletteId = paletteIdFromPlacedId(node)
-      const nodeIdAttr = typeof attrs.nodeId === 'number' ? attrs.nodeId : null
-      const resolvedNodeId = nodeIdAttr
-        ?? (paletteId !== null && /^\d+$/.test(paletteId) ? Number(paletteId) : null)
+      const resolvedNodeId = onmsNodeIdOf(node, attrs.nodeId)
       // All nodes render at the store's (density-defaulted, slider-adjustable) size.
       let res: typeof attrs = { ...attrs, size: store.nodeSize }
+      if (isFocusNode(node)) {
+        // Sigma drops labels it judges crowded; the focus is the one that must stay.
+        res = { ...res, forceLabel: true, size: store.nodeSize * FOCUS_NODE_SCALE, focusLabel: true }
+      } else if (store.discoveredGraph !== null && store.focusNodeIds.length > 0) {
+        // Around a focus, the other labels step back so the focus labels are the strong text.
+        res = { ...res, quietLabel: true }
+      }
       if (parkedIds.value.has(node)) {
         // The strip is laid out for labels on the right, and sigma would
         // otherwise drop labels it judges crowded.
@@ -657,17 +698,21 @@ const mountSigma = (g: Graph) => {
           res = { ...res, hidden: true }
         }
       }
+      // Glyphs are white for the default node color; on a severity color they
+      // take the palette's foreground, as the severity icons elsewhere do.
+      let glyphColor: string | undefined
       if (resolvedNodeId !== null) {
         const severity = store.severities[resolvedNodeId]
         if (severity) {
           res = { ...res, color: severityColors.colorFor(severity) }
+          glyphColor = severityColors.foregroundFor(severity)
         }
       }
       // Icon resolution, most specific first: a user-chosen override, then the
       // provider's own icon key, then the node's sysObjectId. The provider key
       // is checked outside the node branch because the vertices that most need
       // an icon -- a datacenter, a network, a datastore -- have no node at all.
-      const overrideUrl = iconOverrideUrl(attrs.iconOverride as string | undefined)
+      const overrideUrl = iconOverrideUrl(attrs.iconOverride as string | undefined, glyphColor)
       if (overrideUrl) {
         return { ...res, type: 'image', image: overrideUrl }
       }
@@ -677,12 +722,12 @@ const mountSigma = (g: Graph) => {
         return {
           ...res,
           type: 'image',
-          image: deviceIconImage(providerIcon, powerStateForIconKey(providerKey))
+          image: deviceIconImage(providerIcon, powerStateForIconKey(providerKey), glyphColor)
         }
       }
       const iconId = resolvedNodeId !== null ? store.nodeIconIds[resolvedNodeId] : undefined
       if (iconId) {
-        return { ...res, type: 'image', image: DEVICE_ICON_SVG[iconId] }
+        return { ...res, type: 'image', image: deviceIconImage(iconId, null, glyphColor) }
       }
       return res
     },
@@ -2453,6 +2498,96 @@ const SHAPE_MIN_DRAW_PX = 8
 let shapeIdSequence = 0
 const newShapeId = () => `${SHAPE_PREFIX}${Date.now()}-${shapeIdSequence++}`
 
+/**
+ * The OnmsNode id behind a canvas node. The node's own id attribute wins over
+ * parsing the canvas id (see the nodeReducer).
+ */
+const onmsNodeIdOf = (canvasId: string, nodeIdAttr: unknown): number | null => {
+  if (typeof nodeIdAttr === 'number') {
+    return nodeIdAttr
+  }
+  const paletteId = paletteIdFromPlacedId(canvasId)
+  return paletteId !== null && /^\d+$/.test(paletteId) ? Number(paletteId) : null
+}
+
+/**
+ * A badge for each on-screen node with an alarm worth one. Nothing while nodes
+ * are drawn too small or there would be too many: color alone carries then.
+ */
+const severityBadges = (
+  _cameraVersion: number
+): { id: string, severity: string, style: Record<string, string> }[] => {
+  void _cameraVersion
+  const s = sigma
+  const g = graph
+  if (!s || !g) {
+    return []
+  }
+  const radius = s.scaleSize(store.nodeSize)
+  if (radius < BADGE_MIN_NODE_RADIUS) {
+    return []
+  }
+  const { width, height } = s.getDimensions()
+  const badges: { id: string, severity: string, style: Record<string, string> }[] = []
+  // Deliberately reads the map up front: only alarmed nodes are projected.
+  const severities = store.severities
+  let tooMany = false
+  g.forEachNode((id, attrs) => {
+    if (tooMany || parkedHidden.has(id)) {
+      return
+    }
+    const nodeId = onmsNodeIdOf(id, attrs.nodeId)
+    const severity = nodeId !== null ? severities[nodeId] : undefined
+    if (!severity || !hasSeverityBadge(severity)) {
+      return
+    }
+    const geometry = badgeGeometry(toViewport({ x: attrs.x, y: attrs.y }), radius * focusScale(id))
+    if (!geometry || geometry.x < 0 || geometry.y < 0 || geometry.x > width || geometry.y > height) {
+      return
+    }
+    if (badges.length >= BADGE_MAX_COUNT) {
+      tooMany = true
+      return
+    }
+    badges.push({
+      id,
+      severity,
+      style: {
+        left: `${geometry.x}px`,
+        top: `${geometry.y}px`,
+        transform: `translate(-50%, -50%) scale(${geometry.size / BADGE_ICON_PX})`
+      }
+    })
+  })
+  return tooMany ? [] : badges
+}
+
+/** How much larger than the rest a focus node is drawn. */
+const FOCUS_NODE_SCALE = 1.4
+const isFocusNode = (id: string): boolean => store.discoveredGraph !== null && store.focusNodeIds.includes(id)
+const focusScale = (id: string): number => (isFocusNode(id) ? FOCUS_NODE_SCALE : 1)
+
+/** Gap between a focus node's disc and its ring, and the ring's width, px. */
+const FOCUS_RING_GAP = 3
+const FOCUS_RING_WIDTH = 3
+
+/** A ring around each focus node, viewport px. */
+const focusRings = (_cameraVersion: number): { id: string, cx: number, cy: number, r: number }[] => {
+  void _cameraVersion
+  const s = sigma
+  const g = graph
+  if (!s || !g) {
+    return []
+  }
+  const r = s.scaleSize(store.nodeSize * FOCUS_NODE_SCALE) + FOCUS_RING_GAP + FOCUS_RING_WIDTH / 2
+  return store.focusNodeIds
+    .filter(id => g.hasNode(id) && !parkedHidden.has(id))
+    .map((id) => {
+      const v = toViewport({ x: g.getNodeAttribute(id, 'x'), y: g.getNodeAttribute(id, 'y') })
+      return { id, cx: v.x, cy: v.y, r }
+    })
+}
+
 /** Shapes render for custom views only (discovered graphs are read-only). */
 const visibleShapes = computed<CanvasShape[]>(() =>
   store.discoveredGraph === null && !geoShown.value ? store.shapes : []
@@ -2773,7 +2908,7 @@ const labelAnchor = (
 /** Sigma's label drawer, with the anchor moved by the view's placement. */
 const drawPlacedNodeLabel = (
   context: CanvasRenderingContext2D,
-  data: { x: number; y: number; size: number; label?: string | null },
+  data: { x: number; y: number; size: number; label?: string | null; focusLabel?: boolean; quietLabel?: boolean },
   settings: { labelSize: number; labelFont: string; labelWeight: string; labelColor: { color?: string }}
 ) => {
   if (!data.label) {
@@ -2781,7 +2916,27 @@ const drawPlacedNodeLabel = (
   }
   const { labelSize: size, labelFont: font, labelWeight: weight } = settings
   const anchor = labelAnchor(data, size)
-  context.fillStyle = settings.labelColor.color ?? '#000'
+  const color = settings.labelColor.color ?? '#000'
+  if (data.focusLabel) {
+    // A focus node's label: bold on a pill of the label color, the text in the page's.
+    const PAD_X = 6
+    const PAD_Y = 3
+    context.font = `bold ${size}px ${font}`
+    const width = context.measureText(data.label).width
+    const left = anchor.align === 'center' ? anchor.x - width / 2 : anchor.x
+    // Clear of the disc in the direction the label already sits.
+    const shift = anchor.align === 'left' ? PAD_X : 0
+    const lift = anchor.align === 'center' ? (anchor.y < data.y ? -PAD_Y : PAD_Y) : 0
+    context.fillStyle = color
+    context.beginPath()
+    context.roundRect(left + shift - PAD_X, anchor.y + lift - size * 0.85 - PAD_Y, width + 2 * PAD_X, size + 2 * PAD_Y, (size + 2 * PAD_Y) / 2)
+    context.fill()
+    context.fillStyle = themeColor('--onms-background', '#ffffff')
+    context.textAlign = 'left'
+    context.fillText(data.label, left + shift, anchor.y + lift)
+    return
+  }
+  context.fillStyle = data.quietLabel ? themeColor('--onms-secondary-text-on-surface', color) : color
   context.font = `${weight} ${size}px ${font}`
   context.textAlign = anchor.align
   context.fillText(data.label, anchor.x, anchor.y)
@@ -3103,6 +3258,57 @@ const exportImage = async (fileName: string, format: 'png' | 'jpeg' = 'png'): Pr
   }
 }
 
+/** The focus rings, as on screen: under the nodes. */
+const drawFocusRings = (ctx: CanvasRenderingContext2D, ratio: number) => {
+  ctx.strokeStyle = themeColor('--onms-primary-text-on-surface', '#000000')
+  ctx.lineWidth = FOCUS_RING_WIDTH * ratio
+  for (const ring of focusRings(cameraVersion.value)) {
+    ctx.beginPath()
+    ctx.arc(ring.cx * ratio, ring.cy * ratio, ring.r * ratio, 0, 2 * Math.PI)
+    ctx.stroke()
+  }
+}
+
+/**
+ * The severity badges, copied from the ones on screen so the export cannot
+ * drift from the shared icons: each one's disc, then its icon as an image.
+ */
+const drawSeverityBadges = async (ctx: CanvasRenderingContext2D, ratio: number) => {
+  const origin = canvasEl.value?.getBoundingClientRect()
+  if (!rootEl.value || !origin) {
+    return
+  }
+  for (const badge of Array.from(rootEl.value.querySelectorAll<HTMLElement>('.topology-severity-badge'))) {
+    const rect = badge.getBoundingClientRect()
+    const style = getComputedStyle(badge)
+    const cx = (rect.left - origin.left + rect.width / 2) * ratio
+    const cy = (rect.top - origin.top + rect.height / 2) * ratio
+    const r = (rect.width / 2) * ratio
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, 2 * Math.PI)
+    ctx.fillStyle = style.backgroundColor
+    ctx.fill()
+    const svg = badge.querySelector('svg')
+    if (!svg) {
+      continue
+    }
+    const copy = svg.cloneNode(true) as SVGElement
+    copy.setAttribute('fill', style.color)
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`
+    const image = new Image()
+    const loaded = await new Promise<boolean>((resolve) => {
+      image.onload = () => resolve(true)
+      image.onerror = () => resolve(false)
+      image.src = url
+    })
+    if (loaded) {
+      // The icon is 18px in the 20px badge.
+      const side = 2 * r * 0.9
+      ctx.drawImage(image, cx - side / 2, cy - side / 2, side, side)
+    }
+  }
+}
+
 const renderExport = async (fileName: string, format: 'png' | 'jpeg'): Promise<ExportMapResult> => {
   if (!sigma) {
     return
@@ -3139,7 +3345,10 @@ const renderExport = async (fileName: string, format: 'png' | 'jpeg'): Promise<E
     tilesDrawn = await drawGeomapTiles(ctx, ratio)
     drawGeomapOverlays(ctx, ratio, width, height)
   }
+  const overlayRatio = out.width / sigma.getDimensions().width
+  drawFocusRings(ctx, overlayRatio)
   ctx.drawImage(scene, 0, 0)
+  await drawSeverityBadges(ctx, overlayRatio)
   const blob = await new Promise<Blob | null>(resolve => out.toBlob(resolve, `image/${format}`))
   if (!blob) {
     return
@@ -3912,6 +4121,34 @@ defineExpose({
   height: 100%;
   overflow: hidden;
   pointer-events: none;
+}
+
+.topology-severity-badge-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.topology-severity-badge {
+  position: absolute;
+  /* Separates the badge from a node disc of the same color. */
+  box-shadow: 0 0 0 1.5px var(--onms-background);
+}
+
+.topology-focus-ring-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.topology-focus-ring {
+  fill: none;
+  stroke: var(--onms-primary-text-on-surface);
+  stroke-width: 3;
 }
 
 .topology-shape {

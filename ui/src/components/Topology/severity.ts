@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { severityColorVar } from '@/lib/severity'
+import { severityColorVar, severityKey, severityName } from '@/lib/severity'
 import { readCssColor } from '@/lib/themeColors'
 
 /**
@@ -41,6 +41,11 @@ export interface SeverityColors {
    * color, not a CSS variable). Falls back to the default node color.
    */
   colorFor: (severity?: string) => string
+  /**
+   * The color the palette pairs with colorFor's, for a glyph drawn on the node's
+   * disc; undefined when there is no severity or the token cannot be read.
+   */
+  foregroundFor: (severity?: string) => string | undefined
   /** Forgets the colors read so far; call it when the theme changes, before repainting. */
   clear: () => void
 }
@@ -71,9 +76,26 @@ export const createSeverityColors = (): SeverityColors => {
     return color
   }
 
-  return { colorFor, clear: () => cache.clear() }
+  const foregroundFor = (severity?: string): string | undefined => {
+    if (!severity) {
+      return undefined
+    }
+    const token = `--onms-severity-${severityKey(severity)}-fg`
+    const cached = cache.get(token)
+    if (cached !== undefined) {
+      return cached
+    }
+    const color = readCssColor(token)
+    if (!color) {
+      return undefined
+    }
+    cache.set(token, color)
+    return color
+  }
+
+  return { colorFor, foregroundFor, clear: () => cache.clear() }
 }
 
-/** CSS background for a severity dot: follows the theme without a store. */
-export const severityDotBackground = (severity?: string): string =>
-  severity ? `var(${severityColorVar(severity)})` : DEFAULT_NODE_COLOR
+/** What a node's rolled-up severity icon stands for, for its hover text and accessible name. */
+export const nodeSeverityHintFor = (severity: string | null | undefined): string =>
+  severity ? `Highest alarm severity: ${severityName(severity)}` : 'No active alarms'

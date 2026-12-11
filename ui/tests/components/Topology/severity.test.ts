@@ -24,7 +24,7 @@ import { afterEach, describe, it, expect } from 'vitest'
 import {
   DEFAULT_NODE_COLOR,
   createSeverityColors,
-  severityDotBackground
+  nodeSeverityHintFor
 } from '@/components/Topology/severity'
 
 const root = document.documentElement
@@ -32,6 +32,7 @@ const root = document.documentElement
 describe('topology severity utilities', () => {
   afterEach(() => {
     root.style.removeProperty('--onms-severity-major-bg')
+    root.style.removeProperty('--onms-severity-major-fg')
   })
 
   describe('createSeverityColors', () => {
@@ -78,10 +79,24 @@ describe('topology severity utilities', () => {
     })
   })
 
-  describe('severityDotBackground', () => {
-    it('is a var() reference for a severity and the default otherwise', () => {
-      expect(severityDotBackground('MAJOR')).toBe('var(--onms-severity-major-bg)')
-      expect(severityDotBackground(undefined)).toBe(DEFAULT_NODE_COLOR)
+  describe('foregroundFor', () => {
+    it('reads the palette foreground paired with the severity color', () => {
+      const { foregroundFor } = createSeverityColors()
+      root.style.setProperty('--onms-severity-major-fg', '#0a0c1b')
+      expect(foregroundFor('MAJOR')).toBe('#0a0c1b')
     })
+
+    it('is undefined without a severity or a readable token, leaving the glyph white', () => {
+      const { foregroundFor } = createSeverityColors()
+      expect(foregroundFor()).toBeUndefined()
+      expect(foregroundFor('MAJOR')).toBeUndefined()
+    })
+  })
+})
+
+describe('nodeSeverityHintFor', () => {
+  it('names the severity, or says there are no alarms', () => {
+    expect(nodeSeverityHintFor('MAJOR')).toBe('Highest alarm severity: Major')
+    expect(nodeSeverityHintFor(undefined)).toBe('No active alarms')
   })
 })
