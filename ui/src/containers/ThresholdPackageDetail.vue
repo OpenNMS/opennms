@@ -42,6 +42,7 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import PackageAddressEditor from '@/components/ThresholdConfiguration/Package/PackageAddressEditor.vue'
@@ -65,6 +66,7 @@ const groupStore = useThresholdGroupStore()
 const { report } = useActionFeedback()
 
 const packageName = computed(() => nameFromParam(route.params.name))
+usePageTitle(packageName)
 const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
 
 const breadcrumbs = computed<BreadCrumb[]>(() => ([

@@ -94,6 +94,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import FormField from '@/components/Common/FormField.vue'
 import ParameterListEditor from '@/components/ThresholdConfiguration/Common/ParameterListEditor.vue'
 import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
@@ -127,6 +128,8 @@ const hasService = ref(false)
 const draft = ref<ThreshdService>(getDefaultThreshdService())
 
 const packageName = computed(() => nameFromParam(route.params.name))
+// on create too: the package the new service goes in
+usePageTitle(packageName)
 const index = computed(() => indexFromParam(route.params.index))
 const isCreate = computed(() => index.value < 0)
 

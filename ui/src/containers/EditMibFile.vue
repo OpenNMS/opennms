@@ -38,6 +38,7 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import { OnmsButton } from '@opennms/onms-ui'
 import { VAceEditor } from 'vue3-ace-editor'
 import 'ace-builds/src-noconflict/mode-text'
@@ -58,6 +59,7 @@ const menuStore = useMenuStore()
 const snackbar = useSnackbar()
 
 const fileName = computed(() => String(route.query.name ?? ''))
+usePageTitle(fileName)
 const content = ref('')
 const originalContent = ref('')
 const isLoading = ref(false)

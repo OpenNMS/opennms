@@ -25,6 +25,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNodeLabels, getOutageApplicability, getScheduledOutage, saveScheduledOutage, scheduledOutageExists, setNotificationMembership, setPackageMembership } from '@/services/scheduledOutagesService'
+import { pageItemName } from '@/composables/usePageTitle'
 
 const push = vi.fn()
 const replace = vi.fn()
@@ -531,5 +532,14 @@ describe('ScheduledOutageEditor.vue', () => {
     expect(wrapper.find('[data-test="picker-interface-item"]').text()).toContain('10.0.0.1')
     expect(wrapper.find('[data-test="time-row"]').text()).toContain('Monday 01:00:00')
     expect(wrapper.find('[data-test="time-empty"]').exists()).toBe(false)
+  })
+
+  it('puts the outage name in the page title', async () => {
+    vi.mocked(getScheduledOutage).mockResolvedValue({
+      name: 'nightly', type: 'daily', time: [{ begins: '01:00:00', ends: '02:00:00' }], node: [], interface: [{ address: 'match-any' }]
+    } as any)
+    await mountPage()
+
+    expect(pageItemName.value).toBe('nightly')
   })
 })

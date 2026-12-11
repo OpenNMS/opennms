@@ -145,6 +145,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 
 import { OnmsButton, OnmsCard, OnmsConfirmationDialog, OnmsIcon, OnmsSelect } from '@opennms/onms-ui'
 import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
@@ -192,6 +193,7 @@ const route = useRoute()
 const router = useRouter()
 
 const name = String(route.query.name ?? '')
+usePageTitle(name)
 // cleared when the name turns out to exist, so Create cannot replace that outage
 const isNew = ref(route.query.new === 'true')
 

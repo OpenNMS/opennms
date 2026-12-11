@@ -7,6 +7,7 @@ import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 
 const { showSnackBarMock, pushMock, route, leaveGuard } = vi.hoisted(() => ({
   showSnackBarMock: vi.fn(),
@@ -185,5 +186,20 @@ describe('ThresholdServiceEdit.vue', () => {
 
     leaveGuard.value?.({ name: 'Threshold Configuration', params: {}})
     expect(store.clearCurrentPackage).toHaveBeenCalled()
+  })
+
+  describe('page title', () => {
+    it('puts the package name in the page title when editing', async () => {
+      await mountComponent()
+
+      expect(pageItemName.value).toBe('example1')
+    })
+
+    it('puts the parent package name in the page title when creating', async () => {
+      route.params = { name: 'example1' }
+      await mountComponent()
+
+      expect(pageItemName.value).toBe('example1')
+    })
   })
 })

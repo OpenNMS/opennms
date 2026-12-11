@@ -6,10 +6,11 @@ import { ThresholdDefinitionKind } from '@/lib/thresholdValidator'
 import { useMenuStore } from '@/stores/menuStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import { createTestingPinia } from '@pinia/testing'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 
 const { showSnackBarMock, pushMock, replaceMock, routeParams } = vi.hoisted(() => ({
   showSnackBarMock: vi.fn(),
@@ -132,5 +133,13 @@ describe('ThresholdGroupDetail.vue', () => {
     expect(items).toHaveLength(3)
     expect(items[1]).toMatchObject({ label: 'Threshold Configuration', to: '/threshold-config' })
     expect(items[2]).toMatchObject({ label: 'mib2', position: 'last' })
+  })
+
+  it('puts the group name in the page title', async () => {
+    routeParams.value = { name: 'CPU 90%' }
+    mountComponent()
+    await flushPromises()
+
+    expect(pageItemName.value).toBe('CPU 90%')
   })
 })

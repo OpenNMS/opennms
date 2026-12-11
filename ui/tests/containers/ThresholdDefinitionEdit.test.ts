@@ -7,6 +7,7 @@ import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 
 const { showSnackBarMock, pushMock, route } = vi.hoisted(() => ({
   showSnackBarMock: vi.fn(),
@@ -150,5 +151,20 @@ describe('ThresholdDefinitionEdit.vue', () => {
     await mountComponent()
 
     expect(wrapper.find('[data-test="threshold-edit-not-found"]').text()).toContain('read only')
+  })
+
+  describe('page title', () => {
+    it('puts the group name in the page title when editing', async () => {
+      await mountComponent()
+
+      expect(pageItemName.value).toBe('mib2')
+    })
+
+    it('puts the parent group name in the page title when creating', async () => {
+      route.params = { name: 'mib2', kind: 'threshold' }
+      await mountComponent()
+
+      expect(pageItemName.value).toBe('mib2')
+    })
   })
 })
