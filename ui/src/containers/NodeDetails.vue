@@ -135,6 +135,7 @@ import NodeSystemInfoPanel from '@/components/Nodes/NodeDetails/NodeSystemInfoPa
 import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import useRole from '@/composables/useRole'
+import usePageTitle from '@/composables/usePageTitle'
 import { useMenuStore } from '@/stores/menuStore'
 import { NodeDetailsTab, useNodeStore } from '@/stores/nodeStore'
 import { BreadCrumb, Node } from '@/types'
@@ -213,6 +214,13 @@ const fetchNode = async (id: string) => {
 // The tabs read route.params.id themselves (useActiveNodeId), so they mount only once the route
 // holds a canonical node id; a foreign id is resolved and replaced first.
 const { lookupValue, pageState, followRoute } = useNodeRouteResolution(() => props.id ?? '', nodeDetailsRoute, fetchNode)
+
+// Only the route's own node: on a move to another node the store still holds the last one until the fetch lands.
+usePageTitle(() => {
+  const node = nodeStore.node
+
+  return pageState.value === 'node' && node?.label && String(node.id) === props.id ? node.label : null
+})
 
 const heading = computed<string>(() => {
   if (pageState.value !== 'node') {
