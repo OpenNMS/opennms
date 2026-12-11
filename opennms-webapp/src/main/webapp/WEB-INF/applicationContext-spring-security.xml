@@ -86,6 +86,14 @@
     <intercept-url pattern="/rest/config/**" method="PUT"    access="hasAnyRole('ROLE_ADMIN')"/>
     <intercept-url pattern="/rest/config/**" method="DELETE" access="hasAnyRole('ROLE_ADMIN')"/>
     <intercept-url pattern="/rest/config/**" method="PATCH"  access="hasAnyRole('ROLE_ADMIN')"/>
+
+    <!-- NMS-20714: Config Manager writes are administrative. A CM write persists a configuration
+         that the server reads back and can run, so require ROLE_ADMIN, the same as /rest/config.
+         These rules must precede the general /rest/** rules (first match wins). -->
+    <intercept-url pattern="/rest/cm/**" method="POST"   access="hasRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/cm/**" method="PUT"    access="hasRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/cm/**" method="DELETE" access="hasRole('ROLE_ADMIN')"/>
+
     <intercept-url pattern="/rest/info" method="GET" access="hasAnyRole('ROLE_REST','ROLE_ADMIN','ROLE_MOBILE','ROLE_USER')"/>
 
     <!-- NMS-20685: group writes are administrative. A group is written to groups.xml under
