@@ -100,6 +100,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 
 import ChangeEventConfigSourceStatusDialog from '@/components/EventConfigurationDetail/Dialog/ChangeEventConfigSourceStatusDialog.vue'
 import DeleteEventConfigSourceDialog from '@/components/EventConfigurationDetail/Dialog/DeleteEventConfigSourceDialog.vue'
@@ -116,6 +117,13 @@ import { format } from 'date-fns-tz'
 const store = useEventConfigDetailStore()
 const router = useRouter()
 const route = useRoute()
+
+// Only the route's own source: the store outlives the page and still holds the last one until the fetch lands.
+usePageTitle(() => {
+  const source = store.selectedSource
+
+  return source && String(source.id) === String(route.params.id) ? source.name : null
+})
 
 const onAddEventClick = (source: EventConfigSource) => {
   const modificationStore = useEventModificationStore()

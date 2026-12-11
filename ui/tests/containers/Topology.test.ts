@@ -24,6 +24,7 @@ import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 import { computed, defineComponent, h, nextTick } from 'vue'
 import { createRouter, createWebHashHistory, matchedRouteKey } from 'vue-router'
 import Topology from '@/containers/Topology.vue'
@@ -739,5 +740,17 @@ describe('Topology unsaved changes', () => {
       .find(d => d.textContent?.includes('unsaved changes'))
     await click('Discard', again!)
     expect(open).toHaveBeenCalledWith('v2')
+  })
+})
+
+describe('Topology page title', () => {
+  afterEach(() => {
+    unmountAll()
+  })
+
+  it('puts the open view\'s name in the page title', async () => {
+    await mountPage()
+
+    expect(pageItemName.value).toBe('Core switches')
   })
 })

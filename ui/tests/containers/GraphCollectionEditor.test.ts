@@ -24,6 +24,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 import GraphCollectionEditor from '@/containers/GraphCollectionEditor.vue'
 
 const {
@@ -377,5 +378,35 @@ describe('GraphCollectionEditor.vue', () => {
     const fresh = await mountEditor()
     await fresh.find('[data-test="cancel"]').trigger('click')
     expect(push).toHaveBeenLastCalledWith('/graph-collections')
+  })
+
+  describe('page title', () => {
+    it('titles the page with the saved collection title, not what is being typed', async () => {
+      const wrapper = await mountEditor({ id: '4' })
+
+      expect(pageItemName.value).toBe('Core')
+
+      await wrapper.find('[data-test="title"]').setValue('Edited')
+      expect(pageItemName.value).toBe('Core')
+
+      wrapper.unmount()
+    })
+
+    it('has no item name for a new collection', async () => {
+      const wrapper = await mountEditor()
+
+      expect(pageItemName.value).toBeNull()
+
+      wrapper.unmount()
+    })
+
+    it('has no item name for a copy, which is not saved yet', async () => {
+      query.from = '4'
+      const wrapper = await mountEditor()
+
+      expect(pageItemName.value).toBeNull()
+
+      wrapper.unmount()
+    })
   })
 })

@@ -156,6 +156,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 
 import { OnmsButton, OnmsCheckbox, OnmsColumn, OnmsConfirmationDialog, OnmsDialog, OnmsIconButton, OnmsInputNumber, OnmsInputText, OnmsTable } from '@opennms/onms-ui'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
@@ -213,6 +214,9 @@ let etag: string | null = null
 
 const loading = ref(true)
 const loadError = ref('')
+// The stored collection's title, for the browser title: not form.title, which follows each keystroke.
+const savedTitle = ref<string | null>(null)
+usePageTitle(savedTitle)
 const saving = ref(false)
 const submitted = ref(false)
 const problems = ref<string[]>([])
@@ -265,6 +269,7 @@ const loadStored = async (id: number, asCopy: boolean) => {
     etag = null
   } else {
     etag = stored.payload.etag
+    savedTitle.value = stored.payload.collection.title
   }
 }
 
@@ -288,6 +293,7 @@ let leaveApproved = false
 // back to a blank new collection; the same component instance serves new, copy and edit routes
 const resetForm = () => {
   form.title = ''
+  savedTitle.value = null
   form.showTimespanButton = false
   form.showGraphtypeButton = false
   form.graphsPerLine = 0

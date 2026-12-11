@@ -324,6 +324,7 @@ import Options from '@opennms/onms-ui/icons/action/Options.vue'
 import SearchIcon from '@opennms/onms-ui/icons/action/Search.vue'
 import ContentCopy from '@opennms/onms-ui/icons/action/ContentCopy.vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import TopologyCanvas from '@/components/Topology/TopologyCanvas.vue'
 import TopologyToolStrip from '@/components/Topology/TopologyToolStrip.vue'
 import TopologySidePanel from '@/components/Topology/TopologySidePanel.vue'
@@ -347,6 +348,8 @@ import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 const store = useTopologyStore()
 const { showToast } = useOnmsToast()
 const route = useRoute()
+
+usePageTitle(() => store.currentView?.name)
 const router = useRouter()
 
 const canvasRef = ref<InstanceType<typeof TopologyCanvas> | null>(null)
