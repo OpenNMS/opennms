@@ -23,12 +23,14 @@
 import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
+  forecastLocation,
   graphsLocation,
   nodeGraphsLocation,
   pickerLocation,
   readGraphsRequest,
   readQueryList,
-  readReports
+  readReports,
+  singleGraphLocation
 } from '@/lib/resourceGraphLinks'
 
 describe('resourceGraphLinks', () => {
@@ -61,6 +63,17 @@ describe('resourceGraphLinks', () => {
     it('adds reports when there are some', () => {
       expect(nodeGraphsLocation('1', ['icmp'])).toEqual({ path: '/resource-graphs/graphs', query: { node: '1', reports: ['icmp'] }})
       expect(nodeGraphsLocation('1', [])).toEqual({ path: '/resource-graphs/graphs', query: { node: '1' }})
+    })
+  })
+
+  describe('singleGraphLocation and forecastLocation', () => {
+    it('encode each part as one path segment', () => {
+      expect(singleGraphLocation('C: /var', 'hrStorage', 'node[1].hrStorageIndex[/var]')).toEqual({
+        path: '/resource-graphs/graphs/C%3A%20%2Fvar/hrStorage/node%5B1%5D.hrStorageIndex%5B%2Fvar%5D'
+      })
+      expect(forecastLocation('one', 'icmp', 'node[1].responseTime[10.0.0.1]')).toEqual({
+        path: '/resource-graphs/forecast/one/icmp/node%5B1%5D.responseTime%5B10.0.0.1%5D'
+      })
     })
   })
 

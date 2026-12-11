@@ -55,6 +55,19 @@ export const graphsLocation = (resourceIds: string[], reports?: string[]): Route
 export const nodeGraphsLocation = (node: string, reports?: string[]): RouteLocationRaw =>
   ({ path: GRAPHS_PATH, query: withReports({ node }, reports) })
 
+// The label, graph and resource id as path segments: an id such as node[1].hrStorageIndex[/var]
+// holds a slash. Vue Router decodes them back into the route's props.
+const graphPath = (view: string, label: string, definition: string, resourceId: string) =>
+  `/resource-graphs/${view}/${[label, definition, resourceId].map(encodeURIComponent).join('/')}`
+
+/** One graph of one resource, on a page of its own. */
+export const singleGraphLocation = (label: string, definition: string, resourceId: string): RouteLocationRaw =>
+  ({ path: graphPath('graphs', label, definition, resourceId) })
+
+/** The forecast of one graph of one resource. */
+export const forecastLocation = (label: string, definition: string, resourceId: string): RouteLocationRaw =>
+  ({ path: graphPath('forecast', label, definition, resourceId) })
+
 /** The picker, with `node` selected when given. */
 export const pickerLocation = (node?: string): RouteLocationRaw => {
   return node ? { path: PICKER_PATH, query: { node }} : { path: PICKER_PATH }

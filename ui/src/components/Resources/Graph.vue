@@ -16,7 +16,7 @@
           />
           <router-link
             v-if="!isSingleGraph"
-            :to="`/resource-graphs/forecast/${label}/${definition}/${resourceId}`"
+            :to="forecastLocation(label ?? '', definition ?? '', resourceId ?? '')"
             target="_blank"
           >
             <OnmsButton
@@ -28,7 +28,7 @@
           </router-link>
           <router-link
             v-if="!isSingleGraph"
-            :to="`/resource-graphs/graphs/${label}/${definition}/${resourceId}`"
+            :to="singleGraphLocation(label ?? '', definition ?? '', resourceId ?? '')"
             target="_blank"
           >
             <OnmsButton
@@ -99,6 +99,7 @@ import DownloadFile from '@opennms/onms-ui/icons/action/DownloadFile.vue'
 import { PropType, computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AddToGraphCollectionDialog from '@/components/GraphCollections/AddToGraphCollectionDialog.vue'
 import useRole from '@/composables/useRole'
+import { forecastLocation, singleGraphLocation } from '@/lib/resourceGraphLinks'
 
 Chart.register(...registerables)
 Chart.register(zoomPlugin)
