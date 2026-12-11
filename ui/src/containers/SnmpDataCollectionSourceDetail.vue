@@ -216,6 +216,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 
 import TableCard from '@/components/Common/TableCard.vue'
 import DeleteConfirmationDialog from '@/components/SnmpDataCollection/Dialog/DeleteConfirmationDialog.vue'
@@ -247,6 +248,13 @@ const isProfilesDrawerVisible = ref(false)
 
 const mode = ref<CreateEditMode>(CreateEditMode.Edit)
 const isCreateMode = computed(() => mode.value === CreateEditMode.Create)
+
+// Only the route's own source: the store outlives the page and still holds the last one until the fetch lands.
+usePageTitle(() => {
+  const source = store.selectedCollectionSource
+
+  return !isCreateMode.value && source && String(source.id) === String(route.params.id) ? source.name : null
+}, () => isCreateMode.value ? 'Create SNMP Data Collection Source' : null)
 const localSourceName = ref('')
 const sourceNameError = ref('')
 const profilesError = ref('')

@@ -6,6 +6,7 @@ import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName, pageTitleOverride } from '@/composables/usePageTitle'
 import { nextTick } from 'vue'
 
 // Hoisted so the service mock below can resolve the on-mount fetch to the same
@@ -196,6 +197,22 @@ describe('SnmpDataCollectionSourceDetail.vue', () => {
       await flushPromises()
       expect(sourcesStore.createSnmpDataCollectionSource).toHaveBeenCalledWith('New Source', ['p1'])
       expect(mockPush).toHaveBeenCalledWith({ name: 'SNMP Data Collection Source Detail', params: { id: 42 }})
+    })
+  })
+
+  describe('page title', () => {
+    it('puts the source name in the page title', () => {
+      expect(pageItemName.value).toBe('Test Collection')
+      expect(pageTitleOverride.value).toBeNull()
+    })
+
+    it('has no item name in create mode', async () => {
+      wrapper.vm.mode = 1 // CreateEditMode.Create
+      store.selectedCollectionSource = { ...mockCollectionSource, id: 0, name: 'Typed name' }
+      await nextTick()
+
+      expect(pageItemName.value).toBeNull()
+      expect(pageTitleOverride.value).toBe('Create SNMP Data Collection Source')
     })
   })
 })

@@ -41,6 +41,7 @@ import NodeAvailabilityPanel from '@/components/Nodes/Availability/NodeAvailabil
 import NodeLookupMessage from '@/components/Nodes/NodeLookupMessage.vue'
 import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
 import { nodeAvailabilityRoute, nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import usePageTitle from '@/composables/usePageTitle'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { BreadCrumb, Node } from '@/types'
@@ -62,6 +63,13 @@ const loadNode = (id: string) => nodeStore.getNodeById({ id } as Node)
 
 // A foreign id is resolved and replaced with the node id on this page, not on Node Details.
 const { lookupValue, pageState, followRoute } = useNodeRouteResolution(() => props.id ?? '', nodeAvailabilityRoute, loadNode)
+
+// Only the route's own node: on a move to another node the store still holds the last one until the fetch lands.
+usePageTitle(() => {
+  const node = nodeStore.node
+
+  return pageState.value === 'node' && node?.label && String(node.id) === props.id ? node.label : null
+})
 
 const heading = computed<string>(() => {
   if (pageState.value !== 'node') {

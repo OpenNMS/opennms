@@ -50,6 +50,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import ThresholdDefinitionTable from '@/components/ThresholdConfiguration/Group/ThresholdDefinitionTable.vue'
@@ -71,6 +72,8 @@ const { report } = useActionFeedback()
 const isDeleteConfirmVisible = ref(false)
 
 const groupName = computed(() => nameFromParam(route.params.name))
+// Only once the route's group has loaded: not for a group that doesn't exist, nor the last one shown.
+usePageTitle(() => store.currentGroup?.name === groupName.value ? groupName.value : null)
 const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
 
 const breadcrumbs = computed<BreadCrumb[]>(() => ([

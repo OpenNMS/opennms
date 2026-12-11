@@ -90,6 +90,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 
 import { OnmsButton, OnmsIconButton, OnmsSelect, useOnmsToast } from '@opennms/onms-ui'
 import PdfIcon from '@opennms/onms-ui/icons/file/Pdf.vue'
@@ -144,6 +145,12 @@ const loadError = ref('')
 const refreshFailed = ref(false)
 
 const isStored = computed(() => !!props.id)
+
+// The route the shown collection was loaded for: this instance is reused across collection routes, and
+// the last collection stays on screen until the next one lands, so its title must not name the new route.
+const routeKey = computed(() => `${props.id ?? ''}|${props.kind ?? ''}|${props.source ?? ''}`)
+const shownKey = ref('')
+usePageTitle(() => shownKey.value === routeKey.value ? collection.value?.title : null)
 
 const graphsRef = ref<HTMLElement | null>(null)
 const { showToast } = useOnmsToast()
@@ -211,6 +218,7 @@ let loadSeq = 0
 
 const resolve = async (background = false) => {
   const current = ++loadSeq
+  const key = routeKey.value
   const result = props.id
     ? await getResolvedGraphCollection(Number(props.id), options.value)
     : await getResolvedSyntheticGraphCollection(props.kind ?? 'node', props.source ?? '', options.value)
@@ -234,6 +242,7 @@ const resolve = async (background = false) => {
   refreshFailed.value = false
   const resolved = result.payload as ResolvedGraphCollection | { collection: ResolvedGraphCollection }
   collection.value = 'collection' in resolved ? resolved.collection : resolved
+  shownKey.value = key
   if (collection.value.showTimespanButton && !timespans.value.length) {
     const spans = await getGraphCollectionTimespans()
     timespans.value = spans.payload ?? []

@@ -5,6 +5,7 @@ import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 
 const { showSnackBarMock, pushMock, route } = vi.hoisted(() => ({
   showSnackBarMock: vi.fn(),
@@ -157,6 +158,34 @@ describe('ThresholdGroupEdit.vue', () => {
       await mountComponent()
 
       expect(wrapper.find('[data-test="threshold-edit-not-found"]').text()).toContain('read only')
+    })
+  })
+
+  describe('page title', () => {
+    it('has no item name when creating a group', async () => {
+      await mountComponent()
+
+      expect(pageItemName.value).toBeNull()
+    })
+
+    it('puts the group name in the page title when editing', async () => {
+      route.name = 'Threshold Group Edit'
+      route.params = { name: 'mib2' }
+      await mountComponent()
+
+      expect(pageItemName.value).toBe('mib2')
+    })
+
+    it('has no item name for a group that does not exist', async () => {
+      route.name = 'Threshold Group Edit'
+      route.params = { name: 'bogus' }
+      store.fetchGroup = vi.fn().mockImplementation(async () => {
+        store.currentGroup = null
+        return ok
+      })
+      await mountComponent()
+
+      expect(pageItemName.value).toBeNull()
     })
   })
 })

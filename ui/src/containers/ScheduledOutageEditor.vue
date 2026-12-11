@@ -145,6 +145,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 
 import { OnmsButton, OnmsCard, OnmsConfirmationDialog, OnmsIcon, OnmsSelect } from '@opennms/onms-ui'
 import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
@@ -192,6 +193,9 @@ const route = useRoute()
 const router = useRouter()
 
 const name = String(route.query.name ?? '')
+// Set once a saved outage has loaded; a new one, or one that failed to load, has no name in the title.
+const loadedName = ref<string | null>(null)
+usePageTitle(loadedName)
 // cleared when the name turns out to exist, so Create cannot replace that outage
 const isNew = ref(route.query.new === 'true')
 
@@ -287,6 +291,7 @@ onMounted(async () => {
       outage.node = loaded.node ?? []
       outage.interface = loaded.interface ?? []
       lastType.value = loaded.type
+      loadedName.value = name
       await resolveNodeLabels()
     } else {
       // Distinguish "could not read the existing outage" from a new one: with

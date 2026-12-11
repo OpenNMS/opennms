@@ -119,6 +119,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 
 import TableCard from '@/components/Common/TableCard.vue'
 import ProfileDetailsTab from './ProfileDetailsTab.vue'
@@ -141,6 +142,13 @@ const snackbar = useSnackbar()
 
 const mode = ref<CreateEditMode>(CreateEditMode.Edit)
 const isCreateMode = computed(() => mode.value === CreateEditMode.Create)
+
+// Only the route's own profile: the store outlives the page and still holds the last one.
+usePageTitle(() => {
+  const profile = store.selectedProfile
+
+  return !isCreateMode.value && profile && String(profile.id) === String(route.params.id) ? profile.name : null
+}, () => isCreateMode.value ? 'Create SNMP Data Collection Profile' : null)
 
 const activeTab = ref(0)
 

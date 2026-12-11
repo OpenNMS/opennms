@@ -4,6 +4,7 @@ import { createResultWithPayload } from '@/types/validation'
 import { NodeDetailsTab, useNodeStore } from '@/stores/nodeStore'
 import { useMenuStore } from '@/stores/menuStore'
 import { createTestingPinia } from '@pinia/testing'
+import { pageItemName } from '@/composables/usePageTitle'
 import { flushPromises, mount } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
@@ -631,6 +632,28 @@ describe('NodeDetails.vue', () => {
       await flushPromises()
 
       expect(nodeStore.getNodeExistsInRequisition).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('page title', () => {
+    it('puts the node label in the page title once the node has loaded', async () => {
+      const { wrapper } = mountComponent('42', true)
+      await flushPromises()
+
+      expect(pageItemName.value).toBe('srv-42')
+
+      wrapper.unmount()
+      expect(pageItemName.value).toBeNull()
+    })
+
+    it('shows no node label while a different node is still in the store', async () => {
+      const { wrapper, nodeStore } = mountComponent('43')
+      nodeStore.node = { id: '42', label: 'srv-42' } as any
+      await flushPromises()
+
+      expect(pageItemName.value).toBeNull()
+
+      wrapper.unmount()
     })
   })
 })
