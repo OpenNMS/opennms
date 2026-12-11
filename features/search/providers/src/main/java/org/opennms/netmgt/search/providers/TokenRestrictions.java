@@ -65,4 +65,28 @@ public abstract class TokenRestrictions {
         }
         return Restrictions.and(prefix, ilikeAll(attribute, tokens.subList(1, tokens.size())));
     }
+
+    /**
+     * A variant of every token must occur in the attribute, see {@link QueryUtils#variants(String)}.
+     */
+    public static Restriction ilikeAllVariants(final String attribute, final List<String> tokens) {
+        return Restrictions.all(tokens.stream()
+                .map(token -> (Restriction) Restrictions.any(QueryUtils.variants(token).stream()
+                        .map(variant -> (Restriction) Restrictions.ilike(attribute, QueryUtils.ilike(variant)))
+                        .toList()))
+                .toList());
+    }
+
+    /**
+     * The attribute must start with a variant of the first token and contain a variant of the others.
+     */
+    public static Restriction startsWithVariant(final String attribute, final List<String> tokens) {
+        final Restriction prefix = Restrictions.any(QueryUtils.variants(tokens.get(0)).stream()
+                .map(variant -> (Restriction) Restrictions.ilike(attribute, QueryUtils.escapeLike(variant) + "%"))
+                .toList());
+        if (tokens.size() == 1) {
+            return prefix;
+        }
+        return Restrictions.and(prefix, ilikeAllVariants(attribute, tokens.subList(1, tokens.size())));
+    }
 }
