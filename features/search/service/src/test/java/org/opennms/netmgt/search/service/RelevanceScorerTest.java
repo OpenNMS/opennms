@@ -58,6 +58,16 @@ public class RelevanceScorerTest {
     }
 
     @Test
+    public void verifyIpv6Notations() {
+        final String stored = "2001:0db8:0000:0000:0000:0000:0001:0010";
+        assertEquals(RelevanceScorer.EXACT, RelevanceScorer.quality(stored, "2001:db8::1:10"));
+        assertEquals(RelevanceScorer.EXACT, RelevanceScorer.quality(stored, "2001:db8:0:0:0:0:1:10"));
+        assertEquals(RelevanceScorer.PREFIX, RelevanceScorer.quality(stored, "2001:db8"));
+        assertEquals(RelevanceScorer.PREFIX, RelevanceScorer.quality(stored, "2001:db8::1"));
+        assertEquals(0, RelevanceScorer.quality(stored, "2001:db9::1:10"));
+    }
+
+    @Test
     public void verifyIdentifierOutranksSharedProperty() {
         final SearchQuery query = new SearchQuery("web");
         final SearchResultItem byLabel = item("web", new Match("label", "Node Label", "web").asIdentifier());

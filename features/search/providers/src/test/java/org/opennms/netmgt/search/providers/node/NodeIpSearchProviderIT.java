@@ -79,6 +79,8 @@ public class NodeIpSearchProviderIT {
             saveNode("a-node" + i, "110.1.1.5" + i);
         }
         saveNode("z-node", "10.1.1.5");
+        saveNode("v6-node-a", "2001:db8::1:10");
+        saveNode("v6-node-b", "2001:db8::2:20");
         nodeDao.flush();
     }
 
@@ -101,6 +103,19 @@ public class NodeIpSearchProviderIT {
         final SearchResult result = provider.query(query("1.1.5", 20));
         assertThat(result.getResults(), hasSize(11));
         assertThat(labels(result), hasItem("z-node"));
+    }
+
+    @Test
+    public void verifyIpv6Notations() {
+        for (String input : new String[]{"2001:db8::1:10", "2001:DB8::1:10", "2001:db8:0:0:0:0:1:10", "2001:0db8:0000:0000:0000:0000:0001:0010"}) {
+            final SearchResult result = provider.query(query(input, 20));
+            assertThat(input, labels(result), hasItem("v6-node-a"));
+            final SearchResultItem item = result.getResults().stream().filter(i -> "v6-node-a".equals(i.getLabel())).findFirst().get();
+            assertEquals(input, "2001:0db8:0000:0000:0000:0000:0001:0010", item.getMatches().get(0).getValue());
+        }
+        assertThat(labels(provider.query(query("2001:db8:0:0:0:0:1:10", 20))), contains("v6-node-a"));
+        assertThat(labels(provider.query(query("2001:db8", 20))), contains("v6-node-a", "v6-node-b"));
+        assertTrue(provider.query(query("2001:db9::1:10", 20)).isEmpty());
     }
 
     private void saveNode(final String label, final String ipAddress) {

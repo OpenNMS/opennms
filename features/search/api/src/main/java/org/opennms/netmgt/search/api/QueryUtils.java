@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.search.api;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -71,6 +72,26 @@ public abstract class QueryUtils {
             }
         }
         return List.copyOf(tokens.values());
+    }
+
+    /**
+     * @return the token and the other notations in which a stored value may contain it.
+     */
+    public static List<String> variants(String token) {
+        final List<String> variants = new ArrayList<>();
+        variants.add(token);
+        variants.addAll(Ipv6Terms.expand(token));
+        return variants;
+    }
+
+    /**
+     * @return true if <code>checkMe</code> contains a variant of every token, ignoring case.
+     */
+    public static boolean matchesAllVariants(String checkMe, Collection<String> tokens) {
+        if (checkMe == null || tokens.isEmpty()) {
+            return false;
+        }
+        return tokens.stream().allMatch(token -> matchesAny(checkMe, variants(token)));
     }
 
     /**
