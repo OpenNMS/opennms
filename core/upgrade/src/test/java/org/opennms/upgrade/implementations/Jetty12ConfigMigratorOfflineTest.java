@@ -30,6 +30,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Properties;
 
 import javax.xml.parsers.DocumentBuilder;
@@ -118,6 +119,35 @@ public class Jetty12ConfigMigratorOfflineTest {
 
         Assert.assertTrue(BACKUP.exists());
         Assert.assertTrue(hasSslConnector());
+    }
+
+    @Test
+    public void testJetty9JettyXmlWithHttpsInPropertiesD() throws Exception {
+        // the HTTPS documentation puts the HTTPS settings in opennms.properties.d/https.properties
+        final File httpsProperties = new File(HOME, "etc/opennms.properties.d/https.properties");
+        FileUtils.writeStringToFile(httpsProperties, Jetty12ConfigMigratorOffline.HTTPS_PORT_PROPERTY + " = 8443\n", StandardCharsets.UTF_8);
+        FileUtils.copyFile(JETTY9_XML, JETTY_XML);
+        new Jetty12ConfigMigratorOffline().execute();
+
+        Assert.assertTrue(BACKUP.exists());
+        Assert.assertTrue(hasSslConnector());
+    }
+
+    @Test
+    public void testJetty9JettyXmlWithActiveSslConnector() throws Exception {
+        // HTTPS was enabled in jetty.xml without setting the https-port property
+        final List<String> jetty9WithHttps = Jetty12ConfigMigratorOffline.createJettyXml(FileUtils.readLines(JETTY9_XML, StandardCharsets.UTF_8), true);
+        FileUtils.writeLines(JETTY_XML, StandardCharsets.UTF_8.name(), jetty9WithHttps, "\n");
+        new Jetty12ConfigMigratorOffline().execute();
+
+        Assert.assertTrue(BACKUP.exists());
+        Assert.assertTrue(hasSslConnector());
+    }
+
+    @Test
+    public void testHasActiveSslConnectorIgnoresComments() throws Exception {
+        Assert.assertFalse(Jetty12ConfigMigratorOffline.hasActiveSslConnector(FileUtils.readFileToString(JETTY9_XML, StandardCharsets.UTF_8)));
+        Assert.assertFalse(Jetty12ConfigMigratorOffline.hasActiveSslConnector(FileUtils.readFileToString(EXAMPLE_XML, StandardCharsets.UTF_8)));
     }
 
     @Test
