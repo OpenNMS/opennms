@@ -62,6 +62,8 @@ public class OpenNMSContextHandlerFactory extends StandardContextHandlerFactory 
                 final WebAppContext webapp = (WebAppContext) context;
                 webapp.setAttribute(InstanceManager.class.getName(), new SimpleInstanceManager());
                 webapp.setThrowUnavailableOnStartupException(true);
+                // log async work and dispatches of the web applications to web.log, too
+                webapp.addEventListener(new MDCScopeListener());
             }
         }
 
