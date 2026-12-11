@@ -22,7 +22,9 @@
 package org.opennms.web.rest.support.menu;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 
@@ -30,6 +32,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileTime;
 import java.util.concurrent.TimeUnit;
 
@@ -37,6 +40,8 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.opennms.core.test.Level;
+import org.opennms.core.test.MockLogAppender;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -52,6 +57,7 @@ public class MenuTemplateCacheTest {
 
     @Before
     public void setUp() throws Exception {
+        MockLogAppender.setupLogging(false, "DEBUG");
         cache = new MenuTemplateCache(new ObjectMapper());
         file = tempFolder.getRoot().toPath().resolve("menu-template.json");
     }
@@ -60,12 +66,16 @@ public class MenuTemplateCacheTest {
         Files.write(file, json.getBytes(StandardCharsets.UTF_8));
     }
 
-    private JsonNode get() throws IOException {
+    private JsonNode get() {
         return cache.get(file.toString());
     }
 
     private static String name(JsonNode tree) {
         return tree.get("templateName").asText();
+    }
+
+    private static int warnings() {
+        return MockLogAppender.getEventsAtLevel(Level.WARN).length;
     }
 
     @Test
@@ -106,15 +116,30 @@ public class MenuTemplateCacheTest {
     }
 
     @Test
-    public void missingFileThrowsAndEvicts() throws Exception {
+    public void fileReplacedByRenameWithSameMtimeAndSizeIsReread() throws Exception {
+        write(A);
+        FileTime t = Files.getLastModifiedTime(file);
+        get();
+
+        // As editors and package installs do: write a new file, then rename it over the old one.
+        Path replacement = tempFolder.getRoot().toPath().resolve("menu-template.json.tmp");
+        Files.write(replacement, "{\"templateName\":\"Z\"}".getBytes(StandardCharsets.UTF_8));
+        Files.setLastModifiedTime(replacement, t);
+        Files.move(replacement, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+
+        assertEquals("Z", name(get()));
+    }
+
+    @Test
+    public void missingFileReturnsNullAndIsRereadWhenRestored() throws Exception {
         write(A);
         FileTime t = Files.getLastModifiedTime(file);
         get();
 
         Files.delete(file);
-        assertThrows(IOException.class, this::get);
+        assertNull(get());
 
-        // Same size and same modified time as the first file: only an evicted entry reads the new content.
+        // Same size and same modified time as the first file: only a forgotten entry reads the new content.
         write("{\"templateName\":\"Z\"}");
         Files.setLastModifiedTime(file, t);
 
@@ -122,9 +147,9 @@ public class MenuTemplateCacheTest {
     }
 
     @Test
-    public void invalidFileThrowsAndIsNotCached() throws Exception {
+    public void invalidFileReturnsNullAndFixIsRead() throws Exception {
         write("{not json");
-        assertThrows(IOException.class, this::get);
+        assertNull(get());
 
         write(A);
 
@@ -134,9 +159,50 @@ public class MenuTemplateCacheTest {
     @Test
     public void emptyAndNonObjectFilesAreRejected() throws Exception {
         write("");
-        assertThrows(IOException.class, this::get);
+        assertNull(get());
 
         write("[]");
-        assertThrows(IOException.class, this::get);
+        assertNull(get());
+    }
+
+    @Test
+    public void jsonThatIsNotAMenuIsRejected() throws Exception {
+        write("{\"menus\":\"x\"}");
+
+        assertNull(get());
+    }
+
+    @Test
+    public void failureIsLoggedOncePerChange() throws Exception {
+        write("{not json");
+        get();
+        get();
+        get();
+        assertEquals(1, warnings());
+
+        write("{still not json}");
+        get();
+        get();
+        assertEquals(2, warnings());
+
+        Files.delete(file);
+        get();
+        get();
+        assertEquals(3, warnings());
+
+        write(A);
+        assertNotNull(get());
+        assertEquals(3, warnings());
+
+        Files.delete(file);
+        get();
+        assertEquals(4, warnings());
+    }
+
+    @Test
+    public void nullPathKeepsTheFirstError() {
+        NullPointerException e = assertThrows(NullPointerException.class, () -> cache.get(null));
+
+        assertEquals("path", e.getMessage());
     }
 }

@@ -28,19 +28,38 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+
+import org.opennms.web.rest.support.menu.model.MainMenu;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Keeps the parsed menu template, so that it is not read and parsed for each request: the side menu
- * asks for it on every page load. The file is read again only when its modified time or size changes.
+ * asks for it on every page load. The file is read again only when it changes: a different modified
+ * time, size or file key (on Unix, the inode, which changes when a new file is renamed over the old one).
  * There is no expiry, because the file normally changes only on upgrade, and an edit must show on the
- * next page load. A file that cannot be read or parsed is never cached.
+ * next page load.
+ *
+ * A file that cannot be read, is not a JSON object, or does not map to {@link MainMenu} gives null.
+ * The failure is logged as a warning once for each change of the file, not on each request.
  */
 final class MenuTemplateCache {
-    private record Entry(FileTime lastModified, long size, JsonNode tree) {
+    private static final Logger LOG = LoggerFactory.getLogger(MenuTemplateCache.class);
+
+    /** What identifies one version of the file. fileKey can be null (e.g. on Windows). */
+    private record FileState(FileTime lastModified, long size, Object fileKey) {
+    }
+
+    /**
+     * A read of one file version: the tree, or the error when it failed. state is null when the
+     * file could not be found or its attributes could not be read.
+     */
+    private record Entry(FileState state, JsonNode tree, String error) {
     }
 
     private final ObjectMapper mapper;
@@ -51,21 +70,29 @@ final class MenuTemplateCache {
     }
 
     /**
-     * The parsed template at this path. Callers must not change the returned tree: it is shared.
-     *
-     * @throws IOException when the file is missing, cannot be read or parsed, or is not a JSON object.
-     *         Any cached tree for the path is dropped first.
+     * The parsed template at this path, or null when it cannot be used. Callers must not change the
+     * returned tree: it is shared.
      */
-    JsonNode get(String path) throws IOException {
+    JsonNode get(String path) {
+        Objects.requireNonNull(path, "path");
+
+        final Path file;
+        final FileState state;
         try {
-            final Path file = Path.of(path);
+            file = Path.of(path);
             final BasicFileAttributes attrs = Files.readAttributes(file, BasicFileAttributes.class);
-            final Entry cached = cache.get(path);
+            state = new FileState(attrs.lastModifiedTime(), attrs.size(), attrs.fileKey());
+        } catch (IOException | RuntimeException e) {
+            return fail(path, null, e);
+        }
 
-            if (cached != null && cached.lastModified().equals(attrs.lastModifiedTime()) && cached.size() == attrs.size()) {
-                return cached.tree();
-            }
+        final Entry cached = cache.get(path);
+        if (cached != null && state.equals(cached.state())) {
+            // null when this version of the file failed: that was already logged.
+            return cached.tree();
+        }
 
+        try {
             final JsonNode tree;
             try (InputStream in = Files.newInputStream(file)) {
                 tree = mapper.readTree(in);
@@ -75,11 +102,26 @@ final class MenuTemplateCache {
                 throw new IOException("the menu template is not a JSON object");
             }
 
-            cache.put(path, new Entry(attrs.lastModifiedTime(), attrs.size(), tree));
+            // Fails here, once, for a template that parses but is not a menu.
+            mapper.treeToValue(tree, MainMenu.class);
+
+            cache.put(path, new Entry(state, tree, null));
             return tree;
         } catch (IOException | RuntimeException e) {
-            cache.remove(path);
-            throw e;
+            return fail(path, state, e);
         }
+    }
+
+    private JsonNode fail(String path, FileState state, Exception e) {
+        final Entry failed = new Entry(state, null, e.getClass().getName() + ": " + e.getMessage());
+        final Entry previous = cache.put(path, failed);
+
+        if (failed.equals(previous)) {
+            LOG.debug("Unable to read menu template '{}' (unchanged since last warning): {}", path, e.getMessage());
+        } else {
+            LOG.warn("Unable to read menu template '{}': {}", path, e.getMessage(), e);
+        }
+
+        return null;
     }
 }
