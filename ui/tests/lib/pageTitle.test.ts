@@ -22,10 +22,7 @@
 
 
 import { describe, expect, it } from 'vitest'
-import { RouteLocationNormalizedLoaded } from 'vue-router'
 import { formatPageTitle, routeTitle } from '@/lib/pageTitle'
-
-type Matched = RouteLocationNormalizedLoaded['matched']
 
 describe('formatPageTitle', () => {
   it('puts the item first and the app name last', () => {
@@ -43,16 +40,12 @@ describe('formatPageTitle', () => {
 })
 
 describe('routeTitle', () => {
-  it('takes the deepest matched record with a title', () => {
-    const inherited = [{ meta: { title: 'Map' }}, { meta: {}}] as unknown as Matched
-    const overridden = [{ meta: { title: 'Zenith Connect' }}, { meta: { title: 'Zenith Connect Registration' }}] as unknown as Matched
-
-    expect(routeTitle({ matched: inherited })).toBe('Map')
-    expect(routeTitle({ matched: overridden })).toBe('Zenith Connect Registration')
+  it('takes the route meta title, trimmed', () => {
+    expect(routeTitle({ meta: { title: ' Map ' }})).toBe('Map')
   })
 
-  it('is undefined when no matched record has a title', () => {
-    expect(routeTitle({ matched: [] })).toBeUndefined()
-    expect(routeTitle({ matched: [{ meta: { title: ' ' }}] as unknown as Matched })).toBeUndefined()
+  it('is undefined when the route has no title', () => {
+    expect(routeTitle({ meta: {}})).toBeUndefined()
+    expect(routeTitle({ meta: { title: ' ' }})).toBeUndefined()
   })
 })

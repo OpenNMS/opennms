@@ -37,15 +37,9 @@ export const formatPageTitle = (...segments: Array<string | null | undefined>): 
     .filter(segment => !!segment)
     .join(' | ')
 
-/** The title of the deepest matched route that has one, so a child route inherits its parent's. */
-export const routeTitle = (route: Pick<RouteLocationNormalizedLoaded, 'matched'>): string | undefined => {
-  for (let i = route.matched.length - 1; i >= 0; i--) {
-    const title = route.matched[i].meta?.title?.trim()
-
-    if (title) {
-      return title
-    }
-  }
-
-  return undefined
-}
+/**
+ * The route's title. vue-router merges meta from parent to child, so a child route with no
+ * title of its own inherits its parent's.
+ */
+export const routeTitle = (route: Pick<RouteLocationNormalizedLoaded, 'meta'>): string | undefined =>
+  route.meta.title?.trim() || undefined
