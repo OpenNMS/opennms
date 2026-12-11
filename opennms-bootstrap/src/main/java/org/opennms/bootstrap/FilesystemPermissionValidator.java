@@ -22,47 +22,122 @@
 package org.opennms.bootstrap;
 
 import java.io.File;
-import java.io.FileFilter;
 import java.io.IOException;
+import java.nio.file.FileSystemLoopException;
 import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
-import java.nio.file.FileVisitor;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+/**
+ * Checks that the current process (the installer runs as $RUNAS) can read everything OpenNMS reads
+ * and write what OpenNMS writes. Ownership is not checked: any owner or mode that grants the access passes.
+ * Writers that an operator must opt into (the REST file editor, Karaf config:edit, HA config sync) are not covered.
+ */
 public class FilesystemPermissionValidator {
     public static boolean VERBOSE = false;
     private static final Random RAND = new Random();
+    private static final int MAX_PROBLEMS = 1000;
+    private static final int MAX_SPOT_DEPTH = 64;
 
     public static String OPENNMS_HOME = System.getProperty("opennms.home", null);
     public static String DEFAULT_USER = System.getProperty("user.name");
 
-    // directories that should always be fully checked
-    public static final String[] FULLDIRS = { "etc", "logs" };
+    enum Access { READ, WRITE }
 
-    // directories that could contain loads of user data, or might be empty
+    // must exist; reported as a warning when missing
+    private static final Set<String> EXPECTED_DIRS = Set.of("etc", "logs");
+
+    // read by OpenNMS, never written: every file must be readable, every directory listable
+    public static final String[] READ_DIRS = { "lib", "system", "deploy", "jetty-webapps" };
+
+    // written throughout: every file and directory must be writable
+    public static final String[] WRITE_DIRS = { "logs" };
+
+    // written throughout, but could hold loads of user data: spot-check one random path
     public static final String[] SPOTDIRS = { "data", "instances", "share" };
 
-    // not written by a running OpenNMS: deploy, lib, system
+    // where the configuration migrations move retired files; created in $OPENNMS_HOME when missing
+    static final String ARCHIVE_DIR = "etc_archive";
+
+    // etc/ must be readable throughout; only the entries below must be writable
+
+    // directories (relative to etc) whose entries OpenNMS creates, deletes or renames
+    static final Set<String> ETC_WRITABLE_DIRS = Set.of(
+            "",                                  // etc itself: new configs, installer output, upgrade archiving
+            "datacollection",                    // emptied by the SNMP data collection migration
+            "report-templates/subreports");      // compiled .jasper files are saved next to the sources
+
+    // directories (relative to etc) whose contents are rewritten as well
+    static final Set<String> ETC_WRITABLE_TREES = Set.of(
+            "foreign-sources",
+            "graphml",
+            "imports",
+            "snmp-graph.properties.d",
+            "snmptrap-northbounder-mappings.d",
+            "wsman-datacollection.d");
+
+    // files (relative to etc) that OpenNMS rewrites in place
+    static final Set<String> ETC_WRITABLE_FILES = Set.of(
+            "collectd-configuration.xml",
+            "configured",
+            "default-foreign-source.xml",
+            "destinationPaths.xml",
+            "discovery-configuration.xml",
+            "email-northbounder-configuration.xml",
+            "ha-configuration.xml",
+            "host.key",
+            "javamail-configuration.xml",
+            "ksc-performance-reports.xml",
+            "libraries.properties",
+            "notifd-configuration.xml",
+            "notifications.xml",
+            "opennms-upgrade-status.properties",
+            "org.opennms.features.topology.plugins.topo.asset.xml",
+            "poll-outages.xml",
+            "poller-configuration.xml",
+            "profile.cfg",
+            "scv.jce",
+            "scv.pk12",
+            "snmptrap-northbounder-configuration.xml",
+            "surveillance-views.xml",
+            "syslog-northbounder-configuration.xml",
+            "wsman-config.xml",
+            "wsman-datacollection-config.xml");
+
+    static final List<Pattern> ETC_WRITABLE_PATTERNS = List.of(
+            // updated through ConfigAdmin and written back by Felix fileinstall
+            Pattern.compile("org\\.opennms\\.features\\.topology\\.app\\.icons\\.[^/]+\\.cfg"),
+            Pattern.compile("org\\.opennms\\.features\\.topology\\.plugins\\.topo\\.graphml-[^/]+\\.cfg"),
+            Pattern.compile("org\\.opennms\\.netmgt\\.graph\\.provider\\.graphml-[^/]+\\.cfg"),
+            Pattern.compile("org\\.opennms\\.features\\.geocoder(\\.[^/]+)?\\.cfg"),
+            // restored from share/etc-pristine by fix-karaf-setup.sh, which bin/install runs first
+            Pattern.compile("(jmx|org\\.apache|org\\.ops4j\\.pax)\\.[^/]+\\.cfg"),
+            Pattern.compile("report-templates/subreports/[^/]+\\.jasper"));
 
     // the paths (and their contents) that should be skipped
     private static final List<Path> SKIP_PATHS = Arrays.asList(Path.of(".git"), Path.of("lost+found"));
 
-    private static final FileFilter ONLY_DIRECTORIES = new FileFilter() {
-        @Override
-        public boolean accept(final File pathname) {
-            return pathname.isDirectory();
-        }
-    };
+    private final List<FilesystemPermissionException.Problem> warnings = new ArrayList<>();
+
+    /** Findings that do not fail the validation, such as broken symlinks, from the last {@link #validate} call. */
+    public List<FilesystemPermissionException.Problem> getWarnings() {
+        return Collections.unmodifiableList(warnings);
+    }
 
     public boolean validate(final String user, Path path) throws FilesystemPermissionException {
         if (path == null) {
@@ -70,126 +145,176 @@ public class FilesystemPermissionValidator {
         }
 
         if (VERBOSE) {
-            System.out.println("Validating: user " + user + " can write to " + path + "\n");
+            System.out.println("Validating: user " + user + " can access " + path + "\n");
         }
 
-        for (final String dir : FULLDIRS) {
-            validatePath(user, path.resolve(dir));
+        warnings.clear();
+        final List<FilesystemPermissionException.Problem> problems = new ArrayList<>();
+
+        if (check(path, Access.READ, problems) != FileVisitResult.CONTINUE) {
+            throw new FilesystemPermissionException(user, problems);
         }
 
+        final Path etc = path.resolve("etc");
+        walk(etc, problems, p -> etcAccess(etc.relativize(p)));
+        for (final String dir : READ_DIRS) {
+            walk(path.resolve(dir), problems, p -> Access.READ);
+        }
+        for (final String dir : WRITE_DIRS) {
+            walk(path.resolve(dir), problems, p -> Access.WRITE);
+        }
         for (final String dir : SPOTDIRS) {
-            final Path dirPath = path.resolve(dir);
-
-            if (!dirPath.toFile().exists()) {
-                if (VERBOSE) {
-                    System.out.println("! expected directory " + dirPath + " was not found. Skipping.");
-                }
-                continue;
-            } else {
-                if (VERBOSE) {
-                    System.out.println("- spot-checking " + dirPath);
-                }
-            }
-
-            File deepest = null;
-            try {
-                deepest = dirPath.toRealPath().toFile();
-            } catch (final IOException e) {
-                throw new FilesystemPermissionException(dirPath, user, e);
-            }
-            while (deepest.isDirectory()) {
-                if (VERBOSE) {
-                    System.out.println("  - " + dirPath + " is a directory");
-                }
-
-                if (SKIP_PATHS.stream().anyMatch(dirPath::endsWith)) {
-                    deepest = deepest.getParentFile();
-                    continue;
-                }
-
-                File[] files = deepest.listFiles(ONLY_DIRECTORIES);
-
-                if (files == null) {
-                    if (VERBOSE) {
-                        System.out.println(deepest + " has no contents");
-                    }
-                    break;
-                }
-
-                if (files.length == 0) {
-                    // no more subdirectories, let's just get the files in the current directory and we'll pick one of them
-                    files = deepest.listFiles();
-                }
-                if (files.length == 0) {
-                    // we hit a dead-end with nothing in it, let's just stop here
-                    break;
-                }
-
-                final List<File> remainders = Arrays.asList(files).stream()
-                        .filter(file -> SKIP_PATHS.stream().noneMatch(p -> file.toPath().endsWith(p)))
-                        .collect(Collectors.toList());
-
-                if (remainders.isEmpty()) {
-                    // there's nothing left other than skipped directories
-                    break;
-                }
-
-                // pick something new from the current list to mark as "deepest"
-                deepest = getRandomFile(user, deepest, remainders.toArray(new File[0]));
-            }
-
-            if (VERBOSE) {
-                System.out.println("  - checking " + deepest);
-            }
-            validateFile(user, deepest.toPath());
+            spotCheck(path.resolve(dir), problems);
         }
 
+        final Path archive = path.resolve(ARCHIVE_DIR);
+        if (Files.isDirectory(archive)) {
+            check(archive, Access.WRITE, problems);
+        } else {
+            // the migrations have yet to run and must create it
+            check(path, Access.WRITE, problems);
+        }
+
+        if (!problems.isEmpty()) {
+            throw new FilesystemPermissionException(user, problems);
+        }
         return true;
     }
 
-    private File getRandomFile(final String user, final File deepest, final File[] files) throws FilesystemPermissionException {
-        try {
-            return files[RAND.nextInt(files.length)].getCanonicalFile();
-        } catch (final IOException e) {
-            throw new FilesystemPermissionException(deepest.toPath(), user, e);
+    static Access etcAccess(final Path relative) {
+        final String rel = relative.toString().replace(File.separatorChar, '/');
+        if (ETC_WRITABLE_DIRS.contains(rel) || ETC_WRITABLE_FILES.contains(rel)) {
+            return Access.WRITE;
         }
+        for (final String tree : ETC_WRITABLE_TREES) {
+            if (rel.equals(tree) || rel.startsWith(tree + "/")) {
+                return Access.WRITE;
+            }
+        }
+        if (ETC_WRITABLE_PATTERNS.stream().anyMatch(p -> p.matcher(rel).matches())) {
+            return Access.WRITE;
+        }
+        return Access.READ;
     }
 
-    private void validatePath(final String user, final Path dirPath) throws FilesystemPermissionException {
-        if (!dirPath.toFile().exists()) {
-            System.err.println("! expected directory " + dirPath + " was not found. Skipping.");
+    private void walk(final Path root, final List<FilesystemPermissionException.Problem> problems, final Function<Path, Access> required) {
+        if (!Files.exists(root)) {
+            if (EXPECTED_DIRS.contains(root.getFileName().toString())) {
+                warnings.add(new FilesystemPermissionException.Problem(root, "expected directory not found"));
+            } else if (VERBOSE) {
+                System.out.println("! directory " + root + " was not found. Skipping.");
+            }
             return;
-        } else {
-            if (VERBOSE) {
-                System.out.println("- checking " + dirPath);
-            }
         }
-
-
-        final var visitor = new FileValidatorVisitor(user);
+        if (VERBOSE) {
+            System.out.println("- checking " + root);
+        }
 
         try {
-            Files.walkFileTree(dirPath, Set.of(FileVisitOption.FOLLOW_LINKS), Integer.MAX_VALUE, visitor);
-        } catch (final IOException e) {
-            throw new FilesystemPermissionException(dirPath, user, e);
-        }
+            Files.walkFileTree(root, Set.of(FileVisitOption.FOLLOW_LINKS), Integer.MAX_VALUE, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult preVisitDirectory(final Path dir, final BasicFileAttributes attrs) {
+                    if (isSkipped(dir)) {
+                        return FileVisitResult.SKIP_SUBTREE;
+                    }
+                    return check(dir, required.apply(dir), problems);
+                }
 
-        visitor.assertValid();
+                @Override
+                public FileVisitResult visitFile(final Path file, final BasicFileAttributes attrs) {
+                    if (attrs.isSymbolicLink()) {
+                        // FOLLOW_LINKS only reports the link itself when its target cannot be reached
+                        warnings.add(new FilesystemPermissionException.Problem(file, "broken symlink"));
+                        return FileVisitResult.CONTINUE;
+                    }
+                    return check(file, required.apply(file), problems);
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(final Path file, final IOException exc) {
+                    // FileSystemLoopException: a symlink back into the tree, already visited
+                    if (!isSkipped(file) && !(exc instanceof FileSystemLoopException)) {
+                        // e.g. a directory that cannot be listed, so preVisitDirectory never saw it
+                        problems.add(new FilesystemPermissionException.Problem(file,
+                                describe(required.apply(file), Files.isDirectory(file, LinkOption.NOFOLLOW_LINKS))));
+                    }
+                    return problems.size() >= MAX_PROBLEMS ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (final IOException e) {
+            problems.add(new FilesystemPermissionException.Problem(root, "cannot be read: " + e.getMessage()));
+        }
     }
 
-    private void validateFile(final String user, final Path filePath) throws FilesystemPermissionException {
+    private void spotCheck(final Path dirPath, final List<FilesystemPermissionException.Problem> problems) {
+        if (!Files.exists(dirPath)) {
+            if (VERBOSE) {
+                System.out.println("! directory " + dirPath + " was not found. Skipping.");
+            }
+            return;
+        }
         if (VERBOSE) {
-            System.out.println("- validating file " + filePath + " is writable by " + user);
+            System.out.println("- spot-checking " + dirPath);
         }
-        var file = filePath.toFile();
-        if (!file.canRead() || !file.canWrite()) {
-            throw new FilesystemPermissionException(filePath, user);
+        if (check(dirPath, Access.WRITE, problems) != FileVisitResult.CONTINUE) {
+            return;
         }
-        if (file.isDirectory()) {
-            if (!file.canExecute()) {
-                throw new FilesystemPermissionException(filePath, user);
+
+        // report paths below dirPath as found, not canonicalized; the depth cap stops symlink loops
+        File deepest = dirPath.toFile();
+        for (int depth = 0; depth < MAX_SPOT_DEPTH && deepest.isDirectory(); depth++) {
+            File[] files = deepest.listFiles(File::isDirectory);
+            if (files == null) {
+                problems.add(new FilesystemPermissionException.Problem(deepest.toPath(), describe(Access.WRITE, true)));
+                return;
+            }
+            if (files.length == 0) {
+                // no more subdirectories, pick one of the files in the current directory
+                files = deepest.listFiles();
+            }
+            final List<File> remainders = files == null ? List.of() : Arrays.stream(files)
+                    .filter(file -> !isSkipped(file.toPath()))
+                    .collect(Collectors.toList());
+            if (remainders.isEmpty()) {
+                break;
+            }
+            deepest = remainders.get(RAND.nextInt(remainders.size()));
+            if (check(deepest.toPath(), Access.WRITE, problems) != FileVisitResult.CONTINUE) {
+                return;
             }
         }
+    }
+
+    private static boolean isSkipped(final Path path) {
+        return SKIP_PATHS.stream().anyMatch(path::endsWith);
+    }
+
+    private static FileVisitResult check(final Path path, final Access required, final List<FilesystemPermissionException.Problem> problems) {
+        final File file = path.toFile();
+        final boolean directory = file.isDirectory();
+        boolean ok = file.canRead() && (!directory || file.canExecute());
+        if (required == Access.WRITE) {
+            ok = ok && file.canWrite();
+        }
+        if (VERBOSE) {
+            System.out.println("  - " + (ok ? "ok " : "BAD") + " " + required + " " + path);
+        }
+        if (ok) {
+            return FileVisitResult.CONTINUE;
+        }
+        problems.add(new FilesystemPermissionException.Problem(path, describe(required, directory)));
+        if (problems.size() >= MAX_PROBLEMS) {
+            return FileVisitResult.TERMINATE;
+        }
+        // nothing below an unreadable directory can be checked
+        return directory && !(file.canRead() && file.canExecute()) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+    }
+
+    private static String describe(final Access required, final boolean directory) {
+        if (required == Access.WRITE) {
+            return directory ? "needs read, write and execute" : "needs read and write";
+        }
+        return directory ? "needs read and execute" : "needs read";
     }
 
     public static void main(final String[] args) throws Exception {
@@ -211,70 +336,11 @@ public class FilesystemPermissionValidator {
         try {
             validator.validate(user, path);
         } catch (final FilesystemPermissionException e) {
-            System.err.println("\nERROR: at least one file in " + path + " is not writable by " + user + ".");
-            System.err.println("Make sure $RUNAS in opennms.conf matches the permissions of " + path +
-                    " and its subdirectories.\n");
-            e.printStackTrace();
+            System.err.println("\nERROR: " + user + " lacks access OpenNMS needs in " + path + ":");
+            e.problems.forEach(p -> System.err.println("  " + p));
             System.err.println();
-        }
-    }
-
-    private final class FileValidatorVisitor implements FileVisitor<Path> {
-        private final String user;
-        private final AtomicReference<FilesystemPermissionException> failure = new AtomicReference<>();
-
-        public FileValidatorVisitor(final String user) {
-            this.user = user;
-        }
-
-        public void assertValid() throws FilesystemPermissionException {
-            if (failure.get() == null) return;
-            throw failure.get();
-        }
-
-        @Override
-        public FileVisitResult preVisitDirectory(final Path dir, final BasicFileAttributes attrs) throws IOException {
-            if (SKIP_PATHS.contains(dir.getFileName())) {
-                return FileVisitResult.SKIP_SUBTREE;
-            }
-
-            try {
-                validateFile(user, dir);
-            } catch (final FilesystemPermissionException e) {
-                failure.set(e);
-                return FileVisitResult.TERMINATE;
-            }
-
-            return FileVisitResult.CONTINUE;
-        }
-
-        @Override
-        public FileVisitResult visitFile(final Path file, final BasicFileAttributes attrs) throws IOException {
-            try {
-                validateFile(user, file);
-            } catch (final FilesystemPermissionException e) {
-                failure.set(e);
-                return FileVisitResult.TERMINATE;
-            }
-
-            return FileVisitResult.CONTINUE;
-        }
-
-        @Override
-        public FileVisitResult visitFileFailed(final Path file, final IOException exc) throws IOException {
-            if (SKIP_PATHS.contains(file.getFileName())) {
-                return FileVisitResult.CONTINUE;
-            }
-
-        	if (failure.get() == null) {
-                failure.set(new FilesystemPermissionException(file, user));
-            }
-            return FileVisitResult.TERMINATE;
-        }
-
-        @Override
-        public FileVisitResult postVisitDirectory(final Path dir, final IOException exc) throws IOException {
-            return FileVisitResult.CONTINUE;
+        } finally {
+            validator.getWarnings().forEach(w -> System.err.println("WARNING: " + w));
         }
     }
 }
