@@ -1,0 +1,229 @@
+[[upgrade-minion-sentinel]]
+= Upgrade Minion and Sentinel
+:description: Upgrade order and steps for OpenNMS Minion and Sentinel when you upgrade a Horizon or Meridian core server.
+
+If your deployment includes Minions or Sentinels, upgrade them as part of the same maintenance window as the {page-component-title} core server.
+
+[[upgrade-order]]
+== Upgrade order
+
+. Upgrade the core server, including the `install -dis` step, as described in xref:deployment:upgrade/basic.adoc[Basic Upgrade Steps].
+Sentinel features that you configure with the core datasource (`org.opennms.netmgt.distributed.datasource`) use the same database schema, so the installer should migrate it before a new Sentinel version starts.
+. Upgrade each Sentinel and Minion.
+
+Upgrade Minions and Sentinels to the same version as the core server.
+
+[[upgrade-minion-sentinel-byb]]
+== Before you begin
+
+* Install the Java version that the new release requires (see xref:deployment:core/system-requirements.adoc[]).
+The packages do not declare a dependency on Java, so the package manager does not install or upgrade it.
+* Check that your package repository offers the version you plan to install.
+On CentOS/RHEL, `dnf --showduplicates list {package-prefix}-minion` lists the available versions when you add the `--enablerepo` option shown in the upgrade step.
+* On a Minion, note the `id` and `location` values in `etc/org.opennms.minion.controller.cfg`.
+The core identifies the Minion by its `id`, and a Minion that starts with a different `id` registers as a new Minion.
+* Copy anything you need from the `data` directory.
+The package upgrade removes its contents, including the Karaf cache.
+Depending on your release and configuration, the directory may also hold log files and xref:deployment:minion/off-heap-storage.adoc[off-heap storage] files with messages that have not yet reached the core.
+
+ifeval::["{page-component-title}" == "Horizon"]
+NOTE: The `stable` repository follows the newest {page-component-title} release.
+To upgrade within a release family, use the repository for that family instead, for example `\https://yum.opennms.org/opennms-<major>/` or the `opennms-<major>` distribution on `debian.opennms.org`.
+endif::[]
+
+[[upgrade-minion-sentinel-packages]]
+== Upgrade the packages
+
+The steps are the same for Minion and Sentinel.
+Replace `<service>` with `minion` or `sentinel`.
+
+[{tabs}]
+====
+CentOS/RHEL::
++
+--
+. Stop the service and confirm that its Java process has exited (the second command should return nothing):
++
+[source, console]
+----
+sudo systemctl stop <service>
+pgrep -u <service> java
+----
+
+. Back up the configuration directory:
++
+[source, console]
+----
+sudo rsync -Ppav /opt/<service>/etc/ /opt/<service>-etc.orig/
+----
+
+. Upgrade the package, enabling the repository you disabled after installation for this command only:
++
+[source, console, subs="attributes"]
+----
+ifeval::["{page-component-title}" == "Horizon"]
+sudo dnf -y upgrade --enablerepo='opennms-repo-stable-*' {package-prefix}-<service>
+endif::[]
+ifeval::["{page-component-title}" == "Meridian"]
+sudo dnf -y upgrade --enablerepo=meridian {package-prefix}-<service>
+endif::[]
+----
+ifeval::["{page-component-title}" == "Meridian"]
++
+If the repository's `baseurl` points to the old release family, change it to the new one first.
+endif::[]
+
+. Reload systemd so that it reads the unit file from the new package:
++
+[source, console]
+----
+sudo systemctl daemon-reload
+----
+
+. Reconcile configuration changes as described in <<upgrade-minion-sentinel-config>>.
+List the files that the package saved and merge any differences:
++
+[source, console]
+----
+sudo find /opt/<service>/etc /etc/sysconfig/<service>* -name '*.rpmnew' -o -name '*.rpmsave'
+----
++
+Compare the configuration directory with your backup to find changes that the package made without saving a copy:
++
+[source, console]
+----
+sudo diff -r /opt/<service>-etc.orig /opt/<service>/etc/
+----
+
+. Start the service:
++
+[source, console]
+----
+sudo systemctl start <service>
+----
+--
+
+ifeval::["{page-component-title}" == "Horizon"]
+Debian/Ubuntu::
++
+--
+. Stop the service:
++
+[source, console]
+----
+sudo systemctl stop <service>
+----
+
+. Back up the configuration directory:
++
+[source, console]
+----
+sudo rsync -Ppav /etc/<service>/ /etc/<service>.orig/
+----
+
+. Release the package hold, upgrade the package, and set the hold again:
++
+[source, console]
+----
+sudo apt-mark unhold opennms-<service>
+sudo apt update
+sudo apt install --only-upgrade opennms-<service>
+sudo apt-mark hold opennms-<service>
+----
++
+All shipped files in `/etc/<service>` are `dpkg` configuration files.
+If `dpkg` asks whether to keep a configuration file you changed, such as `org.opennms.minion.controller.cfg`, keep your version.
+It saves the new shipped version next to it as `.dpkg-dist`.
+The package may start the service during the upgrade.
+
+. Compare the configuration directory with your backup and restore any changes that the upgrade replaced:
++
+[source, console]
+----
+sudo diff -r /etc/<service>.orig /etc/<service>/
+----
+
+. Restart the service so it reads the reconciled configuration:
++
+[source, console]
+----
+sudo systemctl restart <service>
+----
+--
+endif::[]
+====
+
+[[upgrade-minion-sentinel-config]]
+== Configuration files during a package upgrade
+
+The RPM packages treat files in the `etc` directory differently depending on the file.
+In each case, the package acts only on files whose shipped content changed between the two versions.
+
+[options="header", cols="3,2"]
+|===
+| File
+| Result of the upgrade
+
+| Files that you created, such as `scv.jce`, `custom.system.properties`, message broker settings in `org.opennms.core.ipc.*.cfg`, and your own files in `featuresBoot.d`.
+| The package does not change these files.
+
+| `/etc/sysconfig/<service>`, `org.apache.karaf.features.cfg`, and `org.ops4j.pax.logging.cfg`.
+On a Minion, also the shipped `org.opennms.*` files, such as `org.opennms.minion.controller.cfg`.
+| The package keeps your version and saves the new shipped version as `.rpmnew`.
+
+| Other shipped files in `etc`, such as `users.properties`, `org.apache.karaf.shell.cfg`, and `system.properties`.
+| The package installs the new version and saves yours as `.rpmsave`.
+
+| Shipped files in `etc/featuresBoot.d`.
+| The package replaces these files without saving your version.
+|===
+
+The following command lists the shipped configuration files, with `cn` marking the files where the package keeps your version.
+Replace `<package>` with the package name, for example `{package-prefix}-minion`:
+
+[source, console]
+----
+rpm -q --qf '[%{FILEFLAGS:fflags} %{FILENAMES}\n]' <package> | grep '^c'
+----
+
+TIP: Settings in files that you create are not affected by an upgrade.
+Features can be added in your own `.boot` files in `etc/featuresBoot.d`, and system properties can be set in `etc/custom.system.properties`.
+If you changed `org.apache.karaf.features.cfg`, merge the `.rpmnew` file before you start the service, since the shipped file refers to feature repositories by release version.
+
+If you changed the Karaf users in `users.properties`, check for a `users.properties.rpmsave` file after the upgrade and restore your changes before you start the service.
+
+[[upgrade-minion-sentinel-verify]]
+== Verify the upgrade
+
+. On a Minion, check that the `id` and `location` values in `etc/org.opennms.minion.controller.cfg` match the values you noted before the upgrade.
+
+. Run the health check from the Karaf shell.
+Use port `8201` for Minion and `8301` for Sentinel:
++
+[source, console]
+----
+ssh -p 8201 admin@localhost opennms:health-check
+----
++
+The command becomes available after the service finishes installing its features, which may take a few minutes.
+
+. Check the version that each Minion reports to the core:
++
+[source, console]
+----
+curl -u admin:admin -H 'Accept: application/json' http://core-instance-ip:8980/opennms/rest/minions
+----
+
+[[upgrade-minion-sentinel-containers]]
+== Upgrade containers
+
+If you run Minion or Sentinel in a container, change the image tag in your `docker-compose.yml` file to the new version, then pull the image and recreate the container:
+
+[source, console]
+----
+docker compose pull
+docker compose up -d
+----
+
+Configuration that you mount into the container, such as `minion-config.yaml`, is not changed by the new image.
+Check the release notes for changes that affect it before you start the new container.
