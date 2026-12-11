@@ -33,6 +33,8 @@ import java.util.Set;
 
 import org.junit.After;
 import org.junit.Test;
+import org.opennms.core.test.Level;
+import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.resource.Vault;
 import org.opennms.web.navigate.DisplayStatus;
 import org.opennms.web.navigate.MenuContext;
@@ -150,6 +152,20 @@ public class TemplateMenuProviderTest {
     @Test
     public void missingTemplateYieldsEmptyList() {
         assertTrue(new TemplateMenuProvider("/nonexistent/menu-template.json").getMenu(ctx(Set.of(), true)).isEmpty());
+    }
+
+    @Test
+    public void missingTemplateWarnsOnceNotOnEachSearch() throws Exception {
+        MockLogAppender.setupLogging(false, "DEBUG");
+        // A path no other test uses: the template cache is shared by all tests in this JVM.
+        Path missing = Files.createTempDirectory("menu-template-test").resolve("missing.json");
+        TemplateMenuProvider provider = new TemplateMenuProvider(missing.toString());
+
+        provider.getMenu(ctx(Set.of(), true));
+        provider.getMenu(ctx(Set.of(), true));
+        provider.getMenu(ctx(Set.of(), true));
+
+        assertEquals(1, MockLogAppender.getEventsAtLevel(Level.WARN).length);
     }
 
     @Test

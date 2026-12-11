@@ -21,11 +21,11 @@
  */
 package org.opennms.web.rest.support.menu;
 
-import java.io.FileInputStream;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.opennms.core.resource.Vault;
 import org.opennms.web.api.Authentication;
@@ -48,6 +48,7 @@ import com.google.common.collect.ImmutableSet;
 public class MenuProvider {
     private static final Logger LOG = LoggerFactory.getLogger(MenuProvider.class);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final MenuTemplateCache TEMPLATE_CACHE = new MenuTemplateCache(OBJECT_MAPPER);
 
     private final String ADMIN_ROLE_ICON = "fa-cogs";
 
@@ -185,10 +186,15 @@ public class MenuProvider {
         }
     }
 
-    /** Reads a menu template. Returns null, after logging why, when it is missing or invalid. */
+    /**
+     * Reads a menu template. Returns null when it is missing or invalid; {@link MenuTemplateCache} logs
+     * why, once for each change of the file. The file is parsed once and read again only when it changes.
+     * Each call returns a new object, so the caller may change it.
+     */
     public static MainMenu parseMenuTemplate(String menuTemplateFile) {
-        try (var fis = new FileInputStream(menuTemplateFile)) {
-            return OBJECT_MAPPER.readValue(fis, MainMenu.class);
+        try {
+            final JsonNode tree = TEMPLATE_CACHE.get(menuTemplateFile);
+            return tree == null ? null : OBJECT_MAPPER.treeToValue(tree, MainMenu.class);
         } catch (Exception e) {
             LOG.warn("Unable to read menu template '{}': {}", menuTemplateFile, e.getMessage(), e);
             return null;
