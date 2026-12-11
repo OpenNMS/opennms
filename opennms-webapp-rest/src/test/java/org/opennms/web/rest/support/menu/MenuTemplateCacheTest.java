@@ -27,13 +27,19 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeNotNull;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.FileSystems;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.Before;
@@ -118,6 +124,8 @@ public class MenuTemplateCacheTest {
     @Test
     public void fileReplacedByRenameWithSameMtimeAndSizeIsReread() throws Exception {
         write(A);
+        // Only a file key (on Unix, the inode) can tell the two files apart. Windows has none.
+        assumeNotNull(Files.readAttributes(file, BasicFileAttributes.class).fileKey());
         FileTime t = Files.getLastModifiedTime(file);
         get();
 
@@ -197,6 +205,24 @@ public class MenuTemplateCacheTest {
         Files.delete(file);
         get();
         assertEquals(4, warnings());
+    }
+
+    @Test
+    public void unreadableFileIsRereadAfterPermissionFix() throws Exception {
+        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        write(A);
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("---------"));
+        // root can read the file anyway.
+        assumeFalse(Files.isReadable(file));
+
+        assertNull(get());
+        assertNull(get());
+        assertEquals(1, warnings());
+
+        // chmod changes no modified time, size or inode.
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r--r--"));
+
+        assertEquals("A", name(get()));
     }
 
     @Test

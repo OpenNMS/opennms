@@ -35,6 +35,7 @@ import org.opennms.web.rest.support.menu.model.MainMenu;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -46,7 +47,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * next page load.
  *
  * A file that cannot be read, is not a JSON object, or does not map to {@link MainMenu} gives null.
- * The failure is logged as a warning once for each change of the file, not on each request.
+ * Bad content is not read again until the file changes. A file that cannot be found or read is tried
+ * again on each request, because a fix such as chmod does not change the modified time, size or file key.
+ * Each failure is logged as a warning once, not on each request.
  */
 final class MenuTemplateCache {
     private static final Logger LOG = LoggerFactory.getLogger(MenuTemplateCache.class);
@@ -57,7 +60,8 @@ final class MenuTemplateCache {
 
     /**
      * A read of one file version: the tree, or the error when it failed. state is null when the
-     * file could not be found or its attributes could not be read.
+     * failure was not caused by the content (file not found, no permission, other I/O error): such an
+     * entry never matches, so the next request tries again.
      */
     private record Entry(FileState state, JsonNode tree, String error) {
     }
@@ -92,24 +96,30 @@ final class MenuTemplateCache {
             return cached.tree();
         }
 
+        final JsonNode tree;
+        try (InputStream in = Files.newInputStream(file)) {
+            tree = mapper.readTree(in);
+        } catch (JsonProcessingException e) {
+            // Bad content: remembered until the file changes.
+            return fail(path, state, e);
+        } catch (IOException | RuntimeException e) {
+            // Not the content (e.g. no permission): tried again on the next request.
+            return fail(path, null, e);
+        }
+
+        if (tree == null || !tree.isObject()) {
+            return fail(path, state, new IllegalArgumentException("the menu template is not a JSON object"));
+        }
+
         try {
-            final JsonNode tree;
-            try (InputStream in = Files.newInputStream(file)) {
-                tree = mapper.readTree(in);
-            }
-
-            if (tree == null || !tree.isObject()) {
-                throw new IOException("the menu template is not a JSON object");
-            }
-
             // Fails here, once, for a template that parses but is not a menu.
             mapper.treeToValue(tree, MainMenu.class);
-
-            cache.put(path, new Entry(state, tree, null));
-            return tree;
-        } catch (IOException | RuntimeException e) {
+        } catch (JsonProcessingException | RuntimeException e) {
             return fail(path, state, e);
         }
+
+        cache.put(path, new Entry(state, tree, null));
+        return tree;
     }
 
     private JsonNode fail(String path, FileState state, Exception e) {
