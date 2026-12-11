@@ -387,3 +387,41 @@ If you are using Minions to receive traps, edit the `$\{MINION_HOME}/etc/org.ope
 ----
 trapd.useAddressFromVarbind=true
 ----
+
+[[snmpv3-time-window]]
+== SNMPv3 traps rejected by the time window check
+
+Authenticated SNMPv3 traps (`authNoPriv` and `authPriv`) are subject to the timeliness check defined in https://datatracker.ietf.org/doc/html/rfc3414#section-3.2[RFC 3414, section 3.2].
+The check protects against replayed messages.
+{page-component-title} applies it as the RFC specifies, and there is no setting to relax or disable it.
+
+The trap listener records the engine boots and engine time values it has seen for each SNMP engine ID.
+A trap is rejected when its engine boots value is lower than the recorded value, or when the engine boots value is the same and its engine time is more than 150 seconds behind the recorded value.
+SNMP polling and data collection keep separate state and do not affect this check.
+
+A rejected trap does not produce an event.
+The system that receives the trap (Core or Minion) logs a message similar to the following, where status `1411` and OID `.1.3.6.1.6.3.15.1.1.2.0` (`usmStatsNotInTimeWindows`) identify the cause:
+
+[source, console]
+----
+Message from 192.0.2.10/161 not dispatched, reason: statusInfo=1.3.6.1.6.3.15.1.1.2.0 = 0, status=1411
+----
+
+This is usually caused by the device that sends the trap.
+Known causes include the following:
+
+* Engine boots is not incremented: The SNMP agent on the device restarts and resets its engine time without incrementing its engine boots value.
+* Engine IDs are shared: More than one device uses the same engine ID, so traps from the device with the lower engine boots or engine time values are rejected.
+* Engine time is inconsistent: The device reports a different engine time in traps than it has reported previously.
+
+The recorded values are held in memory and are cleared when the receiving {page-component-title} or Minion process restarts.
+A restart may not help, because the values are recorded again from the next traps that arrive.
+
+The issue should be corrected on the device, in most cases by the device vendor.
+The following can be checked or changed in the meantime:
+
+* Each device should have a unique engine ID.
+* The device can be configured to send SNMPv1 or SNMPv2c traps, which have no timeliness check.
+* The device can be configured to send SNMPv3 traps with the `noAuthNoPriv` security level, which is not subject to the timeliness check.
+
+WARNING: SNMPv1, SNMPv2c, and SNMPv3 `noAuthNoPriv` traps are neither authenticated nor encrypted, so these options should be treated as temporary and limited to networks where that is acceptable.
