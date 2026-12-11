@@ -1,0 +1,104 @@
+///
+/// Licensed to The OpenNMS Group, Inc (TOG) under one or more
+/// contributor license agreements.  See the LICENSE.md file
+/// distributed with this work for additional information
+/// regarding copyright ownership.
+///
+/// TOG licenses this file to You under the GNU Affero General
+/// Public License Version 3 (the "License") or (at your option)
+/// any later version.  You may not use this file except in
+/// compliance with the License.  You may obtain a copy of the
+/// License at:
+///
+///      https://www.gnu.org/licenses/agpl-3.0.txt
+///
+/// Unless required by applicable law or agreed to in writing,
+/// software distributed under the License is distributed on an
+/// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+/// either express or implied.  See the License for the specific
+/// language governing permissions and limitations under the
+/// License.
+///
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createTestingPinia } from '@pinia/testing'
+import PrimeVue from 'primevue/config'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import Resources from '@/components/Resources/Resources.vue'
+
+const getResources = vi.fn()
+const getResourceForNode = vi.fn()
+
+vi.mock('@/services', () => ({
+  default: {
+    getResources: (...args: unknown[]) => getResources(...args),
+    getResourceForNode: (...args: unknown[]) => getResourceForNode(...args)
+  }
+}))
+
+const NODES: Record<string, string> = { 'FS:FID': 'web01', 2: 'db01' }
+
+const mountAt = async (url: string) => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/resource-graphs', component: { render: () => null }},
+      { path: '/resource-graphs/graphs', component: { render: () => null }}
+    ]
+  })
+  await router.push(url)
+  await router.isReady()
+  const wrapper = mount(Resources, {
+    global: { plugins: [router, createTestingPinia({ stubActions: false }), PrimeVue] }
+  })
+  await flushPromises()
+  return { wrapper, router }
+}
+
+describe('Resources.vue', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getResources.mockResolvedValue({ resource: [], count: 0, offset: 0, totalCount: 0 })
+    getResourceForNode.mockImplementation((name: string) => Promise.resolve(name in NODES
+      ? { id: `node[${name}]`, label: NODES[name], children: { resource: [] }}
+      : null))
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('selects the node in ?node on entry', async () => {
+    const { wrapper } = await mountAt('/resource-graphs?node=FS%3AFID')
+
+    expect(getResourceForNode).toHaveBeenCalledWith('FS:FID')
+    expect(wrapper.get('[data-test="node-resource-heading"]').text()).toBe('web01')
+  })
+
+  it('shows node-not-found for an unknown node', async () => {
+    const { wrapper } = await mountAt('/resource-graphs?node=99')
+
+    expect(wrapper.get('[data-test="node-not-found"]').text()).toBe('Could not load the resources of node 99.')
+    expect(wrapper.find('[data-test="node-resource-heading"]').exists()).toBe(false)
+  })
+
+  it('reloads when ?node changes', async () => {
+    const { wrapper, router } = await mountAt('/resource-graphs?node=99')
+
+    await router.replace('/resource-graphs?node=2')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="node-not-found"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="node-resource-heading"]').text()).toBe('db01')
+  })
+
+  it('shows no node without ?node', async () => {
+    const { wrapper, router } = await mountAt('/resource-graphs?node=2')
+
+    await router.replace('/resource-graphs')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="node-resource-heading"]').exists()).toBe(false)
+  })
+})

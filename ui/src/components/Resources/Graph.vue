@@ -16,7 +16,7 @@
           />
           <router-link
             v-if="!isSingleGraph"
-            :to="`/resource-graphs/forecast/${label}/${definition}/${resourceId}`"
+            :to="`/resource-graphs/forecast/${encodedPath}`"
             target="_blank"
           >
             <OnmsButton
@@ -28,7 +28,7 @@
           </router-link>
           <router-link
             v-if="!isSingleGraph"
-            :to="`/resource-graphs/graphs/${label}/${definition}/${resourceId}`"
+            :to="`/resource-graphs/graphs/${encodedPath}`"
             target="_blank"
           >
             <OnmsButton
@@ -145,6 +145,9 @@ const props = defineProps({
 })
 
 const chartId = computed(() => props.canvasId || `${props.label}-${props.definition}`)
+// The label, graph and resource id as path segments: an id such as node[1].hrStorageIndex[/var]
+// holds a slash. Vue Router decodes them back into the route's props.
+const encodedPath = computed(() => [props.label, props.definition, props.resourceId].map(part => encodeURIComponent(part ?? '')).join('/'))
 
 const { readOnlyRole, rolesAreLoaded } = useRole()
 const canEditCollections = computed(() => rolesAreLoaded.value && !readOnlyRole.value)

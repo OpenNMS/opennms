@@ -31,6 +31,18 @@
           />
         </div>
       </div>
+      <template v-if="!singleGraphDefinition">
+        <p v-if="emptyMessage" class="graphs-message" data-test="graphs-empty">
+          {{ emptyMessage }}
+          <template v-if="missing.length">
+            Not found: {{ missing.join(', ') }}.
+          </template>
+          <router-link :to="pickerTarget" data-test="graphs-picker-link">Choose resources</router-link>
+        </p>
+        <p v-else-if="missing.length" class="graphs-message" data-test="graphs-missing">
+          Some of the requested resources could not be loaded: {{ missing.join(', ') }}.
+        </p>
+      </template>
       <GraphContainer
         v-for="resource in resources"
         :resource="resource"
@@ -47,9 +59,9 @@
 <script setup lang="ts">
 import { OnmsIconButton, OnmsSearchInput } from '@opennms/onms-ui'
 import PdfIcon from '@opennms/onms-ui/icons/file/Pdf.vue'
-import { computed, onBeforeMount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useDebounceFn, useScroll } from '@vueuse/core'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import GraphContainer from './GraphContainer.vue'
 import TimeControls from '@/components/Common/TimeControls.vue'
@@ -58,11 +70,12 @@ import useSnackbar from '@/composables/useSnackbar'
 import { sub, getUnixTime } from 'date-fns'
 import { StartEndTime } from '@/types'
 import useSpinner from '@/composables/useSpinner'
+import useActionFeedback from '@/composables/useActionFeedback'
+import { nodeCriteriaOf, pickerLocation, readQueryList, readReports } from '@/lib/resourceGraphLinks'
 import { UpdateModelFunction } from '@/types'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import { GraphDefinition, useGraphStore } from '@/stores/graphStore'
 import { useMenuStore } from '@/stores/menuStore'
-import { useResourceStore } from '@/stores/resourceStore'
 import { BreadCrumb } from '@/types'
 
 const el = document.getElementById('card')
@@ -71,9 +84,10 @@ const definitionsToDisplay = ref<string[]>([])
 
 const graphStore = useGraphStore()
 const menuStore = useMenuStore()
-const resourceStore = useResourceStore()
+const route = useRoute()
 const router = useRouter()
 const { startSpinner, stopSpinner } = useSpinner()
+const { withSpinner } = useActionFeedback()
 const now = new Date()
 const initNumOfGraphs = 4
 const searchVal = ref<string>('')
@@ -108,10 +122,33 @@ const props = defineProps({
 
 const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
 
+// The resources the URL asked for, and those of them that could not be loaded.
+const requestedIds = ref<string[]>([])
+const missing = ref<string[]>([])
+type LoadOutcome = 'loading' | 'loaded' | 'noneFound' | 'noneMatched'
+const outcome = ref<LoadOutcome>('loading')
+
+const emptyMessage = computed<string>(() => {
+  if (outcome.value === 'noneFound') {
+    return 'None of the requested resources could be loaded.'
+  }
+  if (outcome.value === 'noneMatched') {
+    return 'None of the requested graphs apply to these resources.'
+  }
+  return ''
+})
+
+// Back to the picker at the node, when every requested resource is on the same one.
+const pickerTarget = computed<string>(() => {
+  const nodes = new Set(requestedIds.value.map(nodeCriteriaOf))
+  const [node] = nodes
+  return nodes.size === 1 && node ? router.resolve(pickerLocation(node)).fullPath : '/resource-graphs'
+})
+
 const breadcrumbs = computed<BreadCrumb[]>(() => {
   return [
     { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Resource Graphs', to: '/resource-graphs' },
+    { label: 'Resource Graphs', to: pickerTarget.value },
     { label: 'Graphs', to: '#', position: 'last' }
   ]
 })
@@ -186,9 +223,53 @@ watch(arrivedState, () => {
   }
 })
 
-// Seed as soon as definitions are present — whether that's already true at mount
-// or arrives shortly after (e.g. a deep-link straight to /resource-graphs/graphs).
+// The query is the only input: load what it names on entry and whenever it changes while this
+// view is shown (back/forward). Each load is numbered so an older one finishing late is ignored.
+const ownPath = route.path
+let latestLoad = 0
+
+const load = async () => {
+  // The single-graph route renders from its props; and while leaving for another page, the
+  // query is that page's.
+  if (props.singleGraphDefinition || route.path !== ownPath) {
+    return
+  }
+  const ids = readQueryList(route.query.resourceId)
+  if (ids.length === 0) {
+    router.replace(pickerLocation())
+    return
+  }
+
+  const thisLoad = ++latestLoad
+  requestedIds.value = ids
+  missing.value = []
+  outcome.value = 'loading'
+  seeded = false
+  definitionsListCopy = []
+  definitionsToDisplay.value = []
+  searchVal.value = ''
+
+  const result = await withSpinner(() => graphStore.loadGraphsForResourceIds(ids, readReports(route.query)))
+  if (thisLoad !== latestLoad) {
+    return
+  }
+  missing.value = result.payload?.missing ?? []
+  if (!result.success) {
+    outcome.value = 'noneFound'
+  } else {
+    outcome.value = graphStore.definitions.length === 0 ? 'noneMatched' : 'loaded'
+  }
+}
+
+if (!props.singleGraphDefinition) {
+  // Before the seeding watch below, so a previous visit's graphs are not seeded.
+  graphStore.clearDefinitions()
+}
+
+// Seed as soon as definitions are present: they arrive after the load above.
 watch(definitionsList, seedInitialGraphs, { immediate: true })
+
+watch(() => route.query, load, { immediate: true })
 
 onMounted(() => {
   // for displaying only selected graph
@@ -197,20 +278,13 @@ onMounted(() => {
   }
   // multi-graph seeding is handled reactively by the definitionsList watch above
 })
-
-onBeforeMount(() => {
-  if (props.singleGraphDefinition) {
-    return
-  }
-
-  // if no resources, route to resource selection
-  if (!resourceStore.resources.length) {
-    router.push('/resource-graphs')
-  }
-})
 </script>
 
 <style scoped lang="scss">
+.graphs-message {
+  margin-bottom: 0.75rem;
+}
+
 .controls {
   display: flex;
   justify-content: space-between;

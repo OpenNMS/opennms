@@ -65,7 +65,7 @@ const getGraphDefinitionsByResourceId = async (id: string): Promise<ResourceDefi
 
 const getPreFabGraphs = async (node: string): Promise<PreFabGraph[]> => {
   try {
-    const resp = await rest.get(`/graphs/fornode/${node}`)
+    const resp = await rest.get(`/graphs/fornode/${encodeURIComponent(node)}`)
     return resp.data['prefab-graphs']['prefab-graph']
   } catch (_err) {
     return []
