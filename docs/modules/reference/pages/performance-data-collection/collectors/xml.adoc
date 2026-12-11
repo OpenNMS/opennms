@@ -90,7 +90,7 @@ The configuration consists of two parts, which used to be files in `$\{OPENNMS_H
 A source refers to a group file by its id, the former file name without `.xml`.
 The former form `xml-datacollection/<id>.xml` is still accepted, in the files to import and in the REST API, and is stored as the id.
 
-The upgrade to {page-component-title} 37 imports these files into the database and moves them to `$\{OPENNMS_HOME}/etc_archive/`.
+The upgrade to {page-component-title} 38 imports these files into the database and moves them to `$\{OPENNMS_HOME}/etc_archive/`.
 After that, edits to the files no longer take effect; to bring in files from another installation, use *Import XML files* on the *Upload / download* tab of the configuration page.
 The files are imported one after the other, so if one of them fails, those imported before it stay.
 A JSON upload of the whole configuration, in contrast, applies completely or not at all.

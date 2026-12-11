@@ -35,7 +35,7 @@ import org.junit.Test;
 import com.google.common.io.Resources;
 
 /**
- * Tripwire: the SHA-256 hash below MUST match the xsdFileHash of both changeSets in changelog-cm/37.0.0/changelog-cm.xml
+ * Tripwire: the SHA-256 hash below MUST match the xsdFileHash of both changeSets in changelog-cm/38.0.0/changelog-cm.xml
  * that import xml-datacollection-config.xsd (xml-datacollection-groups and xml-datacollection-config). The upgrade
  * refuses to import the schema when they differ, so a change to xml-datacollection-config.xsd needs a new schema
  * version and new changeSets for both schemas instead.
@@ -43,7 +43,7 @@ import com.google.common.io.Resources;
 public class XmlDatacollectionSchemaHashTest {
 
     private static final String XSD = "xml-datacollection-config.xsd";
-    private static final String CHANGELOG = "changelog-cm/37.0.0/changelog-cm.xml";
+    private static final String CHANGELOG = "changelog-cm/38.0.0/changelog-cm.xml";
 
     private static final String XML_DATACOLLECTION_V1_1_HASH =
             "a459cd2623e1d36dcb52fe176d738310c39d1c76c874b25dafeae5506e747f77";

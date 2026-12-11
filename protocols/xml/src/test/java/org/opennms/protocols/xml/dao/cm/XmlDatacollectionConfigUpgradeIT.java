@@ -73,7 +73,7 @@ import org.springframework.util.FileSystemUtils;
 @JUnitTemporaryDatabase(reuseDatabase = false)
 public class XmlDatacollectionConfigUpgradeIT implements TemporaryDatabaseAware<TemporaryDatabase> {
 
-    private static final String CHANGELOG = "changelog-cm/37.0.0/changelog-cm.xml";
+    private static final String CHANGELOG = "changelog-cm/38.0.0/changelog-cm.xml";
     private static final String CONFIG_FILE = "xml-datacollection-config.xml";
     private static final Path SHIPPED_ETC = Path.of("src/main/etc");
     private static final Path TEST_ETC = Path.of("src/test/resources/etc");
