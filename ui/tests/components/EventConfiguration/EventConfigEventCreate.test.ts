@@ -1,3 +1,4 @@
+import { pageItemName, pageTitleOverride } from '@/composables/usePageTitle'
 import EventConfigEventCreate from '@/containers/EventConfigEventCreate.vue'
 import { useEventModificationStore } from '@/stores/eventModificationStore'
 import { CreateEditMode } from '@/types'
@@ -71,5 +72,39 @@ describe('EventConfigEventCreate.vue (container)', () => {
     await wrapper.vm.$nextTick()
     await wrapper.find('button').trigger('click')
     expect(mockPush).toHaveBeenCalledWith({ name: 'Event Configuration' })
+  })
+
+  describe('page title', () => {
+    const event = (eventLabel: string) => ({ id: 7, uei: 'uei.opennms.org/test/linkDown', eventLabel }) as any
+
+    it('says Create when creating, with no item name', async () => {
+      modificationStore.eventModificationState = { isEditMode: CreateEditMode.Create, eventConfigEvent: null } as any
+      await wrapper.vm.$nextTick()
+
+      expect(pageTitleOverride.value).toBe('Create Event Configuration')
+      expect(pageItemName.value).toBeNull()
+    })
+
+    it('says Edit and names the event by its label when editing', async () => {
+      modificationStore.eventModificationState = { isEditMode: CreateEditMode.Edit, eventConfigEvent: event('Link Down') } as any
+      await wrapper.vm.$nextTick()
+
+      expect(pageTitleOverride.value).toBe('Edit Event Configuration')
+      expect(pageItemName.value).toBe('Link Down')
+    })
+
+    it('names the event by its UEI when its label is blank', async () => {
+      modificationStore.eventModificationState = { isEditMode: CreateEditMode.Edit, eventConfigEvent: event(' ') } as any
+      await wrapper.vm.$nextTick()
+
+      expect(pageItemName.value).toBe('uei.opennms.org/test/linkDown')
+    })
+
+    it('leaves the route title alone when there is no event to show', async () => {
+      await wrapper.vm.$nextTick()
+
+      expect(pageTitleOverride.value).toBeNull()
+      expect(pageItemName.value).toBeNull()
+    })
   })
 })

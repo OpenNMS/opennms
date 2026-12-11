@@ -482,7 +482,8 @@ const router = createRouter({
     {
       path: '/event-config/create',
       name: 'Event Configuration Create',
-      meta: { title: 'Create Event Configuration' },
+      // creates or edits an event; the page puts Create or Edit in the title
+      meta: { title: 'Event Configuration' },
       component: () => import('@/containers/EventConfigEventCreate.vue')
     },
     {

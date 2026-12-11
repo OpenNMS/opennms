@@ -48,7 +48,8 @@ describe('route titles', () => {
     ['/zenith-connect/register', 'Zenith Connect Registration'],
     ['/resource-graphs/graphs', 'Resource Graphs'],
     ['/threshold-config/group/web/threshold/2/edit', 'Edit Threshold Definition'],
-    ['/graph-collections/node/5', 'Graph Collection']
+    ['/graph-collections/node/5', 'Graph Collection'],
+    ['/event-config/create', 'Event Configuration']
   ])('resolves %s to %s', (path, title) => {
     expect(routeTitle(router.resolve(path))).toBe(title)
   })
