@@ -45,6 +45,7 @@ import org.eclipse.jetty.plus.jndi.NamingEntry;
 import org.eclipse.jetty.plus.jndi.NamingEntryUtil;
 import org.eclipse.jetty.server.Connector;
 import org.eclipse.jetty.server.HttpConnectionFactory;
+import org.eclipse.jetty.server.SecureRequestCustomizer;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.SslConnectionFactory;
@@ -147,6 +148,11 @@ public class JettyXmlTest {
                 .filter(c -> c.getConnectionFactory(SslConnectionFactory.class) != null)
                 .findFirst().orElseThrow();
         assertEquals(HttpCompliance.RFC7230, ssl.getConnectionFactory(HttpConnectionFactory.class).getHttpConfiguration().getHttpCompliance());
+        // Jetty 9 served requests whose Host header does not match the certificate (https://127.0.0.1:8443)
+        final SecureRequestCustomizer customizer = ssl.getConnectionFactory(HttpConnectionFactory.class).getHttpConfiguration()
+                .getCustomizer(SecureRequestCustomizer.class);
+        assertNotNull(customizer);
+        assertFalse(customizer.isSniHostCheck());
     }
 
     /**

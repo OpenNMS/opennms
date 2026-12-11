@@ -19,6 +19,9 @@ The web UI, including the Vaadin-based topology map, business service admin, JMX
   HTTPS is enabled in the new file if the old file had an active HTTPS connector, or if `org.opennms.netmgt.jetty.https-port` is set in `etc/opennms.properties` or in a file in `etc/opennms.properties.d`.
   Re-apply any other customizations, such as keystores, ciphers, or request logging, to the new file.
   See xref:operation:deep-dive/admin/configuration/https/request-logging.adoc[request logging] for the Jetty 12 request log configuration.
+* *HTTPS host check:* Jetty 12 can reject HTTPS requests whose `Host` header does not match the server certificate.
+  OpenNMS turns this check off by default, so HTTPS works as before, for example with `https://localhost:8443`.
+  To turn it on, set `org.opennms.netmgt.jetty.https-sniHostCheck=true`.
 * *AJP removed:* Jetty 12 has no AJP connector, and the `org.opennms.netmgt.jetty.ajp-port` property is no longer used.
   Connect reverse proxies to OpenNMS over HTTP or HTTPS instead.
 * *OSGi plugins:* The Karaf system bundle no longer exports the `org.eclipse.jetty.*` packages.
