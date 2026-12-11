@@ -21,7 +21,9 @@
  */
 package org.opennms.web.rest.v2;
 
+import java.io.IOException;
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -46,6 +48,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -57,22 +60,28 @@ import org.apache.cxf.jaxrs.ext.search.SearchContext;
 import org.opennms.core.config.api.JaxbListWrapper;
 import org.opennms.core.criteria.Alias.JoinType;
 import org.opennms.core.criteria.CriteriaBuilder;
+import org.opennms.core.utils.InetAddressUtils;
+import org.opennms.netmgt.config.PollerConfigFactory;
 import org.opennms.netmgt.dao.api.IpInterfaceDao;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsIpInterfaceList;
 import org.opennms.netmgt.model.OnmsMetaData;
 import org.opennms.netmgt.model.OnmsMetaDataList;
+import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.events.EventUtils;
 import org.opennms.netmgt.xml.event.Event;
+import org.opennms.web.api.Authentication;
 import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.Aliases;
+import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.opennms.web.rest.support.SearchPropertyCollection;
 import org.opennms.web.rest.support.StringCollection;
+import org.opennms.web.rest.v2.model.IpInterfacePollingPackageDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -170,14 +179,13 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     protected void doDelete(SecurityContext securityContext, UriInfo uriInfo, OnmsIpInterface intf) {
         intf.getNode().getIpInterfaces().remove(intf);
         getDao().delete(intf);
-        final Event e = EventUtils.createDeleteInterfaceEvent("ReST", intf.getNodeId(), intf.getIpAddress().getHostAddress(), -1, -1L);
+        final Event e = EventUtils.createDeleteInterfaceEvent("ReST", intf.getNodeId(), InetAddressUtils.str(intf.getIpAddress()), -1, -1L);
         sendEvent(e);
     }
 
     @Override
     protected OnmsIpInterface doGet(UriInfo uriInfo, String ipAddress) {
-        final OnmsNode node = getNode(uriInfo);
-        final OnmsIpInterface iface = node == null ? null : node.getIpInterfaceByIpAddress(ipAddress);
+        final OnmsIpInterface iface = findInterface(uriInfo, ipAddress);
         if (iface != null) {
             getDao().initialize(iface.getSnmpInterface());
         }
@@ -189,9 +197,9 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
         return context.getResource(NodeMonitoredServiceRestService.class);
     }
 
+    // The interface metadata operations answer a missing interface with 400.
     protected OnmsIpInterface getInterface(final UriInfo uriInfo, final String ipAddress) {
-        final OnmsNode node = getNode(uriInfo);
-        return node.getIpInterfaceByIpAddress(ipAddress);
+        return findInterface(uriInfo, ipAddress, Status.BAD_REQUEST);
     }
 
     // The generic collection and item operations below are inherited from AbstractDaoRestServiceWithDTO.
@@ -392,6 +400,10 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                       <nodeId>257</nodeId>
                     </ipInterface>"""))
                     }),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "404", description = "The node has no interface with that address. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment is neither a number nor `foreignSource:foreignId`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -402,7 +414,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     public Response get(
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "id",
-                    description = "IP address of the interface, not its database id.", example = "192.0.2.31")
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             @PathParam("id") final String id) {
         return super.get(uriInfo, id);
     }
@@ -491,7 +503,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
             operationId = "NodeIpInterfacesRestServicePUTIpInterfaces",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
-    @RequestBody(required = true, description = "IP interface bean properties to set, form-encoded.",
+    @RequestBody(required = true, description = "IP interface bean properties to set. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "is-managed=M")))
@@ -558,13 +570,13 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
             operationId = "NodeIpInterfacesRestServicePUTIpInterfaceProperties",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
-    @RequestBody(required = true, description = "IP interface bean properties to set, form-encoded.",
+    @RequestBody(required = true, description = "IP interface bean properties to set. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "ip-host-name=apidoc-renamed.example.org&is-managed=M")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The interface was updated."),
-            @ApiResponse(responseCode = "400", description = "The body tried to change `ipAddress`.",
+            @ApiResponse(responseCode = "400", description = "The body tried to change `ipAddress`, or the address in the path is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Cannot change the IP address."))),
@@ -579,7 +591,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
             @Context final SecurityContext securityContext,
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "id",
-                    description = "IP address of the interface.", example = "192.0.2.31")
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             @PathParam("id") final String id,
             final MultivaluedMapImpl params) {
         return super.updateProperties(securityContext, uriInfo, id, params);
@@ -622,6 +634,10 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The interface was deleted."),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
             @ApiResponse(responseCode = "404", description = "The node has no interface with that address. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment is neither a number nor `foreignSource:foreignId`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -633,7 +649,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
             @Context final SecurityContext securityContext,
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "id",
-                    description = "IP address of the interface.", example = "192.0.2.31")
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             @PathParam("id") final String id) {
         return super.delete(securityContext, uriInfo, id);
     }
@@ -669,19 +685,19 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                       <meta-data><context>X-ApiDoc</context><key>vlan</key><value>42</value></meta-data>
                     </meta-data-list>"""))
                     }),
-            @ApiResponse(responseCode = "400", description = "The node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, the node does not exist, or it has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "getMetaData: Can't find interface 198.51.100.99"))),
-            @ApiResponse(responseCode = "500", description = "The node does not exist, or the node path segment is neither a number nor `foreignSource:foreignId`.",
+            @ApiResponse(responseCode = "500", description = "The node path segment is neither a number nor `foreignSource:foreignId`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Cannot invoke \"org.opennms.netmgt.model.OnmsNode.getIpInterfaceByIpAddress(String)\" because \"node\" is null")))
+                            examples = @ExampleObject(value = "For input string: \"notanumber\"")))
     })
     public OnmsMetaDataList getMetaData(
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "ipAddress",
-                    description = "IP address of the interface.", example = "192.0.2.31")
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             @PathParam("ipAddress") String ipAddress) {
         final OnmsIpInterface intf = getInterface(uriInfo, ipAddress);
 
@@ -714,11 +730,11 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                                     @ExampleObject(name = "no match", value = """
                     {"totalCount": null, "count": null, "offset": 0, "metaData": []}""")
                             })),
-            @ApiResponse(responseCode = "400", description = "The node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, the node does not exist, or it has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "getMetaData: Can't find interface 198.51.100.99"))),
-            @ApiResponse(responseCode = "500", description = "The node does not exist, or its path segment could not be parsed.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -726,7 +742,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     public OnmsMetaDataList getMetaData(
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "ipAddress",
-                    description = "IP address of the interface.", example = "192.0.2.31")
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             @PathParam("ipAddress") String ipAddress,
             @Parameter(in = ParameterIn.PATH, name = "context",
                     description = "Metadata context to filter on.", example = "X-ApiDoc")
@@ -759,11 +775,11 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                             schema = @Schema(implementation = OnmsMetaDataList.class),
                             examples = @ExampleObject(value = """
                     {"totalCount": 1, "count": 1, "offset": 0, "metaData": [{"context": "X-ApiDoc", "key": "vlan", "value": "42"}]}"""))),
-            @ApiResponse(responseCode = "400", description = "The node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, the node does not exist, or it has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "getMetaData: Can't find interface 198.51.100.99"))),
-            @ApiResponse(responseCode = "500", description = "The node does not exist, or its path segment could not be parsed.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -771,7 +787,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     public OnmsMetaDataList getMetaData(
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "ipAddress",
-                    description = "IP address of the interface.", example = "192.0.2.31")
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             @PathParam("ipAddress") String ipAddress,
             @Parameter(in = ParameterIn.PATH, name = "context",
                     description = "Metadata context.", example = "X-ApiDoc")
@@ -790,6 +806,98 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                 .collect(Collectors.toList()));
     }
 
+    @GET
+    @Path("{ipAddress}/pollingPackages")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(
+            summary = "Get the poller packages of an IP interface",
+            description = """
+        Return the poller packages whose filter and ranges include the interface's address, sorted by name,
+        each with the interface's monitored services that the package defines and enables. Services marked
+        deleted (status `D`) are left out. This is what the legacy interface page listed as "Polling Package"
+        rows.
+
+        Only `ROLE_ADMIN` may call it; anyone else gets 403 before the node or interface is looked up, so the
+        answer reveals nothing about what exists. An interface that is not managed (`isManaged` other than
+        `M`) is not polled, and gets an empty list without the poller configuration being consulted.
+
+        The packages come from Pollerd's own package-to-address map, as Pollerd last built it. The call reads
+        the map without running any package filter, and changes nothing. Pollerd rebuilds the map as it
+        schedules services: when a node gains a service, when a node's categories, assets or location change,
+        and when its configuration is reloaded. A package filter edited in `poller-configuration.xml` shows
+        here after a `reloadDaemonConfig` event for Pollerd, when Pollerd starts to use it.
+
+        Pollerd's map compares addresses alone, without the node or the IPv6 scope. An interface is listed in a
+        package when any interface with the same address passed the package's filter, as Pollerd polls it.
+
+        Pollerd polls each service in one package: the last package in the configuration that includes the
+        interface, enables the service, and is not perspective-only. A service can be listed here under more
+        than one package.""",
+            operationId = "NodeIpInterfacesRestServiceGETPollingPackages",
+            parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
+                            description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The interface's poller packages, possibly none.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                            array = @ArraySchema(schema = @Schema(implementation = IpInterfacePollingPackageDto.class)),
+                            examples = @ExampleObject(value = """
+                    [
+                      {"name": "example1", "services": ["HTTP", "ICMP"]},
+                      {"name": "web-tier", "services": []}
+                    ]"""))),
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
+            @ApiResponse(responseCode = "403", description = "The caller does not hold `ROLE_ADMIN`.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "User user does not have access to the polling packages of an IP interface."))),
+            @ApiResponse(responseCode = "404", description = "No node matches `nodeCriteria`, or the node has no interface with that address.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Node 257 has no interface 198.51.100.99."))),
+            @ApiResponse(responseCode = "500", description = "The poller configuration could not be loaded.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Cannot load the poller configuration: poller-configuration.xml (No such file or directory)")))
+    })
+    @Transactional(readOnly = true)
+    public Response getPollingPackages(
+            @Context final SecurityContext securityContext,
+            @Context final UriInfo uriInfo,
+            @Parameter(in = ParameterIn.PATH, name = "ipAddress",
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
+            @PathParam("ipAddress") final String ipAddress) {
+        if (!securityContext.isUserInRole(Authentication.ROLE_ADMIN)) {
+            throw getException(Status.FORBIDDEN, "User {} does not have access to the polling packages of an IP interface.",
+                    securityContext.getUserPrincipal() == null ? "(unknown)" : securityContext.getUserPrincipal().getName());
+        }
+
+        final OnmsIpInterface iface = findInterface(uriInfo, ipAddress);
+        if (iface == null) {
+            throw getException(Status.NOT_FOUND, "Node {} has no interface {}.", getNodeCriteria(uriInfo), ipAddress);
+        }
+
+        if (!"M".equals(iface.getIsManaged())) {
+            return Response.ok(List.of()).build();
+        }
+
+        try {
+            PollerConfigFactory.init();
+        } catch (final IOException e) {
+            throw getException(Status.INTERNAL_SERVER_ERROR, "Cannot load the poller configuration: {}", e.getMessage());
+        }
+
+        // Deleted services ('D') are left out, as the JSP left them out.
+        final List<String> serviceNames = iface.getMonitoredServices().stream()
+                .filter(svc -> !"D".equals(svc.getStatus()))
+                .map(OnmsMonitoredService::getServiceName)
+                .toList();
+        return Response.ok(IpInterfacePollingPackages.compute(PollerConfigFactory.getInstance(),
+                InetAddressUtils.str(iface.getIpAddress()), serviceNames)).build();
+    }
+
     @DELETE
     @Path("{ipAddress}/metadata/{context}")
     @Produces({MediaType.APPLICATION_JSON, MediaType.APPLICATION_XML, MediaType.APPLICATION_ATOM_XML})
@@ -804,7 +912,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The context was removed."),
-            @ApiResponse(responseCode = "400", description = "The node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, the node does not exist, or it has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "deleteMetaData: Can't find interface 198.51.100.99"))),
@@ -812,7 +920,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Only metadata in contexts starting with 'X-' can be modified"))),
-            @ApiResponse(responseCode = "500", description = "The node does not exist, or its path segment could not be parsed.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -820,7 +928,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     public Response deleteMetaData(
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "ipAddress",
-                    description = "IP address of the interface.", example = "192.0.2.31")
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             @PathParam("ipAddress") final String ipAddress,
             @Parameter(in = ParameterIn.PATH, name = "context",
                     description = "Metadata context to remove. Must start with `X-`.", example = "X-ApiDoc")
@@ -855,7 +963,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The entry was removed."),
-            @ApiResponse(responseCode = "400", description = "The node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, the node does not exist, or it has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "deleteMetaData: Can't find interface 198.51.100.99"))),
@@ -863,7 +971,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Only metadata in contexts starting with 'X-' can be modified"))),
-            @ApiResponse(responseCode = "500", description = "The node does not exist, or its path segment could not be parsed.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -871,7 +979,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     public Response deleteMetaData(
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "ipAddress",
-                    description = "IP address of the interface.", example = "192.0.2.31")
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             @PathParam("ipAddress") final String ipAddress,
             @Parameter(in = ParameterIn.PATH, name = "context",
                     description = "Metadata context. Must start with `X-`.", example = "X-ApiDoc")
@@ -921,7 +1029,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
             })
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The entry was stored."),
-            @ApiResponse(responseCode = "400", description = "The node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, the node does not exist, or it has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "postMetaData: Can't find interface 198.51.100.99"))),
@@ -929,7 +1037,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Only metadata in contexts starting with 'X-' can be modified"))),
-            @ApiResponse(responseCode = "500", description = "The node does not exist, its path segment could not be parsed, or the body could not be deserialised.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the body could not be deserialised.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -937,7 +1045,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     public Response postMetaData(
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "ipAddress",
-                    description = "IP address of the interface.", example = "192.0.2.31")
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             @PathParam("ipAddress") final String ipAddress,
             final OnmsMetaData entity) {
         checkUserDefinedMetadataContext(entity.getContext());
@@ -971,7 +1079,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The entry was stored."),
-            @ApiResponse(responseCode = "400", description = "The node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, the node does not exist, or it has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "putMetaData: Can't find interface 198.51.100.99"))),
@@ -979,7 +1087,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Only metadata in contexts starting with 'X-' can be modified"))),
-            @ApiResponse(responseCode = "500", description = "The node does not exist, or its path segment could not be parsed.",
+            @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "For input string: \"notanumber\"")))
@@ -987,7 +1095,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     public Response putMetaData(
             @Context final UriInfo uriInfo,
             @Parameter(in = ParameterIn.PATH, name = "ipAddress",
-                    description = "IP address of the interface.", example = "192.0.2.31")
+                    description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.31")
             @PathParam("ipAddress") final String ipAddress,
             @Parameter(in = ParameterIn.PATH, name = "context",
                     description = "Metadata context. Must start with `X-`.", example = "X-ApiDoc")

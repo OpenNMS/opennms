@@ -1,120 +1,124 @@
-= Fine-Grained provisioning using provision.pl
-:description: How to use the provision.pl script for fine-grained provisioning in {page-component-title}.
+= Fine-Grained Provisioning with the REST API
+:description: How to build and import a requisition one element at a time with the {page-component-title} requisitions REST API.
 
-`provision.pl` provides an example command-line interface to the provisioning-related {page-component-title} REST API endpoints.
-
-The script has many options, but the first three optional parameters are described here:
-
-NOTE: You can run  `$\{OPENNMS_HOME}/bin/provision.pl --help` to see all of the available options.
+The requisitions REST API (`/opennms/rest/requisitions`) lets you build a requisition one element at a time from the command line or from another system.
+The examples on this page use `curl` against a local instance with the default `admin` user; replace the credentials and host name for your installation.
 
 [source, console]
 ----
---username (default: admin)
---password (default: admin)
---url (default: http://localhost:8980/opennms/rest)
+export ONMS=http://localhost:8980/opennms/rest/requisitions
+export AUTH=admin:admin
 ----
 
 == Create a new requisition
 
-_provision.pl_ provides easy access to the requisition REST service using the `requisition` option:
-
 [source, console]
 ----
-${OPENNMS_HOME}/bin/provision.pl requisition customer1
+curl -u $AUTH -X POST -H 'Content-Type: application/xml' \
+  -d '<model-import foreign-source="customer1"/>' $ONMS
 ----
 
-This command will create a new, empty (containing no nodes) requisition in {page-component-title}.
+This command creates a new, empty (containing no nodes) requisition in {page-component-title}.
 
 The new requisition starts life in the `pending` state.
 This lets you iteratively build the requisition and then later actually import the nodes in the requisition into {page-component-title}.
 This handles all adds/changes/deletes at once.
 So, you could be making changes all day and then at night either have a schedule in {page-component-title} that imports the group automatically or you can send a command through the REST service from an outside system to have the pending requisition imported/reimported.
 
-You can get a list of all existing requisitions with the `list` option of the `provision.pl` script:
+You can get a list of all existing requisitions with a `GET` request:
 
 [source, console]
 ----
-${OPENNMS_HOME}/bin/provision.pl list
+curl -u $AUTH $ONMS
 ----
 
-=== Create a new Node
+=== Create a new node
 
 [source, console]
 ----
-${OPENNMS_HOME}/bin/provision.pl node add customer1 1 node-a
+curl -u $AUTH -X POST -H 'Content-Type: application/xml' \
+  -d '<node foreign-id="1" node-label="node-a"/>' $ONMS/customer1/nodes
 ----
 
-This command creates a node element in the requisition `customer1` called _node-a_ using the script's `node` option.
-The node's foreign-ID is _1_ but it can be any alphanumeric value as long as it is unique within the requisition.
+This command creates a node element in the requisition `customer1` called _node-a_.
+The node's foreign ID is _1_ but it can be any alphanumeric value as long as it is unique within the requisition.
 Note the node has no interfaces or services yet.
 
-=== Add an Interface Element to that Node
+=== Add an interface element to that node
 
 [source, console]
 ----
-${OPENNMS_HOME}/bin/provision.pl interface add customer1 1 127.0.0.1
+curl -u $AUTH -X POST -H 'Content-Type: application/xml' \
+  -d '<interface ip-addr="127.0.0.1"/>' $ONMS/customer1/nodes/1/interfaces
 ----
 
-This command adds an interface element to the node element using the _interface_ option to the `provision.pl` command and it can now be seen in the pending requisition by running `provision.pl requisition list customer1`.
+This command adds an interface element to the node element, and you can see it in the pending requisition with `curl -u $AUTH $ONMS/customer1`.
 
-=== Add a Couple of Services to that Interface
+=== Add a couple of services to that interface
 
 [source, console]
 ----
-${OPENNMS_HOME}/bin/provision.pl service add customer1 1 127.0.0.1 ICMP
-${OPENNMS_HOME}/bin/provision.pl service add customer1 1 127.0.0.1 SNMP
+curl -u $AUTH -X POST -H 'Content-Type: application/xml' \
+  -d '<monitored-service service-name="ICMP"/>' $ONMS/customer1/nodes/1/interfaces/127.0.0.1/services
+curl -u $AUTH -X POST -H 'Content-Type: application/xml' \
+  -d '<monitored-service service-name="SNMP"/>' $ONMS/customer1/nodes/1/interfaces/127.0.0.1/services
 ----
 
-This adds the 2 services to the specified 127.0.0.1 interface and is now in the pending requisition.
+This adds the two services to the specified 127.0.0.1 interface in the pending requisition.
 
-=== Set the Primary SNMP Interface
+=== Set the primary SNMP interface
 
 [source, console]
 ----
-${OPENNMS_HOME}/bin/provision.pl interface set customer1 1 127.0.0.1 snmp-primary P
+curl -u $AUTH -X PUT -d 'snmp-primary=P' $ONMS/customer1/nodes/1/interfaces/127.0.0.1
 ----
 
-This sets the 127.0.0.1 interface to be the node's Primary SNMP interface.
+This sets the 127.0.0.1 interface to be the node's primary SNMP interface.
 
-=== Add a couple of Node Tags
+=== Add a couple of node tags
 
 [source, console]
 ----
-${OPENNMS_HOME}/bin/provision.pl category add customer1 1 Routers
-${OPENNMS_HOME}/bin/provision.pl category add customer1 1 Production
+curl -u $AUTH -X POST -H 'Content-Type: application/xml' \
+  -d '<category name="Routers"/>' $ONMS/customer1/nodes/1/categories
+curl -u $AUTH -X POST -H 'Content-Type: application/xml' \
+  -d '<category name="Production"/>' $ONMS/customer1/nodes/1/categories
 ----
 
-This adds the two categories to the node and is now in the pending requisition.
+This adds the two categories to the node in the pending requisition.
 
 These categories are case-sensitive but do not have to be already defined in {page-component-title}.
 They will be created on the fly during the import if they do not already exist.
 
-=== Setting Asset Fields on a Node
+=== Set asset fields on a node
 
 [source, console]
 ----
-${OPENNMS_HOME}/bin/provision.pl asset add customer1 1 serialnumber 9999
+curl -u $AUTH -X POST -H 'Content-Type: application/xml' \
+  -d '<asset name="serialnumber" value="9999"/>' $ONMS/customer1/nodes/1/assets
 ----
 
-This will add value of `9999` to the asset field: _serialnumber_.
+This sets the asset field _serialnumber_ to `9999`.
 
-.Deploy the Import Requisition (Creating the Group)
+.Deploy the import requisition (creating the group)
 [source, console]
 ----
-${OPENNMS_HOME}/bin/provision.pl requisition import customer1
+curl -u $AUTH -X PUT $ONMS/customer1/import
 ----
 
-This will cause {page-component-title} Provisiond to import the pending `customer1` requisition.
-The formerly pending requisition will move into the `deployed` state inside {page-component-title}.
+This causes Provisiond to import the pending `customer1` requisition.
+The formerly pending requisition moves into the `deployed` state inside {page-component-title}.
 
-.Deleting a Node from a Requisition
+.Delete a node from a requisition
 
-Very much the same as the add, except that a single delete command and a re-import is required.
-What happens is that the audit phase is run by Provisiond and it will be determined that a node has been removed from the requisition and the node will be deleted from the DB and all services will stop activities related to it.
+Deleting a node works like adding one: delete the node element, then import the requisition again.
+During the import, Provisiond's audit phase determines that the node has been removed from the requisition, deletes the node from the database, and stops all activities related to it.
 
 [source, console]
 ----
-${OPENNMS_HOME}/bin/provision.pl node delete customer1 1 node-a
-${OPENNMS_HOME}/bin/provision.pl requisition import customer1
+curl -u $AUTH -X DELETE $ONMS/customer1/nodes/1
+curl -u $AUTH -X PUT $ONMS/customer1/import
 ----
+
 This completes the life cycle of managing a node element iteratively in an import requisition.
+For the Karaf shell, `opennms:add-requisitioned-node`, `opennms:delete-requisitioned-node`, and `opennms:import-requisition` cover adding and deleting whole nodes and importing a requisition.

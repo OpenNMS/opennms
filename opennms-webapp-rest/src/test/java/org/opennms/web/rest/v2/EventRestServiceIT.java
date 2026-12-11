@@ -23,6 +23,7 @@ package org.opennms.web.rest.v2;
 
 import java.util.Date;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Assert;
 import org.junit.Test;
@@ -31,6 +32,7 @@ import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.test.rest.AbstractSpringJerseyRestTestCase;
+import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.DatabasePopulator;
 import org.opennms.netmgt.model.NetworkBuilder;
 import org.opennms.netmgt.model.OnmsCategory;
@@ -72,6 +74,8 @@ public class EventRestServiceIT extends AbstractSpringJerseyRestTestCase {
     @Autowired
     private DatabasePopulator m_databasePopulator;
 
+    private OnmsNode m_node1;
+
     @Override
     protected void afterServletStart() throws Exception {
         MockLogAppender.setupLogging(true, "DEBUG");
@@ -86,6 +90,7 @@ public class EventRestServiceIT extends AbstractSpringJerseyRestTestCase {
         final NetworkBuilder builder = new NetworkBuilder();
 
         final OnmsNode node1 = createNode(builder, "server01", "192.168.1.1", linux);
+        m_node1 = node1;
         final OnmsNode node2 = createNode(builder, "server02", "192.168.1.2", macOS);
 
         createEvent(node1, "uei.opennms.org/test/somethingWentWrong", OnmsSeverity.MAJOR);
@@ -124,6 +129,56 @@ public class EventRestServiceIT extends AbstractSpringJerseyRestTestCase {
         String url = "/events";
         String event = "<event><uei>uei.opennms.org/testEvent</uei></event>";
         sendPost(url, event, 204);
+    }
+
+    /*
+     * The filters the IP Interface page sends for its two Recent Events panels. node1 already has three
+     * events on 192.168.1.1 with no ifIndex; these add one more on that address with ifIndex 1, and one
+     * on 10.0.0.9 with ifIndex 2.
+     */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testEventsFilteredByNodeAndIpAddr() throws Exception {
+        createInterfaceEvent(m_node1, "192.168.1.1", 1);
+        createInterfaceEvent(m_node1, "10.0.0.9", 2);
+
+        final JSONObject object = new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==192.168.1.1"), 200));
+        Assert.assertEquals(4, object.getInt("totalCount"));
+        final JSONArray events = object.getJSONArray("event");
+        for (int i = 0; i < events.length(); i++) {
+            Assert.assertEquals("192.168.1.1", events.getJSONObject(i).getString("ipAddress"));
+        }
+    }
+
+    @Test
+    @JUnitTemporaryDatabase
+    public void testEventsFilteredByNodeAndIfIndex() throws Exception {
+        createInterfaceEvent(m_node1, "192.168.1.1", 1);
+        createInterfaceEvent(m_node1, "10.0.0.9", 2);
+
+        final JSONObject object = new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ifIndex==2"), 200));
+        Assert.assertEquals(1, object.getInt("totalCount"));
+        Assert.assertEquals("10.0.0.9", object.getJSONArray("event").getJSONObject(0).getString("ipAddress"));
+    }
+
+    private void createInterfaceEvent(final OnmsNode node, final String ipAddr, final int ifIndex) {
+        final OnmsEvent event = new OnmsEvent();
+        event.setDistPoller(m_databasePopulator.getDistPollerDao().whoami());
+        event.setEventCreateTime(new Date());
+        event.setEventDisplay("Y");
+        event.setEventHost("127.0.0.1");
+        event.setEventLog("Y");
+        event.setEventSource("JUnit");
+        event.setEventTime(new Date());
+        event.setEventUei("uei.opennms.org/test/interfaceEvent");
+        event.setIpAddr(InetAddressUtils.addr(ipAddr));
+        event.setIfIndex(ifIndex);
+        event.setNode(node);
+        event.setEventSeverity(OnmsSeverity.MINOR.getId());
+        m_databasePopulator.getEventDao().save(event);
+        m_databasePopulator.getEventDao().flush();
     }
 
     private OnmsNode createNode(final NetworkBuilder builder, final String label, final String ipAddress, final OnmsCategory category) {
