@@ -21,6 +21,7 @@
  */
 package org.opennms.web.rest.v2;
 
+import java.net.InetAddress;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
@@ -48,6 +49,7 @@ import org.opennms.core.criteria.restrictions.Restrictions;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.dao.api.OutageDao;
+import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsOutage;
@@ -57,6 +59,7 @@ import org.opennms.web.rest.v2.model.NodeOutageTimelineEntryDto;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
+import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -227,7 +230,10 @@ public class OutageRestService extends AbstractDaoRestService<OnmsOutage,SearchB
                     are the most recent ones.
 
                     `ifServiceId` and `ipInterfaceId` are the `id` fields of the service and interface objects
-                    in `GET /rest/availability/nodes/{nodeId}`, so the two documents join directly.""",
+                    in `GET /rest/availability/nodes/{nodeId}`, so the two documents join directly.
+
+                    `ipAddress` limits the outages to the services on the node's interface with that address;
+                    an address the node does not have is a 404.""",
             operationId = "outagesTimelineForNode")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The node's outages over the window.",
@@ -260,11 +266,11 @@ public class OutageRestService extends AbstractDaoRestService<OnmsOutage,SearchB
                                                       serviceId="3" serviceName="SNMP" ifLostService="1787700000000"/>
                                             </outage-timeline>"""))
                     }),
-            @ApiResponse(responseCode = "400", description = "`start` is not strictly before `end`, or `limit` is negative.",
+            @ApiResponse(responseCode = "400", description = "`start` is not strictly before `end`, `limit` is negative, or `ipAddress` is not a literal IP address with, for IPv6, an optional numeric scope id.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "start must be strictly before end"))),
-            @ApiResponse(responseCode = "404", description = "No node has that identifier. The response has no body.")
+            @ApiResponse(responseCode = "404", description = "No node has that identifier, or `ipAddress` was given and the node has no interface with that address. The response has no body.")
     })
     public Response getNodeOutageTimeline(
             @Parameter(description = "Database identifier of the node.", required = true, example = "1")
@@ -277,7 +283,11 @@ public class OutageRestService extends AbstractDaoRestService<OnmsOutage,SearchB
             @QueryParam("end") final Long end,
             @Parameter(description = "Safety cap on the number of outages returned, most recent first. "
                     + "Zero means no cap.", example = "10000")
-            @DefaultValue("10000") @QueryParam("limit") final Integer limit) {
+            @DefaultValue("10000") @QueryParam("limit") final Integer limit,
+            @Parameter(description = "Only outages of services on this interface of the node. An IPv6 scope id must "
+                    + "be the numeric interface index, such as `%5`, not a name such as `%eth0`; its `%` is sent as "
+                    + "`%25`.", example = "192.168.1.1")
+            @QueryParam("ipAddress") final String ipAddress) {
 
         final long endMs = (end != null) ? end : System.currentTimeMillis();
         final long startMs = (start != null) ? start : endMs - DEFAULT_TIMELINE_WINDOW_MS;
@@ -296,9 +306,29 @@ public class OutageRestService extends AbstractDaoRestService<OnmsOutage,SearchB
                     .entity("limit must not be negative; use 0 for no limit").build();
         }
 
+        InetAddress interfaceAddress = null;
+        if (ipAddress != null) {
+            try {
+                interfaceAddress = IpAddressParam.parseLiteral(ipAddress);
+            } catch (final IllegalArgumentException e) {
+                return Response.status(Status.BAD_REQUEST)
+                        .type(MediaType.TEXT_PLAIN)
+                        .entity(e.getMessage()).build();
+            }
+        }
+
         final OnmsNode node = m_nodeDao.get(nodeId);
         if (node == null) {
             return Response.status(Status.NOT_FOUND).build();
+        }
+        // Matched here, scope id included, and filtered below by the interface's id, so the 404 check
+        // and the filter cannot disagree about which interface is meant.
+        final OnmsIpInterface iface = interfaceAddress == null ? null : IpAddressParam.findInterface(node, interfaceAddress);
+        if (interfaceAddress != null && iface == null) {
+            final String ambiguity = IpAddressParam.ambiguity(node, interfaceAddress, ipAddress, Integer.toString(nodeId));
+            return ambiguity == null
+                    ? Response.status(Status.NOT_FOUND).build()
+                    : Response.status(Status.NOT_FOUND).type(MediaType.TEXT_PLAIN).entity(ambiguity).build();
         }
 
         final Date startDate = new Date(startMs);
@@ -314,6 +344,9 @@ public class OutageRestService extends AbstractDaoRestService<OnmsOutage,SearchB
         builder.alias("monitoredService.serviceType", "serviceType");
 
         builder.eq("node.id", nodeId);
+        if (iface != null) {
+            builder.eq("ipInterface.id", iface.getId());
+        }
         builder.isNull("perspective");
         builder.le("ifLostService", endDate);
         builder.or(Restrictions.isNull("ifRegainedService"), Restrictions.gt("ifRegainedService", startDate));

@@ -25,6 +25,7 @@ import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -202,6 +203,7 @@ public final class OpenApiDocGenerator {
             requireNoReplacedOperation(clazz, before, reader.getOpenAPI());
         }
         final OpenAPI document = reader.getOpenAPI();
+        operations(document).values().forEach(methods -> methods.values().forEach(OpenApiDocGenerator::dropInheritedDuplicateParameters));
         // Swagger UI shows the tag groups in list order, and the Reader lists them in read order,
         // which puts the OSGi tags after all the webapp tags.
         if (document.getTags() != null) {
@@ -217,6 +219,19 @@ public final class OpenApiDocGenerator {
             document.getPaths().forEach((path, item) -> operations.put(path, item.readOperationsMap()));
         }
         return operations;
+    }
+
+    /**
+     * The Reader merges an overriding method's parameters with the ones it inherits, keeping both when
+     * the override re-documents a parameter with other text. It lists the override's own parameters
+     * first, so keep the first parameter of each name and location.
+     */
+    private static void dropInheritedDuplicateParameters(final Operation operation) {
+        if (operation.getParameters() == null) {
+            return;
+        }
+        final Set<String> seen = new HashSet<>();
+        operation.getParameters().removeIf(parameter -> !seen.add(parameter.getIn() + ":" + parameter.getName()));
     }
 
     /**
