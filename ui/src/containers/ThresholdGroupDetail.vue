@@ -72,7 +72,8 @@ const { report } = useActionFeedback()
 const isDeleteConfirmVisible = ref(false)
 
 const groupName = computed(() => nameFromParam(route.params.name))
-usePageTitle(groupName)
+// Only once the route's group has loaded: not for a group that doesn't exist, nor the last one shown.
+usePageTitle(() => store.currentGroup?.name === groupName.value ? groupName.value : null)
 const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
 
 const breadcrumbs = computed<BreadCrumb[]>(() => ([

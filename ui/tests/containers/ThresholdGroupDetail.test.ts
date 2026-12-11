@@ -137,9 +137,27 @@ describe('ThresholdGroupDetail.vue', () => {
 
   it('puts the group name in the page title', async () => {
     routeParams.value = { name: 'CPU 90%' }
+    store.currentGroup = { name: 'CPU 90%', rrdRepository: '/rrd', thresholds: [], expressions: [] }
     mountComponent()
     await flushPromises()
 
     expect(pageItemName.value).toBe('CPU 90%')
+  })
+
+  it('has no item name for a group that does not exist', async () => {
+    routeParams.value = { name: 'bogus' }
+    store.currentGroup = null
+    mountComponent()
+    await flushPromises()
+
+    expect(pageItemName.value).toBeNull()
+  })
+
+  it('has no item name while another group is still loaded', async () => {
+    routeParams.value = { name: 'web' }
+    mountComponent()
+    await flushPromises()
+
+    expect(pageItemName.value).toBeNull()
   })
 })

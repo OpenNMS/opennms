@@ -175,5 +175,17 @@ describe('ThresholdGroupEdit.vue', () => {
 
       expect(pageItemName.value).toBe('mib2')
     })
+
+    it('has no item name for a group that does not exist', async () => {
+      route.name = 'Threshold Group Edit'
+      route.params = { name: 'bogus' }
+      store.fetchGroup = vi.fn().mockImplementation(async () => {
+        store.currentGroup = null
+        return ok
+      })
+      await mountComponent()
+
+      expect(pageItemName.value).toBeNull()
+    })
   })
 })

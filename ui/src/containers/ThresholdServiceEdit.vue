@@ -126,10 +126,11 @@ const isLoaded = ref(false)
 const isSaving = ref(false)
 const hasService = ref(false)
 const draft = ref<ThreshdService>(getDefaultThreshdService())
+// The service's saved name, not the one being typed; none when creating.
+const savedName = ref<string | null>(null)
+usePageTitle(savedName)
 
 const packageName = computed(() => nameFromParam(route.params.name))
-// on create too: the package the new service goes in
-usePageTitle(packageName)
 const index = computed(() => indexFromParam(route.params.index))
 const isCreate = computed(() => index.value < 0)
 
@@ -165,6 +166,7 @@ onMounted(async () => {
     hasService.value = true
   } else if (index.value < services.length) {
     draft.value = cloneState(services[index.value])
+    savedName.value = draft.value.name
     hasService.value = true
   }
 

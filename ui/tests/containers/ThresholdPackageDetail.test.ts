@@ -27,7 +27,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ThresholdPackageDetail from '@/containers/ThresholdPackageDetail.vue'
 import { pageItemName } from '@/composables/usePageTitle'
-import { useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
+import { getDefaultThreshdPackage, useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 
 vi.mock('vue-router', () => ({
@@ -43,9 +43,13 @@ describe('ThresholdPackageDetail.vue', () => {
     wrapper?.unmount()
   })
 
-  it('puts the package name in the page title', async () => {
+  /** Mounts the page for package example1 while the store holds the given package, if any. */
+  const mountWith = async (loaded: string | null) => {
     const pinia = createTestingPinia({ stubActions: true })
-    useThreshdConfigurationStore().fetchPackage = vi.fn().mockResolvedValue({ success: true, message: '' })
+    const store = useThreshdConfigurationStore()
+    store.fetchPackage = vi.fn().mockResolvedValue({ success: true, message: '' })
+    store.currentPackage = loaded ? { ...getDefaultThreshdPackage(), name: loaded } : null
+    store.loadedPackageName = loaded
     useThresholdGroupStore().fetchGroups = vi.fn().mockResolvedValue({ success: true, message: '' })
 
     wrapper = mount(ThresholdPackageDetail, {
@@ -55,7 +59,23 @@ describe('ThresholdPackageDetail.vue', () => {
       }
     })
     await flushPromises()
+  }
+
+  it('puts the package name in the page title', async () => {
+    await mountWith('example1')
 
     expect(pageItemName.value).toBe('example1')
+  })
+
+  it('has no item name for a package that does not exist', async () => {
+    await mountWith(null)
+
+    expect(pageItemName.value).toBeNull()
+  })
+
+  it('has no item name while another package is still loaded', async () => {
+    await mountWith('example2')
+
+    expect(pageItemName.value).toBeNull()
   })
 })

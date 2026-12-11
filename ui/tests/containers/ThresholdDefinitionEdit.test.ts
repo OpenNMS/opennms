@@ -154,17 +154,18 @@ describe('ThresholdDefinitionEdit.vue', () => {
   })
 
   describe('page title', () => {
-    it('puts the group name in the page title when editing', async () => {
+    // A definition has no short name of its own, and the group's name would read as the definition's.
+    it('has no item name when editing', async () => {
       await mountComponent()
 
-      expect(pageItemName.value).toBe('mib2')
+      expect(pageItemName.value).toBeNull()
     })
 
-    it('puts the parent group name in the page title when creating', async () => {
+    it('has no item name when creating', async () => {
       route.params = { name: 'mib2', kind: 'threshold' }
       await mountComponent()
 
-      expect(pageItemName.value).toBe('mib2')
+      expect(pageItemName.value).toBeNull()
     })
   })
 })

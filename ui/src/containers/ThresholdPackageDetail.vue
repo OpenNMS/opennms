@@ -66,7 +66,8 @@ const groupStore = useThresholdGroupStore()
 const { report } = useActionFeedback()
 
 const packageName = computed(() => nameFromParam(route.params.name))
-usePageTitle(packageName)
+// Only once the route's package has loaded: not for a package that doesn't exist, nor the last one shown.
+usePageTitle(() => store.currentPackage && store.loadedPackageName === packageName.value ? packageName.value : null)
 const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
 
 const breadcrumbs = computed<BreadCrumb[]>(() => ([

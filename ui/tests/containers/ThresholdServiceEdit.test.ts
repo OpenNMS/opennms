@@ -189,17 +189,25 @@ describe('ThresholdServiceEdit.vue', () => {
   })
 
   describe('page title', () => {
-    it('puts the package name in the page title when editing', async () => {
+    it('puts the saved service name in the page title when editing', async () => {
       await mountComponent()
+      await wrapper.find('[data-test="package-service-name"]').setValue('Typed')
 
-      expect(pageItemName.value).toBe('example1')
+      expect(pageItemName.value).toBe('SNMP')
     })
 
-    it('puts the parent package name in the page title when creating', async () => {
+    it('has no item name when creating', async () => {
       route.params = { name: 'example1' }
       await mountComponent()
 
-      expect(pageItemName.value).toBe('example1')
+      expect(pageItemName.value).toBeNull()
+    })
+
+    it('has no item name for a service that does not exist', async () => {
+      route.params = { name: 'example1', index: '5' }
+      await mountComponent()
+
+      expect(pageItemName.value).toBeNull()
     })
   })
 })

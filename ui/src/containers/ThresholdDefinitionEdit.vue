@@ -50,7 +50,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import usePageTitle from '@/composables/usePageTitle'
 import ResourceFilterEditor from '@/components/ThresholdConfiguration/Group/ResourceFilterEditor.vue'
 import ThresholdDefinitionForm from '@/components/ThresholdConfiguration/Group/ThresholdDefinitionForm.vue'
 import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
@@ -83,8 +82,6 @@ const hasDefinition = ref(false)
 const definition = ref<ThresholdDefinition>(getDefaultThreshold())
 
 const groupName = computed(() => nameFromParam(route.params.name))
-// on create too: the group the new definition goes in
-usePageTitle(groupName)
 const kind = computed(() =>
   route.params.kind === ThresholdDefinitionKind.Expression ? ThresholdDefinitionKind.Expression : ThresholdDefinitionKind.Threshold
 )
