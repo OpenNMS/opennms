@@ -39,7 +39,8 @@ import org.slf4j.LoggerFactory;
  * <p>
  * Reloads are triggered oftentimes while editing classification rules. In addition, reloads may take a couple of seconds
  * depending on the enabled rules. In order to keep the front-end responsive, reloads are done asynchronously.
- * Usages of the classification engine are blocked until ongoing reloads did finish. If a reload fails then
+ * Usages of the classification engine are blocked until the first reload did finish. Later reloads do not block
+ * usages; the delegate classifies with its previous rules until the reload succeeds. If a reload fails then
  * future usages of this classification engine also fail until a following reload succeeds.
  */
 public class AsyncReloadingClassificationEngine implements ClassificationEngine {
@@ -61,6 +62,7 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
     );
 
     private State state = State.READY;
+    private boolean loadedOnce = false;
     private Throwable reloadException;
     private Future<?> reloadFuture;
 
@@ -77,10 +79,24 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
     }
 
     private synchronized void waitUntilReadyOrFailed() {
+        waitUntil(false);
+    }
+
+    /** Waits until the engine can classify. The delegate keeps its previous rules while a reload runs. */
+    private synchronized void waitUntilUsable() {
+        waitUntil(true);
+    }
+
+    private void waitUntil(boolean previousRulesAreSufficient) {
         while (true) {
             switch (state) {
                 case READY:
                     return;
+                case RELOADING:
+                    if (previousRulesAreSufficient && loadedOnce) {
+                        return;
+                    }
+                    break;
                 case FAILED:
                     throw new RuntimeException("classification engine can not be used because last reload failed", reloadException);
             }
@@ -109,6 +125,7 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
     }
 
     private synchronized void onReloadSucceeded() {
+        loadedOnce = true;
         setState(State.READY);
     }
 
@@ -119,13 +136,13 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
 
     @Override
     public String classify(ClassificationRequest classificationRequest) {
-        waitUntilReadyOrFailed();
+        waitUntilUsable();
         return delegate.classify(classificationRequest);
     }
 
     @Override
     public List<Rule> getInvalidRules() {
-        waitUntilReadyOrFailed();
+        waitUntilUsable();
         return delegate.getInvalidRules();
     }
 
