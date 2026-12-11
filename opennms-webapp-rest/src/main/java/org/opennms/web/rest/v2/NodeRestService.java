@@ -884,7 +884,7 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
 
         Example query: `_s=node.foreignSource==ApiDoc&limit=100`.""",
             operationId = "NodeRestServicePUTNodes")
-    @RequestBody(required = true, description = "Node bean properties to set, form-encoded.",
+    @RequestBody(required = true, description = "Node bean properties to set. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "sys-contact=noc%40example.org&sys-description=updated+by+ReST")))
@@ -940,7 +940,7 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
         Apply the form parameters as bean properties to one node. Only the properties present in the
         body are touched. No event is sent.""",
             operationId = "NodeRestServicePUTNodeProperties")
-    @RequestBody(required = true, description = "Node bean properties to set, form-encoded.",
+    @RequestBody(required = true, description = "Node bean properties to set. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "sys-contact=noc%40example.org")))

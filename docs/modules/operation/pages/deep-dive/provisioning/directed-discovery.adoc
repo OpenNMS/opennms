@@ -113,11 +113,11 @@ There are endpoints for both xref:development:rest/nodes.adoc[individual nodes] 
 [[requisition-new-suspect]]
 == Add nodes via newSuspect events
 
-You can use `$\{OPENNMS_HOME}/bin/send-event.pl` to generate `newSuspect` events:
+You can use the `opennms:send-event` command in the xref:reference:karaf-shell/karaf-shell.adoc[Karaf shell] to generate `newSuspect` events:
 
-[source, console]
+[source, karaf]
 ----
-# ${OPENNMS_HOME}/bin/send-event.pl --interface ip-address uei.opennms.org/internal/discovery/newSuspect <1>
+opennms:send-event -i ip-address uei.opennms.org/internal/discovery/newSuspect <1>
 ----
 
 <1> Replace `ip-address` with the IP address that you want to use for discovery.
@@ -129,7 +129,7 @@ We strongly recommend that you use <<requisition-add-nodes, requisitions>> when 
 This will make it easier to manage nodes over time.
 You can tell the `newSuspect` event to target a specific requisition by adding the parameter `foreignSource` to the event.
 
-[source, console]
+[source, karaf]
 ----
-# ${OPENNMS_HOME}/bin/send-event.pl --interface ip-address -p 'foreignSource requisitionName' uei.opennms.org/internal/discovery/newSuspect
+opennms:send-event -i ip-address -p foreignSource=requisitionName uei.opennms.org/internal/discovery/newSuspect
 ----

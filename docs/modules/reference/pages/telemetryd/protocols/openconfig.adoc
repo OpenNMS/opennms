@@ -48,9 +48,9 @@ For Minion setup instructions, see <<minion-setup, Set up OpenConfig on Minion>>
 Apply the changes without restarting by sending a `reloadDaemonConfig` event in the CLI or the Web UI:
 
 .Send a reloadDaemonConfig event through CLI
-[source, console]
+[source, karaf]
 ----
-$OPENNMS_HOME/bin/send-event.pl -p 'daemonName Telemetryd' uei.opennms.org/internal/reloadDaemonConfig
+opennms:send-event -p daemonName=Telemetryd uei.opennms.org/internal/reloadDaemonConfig
 ----
 
 == OpenConfig connector

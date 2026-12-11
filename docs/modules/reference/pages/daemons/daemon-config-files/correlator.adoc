@@ -120,10 +120,10 @@ The engine name is matched as a substring of `daemonName`, so a rule set whose n
 
 For example, to pick up new rule sets and then reload the rules of the `nodeParentRules` engine:
 
-[source, console]
+[source, karaf]
 ----
-${OPENNMS_HOME}/bin/send-event.pl uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName DroolsCorrelationEngine'
-${OPENNMS_HOME}/bin/send-event.pl uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName DroolsCorrelationEngine-nodeParentRules'
+opennms:send-event -p daemonName=DroolsCorrelationEngine uei.opennms.org/internal/reloadDaemonConfig
+opennms:send-event -p daemonName=DroolsCorrelationEngine-nodeParentRules uei.opennms.org/internal/reloadDaemonConfig
 ----
 
 You can also send the reload with the Karaf command `opennms:reload-daemon DroolsCorrelationEngine-nodeParentRules`.
