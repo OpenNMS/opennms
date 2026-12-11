@@ -256,8 +256,15 @@ const applyCollection = (collection: GraphCollection) => {
 const snapshot = () => JSON.stringify({ ...form, graphs: graphs.value.map(toStoredGraph) })
 let pristine = ''
 
-const loadStored = async (id: number, asCopy: boolean) => {
+// Each load gets a number; a load that a newer one has replaced applies nothing when it lands.
+let loadSeq = 0
+type IsCurrent = () => boolean
+
+const loadStored = async (id: number, asCopy: boolean, isCurrent: IsCurrent) => {
   const [stored, resolved] = await Promise.all([getGraphCollection(id), getResolvedGraphCollection(id)])
+  if (!isCurrent()) {
+    return
+  }
   if (!stored.success || !stored.payload) {
     loadError.value = stored.message
     return
@@ -273,8 +280,11 @@ const loadStored = async (id: number, asCopy: boolean) => {
   }
 }
 
-const loadSynthetic = async (kind: SyntheticGraphCollectionKind, key: string) => {
+const loadSynthetic = async (kind: SyntheticGraphCollectionKind, key: string, isCurrent: IsCurrent) => {
   const result = await getResolvedSyntheticGraphCollection(kind, key)
+  if (!isCurrent()) {
+    return
+  }
   if (!result.success || !result.payload) {
     loadError.value = result.message
     return
@@ -305,37 +315,45 @@ const resetForm = () => {
 }
 
 // the collection this route edits, copies or starts from, if any
-const loadTarget = (): Promise<void> => {
+const loadTarget = (isCurrent: IsCurrent): Promise<void> => {
   const from = queryValue('from')
   const fromNode = queryValue('fromNode')
   const fromNodeSource = queryValue('fromNodeSource')
   const fromDomain = queryValue('fromDomain')
   if (props.id) {
-    return loadStored(Number(props.id), false)
+    return loadStored(Number(props.id), false, isCurrent)
   } else if (from) {
-    return loadStored(Number(from), true)
+    return loadStored(Number(from), true, isCurrent)
   } else if (fromNode) {
-    return loadSynthetic('node', fromNode)
+    return loadSynthetic('node', fromNode, isCurrent)
   } else if (fromNodeSource) {
-    return loadSynthetic('nodeSource', fromNodeSource)
+    return loadSynthetic('nodeSource', fromNodeSource, isCurrent)
   } else if (fromDomain) {
-    return loadSynthetic('domain', fromDomain)
+    return loadSynthetic('domain', fromDomain, isCurrent)
   }
   return Promise.resolve()
 }
 
 const load = async () => {
+  const seq = ++loadSeq
+  const isCurrent = () => seq === loadSeq
   loading.value = true
   loadError.value = ''
   resetForm()
   await withSpinner(async () => {
     // the timespan list does not depend on the collection, so both go out at once
-    const [spans] = await Promise.all([getGraphCollectionTimespans(), loadTarget()])
+    const [spans] = await Promise.all([getGraphCollectionTimespans(), loadTarget(isCurrent)])
+    if (!isCurrent()) {
+      return
+    }
     timespans.value = spans.payload ?? []
     if (!spans.success) {
       loadError.value = spans.message
     }
   })
+  if (!isCurrent()) {
+    return
+  }
   pristine = snapshot()
   loading.value = false
 }
