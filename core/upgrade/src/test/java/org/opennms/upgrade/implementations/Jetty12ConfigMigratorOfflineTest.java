@@ -55,12 +55,15 @@ public class Jetty12ConfigMigratorOfflineTest {
     private static final File JETTY_XML = new File(HOME, "etc/jetty.xml");
     private static final File BACKUP = new File(HOME, "etc/jetty.xml" + Jetty12ConfigMigratorOffline.BACKUP_SUFFIX);
     private static final File JETTY9_XML = new File("src/test/resources/jetty12/jetty9-jetty.xml");
-    private static final File EXAMPLE_XML = new File("src/test/resources/jetty12/etc/examples/jetty.xml");
+    /** The jetty.xml that OpenNMS ships as etc/examples/jetty.xml. */
+    private static final File EXAMPLE_XML = new File("../../opennms-jetty/src/main/resources/org/opennms/netmgt/jetty/jetty.xml");
 
     @Before
     public void setUp() throws Exception {
         FileUtils.deleteDirectory(HOME);
         FileUtils.copyDirectory(new File("src/test/resources/jetty12/etc"), new File(HOME, "etc"));
+        Assert.assertTrue(EXAMPLE_XML + " does not exist", EXAMPLE_XML.isFile());
+        FileUtils.copyFile(EXAMPLE_XML, new File(HOME, "etc/examples/jetty.xml"));
         System.setProperty("opennms.home", HOME.getPath());
     }
 

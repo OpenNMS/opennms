@@ -40,7 +40,9 @@ import java.nio.file.Paths;
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
+import java.util.stream.Collectors;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
@@ -193,6 +195,25 @@ public class JettyXmlTest {
                 .getCustomizer(SecureRequestCustomizer.class);
         assertNotNull(customizer);
         assertFalse(customizer.isSniHostCheck());
+    }
+
+    /**
+     * JettyHttpsIT runs OpenNMS with a copy of the shipped jetty.xml that has HTTPS enabled. Make sure
+     * that the copy follows the shipped file, so that the smoke test covers what OpenNMS ships.
+     */
+    @Test
+    public void smokeTestJettyXmlIsTheShippedJettyXmlWithHttps() throws Exception {
+        final Path smokeCopy = Paths.get("..", "smoke-test", "src", "test", "resources", "https-server", "jetty.xml");
+        assertTrue(smokeCopy + " does not exist", Files.isRegularFile(smokeCopy));
+        final String copy = Files.readString(smokeCopy).replaceFirst("(?s)<!-- Copy of the shipped jetty.xml.*?-->", "");
+
+        writeJettyXmlWithHttps();
+        final String expected = Files.readString(new File(home.getRoot(), "etc/jetty.xml").toPath());
+        assertEquals("Apply the changes of the shipped jetty.xml to " + smokeCopy, nonBlankLines(expected), nonBlankLines(copy));
+    }
+
+    private static List<String> nonBlankLines(final String text) {
+        return text.lines().map(String::stripTrailing).filter(line -> !line.isEmpty()).collect(Collectors.toList());
     }
 
     /**
