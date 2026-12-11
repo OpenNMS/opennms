@@ -27,18 +27,29 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import javax.servlet.AsyncContext;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import org.eclipse.jetty.ee8.websocket.api.Session;
+import org.eclipse.jetty.ee8.websocket.api.WebSocketAdapter;
+import org.eclipse.jetty.ee8.websocket.server.JettyWebSocketServlet;
+import org.eclipse.jetty.ee8.websocket.server.JettyWebSocketServletFactory;
 import org.eclipse.jetty.server.Server;
 import org.junit.After;
 import org.junit.Before;
@@ -87,6 +98,14 @@ public class MDCScopeListenerTest {
                 + "    <servlet-name>prefix</servlet-name>\n"
                 + "    <url-pattern>/prefix</url-pattern>\n"
                 + "  </servlet-mapping>\n"
+                + "  <servlet>\n"
+                + "    <servlet-name>socket</servlet-name>\n"
+                + "    <servlet-class>" + PrefixWebSocketServlet.class.getName() + "</servlet-class>\n"
+                + "  </servlet>\n"
+                + "  <servlet-mapping>\n"
+                + "    <servlet-name>socket</servlet-name>\n"
+                + "    <url-pattern>/socket</url-pattern>\n"
+                + "  </servlet-mapping>\n"
                 + "</web-app>\n");
 
         System.setProperty("opennms.home", home.getRoot().getAbsolutePath());
@@ -111,6 +130,35 @@ public class MDCScopeListenerTest {
         jettyServer.onStart();
 
         assertEquals("request=web,start=web,dispatch=web", get("/mdc/prefix"));
+    }
+
+    /** The notification WebSocket (NotificationStreamServlet) logs from its callbacks. */
+    @Test
+    public void webSocketCallbacksLogWithTheWebPrefix() throws Exception {
+        jettyServer.onInit();
+        jettyServer.onStart();
+
+        final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
+        final WebSocket socket = HttpClient.newHttpClient().newWebSocketBuilder()
+                .buildAsync(URI.create("ws://127.0.0.1:" + getPort() + "/mdc/socket"), new WebSocket.Listener() {
+                    @Override
+                    public CompletionStage<?> onText(final WebSocket webSocket, final CharSequence data, final boolean last) {
+                        messages.add(data.toString());
+                        webSocket.request(1);
+                        return null;
+                    }
+                }).get(10, TimeUnit.SECONDS);
+        try {
+            assertEquals("connect=web", messages.poll(10, TimeUnit.SECONDS));
+            socket.sendText("hello", true).get(10, TimeUnit.SECONDS);
+            assertEquals("text=web", messages.poll(10, TimeUnit.SECONDS));
+        } finally {
+            socket.abort();
+        }
+    }
+
+    private int getPort() throws Exception {
+        return ((org.eclipse.jetty.server.ServerConnector) getServer().getConnectors()[0]).getLocalPort();
     }
 
     private String get(final String path) throws Exception {
@@ -160,6 +208,27 @@ public class MDCScopeListenerTest {
                 req.setAttribute("start", MDC.get(Logging.PREFIX_KEY));
                 req.setAttribute(DISPATCHED, Boolean.TRUE);
                 async.dispatch();
+            });
+        }
+    }
+
+    /** A WebSocket that sends back the logging prefix of its callbacks. */
+    public static class PrefixWebSocketServlet extends JettyWebSocketServlet {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected void configure(final JettyWebSocketServletFactory factory) {
+            factory.setCreator((req, resp) -> new WebSocketAdapter() {
+                @Override
+                public void onWebSocketConnect(final Session session) {
+                    super.onWebSocketConnect(session);
+                    getRemote().sendString("connect=" + MDC.get(Logging.PREFIX_KEY), null);
+                }
+
+                @Override
+                public void onWebSocketText(final String message) {
+                    getRemote().sendString("text=" + MDC.get(Logging.PREFIX_KEY), null);
+                }
             });
         }
     }

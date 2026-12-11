@@ -32,8 +32,8 @@ import org.opennms.core.logging.Logging;
  * Sets the "web" logging prefix whenever code runs in the scope of a web application.
  *
  * <p>{@link MDCHandler} only covers the request thread while the server's handler chain runs.
- * Jetty 12 runs async work ({@code AsyncContext.start}), async dispatches and other callbacks in the
- * web application's context scope without that chain, so this listener sets the prefix there.
+ * Jetty 12 runs async work ({@code AsyncContext.start}), async dispatches and WebSocket callbacks
+ * in the web application's context scope without that chain, so this listener sets the prefix there.
  * Scopes nest, so each thread keeps a stack of the logging contexts to restore.</p>
  */
 public class MDCScopeListener implements ContextHandler.ContextScopeListener {
