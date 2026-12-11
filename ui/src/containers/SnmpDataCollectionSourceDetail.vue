@@ -254,7 +254,7 @@ usePageTitle(() => {
   const source = store.selectedCollectionSource
 
   return !isCreateMode.value && source && String(source.id) === String(route.params.id) ? source.name : null
-})
+}, () => isCreateMode.value ? 'Create SNMP Data Collection Source' : null)
 const localSourceName = ref('')
 const sourceNameError = ref('')
 const profilesError = ref('')

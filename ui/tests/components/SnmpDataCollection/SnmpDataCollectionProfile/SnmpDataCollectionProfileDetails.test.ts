@@ -26,7 +26,7 @@ import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SnmpDataCollectionProfileDetails from '@/components/SnmpDataCollection/SnmpDataCollectionProfile/SnmpDataCollectionProfileDetails.vue'
-import { pageItemName } from '@/composables/usePageTitle'
+import { pageItemName, pageTitleOverride } from '@/composables/usePageTitle'
 import { useSnmpDataCollectionStore } from '@/stores/snmpDataCollectionStore'
 import { SnmpCollectionProfile, SnmpProfileStorageFlagType } from '@/types/snmpDataCollection'
 
@@ -79,6 +79,7 @@ describe('SnmpDataCollectionProfileDetails.vue', () => {
     await mountDetails()
 
     expect(pageItemName.value).toBe('default')
+    expect(pageTitleOverride.value).toBeNull()
   })
 
   it('has no item name when creating a profile', async () => {
@@ -86,5 +87,6 @@ describe('SnmpDataCollectionProfileDetails.vue', () => {
     await mountDetails()
 
     expect(pageItemName.value).toBeNull()
+    expect(pageTitleOverride.value).toBe('Create SNMP Data Collection Profile')
   })
 })

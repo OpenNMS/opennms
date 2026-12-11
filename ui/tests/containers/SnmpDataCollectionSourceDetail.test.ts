@@ -6,7 +6,7 @@ import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { pageItemName } from '@/composables/usePageTitle'
+import { pageItemName, pageTitleOverride } from '@/composables/usePageTitle'
 import { nextTick } from 'vue'
 
 // Hoisted so the service mock below can resolve the on-mount fetch to the same
@@ -203,6 +203,7 @@ describe('SnmpDataCollectionSourceDetail.vue', () => {
   describe('page title', () => {
     it('puts the source name in the page title', () => {
       expect(pageItemName.value).toBe('Test Collection')
+      expect(pageTitleOverride.value).toBeNull()
     })
 
     it('has no item name in create mode', async () => {
@@ -211,6 +212,7 @@ describe('SnmpDataCollectionSourceDetail.vue', () => {
       await nextTick()
 
       expect(pageItemName.value).toBeNull()
+      expect(pageTitleOverride.value).toBe('Create SNMP Data Collection Source')
     })
   })
 })

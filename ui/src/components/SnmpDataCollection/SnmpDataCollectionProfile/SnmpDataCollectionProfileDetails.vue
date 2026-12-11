@@ -148,7 +148,7 @@ usePageTitle(() => {
   const profile = store.selectedProfile
 
   return !isCreateMode.value && profile && String(profile.id) === String(route.params.id) ? profile.name : null
-})
+}, () => isCreateMode.value ? 'Create SNMP Data Collection Profile' : null)
 
 const activeTab = ref(0)
 
