@@ -522,8 +522,18 @@ install -m 644 %{buildroot}%{instprefix}/etc/opennms.service %{buildroot}%{_unit
 
 rm -rf %{buildroot}%{instprefix}/lib/*.tar.gz
 
-# Remove all duplicate JARs from /system and symlink them to the JARs in /lib to save disk space
-for FILE in %{buildroot}%{instprefix}/lib/*.jar; do BASENAME=`basename $FILE`; for SYSFILE in `find %{buildroot}%{instprefix}/system -name $BASENAME`; do rm -f $SYSFILE; ln -s /opt/opennms/lib/$BASENAME $SYSFILE; done; done
+# Replace each jar in system/ that is identical to the jar of the same name in
+# lib/ with a symlink to it, so the file is stored once. Only identical files
+# are linked: a jar in system/ that merely shares its name with one in lib/
+# keeps its own content.
+find %{buildroot}%{instprefix}/system -type f -name '*.jar' | \
+	while IFS= read -r SYSFILE; do
+		JAR="$(basename "$SYSFILE")"
+		LIBFILE="%{buildroot}%{instprefix}/lib/$JAR"
+		if [ -f "$LIBFILE" ] && cmp -s "$LIBFILE" "$SYSFILE"; then
+			ln -sf "%{instprefix}/lib/$JAR" "$SYSFILE"
+		fi
+	done
 
 cd %{buildroot}
 

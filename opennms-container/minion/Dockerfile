@@ -28,29 +28,40 @@
 ##
 ARG BASE_IMAGE="opennms/deploy-base:ubi10-3.7.0.b380-jre-25"
 
-FROM ${BASE_IMAGE} AS minion-base
+# This stage only rearranges files from an architecture-independent tarball,
+# so it runs natively on the build host instead of under QEMU emulation.
+# Only /opt/usr-share is taken from it: anything else in this stage belongs
+# to the build host's architecture.
+FROM --platform=$BUILDPLATFORM ${BASE_IMAGE} AS minion-base
 
-ADD --chown=10001:0 ./tarball-root/ /opt/minion/
-RUN rm /opt/minion/etc/org.opennms.features.telemetry.listeners-single-port-flows.cfg
+ADD --chown=10001:0 ./tarball-root/ /opt/usr-share/minion/
+RUN rm /opt/usr-share/minion/etc/org.opennms.features.telemetry.listeners-single-port-flows.cfg
 
 # Overlay container-specific etc config files. Added before the chmod below so they get the
 # same group permissions as the rest of etc: with an arbitrary UID in group 0 (OpenShift),
 # the entrypoint must be able to rewrite them.
-COPY --chown=10001:0 container-fs/etc/ /opt/minion/etc/
+COPY --chown=10001:0 container-fs/etc/ /opt/usr-share/minion/etc/
 
-RUN chmod -R g-w /opt/minion && \
+RUN chmod -R g-w /opt/usr-share/minion && \
     chmod -R g=u \
-        /opt/minion/etc \
-        /opt/minion/data \
+        /opt/usr-share/minion/etc \
+        /opt/usr-share/minion/data \
         && \
-    chmod -R a+x /opt/minion/bin && \
-    chmod g=u /opt/minion && \
+    chmod -R a+x /opt/usr-share/minion/bin && \
+    chmod g=u /opt/usr-share/minion && \
     find \
-        /opt/minion/data \
-        /opt/minion/deploy \
-        /opt/minion/system \
-        /opt/minion/repositories \
+        /opt/usr-share/minion/data \
+        /opt/usr-share/minion/deploy \
+        /opt/usr-share/minion/system \
+        /opt/usr-share/minion/repositories \
         -type d -print0 | xargs -0 chmod 2775
+
+# Hardlink duplicate jars (repositories/ and system/ carry the same files).
+# This must be the last step that touches the files: a later chmod would
+# break the links.
+# See common/hardlink-duplicates.sh, copied into the build context by make.
+COPY hardlink-duplicates.sh /usr/local/bin/hardlink-duplicates.sh
+RUN bash /usr/local/bin/hardlink-duplicates.sh /opt/usr-share/minion
 
 ##
 # Prod image with minimal image size
@@ -92,7 +103,7 @@ COPY container-fs/prom-jmx-default-config.yaml /opt/prom-jmx-exporter/config.yam
 
 # If you copy from /opt/minion to /opt/minion the permissions are not preserved
 # We would have 755 for minion:root instead of 775 and prevents writing lock files in /opt/minion
-COPY --chown=10001:0 --from=minion-base /opt /opt
+COPY --chown=10001:0 --from=minion-base /opt/usr-share /opt
 
 # featuresBoot and telemetry listener templates. Kept outside /opt/minion/etc so a mounted or
 # persisted etc directory cannot hide them; the entrypoint applies them from here.
