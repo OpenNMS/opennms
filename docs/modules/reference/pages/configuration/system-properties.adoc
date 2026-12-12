@@ -426,6 +426,11 @@ The JICMP, JICMP6 and JNA pingers (`org.opennms.netmgt.icmp.jni.JniPinger`, `org
 | Port for the Jetty HTTPS listener; it takes effect only when the HTTPS connector is enabled in `jetty.xml`, and it does not disable the plain HTTP listener.
 Setting it also enables the HSTS header for `https://` requests.
 
+| `org.opennms.netmgt.jetty.https-sniHostCheck`
+| false
+| Whether Jetty rejects HTTPS requests whose `Host` header does not match the server certificate, with `400 Invalid SNI`.
+If you enable it, clients must use a host name from the certificate, not for example `https://127.0.0.1:8443`.
+
 | `org.opennms.netmgt.jetty.port`
 | 8980
 | Port the Jetty HTTP listener listens on.
@@ -441,6 +446,11 @@ Setting it also enables the HSTS header for `https://` requests.
 | `org.opennms.netmgt.jetty.sendServerVersion`
 | false
 | Whether Jetty sends the `Server` header in responses.
+
+| `org.opennms.netmgt.jetty.uriCompliance`
+| "DEFAULT,AMBIGUOUS_EMPTY_SEGMENT"
+| Which ambiguous URIs Jetty accepts, as a Jetty `UriCompliance` mode followed by the violations to allow.
+The default also accepts empty path segments, such as `/opennms//index.jsp`, as earlier releases did.
 
 | `org.opennms.netmgt.perspectivepoller.trackerRefreshRateLimit`
 | 30000

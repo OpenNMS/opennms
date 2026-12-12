@@ -461,7 +461,7 @@
         </dependency>
         <dependency>
             <groupId>org.opennms.core.health</groupId>
-            <artifactId>org.opennms.core.health.rest-cxf</artifactId>
+            <artifactId>org.opennms.core.health.rest-servlet</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

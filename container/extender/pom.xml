@@ -60,6 +60,13 @@
             <version>${karafVersion}</version>
         </dependency>
         <dependency>
+            <!-- MavenResolver: Karaf 4.5's features.core no longer brings it in transitively -->
+            <groupId>org.ops4j.pax.url</groupId>
+            <artifactId>pax-url-aether</artifactId>
+            <version>${paxUrlAetherVersion}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
         </dependency>

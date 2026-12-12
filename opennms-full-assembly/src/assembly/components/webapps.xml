@@ -73,5 +73,10 @@
       <outputDirectory>jetty-webapps/hawtio/WEB-INF</outputDirectory>
       <fileMode>0644</fileMode>
     </file>
+    <file>
+      <source>src/main/hawtio/WEB-INF/jetty-env.xml</source>
+      <outputDirectory>jetty-webapps/hawtio/WEB-INF</outputDirectory>
+      <fileMode>0644</fileMode>
+    </file>
   </files>
 </component>

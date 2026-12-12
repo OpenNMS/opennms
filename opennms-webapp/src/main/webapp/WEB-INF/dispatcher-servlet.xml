@@ -37,7 +37,8 @@
         <property name="order" value="0"/>
     </bean>
 
-    <bean id="defaultViewResolver" class="org.springframework.web.servlet.view.InternalResourceViewResolver">
+    <!-- collapses the "//" of view names with a leading slash, which Jetty 12 refuses to dispatch -->
+    <bean id="defaultViewResolver" class="org.opennms.web.controller.JspViewResolver">
         <property name="viewClass" value="org.springframework.web.servlet.view.JstlView"/>
         <property name="order" value="1"/>
         <property name="prefix" value="/WEB-INF/jsp/"/>

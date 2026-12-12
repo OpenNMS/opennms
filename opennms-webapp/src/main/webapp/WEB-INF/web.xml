@@ -493,16 +493,14 @@
  *
  *  resourceBase      Set to replace the context resource base
  *
- *  resourceCache     If set, this is a context attribute name, which the servlet
- *                    will use to look for a shared ResourceCache instance.
- *
  *  relativeResourceBase
  *                    Set with a pathname relative to the base of the
  *                    servlet context root. Useful for only serving static content out
  *                    of only specific subdirectories.
  *
- *  aliases           If True, aliases of resources are allowed (eg. symbolic
- *                    links and caps variations). May bypass security constraints.
+ *  allowSymlinks     If True, symbolic links below the base resource are allowed.
+ *  allowAliases      If True, all aliases of resources are allowed (eg. caps
+ *                    variations). May bypass security constraints.
  *
  *  maxCacheSize      The maximum total size of the cache or 0 for no cache.
  *  maxCachedFileSize The maximum size of a file to cache
@@ -520,11 +518,7 @@
   <!-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  -->
   <servlet>
     <servlet-name>default</servlet-name>
-    <servlet-class>org.eclipse.jetty.servlet.DefaultServlet</servlet-class>
-    <init-param>
-      <param-name>aliases</param-name>
-      <param-value>false</param-value>
-    </init-param>
+    <servlet-class>org.eclipse.jetty.ee8.servlet.DefaultServlet</servlet-class>
     <init-param>
       <param-name>acceptRanges</param-name>
       <param-value>true</param-value>
@@ -562,10 +556,6 @@
       <param-value>true</param-value>
     </init-param>
     <init-param>
-      <param-name>resourceCache</param-name>
-      <param-value>resourceCache</param-value>
-    </init-param>
-    <init-param>
       <param-name>cacheControl</param-name>
       <param-value>max-age=3600,public</param-value>
     </init-param>
@@ -574,13 +564,13 @@
 
   <servlet>
     <servlet-name>docsDirectory</servlet-name>
-    <servlet-class>org.eclipse.jetty.servlet.DefaultServlet</servlet-class>
+    <servlet-class>org.eclipse.jetty.ee8.servlet.DefaultServlet</servlet-class>
     <!--
-      Allow aliases for the /docs directory so that it can be
+      Allow symlinks for the /docs directory so that it can be
       symlinked into the webapp
     -->
     <init-param>
-      <param-name>aliases</param-name>
+      <param-name>allowSymlinks</param-name>
       <param-value>true</param-value>
     </init-param>
     <init-param>
