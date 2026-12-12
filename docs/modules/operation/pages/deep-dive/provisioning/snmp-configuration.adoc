@@ -7,7 +7,7 @@ The SNMP agent configuration tells {page-component-title} how to communicate wit
 Provisiond, Collectd, Pollerd, Enlinkd, and the SNMP Karaf shell commands all look up the agent configuration for an IP address before they send a request.
 
 The configuration is stored in the database.
-You can manage it in the web UI under menu:Integrations[SNMP Agent Configuration], or through the xref:development:rest/snmp_configuration.adoc[SNMP configuration REST API].
+You can manage it in the web UI under menu:Integrations[SNMP Agent Configuration], through the xref:development:rest/snmp_configuration.adoc[SNMP configuration REST API], or with the <<snmp-configuration-shell, Karaf shell commands>>.
 The configuration uses the same structure as the former `snmp-config.xml` file, and you can still upload and download it in XML format on the *Upload/Download* tab of the *Advanced* tab or through the REST API.
 This page uses the XML element and attribute names.
 The JSON format of the REST API uses the same attributes in camel case (for example, `max-vars-per-pdu` becomes `maxVarsPerPdu`).
@@ -258,6 +258,207 @@ Each octet can be a number, a comma-separated list, a range separated by `-`, or
 
 A `profile` contains a required `label` element and an optional `filter` element.
 For details, see xref:deep-dive/provisioning/snmp-profile.adoc[].
+
+[[snmp-configuration-shell]]
+== Manage the configuration from the Karaf shell
+
+You can read and change the SNMP agent configuration with commands in the Karaf shell.
+The commands apply the rules of the REST API to the addresses and the attributes that you give.
+In addition, they refuse the value `+******+` for a community string or a passphrase, which is the text that hides a stored value.
+They do not do the additional checks that the forms of the web UI do.
+The commands are available on the {page-component-title} core only.
+
+To open the Karaf shell, connect with SSH:
+
+[source, console]
+----
+ssh -p 8101 admin@localhost
+----
+
+Each command has a help text that lists its arguments and options:
+
+[source, console]
+----
+admin@opennms> opennms:snmp-config-definition-add --help
+----
+
+IMPORTANT: Write the options before the arguments.
+The Karaf shell reads everything after the first argument as an argument.
+
+[options="header", cols="2,3"]
+|===
+| Command
+| Description
+
+| `opennms:snmp-config-show`
+| Prints the default values, and the number of definitions and profiles.
+
+| `opennms:snmp-config-set`
+| Changes the default values for which you give an option.
+
+| `opennms:snmp-config-definition-list`
+| Lists the definitions.
+You can limit the list with `--location`, `--match <IP address>`, and `--profile-label`.
+
+| `opennms:snmp-config-definition-add`
+| Gives SNMP attributes to specific IP addresses, IP address ranges, or IP match expressions.
+
+| `opennms:snmp-config-definition-remove`
+| Removes IP addresses from the definitions, so that they use the default values.
+
+| `opennms:snmp-config-profile-list`
+| Lists the xref:deep-dive/provisioning/snmp-profile.adoc[SNMP profiles].
+
+| `opennms:snmp-config-profile-show <label>`
+| Prints one profile.
+
+| `opennms:snmp-config-profile-save <label>`
+| Adds a profile, or changes the filter and the attributes of a profile for which you give an option.
+
+| `opennms:snmp-config-profile-delete <label>`
+| Removes a profile.
+
+| `opennms:snmp-config-export`
+| Prints the configuration as XML, or writes it to a file on the {page-component-title} server with `--file`.
+
+| `opennms:snmp-config-import <file>`
+| Replaces the complete configuration with the content of an XML file on the {page-component-title} server.
+|===
+
+The commands `opennms:snmp-config-set`, `opennms:snmp-config-definition-add`, and `opennms:snmp-config-profile-save` have one option for each of the <<snmp-configuration-attributes, attributes>>.
+The name of the option is the name of the attribute, for example `--read-community` or `--max-vars-per-pdu`.
+
+=== Change the default values
+
+.Change the timeout and the number of retries
+[source, console]
+----
+admin@opennms> opennms:snmp-config-set --timeout 3000 --retry 2
+timeout: 1800 -> 3000
+retry: 1 -> 2
+Stored the default values. New SNMP requests use the changed configuration.
+----
+
+To remove an attribute, so that {page-component-title} uses its built-in default, give `--unset` with the name of the attribute:
+
+[source, console]
+----
+admin@opennms> opennms:snmp-config-set --unset port
+----
+
+=== Manage definitions
+
+A definition has no name or id.
+You identify it by its IP addresses and its location.
+
+`opennms:snmp-config-definition-add` takes the addresses from the options `--specific`, `--range <first address>-<last address>`, and `--ip-match`, which you can give more than one time.
+You cannot use `--ip-match` together with `--specific` or `--range`.
+The command does these steps:
+
+. It removes the addresses from the other definitions of the location.
+. It adds the addresses to the definition that has the same attributes.
+If there is no such definition, it makes a new definition.
+
+An attribute that is equal to the default value is not stored in the definition.
+To change the attributes of addresses, use the command again with the new attributes.
+
+.Give a community string to one address and one range
+[source, console]
+----
+admin@opennms> opennms:snmp-config-definition-add --specific 10.9.0.1 --range 10.9.1.1-10.9.1.50 --read-community branch
+Definition 1 (location Default)
+  specific:           10.9.0.1
+  range:              10.9.1.1-10.9.1.50
+  attributes:         read-community=******
+Stored the definition. New SNMP requests use the changed configuration.
+----
+
+Use `--location` for addresses at a monitoring location that is not the `Default` location.
+The location must exist.
+
+`opennms:snmp-config-definition-remove` removes addresses from each definition of the location that contains them.
+An address or a range can be a part of a stored range; the command then makes the stored range smaller or divides it.
+An IP match expression must be equal to a stored expression.
+A definition that has no addresses left is removed.
+The location does not have to exist, so that you can remove a definition for a location that was deleted.
+
+The upload of the REST API does not check the addresses, so the stored configuration can contain a specific address or a range that is not valid.
+`opennms:snmp-config-definition-list` shows such an entry in a `not valid` line.
+To remove it, give its text as the list command shows it.
+
+[source, console]
+----
+admin@opennms> opennms:snmp-config-definition-remove --specific 10.9.1.20
+Removed the addresses from 1 definition. New SNMP requests use the changed configuration.
+----
+
+=== Manage profiles
+
+`opennms:snmp-config-profile-save` adds a profile if no profile has the label.
+The `--filter` option is then required.
+If a profile has the label, the command changes only the filter and the attributes for which you give an option, and `--unset` removes an attribute.
+You cannot change a label: add a profile with the new label and delete the old profile.
+
+[source, console]
+----
+admin@opennms> opennms:snmp-config-profile-save --filter "IPADDR IPLIKE 10.*.*.*" --version v2c --read-community branch office
+filter: (not set) -> IPADDR IPLIKE 10.*.*.*
+version: (not set) -> v2c
+read-community: (not set) -> ******
+Added the profile 'office'.
+----
+
+`opennms:snmp-config-profile-delete` does not change a definition that has the label of the profile.
+
+=== Community strings and passphrases
+
+The show and list commands replace a community string or a passphrase with `+******+`.
+To print the stored values, give `--show-secrets`.
+
+A community string or a passphrase that you give as an option stays in the history of the shell.
+If the log level of the Karaf shell or of its SSH server is `DEBUG`, the command line also goes into the log file.
+For an SNMPv3 passphrase you can prevent this: give the protocol without the passphrase option in an interactive session.
+If no passphrase is available for the protocol, the command asks for the passphrase and does not show it:
+
+[source, console]
+----
+admin@opennms> opennms:snmp-config-definition-add --specific 10.9.2.1 --version v3 --security-name operator --auth-protocol SHA-256
+Authentication passphrase: ****************
+Authentication passphrase (again): ****************
+----
+
+You can also store the values in the Secure Credentials Vault and give SCV expressions, which are not secret and which the commands print as they are stored.
+Put the expression in single quotes.
+Without the quotes, or in double quotes, the shell tries to replace the expression and the command fails with `bad substitution`:
+
+[source, console]
+----
+admin@opennms> opennms:snmp-config-set --read-community '${scv:snmp-defaults:community}'
+----
+
+=== Export and import
+
+`opennms:snmp-config-export` writes XML in the format of the XML download of the REST API, and `opennms:snmp-config-import` reads it.
+
+WARNING: The exported XML contains the community strings and the passphrases as they are stored, not hidden.
+On a file system with POSIX permissions, a file that the command writes can be read only by the user of the {page-component-title} process.
+
+[source, console]
+----
+admin@opennms> opennms:snmp-config-export --file /tmp/snmp-config.xml
+admin@opennms> opennms:snmp-config-import --dry-run /tmp/snmp-config.xml
+admin@opennms> opennms:snmp-config-import --force /tmp/snmp-config.xml
+----
+
+The import replaces the complete configuration: a default value, a definition, or a profile that is not in the file is removed.
+The command refuses a file with a definition that is not valid, for example a range whose first address is larger than its last address.
+For a definition with a location that does not exist, the command prints a warning and does the import.
+The command stores nothing unless you give `--force`.
+
+=== Concurrent changes
+
+The SNMP agent configuration is stored as one document, and each shell command replaces the document.
+If the web UI or a REST client stores the configuration between the read and the write of a shell command, the change that is stored last replaces the other change.
 
 [[snmp-configuration-troubleshooting]]
 == Troubleshoot SNMP communication
