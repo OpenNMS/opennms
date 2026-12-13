@@ -24,6 +24,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 import GraphCollections from '@/containers/GraphCollections.vue'
 import GraphCollectionView from '@/containers/GraphCollectionView.vue'
 
@@ -397,5 +398,29 @@ describe('GraphCollectionView.vue', () => {
     await failed.find('[data-test="gc-retry"]').trigger('click')
     await flushPromises()
     expect(failed.find('[data-test="load-error"]').exists()).toBe(false)
+  })
+
+  describe('page title', () => {
+    it('puts the collection title in the page title', async () => {
+      getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: resolved(), etag: null }})
+      const wrapper = await mountView({ id: '1' })
+
+      expect(pageItemName.value).toBe('Core')
+
+      wrapper.unmount()
+      expect(pageItemName.value).toBeNull()
+    })
+
+    it('drops the old collection title while another collection loads', async () => {
+      getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: resolved(), etag: null }})
+      const wrapper = await mountView({ id: '1' })
+      getResolvedGraphCollection.mockReturnValue(new Promise(() => {}))
+      await wrapper.setProps({ id: '2' })
+      await flushPromises()
+
+      expect(pageItemName.value).toBeNull()
+
+      wrapper.unmount()
+    })
   })
 })
