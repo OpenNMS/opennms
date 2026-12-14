@@ -24,10 +24,14 @@ package org.opennms.netmgt.provision.service;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -139,6 +143,38 @@ public class ProvisionerStartupScheduleTest {
         assertEquals(2, m_provisioner.getScheduleLength());
     }
 
+    @Test(timeout = 30000)
+    public void nodeAddedDuringStartupThatIsNotInTheNodeListIsNotRemoved() throws Exception {
+        when(m_provisionService.getScheduleForNode(anyInt(), anyBoolean(), any())).thenReturn(schedule(3));
+
+        m_provisioner.start();
+        m_provisioner.handleNodeAddedEvent(event(EventConstants.NODE_ADDED_EVENT_UEI, 3));
+
+        m_releaseNodeList.countDown();
+        waitForStartupScheduling();
+
+        // The node list does not contain node 3, because the node was created after the list was loaded.
+        assertNotNull(m_provisioner.getScheduledFutureForNode(3));
+        assertEquals(3, m_provisioner.getScheduleLength());
+    }
+
+    @Test(timeout = 30000)
+    public void failedStartupSchedulingEndsTheStartupState() throws Exception {
+        doThrow(new IllegalStateException("database not available")).when(m_provisionService).getScheduleForNodes(anyString());
+        when(m_provisionService.getScheduleForNode(anyInt(), anyBoolean(), any())).thenReturn(schedule(1));
+
+        m_provisioner.start();
+        waitForStartupScheduling();
+
+        // A node event after the failure does not mark the node, so a later rescan of existing nodes removes it.
+        m_provisioner.handleNodeAddedEvent(event(EventConstants.NODE_ADDED_EVENT_UEI, 1));
+        doReturn(Arrays.asList(schedule(2))).when(m_provisionService).getScheduleForNodes(anyString());
+        m_provisioner.scheduleRescanForExistingNodes("test");
+
+        assertNull(m_provisioner.getScheduledFutureForNode(1));
+        assertNotNull(m_provisioner.getScheduledFutureForNode(2));
+    }
+
     @Test
     public void addToScheduleQueueStopsTheEarlierScan() {
         m_provisioner.addToScheduleQueue(schedule(1));
@@ -150,9 +186,27 @@ public class ProvisionerStartupScheduleTest {
         assertEquals(1, m_provisioner.getScheduleLength());
     }
 
+    @Test(timeout = 30000)
+    public void failedNodeUpdatedDuringStartupDoesNotStopTheStartupSchedule() throws Exception {
+        when(m_provisionService.getScheduleForNode(anyInt(), anyBoolean(), any())).thenThrow(new IllegalStateException("database not available"));
+
+        m_provisioner.start();
+        try {
+            m_provisioner.handleNodeUpdated(event(EventConstants.NODE_UPDATED_EVENT_UEI, 1));
+            fail("Expected the node updated event to fail");
+        } catch (final IllegalStateException e) {
+            // expected
+        }
+
+        m_releaseNodeList.countDown();
+        waitForStartupScheduling();
+
+        assertNotNull(m_provisioner.getScheduledFutureForNode(1));
+        assertEquals(Arrays.asList(1, 2), m_scannedNodeIds);
+    }
+
     private void waitForStartupScheduling() throws Exception {
-        // The executor has one thread, so this task runs after the startup scheduling.
-        m_executor.submit(() -> {}).get(1, TimeUnit.MINUTES);
+        assertTrue(m_provisioner.awaitStartupScheduling(1, TimeUnit.MINUTES));
     }
 
     private static NodeScanSchedule schedule(int nodeId) {

@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -115,6 +116,7 @@ public class Provisioner implements SpringServiceDaemon {
      * handler already set the correct schedule. Use m_startupLock for all access.
      */
     private Set<Integer> m_nodesChangedDuringStartup;
+    private final CountDownLatch m_startupSchedulingDone = new CountDownLatch(1);
     private volatile EventForwarder m_eventForwarder;
     private SnmpAgentConfigFactory m_agentConfigFactory;
 
@@ -257,6 +259,7 @@ public class Provisioner implements SpringServiceDaemon {
             m_scheduledExecutor.execute(this::scheduleRescanForExistingNodesAtStartup);
         } else {
             LOG.warn("The schedule rescan for existing nodes is disabled.");
+            m_startupSchedulingDone.countDown();
         }
         m_importSchedule.start();
         m_tracerRegistry.init(SystemInfoUtils.getInstanceId());
@@ -298,7 +301,17 @@ public class Provisioner implements SpringServiceDaemon {
             synchronized (m_startupLock) {
                 m_nodesChangedDuringStartup = null;
             }
+            m_startupSchedulingDone.countDown();
         }
+    }
+
+    /**
+     * Waits until the startup scheduling of the existing nodes is complete.
+     *
+     * @return true if it is complete, false if the time is over
+     */
+    boolean awaitStartupScheduling(final long timeout, final TimeUnit unit) throws InterruptedException {
+        return m_startupSchedulingDone.await(timeout, unit);
     }
 
     /**
@@ -780,9 +793,10 @@ public class Provisioner implements SpringServiceDaemon {
             return;
         }
         
+        // Get the schedule first. If this fails, the node keeps its current schedule.
+        NodeScanSchedule scheduleForNode = getProvisionService().getScheduleForNode(e.getNodeid().intValue(), true, monitorKey);
         markChangedDuringStartup(e.getNodeid().intValue());
         removeNodeFromScheduleQueue(new Long(e.getNodeid()).intValue());
-        NodeScanSchedule scheduleForNode = getProvisionService().getScheduleForNode(e.getNodeid().intValue(), true, monitorKey);
         if (scheduleForNode != null) {
             addToScheduleQueue(scheduleForNode);
         }
