@@ -41,7 +41,6 @@ import org.opennms.core.spring.BeanUtils;
 import org.opennms.core.tasks.Task;
 import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
-import org.opennms.core.test.snmp.SnmpAgentConfigProxyMapper;
 import org.opennms.core.test.snmp.annotations.JUnitSnmpAgent;
 import org.opennms.core.test.snmp.annotations.JUnitSnmpAgents;
 import org.opennms.core.utils.InetAddressUtils;
@@ -213,13 +212,11 @@ public class NewSuspectScanIT extends ProvisioningITCase implements Initializing
     public void tearDown() throws InterruptedException {
         waitForEverything();
         m_populator.resetDatabase();
-        // The SNMP configuration is static. Restore it for the next test classes.
+        // SnmpPeerFactory.setInstance keeps this factory and its configuration after the test class.
+        // Restore the configuration for the next test classes.
         final SnmpConfig snmpConfig = m_snmpPeerFactory.getSnmpConfig();
         snmpConfig.setTimeout(m_defaultSnmpTimeout);
         snmpConfig.setRetry(m_defaultSnmpRetry);
-        // The mock SNMP agents of this test stop. Remove their address mappings, so that the next test does not
-        // send requests to them and wait for a timeout.
-        SnmpAgentConfigProxyMapper.setInstance(null);
     }
 
     @Test(timeout=300000)
