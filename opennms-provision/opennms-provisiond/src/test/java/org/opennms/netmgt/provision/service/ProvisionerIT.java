@@ -62,6 +62,7 @@ import org.opennms.core.test.snmp.MockSnmpDataProvider;
 import org.opennms.core.test.snmp.MockSnmpDataProviderAware;
 import org.opennms.core.test.snmp.ProxySnmpAgentConfigFactory;
 import org.opennms.core.test.snmp.annotations.JUnitSnmpAgent;
+import org.opennms.core.test.snmp.SnmpAgentConfigProxyMapper;
 import org.opennms.core.test.snmp.annotations.JUnitSnmpAgents;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.config.SnmpPeerFactory;
@@ -315,6 +316,9 @@ public class ProvisionerIT extends ProvisioningITCase implements InitializingBea
         final SnmpConfig snmpConfig = m_snmpPeerFactory.getSnmpConfig();
         snmpConfig.setTimeout(m_defaultSnmpTimeout);
         snmpConfig.setRetry(m_defaultSnmpRetry);
+        // The mock SNMP agents of this test stop. Remove their address mappings, so that the next test does not
+        // send requests to them and wait for a timeout.
+        SnmpAgentConfigProxyMapper.setInstance(null);
         // remove property set during tests
         System.getProperties().remove("org.opennms.provisiond.enableDeletionOfRequisitionedEntities");
         m_eventAnticipator.reset();
@@ -1337,6 +1341,7 @@ public class ProvisionerIT extends ProvisioningITCase implements InitializingBea
     public void testDowntimeModelDeleteServiceEventDiscoveryEnabledDeletionDisabledDiscoveredNode() throws Exception {
         System.setProperty("org.opennms.provisiond.enableDiscovery", "true");
         assertTrue(m_provisionService.isDiscoveryEnabled());
+        useOnlySnmpDetectorForDiscoveredNodes();
 
         final NewSuspectScan scan = m_provisioner.createNewSuspectScan(addr("198.51.100.201"), null, null, null);
         runScan(scan);
@@ -1368,6 +1373,7 @@ public class ProvisionerIT extends ProvisioningITCase implements InitializingBea
             throws Exception {
         System.setProperty("org.opennms.provisiond.enableDiscovery", "true");
         assertTrue(m_provisionService.isDiscoveryEnabled());
+        useOnlySnmpDetectorForDiscoveredNodes();
 
         final NewSuspectScan scan = m_provisioner.createNewSuspectScan(addr("198.51.100.201"), null, null, null);
         runScan(scan);
@@ -1410,6 +1416,17 @@ public class ProvisionerIT extends ProvisioningITCase implements InitializingBea
 
         // Verify service count
         assertEquals(3, getServiceTypeDao().countAll());
+    }
+
+    /**
+     * A discovered node uses the default foreign source. Its detectors wait for a timeout on the addresses
+     * without an agent. These tests need only the SNMP detector.
+     */
+    private void useOnlySnmpDetectorForDiscoveredNodes() {
+        final ForeignSource defaultForeignSource = new ForeignSource();
+        defaultForeignSource.setScanInterval(Duration.standardDays(1));
+        defaultForeignSource.addDetector(new PluginConfig("SNMP", SnmpDetector.class.getName()));
+        m_foreignSourceRepository.putDefaultForeignSource(defaultForeignSource);
     }
 
     private DistPollerDao getDistPollerDao() {
