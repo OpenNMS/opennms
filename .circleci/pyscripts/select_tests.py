@@ -3,8 +3,8 @@
 """
 Select the integration and smoke test classes that a change can affect.
 
-On a feature branch, the change is the diff from the base branch. On the base
-branch itself, the change is the diff from the first parent of the commit.
+The change is the diff from the merge base of the base branch and the branch.
+Base branches always run the full suites, so the script runs only on feature branches.
 The script makes a catalog of test classes from the source tree, sends it with
 the diff to the Claude API, and writes the selection to an output directory.
 Fixed rules come first: some changes always cause a full run, and some tests
@@ -212,8 +212,6 @@ def ask_model(system, user):
 
 def select(ref, base):
     merge_base = git("merge-base", base, ref).strip()
-    if merge_base == git("rev-parse", ref).strip():  # a build of the base branch itself
-        merge_base = git("rev-parse", f"{ref}^").strip()
     changed = git("diff", "--name-only", f"{merge_base}..{ref}").split()
     result = {"ref": git("rev-parse", ref).strip(), "base": base, "merge_base": merge_base, "changed_files": len(changed)}
 
