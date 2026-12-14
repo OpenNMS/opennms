@@ -259,8 +259,10 @@
           <Arg>ee8</Arg>
           <Set name="defaultContextHandlerClassName">org.eclipse.jetty.ee8.webapp.WebAppContext</Set>
           <Set name="extractWars">false</Set>
-          <!-- Scan all container jars, for example for tag libraries -->
-          <Set name="containerScanJarPattern">.*/[^/]*\.jar$</Set>
+          <!-- Scan only the container jars with tag libraries (JSTL, Spring, Spring Security). Scanning
+               all of lib/ floods jetty-server.log with "scanned from multiple locations" warnings and
+               registers annotated classes such as @WebFilter in every webapp. -->
+          <Set name="containerScanJarPattern">.*/[^/]*(taglibs-standard-impl|spring-webmvc|spring-security-taglibs)-[^/]*\.jar$</Set>
         </Call>
       </New>
     </Arg>

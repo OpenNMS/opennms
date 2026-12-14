@@ -4,6 +4,12 @@
   xmlns:f="http://karaf.apache.org/xmlns/features/v1.6.0"
 >
 
+  <blacklistedFeatures>
+    <!-- Jolokia 2 needs the jakarta.servlet Pax Web, which the core does not run (its web server is
+         the javax.servlet Jetty in lib/); the hawtio console serves Jolokia at /hawtio/jolokia instead -->
+    <feature>jolokia</feature>
+  </blacklistedFeatures>
+
   <bundleReplacements>
     <!-- NMS-20061: force jlineVersion over whatever jline a Karaf feature pins (CVE-2026-56740). -->
     <bundle originalUri="mvn:org.jline/jline/[3,5)" replacement="mvn:org.jline/jline/${jlineVersion}" mode="maven"/>
