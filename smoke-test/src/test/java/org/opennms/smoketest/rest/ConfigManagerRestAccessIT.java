@@ -29,13 +29,12 @@
 package org.opennms.smoketest.rest;
 
 import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.anyOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+
+import io.restassured.http.ContentType;
 
 /**
  * Verifies the Spring Security rules guarding <code>/rest/cm/**</code>
@@ -55,19 +54,23 @@ public class ConfigManagerRestAccessIT extends AbstractRestIT {
 
     private static final String REST_USER = "nms20714-rest-only";
     private static final String REST_PASSWORD = "rest-only-password";
+    private static final String UI_USER = "nms20714-user-only";
+    private static final String UI_PASSWORD = "user-only-password";
 
     public ConfigManagerRestAccessIT() {
         super(Version.V1, "cm");
     }
 
     @Before
-    public void createRestOnlyUser() {
+    public void createTestUsers() {
         addUser(REST_USER, REST_PASSWORD, "ROLE_REST");
+        addUser(UI_USER, UI_PASSWORD, "ROLE_USER");
     }
 
     @After
-    public void deleteRestOnlyUser() {
+    public void deleteTestUsers() {
         removeUser(REST_USER);
+        removeUser(UI_USER);
     }
 
     @Test
@@ -88,6 +91,15 @@ public class ConfigManagerRestAccessIT extends AbstractRestIT {
     }
 
     @Test
+    public void uiUserCannotReadConfigManager() {
+        // a Config Manager configuration can hold credentials, so a web-UI ROLE_USER cannot read it.
+        useCredentials(UI_USER, UI_PASSWORD);
+        given().get("/thresholding-config/default")
+                .then().log().status()
+                .assertThat().statusCode(403);
+    }
+
+    @Test
     public void restUserCannotWriteProvisiond() {
         asRestUser();
 
@@ -99,11 +111,12 @@ public class ConfigManagerRestAccessIT extends AbstractRestIT {
 
     @Test
     public void adminReachesConfigManager() {
-        // default credentials are admin: both authentication and authorization must let the request
-        // through, so the status is whatever the handler returns, never 401 or 403.
-        given().put("/thresholding-config/default")
+        // default credentials are admin: authentication and authorization let the request through and
+        // it reaches Config Manager, which rejects the invalid JSON with 400 and changes nothing.
+        given().contentType(ContentType.JSON).body("{ not valid json")
+                .put("/thresholding-config/default")
                 .then().log().status()
-                .assertThat().statusCode(not(anyOf(is(401), is(403))));
+                .assertThat().statusCode(400);
     }
 
     private void asRestUser() {
