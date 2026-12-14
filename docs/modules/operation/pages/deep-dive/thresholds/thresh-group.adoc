@@ -17,7 +17,7 @@ A threshold group associates a set of thresholds to a service (for example, thre
 
 Threshold groups are stored in the database and are created and edited through the web UI (see xref:deep-dive/thresholds/thresholding.adoc#threshold-configuration[Threshold configuration]).
 Editing `$\{OPENNMS_HOME}/etc/thresholds.xml` has no effect: the file's contents are migrated into the database during the upgrade and the file is no longer read.
-You can also manage groups over the xref:development:rest/thresholds-rest-api.adoc[Thresholds REST API].
+You can also manage groups over the xref:development:rest/thresholds-rest-api.adoc[Thresholds REST API] or with xref:deep-dive/thresholds/shell.adoc[Karaf shell commands].
 
 == Create a group
 
