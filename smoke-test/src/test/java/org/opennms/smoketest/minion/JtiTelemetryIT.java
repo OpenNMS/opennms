@@ -150,10 +150,10 @@ public class JtiTelemetryIT {
                 .eq("eventUei", EventConstants.NEW_SUSPECT_INTERFACE_EVENT_UEI).ge("eventTime", startOfTest)
                 .eq("ipAddr", Inet4Address.getByName(SENDER_IP)).toCriteria();
 
-        await().atMost(1, MINUTES).pollInterval(10, SECONDS).until(DaoUtils.countMatchingCallable(eventDao, criteria),
+        await().atMost(1, MINUTES).pollInterval(1, SECONDS).until(DaoUtils.countMatchingCallable(eventDao, criteria),
                 greaterThan(0));
 
-        final OnmsNode onmsNode = await().atMost(1, MINUTES).pollInterval(5, SECONDS)
+        final OnmsNode onmsNode = await().atMost(1, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.findMatchingCallable(nodeDao, new CriteriaBuilder(OnmsNode.class).eq("foreignSource", foreignSource)
                         .ge("createTime", startOfTest).toCriteria()), notNullValue());
 

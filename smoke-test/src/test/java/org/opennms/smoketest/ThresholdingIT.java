@@ -143,14 +143,14 @@ public class ThresholdingIT {
 
         // Wait for the high threshold to appear
         LOG.info("Waiting for high threshold alarm...");
-        await().atMost(1, TimeUnit.MINUTES).pollInterval(5, TimeUnit.SECONDS)
+        await().atMost(1, TimeUnit.MINUTES).pollInterval(1, TimeUnit.SECONDS)
                 .until(() -> getAlarmsUeisForNode(testNode.getId()), hasItem(HIGH_THRESHOLD_EVENT_UEI));
 
         // Now remove the delay
         setServiceDelay(0, TimeUnit.SECONDS);
 
         LOG.info("Waiting for high threshold alarm to clear...");
-        await().atMost(1, TimeUnit.MINUTES).pollInterval(5, TimeUnit.SECONDS)
+        await().atMost(1, TimeUnit.MINUTES).pollInterval(1, TimeUnit.SECONDS)
                 .until(() -> restClient.getAlarmsByEventUei(HIGH_THRESHOLD_EVENT_UEI)
                         .getObjects().get(0).getSeverity(), equalTo(OnmsSeverity.CLEARED));
     }

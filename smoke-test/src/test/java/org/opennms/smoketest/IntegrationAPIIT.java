@@ -24,14 +24,16 @@ package org.opennms.smoketest;
 import static org.awaitility.Awaitility.await;
 import static java.util.concurrent.TimeUnit.MINUTES;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.hamcrest.Matchers.equalTo;
 
 import java.io.PrintStream;
 import java.net.InetSocketAddress;
+import java.util.Optional;
 
 import org.junit.ClassRule;
 import org.junit.Test;
 import org.opennms.smoketest.stacks.OpenNMSStack;
-import org.opennms.smoketest.utils.CommandTestUtils;
+import org.opennms.smoketest.utils.RestHealthClient;
 import org.opennms.smoketest.utils.SshClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,45 +67,23 @@ public class IntegrationAPIIT {
         }
 
         // Now wait until the health check passes on OpenNMS
-        verifyHealthCheckWithDescription(opennmsSsh, "Sample Project :: Health Check");
+        verifyHealthCheckWithDescription(stack.opennms().getHealthClient(), "Sample Project :: Health Check");
 
         // Now do the same on Minion
-        verifyHealthCheckWithDescription(minionSsh, "Sample Project :: Minion");
+        verifyHealthCheckWithDescription(stack.minion().getHealthClient(), "Sample Project :: Minion");
 
         // Now ensure that we're able to invoke the extensions on Minion from OpenNMS
-        verifyHealthCheckWithDescription(opennmsSsh, "Sample Project :: Service Extensions on Minion");
+        verifyHealthCheckWithDescription(stack.opennms().getHealthClient(), "Sample Project :: Service Extensions on Minion");
     }
 
-    private static void verifyHealthCheckWithDescription(final InetSocketAddress sshAddress, String healthCheckDescription) {
-        // Now wait until the health check passes
+    private static void verifyHealthCheckWithDescription(final RestHealthClient client, final String healthCheckDescription) {
         await().atMost(2, MINUTES)
-                .pollInterval(5, SECONDS)
+                .pollInterval(2, SECONDS)
+                .ignoreExceptions()
                 .until(() -> {
-                    try (final SshClient sshClient = new SshClient(sshAddress, "admin", "admin")) {
-                        final PrintStream pipe = sshClient.openShell();
-                        pipe.println("opennms:health-check");
-                        pipe.println("logout");
-                        await().atMost(1, MINUTES).until(sshClient.isShellClosedCallable());
-
-                        // Read stdout and verify
-                        String shellOutput = CommandTestUtils.stripAnsiCodes(sshClient.getStdout());
-                        shellOutput = org.apache.commons.lang.StringUtils.substringAfter(shellOutput, "opennms:health-check");
-
-                        boolean healthCheckSuccess = false;
-                        for (String line : shellOutput.split("\\r?\\n")) {
-                            if (line.contains(healthCheckDescription)) {
-                                LOG.info("Health check result: {}", line);
-                                if (line.contains("Success")) {
-                                    healthCheckSuccess = true;
-                                    break;
-                                }
-                            }
-                        }
-                        return healthCheckSuccess;
-                    } catch (Exception ex) {
-                        LOG.error("Error while trying to verify opennms:health-check: {}", ex.getMessage());
-                        return false;
-                    }
-                });
+                    final Optional<String> status = client.getStatus(healthCheckDescription);
+                    LOG.info("Health check result for {}: {}", healthCheckDescription, status);
+                    return status;
+                }, equalTo(Optional.of("Success")));
     }
 }

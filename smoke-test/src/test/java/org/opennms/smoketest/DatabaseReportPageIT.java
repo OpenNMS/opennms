@@ -100,7 +100,7 @@ public class DatabaseReportPageIT extends UiPageTest {
 
         // Verify Creation
         final File downloadedFile = new File(getDownloadsFolder(), EarlyMorningReport.filename(Formats.PDF));
-        await().atMost(2, MINUTES).pollInterval(5, SECONDS).until(() -> {
+        await().atMost(2, MINUTES).pollInterval(1, SECONDS).until(() -> {
             LOG.debug("Expecting file '{}' to exist: {}", downloadedFile, downloadedFile.exists());
             return downloadedFile.exists();
         });
@@ -115,7 +115,7 @@ public class DatabaseReportPageIT extends UiPageTest {
 
         // Verify delivery
         new PersistedReportsTab(getDriver()).open();
-        await().atMost(2, MINUTES).pollInterval(5, SECONDS)
+        await().atMost(2, MINUTES).pollInterval(2, SECONDS)
                 .until( () -> {
                         new Button(driver, "action.refresh").click();
                         final Optional<PersistedReportElement> any = new PersistedReportsTab(getDriver())
@@ -207,7 +207,7 @@ public class DatabaseReportPageIT extends UiPageTest {
             );
 
         // Ensure it was posted
-        await().atMost(2, MINUTES).pollInterval(10, SECONDS).until(
+        await().atMost(2, MINUTES).pollInterval(1, SECONDS).until(
             () -> {
                 final String response = given().basePath("/files").get()
                         .then()
@@ -273,7 +273,7 @@ public class DatabaseReportPageIT extends UiPageTest {
             LOG.debug("Selecting report '{}' from list", reportName);
             final WebElement element = findElementByXpath(String.format("//a/h5[text() = '%s']", reportName));
             element.click();
-            await().atMost(2, MINUTES).pollInterval(5, SECONDS).until(() -> execute(() -> getDriver().findElements(By.id("loading-bar-spinner")).isEmpty()));
+            await().atMost(2, MINUTES).pollInterval(1, SECONDS).until(() -> execute(() -> getDriver().findElements(By.id("loading-bar-spinner")).isEmpty()));
             await().atMost(15, SECONDS).pollInterval(2, SECONDS).until(() -> findElementById("execute") != null);
             return this;
         }
@@ -319,7 +319,7 @@ public class DatabaseReportPageIT extends UiPageTest {
 
             // Verify it was scheduled for delivery
             await().atMost(2, MINUTES)
-                    .pollInterval(5, SECONDS)
+                    .pollInterval(1, SECONDS)
                     .until(() -> findElementByXpath("//div[contains(@class, 'alert alert-success') and contains(text(), 'The report was scheduled for delivery')]") != null);
             return this;
         }
@@ -336,7 +336,7 @@ public class DatabaseReportPageIT extends UiPageTest {
 
             // Verify it was scheduled
             await().atMost(2, MINUTES)
-                    .pollInterval(5, SECONDS)
+                    .pollInterval(1, SECONDS)
                     .until(() -> findElementByXpath("//div[contains(@class, 'alert alert-success') and contains(text(), 'The report was scheduled')]") != null);
             LOG.debug("Report scheduled!");
             return this;
@@ -411,7 +411,7 @@ public class DatabaseReportPageIT extends UiPageTest {
             }
             new CheckBox(driver, "scheduleTypeCustom").setSelected(true);
             new TextInput(driver, "customCronExpressionInput").setInput(cronExpression);
-            await().atMost(2, MINUTES).pollInterval(5, SECONDS).until(() -> findElementById("customCronExpressionInput").getAttribute("value").equals(cronExpression));
+            await().atMost(2, MINUTES).pollInterval(1, SECONDS).until(() -> findElementById("customCronExpressionInput").getAttribute("value").equals(cronExpression));
             return this;
         }
     }
@@ -454,7 +454,7 @@ public class DatabaseReportPageIT extends UiPageTest {
         public void deleteAll() {
             if (!getPersistedReports().isEmpty()) {
                 new DeleteAllButton(driver).click();
-                await().atMost(2, MINUTES).pollInterval(5, SECONDS).until(() -> getPersistedReports().isEmpty());
+                await().atMost(2, MINUTES).pollInterval(1, SECONDS).until(() -> getPersistedReports().isEmpty());
             }
         }
     }
@@ -502,7 +502,7 @@ public class DatabaseReportPageIT extends UiPageTest {
         public void deleteAll() {
             if (!getScheduledReports().isEmpty()) {
                 new DeleteAllButton(driver).click();
-                await().atMost(2, MINUTES).pollInterval(5, SECONDS).until(() -> getScheduledReports().isEmpty());
+                await().atMost(2, MINUTES).pollInterval(1, SECONDS).until(() -> getScheduledReports().isEmpty());
             }
         }
 
