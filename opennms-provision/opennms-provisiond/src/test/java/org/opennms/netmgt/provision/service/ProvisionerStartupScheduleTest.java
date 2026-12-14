@@ -21,6 +21,8 @@
  */
 package org.opennms.netmgt.provision.service;
 
+import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -50,6 +52,7 @@ import org.joda.time.Duration;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.opennms.core.tasks.Task;
 import org.opennms.core.tracing.api.TracerRegistry;
 import org.opennms.netmgt.events.api.EventConstants;
 import org.opennms.netmgt.events.api.model.IEvent;
@@ -65,6 +68,10 @@ public class ProvisionerStartupScheduleTest {
     private final CountDownLatch m_releaseNodeList = new CountDownLatch(1);
     private final List<Integer> m_scannedNodeIds = new CopyOnWriteArrayList<>();
     private final ScheduledExecutorService m_executor = Executors.newSingleThreadScheduledExecutor();
+    /** The scan of this node stops inside the scheduling loop until m_releaseBlockedScan opens. */
+    private volatile int m_blockedScanNodeId = -1;
+    private final CountDownLatch m_scanBlocked = new CountDownLatch(1);
+    private final CountDownLatch m_releaseBlockedScan = new CountDownLatch(1);
     private ProvisionService m_provisionService;
     private Provisioner m_provisioner;
 
@@ -81,9 +88,20 @@ public class ProvisionerStartupScheduleTest {
             @Override
             public NodeScan createNodeScan(Integer nodeId, String foreignSource, String foreignId, OnmsMonitoringLocation location, String monitorKey) {
                 m_scannedNodeIds.add(nodeId);
+                if (nodeId == m_blockedScanNodeId) {
+                    m_scanBlocked.countDown();
+                    awaitQuietly(m_releaseBlockedScan);
+                }
                 final NodeScan nodeScan = mock(NodeScan.class);
                 when(nodeScan.schedule(any(), any())).thenAnswer(invocation -> mock(ScheduledFuture.class));
                 return nodeScan;
+            }
+
+            @Override
+            public ForceRescanScan createForceRescanScan(Integer nodeId, String monitorKey) {
+                final ForceRescanScan scan = mock(ForceRescanScan.class);
+                when(scan.createTask()).thenReturn(mock(Task.class));
+                return scan;
             }
         };
         m_provisioner.setProvisionService(m_provisionService);
@@ -96,6 +114,7 @@ public class ProvisionerStartupScheduleTest {
     @After
     public void tearDown() {
         m_releaseNodeList.countDown();
+        m_releaseBlockedScan.countDown();
         m_executor.shutdownNow();
     }
 
@@ -175,6 +194,63 @@ public class ProvisionerStartupScheduleTest {
         assertNotNull(m_provisioner.getScheduledFutureForNode(2));
     }
 
+    @Test(timeout = 30000)
+    public void nodeUpdatedDuringStartupKeepsTheScheduleOfTheEvent() throws Exception {
+        when(m_provisionService.getScheduleForNode(anyInt(), anyBoolean(), any())).thenReturn(schedule(1));
+
+        m_provisioner.start();
+        m_provisioner.handleNodeUpdated(event(EventConstants.NODE_UPDATED_EVENT_UEI, 1));
+        final ScheduledFuture<?> scheduledByEvent = m_provisioner.getScheduledFutureForNode(1);
+
+        m_releaseNodeList.countDown();
+        waitForStartupScheduling();
+
+        verify(m_provisionService).getScheduleForNode(1, true, null);
+        assertEquals(scheduledByEvent, m_provisioner.getScheduledFutureForNode(1));
+        assertEquals(Arrays.asList(1, 2), m_scannedNodeIds);
+    }
+
+    @Test(timeout = 30000)
+    public void forceRescanDuringStartupSchedulesTheNodeAfterTheRescan() throws Exception {
+        when(m_provisionService.getScheduleForNode(anyInt(), anyBoolean(), any())).thenReturn(schedule(1));
+
+        m_provisioner.start();
+        // The executor has one thread, so the rescan task runs after the startup scheduling.
+        m_provisioner.handleForceRescan(event(EventConstants.FORCE_RESCAN_EVENT_UEI, 1));
+
+        m_releaseNodeList.countDown();
+        waitForStartupScheduling();
+        m_executor.submit(() -> {}).get(1, TimeUnit.MINUTES);
+
+        // The startup scheduling skips node 1. The rescan task schedules node 1 one time.
+        verify(m_provisionService).getScheduleForNode(1, false, null);
+        assertNotNull(m_provisioner.getScheduledFutureForNode(1));
+        assertEquals(Arrays.asList(2, 1), m_scannedNodeIds);
+    }
+
+    @Test(timeout = 30000)
+    public void nodeEventWaitsForTheSchedulingLoopAndIsAppliedAfterIt() throws Exception {
+        m_blockedScanNodeId = 1;
+
+        m_provisioner.start();
+        m_releaseNodeList.countDown();
+        assertTrue(m_scanBlocked.await(1, TimeUnit.MINUTES));
+
+        // The scheduling loop holds m_startupLock now.
+        final Thread eventThread = new Thread(() -> m_provisioner.handleNodeDeletedEvent(event(EventConstants.NODE_DELETED_EVENT_UEI, 2)));
+        eventThread.start();
+        await().atMost(10, TimeUnit.SECONDS).until(eventThread::getState, is(Thread.State.BLOCKED));
+
+        m_releaseBlockedScan.countDown();
+        eventThread.join(TimeUnit.MINUTES.toMillis(1));
+        waitForStartupScheduling();
+
+        // The loop scheduled node 2 first. The delete event then removed it.
+        assertEquals(Arrays.asList(1, 2), m_scannedNodeIds);
+        assertNotNull(m_provisioner.getScheduledFutureForNode(1));
+        assertNull(m_provisioner.getScheduledFutureForNode(2));
+    }
+
     @Test
     public void addToScheduleQueueStopsTheEarlierScan() {
         m_provisioner.addToScheduleQueue(schedule(1));
@@ -207,6 +283,14 @@ public class ProvisionerStartupScheduleTest {
 
     private void waitForStartupScheduling() throws Exception {
         assertTrue(m_provisioner.awaitStartupScheduling(1, TimeUnit.MINUTES));
+    }
+
+    private static void awaitQuietly(final CountDownLatch latch) {
+        try {
+            latch.await(1, TimeUnit.MINUTES);
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static NodeScanSchedule schedule(int nodeId) {
