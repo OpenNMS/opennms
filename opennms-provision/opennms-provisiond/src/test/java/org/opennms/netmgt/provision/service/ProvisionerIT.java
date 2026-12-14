@@ -62,7 +62,6 @@ import org.opennms.core.test.snmp.MockSnmpDataProvider;
 import org.opennms.core.test.snmp.MockSnmpDataProviderAware;
 import org.opennms.core.test.snmp.ProxySnmpAgentConfigFactory;
 import org.opennms.core.test.snmp.annotations.JUnitSnmpAgent;
-import org.opennms.core.test.snmp.SnmpAgentConfigProxyMapper;
 import org.opennms.core.test.snmp.annotations.JUnitSnmpAgents;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.config.SnmpPeerFactory;
@@ -312,13 +311,11 @@ public class ProvisionerIT extends ProvisioningITCase implements InitializingBea
 
     @After
     public void tearDown() {
-        // The SNMP configuration is static. Restore it for the next test classes.
+        // SnmpPeerFactory.setInstance keeps this factory and its configuration after the test class.
+        // Restore the configuration for the next test classes.
         final SnmpConfig snmpConfig = m_snmpPeerFactory.getSnmpConfig();
         snmpConfig.setTimeout(m_defaultSnmpTimeout);
         snmpConfig.setRetry(m_defaultSnmpRetry);
-        // The mock SNMP agents of this test stop. Remove their address mappings, so that the next test does not
-        // send requests to them and wait for a timeout.
-        SnmpAgentConfigProxyMapper.setInstance(null);
         // remove property set during tests
         System.getProperties().remove("org.opennms.provisiond.enableDeletionOfRequisitionedEntities");
         m_eventAnticipator.reset();
