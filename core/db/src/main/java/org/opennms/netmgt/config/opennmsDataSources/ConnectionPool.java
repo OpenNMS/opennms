@@ -35,7 +35,6 @@ import org.opennms.core.mate.api.FallbackScope;
 import org.opennms.core.mate.api.Interpolator;
 import org.opennms.core.mate.api.SecureCredentialsVaultScope;
 import org.opennms.features.scv.api.SecureCredentialsVault;
-import org.opennms.features.scv.jceks.JCEKSSecureCredentialsVault;
 
 /**
  * Database connection pool configuration.
@@ -145,7 +144,7 @@ public class ConnectionPool implements java.io.Serializable {
     }
 
     private String interpolateAttribute(final String value) {
-        return interpolateAttribute(value, JCEKSSecureCredentialsVault.defaultScv());
+        return interpolateAttribute(value, new LazyDefaultScv());
     }
 
     private String interpolateAttribute(final String value, final SecureCredentialsVault secureCredentialsVault) {

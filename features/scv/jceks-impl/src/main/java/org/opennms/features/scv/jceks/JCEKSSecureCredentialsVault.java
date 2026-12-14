@@ -32,14 +32,18 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.UnrecoverableEntryException;
 import java.security.cert.CertificateException;
 import java.security.spec.InvalidKeySpecException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -57,6 +61,7 @@ import org.opennms.core.fileutils.FileUpdateCallback;
 import org.opennms.core.fileutils.FileUpdateWatcher;
 import org.opennms.features.scv.api.Credentials;
 import org.opennms.features.scv.api.SecureCredentialsVault;
+import org.opennms.features.scv.utils.ScvKeyResolver;
 import org.opennms.features.scv.utils.ScvUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -72,11 +77,20 @@ import com.google.common.collect.Sets;
 public class JCEKSSecureCredentialsVault implements SecureCredentialsVault, FileUpdateCallback {
 
     public static final Logger LOG = LoggerFactory.getLogger(JCEKSSecureCredentialsVault.class);
-    public static final String KEYSTORE_KEY_PROPERTY = "org.opennms.features.scv.jceks.key";
-    public static final String DEFAULT_KEYSTORE_KEY = "QqSezYvBtk2gzrdpggMHvt5fJGWCdkRw";
+    public static final String KEYSTORE_KEY_PROPERTY = ScvUtils.KEYSTORE_KEY_PROPERTY;
+    public static final String DEFAULT_KEYSTORE_KEY = ScvKeyResolver.DEFAULT_KEY;
+    private static final byte[] DEFAULT_SALT = {0x0, 0xd, 0xd, 0xb, 0xa, 0x1, 0x1};
+    private static final int DEFAULT_ITERATION_COUNT = 16;
+    private static final int DEFAULT_KEY_LENGTH = 4096;
     private final KeyStore m_keystore;
     private final File m_keystoreFile;
-    private final char[] m_password;
+    /** The SCV properties that give the key, or {@code null} when the caller gave the key. */
+    private final Properties m_scvProperties;
+    /** The key, or {@code null} until the key file is created at the first write. */
+    private char[] m_password;
+    /** The file that contains the key, or that receives a new key. */
+    private Path m_keyFile;
+    private ScvKeyResolver.Source m_keySource;
     private final byte[] m_salt;
     private final int m_iterationCount;
     private final int m_keyLength;
@@ -87,15 +101,15 @@ public class JCEKSSecureCredentialsVault implements SecureCredentialsVault, File
     private final String m_keyStoreType;
 
     public JCEKSSecureCredentialsVault(String keystoreFile, String password, boolean useWatcher)  {
-        this(keystoreFile, password, useWatcher, new byte[]{0x0, 0xd, 0xd, 0xb, 0xa, 0x1, 0x1});
+        this(keystoreFile, password, useWatcher, DEFAULT_SALT);
     }
 
     public JCEKSSecureCredentialsVault(String keystoreFile, String password, boolean useWatcher, String keyStoreType)  {
-        this(keystoreFile, password, useWatcher, new byte[]{0x0, 0xd, 0xd, 0xb, 0xa, 0x1, 0x1}, keyStoreType);
+        this(keystoreFile, password, useWatcher, DEFAULT_SALT, keyStoreType);
     }
 
     public JCEKSSecureCredentialsVault(String keystoreFile, String password)  {
-        this(keystoreFile, password, false, new byte[]{0x0, 0xd, 0xd, 0xb, 0xa, 0x1, 0x1});
+        this(keystoreFile, password, false, DEFAULT_SALT);
     }
 
     public JCEKSSecureCredentialsVault(String keystoreFile, String password, String keyStoreType)  {
@@ -103,32 +117,35 @@ public class JCEKSSecureCredentialsVault implements SecureCredentialsVault, File
     }
 
     public JCEKSSecureCredentialsVault(String keystoreFile, String password, boolean useWatcher, byte[] salt) {
-        this(keystoreFile, password, useWatcher, salt, 16, 4096, KeyStoreType.JCEKS.toString());
+        this(keystoreFile, password, useWatcher, salt, DEFAULT_ITERATION_COUNT, DEFAULT_KEY_LENGTH, KeyStoreType.JCEKS.toString());
     }
 
     public JCEKSSecureCredentialsVault(String keystoreFile, String password, boolean useWatcher, byte[] salt, String keyStoreType) {
-        this(keystoreFile, password, useWatcher, salt, 16, 4096, keyStoreType);
+        this(keystoreFile, password, useWatcher, salt, DEFAULT_ITERATION_COUNT, DEFAULT_KEY_LENGTH, keyStoreType);
     }
 
     public JCEKSSecureCredentialsVault(String keystoreFile, String password, boolean useWatcher, byte[] salt, int iterationCount, int keyLength, String keyStoreType) {
-        m_password = Objects.requireNonNull(password).toCharArray();
+        this(keystoreFile, Objects.requireNonNull(password).toCharArray(), null, useWatcher, salt, iterationCount, keyLength, keyStoreType);
+    }
+
+    private JCEKSSecureCredentialsVault(String keystoreFile, char[] password, Properties scvProperties, boolean useWatcher, byte[] salt, int iterationCount, int keyLength, String keyStoreType) {
+        m_password = password;
+        m_scvProperties = scvProperties;
         m_salt = Objects.requireNonNull(salt);
         m_iterationCount = iterationCount;
         m_keyLength = keyLength;
         m_keyStoreType = getValidKeyStoreType(keyStoreType);
         m_keystoreFile = new File(getKeyStoreFileName(keystoreFile));
+        m_keyFile = ScvKeyResolver.defaultKeyFile(m_keystoreFile.toPath());
 
         try {
             m_keystore = KeyStore.getInstance(m_keyStoreType);
-            if (!m_keystoreFile.isFile()) {
-                LOG.info("No existing keystore found at: {}. Using empty keystore.", m_keystoreFile);
-                m_keystore.load(null, m_password);
-            } else {
+            if (m_keystoreFile.isFile()) {
                 LOG.info("Loading existing keystore from: {}", m_keystoreFile);
-                try (InputStream is = new FileInputStream(m_keystoreFile)) {
-                    m_keystore.load(is, m_password);
-                }
+            } else {
+                LOG.info("No existing keystore found at: {}. Using empty keystore.", m_keystoreFile);
             }
+            openKeystore();
 
             // Enable watcher to load changes to keystore file that happens outside OpenNMS
             if (useWatcher) {
@@ -137,6 +154,98 @@ public class JCEKSSecureCredentialsVault implements SecureCredentialsVault, File
 
         } catch (KeyStoreException | NoSuchAlgorithmException | CertificateException | IOException e) {
             throw Throwables.propagate(e);
+        }
+    }
+
+    /**
+     * Opens the vault with the key that {@link ScvKeyResolver} finds for the keystore file.
+     * The SCV properties come from the system properties and from the properties files
+     * in the {@code etc} directory of {@code opennms.home}.
+     */
+    public static JCEKSSecureCredentialsVault open(String keystoreFile, boolean useWatcher) {
+        return open(keystoreFile, useWatcher, ScvUtils.loadScvProperties(System.getProperty("opennms.home")));
+    }
+
+    /**
+     * Opens the vault with the key that {@link ScvKeyResolver} finds for the keystore file.
+     *
+     * @param scvProperties the SCV properties, see {@link ScvUtils#loadScvProperties(String)}
+     */
+    public static JCEKSSecureCredentialsVault open(String keystoreFile, boolean useWatcher, Properties scvProperties) {
+        Objects.requireNonNull(scvProperties);
+        return new JCEKSSecureCredentialsVault(keystoreFile, null, scvProperties, useWatcher, DEFAULT_SALT,
+                DEFAULT_ITERATION_COUNT, DEFAULT_KEY_LENGTH, scvProperties.getProperty(ScvUtils.SCV_KEYSTORE_TYPE_PROPERTY));
+    }
+
+    /**
+     * Finds the key, when the caller did not give it, and loads the keystore file with it.
+     * When a key file does not open the keystore and the default key does, the default key is in use.
+     */
+    private void openKeystore() throws IOException, NoSuchAlgorithmException, CertificateException {
+        if (m_scvProperties != null) {
+            final ScvKeyResolver.ResolvedKey resolvedKey = ScvKeyResolver.resolve(m_keystoreFile.toPath(), m_scvProperties);
+            m_password = resolvedKey.getKey() == null ? null : resolvedKey.getKey().toCharArray();
+            m_keyFile = resolvedKey.getKeyFile();
+            m_keySource = resolvedKey.getSource();
+        }
+
+        if (!m_keystoreFile.isFile()) {
+            m_keystore.load(null, m_password);
+            return;
+        }
+
+        try {
+            loadKeystoreFile(m_password);
+        } catch (IOException e) {
+            if (m_keySource != ScvKeyResolver.Source.CONFIGURED_KEY_FILE && m_keySource != ScvKeyResolver.Source.KEY_FILE) {
+                throw e;
+            }
+            final char[] defaultKey = ScvKeyResolver.DEFAULT_KEY.toCharArray();
+            try {
+                loadKeystoreFile(defaultKey);
+            } catch (IOException defaultKeyException) {
+                throw e;
+            }
+            LOG.warn("The key in the file {} does not open the keystore {}. The default key opens it and is in use. Run 'scvcli rekey' to give the keystore a new key.",
+                    m_keyFile, m_keystoreFile);
+            m_password = defaultKey;
+        }
+    }
+
+    private void loadKeystoreFile(char[] password) throws IOException, NoSuchAlgorithmException, CertificateException {
+        try (InputStream is = new FileInputStream(m_keystoreFile)) {
+            m_keystore.load(is, password);
+        }
+    }
+
+    /** Creates the key file when the vault has no key yet. Call this before a write to the keystore. */
+    private void ensureKey() {
+        if (m_password == null) {
+            m_password = ScvKeyResolver.createKeyFile(m_keyFile).toCharArray();
+            m_keySource = ScvKeyResolver.Source.KEY_FILE;
+        }
+    }
+
+    /** @return the keystore file, which does not have to exist */
+    public File getKeystoreFile() {
+        return m_keystoreFile;
+    }
+
+    /** @return the file that contains the key, or that receives a new key */
+    public Path getKeyFile() {
+        return m_keyFile;
+    }
+
+    /** @return the source of the key, or {@code null} when the caller gave the key */
+    public ScvKeyResolver.Source getKeySource() {
+        return m_keySource;
+    }
+
+    /** @return {@code true} if a keystore file exists and the default key protects it */
+    public boolean isDefaultKeyInUse() {
+        synchronized (m_credentialsCache) {
+            return m_keystoreFile.isFile() && m_password != null
+                    && Arrays.equals(m_password, ScvKeyResolver.DEFAULT_KEY.toCharArray());
         }
     }
 
@@ -172,17 +281,7 @@ public class JCEKSSecureCredentialsVault implements SecureCredentialsVault, File
             }
 
             try {
-                KeyStore.PasswordProtection keyStorePP = new KeyStore.PasswordProtection(m_password);
-                SecretKeyFactory factory = SecretKeyFactory.getInstance("PBE");
-
-                for (String alias : getAliases()) {
-                    KeyStore.SecretKeyEntry ske = (KeyStore.SecretKeyEntry) m_keystore.getEntry(alias, keyStorePP);
-                    if (ske == null) {
-                        continue;
-                    }
-                    PBEKeySpec keySpec = (PBEKeySpec) factory.getKeySpec(ske.getSecretKey(), PBEKeySpec.class);
-                    m_credentialsCache.put(alias, fromBase64EncodedByteArray(new String(keySpec.getPassword()).getBytes()));
-                }
+                m_credentialsCache.putAll(readCredentials(m_keystore, m_password));
             } catch (KeyStoreException | InvalidKeySpecException | NoSuchAlgorithmException | IOException | ClassNotFoundException | UnrecoverableEntryException e) {
                 throw Throwables.propagate(e);
             }
@@ -219,15 +318,9 @@ public class JCEKSSecureCredentialsVault implements SecureCredentialsVault, File
         try {
             loadCredentials();
 
-            byte[] credentialBytes = toBase64EncodedByteArray(credentials);
-            SecretKeyFactory factory = SecretKeyFactory.getInstance("PBE");
-            SecretKey generatedSecret = factory.generateSecret(
-                    new PBEKeySpec(new String(credentialBytes).toCharArray(), m_salt, m_iterationCount, m_keyLength));
-
-            KeyStore.PasswordProtection keyStorePP = new KeyStore.PasswordProtection(m_password);
-            m_keystore.setEntry(alias, new KeyStore.SecretKeyEntry(generatedSecret), keyStorePP);
-
             synchronized (m_credentialsCache) {
+                ensureKey();
+                m_keystore.setEntry(alias, toSecretKeyEntry(credentials), new KeyStore.PasswordProtection(m_password));
                 writeKeystoreToDisk();
                 m_credentialsCache.put(alias, credentials);
             }
@@ -240,6 +333,7 @@ public class JCEKSSecureCredentialsVault implements SecureCredentialsVault, File
     public void deleteCredentials(final String alias) {
         try {
             synchronized (m_credentialsCache) {
+                ensureKey();
                 m_keystore.deleteEntry(alias);
                 m_credentialsCache.remove(alias);
                 writeKeystoreToDisk();
@@ -261,6 +355,135 @@ public class JCEKSSecureCredentialsVault implements SecureCredentialsVault, File
             m_lastModified = m_keystoreFile.lastModified();
         } catch (IOException | KeyStoreException | NoSuchAlgorithmException | CertificateException e) {
             throw Throwables.propagate(e);
+        }
+    }
+
+    private KeyStore.SecretKeyEntry toSecretKeyEntry(Credentials credentials) throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
+        byte[] credentialBytes = toBase64EncodedByteArray(credentials);
+        SecretKeyFactory factory = SecretKeyFactory.getInstance("PBE");
+        SecretKey generatedSecret = factory.generateSecret(
+                new PBEKeySpec(new String(credentialBytes).toCharArray(), m_salt, m_iterationCount, m_keyLength));
+        return new KeyStore.SecretKeyEntry(generatedSecret);
+    }
+
+    /** @return the credentials in the keystore, by alias. Entries that are not secret keys are not included. */
+    private static Map<String, Credentials> readCredentials(KeyStore keystore, char[] password) throws KeyStoreException,
+            NoSuchAlgorithmException, UnrecoverableEntryException, InvalidKeySpecException, IOException, ClassNotFoundException {
+        final Map<String, Credentials> credentials = new HashMap<>();
+        final KeyStore.PasswordProtection keyStorePP = new KeyStore.PasswordProtection(password);
+        final SecretKeyFactory factory = SecretKeyFactory.getInstance("PBE");
+
+        for (String alias : Collections.list(keystore.aliases())) {
+            KeyStore.SecretKeyEntry ske = (KeyStore.SecretKeyEntry) keystore.getEntry(alias, keyStorePP);
+            if (ske == null) {
+                continue;
+            }
+            PBEKeySpec keySpec = (PBEKeySpec) factory.getKeySpec(ske.getSecretKey(), PBEKeySpec.class);
+            credentials.put(alias, fromBase64EncodedByteArray(new String(keySpec.getPassword()).getBytes()));
+        }
+        return credentials;
+    }
+
+    /**
+     * Encrypts the keystore with a new random key and stores that key in the key file.
+     * <p>
+     * The new keystore is written to a temporary file and read back. It replaces the keystore file
+     * only when it contains the same credentials. When a step fails, the keystore file and the key file
+     * stay as they were.
+     * </p>
+     *
+     * @throws IllegalStateException when the keystore does not get a new key
+     */
+    public void rekey() {
+        synchronized (m_credentialsCache) {
+            final Path keystorePath = m_keystoreFile.toPath();
+            if (!m_keystoreFile.isFile()) {
+                throw new IllegalStateException("The keystore " + m_keystoreFile + " does not exist.");
+            }
+            if (!Files.isWritable(keystorePath)) {
+                throw new IllegalStateException("The keystore " + m_keystoreFile + " is read-only.");
+            }
+
+            final Path temporaryKeystore = keystorePath.resolveSibling(m_keystoreFile.getName() + ".rekey");
+            final char[] newPassword = ScvKeyResolver.generateKey().toCharArray();
+            final byte[] previousKeyFile;
+            boolean keyFileWritten = false;
+            try {
+                previousKeyFile = Files.exists(m_keyFile) ? Files.readAllBytes(m_keyFile) : null;
+
+                final Map<String, Credentials> credentials = readCredentials(m_keystore, m_password);
+                if (credentials.size() != m_keystore.size()) {
+                    throw new IllegalStateException("The keystore contains entries that are not credentials.");
+                }
+
+                final KeyStore newKeystore = KeyStore.getInstance(m_keyStoreType);
+                newKeystore.load(null, newPassword);
+                final KeyStore.PasswordProtection newKeyStorePP = new KeyStore.PasswordProtection(newPassword);
+                for (Map.Entry<String, Credentials> entry : credentials.entrySet()) {
+                    newKeystore.setEntry(entry.getKey(), toSecretKeyEntry(entry.getValue()), newKeyStorePP);
+                }
+                try (OutputStream os = Files.newOutputStream(temporaryKeystore)) {
+                    newKeystore.store(os, newPassword);
+                }
+
+                final KeyStore writtenKeystore = KeyStore.getInstance(m_keyStoreType);
+                try (InputStream is = Files.newInputStream(temporaryKeystore)) {
+                    writtenKeystore.load(is, newPassword);
+                }
+                if (!credentials.equals(readCredentials(writtenKeystore, newPassword))) {
+                    throw new IllegalStateException("The new keystore does not contain the same credentials.");
+                }
+                copyPermissions(keystorePath, temporaryKeystore);
+
+                ScvKeyResolver.writeKeyFile(m_keyFile, new String(newPassword));
+                keyFileWritten = true;
+                try {
+                    Files.move(temporaryKeystore, keystorePath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException e) {
+                    restoreKeyFile(previousKeyFile);
+                    keyFileWritten = false;
+                    throw e;
+                }
+
+                loadKeystoreFile(newPassword);
+            } catch (IOException | KeyStoreException | NoSuchAlgorithmException | CertificateException
+                     | UnrecoverableEntryException | InvalidKeySpecException | ClassNotFoundException | RuntimeException e) {
+                try {
+                    Files.deleteIfExists(temporaryKeystore);
+                } catch (IOException deleteException) {
+                    LOG.warn("Cannot delete the temporary keystore {}.", temporaryKeystore, deleteException);
+                }
+                if (keyFileWritten) {
+                    // The keystore file has the new key. The key file must keep it.
+                    throw new IllegalStateException("The keystore " + m_keystoreFile + " has a new key, but the vault cannot load it.", e);
+                }
+                throw new IllegalStateException("Cannot give a new key to the keystore " + m_keystoreFile + ".", e);
+            }
+
+            m_password = newPassword;
+            m_keySource = m_keySource == ScvKeyResolver.Source.CONFIGURED_KEY_FILE
+                    ? ScvKeyResolver.Source.CONFIGURED_KEY_FILE : ScvKeyResolver.Source.KEY_FILE;
+            m_lastModified = m_keystoreFile.lastModified();
+            m_credentialsCache.clear();
+            LOG.info("The keystore {} has a new key in the file {}.", m_keystoreFile, m_keyFile);
+        }
+    }
+
+    private void restoreKeyFile(byte[] previousKeyFile) {
+        try {
+            if (previousKeyFile == null) {
+                Files.deleteIfExists(m_keyFile);
+            } else {
+                ScvKeyResolver.writeKeyFile(m_keyFile, new String(previousKeyFile, StandardCharsets.UTF_8).trim());
+            }
+        } catch (IOException | RuntimeException e) {
+            LOG.error("Cannot restore the key file {}.", m_keyFile, e);
+        }
+    }
+
+    private static void copyPermissions(Path from, Path to) throws IOException {
+        if (Files.getFileStore(from).supportsFileAttributeView("posix")) {
+            Files.setPosixFilePermissions(to, Files.getPosixFilePermissions(from));
         }
     }
 
@@ -307,18 +530,12 @@ public class JCEKSSecureCredentialsVault implements SecureCredentialsVault, File
         return Paths.get(opennmsHome, "etc", "scv.jce").toString();
     }
 
-    private static String getKeystorePassword() {
-        Properties properties = ScvUtils.loadScvProperties(System.getProperty("opennms.home"));
-        return properties.getProperty(ScvUtils.KEYSTORE_KEY_PROPERTY, DEFAULT_KEYSTORE_KEY);
-    }
-
     /*
        This instantiates scv indirectly, not from spring/karaf container.
        Should be mostly used for read-only access, short-lived and instantiate for each access.
      */
     public static JCEKSSecureCredentialsVault defaultScv() {
-        Properties properties = ScvUtils.loadScvProperties(System.getProperty("opennms.home"));
-        return new JCEKSSecureCredentialsVault(getKeystoreFilename(), getKeystorePassword(), properties.getProperty(ScvUtils.SCV_KEYSTORE_TYPE_PROPERTY));
+        return open(getKeystoreFilename(), false);
     }
 
     @Override
@@ -330,10 +547,14 @@ public class JCEKSSecureCredentialsVault implements SecureCredentialsVault, File
             }
 
             // Reload the keystore file when file gets updated.
-            try (InputStream is = new FileInputStream(m_keystoreFile)) {
-                m_keystore.load(is, m_password);
-            } catch (NoSuchAlgorithmException | CertificateException | IOException e) {
-                LOG.error("Exception while loading keystore file {}", m_keystoreFile, e);
+            if (m_keystoreFile.isFile()) {
+                try {
+                    openKeystore();
+                } catch (NoSuchAlgorithmException | CertificateException | IOException | RuntimeException e) {
+                    LOG.error("Exception while loading keystore file {}", m_keystoreFile, e);
+                }
+            } else {
+                LOG.error("The keystore file {} does not exist.", m_keystoreFile);
             }
             m_fileUpdated.set(true);
         }

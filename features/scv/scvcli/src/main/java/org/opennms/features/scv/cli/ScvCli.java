@@ -21,7 +21,6 @@
  */
 package org.opennms.features.scv.cli;
 
-import java.io.IOException;
 import java.util.Properties;
 import java.util.function.Function;
 import org.kohsuke.args4j.Argument;
@@ -31,13 +30,14 @@ import org.kohsuke.args4j.Option;
 import org.kohsuke.args4j.spi.SubCommand;
 import org.kohsuke.args4j.spi.SubCommandHandler;
 import org.kohsuke.args4j.spi.SubCommands;
-import org.opennms.features.scv.api.SecureCredentialsVault;
 import org.opennms.features.scv.cli.commands.GetCommand;
 import org.opennms.features.scv.cli.commands.GetAllCommand;
 import org.opennms.features.scv.cli.commands.ListCommand;
 import org.opennms.features.scv.cli.commands.SetCommand;
 import org.opennms.features.scv.cli.commands.DeleteCommand;
+import org.opennms.features.scv.cli.commands.RekeyCommand;
 import org.opennms.features.scv.jceks.JCEKSSecureCredentialsVault;
+import org.opennms.features.scv.utils.ScvKeyResolver;
 import org.opennms.features.scv.utils.ScvUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,7 +45,6 @@ import org.slf4j.LoggerFactory;
 public class ScvCli {
 
     public static final Logger LOG = LoggerFactory.getLogger(ScvCli.class);
-    private final static String DEFAULT_PASSWORD_PROPERTY = "org.opennms.features.scv.cli.password";
 
     @Argument(required = true,
             index = 0,
@@ -55,7 +54,8 @@ public class ScvCli {
             @SubCommand(name = "set", impl = SetCommand.class),
             @SubCommand(name = "get", impl = GetCommand.class),
             @SubCommand(name = "get-all", impl = GetAllCommand.class),
-            @SubCommand(name = "delete", impl = DeleteCommand.class)})
+            @SubCommand(name = "delete", impl = DeleteCommand.class),
+            @SubCommand(name = "rekey", impl = RekeyCommand.class)})
     private Function<ScvCli, Integer> command;
 
     @Option(name = "--keystore",
@@ -68,78 +68,34 @@ public class ScvCli {
             aliases = {"-p"},
             required = false,
             metaVar = "PASSWORD")
-    private String password = lookupDefaultPassword();
+    private String password;
 
-    private SecureCredentialsVault secureCredentialsVault;
+    private JCEKSSecureCredentialsVault secureCredentialsVault;
 
     private ScvCli() {
     }
 
-    public SecureCredentialsVault getSecureCredentialsVault() {
+    /**
+     * Opens the keystore with the password from the command line, when there is one.
+     * Without it, {@code OPENNMS_HOME} decides: when it is set, the key comes from the key file,
+     * the SCV properties or the default key, in that order. When it is not set, the default key is in use.
+     */
+    public JCEKSSecureCredentialsVault getSecureCredentialsVault() {
         if (secureCredentialsVault == null) {
-            String keystoreType = lookupKeyStoreType();
-            secureCredentialsVault = new JCEKSSecureCredentialsVault(this.keystore, this.password, keystoreType);
+            final String opennmsHome = System.getenv("OPENNMS_HOME");
+            final Properties scvProperties = ScvUtils.loadScvProperties(opennmsHome);
+            final String keystoreType = scvProperties.getProperty(ScvUtils.SCV_KEYSTORE_TYPE_PROPERTY);
+
+            if (password != null && !password.isEmpty()) {
+                secureCredentialsVault = new JCEKSSecureCredentialsVault(keystore, password, keystoreType);
+            } else if (opennmsHome != null && !opennmsHome.isEmpty()) {
+                secureCredentialsVault = JCEKSSecureCredentialsVault.open(keystore, false, scvProperties);
+            } else {
+                secureCredentialsVault = new JCEKSSecureCredentialsVault(keystore, ScvKeyResolver.DEFAULT_KEY, keystoreType);
+            }
         }
 
         return secureCredentialsVault;
-    }
-
-    private  String lookupKeyStoreType() {
-        String keyStoreType = SecureCredentialsVault.KeyStoreType.JCEKS.toString();
-        try {
-            // Try to get the OpenNMS home directory from the environment variable
-            String opennmsHome = System.getenv("OPENNMS_HOME");
-
-            // Get the keystore type from SCV properties, if specified
-            Properties scvProps = ScvUtils.loadScvProperties(opennmsHome);
-            keyStoreType = scvProps.getProperty(ScvUtils.SCV_KEYSTORE_TYPE_PROPERTY);
-
-            // If the password is not set, try to get it from SCV properties
-            if (this.password == null || this.password.isEmpty()) {
-                password = scvProps.getProperty(JCEKSSecureCredentialsVault.KEYSTORE_KEY_PROPERTY);
-            }
-        } catch (Exception e) {
-            LOG.error("WARNING: unable to load properties files");
-        }
-
-        return keyStoreType;
-    }
-
-    private static String lookupDefaultPassword() {
-        Properties properties = new Properties();
-
-        try {
-            String pwd = lookupPasswordFromProperties();
-            if (pwd != null && !pwd.isEmpty()) {
-                return pwd;
-            }
-
-            properties.load(ScvCli.class.getResourceAsStream("/scvcli.properties"));
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-
-        return properties.getProperty(DEFAULT_PASSWORD_PROPERTY);
-    }
-
-    /**
-     * Loads the keystore password from the OpenNMS properties.
-     * <p>
-     * This method looks for a property with key {@code org.opennms.features.scv.jceks.key} in the
-     * OpenNMS properties configurations.
-     * </p>
-     *
-     * @return the keystore password from the properties file.
-     */
-    private static String lookupPasswordFromProperties(){
-        String keyStoreKey = null;
-
-        // Try to get the OpenNMS home directory from the environment variable
-        String opennmsHome = System.getenv("OPENNMS_HOME");
-        Properties scvProps = ScvUtils.loadScvProperties(opennmsHome);
-        keyStoreKey = scvProps.getProperty(ScvUtils.KEYSTORE_KEY_PROPERTY);
-
-        return keyStoreKey;
     }
 
     public static void main(final String args[]) {
@@ -170,6 +126,7 @@ public class ScvCli {
             System.err.println("       scvcli [--keystore KEYSTORE] [--password PASSWORD] get-all");
             System.err.println("       scvcli [--keystore KEYSTORE] [--password PASSWORD] list");
             System.err.println("       scvcli [--keystore KEYSTORE] [--password PASSWORD] delete ALIAS");
+            System.err.println("       scvcli [--keystore KEYSTORE] [--password PASSWORD] rekey");
 
             System.exit(1);
         }

@@ -165,6 +165,25 @@ If you use RRDtool or Newts, no action is necessary.
 * If you installed the KAR file in an earlier release, remove it after the upgrade. See xref:deployment:time-series-storage/timeseries/prometheus-remotewrite.adoc#prometheus-remotewrite-upgrade[Upgrade from a manual installation].
 * A container with a persistent `etc` volume keeps its old `org.apache.karaf.features.cfg`. Replace it with the file from `share/etc-pristine/` before you enable the plugin.
 
+=== Secure credentials vault key moves to a key file
+{page-component-title} Core now stores the key of the secure credentials vault in the file `$\{OPENNMS_HOME}/etc/scv.key`.
+The installer moves an existing installation to the key file when you upgrade:
+
+* A keystore that uses the built-in default key gets a new random key.
+* A key from `org.opennms.features.scv.jceks.key` in `etc/opennms.properties.d` moves to the key file, and the installer removes the property.
+This property is deprecated.
+
+What you must do:
+
+* Back up `scv.key` together with `scv.jce`. Without the key file, the stored credentials cannot be read.
+* If a script, a container overlay or a second node copies `scv.jce`, make it copy `scv.key` also.
+* In a high availability pair, upgrade the two nodes together.
+* Copies of `scv.jce` from before the upgrade stay readable with the old key. If such a copy used the default key and was exposed, change the credentials that it contains.
+
+A downgrade is not possible without the key file.
+Minion and Sentinel do not change.
+See xref:operation:deep-dive/admin/configuration/scv-configuration.adoc#scv-key[Keystore key].
+
 === HotSpot Base64 intrinsics disabled by default
 Core, Minion and Sentinel now start their JVM with `-XX:-UseBASE64Intrinsics`, on native installs and in the container images.
 This is the workaround for CVE-2026-114938 (Java4Shell), a memory-corruption bug in the HotSpot Base64 intrinsic on x86-64 CPUs with AVX-512 VBMI.

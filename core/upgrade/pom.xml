@@ -16,6 +16,11 @@
       <artifactId>org.opennms.core.password</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>org.opennms.features.scv</groupId>
+      <artifactId>org.opennms.features.scv.jceks-impl</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- Upgrade API Dependencies -->
     <dependency>
       <groupId>org.opennms.dependencies</groupId>

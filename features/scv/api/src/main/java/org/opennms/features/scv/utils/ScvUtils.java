@@ -29,6 +29,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.regex.Pattern;
@@ -38,6 +39,7 @@ public class ScvUtils {
     public static final Logger LOG = LoggerFactory.getLogger(ScvUtils.class);
     public final static String SCV_KEYSTORE_TYPE_PROPERTY = "org.opennms.features.scv.keystore.type";
     public static final String KEYSTORE_KEY_PROPERTY = "org.opennms.features.scv.jceks.key";
+    public static final String KEY_FILE_PROPERTY = "org.opennms.features.scv.key.file";
     public static final String OPENNMS_PROPERTIES_D_NAME = "opennms.properties.d";
     public static final String OPENNMS_PROPERTIES_NAME = "opennms.properties";
 
@@ -75,21 +77,18 @@ public class ScvUtils {
     public static Properties loadScvProperties(String opennmsHome) {
 
         final Properties onmsProperties = new Properties();
-        String keyStoreType = System.getProperty(SCV_KEYSTORE_TYPE_PROPERTY);
-        String keyStoreKey = System.getProperty(KEYSTORE_KEY_PROPERTY);
-        if (keyStoreType != null && !keyStoreType.isEmpty()) {
-            onmsProperties.setProperty(SCV_KEYSTORE_TYPE_PROPERTY, keyStoreType);
-        }
-        if (keyStoreKey != null && !keyStoreKey.isEmpty()) {
-            onmsProperties.setProperty(KEYSTORE_KEY_PROPERTY, keyStoreKey);
-        }
-        // Only load properties from files if both system properties are not set
-        if ((keyStoreType == null || keyStoreType.isEmpty()) ||
-                (keyStoreKey == null || keyStoreKey.isEmpty())) {
-            if (opennmsHome != null && !opennmsHome.isEmpty()) {
-                loadProperties(Path.of(opennmsHome, "etc", OPENNMS_PROPERTIES_D_NAME).toString(), onmsProperties);
-                loadProperties(Path.of(opennmsHome, "etc", OPENNMS_PROPERTIES_NAME).toString(), onmsProperties);
+        boolean allInSystemProperties = true;
+        for (final String name : List.of(SCV_KEYSTORE_TYPE_PROPERTY, KEYSTORE_KEY_PROPERTY, KEY_FILE_PROPERTY)) {
+            final String value = System.getProperty(name);
+            if (value != null && !value.isEmpty()) {
+                onmsProperties.setProperty(name, value);
+            } else {
+                allInSystemProperties = false;
             }
+        }
+        if (!allInSystemProperties && opennmsHome != null && !opennmsHome.isEmpty()) {
+            loadProperties(Path.of(opennmsHome, "etc", OPENNMS_PROPERTIES_D_NAME).toString(), onmsProperties);
+            loadProperties(Path.of(opennmsHome, "etc", OPENNMS_PROPERTIES_NAME).toString(), onmsProperties);
         }
         return onmsProperties;
     }

@@ -23,14 +23,60 @@ You can convert a `JCEKS` file to `PKCS12` using the following command.
 keytool -importkeystore -srckeystore $OPENNMS_HOME/etc/scv.jce -destkeystore $OPENNMS_HOME/etc/scv.pk12 -deststoretype pkcs12
 ----
 
-== Configure password
+[[scv-key]]
+== Keystore key
 
-You can configure a custom password for the secure credentials vault by editing `org.opennms.features.scv.jceks.key` in `$\{OPENNMS_HOME}/etc/opennms.properties.d/svc.properties`.
+A key protects the keystore.
+{page-component-title} Core stores the key in the file `$\{OPENNMS_HOME}/etc/scv.key`, next to the keystore file `$\{OPENNMS_HOME}/etc/scv.jce`.
+Only the user that runs {page-component-title} can read the key file.
 
-IMPORTANT: You cannot change the secure credentials vault password after credentials have been stored.
-You must delete `$\{OPENNMS_HOME}/etc/scv.jce` and manually re-add any credentials if you want to change the password after the file has been created.
+A new installation creates the key file with a random key when it stores the first credential.
+You do not have to know the key.
 
-The secure credentials vault keystore file is located in `$\{OPENNMS_HOME}/etc/scv.jce`.
+IMPORTANT: Back up `scv.key` together with the keystore file.
+Without the key file, the credentials in the keystore cannot be read.
+If you copy the keystore file to a different host, copy the key file also.
+
+The key comes from the first of these sources that is available:
+
+. The file that the property `org.opennms.features.scv.key.file` points to.
+Use this property to keep the key in a different location, for example on a volume that is not part of your `etc` backup.
+If the property is set and the file is missing, the vault does not open.
+. The file `scv.key` in the directory of the keystore file.
+. The property `org.opennms.features.scv.jceks.key`.
+This property is deprecated.
+. A built-in default key, if a keystore file exists.
+
+{page-component-title} writes a warning to the log when it uses the deprecated property or the default key.
+
+NOTE: This section applies to {page-component-title} Core.
+Minion and Sentinel read the key from the `key` property of the `org.opennms.features.scv` PID.
+
+=== Upgrade from an earlier release
+
+The installer (`$\{OPENNMS_HOME}/bin/install -dis`) moves an existing installation to the key file:
+
+* A keystore that uses the default key gets a new random key.
+* A key from `org.opennms.features.scv.jceks.key` in a file in `$\{OPENNMS_HOME}/etc/opennms.properties.d` moves to `scv.key`.
+The keystore does not change.
+The installer removes the property from the file, and deletes the file if it contains no other property.
+* A key that is set only as a JVM option stays where it is.
+
+Copies of the keystore file from before the upgrade, for example in backups, stay readable with the old key.
+If such a copy used the default key and other people had access to it, change the credentials that it contains.
+
+[[scv-rekey]]
+=== Change the key
+
+To encrypt the keystore with a new random key, stop {page-component-title} and run:
+
+[source, console]
+----
+scvcli rekey
+----
+
+The command writes the new key to the key file.
+If `org.opennms.features.scv.jceks.key` is still set, remove it.
 
 == Store credentials
 
@@ -180,10 +226,10 @@ A relative path is resolved against the `etc` directory of the installation.
 | `scv.jce`
 
 | `--password`, `-p`
-| Password of the keystore.
-On {page-component-title} Core, the default is the value of `org.opennms.features.scv.jceks.key` from `opennms.properties` or `opennms.properties.d`, if set.
-Otherwise, the built-in default password is used.
-| Built-in default
+| Key of the keystore.
+On {page-component-title} Core, you do not usually need this option, because `scvcli` finds the key in the same way as {page-component-title} (see <<scv-key>>).
+On Minion and Sentinel, the default is the built-in default key.
+| See description
 |===
 
 On {page-component-title} Core, `scvcli` also reads the keystore type from `org.opennms.features.scv.keystore.type`.
@@ -213,6 +259,11 @@ The password is masked.
 
 | `delete ALIAS`
 | Deletes an entry.
+
+| `rekey`
+| Encrypts the keystore with a new random key and stores the key in the key file.
+Available on {page-component-title} Core only.
+See <<scv-rekey>>.
 |===
 
 The examples below assume `scvcli` is on your `PATH`.

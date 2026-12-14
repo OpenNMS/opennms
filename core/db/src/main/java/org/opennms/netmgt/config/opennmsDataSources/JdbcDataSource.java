@@ -35,7 +35,6 @@ import org.opennms.core.mate.api.FallbackScope;
 import org.opennms.core.mate.api.Interpolator;
 import org.opennms.core.mate.api.SecureCredentialsVaultScope;
 import org.opennms.features.scv.api.SecureCredentialsVault;
-import org.opennms.features.scv.jceks.JCEKSSecureCredentialsVault;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -442,7 +441,7 @@ public class JdbcDataSource implements java.io.Serializable {
     }
 
     public String interpolateAttribute(final String value) {
-        return interpolateAttribute(value, JCEKSSecureCredentialsVault.defaultScv());
+        return interpolateAttribute(value, new LazyDefaultScv());
     }
 
     public String interpolateAttribute(final String value, final SecureCredentialsVault secureCredentialsVault) {

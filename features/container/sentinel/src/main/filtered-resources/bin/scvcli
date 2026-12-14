@@ -1,5 +1,7 @@
 #!/bin/sh
 SCRIPT_PATH="$(cd "$(dirname "$0")" && pwd)"
 KEYSTORE_PATH="$SCRIPT_PATH/../etc"
+# OPENNMS_HOME makes scvcli use the key file of OpenNMS Core.
+unset OPENNMS_HOME
 
 cd $KEYSTORE_PATH && java -jar $SCRIPT_PATH/org.opennms.features.scv.cli.jar "${@}" && cd $SCRIPT_PATH

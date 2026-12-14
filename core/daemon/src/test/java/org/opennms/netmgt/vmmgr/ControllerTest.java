@@ -35,6 +35,7 @@ import org.opennms.features.scv.jceks.JCEKSSecureCredentialsVault;
 
 import java.io.File;
 import java.nio.file.Paths;
+import java.util.Properties;
 
 public class ControllerTest {
     @Rule
@@ -52,7 +53,7 @@ public class ControllerTest {
         System.setProperty("opennms.home", opennmsHome.getAbsolutePath());
 
         final File keystoreFile = new File(Paths.get(opennmsHome.toString(), "etc", "scv.jce").toString());
-        secureCredentialsVault = new JCEKSSecureCredentialsVault(keystoreFile.getAbsolutePath(), JCEKSSecureCredentialsVault.DEFAULT_KEYSTORE_KEY);
+        secureCredentialsVault = JCEKSSecureCredentialsVault.open(keystoreFile.getAbsolutePath(), false, new Properties());
         secureCredentialsVault.setCredentials("secret", new Credentials("thehulk", "marvel123!"));
     }
     
