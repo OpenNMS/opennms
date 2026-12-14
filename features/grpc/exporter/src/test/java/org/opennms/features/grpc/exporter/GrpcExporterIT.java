@@ -323,7 +323,6 @@ public class GrpcExporterIT implements TemporaryDatabaseAware<MockDatabase> {
                         return inventoryFlag.get();
                     } catch (Exception e) {
                         LOG.error(e.getMessage());
-                        spogInventoryService.stop();
                         return false;
                     }
                 });
