@@ -55,6 +55,7 @@ public class SpogGrpcClient extends GrpcClient {
     private StreamObserver<EventUpdateList> eventUpdateStream;
     private StreamObserver<HeartBeat> heartBeatUpdateStream;
     private boolean enabled = true;
+    private long connectIntervalMs = TimeUnit.SECONDS.toMillis(30);
 
     private Callback inventoryCallback;
 
@@ -85,9 +86,17 @@ public class SpogGrpcClient extends GrpcClient {
     public boolean isEnabled() {
         return enabled;
     }
+
+    /**
+     * Sets the interval between two attempts to open the streams. The default is 30 seconds.
+     * Call this before {@link #start()}.
+     */
+    public void setConnectIntervalMs(long connectIntervalMs) {
+        this.connectIntervalMs = connectIntervalMs;
+    }
     private void connectStreams() {
         // Schedule connect streams immediately and 30 secs thereafter.
-        scheduler.scheduleAtFixedRate(this::initializeStreams, 30, 30, TimeUnit.SECONDS);
+        scheduler.scheduleAtFixedRate(this::initializeStreams, connectIntervalMs, connectIntervalMs, TimeUnit.MILLISECONDS);
     }
 
     private synchronized void initializeStreams() {
@@ -131,7 +140,7 @@ public class SpogGrpcClient extends GrpcClient {
         if (reconnecting.compareAndSet(false, true) && !super.getStopped()) {
             if (scheduler == null || scheduler.isShutdown()) {
                 scheduler = Executors.newSingleThreadScheduledExecutor(new NamedThreadFactory(threadName));
-                scheduler.scheduleAtFixedRate(this::initializeStreams, 30, 30, TimeUnit.SECONDS);
+                scheduler.scheduleAtFixedRate(this::initializeStreams, connectIntervalMs, connectIntervalMs, TimeUnit.MILLISECONDS);
             }
         }
     }

@@ -152,7 +152,8 @@ public class BufferParserTest {
 		radixParser.teach(GrokParserStageSequenceBuilder.parseGrok("<%{INT:facilityPriority}>%{NOSPACE:messageId}: %{INT:year}-%{INT:month}-%{INT:day} %{STRING:hostname} %{STRING:message}").toArray(new ParserStage[0]));
 		radixParser.teach(GrokParserStageSequenceBuilder.parseGrok("<%{INT:facilityPriority}> %{INT:year}-%{INT:month}-%{INT:day} %{STRING:hostname} %{STRING:message}").toArray(new ParserStage[0]));
 
-		final int iterations = 1_000_000;
+		// The test only prints the time of each implementation. Use more iterations to compare the times.
+		final int iterations = 10_000;
 
 		{
 			CompletableFuture<SyslogMessage> event = null;

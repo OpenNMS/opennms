@@ -21,7 +21,10 @@
  */
 package org.opennms.netmgt.alarmd.northbounder.snmptrap;
 
+import static org.awaitility.Awaitility.await;
+
 import java.net.InetAddress;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -99,7 +102,7 @@ public class SnmpTrapHelperTest extends AbstractTrapReceiverTest {
     private void forwardTrap(SnmpTrapConfig config) throws Exception {
         resetTrapsReceived();
         trapHelper.forwardTrap(config);
-        Thread.sleep(5000); // Introduce a delay to make sure the trap was sent and received.
+        await().atMost(10, TimeUnit.SECONDS).pollInterval(100, TimeUnit.MILLISECONDS).until(() -> getTrapsReceivedCount() > 0);
         Assert.assertEquals(1, getTrapsReceivedCount());
         TrapData data = getTrapsReceived().get(0);
         LOG.debug("Received: {}", data);
