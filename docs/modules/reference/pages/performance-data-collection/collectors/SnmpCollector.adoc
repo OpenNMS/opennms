@@ -76,14 +76,14 @@ Understanding xref:operation:deep-dive/performance-data-collection/resource-type
 </datacollection-config>
 ----
 <1> Directory to persist RRD files on the file system.
-Ignored if you are using Newts as time-series storage.
+Ignored if you are using a time series integration plugin.
 <2> Name of the SNMP data collection referenced in the collection package in `collectd-configuration.xml`.
 <3> Configure SNMP MIB-II interface metric collection behavior: +
 *all* means collect metrics from all interfaces +
 *primary* only from interface provisioned as primary interface +
 *select* only from manually selected interfaces from the Web UI.
 <4> RRD archive configuration for this set of performance metrics.
-Ignored when using Newts as time-series storage.
+Ignored when using a time series integration plugin.
 <5> Name of collection group from a file within the `etc/datacollection/` subfolder to include in the collection cycle.
 
 [[ga-performance-management-collectors-snmp-datacollection-configuration]]

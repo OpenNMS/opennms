@@ -76,7 +76,7 @@ public class JmxDataCollectionConfigResourceIT extends AbstractSpringJerseyRestT
 
         assertNotNull(config);
 
-        assertThat(config.getJmxCollectionCount(), greaterThanOrEqualTo(6));
+        assertThat(config.getJmxCollectionCount(), greaterThanOrEqualTo(5));
 
         assertEquals("jmx-jboss", config.getJmxCollection("jmx-jboss").getName());
         assertEquals(300, config.getJmxCollection("jmx-jboss").getRrd().getStep());
@@ -93,10 +93,6 @@ public class JmxDataCollectionConfigResourceIT extends AbstractSpringJerseyRestT
         assertEquals("jmx-cassandra30x", config.getJmxCollection("jmx-cassandra30x").getName());
         assertEquals(300, config.getJmxCollection("jmx-cassandra30x").getRrd().getStep());
         assertThat(config.getJmxCollection("jmx-cassandra30x").getMbeanCount(), greaterThanOrEqualTo(53));
-
-        assertEquals("jmx-cassandra30x-newts", config.getJmxCollection("jmx-cassandra30x-newts").getName());
-        assertEquals(300, config.getJmxCollection("jmx-cassandra30x-newts").getRrd().getStep());
-        assertThat(config.getJmxCollection("jmx-cassandra30x-newts").getMbeanCount(), greaterThanOrEqualTo(22));
     }
 
 }

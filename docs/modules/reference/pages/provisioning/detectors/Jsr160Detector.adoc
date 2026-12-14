@@ -96,11 +96,11 @@ This lets you keep credentials in `jmx-config.xml`, where you can also reference
 
 == Examples
 
-The following foreign-source definition detects the Cassandra JMX service on port `7199`, and only when the MBean of the Newts `samples` table exists:
+The following foreign-source definition detects the Cassandra JMX service on port `7199`, and only when the MBean of the `samples` table in the `metrics` keyspace exists:
 
 [source, xml]
 ----
-<detector name="JMX-Cassandra-Newts" class="org.opennms.netmgt.provision.detector.jmx.Jsr160Detector">
+<detector name="JMX-Cassandra-Metrics" class="org.opennms.netmgt.provision.detector.jmx.Jsr160Detector">
     <parameter key="port" value="7199"/>
     <parameter key="retries" value="2"/>
     <parameter key="protocol" value="rmi"/>
@@ -108,7 +108,7 @@ The following foreign-source definition detects the Cassandra JMX service on por
     <parameter key="factory" value="PASSWORD_CLEAR"/>
     <parameter key="username" value="cassandra-username"/>
     <parameter key="password" value="cassandra-password"/>
-    <parameter key="object" value="org.apache.cassandra.db:type=ColumnFamilies,keyspace=newts,columnfamily=samples"/>
+    <parameter key="object" value="org.apache.cassandra.db:type=ColumnFamilies,keyspace=metrics,columnfamily=samples"/>
 </detector>
 ----
 

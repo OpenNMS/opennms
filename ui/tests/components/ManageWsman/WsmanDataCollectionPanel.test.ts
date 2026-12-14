@@ -86,8 +86,8 @@ describe('WsmanDataCollectionPanel.vue', () => {
     const rrd = mountPanel({ ...DATA, storage: { strategy: 'rrd', label: 'RRD files (JRobin)', detail: '/opt/opennms/share/rrd', available: true, rrdSettingsUsed: true }})
     expect(rrd.find('[data-test="collections-table"]').text()).toContain('RRAs')
     expect(rrd.find('[data-test="collections-table"]').text()).not.toContain('RRD only')
-    const newts = mountPanel({ ...DATA, storage: { strategy: 'newts', label: 'Newts on Cassandra', detail: 'cassandra1:9042, keyspace newts', available: true, rrdSettingsUsed: false }})
-    expect(newts.find('[data-test="collections-table"]').text()).toContain('RRAs (RRD only)')
+    const plugin = mountPanel({ ...DATA, storage: { strategy: 'integration', label: 'Cortex plugin', detail: 'org.opennms.timeseries.cortex.CortexTSS', available: true, rrdSettingsUsed: false }})
+    expect(plugin.find('[data-test="collections-table"]').text()).toContain('RRAs (RRD only)')
     // an older server without the field behaves as RRD
     expect(mountPanel().find('[data-test="collections-table"]').text()).not.toContain('RRD only')
   })

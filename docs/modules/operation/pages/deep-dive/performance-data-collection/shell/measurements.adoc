@@ -1,4 +1,3 @@
-// This file is included in deployment:time-series-storage/newts/resourcecli.adoc.  Any change to this file name will need to be updated in that file as well.
 [[ga-performance-mgmt-measurements-shell]]
 = Measurements & Resources
 :description: Karaf Shell command in {page-component-title} that help enumerate, view, and manage measurement-related resources.
@@ -48,15 +47,4 @@ timestamp,ifHCInOctets
 Fri Sep 13 13:30:00 EDT 2019,NaN
 Fri Sep 13 13:35:00 EDT 2019,NaN
 Fri Sep 13 13:40:00 EDT 2019,NaN
-----
-
-The `opennms:show-newts-samples` command can be used to view the raw samples (collected values)  associated with a particular resource.
-
-[source]
-----
-admin@opennms> opennms:show-newts-samples -a ifHCInOctets "node[NODES:node].interfaceSnmp[lo]"
-Resource with ID 'node[NODES:node].interfaceSnmp[lo]' has attributes: [ifHCOutUcastPkts, ifInDiscards, ifHCInBroadcastPkts, ifOutErrors, ifHCInOctets, ifHCOutMulticastPkt, ifHCOutOctets, ifHCInUcastPkts, ifInErrors, ifHCInMulticastPkts, ifOutDiscards, ifHCOutBroadcastPkt]
-Limiting attributes to: [ifHCInOctets]
-Fetching samples for Newts resource ID 'snmp:2:lo:mib2-X-interfaces'...
-Fri Sep 13 14:31:05 EDT 2019,ifHCInOctets,1271178704.0000
 ----

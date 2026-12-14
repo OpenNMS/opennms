@@ -51,12 +51,11 @@ systemctl stop minion
 systemctl stop sentinel
 ----
 
-. Persistence and messaging components (PostgreSQL, Cassandra, Kafka, and so on), in any order:
+. Persistence and messaging components (PostgreSQL, Kafka, and so on), in any order:
 +
 [source, console]
 ----
 systemctl stop postgresql-12
-systemctl stop cassandra
 systemctl stop elasticsearch
 ----
 
@@ -68,12 +67,11 @@ This is beyond the scope of this guide.
 
 Restart components in the following order:
 
-. Persistence and messaging components (PostgreSQL, Cassandra, Kafka, and so on), in any order:
+. Persistence and messaging components (PostgreSQL, Kafka, and so on), in any order:
 +
 [source, console]
 ----
 systemctl start postgresql-12
-systemctl start cassandra
 systemctl start elasticsearch
 ----
 

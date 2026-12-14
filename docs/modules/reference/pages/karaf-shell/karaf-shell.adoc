@@ -557,9 +557,6 @@ endif::[]
 |opennms:show-measurements
 |Measurements
 |Enabled By Default
-|opennms:show-newts-samples
-|Show the raw sample stored in Newts
-|Enabled By Default
 |opennms:show-requisition
 |Display the content of a named Provisioning Requisition
 |Enabled By Default

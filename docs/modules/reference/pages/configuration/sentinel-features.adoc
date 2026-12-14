@@ -23,9 +23,9 @@ The following list contains some features which may be installed manually:
 | false
 | Feature which starts all dependencies to start processing flows.
 
-| sentinel-newts
+| sentinel-timeseries-api
 | false
-| Provides functionality to persist measurement data to Newts.
+| Provides functionality to persist measurement data through the time series integration layer.
 
 | sentinel-telemetry-nxos
 | false
@@ -202,40 +202,27 @@ In order to set this up, please add an entry to the end of the file `$\{SENTINEL
 org.opennms.core.ipc.sink.initialSleepTime=5000
 ----
 
-== Persisting Collection Sets to Newts
+[[ga-sentinel-persistence]]
+== Persisting collection sets
 
 In the previous chapter it is described on how to set up _{page-component-title}_, _Minion_ and _Sentinel_ in order to distribute the processing of flows.
 However, it only covered flow processing adapters, but there are more, e.g. the `NxosGpbAdapter`, which can also be run on a _Sentinel_.
 
-The configuration of _Newts_ for _Sentinel_ uses the same properties as for _{page-component-title}_.
-The only difference is, that the properties for _Sentinel_ are stored in `/opt/sentinel/etc/org.opennms.newts.config.cfg` instead of `*.properties` files.
-The name of each property is the same as for _{page-component-title}_ without the `org.opennms.newts.config` prefix.
-The following example shows a custom _Newts_ configuration using the _Sentinel_'s _Karaf Shell_.
-
-----
-$ ssh -p 8301 admin@localhost
-----
-
-----
-admin@sentinel> config:edit org.opennms.newts.config
-admin@sentinel> config:property-set hostname localhost
-admin@sentinel> config:property-set port 9042
-admin@sentinel> config:property-set cache.strategy org.opennms.netmgt.newts.support.GuavaSearchableResourceMetadataCache
-admin@sentinel> config:update
-----
+_Sentinel_ persists collection sets through the xref:deployment:time-series-storage/timeseries/ts-integration-layer.adoc[time series integration layer].
+Install the `sentinel-timeseries-api` feature and a time series integration plugin on _Sentinel_.
+For the data to be visible in _{page-component-title}_, configure the plugin to write to the same time series database that _{page-component-title}_ reads from.
 
 === Adapters
 
 This chapter describes the various adapters which may contain sample data which may be stored to a Persistence Storage and can also run on a _Sentinel_.
-At the moment only _Newts_ is supported as a Persistence Storage.
-See chapter <<ga-sentinel-configure-newts>> on how to configure _Newts_.
+See <<ga-sentinel-persistence>> on how to configure persistence.
 
 In order to get it to work properly, please note, that an appropriate listener on the _Minion_ must also be configured.
 The name of the listener should share the same name on _Sentinel_.
 
 ==== SFlowTelemetryAdapter
 
-In order to use this adapter, the feature `sentinel-flows` and `sentinel-newts` must be installed.
+In order to use this adapter, the feature `sentinel-flows` and `sentinel-timeseries-api` must be installed.
 In addition either `sentinel-jms` or `sentinel-kafka` should be installed and configured properly.
 See the previous _Flow Processing_ chapter for more details.
 
@@ -270,7 +257,7 @@ Please note, that in both cases the file `/opt/sentinel/etc/sflow-host.groovy` m
 
 ==== NxosGpbAdapter
 
-In order to use this adapter, the feature `sentinel-telemetry-nxos` and `sentinel-newts` must be installed.
+In order to use this adapter, the feature `sentinel-telemetry-nxos` and `sentinel-timeseries-api` must be installed.
 In addition either `sentinel-jms` or `sentinel-kafka` should be installed and configured properly.
 See the previous _Flow Processing_ chapter for more details.
 
@@ -300,7 +287,7 @@ e.g. by manually copying it over from _{page-component-title}_.
 
 ==== JtiGpbAdapter
 
-In order to use this adapter, the feature `sentinel-telemetry-jti` and `sentinel-newts` must be installed.
+In order to use this adapter, the feature `sentinel-telemetry-jti` and `sentinel-timeseries-api` must be installed.
 In addition either `sentinel-jms` or `sentinel-kafka` should be installed and be configured properly.
 See the previous _Flow Processing_ chapter for more details.
 

@@ -77,14 +77,14 @@ public class SentinelThresholdingIT {
             .withMinion()
             .withSentinel()
             .withTelemetryProcessing()
-            .withBlobStoreStrategy(BlobStoreStrategy.NEWTS_CASSANDRA)
+            .withBlobStoreStrategy(BlobStoreStrategy.POSTGRES)
             .withJsonStoreStrategy(JsonStoreStrategy.POSTGRES)
             .withIpcStrategy(IpcStrategy.JMS)
             .build());
 
     @Test
     public void canTriggerHighThresholdWithJti() throws InterruptedException, IOException {
-        // The package send may contain a node, which must be created in order to have the adapter store it to newts
+        // The package send may contain a node, which must be created in order to have the adapter persist it
         // so we check if this is the case and afterwards create the requisition
         final InetSocketAddress opennmsHttpAddress = stack.opennms().getWebAddress();
         OnmsNode onmsNode = AbstractAdapterIT.createRequisition(getRequisitionToCreate(), opennmsHttpAddress,

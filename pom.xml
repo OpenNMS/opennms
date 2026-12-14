@@ -1769,8 +1769,6 @@
     <byteBuddyVersion>1.17.8</byteBuddyVersion>
     <caffeineVersion>2.8.0</caffeineVersion>
     <camelVersion>3.22.4</camelVersion>
-    <!-- Match (or beat) Newts version -->
-    <cassandraVersion>4.17.0</cassandraVersion>
     <cloverVersion>4.0.6</cloverVersion>
     <commonsBeanutilsVersion>1.11.0</commonsBeanutilsVersion>
     <commonsChainVersion>1.2</commonsChainVersion>
@@ -1796,7 +1794,6 @@
     <commonsPool2Version>2.4.3</commonsPool2Version>
     <commonsTextVersion>1.11.0</commonsTextVersion>
     <commonsValidatorVersion>1.8.0</commonsValidatorVersion>
-    <concurrentTreesVersion>2.6.1</concurrentTreesVersion>
     <cronParserCoreVersion>3.5</cronParserCoreVersion>
     <c3p0Version>0.12.0</c3p0Version>
     <curatorVersion>5.6.0</curatorVersion>
@@ -1893,7 +1890,6 @@
     <jmhVersion>1.37</jmhVersion>
     <jmxremote.optional.version>1.0_01-ea</jmxremote.optional.version>
     <jnaVersion>5.16.0</jnaVersion>
-    <jnrVersion>3.1.17</jnrVersion>
     <jodaTimeVersion>2.12.5</jodaTimeVersion>
     <jolokiaVersion>1.7.2</jolokiaVersion>
     <jose4jVersion>0.9.6</jose4jVersion>
@@ -1961,7 +1957,6 @@
     <netty3Version>3.10.6.Final</netty3Version>
     <netty4Version>4.2.17.Final</netty4Version>
     <newtsVersion>3.0.1</newtsVersion>
-    <newtsOsgiVersion>3.0.1</newtsOsgiVersion>
     <paxCdiVersion>1.1.4</paxCdiVersion>
     <paxExamVersion>4.13.5</paxExamVersion>
     <!-- used to replace the vulnerable plexus-utils shaded into pax-url-aether,
@@ -3726,12 +3721,6 @@
         <groupId>org.opennms</groupId>
         <artifactId>opennms-vmware</artifactId>
         <version>${project.version}</version>
-      </dependency>
-     <dependency>
-        <groupId>org.opennms.dependencies</groupId>
-        <artifactId>newts-dependencies</artifactId>
-        <version>${project.version}</version>
-        <type>pom</type>
       </dependency>
       <dependency>
         <groupId>org.opennms.dependencies</groupId>

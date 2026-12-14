@@ -674,12 +674,6 @@ public class WsmanConfigRestService {
                 storage.setRrdSettingsUsed(true);
                 break;
             }
-            case "newts":
-                storage.setLabel("Newts on Cassandra");
-                storage.setDetail(System.getProperty("org.opennms.newts.config.hostname", "localhost") + ":"
-                        + System.getProperty("org.opennms.newts.config.port", "9042")
-                        + ", keyspace " + System.getProperty("org.opennms.newts.config.keyspace", "newts"));
-                break;
             case "integration":
             case "osgi": {
                 final List<String> plugins = timeSeriesStoragePlugins();

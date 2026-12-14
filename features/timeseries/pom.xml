@@ -66,10 +66,32 @@
     </dependency>
 
     <!-- Dependencies used -->
+    <!-- Newts aggregation library; the Newts/Cassandra storage backend has been removed -->
     <dependency>
-      <groupId>org.opennms.dependencies</groupId>
-      <artifactId>newts-dependencies</artifactId>
-      <type>pom</type>
+      <groupId>org.opennms.newts</groupId>
+      <artifactId>newts-api</artifactId>
+      <version>${newtsVersion}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>com.google.inject</groupId>
+          <artifactId>guice</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.google.guava</groupId>
+          <artifactId>guava</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.opennms.newts</groupId>
+      <artifactId>newts-aggregate</artifactId>
+      <version>${newtsVersion}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>com.google.guava</groupId>
+          <artifactId>guava</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.opennms</groupId>

@@ -39,7 +39,6 @@ import org.opennms.smoketest.junit.SentinelTests;
 import org.opennms.smoketest.stacks.OpenNMSStack;
 import org.opennms.smoketest.stacks.SentinelProfile;
 import org.opennms.smoketest.stacks.StackModel;
-import org.opennms.smoketest.stacks.TimeSeriesStrategy;
 import org.opennms.smoketest.utils.SshClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,7 +57,6 @@ public class DaoIT {
                     .withFile(Paths.get("target/deploy-artifacts/org.opennms.features.distributed.dao-test.jar"),
                             "deploy/org.opennms.features.distributed.dao-test.jar")
                     .build())
-            .withTimeSeriesStrategy(TimeSeriesStrategy.NEWTS)
             .build());
 
     protected final Logger logger = LoggerFactory.getLogger(getClass());

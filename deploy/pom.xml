@@ -41,7 +41,6 @@
     <module>../features/distributed/coordination/api</module>
     <module>../features/distributed/core/api</module>
     <module>../features/distributed/dao/api</module>
-    <module>../features/distributed/distributed-cassandra/cassandra-api</module>
     <module>../features/distributed/kv-store/api</module>
     <module>../features/dnsresolver/api</module>
     <module>../features/endpoints/grafana/api</module>

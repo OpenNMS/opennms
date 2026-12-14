@@ -31,6 +31,7 @@ import javax.management.MBeanServer;
 
 import org.opennms.core.logging.Logging;
 import org.opennms.core.utils.SystemInfoUtils;
+import org.opennms.core.utils.TimeSeries;
 import org.opennms.netmgt.config.ServiceConfigFactory;
 import org.opennms.netmgt.config.service.InvokeAtType;
 import org.opennms.netmgt.config.service.Service;
@@ -144,6 +145,13 @@ public class Starter {
         final String displayVersion = valueOrDefault(systemInfo.getDisplayVersion(), "unknown");
         LOG.info("Beginning startup of {} version {} (Java {} {}, {})", packageDescription, displayVersion,
                 System.getProperty("java.version"), System.getProperty("java.vendor"), System.getProperty("os.name"));
+
+        try {
+            TimeSeries.checkStrategySupported();
+        } catch (IllegalStateException e) {
+            die(e.getMessage(), e);
+            return;
+        }
 
         // Constructing the Invoker registers the SIGUSR1 status handler; it must
         // exist before a lifecycle hook can block this thread, or a routine

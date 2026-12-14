@@ -30,7 +30,8 @@ public abstract class TimeSeries {
     public static final String RRD_TIME_SERIES_STRATEGY_NAME = "rrd";
     public static final String DEFAULT_RRD_STRATEGY_CLASS = "org.opennms.netmgt.rrd.rrdtool.MultithreadedJniRrdStrategy";
 
-    private static final String NEWTS_TIME_SERIES_STRATEGY_NAME = "newts";
+    // Removed strategy; recognized only so existing installs fail with a clear message.
+    private static final String REMOVED_NEWTS_TIME_SERIES_STRATEGY_NAME = "newts";
 
     private static final String EVALUATE_TIME_SERIES_STRATEGY_NAME = "evaluate";
 
@@ -40,7 +41,6 @@ public abstract class TimeSeries {
 
     public static enum Strategy {
         RRD(RRD_TIME_SERIES_STRATEGY_NAME, "RRD implementation"),
-        NEWTS(NEWTS_TIME_SERIES_STRATEGY_NAME, "Newts"),
         EVALUATE(EVALUATE_TIME_SERIES_STRATEGY_NAME, "Evaluate (Sizing mode, all data discarded)"),
         TCP(TCP_TIME_SERIES_STRATEGY_NAME, "TCP (protobuf)"),
         INTEGRATION(INTEGRATION_LAYER_TIME_SERIES_STRATEGY_NAME, "Integration (the timeseries integration layer, to be used for TimeseriesStorage implementations)");
@@ -70,6 +70,7 @@ public abstract class TimeSeries {
     }
 
     public static Strategy getTimeseriesStrategy() {
+        checkStrategySupported();
         final String effectiveStrategyName = System.getProperty(TIMESERIES_STRATEGY_PROPERTY, RRD_TIME_SERIES_STRATEGY_NAME);
         for (Strategy strategy : Strategy.values()) {
             if (strategy.getName().equalsIgnoreCase(effectiveStrategyName)) {
@@ -77,6 +78,20 @@ public abstract class TimeSeries {
             }
         }
         throw new IllegalArgumentException("Unsupported time series strategy: " + effectiveStrategyName);
+    }
+
+    /**
+     * Fails if the configured time series strategy is one that has been removed.
+     *
+     * @throws IllegalStateException if {@value #TIMESERIES_STRATEGY_PROPERTY} names a removed strategy
+     */
+    public static void checkStrategySupported() {
+        final String strategyName = System.getProperty(TIMESERIES_STRATEGY_PROPERTY, RRD_TIME_SERIES_STRATEGY_NAME).trim();
+        if (REMOVED_NEWTS_TIME_SERIES_STRATEGY_NAME.equalsIgnoreCase(strategyName)) {
+            throw new IllegalStateException(TIMESERIES_STRATEGY_PROPERTY + "=" + strategyName
+                    + " is no longer supported: Newts and Cassandra support has been removed."
+                    + " Set " + TIMESERIES_STRATEGY_PROPERTY + " to 'rrd', or to 'integration' with a time series storage plugin.");
+        }
     }
 
     public static String getGraphEngine() {

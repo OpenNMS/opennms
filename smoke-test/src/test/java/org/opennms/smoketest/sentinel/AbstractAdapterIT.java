@@ -39,6 +39,7 @@ import java.util.function.Function;
 
 import org.junit.Assert;
 import org.junit.ClassRule;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
@@ -122,6 +123,8 @@ public abstract class AbstractAdapterIT {
 
     protected final Logger logger = LoggerFactory.getLogger(getClass());
 
+    // Sentinel and OpenNMS shared samples through Newts; this needs a shared TSS backend instead.
+    @Ignore("Needs a time series storage backend shared by Sentinel and OpenNMS")
     @Test
     public void verifyAdapter() throws Exception {
         // Determine endpoints
@@ -134,7 +137,7 @@ public abstract class AbstractAdapterIT {
         RestAssured.basePath = "/rest";
         RestAssured.authentication = preemptive().basic(OpenNMSContainer.ADMIN_USER, OpenNMSContainer.ADMIN_PASSWORD);
 
-        // The package send may contain a node, which must be created in order to have the adapter store it to newts
+        // The package send may contain a node, which must be created in order to have the adapter persist it
         // so we check if this is the case and afterwards create the requisition
         final RequisitionCreateInfo requisitionToCreate = getRequisitionToCreate();
         if (requisitionToCreate != null) {

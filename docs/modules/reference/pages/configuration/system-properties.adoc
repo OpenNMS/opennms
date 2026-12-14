@@ -462,85 +462,9 @@ Setting it also enables the HSTS header for `https://` requests.
 | true
 | Enable or disable display of standard "file not found" warnings during startup
 
-| `org.opennms.newts.config.cache.max_entries`
-| 8192
-| Maximum number of entries in the local in-memory resource metadata cache used by NewTS.
-
-| `org.opennms.newts.config.cache.priming.block_ms`
-| 120000
-| Maximum time, in milliseconds, to block while priming the NewTS resource metadata cache.
-
-| `org.opennms.newts.config.cache.priming.disable`
-| false
-| If `true`, the NewTS resource metadata cache is not primed at startup.
-
-| `org.opennms.newts.config.cache.redis_hostname`
-| "localhost"
-| Host name of the Redis server when NewTS uses the Redis resource metadata cache.
-
-| `org.opennms.newts.config.cache.redis_port`
-| 6379
-| Port of the Redis server when NewTS uses the Redis resource metadata cache.
-
-| `org.opennms.newts.config.cache.strategy`
-| "org.opennms.netmgt.newts.support.GuavaSearchableResourceMetadataCache"
-| Resource metadata cache implementation used by NewTS; set to `org.opennms.netmgt.newts.support.RedisResourceMetadataCache` to use an external Redis cache.
-
-| `org.opennms.newts.config.datacenter`
-| "datacenter1"
-| Cassandra datacenter used by NewTS
-
-| `org.opennms.newts.config.driver_settings_file`
-| `null` 
-| Driver settings file for the built-in Cassandra client used by NewTS
-
-| `org.opennms.newts.config.hostname`
-| "localhost"
-| Comma-separated list of IP addresses or hostnames of the Cassandra nodes
-
-| `org.opennms.newts.config.keyspace`
-| "newts"
-| Name of the Cassandra keyspace to use for NewTS
-
-| `org.opennms.newts.config.max_batch_size`
-| 16
-| Maximum number of records to insert in a single Cassandra transaction
-
-| `org.opennms.newts.config.password`
-| "cassandra"
-| Password to use when connecting to Cassandra
-
-| `org.opennms.newts.config.port`
-| 9042
-| Port used to connect to the Cassandra nodes
-
-| `org.opennms.newts.config.read_consistency`
-| "ONE"
-| Consistency level for read operations
-
-| `org.opennms.newts.config.resource_shard`
-| 604800
-| Time (in seconds) that NewTS samples are stored at the same key
-
-| `org.opennms.newts.config.ring_buffer_size`
-| 8192
-| Size of the ring buffer used to queue samples before they are written to NewTS.
-
-| `org.opennms.newts.config.ttl`
-| 31540000
-| Number of seconds after which NewTS samples will automatically be deleted
-
-| `org.opennms.newts.config.username`
-| "cassandra"
-| Username to use when connecting to Cassandra
-
-| `org.opennms.newts.config.write_consistency`
-| "ANY"
-| Consistency level for Cassandra write operations
-
 | `org.opennms.newts.nan_on_counter_wrap`
 | true
-| If `true`, NewTS replaces counter wraps with NaN values instead of processing them.
+| If `true`, the time series integration layer replaces counter wraps with NaN values instead of processing them when it computes rates.
 
 | `org.opennms.protocols.icmp.interfaceJar`
 | `null`

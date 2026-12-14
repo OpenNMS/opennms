@@ -1,5 +1,5 @@
 = Sentinel
-:description: Scale your network monitoring with OpenNMS Sentinel and support streaming telemetry with OpenNMS Newts on RHEL, CentOS, Debian, and Ubuntu.
+:description: Scale your network monitoring with OpenNMS Sentinel to process flows and streaming telemetry on RHEL, CentOS, Debian, and Ubuntu.
 
 [[objectives]]
 == Objectives
@@ -9,7 +9,7 @@
 * Sentinel can be configured with the Karaf Shell
 
 Sentinel provides scalability for data processing of flows and streaming telemetry received by one or more Minions.
-It also supports thresholding for streaming telemetry if you are using OpenNMS xref:deployment:time-series-storage/newts/introduction.adoc#ga-opennms-operation-newts[Newts].
+It also supports thresholding for streaming telemetry.
 If you need to scale processing capacity for flow and/or streaming telemetry, you need Sentinel.
 
 As your flow and streaming telemetry volumes increase, additional Sentinel instances can be deployed to meet your processing needs.

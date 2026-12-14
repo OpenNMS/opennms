@@ -58,7 +58,7 @@ It only includes records for vertices that relate to topology messages that have
 
 == Metrics
 
-You can use the Kafka Producer to write metrics to Kafka either exclusively, or in addition to an existing persistence strategy i.e., RRD or Newts.
+You can use the Kafka Producer to write metrics to Kafka either exclusively, or in addition to an existing persistence strategy such as RRD.
 The metrics are written in the form of "collection sets" that correspond to the internal representation the existing collectors and persistence strategies use.
 The records are keyed by node ID or by IP address if no node ID is available and contain a GPB-encoded version of the collection sets.
 The records are keyed in this fashion to help ensure that collection sets related to the same resources are written to the same partitions.

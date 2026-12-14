@@ -26,7 +26,6 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.opennms.smoketest.utils.OverlayUtils.writeFeaturesBoot;
-import static org.opennms.smoketest.utils.OverlayUtils.writeProps;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -53,7 +52,6 @@ import org.opennms.smoketest.stacks.IpcStrategy;
 import org.opennms.smoketest.stacks.JsonStoreStrategy;
 import org.opennms.smoketest.stacks.SentinelProfile;
 import org.opennms.smoketest.stacks.StackModel;
-import org.opennms.smoketest.stacks.TimeSeriesStrategy;
 import org.opennms.smoketest.utils.DevDebugUtils;
 import org.opennms.smoketest.utils.OverlayUtils;
 import org.opennms.smoketest.utils.RestHealthClient;
@@ -63,7 +61,6 @@ import org.opennms.smoketest.utils.TestContainerUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.BindMode;
-import org.testcontainers.containers.CassandraContainer;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -72,7 +69,6 @@ import org.testcontainers.lifecycle.TestDescription;
 import org.testcontainers.lifecycle.TestLifecycleAware;
 import org.testcontainers.utility.MountableFile;
 
-import com.google.common.collect.ImmutableMap;
 
 public class SentinelContainer extends GenericContainer<SentinelContainer> implements KarafContainer<SentinelContainer>, TestLifecycleAware {
     private static final Logger LOG = LoggerFactory.getLogger(SentinelContainer.class);
@@ -179,14 +175,6 @@ public class SentinelContainer extends GenericContainer<SentinelContainer> imple
         Path bootD = etc.resolve("featuresBoot.d");
         Files.createDirectories(bootD);
         writeFeaturesBoot(bootD.resolve("stest.boot"), getFeaturesOnBoot());
-
-        if (TimeSeriesStrategy.NEWTS.equals(model.getTimeSeriesStrategy())) {
-            writeProps(etc.resolve("org.opennms.newts.config.cfg"),
-                    ImmutableMap.<String,String>builder()
-                            .put("hostname", OpenNMSContainer.CASSANDRA_ALIAS)
-                            .put("port", Integer.toString(CassandraContainer.CQL_PORT))
-                            .build());
-        }
     }
 
     /**
@@ -209,9 +197,6 @@ public class SentinelContainer extends GenericContainer<SentinelContainer> imple
         featuresOnBoot.add("sentinel-core");
         // opennms-health-rest-service is not added here: the image boots it by default and
         // WaitForSentinel relies on that (NMS-20617)
-        if (TimeSeriesStrategy.NEWTS.equals(model.getTimeSeriesStrategy())) {
-            featuresOnBoot.add("sentinel-newts");
-        }
         if (model.isTelemetryProcessingEnabled()) {
             if (!isFlowsEnabledViaEnv()) {
                 featuresOnBoot.add("sentinel-flows");
@@ -226,8 +211,8 @@ public class SentinelContainer extends GenericContainer<SentinelContainer> imple
             case NOOP:
                 featuresOnBoot.add("sentinel-blobstore-noop");
                 break;
-            case NEWTS_CASSANDRA:
-                featuresOnBoot.add("sentinel-blobstore-cassandra");
+            case POSTGRES:
+                featuresOnBoot.add("sentinel-blobstore-postgres");
                 break;
         }
 

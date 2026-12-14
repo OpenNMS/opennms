@@ -38,7 +38,7 @@ public class KeyValueStoresIT {
     public static final OpenNMSStack stack = OpenNMSStack.withModel(StackModel.newBuilder()
             .withSentinel()
             .withTelemetryProcessing()
-            .withBlobStoreStrategy(BlobStoreStrategy.NEWTS_CASSANDRA)
+            .withBlobStoreStrategy(BlobStoreStrategy.POSTGRES)
             .withJsonStoreStrategy(JsonStoreStrategy.POSTGRES)
             .withIpcStrategy(IpcStrategy.JMS)
             .build());

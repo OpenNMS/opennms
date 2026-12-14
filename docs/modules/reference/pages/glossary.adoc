@@ -33,9 +33,6 @@ business service monitoring:: A {page-component-title} feature that lets you mon
 
 == C
 
-https://cassandra.apache.org/_/index.html[Cassandra]:: An open-source distributed/scale-out NoSQL database designed to hold large amounts of structured or unstructured data across many servers.
-The optional xref:deployment:time-series-storage/newts/introduction.adoc[Newts storage strategy] requires a Cassandra instance for back-end storage.
-
 categories:: Custom collections of entities on {page-component-title}-monitored networks.
 They let you define a matrix for aggregating monitoring results (see xref:operation:deep-dive/visualizations/surveillance-view.adoc#categorize-nodes[Categorize nodes]).
 
@@ -154,9 +151,6 @@ It is not required for flow processing, but can improve performance for deployme
 
 network operations center (NOC):: One or more locations where a network is monitored and controlled (see https://en.wikipedia.org/wiki/Network_operations_center[Network Operations Center]).
 
-xref:deployment:time-series-storage/newts/introduction.adoc[New-Fangled Time Series Datastore (Newts)]:: An OpenNMS time series datastore based on Apache Cassandra.
-You can use it as an alternative persistence strategy (instead of RRDtool).
-
 node:: A device or application that sends communications over a network (for example, a server).
 They can be provisioned to and monitored by {page-component-title}.
 A node must include at least one IP interface, otherwise it is removed from your {page-component-title} inventory.
@@ -214,7 +208,7 @@ Data is maintained as a fixed-size circular buffer that overwrites the oldest da
 sample:: A small set of data collected from a {page-component-title}-monitored source.
 
 xref:deployment:sentinel/introduction.adoc[Sentinel]:: A Karaf container that provides scalability for data processing of flow data.
-It also supports thresholding for streaming telemetry if you are using the xref:deployment:time-series-storage/newts/introduction.adoc[Newts time series strategy].
+It also supports thresholding for streaming telemetry.
 
 service availability:: The percentage of time that a service is detected as being accessible.
 {page-component-title} typically shows availability statistics for the past 24 hours; this is calculated by subtracting the amount of outage time for a service during the given time period.

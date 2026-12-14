@@ -30,6 +30,6 @@ This value should match the interval of the services in the package.
 
 IMPORTANT: If the RRD definition is modified after data has been collected, you must manually delete the existing RRD files on disk so they can be recreated with the updated definition.
 
-When using another storage strategy, such as Newts, Cortex, or other integration, all collected data points are persisted without aggregation.
+When using another storage strategy, such as Cortex or another time series integration plugin, all collected data points are persisted without aggregation.
 These points will be kept until the configured TTL expires.
 These storage strategies will ignore any defined `<RRA>` definitions in favor of the TTL value.

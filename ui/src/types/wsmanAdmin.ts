@@ -121,7 +121,7 @@ export interface WsmanSystemDefinitionInfo {
 }
 
 // Where collected samples end up: the configured time-series strategy and the
-// backend actually behind it (RRD files, Newts, or an installed plugin).
+// backend actually behind it (RRD files or an installed plugin).
 export interface WsmanStorage {
   strategy: string
   label: string

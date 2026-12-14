@@ -5,8 +5,8 @@
 
 This section describes how to configure {page-component-title} to use the Time Series Integration Layer.
 
-Traditionally, {page-component-title} supports storing time series data in RRD files on disk or via Newts in Cassandra.
-These implementations require a deep knowledge of OpenNMS.
+Traditionally, {page-component-title} stores time series data in RRD files on disk.
+This implementation requires a deep knowledge of OpenNMS.
 It is difficult to add another time series database.
 
 The Time Series Integration Layer provides an easy way to support other time series databases with minimal effort.

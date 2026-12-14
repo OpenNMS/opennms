@@ -31,7 +31,7 @@ import org.opennms.core.utils.SystemInfoUtils;
 import org.opennms.smoketest.stacks.NetworkProtocol;
 
 /**
- * Verifies that JTI messages are persisted to newts if set up correctly.
+ * Verifies that JTI messages are persisted if set up correctly.
  */
 public class JtiTelemetryAdapterIT extends AbstractAdapterIT {
 

@@ -104,10 +104,6 @@
     <!-- Measurements API -->
     <module>measurements</module>
 
-    <!-- Newts -->
-    <module>newts</module>
-    <module>newts-repository-converter</module>
-
     <!-- timeseries -->
     <module>timeseries</module>
     <module>timeseries-shell</module>

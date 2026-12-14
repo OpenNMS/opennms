@@ -329,16 +329,12 @@ public class NrtController {
             // by the ResourceStorageDao.
             ResourcePath pathToMetaFile;
            final Strategy strategy = TimeSeries.getTimeseriesStrategy();
-            if (strategy == Strategy.NEWTS || strategy == Strategy.INTEGRATION) {
+            if (strategy == Strategy.INTEGRATION) {
                 String path = attr.getRrdRelativePath();
                 if (path.startsWith("/")) {
                     path = path.substring(1);
                 }
-                if (strategy == Strategy.NEWTS) {
-                    pathToMetaFile = ResourcePath.get(path.split(":"));
-                } else {
-                    pathToMetaFile = ResourcePath.get(path.split("/+"));
-                }
+                pathToMetaFile = ResourcePath.get(path.split("/+"));
             } else {
                 final String knownExtensions[] = new String[]{".rrd"};
                 String metaFileNameWithoutExtension = attr.getRrdFile();

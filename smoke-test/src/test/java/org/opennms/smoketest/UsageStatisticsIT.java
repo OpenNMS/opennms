@@ -95,7 +95,6 @@ public class UsageStatisticsIT {
 
         assertThat((boolean) usageReport.get("notificationEnablementStatus"), is(true));
         assertThat((long) usageReport.get("requisitionWithChangedFSCount"), is(0L));
-        assertThat((long) usageReport.get("coreNewtsSamplesInserted"), is(0L));
         assertThat((long) usageReport.get("coreQueuedUpdatesCompleted"), is(0L));
 
         assertThat((long) usageReport.get("provisiondImportThreadPoolSize"), is(8L));
