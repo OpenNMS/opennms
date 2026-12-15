@@ -151,7 +151,7 @@
     <dependency>
       <!-- ResourceTypesDaoCmIT -->
       <groupId>org.opennms</groupId>
-      <artifactId>opennms-config</artifactId>
+      <artifactId>opennms-dao</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

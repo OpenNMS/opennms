@@ -51,7 +51,7 @@ import org.opennms.features.config.service.api.JsonAsString;
 import org.opennms.features.distributed.kvstore.api.JsonStore;
 import org.opennms.netmgt.config.AbstractResourceTypesDao;
 import org.opennms.netmgt.config.DataCollectionConfigFactory;
-import org.opennms.netmgt.config.ResourceTypesDaoCm;
+import org.opennms.netmgt.dao.support.ResourceTypesDaoCm;
 import org.opennms.netmgt.config.api.DataCollectionConfigDao;
 import org.opennms.netmgt.config.dao.common.api.ConfigDaoConstants;
 import org.opennms.netmgt.config.datacollection.ResourceTypes;
