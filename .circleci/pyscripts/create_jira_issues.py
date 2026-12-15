@@ -268,18 +268,19 @@ def unique_paths(paths):
 
 def unique_vulnerabilities(vulnerabilities):
     """
-    Return vulnerabilities with each VulnerabilityID only once, keeping the
-    first occurrence and the original order. The text report lists a CVE once
-    per path, so the same ID can appear several times for one package.
+    Return vulnerabilities with each VulnerabilityID only once, in the original
+    order. The text report lists a CVE once per path, and those rows can differ
+    in fixed version or status, so the distinct values are joined.
     """
-    seen = set()
-    result = []
+    merged = {}
     for vulnerability in vulnerabilities:
-        vuln_id = vulnerability['VulnerabilityID']
-        if vuln_id not in seen:
-            seen.add(vuln_id)
-            result.append(vulnerability)
-    return result
+        entry = merged.setdefault(vulnerability['VulnerabilityID'], dict(vulnerability))
+        for field in ('FixedVersion', 'Status'):
+            if field not in vulnerability:
+                continue
+            values = f"{entry.get(field) or ''},{vulnerability[field] or ''}".split(',')
+            entry[field] = ', '.join(dict.fromkeys(v.strip() for v in values if v.strip()))
+    return list(merged.values())
 
 def listed_paths(description):
     """Return the set of paths listed as "• path" bullet lines in an issue description."""
@@ -296,6 +297,11 @@ def fit_entries(entries, max_chars, more_line):
     placeholder. Returns the text and the number of entries it contains; the
     text is "" when not even one entry fits.
     """
+    # The closing line only needs room when something is left out
+    full_text = "".join(entries)
+    if len(full_text) <= max_chars:
+        return full_text, len(entries)
+
     added = 0
     used = 0
     for entry in entries:
