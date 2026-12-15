@@ -47,7 +47,8 @@ onMounted(() => {
   resourceStore.getResources()
 })
 
-// The URL selects the node, on entry and whenever ?node changes (a click in the list, back/forward).
+// The URL selects the node, on entry and whenever ?node changes: a click in the list replaces the
+// URL (so it adds no history entry), and back/forward from the graphs view returns to ?node=N.
 // Each load is numbered so an older one finishing late is ignored.
 const ownPath = route.path
 let latestLoad = 0
