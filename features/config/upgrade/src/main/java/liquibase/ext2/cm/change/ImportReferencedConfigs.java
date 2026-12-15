@@ -73,9 +73,10 @@ import liquibase.statement.SqlStatement;
  * to stay where they are.</p>
  *
  * <p>A reference to a file that does not exist, and two different files with the same name (they would get the same
- * configuration id), stop the upgrade. With {@code failOnError="false"} they are logged as errors instead, the first
- * of two files with the same name is imported, and a file that can't be imported (e.g. it doesn't obey the schema) is
- * logged and left in place while the other files are still imported.</p>
+ * configuration id), stop the upgrade. With {@code failOnError="false"} they are logged as errors instead, none of the
+ * files with the same name is imported (each of their references would otherwise resolve to the one that was imported),
+ * and a file that can't be imported (e.g. it doesn't obey the schema) is logged and left in place while the other files
+ * are still imported.</p>
  */
 @DatabaseChange(name = "importReferencedConfigs", description = "Imports the xml configurations another configuration file refers to.", priority = ChangeMetaData.PRIORITY_DATABASE)
 public class ImportReferencedConfigs extends AbstractCmChange {
@@ -163,25 +164,29 @@ public class ImportReferencedConfigs extends AbstractCmChange {
     }
 
     private Map<String, Resource> resolve(final List<String> references, final ValidationErrors validationErrors) {
-        final Map<String, Resource> resources = new LinkedHashMap<>();
-        final Map<String, String> pathByConfigId = new LinkedHashMap<>();
+        final Map<String, List<String>> pathsByConfigId = new LinkedHashMap<>();
         for (final String reference : references) {
             if (reference.equals("..") || reference.startsWith("../") || !reference.endsWith(EXTENSION)) {
                 error(validationErrors, String.format("%s refers to %s, which is not an %s file below etc/: not imported.",
                         this.referencedBy, reference, EXTENSION));
                 continue;
             }
-            final String configId = toConfigId(reference);
-            final String previous = pathByConfigId.putIfAbsent(configId, reference);
-            if (previous != null) {
-                error(validationErrors, String.format("%s refers to %s and %s, both would become configuration '%s' of schema %s: "
-                        + "only %s is imported, rename the other file and import it with the configuration manager REST API.",
-                        this.referencedBy, previous, reference, configId, this.schemaId, previous));
+            pathsByConfigId.computeIfAbsent(toConfigId(reference), id -> new ArrayList<>()).add(reference);
+        }
+        final Map<String, Resource> resources = new LinkedHashMap<>();
+        for (final Map.Entry<String, List<String>> entry : pathsByConfigId.entrySet()) {
+            final List<String> paths = entry.getValue();
+            if (paths.size() > 1) {
+                // Every reference resolves to the configuration named after the file. Importing one of the files would
+                // give the references to the others its content, so none is imported and all references stay unresolved.
+                error(validationErrors, String.format("%s refers to %s, which would all become configuration '%s' of schema %s: "
+                                + "none of them is imported, they stay where they are. Rename them and import each with the configuration manager REST API.",
+                        this.referencedBy, paths, entry.getKey(), this.schemaId));
                 continue;
             }
+            final String reference = paths.get(0);
             final Optional<Resource> resource = newest(findConfigFiles(reference));
             if (resource.isEmpty()) {
-                pathByConfigId.remove(configId);
                 error(validationErrors, String.format("%s refers to %s, which is neither in etc/, the classpath defaults nor etc_archive/: not imported.",
                         this.referencedBy, reference));
                 continue;

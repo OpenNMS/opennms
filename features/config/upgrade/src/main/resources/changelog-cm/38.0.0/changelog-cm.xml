@@ -15,7 +15,8 @@
          Runs before the next changeSet, which moves xml-datacollection-config.xml to etc_archive/.
          A file that can't be imported (it breaks the schema, is missing, or shares its name with another referenced file)
          is logged as an ERROR and left in etc/, and doesn't stop the upgrade: the old DAO didn't validate the files, so
-         a file the collector used to accept must not break the upgrade. -->
+         a file the collector used to accept must not break the upgrade. Of files that share their name none is imported,
+         so their references stay unresolved instead of resolving to the groups of another file. -->
     <changeSet author="cpape" id="register-schema-xml-datacollection-groups">
         <cm:registerSchema id="xml-datacollection-groups" allowMultiple="true"/>
         <cm:importSchemaFromXsd id="xml-datacollection-groups" xsdFileName="xml-datacollection-config.xsd" xsdFileHash="a459cd2623e1d36dcb52fe176d738310c39d1c76c874b25dafeae5506e747f77" rootElement="xml-groups"/>

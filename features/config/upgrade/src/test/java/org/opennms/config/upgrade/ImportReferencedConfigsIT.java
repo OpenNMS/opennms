@@ -194,9 +194,10 @@ public class ImportReferencedConfigsIT implements TemporaryDatabaseAware<Tempora
 
         run(LENIENT);
 
-        assertThat(cm.getConfigIds(SCHEMA), equalTo(Set.of("first", "second")));
-        assertThat(archived("groups/first.xml"), equalTo(1L));
-        assertTrue("the second file with the same name is left in etc", Files.exists(etc.resolve("other/first.xml")));
+        assertThat(cm.getConfigIds(SCHEMA), equalTo(Set.of("second")));
+        assertTrue("no file with a shared name is imported, so no reference resolves to another file", Files.exists(etc.resolve("groups/first.xml")));
+        assertTrue(Files.exists(etc.resolve("other/first.xml")));
+        assertThat(archived("groups/first.xml"), equalTo(0L));
         assertTrue("a file that can't be imported is left in etc", Files.exists(etc.resolve("groups/broken.xml")));
         assertThat(archived("groups/broken.xml"), equalTo(0L));
     }
