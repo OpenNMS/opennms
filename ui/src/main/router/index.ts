@@ -587,6 +587,7 @@ const router = createRouter({
     {
       path: '/http-collection-config',
       name: 'HTTP Collection Configuration',
+      meta: { title: 'HTTP Data Collection Configuration' },
       component: () => import('@/containers/HttpCollectionConfiguration.vue'),
       beforeEnter: requireRole('adminRole', httpCollectionRoleMsg)
     },
@@ -594,30 +595,35 @@ const router = createRouter({
       // Not '/http-collection-config/collection/create', so a collection named 'create' stays reachable.
       path: '/http-collection-config/create-collection',
       name: 'HTTP Collection Create',
+      meta: { title: 'Create HTTP Collection' },
       component: () => import('@/containers/HttpCollectionEdit.vue'),
       beforeEnter: requireRole('adminRole', httpCollectionRoleMsg)
     },
     {
       path: '/http-collection-config/collection/:name',
       name: 'HTTP Collection Detail',
+      meta: { title: 'HTTP Collection' },
       component: () => import('@/containers/HttpCollectionDetail.vue'),
       beforeEnter: requireRole('adminRole', httpCollectionRoleMsg)
     },
     {
       path: '/http-collection-config/collection/:name/edit',
       name: 'HTTP Collection Edit',
+      meta: { title: 'Edit HTTP Collection' },
       component: () => import('@/containers/HttpCollectionEdit.vue'),
       beforeEnter: requireRole('adminRole', httpCollectionRoleMsg)
     },
     {
       path: '/http-collection-config/collection/:name/uri/create',
       name: 'HTTP Collection URI Create',
+      meta: { title: 'Create HTTP Collection URI' },
       component: () => import('@/containers/HttpUriEdit.vue'),
       beforeEnter: requireRole('adminRole', httpCollectionRoleMsg)
     },
     {
       path: '/http-collection-config/collection/:name/uri/:index(\\d+)/edit',
       name: 'HTTP Collection URI Edit',
+      meta: { title: 'Edit HTTP Collection URI' },
       component: () => import('@/containers/HttpUriEdit.vue'),
       beforeEnter: requireRole('adminRole', httpCollectionRoleMsg)
     },
