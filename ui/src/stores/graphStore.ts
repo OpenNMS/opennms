@@ -49,13 +49,16 @@ type LoadResult = ValidationResultWithPayload<LoadedGraphs>
 export const useGraphStore = defineStore('graphStore', () => {
   const graphMetrics = ref<GraphMetricsResponse[]>([])
   // Prefab graph definitions by name, so the loader and every graph drawn ask for each once. A page
-  // view starts afresh (a load of the graphs view, a Graph Collection opened), so an edited
-  // definition shows on the next one.
+  // view starts afresh (a load of the graphs view, a single graph or a Graph Collection opened), so
+  // an edited definition shows on the next one.
   const definitionCache = new Map<string, Promise<PreFabGraph | null>>()
+  // Counts the forgets, so a node load that finishes after a newer forget leaves the cache alone.
+  let cacheGeneration = 0
 
   /** Ask for every definition again from now on. */
   const forgetDefinitions = () => {
     definitionCache.clear()
+    cacheGeneration++
   }
 
   /** A prefab graph's definition, asked for once; a failed lookup is asked for again next time. */
@@ -124,13 +127,17 @@ export const useGraphStore = defineStore('graphStore', () => {
    */
   const loadGraphsForNode = async (node: string, reports: string[] | null): Promise<LoadResult> => {
     forgetDefinitions()
+    const generation = cacheGeneration
     const tree = await API.getGraphResourcesForNode(node)
     if (tree === null) {
       return createResultWithPayload(false, `Could not load the resources of node ${node}.`, { definitions: [], missing: [] })
     }
 
-    for (const graph of tree.prefabGraphs) {
-      definitionCache.set(graph.name, Promise.resolve(graph))
+    // A newer load, or a new page view, has forgotten since: these definitions may be older than its.
+    if (generation === cacheGeneration) {
+      for (const graph of tree.prefabGraphs) {
+        definitionCache.set(graph.name, Promise.resolve(graph))
+      }
     }
     const order = new Map(tree.prefabGraphs.map(graph => [graph.name, graph.order]))
     const children = tree.resource.children?.resource ?? []

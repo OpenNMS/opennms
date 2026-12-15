@@ -197,6 +197,38 @@ describe('graphStore', () => {
       expect(getDefinitionData).not.toHaveBeenCalled()
     })
 
+    it('a node load that finishes after a newer one leaves the newer definitions', async () => {
+      let releaseOlder!: (value: unknown) => void
+      getGraphResourcesForNode
+        .mockImplementationOnce(() => new Promise((resolve) => {
+          releaseOlder = resolve
+        }))
+        .mockResolvedValueOnce(nodeTree([{ id: RT1, label: 'one', graphNames: ['icmp'] }], { icmp: 2 }))
+
+      const older = store.loadGraphsForNode('1', null)
+      await store.loadGraphsForNode('1', null)
+      releaseOlder(nodeTree([{ id: RT1, label: 'one', graphNames: ['icmp'] }], { icmp: 1 }))
+      await older
+
+      expect(await store.getDefinitionData('icmp')).toEqual({ name: 'icmp', order: 2 })
+    })
+
+    it('a node load still pending when told to forget leaves the cache empty', async () => {
+      let release!: (value: unknown) => void
+      getGraphResourcesForNode.mockImplementationOnce(() => new Promise((resolve) => {
+        release = resolve
+      }))
+      prefabOrders({ icmp: 3 })
+
+      const pending = store.loadGraphsForNode('1', null)
+      store.forgetDefinitions()
+      release(nodeTree([{ id: RT1, label: 'one', graphNames: ['icmp'] }], { icmp: 1 }))
+      await pending
+
+      expect(await store.getDefinitionData('icmp')).toEqual({ name: 'icmp', order: 3 })
+      expect(getDefinitionData).toHaveBeenCalledWith('icmp')
+    })
+
     it('filters to reports and drops resources left without graphs', async () => {
       getGraphResourcesForNode.mockResolvedValue(nodeTree([
         { id: RT1, label: 'one', graphNames: ['http', 'icmp'] },
