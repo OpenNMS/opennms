@@ -88,6 +88,10 @@ public class ResourceTypesDaoCm extends AbstractResourceTypesDao {
      * lock of this DAO: the configuration manager calls the handlers with a lock of its own held.
      */
     public void init() {
+        if (jsonStore == null) {
+            LOG.warn("No JSON store is available, so the resource types are not published: Sentinel only knows the resource types "
+                    + "of its own data collection configuration.");
+        }
         final ConfigUpdateInfo allConfigs = new ConfigUpdateInfo(CONFIG_NAME, ConfigUpdateInfo.WILDCARD_ID);
         cms.registerEventHandler(EventType.VALIDATE, allConfigs, getValidationCallback());
         final Consumer<ConfigUpdateInfo> reload = info -> reload();

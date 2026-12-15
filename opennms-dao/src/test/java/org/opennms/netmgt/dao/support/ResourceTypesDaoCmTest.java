@@ -47,6 +47,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
+import org.opennms.core.test.Level;
+import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.xml.JacksonUtils;
 import org.opennms.features.config.dao.api.ConfigData;
 import org.opennms.features.config.exception.ValidationException;
@@ -118,9 +120,18 @@ public class ResourceTypesDaoCmTest {
         configs.put("a-file", json(type("cmType", "CM")));
         dao.setJsonStore(null);
 
+        MockLogAppender.setupLogging();
         dao.init();
 
         assertEquals("CM", dao.getResourceTypeByName("cmType").getLabel());
+        MockLogAppender.assertLogMatched(Level.WARN, "No JSON store is available");
+    }
+
+    @Test
+    public void doesNotWarnWithJsonStore() {
+        MockLogAppender.setupLogging();
+        dao.init();
+        MockLogAppender.assertNoLogMatched(Level.WARN, "No JSON store is available");
     }
 
     @Test
