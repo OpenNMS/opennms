@@ -29,9 +29,6 @@ SECURITY_LEVEL = "TOG (migrated)"
 # Jira rejects descriptions longer than 32767 characters; keep a margin
 JIRA_DESCRIPTION_LIMIT = 32000
 
-# Most paths listed when an issue is created; later updates add the rest
-MAX_PATHS_IN_NEW_ISSUE = 10
-
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 def validate_environment():
@@ -283,6 +280,10 @@ def listed_paths(description):
     """Return the set of paths listed as "• path" bullet lines in an issue description."""
     return {line.strip()[1:].strip() for line in description.splitlines() if line.strip().startswith("•")}
 
+def is_cve_listed(vuln_id, description):
+    """Check for the whole ID, so CVE-2024-12345 being listed does not hide CVE-2024-1234."""
+    return re.search(rf"(?<!\w){re.escape(vuln_id)}(?!\w)", description) is not None
+
 def format_new_paths(paths, max_chars, title):
     """
     Format paths as a bullet list under the heading title, using at most
@@ -342,7 +343,7 @@ def add_cves_to_existing_issue(issue_key, vulnerabilities, paths=None):
 
     # Filter out CVEs and paths that already exist in the description
     missing_cves = [v for v in unique_vulnerabilities(vulnerabilities)
-                    if v['VulnerabilityID'] not in current_description]
+                    if not is_cve_listed(v['VulnerabilityID'], current_description)]
     if paths is None:
         paths = [v.get('PkgPath') for v in vulnerabilities]
     # Compare whole paths, so usr/bin/foobar being listed does not hide usr/bin/foo
@@ -410,28 +411,28 @@ def format_vulnerability_details(vulnerability):
         f"*Title:* {vulnerability.get('Title', 'N/A')}\n\n"
     )
 
-def format_paths_list(paths, limit=MAX_PATHS_IN_NEW_ISSUE):
-    """Format unique paths as a bullet list of at most limit paths."""
-    paths = unique_paths(paths)
-    paths_list = "\n".join([f"• {p}" for p in paths[:limit]])
-    if len(paths) > limit:
-        paths_list += f"\n• ... and {len(paths) - limit} more paths"
-    return paths_list
+def build_description(intro, paths, cves_section):
+    """
+    Build a new issue's description, listing as many unique paths between
+    intro and cves_section as the Jira description limit allows.
+    """
+    space_left = JIRA_DESCRIPTION_LIMIT - len(intro) - len(cves_section) - 1
+    paths_section, _ = format_new_paths(unique_paths(paths), space_left, "Affected Paths")
+    if paths_section:
+        paths_section += "\n"
+    return intro + paths_section + cves_section
 
 def format_package_details(package):
     """Format a consolidated package entry for Jira description."""
     vuln_list = "\n".join([format_vulnerability_details(v) for v in package['Vulnerabilities']])
-    paths_list = format_paths_list(package['Paths'])
-
-    return (
+    intro = (
         f"*Package Name:* {package['PkgName']}\n"
         f"*Installed Versions:* {', '.join(package['InstalledVersions'])}\n"
         f"*Recommended Versions:* {', '.join(package['FixedVersions']) or 'N/A'}\n"
         f"*Affected Products:* {', '.join(package['Products'])}\n"
         f"*Vulnerability Count:* {package['VulnerabilityCount']} ({package['CriticalCount']} Critical, {package['HighCount']} High)\n\n"
-        f"*Affected Paths:*\n{paths_list}\n\n"
-        f"*List of CVEs:*\n{vuln_list}"
     )
+    return build_description(intro, package['Paths'], f"*List of CVEs:*\n{vuln_list}")
 
 def extract_component_from_products(products):
     """Extract component label from products list."""
@@ -468,13 +469,10 @@ def create_issue_for_package(package_name, vulnerabilities):
     # The same CVE is reported once per path; list each CVE only once
     cves = unique_vulnerabilities(vulnerabilities)
     vulnerabilities_list = "\n".join([format_vulnerability_details(v) for v in cves])
-    paths_list = format_paths_list([v.get('PkgPath') for v in vulnerabilities])
-    paths_section = f"*Affected Paths:*\n{paths_list}\n\n" if paths_list else ""
-    description = (
-        f"*Package Name:* {package_name}\n\n"
-        f"{paths_section}"
-        f"*List of CVEs:*\n"
-        f"{vulnerabilities_list}"
+    description = build_description(
+        f"*Package Name:* {package_name}\n\n",
+        [v.get('PkgPath') for v in vulnerabilities],
+        f"*List of CVEs:*\n{vulnerabilities_list}"
     )
 
     issue_payload = {
