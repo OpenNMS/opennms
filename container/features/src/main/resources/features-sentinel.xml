@@ -159,7 +159,7 @@
         <bundle>mvn:org.opennms.features.telemetry.protocols.sflow/org.opennms.features.telemetry.protocols.sflow.adapter/${project.version}</bundle>
         <bundle>mvn:org.opennms.features.flows.classification/org.opennms.features.flows.classification.shell/${project.version}</bundle>
         <!-- distributed.collection reads the resource types published by OpenNMS from the JSON store -->
-        <feature>jackson1</feature>
+        <feature>sentinel-config-dao-common</feature>
         <bundle>mvn:org.opennms.features.distributed/org.opennms.features.distributed.collection/${project.version}</bundle>
     </feature>
 
@@ -167,8 +167,7 @@
         <feature>sentinel-telemetry</feature>
         <feature>opennms-telemetry-nxos</feature>
         <!-- distributed.collection reads the resource types published by OpenNMS from the JSON store -->
-        <feature>sentinel-kvstore-api</feature>
-        <feature>jackson1</feature>
+        <feature>sentinel-config-dao-common</feature>
         <bundle>mvn:org.opennms.features.distributed/org.opennms.features.distributed.collection/${project.version}</bundle>
     </feature>
 
@@ -176,8 +175,7 @@
         <feature>sentinel-telemetry</feature>
         <feature>opennms-telemetry-jti</feature>
         <!-- distributed.collection reads the resource types published by OpenNMS from the JSON store -->
-        <feature>sentinel-kvstore-api</feature>
-        <feature>jackson1</feature>
+        <feature>sentinel-config-dao-common</feature>
         <bundle>mvn:org.opennms.features.distributed/org.opennms.features.distributed.collection/${project.version}</bundle>
     </feature>
 
@@ -185,8 +183,7 @@
         <feature>sentinel-telemetry</feature>
         <feature>opennms-telemetry-graphite</feature>
         <!-- distributed.collection reads the resource types published by OpenNMS from the JSON store -->
-        <feature>sentinel-kvstore-api</feature>
-        <feature>jackson1</feature>
+        <feature>sentinel-config-dao-common</feature>
         <bundle>mvn:org.opennms.features.distributed/org.opennms.features.distributed.collection/${project.version}</bundle>
     </feature>
 
@@ -194,8 +191,7 @@
         <feature>sentinel-telemetry</feature>
         <feature>opennms-telemetry-bmp-adapter</feature>
         <!-- distributed.collection reads the resource types published by OpenNMS from the JSON store -->
-        <feature>sentinel-kvstore-api</feature>
-        <feature>jackson1</feature>
+        <feature>sentinel-config-dao-common</feature>
         <bundle>mvn:org.opennms.features.distributed/org.opennms.features.distributed.collection/${project.version}</bundle>
     </feature>
 

@@ -74,7 +74,7 @@ public class SentinelResourceTypesDaoTest {
     @Test
     public void readsPublishedTypes() throws Exception {
         publish(1, type("published", "Published"), type("overridden", "Published"));
-        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(jsonStore, 0);
+        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(jsonStore, -1);
 
         assertEquals("Published", dao.getResourceTypeByName("published").getLabel());
         assertEquals("published types override the data collection ones", "Published", dao.getResourceTypeByName("overridden").getLabel());
@@ -84,7 +84,7 @@ public class SentinelResourceTypesDaoTest {
     @Test
     public void missingKeyDoesNotBlockOrFail() {
         when(jsonStore.getLastUpdated(KEY, CONTEXT)).thenReturn(OptionalLong.empty());
-        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(jsonStore, 0);
+        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(jsonStore, -1);
 
         assertEquals(2, dao.getResourceTypes().size());
         assertNull(dao.getResourceTypeByName("published"));
@@ -93,7 +93,7 @@ public class SentinelResourceTypesDaoTest {
     @Test
     public void storeFailureKeepsKnownTypes() throws Exception {
         publish(1, type("published", "Published"));
-        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(jsonStore, 0);
+        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(jsonStore, -1);
         assertEquals("Published", dao.getResourceTypeByName("published").getLabel());
 
         when(jsonStore.getLastUpdated(KEY, CONTEXT)).thenThrow(new RuntimeException("database down"));
@@ -103,7 +103,7 @@ public class SentinelResourceTypesDaoTest {
     @Test
     public void picksUpNewerDocumentOnly() throws Exception {
         publish(1, type("first", "First"));
-        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(jsonStore, 0);
+        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(jsonStore, -1);
         assertEquals("First", dao.getResourceTypeByName("first").getLabel());
         final Date firstUpdate = dao.getLastUpdate();
 
@@ -125,6 +125,16 @@ public class SentinelResourceTypesDaoTest {
         publish(2, type("second", "Second"));
 
         assertNull("not polled again within the interval", dao.getResourceTypeByName("second"));
+        verify(jsonStore, times(1)).getLastUpdated(KEY, CONTEXT);
+    }
+
+    @Test
+    public void missingKeyIsTriedAtMostOncePerInterval() {
+        when(jsonStore.getLastUpdated(KEY, CONTEXT)).thenReturn(OptionalLong.empty());
+        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(jsonStore, 60_000);
+
+        dao.getResourceTypes();
+        dao.getResourceTypes();
         verify(jsonStore, times(1)).getLastUpdated(KEY, CONTEXT);
     }
 

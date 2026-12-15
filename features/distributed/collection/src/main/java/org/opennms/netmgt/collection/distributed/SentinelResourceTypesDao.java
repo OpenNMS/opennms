@@ -25,51 +25,57 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
 
-import org.codehaus.jackson.map.ObjectMapper;
-import org.opennms.core.xml.JacksonUtils;
 import org.opennms.features.distributed.kvstore.api.JsonStore;
 import org.opennms.netmgt.config.AbstractResourceTypesDao;
 import org.opennms.netmgt.config.dao.common.api.ConfigDaoConstants;
+import org.opennms.netmgt.config.dao.common.impl.PollingJsonStoreReloadableConfigContainer;
 import org.opennms.netmgt.config.datacollection.ResourceType;
 import org.opennms.netmgt.config.datacollection.ResourceTypes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
+
 /**
  * The resource types of Sentinel: the ones of its own data collection configuration and the ones core stores in the
  * configuration manager and publishes to the {@link JsonStore}.
  *
- * <p>The JSON store is polled lazily, at most once per polling interval. Resource types are looked up while telemetry
- * is processed, so a missing or unreadable document never blocks or fails the lookup: the last resource types read
- * are kept (none before the first successful read) and the next attempt is made after the interval.</p>
+ * <p>The JSON store is read by a {@link PollingJsonStoreReloadableConfigContainer}, lazily and at most once per polling
+ * interval. Resource types are looked up while telemetry is processed, so unlike the container's default, a read is
+ * tried only once and never blocks: if the document is missing or can't be read, the last resource types read are
+ * kept (none before the first successful read) and the next attempt is made after the interval.</p>
  */
 public class SentinelResourceTypesDao extends AbstractResourceTypesDao {
     private static final Logger LOG = LoggerFactory.getLogger(SentinelResourceTypesDao.class);
 
     public static final long DEFAULT_POLLING_INTERVAL_MS = TimeUnit.SECONDS.toMillis(30);
 
-    private final ObjectMapper mapper = JacksonUtils.createDefaultObjectMapper();
-    private final JsonStore jsonStore;
+    private final PollingJsonStoreReloadableConfigContainer<ResourceTypes> container;
     private final long pollingIntervalMs;
 
     private volatile List<ResourceType> resourceTypes = Collections.emptyList();
     private volatile long lastUpdate = 0;
-    private volatile long nextCheck = 0;
-    // only accessed while synchronized
-    private long lastPublished = -1;
-    private boolean missingLogged = false;
+    /** the document last read from the container, null before the first successful read */
+    private volatile ResourceTypes lastRead;
+    /** until a document was read, the container would try on every call: throttle it */
+    private volatile long nextCheckWithoutDocument = 0;
+    private volatile boolean failureLogged = false;
 
     public SentinelResourceTypesDao(final JsonStore jsonStore) {
         this(jsonStore, DEFAULT_POLLING_INTERVAL_MS);
     }
 
+    /**
+     * @param pollingIntervalMs a negative value polls on every lookup (for tests)
+     */
     public SentinelResourceTypesDao(final JsonStore jsonStore, final long pollingIntervalMs) {
-        this.jsonStore = Objects.requireNonNull(jsonStore);
         this.pollingIntervalMs = pollingIntervalMs;
+        this.container = new PollingJsonStoreReloadableConfigContainer<>(Objects.requireNonNull(jsonStore), JSON_STORE_KEY,
+                ConfigDaoConstants.JSON_KEY_STORE_CONTEXT, ResourceTypes.class, pollingIntervalMs,
+                Retry.of("sentinelResourceTypes", RetryConfig.custom().maxAttempts(1).build()));
     }
 
     @Override
@@ -85,41 +91,37 @@ public class SentinelResourceTypesDao extends AbstractResourceTypesDao {
     }
 
     private void poll() {
-        if (System.currentTimeMillis() < nextCheck) {
+        final long now = System.currentTimeMillis();
+        if (lastRead == null) {
+            if (now < nextCheckWithoutDocument) {
+                return;
+            }
+            nextCheckWithoutDocument = now + pollingIntervalMs;
+        }
+        final ResourceTypes read;
+        try {
+            read = container.getConfig();
+        } catch (final RuntimeException e) {
+            if (!failureLogged) {
+                failureLogged = true;
+                LOG.warn("Failed to read the resource types published by OpenNMS from the JSON store, keeping the {} known ones "
+                                + "(none before the first successful read: then only the resource types of the data collection configuration are known). "
+                                + "Retrying every {} ms: {}", resourceTypes.size(), pollingIntervalMs, e.getMessage());
+            }
+            return;
+        }
+        failureLogged = false;
+        if (read == null || read == lastRead) {
             return;
         }
         synchronized (this) {
-            final long now = System.currentTimeMillis();
-            if (now < nextCheck) {
+            if (read == lastRead) {
                 return;
             }
-            nextCheck = now + pollingIntervalMs;
-            try {
-                final OptionalLong published = jsonStore.getLastUpdated(JSON_STORE_KEY, ConfigDaoConstants.JSON_KEY_STORE_CONTEXT);
-                if (published.isEmpty()) {
-                    if (!missingLogged) {
-                        LOG.warn("OpenNMS hasn't published resource types to the JSON store yet, only the resource types of the data collection configuration are known.");
-                        missingLogged = true;
-                    }
-                    return;
-                }
-                if (published.getAsLong() <= lastPublished) {
-                    return;
-                }
-                final Optional<String> json = jsonStore.get(JSON_STORE_KEY, ConfigDaoConstants.JSON_KEY_STORE_CONTEXT);
-                if (json.isEmpty()) {
-                    return;
-                }
-                final ResourceTypes types = mapper.readValue(json.get(), ResourceTypes.class);
-                resourceTypes = Collections.unmodifiableList(new ArrayList<>(types.getResourceTypes()));
-                lastPublished = published.getAsLong();
-                lastUpdate = Math.max(lastUpdate + 1, now);
-                missingLogged = false;
-                LOG.info("Loaded {} resource types from the JSON store.", resourceTypes.size());
-            } catch (final Exception e) {
-                LOG.warn("Failed to read the resource types from the JSON store, keeping the {} known ones. Retrying in {} ms: {}",
-                        resourceTypes.size(), pollingIntervalMs, e.getMessage(), e);
-            }
+            resourceTypes = Collections.unmodifiableList(new ArrayList<>(read.getResourceTypes()));
+            lastUpdate = Math.max(lastUpdate + 1, now);
+            lastRead = read;
         }
+        LOG.info("Loaded {} resource types from the JSON store.", read.getResourceTypes().size());
     }
 }
