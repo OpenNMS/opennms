@@ -24,10 +24,10 @@ package org.opennms.web.rest.v2;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import org.opennms.netmgt.config.threshd.ServiceStatus;
 import org.opennms.netmgt.config.threshd.ThresholdType;
+import org.opennms.netmgt.threshd.api.config.ThresholdConfigRules;
 import org.opennms.web.rest.v2.mapper.ThresholdingConfigMapper;
 import org.opennms.web.rest.v2.model.BaseThresholdDefDto;
 import org.opennms.web.rest.v2.model.ExpressionDto;
@@ -51,23 +51,8 @@ import org.opennms.web.rest.v2.model.ThresholdGroupDto;
  */
 public abstract class ThresholdConfigValidator {
 
-    /**
-     * RRDtool caps datasource names at 19 characters. The XSD does not encode this, so the check lives here
-     * (and in the UI) rather than in schema validation.
-     */
-    public static final int MAX_DS_NAME_LENGTH = 19;
-
-    /**
-     * Mirrors the {@code value}/{@code rearm} pattern in thresholding.xsd: a number, or a metadata reference
-     * such as {@code ${scv:key}}. Anchored explicitly — XSD patterns are implicitly anchored, Java's are not,
-     * so an unanchored copy would happily accept "1abc".
-     */
-    private static final Pattern NUMERIC_OR_METADATA =
-            Pattern.compile("^(?:[-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?|\\$\\{(?:.+:.+)\\})$");
-
-    /** Mirrors the {@code trigger} pattern in thresholding.xsd: a positive integer, or a metadata reference. */
-    private static final Pattern POSITIVE_INTEGER_OR_METADATA =
-            Pattern.compile("^(?:[0-9]*[1-9][0-9]*|\\$\\{(?:.+:.+)\\})$");
+    /** @see ThresholdConfigRules#MAX_DS_NAME_LENGTH */
+    public static final int MAX_DS_NAME_LENGTH = ThresholdConfigRules.MAX_DS_NAME_LENGTH;
 
     private ThresholdConfigValidator() {
     }
@@ -142,7 +127,7 @@ public abstract class ThresholdConfigValidator {
         if (isBlank(def.getValue())) {
             return "value is required.";
         }
-        if (!NUMERIC_OR_METADATA.matcher(def.getValue().trim()).matches()) {
+        if (!ThresholdConfigRules.isNumericOrMetadata(def.getValue())) {
             return "value '" + def.getValue() + "' must be a number or a metadata reference such as ${scv:key}.";
         }
         // rearm and trigger stay required even for relativeChange and absoluteChange, where the daemon
@@ -150,13 +135,13 @@ public abstract class ThresholdConfigValidator {
         if (isBlank(def.getRearm())) {
             return "rearm is required.";
         }
-        if (!NUMERIC_OR_METADATA.matcher(def.getRearm().trim()).matches()) {
+        if (!ThresholdConfigRules.isNumericOrMetadata(def.getRearm())) {
             return "rearm '" + def.getRearm() + "' must be a number or a metadata reference such as ${scv:key}.";
         }
         if (isBlank(def.getTrigger())) {
             return "trigger is required.";
         }
-        if (!POSITIVE_INTEGER_OR_METADATA.matcher(def.getTrigger().trim()).matches()) {
+        if (!ThresholdConfigRules.isPositiveIntegerOrMetadata(def.getTrigger())) {
             return "trigger '" + def.getTrigger() + "' must be a positive integer or a metadata reference.";
         }
         if (!isBlank(def.getFilterOperator())
