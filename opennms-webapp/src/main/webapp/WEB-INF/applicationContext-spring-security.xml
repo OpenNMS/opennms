@@ -114,6 +114,13 @@
     <intercept-url pattern="/rest/cm/snmp-config.*" access="hasAnyRole('ROLE_PROVISION','ROLE_ADMIN')"/>
     <intercept-url pattern="/rest/cm/trapd-config/**" access="hasAnyRole('ROLE_PROVISION','ROLE_ADMIN')"/>
     <intercept-url pattern="/rest/cm/trapd-config.*" access="hasAnyRole('ROLE_PROVISION','ROLE_ADMIN')"/>
+    <!-- The xml-datacollection-config and xml-datacollection-groups CM configurations decide which URLs the XML collector
+         fetches, and their request parameters, headers and URLs can carry credentials. Only the admin role can read or
+         change them, the same as /api/v2/xml-collection. -->
+    <intercept-url pattern="/rest/cm/xml-datacollection-config/**" access="hasAnyRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/cm/xml-datacollection-config.*" access="hasAnyRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/cm/xml-datacollection-groups/**" access="hasAnyRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/cm/xml-datacollection-groups.*" access="hasAnyRole('ROLE_ADMIN')"/>
 
 
     <!-- Calls to health/overview are always accepted -->
