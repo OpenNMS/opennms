@@ -41,6 +41,9 @@ import com.google.common.net.InetAddresses;
 public abstract class Ipv6Terms {
 
     private static final Pattern NOTATION = Pattern.compile("[0-9a-f]{0,4}(?::[0-9a-f]{0,4})+");
+    private static final Pattern STORED_NOTATION = Pattern.compile("[0-9a-f]{4}(?::[0-9a-f]{4}){7}");
+    // Up to six groups of two digits are a MAC address or a time, complete or being entered
+    private static final Pattern TWO_DIGIT_GROUPS = Pattern.compile("[0-9a-f]{2}(?::[0-9a-f]{2}){1,5}:?");
     private static final String COMPRESSION = "::";
     private static final String ZERO_GROUP = "0000";
 
@@ -53,20 +56,24 @@ public abstract class Ipv6Terms {
     public static List<String> expand(final String term) {
         final String input = term.toLowerCase(Locale.ROOT);
         final int compression = input.indexOf(COMPRESSION);
-        if (!NOTATION.matcher(input).matches() || input.contains(":::") || compression != input.lastIndexOf(COMPRESSION)) {
+        if (!NOTATION.matcher(input).matches() || input.contains(":::") || compression != input.lastIndexOf(COMPRESSION)
+                || TWO_DIGIT_GROUPS.matcher(input).matches()) {
             return List.of();
         }
         final Set<String> expanded = new LinkedHashSet<>();
         if (compression >= 0) {
+            boolean complete = false;
             if (InetAddresses.isInetAddress(input)) {
                 final InetAddress address = InetAddresses.forString(input);
                 if (address instanceof Inet6Address) {
                     expanded.add(format(address.getAddress()));
+                    complete = true;
                 }
             }
-            // While the address is being entered, the groups before the compression are all that is known
+            // While the address is being entered, the groups before the compression are all that is known.
+            // A complete address with groups after the compression names a single host.
             final String[] leadingGroups = input.substring(0, compression).split(":", -1);
-            if (compression > 0 && allComplete(leadingGroups)) {
+            if (compression > 0 && allComplete(leadingGroups) && (!complete || input.endsWith(COMPRESSION))) {
                 expanded.add(String.join(":", pad(leadingGroups)) + ":" + ZERO_GROUP);
             }
         } else {
@@ -86,9 +93,23 @@ public abstract class Ipv6Terms {
                     expanded.add(String.join(":", padded));
                 }
             }
+            // A fragment may start within a group, in which case its first group has no leading zeros to add
+            final String firstGroup = groups[0];
+            if (!firstGroup.isEmpty() && firstGroup.length() < 4 && groups.length < 8) {
+                for (String variant : List.copyOf(expanded)) {
+                    expanded.add(firstGroup + variant.substring(4));
+                }
+            }
         }
         expanded.remove(input);
         return new ArrayList<>(expanded);
+    }
+
+    /**
+     * @return true if the value is an IPv6 address in the stored notation.
+     */
+    public static boolean isStoredNotation(final String value) {
+        return value.length() == 39 && STORED_NOTATION.matcher(value.toLowerCase(Locale.ROOT)).matches();
     }
 
     private static boolean allComplete(final String[] groups) {

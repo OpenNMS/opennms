@@ -26,6 +26,9 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
 import org.junit.Test;
 
 public class Ipv6TermsTest {
@@ -34,8 +37,10 @@ public class Ipv6TermsTest {
 
     @Test
     public void verifyCompressedAddress() {
-        assertThat(Ipv6Terms.expand("2001:db8::1:10"), hasItem(STORED));
-        assertThat(Ipv6Terms.expand("2001:DB8::1:10"), hasItem(STORED));
+        // A complete address names a single host, not the addresses sharing its leading groups
+        assertThat(Ipv6Terms.expand("2001:db8::1:10"), contains(STORED));
+        assertThat(Ipv6Terms.expand("2001:DB8::1:10"), contains(STORED));
+        assertThat(Ipv6Terms.expand("2001:db8::1"), contains("2001:0db8:0000:0000:0000:0000:0000:0001"));
         assertThat(Ipv6Terms.expand("::1"), contains("0000:0000:0000:0000:0000:0000:0000:0001"));
     }
 
@@ -53,13 +58,31 @@ public class Ipv6TermsTest {
         assertThat(Ipv6Terms.expand("2001:d"), contains("2001:0d", "2001:00d", "2001:000d"));
         // Only the groups before the compression are known
         assertThat(Ipv6Terms.expand("2001:db8::"), hasItem("2001:0db8:0000"));
-        assertThat(Ipv6Terms.expand("2001:db8::1"), hasItem("2001:0db8:0000"));
+        assertThat(Ipv6Terms.expand("2001:db8::1:"), contains("2001:0db8:0000"));
     }
 
     @Test
     public void verifyFragment() {
         assertThat(Ipv6Terms.expand(":1:10"), contains(":0001:10", ":0001:010", ":0001:0010"));
-        assertThat(Ipv6Terms.expand("db8:0:0"), contains("0db8:0000:0", "0db8:0000:00", "0db8:0000:000", "0db8:0000:0000"));
+        assertThat(Ipv6Terms.expand("db8:0:0"), contains("0db8:0000:0", "0db8:0000:00", "0db8:0000:000", "0db8:0000:0000",
+                "db8:0000:0", "db8:0000:00", "db8:0000:000", "db8:0000:0000"));
+        // The fragment may start within a group
+        assertThat(Ipv6Terms.expand("b8:0:0"), hasItem("b8:0000:0000"));
+    }
+
+    @Test
+    public void verifyMacAddressesAndTimesAreNotExpanded() {
+        for (String term : new String[]{"00:1a:2b:3c:4d:5e", "a4:1f:72", "00:1a:", "10:30"}) {
+            assertThat(term, Ipv6Terms.expand(term), empty());
+        }
+    }
+
+    @Test
+    public void verifyStoredNotation() {
+        assertTrue(Ipv6Terms.isStoredNotation(STORED));
+        assertFalse(Ipv6Terms.isStoredNotation("2001:db8::1:10"));
+        assertFalse(Ipv6Terms.isStoredNotation("00:1a:2b:3c:4d:5e"));
+        assertFalse(Ipv6Terms.isStoredNotation("router1"));
     }
 
     @Test

@@ -63,8 +63,11 @@ public class RelevanceScorerTest {
         assertEquals(RelevanceScorer.EXACT, RelevanceScorer.quality(stored, "2001:db8::1:10"));
         assertEquals(RelevanceScorer.EXACT, RelevanceScorer.quality(stored, "2001:db8:0:0:0:0:1:10"));
         assertEquals(RelevanceScorer.PREFIX, RelevanceScorer.quality(stored, "2001:db8"));
-        assertEquals(RelevanceScorer.PREFIX, RelevanceScorer.quality(stored, "2001:db8::1"));
+        assertEquals(RelevanceScorer.PREFIX, RelevanceScorer.quality(stored, "2001:db8::"));
+        assertEquals(0, RelevanceScorer.quality(stored, "2001:db8::1"));
         assertEquals(0, RelevanceScorer.quality(stored, "2001:db9::1:10"));
+        // Only addresses are rated in another notation
+        assertEquals(0, RelevanceScorer.quality("uplink 2001:0db8", "2001:db8"));
     }
 
     @Test

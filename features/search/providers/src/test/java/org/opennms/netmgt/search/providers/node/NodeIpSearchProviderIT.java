@@ -26,6 +26,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -81,6 +82,11 @@ public class NodeIpSearchProviderIT {
         saveNode("z-node", "10.1.1.5");
         saveNode("v6-node-a", "2001:db8::1:10");
         saveNode("v6-node-b", "2001:db8::2:20");
+        // These share a subnet with, and sort before, the node with the exact address
+        for (int i = 0; i < 10; i++) {
+            saveNode("a6-node" + i, "fd00:0:0:12::1" + i);
+        }
+        saveNode("z6-node", "fd00:0:0:12::1");
         nodeDao.flush();
     }
 
@@ -109,13 +115,21 @@ public class NodeIpSearchProviderIT {
     public void verifyIpv6Notations() {
         for (String input : new String[]{"2001:db8::1:10", "2001:DB8::1:10", "2001:db8:0:0:0:0:1:10", "2001:0db8:0000:0000:0000:0000:0001:0010"}) {
             final SearchResult result = provider.query(query(input, 20));
-            assertThat(input, labels(result), hasItem("v6-node-a"));
-            final SearchResultItem item = result.getResults().stream().filter(i -> "v6-node-a".equals(i.getLabel())).findFirst().get();
-            assertEquals(input, "2001:0db8:0000:0000:0000:0000:0001:0010", item.getMatches().get(0).getValue());
+            assertThat(input, labels(result), contains("v6-node-a"));
+            assertFalse(input, result.hasMore());
+            assertEquals(input, "2001:0db8:0000:0000:0000:0000:0001:0010", result.getResults().get(0).getMatches().get(0).getValue());
         }
-        assertThat(labels(provider.query(query("2001:db8:0:0:0:0:1:10", 20))), contains("v6-node-a"));
         assertThat(labels(provider.query(query("2001:db8", 20))), contains("v6-node-a", "v6-node-b"));
+        assertThat(labels(provider.query(query("2001:db8::", 20))), contains("v6-node-a", "v6-node-b"));
         assertTrue(provider.query(query("2001:db9::1:10", 20)).isEmpty());
+    }
+
+    @Test
+    public void verifyCompressedAddressFindsOnlyItsHost() {
+        final SearchResult result = provider.query(query("fd00:0:0:12::1", 5));
+        assertThat(labels(result), contains("z6-node"));
+        assertFalse(result.hasMore());
+        assertTrue(provider.query(query("fd00:0:0:12::", 5)).hasMore());
     }
 
     private void saveNode(final String label, final String ipAddress) {
