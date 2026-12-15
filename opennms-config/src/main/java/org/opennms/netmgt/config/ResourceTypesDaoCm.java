@@ -55,11 +55,11 @@ import org.slf4j.LoggerFactory;
  * which is the order the files used to be read in. When a resource type name is defined more than once, the
  * later configuration wins, as the later file did.</p>
  *
- * <p>The bean lives in the common context, but the configuration manager lives in the DAO context, so the DAO
- * context binds it with {@link #bind(ConfigurationManagerService, JsonStore)}. Until then only the resource types of
- * the data collection configuration and of extensions are known.</p>
+ * <p>The bean lives in the DAO context, next to the configuration manager, and is initialized after the upgrade
+ * imported {@code etc/resource-types.d/}, see {@link #init()}.</p>
  *
- * <p>Every reload publishes the stored resource types to the {@link JsonStore}, where Sentinel picks them up.</p>
+ * <p>Every reload publishes the stored resource types to the {@link JsonStore}, where Sentinel picks them up. The
+ * JSON store is optional: some contexts (e.g. tests) don't have one.</p>
  */
 public class ResourceTypesDaoCm extends AbstractResourceTypesDao {
     private static final Logger LOG = LoggerFactory.getLogger(ResourceTypesDaoCm.class);
@@ -68,22 +68,25 @@ public class ResourceTypesDaoCm extends AbstractResourceTypesDao {
 
     private final AtomicLong lastUpdate = new AtomicLong(0);
     private volatile List<ResourceType> resourceTypes = Collections.emptyList();
-    private volatile ConfigurationManagerService cms;
+    private final ConfigurationManagerService cms;
     private volatile JsonStore jsonStore;
 
-    /**
-     * Connects the DAO to the configuration manager, registers for changes of any configuration of the schema and
-     * loads them. Must not be called while holding a lock of this DAO: the configuration manager calls the handlers
-     * with a lock of its own held.
-     */
-    public void bind(final ConfigurationManagerService cms, final JsonStore jsonStore) {
-        Objects.requireNonNull(cms);
-        if (this.cms == cms && this.jsonStore == jsonStore) {
-            return;
-        }
-        this.cms = cms;
-        this.jsonStore = jsonStore;
+    public ResourceTypesDaoCm(final ConfigurationManagerService cms) {
+        this.cms = Objects.requireNonNull(cms);
+    }
 
+    /**
+     * @param jsonStore where the stored resource types are published for Sentinel, may be null
+     */
+    public void setJsonStore(final JsonStore jsonStore) {
+        this.jsonStore = jsonStore;
+    }
+
+    /**
+     * Registers for changes of any configuration of the schema and loads them. Must not be called while holding a
+     * lock of this DAO: the configuration manager calls the handlers with a lock of its own held.
+     */
+    public void init() {
         final ConfigUpdateInfo allConfigs = new ConfigUpdateInfo(CONFIG_NAME, ConfigUpdateInfo.WILDCARD_ID);
         cms.registerEventHandler(EventType.VALIDATE, allConfigs, getValidationCallback());
         final Consumer<ConfigUpdateInfo> reload = info -> reload();
@@ -116,12 +119,7 @@ public class ResourceTypesDaoCm extends AbstractResourceTypesDao {
      * A configuration that can't be read is logged and ignored, so it doesn't hide the others.
      */
     public synchronized void reload() {
-        final ConfigurationManagerService configurationManagerService = this.cms;
-        if (configurationManagerService == null) {
-            LOG.debug("Not bound to the configuration manager yet, nothing to reload.");
-            return;
-        }
-        final Map<String, JSONObject> configs = new TreeMap<>(configurationManagerService.getConfigData(CONFIG_NAME)
+        final Map<String, JSONObject> configs = new TreeMap<>(cms.getConfigData(CONFIG_NAME)
                 .map(ConfigData::getConfigs)
                 .orElse(Collections.emptyMap()));
 

@@ -94,8 +94,9 @@ public class ResourceTypesDaoCmIT {
         importShipped("postgresql-resource");
         importShipped("jmx-resource");
 
-        dao = new ResourceTypesDaoCm();
-        dao.bind(cm, jsonStore);
+        dao = new ResourceTypesDaoCm(cm);
+        dao.setJsonStore(jsonStore);
+        dao.init();
     }
 
     @After

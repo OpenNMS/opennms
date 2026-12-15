@@ -30,7 +30,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -97,7 +96,8 @@ public class ResourceTypesDaoCmTest {
         }).when(cms).registerEventHandler(any(EventType.class), any(ConfigUpdateInfo.class), any());
         jsonStore = mock(JsonStore.class);
 
-        dao = new ResourceTypesDaoCm();
+        dao = new ResourceTypesDaoCm(cms);
+        dao.setJsonStore(jsonStore);
     }
 
     @After
@@ -106,9 +106,19 @@ public class ResourceTypesDaoCmTest {
     }
 
     @Test
-    public void unboundKnowsDataCollectionTypesOnly() {
+    public void withoutConfigurationsKnowsDataCollectionTypesOnly() {
+        dao.init();
         assertEquals(List.of("fromDc", "overridden"), sortedNames(dao.getResourceTypes()));
-        assertEquals(DC_LAST_UPDATE, dao.getLastUpdate());
+    }
+
+    @Test
+    public void worksWithoutJsonStore() {
+        configs.put("a-file", json(type("cmType", "CM")));
+        dao.setJsonStore(null);
+
+        dao.init();
+
+        assertEquals("CM", dao.getResourceTypeByName("cmType").getLabel());
     }
 
     @Test
@@ -116,7 +126,7 @@ public class ResourceTypesDaoCmTest {
         configs.put("b-file", json(type("shared", "from b"), type("onlyB", "B")));
         configs.put("a-file", json(type("shared", "from a"), type("overridden", "CM")));
 
-        dao.bind(cms, jsonStore);
+        dao.init();
 
         final Map<String, ResourceType> types = dao.getResourceTypes();
         assertEquals(List.of("fromDc", "onlyB", "overridden", "shared"), sortedNames(types));
@@ -129,7 +139,7 @@ public class ResourceTypesDaoCmTest {
     @Test
     public void registersForAllConfigurationsAndReloadsOnChange() {
         configs.put("a-file", json(type("first", "First")));
-        dao.bind(cms, jsonStore);
+        dao.init();
         assertTrue(handlers.keySet().containsAll(List.of(EventType.VALIDATE, EventType.CREATE, EventType.UPDATE, EventType.DELETE)));
 
         final Date before = dao.getLastUpdate();
@@ -146,15 +156,8 @@ public class ResourceTypesDaoCmTest {
     }
 
     @Test
-    public void bindingTwiceRegistersOnce() {
-        dao.bind(cms, jsonStore);
-        dao.bind(cms, jsonStore);
-        verify(cms, times(1)).registerEventHandler(eq(EventType.UPDATE), any(ConfigUpdateInfo.class), any());
-    }
-
-    @Test
     public void validationRejectsUnreadableConfigurations() {
-        dao.bind(cms, jsonStore);
+        dao.init();
         final Consumer<ConfigUpdateInfo> validate = handlers.get(EventType.VALIDATE);
 
         validate.accept(new ConfigUpdateInfo(ResourceTypesDaoCm.CONFIG_NAME, "ok", json(type("t", "T"))));
@@ -169,7 +172,7 @@ public class ResourceTypesDaoCmTest {
         configs.put("a-bad", parse("{\"resourceType\":{\"name\":[1]}}"));
         configs.put("b-good", json(type("good", "Good")));
 
-        dao.bind(cms, jsonStore);
+        dao.init();
 
         assertEquals("Good", dao.getResourceTypeByName("good").getLabel());
     }
@@ -178,7 +181,7 @@ public class ResourceTypesDaoCmTest {
     public void publishesStoredTypesToJsonStore() throws Exception {
         configs.put("a-file", json(type("cmType", "CM")));
 
-        dao.bind(cms, jsonStore);
+        dao.init();
 
         final ArgumentCaptor<String> published = ArgumentCaptor.forClass(String.class);
         verify(jsonStore).put(eq(AbstractResourceTypesDao.JSON_STORE_KEY), published.capture(), eq(ConfigDaoConstants.JSON_KEY_STORE_CONTEXT));
@@ -189,7 +192,7 @@ public class ResourceTypesDaoCmTest {
 
     @Test
     public void publishesEmptyListSoSentinelSeesTheKey() {
-        dao.bind(cms, jsonStore);
+        dao.init();
         verify(jsonStore).put(eq(AbstractResourceTypesDao.JSON_STORE_KEY), anyString(), eq(ConfigDaoConstants.JSON_KEY_STORE_CONTEXT));
     }
 
@@ -198,7 +201,7 @@ public class ResourceTypesDaoCmTest {
         configs.put("a-file", json(type("cmType", "CM")));
         when(jsonStore.put(anyString(), anyString(), anyString())).thenThrow(new RuntimeException("store down"));
 
-        dao.bind(cms, jsonStore);
+        dao.init();
 
         assertEquals("CM", dao.getResourceTypeByName("cmType").getLabel());
     }
