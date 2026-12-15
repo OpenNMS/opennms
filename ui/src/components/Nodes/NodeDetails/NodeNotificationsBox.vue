@@ -40,7 +40,7 @@ import { NodeNotificationStatus } from '@/types'
 import { NotificationQueryPreset } from '@/types/notifications'
 import NodeBannerTagLink from './NodeBannerTagLink.vue'
 import NodeDetailsBanner from '@/components/Nodes/NodeDetailsBanner.vue'
-import useActiveNodeId from './hooks/useActiveNodeId'
+import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 
 // A condensed view of the node's notifications, beside the status banner: a tag per link to the
 // Notifications page, filtered to this node, each with how many notifications it leads to. It

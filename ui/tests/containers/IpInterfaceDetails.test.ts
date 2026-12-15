@@ -1,0 +1,255 @@
+///
+/// Licensed to The OpenNMS Group, Inc (TOG) under one or more
+/// contributor license agreements.  See the LICENSE.md file
+/// distributed with this work for additional information
+/// regarding copyright ownership.
+///
+/// TOG licenses this file to You under the GNU Affero General
+/// Public License Version 3 (the "License") or (at your option)
+/// any later version.  You may not use this file except in
+/// compliance with the License.  You may obtain a copy of the
+/// License at:
+///
+///      https://www.gnu.org/licenses/agpl-3.0.txt
+///
+/// Unless required by applicable law or agreed to in writing,
+/// software distributed under the License is distributed on an
+/// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+/// either express or implied.  See the License for the specific
+/// language governing permissions and limitations under the
+/// License.
+///
+
+import IpInterfaceDetails from '@/containers/IpInterfaceDetails.vue'
+import { pageItemName } from '@/composables/usePageTitle'
+import { IP_INTERFACE_PATH, IP_INTERFACE_ROUTE_NAME, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
+import API from '@/services'
+import { useAuthStore } from '@/stores/authStore'
+import { useMenuStore } from '@/stores/menuStore'
+import { useNodeStore } from '@/stores/nodeStore'
+import { createTestingPinia } from '@pinia/testing'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import PrimeVue from 'primevue/config'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+
+vi.mock('@/services', () => ({
+  default: { resolveNodeId: vi.fn(), getNodeIpInterface: vi.fn() }
+}))
+
+const getInterface = vi.mocked(API.getNodeIpInterface)
+const resolveNodeId = vi.mocked(API.resolveNodeId)
+
+const stub = (name: string, props: string[]) => ({ name, props, template: `<div data-test="${name}"></div>` })
+
+const STUBS = {
+  BreadCrumbs: true,
+  IpInterfaceBadges: stub('IpInterfaceBadges', ['ipInterface']),
+  IpInterfaceLinks: stub('IpInterfaceLinks', ['baseHref', 'context', 'availableWidth']),
+  IpInterfaceInfoPanel: stub('IpInterfaceInfoPanel', ['node', 'ipInterface', 'baseHref']),
+  IpInterfaceStatusBanner: stub('IpInterfaceStatusBanner', ['nodeId', 'ipAddress', 'isManaged']),
+  IpInterfaceAvailabilityPanel: stub('IpInterfaceAvailabilityPanel', ['nodeId', 'ipAddress', 'baseHref']),
+  OutagesTable: stub('OutagesTable', ['ipAddress', 'title']),
+  EventsTable: stub('EventsTable', ['ipAddress', 'ifIndex', 'title']),
+  NodeLookupMessage: true,
+  RouterLink: RouterLinkStub
+}
+
+const ipInterface = (over: Record<string, unknown> = {}) => ({
+  id: '10',
+  ipAddress: '10.0.0.44',
+  hostName: 'web-01.example.com',
+  isManaged: 'M',
+  ifIndex: 3,
+  snmpPrimary: 'P',
+  ...over
+}) as any
+
+const deferred = <T>() => {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((r) => {
+    resolve = r
+  })
+
+  return { promise, resolve }
+}
+
+const Page = { template: '<div />' }
+
+const mountPage = async (path: string) => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: Page },
+      { path: '/nodes', name: 'Nodes', component: Page },
+      { path: '/node/:id', name: 'Node Details', component: Page },
+      { path: IP_INTERFACE_PATH, name: IP_INTERFACE_ROUTE_NAME, component: IpInterfaceDetails, props: true }
+    ]
+  })
+  await router.push(path)
+  await router.isReady()
+
+  const pinia = createTestingPinia({ stubActions: false })
+  const nodeStore = useNodeStore(pinia)
+  nodeStore.getNodeById = vi.fn(async (node: any) => {
+    nodeStore.node = { id: Number(node.id), label: 'web-01' } as any
+    nodeStore.nodeLoaded = true
+  }) as any
+  useMenuStore(pinia).mainMenu = { homeUrl: '/home', baseHref: '/opennms/' } as any
+  useAuthStore(pinia).whoAmI = { roles: ['ROLE_ADMIN'] } as any
+
+  const App = defineComponent({ render: () => h(RouterView) })
+  const wrapper = mount(App, {
+    global: { plugins: [router, pinia, PrimeVue], stubs: STUBS }
+  })
+  await flushPromises()
+
+  return { wrapper, router, nodeStore }
+}
+
+const panel = (wrapper: any, name: string) => wrapper.findComponent({ name })
+const panels = (wrapper: any, name: string) => wrapper.findAllComponents({ name })
+
+describe('IpInterfaceDetails.vue', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface() })
+  })
+
+  it('shows the interface page for a node and address', async () => {
+    const { wrapper } = await mountPage('/node/5/interface/10.0.0.44')
+
+    expect(getInterface).toHaveBeenCalledWith('5', '10.0.0.44')
+    expect(wrapper.get('h2').text()).toBe('Interface: 10.0.0.44 (web-01.example.com)')
+    expect(panel(wrapper, 'BreadCrumbs').props('items')).toEqual([
+      { label: 'Home', to: '/home', isAbsoluteLink: true },
+      { label: 'Nodes', to: '/nodes' },
+      { label: 'web-01', to: '/node/5' },
+      { label: 'Interface 10.0.0.44', to: '#', position: 'last' }
+    ])
+    expect(pageItemName.value).toBe('10.0.0.44')
+
+    expect(panel(wrapper, 'IpInterfaceBadges').props('ipInterface').ipAddress).toBe('10.0.0.44')
+    expect(panel(wrapper, 'IpInterfaceLinks').props('context')).toMatchObject({ nodeId: '5', ipAddress: '10.0.0.44', ifIndex: 3, isAdmin: true })
+    expect(panel(wrapper, 'IpInterfaceStatusBanner').props()).toEqual({ nodeId: '5', ipAddress: '10.0.0.44', isManaged: 'M' })
+    expect(panel(wrapper, 'IpInterfaceAvailabilityPanel').props()).toEqual({ nodeId: '5', ipAddress: '10.0.0.44', baseHref: '/opennms/' })
+    expect(panel(wrapper, 'OutagesTable').props()).toEqual({ ipAddress: '10.0.0.44', title: 'Recent Outages' })
+    expect(panels(wrapper, 'EventsTable').map((p: any) => p.props())).toEqual([
+      { ipAddress: '10.0.0.44', ifIndex: undefined, title: 'Recent Events (IP Address: 10.0.0.44)' },
+      { ipAddress: undefined, ifIndex: 3, title: 'Recent Events (ifIndex: 3)' }
+    ])
+  })
+
+  it('leaves the hostname out of the heading when it is the address', async () => {
+    getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ hostName: '10.0.0.44' }) })
+    const { wrapper } = await mountPage('/node/5/interface/10.0.0.44')
+
+    expect(wrapper.get('h2').text()).toBe('Interface: 10.0.0.44')
+  })
+
+  it('hides the IP events panel for 0.0.0.0 and the ifIndex panel without an ifIndex', async () => {
+    getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ ipAddress: '0.0.0.0', ifIndex: 4 }) })
+    const noIp = await mountPage('/node/5/interface/0.0.0.0')
+    expect(panels(noIp.wrapper, 'EventsTable').map((p: any) => p.props('ifIndex'))).toEqual([4])
+
+    getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ ifIndex: -1 }) })
+    const noIfIndex = await mountPage('/node/5/interface/10.0.0.44')
+    expect(panels(noIfIndex.wrapper, 'EventsTable').map((p: any) => p.props('ipAddress'))).toEqual(['10.0.0.44'])
+  })
+
+  it('shows nothing of the previous interface while the next one loads', async () => {
+    const { wrapper, router } = await mountPage('/node/5/interface/10.0.0.44')
+    const next = deferred<any>()
+    getInterface.mockReturnValueOnce(next.promise)
+
+    await router.push(ipInterfaceRoute(5, '10.0.0.45'))
+    await flushPromises()
+
+    for (const name of ['IpInterfaceBadges', 'IpInterfaceLinks', 'IpInterfaceStatusBanner', 'IpInterfaceAvailabilityPanel', 'OutagesTable', 'EventsTable']) {
+      expect(panel(wrapper, name).exists()).toBe(false)
+    }
+    expect(wrapper.get('h2').text()).toBe('Interface: 10.0.0.45')
+    expect(pageItemName.value).toBeNull()
+
+    next.resolve({ kind: 'found', ipInterface: ipInterface({ ipAddress: '10.0.0.45', hostName: null }) })
+    await flushPromises()
+    expect(panel(wrapper, 'IpInterfaceStatusBanner').props('ipAddress')).toBe('10.0.0.45')
+  })
+
+  it('opens the info panel from the toggle and from Info', async () => {
+    const { wrapper, nodeStore } = await mountPage('/node/5/interface/10.0.0.44')
+    expect(panel(wrapper, 'IpInterfaceInfoPanel').exists()).toBe(false)
+
+    await wrapper.get('[data-test="ip-interface-info-toggle"]').trigger('click')
+    expect(panel(wrapper, 'IpInterfaceInfoPanel').exists()).toBe(true)
+
+    nodeStore.setIpInterfaceInfoExpanded(false)
+    await flushPromises()
+    panel(wrapper, 'IpInterfaceLinks').vm.$emit('info')
+    await flushPromises()
+    expect(panel(wrapper, 'IpInterfaceInfoPanel').exists()).toBe(true)
+  })
+
+  it('resolves a foreign id to the canonical route, keeping the address', async () => {
+    const stored = 'fe80:0000:0000:0000:0000:0000:0000:0001%5'
+    resolveNodeId.mockResolvedValue({ success: true, message: '', payload: '5' } as any)
+    getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ ipAddress: stored }) })
+    const { router } = await mountPage('/node/FS:web-01/interface/fe80:0000:0000:0000:0000:0000:0000:0001%255')
+
+    expect(resolveNodeId).toHaveBeenCalledWith('FS:web-01')
+    expect(router.currentRoute.value.params).toEqual({ id: '5', ip: stored })
+    expect(getInterface).toHaveBeenCalledWith('5', stored)
+  })
+
+  it('replaces another spelling of the address with the stored one', async () => {
+    // The server finds an interface by any spelling of its address and answers with the stored,
+    // full form (IPAddress.toDbString), as for a compressed or unscoped IPv6 address.
+    const stored = 'fe80:0000:0000:0000:0000:0000:0000:0001%5'
+    getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ ipAddress: stored }) })
+    const { wrapper, router } = await mountPage('/node/5/interface/FE80::1%255')
+
+    expect(router.currentRoute.value.params).toEqual({ id: '5', ip: stored })
+    expect(getInterface).toHaveBeenLastCalledWith('5', stored)
+    expect(wrapper.find('[data-test="ip-interface-lookup-message"]').exists()).toBe(false)
+    expect(panel(wrapper, 'IpInterfaceStatusBanner').props('ipAddress')).toBe(stored)
+  })
+
+  it('shows the interface-not-found message with a link to the node', async () => {
+    getInterface.mockResolvedValue({ kind: 'notFound' })
+    const { wrapper } = await mountPage('/node/5/interface/10.0.0.99')
+
+    const message = wrapper.get('[data-test="ip-interface-lookup-message"]')
+    expect(message.text()).toContain('Node web-01 has no interface \'10.0.0.99\'.')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'Node Details', params: { id: '5' }})
+    expect(panel(wrapper, 'IpInterfaceStatusBanner').exists()).toBe(false)
+  })
+
+  it('says an address is not valid', async () => {
+    getInterface.mockResolvedValue({ kind: 'invalid' })
+    const { wrapper } = await mountPage('/node/5/interface/nope')
+
+    expect(wrapper.get('[data-test="ip-interface-lookup-message"]').text()).toContain('\'nope\' is not a valid IP address.')
+  })
+
+  it('offers to try again after a failure', async () => {
+    getInterface.mockResolvedValueOnce({ kind: 'failed' })
+    const { wrapper } = await mountPage('/node/5/interface/10.0.0.44')
+    expect(wrapper.get('[data-test="ip-interface-lookup-message"]').text()).toContain('Interface \'10.0.0.44\' could not be loaded. Try again later.')
+
+    await wrapper.get('[data-test="ip-interface-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(panel(wrapper, 'IpInterfaceStatusBanner').exists()).toBe(true)
+  })
+
+  it('shows the node lookup message when the node does not exist', async () => {
+    const { wrapper, nodeStore } = await mountPage('/node/5/interface/10.0.0.44')
+    nodeStore.nodeLoadError = 'notFound'
+    await flushPromises()
+
+    const message = panel(wrapper, 'NodeLookupMessage')
+    expect(message.props('state')).toBe('notFound')
+    expect(panel(wrapper, 'IpInterfaceStatusBanner').exists()).toBe(false)
+  })
+})

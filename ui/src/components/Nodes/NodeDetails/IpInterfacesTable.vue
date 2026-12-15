@@ -61,7 +61,7 @@ import { interfaceLink } from '@/lib/linkUtils'
 import { useDebouncedSearch } from './hooks/useDebouncedSearch'
 import { useDelayedLoading } from '@/components/Nodes/hooks/useDelayedLoading'
 import { ipInterfaceStatus, matchesSearchTerm } from '@/components/Nodes/utils'
-import useActiveNodeId from './hooks/useActiveNodeId'
+import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 
 const props = withDefaults(defineProps<{
   // Whether this table's tab is the one showing. Default true so the table still works mounted

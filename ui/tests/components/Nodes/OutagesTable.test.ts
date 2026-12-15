@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import OutagesTable from '@/components/Nodes/NodeDetails/OutagesTable.vue'
+import OutagesTable from '@/components/Nodes/OutagesTable.vue'
 import NodeDownloadDropdown from '@/components/Nodes/NodeDownloadDropdown.vue'
 import { OnmsTag } from '@opennms/onms-ui'
 import { recordScopeKey, RecordScope } from '@/lib/recordScope'

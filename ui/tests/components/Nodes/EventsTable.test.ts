@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import EventsTable from '@/components/Nodes/NodeDetails/EventsTable.vue'
+import EventsTable from '@/components/Nodes/EventsTable.vue'
 import NodeDownloadDropdown from '@/components/Nodes/NodeDownloadDropdown.vue'
 import { recordScopeKey, RecordScope } from '@/lib/recordScope'
 import { useEventStore } from '@/stores/eventStore'

@@ -82,10 +82,10 @@ import { useMenuStore } from '@/stores/menuStore'
 import { Alarm, SORT } from '@/types/index'
 import NodeDetailsPanel from '@/components/Nodes/NodeDetailsPanel.vue'
 import NodeDownloadDropdown from '@/components/Nodes/NodeDownloadDropdown.vue'
-import { useRecordDownload } from './hooks/useRecordDownload'
+import { useRecordDownload } from '@/components/Nodes/hooks/useRecordDownload'
 import { severityTag } from '@/lib/severity'
-import useActiveNodeId from './hooks/useActiveNodeId'
-import useNodeTablePaging from './hooks/useNodeTablePaging'
+import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
+import useNodeTablePaging from '@/components/Nodes/hooks/useNodeTablePaging'
 
 // The node's alarms, most recent first, a few at a time to fit the Monitoring tab's column. Each page is
 // fetched from the server -- the status banner above has its own summary -- and refreshed on the

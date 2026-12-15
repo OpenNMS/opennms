@@ -36,6 +36,12 @@ import { useMenuStore } from '@/stores/menuStore'
 import { ActiveTabs, SnmpLookupEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { requireCondition, requireRole } from './guards'
 import useRole from '@/composables/useRole'
+import {
+  IP_INTERFACE_LOOKUP_PATH,
+  IP_INTERFACE_LOOKUP_ROUTE_NAME,
+  IP_INTERFACE_PATH,
+  IP_INTERFACE_ROUTE_NAME
+} from '@/lib/ipInterfaceRoute'
 
 // any logged-in user may change graph collections except a read-only one, as on the legacy pages
 const READONLY_GRAPH_COLLECTIONS = 'Read-only users cannot change graph collections.'
@@ -271,6 +277,22 @@ const router = createRouter({
       meta: { title: 'Node Availability' },
       props: true,
       component: () => import('@/containers/NodeAvailability.vue')
+    },
+    {
+      // The same id as Node Details, and the address as stored (vue-router encodes it in the path).
+      path: IP_INTERFACE_PATH,
+      name: IP_INTERFACE_ROUTE_NAME,
+      meta: { title: 'IP Interface' },
+      props: true,
+      component: () => import('@/containers/IpInterfaceDetails.vue')
+    },
+    {
+      // An interface by its database id, replaced with the route above once it is found.
+      path: IP_INTERFACE_LOOKUP_PATH,
+      name: IP_INTERFACE_LOOKUP_ROUTE_NAME,
+      meta: { title: 'IP Interface' },
+      props: true,
+      component: () => import('@/containers/IpInterfaceLookup.vue')
     },
     {
       path: '/adhoc-graphs',

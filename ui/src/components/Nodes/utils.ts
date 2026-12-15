@@ -205,6 +205,21 @@ export const snmpInterfaceStatusTooltip = (snmpInterface: SnmpInterface) =>
  */
 export const NO_ADDRESS = '0.0.0.0'
 
+/** An ifIndex as the REST API gives it (a number or a string), when it is a positive integer. */
+export const validIfIndex = (value: unknown): number | undefined => {
+  const ifIndex = Number(value)
+
+  return Number.isInteger(ifIndex) && ifIndex > 0 ? ifIndex : undefined
+}
+
+/**
+ * The ifIndex to link a 0.0.0.0 interface by, or undefined for an interface with a real address or
+ * without a valid ifIndex. An address URL cannot pick one of a node's 0.0.0.0 interfaces, so links
+ * to one go to its SNMP interface page instead, which the ifIndex names exactly.
+ */
+export const noAddressIfIndex = (ipAddress: string, ifIndex: unknown): number | undefined =>
+  (ipAddress === NO_ADDRESS ? validIfIndex(ifIndex) : undefined)
+
 /**
  * The ipinterface.isManaged codes, spelled out. Labels are ElementUtil's m_interfaceStatusMap
  * (opennms-webapp/.../web/element/ElementUtil.java), which is the only place in the product that

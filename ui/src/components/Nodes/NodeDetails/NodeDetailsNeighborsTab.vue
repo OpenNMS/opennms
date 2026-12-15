@@ -82,7 +82,7 @@ import { NodeEnlinkdElements } from '@/types/enlinkd'
 import NodeDetailsFieldList from '@/components/Nodes/NodeDetailsFieldList.vue'
 import NodeDetailsPanel from '@/components/Nodes/NodeDetailsPanel.vue'
 import { BridgeGroup, bridgeGroup, cdpFields, isisFields, lldpFields, ospfFields } from './nodeEnlinkdFields'
-import useActiveNodeId from './hooks/useActiveNodeId'
+import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 
 // The legacy node page's Enlinkd boxes (LLDP, CDP, OSPF, IS-IS, bridge), each a panel shown only
 // when Enlinkd found something for it. Fetched when the tab is first opened, and again as the
