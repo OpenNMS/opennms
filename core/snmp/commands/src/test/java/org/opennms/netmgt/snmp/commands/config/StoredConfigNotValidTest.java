@@ -213,4 +213,35 @@ public class StoredConfigNotValidTest {
         refused.timeout = "-5";
         assertTrue(shell.refused(refused).contains("must be 0 or more"));
     }
+
+    @Test
+    public void aStoredTextThatHidesASecretDoesNotPreventOtherChanges() throws Exception {
+        // The REST API stores this text if a client sends it.
+        shell.stored().setReadCommunity(ConfigShellSupport.MASKED);
+        shell.stored().getDefinitions().get(0).setWriteCommunity(ConfigShellSupport.MASKED);
+
+        final DefinitionAdd add = new DefinitionAdd();
+        add.specifics = Arrays.asList("10.44.0.9");
+        add.timeout = "9000";
+        shell.run(add);
+
+        final ProfileSave save = new ProfileSave();
+        save.label = "office";
+        save.retry = "4";
+        shell.run(save);
+
+        final ConfigSet set = new ConfigSet();
+        set.timeout = "2500";
+        shell.run(set);
+        assertEquals(ConfigShellSupport.MASKED, shell.stored().getReadCommunity());
+
+        final ConfigSet masked = new ConfigSet();
+        masked.writeCommunity = ConfigShellSupport.MASKED;
+        assertTrue(shell.refused(masked).contains("hides a stored value"));
+
+        final ConfigSet repair = new ConfigSet();
+        repair.readCommunity = "public";
+        shell.run(repair);
+        assertEquals("public", shell.stored().getReadCommunity());
+    }
 }

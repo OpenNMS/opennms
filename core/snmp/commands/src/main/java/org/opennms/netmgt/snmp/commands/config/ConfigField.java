@@ -35,7 +35,7 @@ import org.opennms.netmgt.config.snmp.Configuration;
  * give a default value for an attribute that is not set; this class does not use them for that reason.</p>
  */
 enum ConfigField {
-    VERSION("version", false, Configuration::getVersion, Configuration::setVersion),
+    VERSION("version", false, Configuration::getVersion, (c, v) -> c.setVersion(lowerCase(v))),
     READ_COMMUNITY("read-community", true, Configuration::getReadCommunity, Configuration::setReadCommunity),
     WRITE_COMMUNITY("write-community", true, Configuration::getWriteCommunity, Configuration::setWriteCommunity),
     PORT("port", false, c -> c.hasPort() ? c.getPort().toString() : null, (c, v) -> c.setPort(integer("port", v))),
@@ -97,6 +97,17 @@ enum ConfigField {
      * @throws RefusedChangeException if the text is not a permitted value
      */
     void store(final Configuration config, final String text) {
+        if (secret && text != null) {
+            if (ConfigShellSupport.MASKED.equals(text)) {
+                throw new RefusedChangeException(ConfigShellSupport.maskedMessage(this));
+            }
+            // An empty value removes the attribute. A value of only spaces is almost always an error in the
+            // command line, and it must not remove a stored secret.
+            if (!text.isEmpty() && text.trim().isEmpty()) {
+                throw new RefusedChangeException("The value of " + attribute + " has only spaces. To remove the attribute, give an "
+                        + "empty value.");
+            }
+        }
         writer.accept(config, text == null || text.trim().isEmpty() ? null : (secret ? text : text.trim()));
     }
 
@@ -161,6 +172,11 @@ enum ConfigField {
         } catch (final NumberFormatException e) {
             throw new RefusedChangeException("The value of " + attribute + " must be a whole number, but was '" + text.trim() + "'.");
         }
+    }
+
+    /** The version names in the schema are lower case. This lets the operator type V2C. */
+    private static String lowerCase(final String text) {
+        return text == null ? null : text.toLowerCase(Locale.ROOT);
     }
 
     /** The protocol names in the schema are upper case. This lets the operator type them in lower case. */

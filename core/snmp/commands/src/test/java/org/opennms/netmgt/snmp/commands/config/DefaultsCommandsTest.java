@@ -227,7 +227,7 @@ public class DefaultsCommandsTest {
         ConfigImport command = new ConfigImport();
         command.file = other.toString();
         command.force = true;
-        assertTrue(shell.refused(command).contains("root element 'trapd-configuration'"));
+        assertTrue(shell.refused(command).contains("Cannot find the declaration of element 'trapd-configuration'"));
 
         final Path invalid = folder.getRoot().toPath().resolve("invalid.xml");
         Files.write(invalid, "<snmp-config xmlns=\"http://xmlns.opennms.org/xsd/config/snmp\" port=\"70000\"/>".getBytes(StandardCharsets.UTF_8));
@@ -235,5 +235,53 @@ public class DefaultsCommandsTest {
         command.file = invalid.toString();
         command.force = true;
         assertTrue(shell.refused(command).contains("not a valid SNMP configuration"));
+    }
+
+    @Test
+    public void importReadsTheEncodingThatTheFileDeclares() throws Exception {
+        final Path file = folder.getRoot().toPath().resolve("utf16.xml");
+        Files.write(file, ("<?xml version=\"1.0\" encoding=\"UTF-16\"?><snmp-config xmlns=\"http://xmlns.opennms.org/xsd/config/snmp\" "
+                + "version=\"v2c\" read-community=\"caf\u00e9\"/>").getBytes(StandardCharsets.UTF_16));
+        final ConfigImport command = new ConfigImport();
+        command.file = file.toString();
+        command.force = true;
+        shell.run(command);
+        assertEquals("caf\u00e9", shell.stored().getReadCommunity());
+    }
+
+    @Test
+    public void importRefusesTheTextThatHidesASecret() throws Exception {
+        final Path file = folder.getRoot().toPath().resolve("masked.xml");
+        Files.write(file, ("<snmp-config xmlns=\"http://xmlns.opennms.org/xsd/config/snmp\" version=\"v2c\">"
+                + "<definition read-community=\"******\"><specific>10.0.0.1</specific></definition></snmp-config>")
+                .getBytes(StandardCharsets.UTF_8));
+        final ConfigImport command = new ConfigImport();
+        command.file = file.toString();
+        command.force = true;
+        final String message = shell.refused(command);
+        assertTrue(message, message.contains("hides a stored value"));
+        assertTrue(message, message.contains("definition 1"));
+    }
+
+    @Test
+    public void setAcceptsTheVersionInUpperCase() throws Exception {
+        final ConfigSet command = new ConfigSet();
+        command.version = "V3";
+        shell.run(command);
+        assertEquals("v3", shell.stored().getVersion());
+    }
+
+    @Test
+    public void aSecretOfOnlySpacesIsRefusedAndAnEmptyValueRemovesTheSecret() throws Exception {
+        ConfigSet command = new ConfigSet();
+        command.readCommunity = "  ";
+        final int saves = shell.saves();
+        assertTrue(shell.refused(command).contains("has only spaces"));
+        assertEquals(saves, shell.saves());
+
+        command = new ConfigSet();
+        command.readCommunity = "";
+        shell.run(command);
+        assertNull(shell.stored().getReadCommunity());
     }
 }

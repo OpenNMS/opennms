@@ -42,8 +42,9 @@ import org.opennms.netmgt.dao.api.MonitoringLocationDao;
  * definition.</p>
  *
  * <p>The lock in this class makes sure that two shell commands do not do these steps at the same time.
- * It cannot stop a change from the web UI or the REST API between the read and the write; in that case
- * the last write wins.</p>
+ * It cannot stop a change from a different writer between the read and the write; in that case the last
+ * write wins. The other writers are the web UI, the REST API, Provisiond when it fits an SNMP profile to
+ * an address, the configureSNMP event, and the snmp-fit command with its save option.</p>
  */
 public abstract class AbstractSnmpConfigCommand implements Action {
 

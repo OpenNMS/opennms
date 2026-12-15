@@ -337,15 +337,10 @@ final class ConfigShellSupport {
     }
 
     /**
-     * Checks the complete configuration before it is stored. The schema has the limits of the port, the
-     * version, the security level, the protocol names and the maximum request size.
+     * Checks the complete configuration against the schema before it is stored. The schema has the limits
+     * of the port, the version, the security level, the protocol names and the maximum request size.
      */
     static void check(final SnmpConfig config) {
-        checkSecrets(config, "the defaults");
-        int number = 1;
-        for (final Definition definition : config.getDefinitions()) {
-            checkSecrets(definition, "definition " + number++);
-        }
         final Set<String> labels = new java.util.HashSet<>();
         for (final SnmpProfile profile : config.getSnmpProfiles().getSnmpProfiles()) {
             if (isBlank(profile.getLabel())) {
@@ -354,7 +349,6 @@ final class ConfigShellSupport {
             if (!labels.add(profile.getLabel())) {
                 throw new RefusedChangeException("Two profiles have the label '" + profile.getLabel() + "'.");
             }
-            checkSecrets(profile, "profile '" + profile.getLabel() + "'");
         }
         try {
             JaxbUtils.unmarshal(SnmpConfig.class, JaxbUtils.marshal(config), true);
@@ -363,13 +357,32 @@ final class ConfigShellSupport {
         }
     }
 
+    /**
+     * Refuses the text that hides a secret as the value of a secret in a configuration that comes from a file.
+     * The stored configuration is not checked in this way before each change: a value that is already
+     * stored must not prevent a command that changes a different part of the configuration.
+     */
+    static void checkSecrets(final SnmpConfig config) {
+        checkSecrets(config, "the defaults");
+        int number = 1;
+        for (final Definition definition : config.getDefinitions()) {
+            checkSecrets(definition, "definition " + number++);
+        }
+        for (final SnmpProfile profile : config.getSnmpProfiles().getSnmpProfiles()) {
+            checkSecrets(profile, "profile '" + profile.getLabel() + "'");
+        }
+    }
+
     private static void checkSecrets(final Configuration config, final String owner) {
         for (final ConfigField field : ConfigField.values()) {
             if (field.isSecret() && MASKED.equals(field.stored(config))) {
-                throw new RefusedChangeException("The value '" + MASKED + "' of " + field.attribute() + " in " + owner
-                        + " is the text that hides a stored value. Give the real value.");
+                throw new RefusedChangeException(maskedMessage(field) + " The value is in " + owner + ".");
             }
         }
+    }
+
+    static String maskedMessage(final ConfigField field) {
+        return "The value '" + MASKED + "' of " + field.attribute() + " is the text that hides a stored value. Give the real value.";
     }
 
     static SnmpProfile findProfile(final SnmpConfig config, final String label) {

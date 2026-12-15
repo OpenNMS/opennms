@@ -458,7 +458,9 @@ The command stores nothing unless you give `--force`.
 === Concurrent changes
 
 The SNMP agent configuration is stored as one document, and each shell command replaces the document.
-If the web UI or a REST client stores the configuration between the read and the write of a shell command, the change that is stored last replaces the other change.
+If a different writer stores the configuration between the read and the write of a shell command, the change that is stored last replaces the other change.
+The other writers are the web UI, a REST client, Provisiond when it fits an xref:deep-dive/provisioning/snmp-profile.adoc[SNMP profile] to an IP address, the `configureSNMP` event, and the `opennms:snmp-fit` command with its save option.
+The time between the read and the write of a command is short.
 
 [[snmp-configuration-troubleshooting]]
 == Troubleshoot SNMP communication

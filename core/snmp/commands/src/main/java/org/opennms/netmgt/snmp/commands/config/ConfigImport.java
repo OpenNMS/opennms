@@ -22,7 +22,6 @@
 package org.opennms.netmgt.snmp.commands.config;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -49,8 +48,6 @@ import org.opennms.netmgt.config.snmp.SnmpProfile;
 @Service
 public class ConfigImport extends AbstractSnmpConfigCommand {
 
-    static final String ROOT_ELEMENT = "snmp-config";
-
     @Option(name = "-d", aliases = "--dry-run", description = "Check the file and print what the import changes, but store nothing")
     boolean dryRun;
 
@@ -70,16 +67,10 @@ public class ConfigImport extends AbstractSnmpConfigCommand {
         if (!Files.isRegularFile(path)) {
             throw new RefusedChangeException("The file " + path + " does not exist.");
         }
-        // JaxbUtils does not check the name of the root element. The name is ASCII, so this decoding is
-        // sufficient to find it in each encoding that is compatible with ASCII.
-        final String root = rootElementOf(new String(Files.readAllBytes(path), StandardCharsets.ISO_8859_1));
-        if (!ROOT_ELEMENT.equals(root)) {
-            throw new RefusedChangeException("The file " + path + " has the root element '" + (root == null ? "" : root)
-                    + "'. An SNMP configuration has the root element '" + ROOT_ELEMENT + "'.");
-        }
         final SnmpConfig incoming;
         try {
-            // The validating overload: the file must agree with the schema.
+            // The validating overload: the file must agree with the schema. The schema also refuses a file
+            // that has a different root element.
             // The parser reads the file, so that it applies the encoding that the file declares.
             incoming = JaxbUtils.unmarshal(SnmpConfig.class, path.toFile(), true);
         } catch (final RuntimeException e) {
@@ -87,6 +78,7 @@ public class ConfigImport extends AbstractSnmpConfigCommand {
         }
         incoming.fixSecurityLevel();
         ConfigShellSupport.check(incoming);
+        ConfigShellSupport.checkSecrets(incoming);
         ConfigShellSupport.checkDefinitions(incoming);
         final Set<String> unknownLocations = new TreeSet<>();
         for (final Definition definition : incoming.getDefinitions()) {
@@ -156,38 +148,5 @@ public class ConfigImport extends AbstractSnmpConfigCommand {
 
     private static String describe(final List<String> names) {
         return names.isEmpty() ? "none" : String.join(", ", names);
-    }
-
-    static String rootElementOf(final String xml) {
-        int at = 0;
-        while (true) {
-            at = xml.indexOf('<', at);
-            if (at < 0) {
-                return null;
-            }
-            if (xml.startsWith("<?", at)) {
-                at = endOf(xml, "?>", at);
-            } else if (xml.startsWith("<!--", at)) {
-                at = endOf(xml, "-->", at);
-            } else if (xml.startsWith("<!", at)) {
-                at = endOf(xml, ">", at);
-            } else {
-                int end = at + 1;
-                while (end < xml.length() && !Character.isWhitespace(xml.charAt(end)) && xml.charAt(end) != '>'
-                        && xml.charAt(end) != '/') {
-                    end++;
-                }
-                final String name = xml.substring(at + 1, end);
-                return name.substring(name.indexOf(':') + 1);
-            }
-            if (at < 0) {
-                return null;
-            }
-        }
-    }
-
-    private static int endOf(final String xml, final String terminator, final int from) {
-        final int end = xml.indexOf(terminator, from);
-        return end < 0 ? -1 : end + terminator.length();
     }
 }
