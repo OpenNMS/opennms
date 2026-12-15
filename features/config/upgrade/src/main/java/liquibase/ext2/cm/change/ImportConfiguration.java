@@ -51,8 +51,7 @@ import liquibase.statement.SqlStatement;
  * Imports an existing configuration. It can either live in {opennms.home}/etc (user defined) or in the class path (default).
  *
  * <p>With {@code failOnError="false"} a file that can't be imported (e.g. it doesn't obey the schema) doesn't stop the
- * upgrade: the error is logged, nothing is stored, and the file stays where it is. A missing file is skipped the same way,
- * like a missing directory is by {@link ImportConfigDirectory}.</p>
+ * upgrade: the error is logged, nothing is stored, and the file stays where it is. A missing file is skipped the same way.</p>
  */
 @DatabaseChange(name = "importConfig", description = "Imports a configuration from file.", priority = ChangeMetaData.PRIORITY_DATABASE)
 public class ImportConfiguration extends AbstractCmChange {
