@@ -15,8 +15,8 @@
             @click="downloadCsv"
           />
           <router-link
-            v-if="!isSingleGraph"
-            :to="forecastLocation(label ?? '', definition ?? '', resourceId ?? '')"
+            v-if="canLink"
+            :to="forecastLocation(linkLabel, definition, resourceId)"
             target="_blank"
           >
             <OnmsButton
@@ -27,8 +27,8 @@
             />
           </router-link>
           <router-link
-            v-if="!isSingleGraph"
-            :to="singleGraphLocation(label ?? '', definition ?? '', resourceId ?? '')"
+            v-if="canLink"
+            :to="singleGraphLocation(linkLabel, definition, resourceId)"
             target="_blank"
           >
             <OnmsButton
@@ -144,6 +144,12 @@ const props = defineProps({
     default: true
   }
 })
+
+// The single-graph and forecast routes take the label, graph and resource id as path segments, and
+// an empty segment matches no route: a resource with no label is named by its id, and a graph with
+// no name or resource gets no link.
+const canLink = computed<boolean>(() => !props.isSingleGraph && !!props.definition && !!props.resourceId)
+const linkLabel = computed<string>(() => props.label || props.resourceId)
 
 const chartId = computed(() => props.canvasId || `${props.label}-${props.definition}`)
 

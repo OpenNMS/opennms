@@ -83,6 +83,34 @@ describe('Graph.vue', () => {
     ])
   })
 
+  it('names a resource with no label by its id in the links, since a path segment cannot be empty', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const resourceId = 'node[1].nodeSnmp[]'
+    const wrapper = mount(Graph, {
+      props: { definition: 'mib2.bits', resourceId, time: timeFrom(0), label: '', isSingleGraph: false },
+      global: { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+    })
+    await flushPromises()
+
+    const targets = wrapper.findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    const segment = encodeURIComponent(resourceId)
+    expect(targets).toEqual([
+      { path: `/resource-graphs/forecast/${segment}/mib2.bits/${segment}` },
+      { path: `/resource-graphs/graphs/${segment}/mib2.bits/${segment}` }
+    ])
+  })
+
+  it('offers no single-graph or forecast link without a graph name', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const wrapper = mount(Graph, {
+      props: { definition: '', resourceId: 'node[1].nodeSnmp[]', time: timeFrom(0), label: 'rtr', isSingleGraph: false },
+      global: { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+    })
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(RouterLinkStub)).toHaveLength(0)
+  })
+
   it('shows the actions beside the title, and none when the host draws its own', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     const props = { definition: 'mib2.bits', resourceId: 'node[1].nodeSnmp[]', time: timeFrom(0), label: 'rtr', isSingleGraph: false }
