@@ -669,11 +669,6 @@
 
         <!-- see NMS-14865 -->
         <beans:bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
-          <beans:constructor-arg name="pattern" value="/admin/addNewInterface"/>
-          <beans:constructor-arg name="httpMethod" value="POST"/>
-        </beans:bean>
-
-        <beans:bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
           <beans:constructor-arg name="pattern" value="/admin/deleteSelNodes"/>
           <beans:constructor-arg name="httpMethod" value="POST"/>
         </beans:bean>
