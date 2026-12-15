@@ -256,11 +256,22 @@ public class JdbcDataCollectionConfigRestServiceTest {
     @Test
     public void refusesAnInvalidCollection() {
         final JdbcCollectionDto collection = collection("Custom");
-        collection.getQueries().get(0).getColumns().get(0).setAlias("anAliasLongerThanNineteen");
+        collection.getQueries().get(0).getColumns().get(0).setAlias(" ");
         try (Response response = restService.createCollection("mysql", collection, null, adminContext())) {
             assertEquals(400, response.getStatus());
-            assertTrue(String.valueOf(response.getEntity()), String.valueOf(response.getEntity()).contains("longer than 19"));
+            assertTrue(String.valueOf(response.getEntity()), String.valueOf(response.getEntity()).contains("the alias is required"));
         }
+    }
+
+    /** The RRD persister truncates an alias longer than RRDtool allows, so it is stored as is. */
+    @Test
+    public void acceptsAnAliasLongerThanRrdToolAllows() {
+        final JdbcCollectionDto collection = collection("Custom");
+        collection.getQueries().get(0).getColumns().get(0).setAlias("anAliasLongerThanNineteen");
+        assertStatus(201, restService.createCollection("mysql", collection, null, adminContext()));
+        assertEquals("anAliasLongerThanNineteen", dao.getConfig("mysql").getJdbcDataCollections().stream()
+                .filter(c -> "Custom".equals(c.getName())).findFirst().get()
+                .getQueries().get(0).getJdbcColumns().get(0).getAlias());
     }
 
     @Test

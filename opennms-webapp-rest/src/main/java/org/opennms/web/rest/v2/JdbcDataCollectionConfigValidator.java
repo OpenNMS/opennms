@@ -44,9 +44,6 @@ import org.opennms.web.rest.v2.model.JdbcSourceDto;
  */
 public final class JdbcDataCollectionConfigValidator {
 
-    /** The longest datasource name RRDtool can store; the alias of a column becomes that name. */
-    public static final int MAX_ALIAS_LENGTH = JdbcDataCollectionConfigRules.MAX_ALIAS_LENGTH;
-
     private static final Pattern RRA = JdbcDataCollectionConfigRules.RRA;
 
     private JdbcDataCollectionConfigValidator() {
@@ -131,10 +128,6 @@ public final class JdbcDataCollectionConfigValidator {
         if (isBlank(query.getQueryString())) {
             return "the SQL statement is required.";
         }
-        // A query returning several rows needs both to build one resource per row.
-        if (isBlank(query.getResourceType()) != isBlank(query.getInstanceColumn())) {
-            return "the resource type and the instance column must be set together.";
-        }
         if (query.getColumns() == null || query.getColumns().isEmpty()) {
             return "at least one column is required.";
         }
@@ -164,10 +157,6 @@ public final class JdbcDataCollectionConfigValidator {
         }
         if (isBlank(column.getAlias())) {
             return "the alias is required.";
-        }
-        if (column.getAlias().trim().length() > MAX_ALIAS_LENGTH) {
-            return "alias '" + column.getAlias().trim() + "' is longer than " + MAX_ALIAS_LENGTH
-                    + " characters, the longest datasource name RRDtool can store.";
         }
         return null;
     }

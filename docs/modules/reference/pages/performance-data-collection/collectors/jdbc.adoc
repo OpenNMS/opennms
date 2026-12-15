@@ -124,9 +124,11 @@ For each query you set:
 * A name that is unique within the collection.
 * The recheck interval, in milliseconds.
 * The interface type, such as `ignore` for node-level values or `all`.
-* A resource type and an instance column, set together for a query that returns more than one row; each row becomes a resource of that type, identified by the value of the instance column.
+* A resource type and an instance column, for a query that returns more than one row; each row becomes a resource of that type, identified by the value of the instance column.
+A query that returns one row stores its values on the node and needs neither.
 * The SQL statement.
-* The columns to store, each with its name, the column label in the result set if it differs from the name, its type (`gauge`, `counter` or `string`), and an alias of at most 19 characters that is unique within the query.
+* The columns to store, each with its name, the column label in the result set if it differs from the name, its type (`gauge`, `counter` or `string`), and an alias that is unique within the query.
+RRD files store at most 19 characters of an alias; the page warns about a longer one, which is truncated there.
 
 These rules apply to collections:
 
@@ -145,11 +147,16 @@ The upgrade imports these files once:
 `jdbc-datacollection.d/default.xml` becomes `default.d`, because `default` belongs to `jdbc-datacollection-config.xml`.
 * Imported files are moved to `$\{OPENNMS_HOME}/etc_archive/`, with a timestamp appended to the file name.
 If a file can't be moved, it is still imported, the log shows a warning, and you have to remove the file from `$\{OPENNMS_HOME}/etc/` yourself.
-* A file that does not follow the schema `jdbc-datacollection.xsd`, or that {page-component-title} can't use (for example, a column `type` such as `timeticks` that the collector does not support), is not imported, and the upgrade continues.
-* A file in `jdbc-datacollection.d/` whose name does not make a valid source ID is not imported either.
-A valid ID starts with a letter or a digit and contains only letters, digits, `.`, `_` and `-`.
-* In these cases the log names the file and the error, and the file stays in `$\{OPENNMS_HOME}/etc/`.
-Correct or rename the file and upload it on the *Import* tab of the web UI or with the REST API.
+* A file in `jdbc-datacollection.d/` whose name is not a valid source ID is imported under a valid one, and the log shows a warning.
+A valid ID starts with a letter, a digit or `_` and contains only letters, digits, `.`, `_` and `-`; every other character, and a leading `.` or `-`, becomes `_`.
+For example, `my db.xml` becomes `my_db`.
+* A collection that the collector can't use, for example one with a column `type` such as `timeticks` that the collector does not support or without an RRD step, is left out, and the other collections of its file are imported.
+Of several collections with the same name, only the first is imported, as the collector only used the first one.
+The log names each collection that was left out and the reason.
+* An alias longer than 19 characters is imported as is, and the log shows a warning: RRD files store it truncated to 19 characters, as before.
+* A file that does not follow the schema `jdbc-datacollection.xsd` is not imported, and the upgrade continues.
+The log names the file and the error, and the file stays in `$\{OPENNMS_HOME}/etc/`.
+Correct the file and upload it on the *Import* tab of the web UI or with the REST API.
 
 IMPORTANT: After the upgrade, {page-component-title} does not read `jdbc-datacollection-config.xml` and the files in `jdbc-datacollection.d/`.
 New or changed files in these locations have no effect.

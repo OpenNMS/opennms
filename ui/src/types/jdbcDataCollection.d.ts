@@ -27,7 +27,7 @@ export interface JdbcColumn {
   dataSourceName?: string
   /** gauge, counter or string */
   type: string
-  /** Name the value is stored under; at most 19 characters. */
+  /** Name the value is stored under; RRD files store at most 19 characters of it. */
   alias: string
 }
 

@@ -36,10 +36,15 @@ import type {
  * so these only have to catch what a user can fix in the form before saving.
  */
 
-/** RRDtool cannot store a datasource name longer than this; the alias of a column becomes that name. */
+/**
+ * RRDtool cannot store a datasource name longer than this; the alias of a column becomes that name. A longer alias
+ * is accepted, as the RRD persister truncates it, but gets a warning.
+ */
 export const MAX_ALIAS_LENGTH = 19
 
-export const SOURCE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+export const SOURCE_ID_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
+
+export const SOURCE_ID_RULE = 'Start with a letter, digit or \'_\' and use only letters, digits, \'.\', \'_\' and \'-\'.'
 
 export const RRA_PATTERN = /^RRA:(AVERAGE|MIN|MAX|LAST):\d*\.?\d+:\d+:\d+$/
 
@@ -59,7 +64,7 @@ export const validateSource = (source: JdbcSource, existingIds: string[]): JdbcS
   if (!id) {
     errors.id = 'Id is required.'
   } else if (!SOURCE_ID_PATTERN.test(id)) {
-    errors.id = 'Start with a letter or digit and use only letters, digits, \'.\', \'_\' and \'-\'.'
+    errors.id = SOURCE_ID_RULE
   } else if (existingIds.includes(id)) {
     errors.id = `A source with id '${id}' already exists.`
   }
@@ -105,11 +110,15 @@ export const validateColumn = (column: JdbcColumn, types: string[]): JdbcColumnE
   }
   if (isBlank(column.alias)) {
     errors.alias = 'Alias is required.'
-  } else if (column.alias.trim().length > MAX_ALIAS_LENGTH) {
-    errors.alias = `At most ${MAX_ALIAS_LENGTH} characters.`
   }
   return errors
 }
+
+/** A warning for an alias that RRD files store truncated; it does not keep the column from being saved. */
+export const aliasWarning = (alias?: string | null): string | undefined =>
+  alias && alias.trim().length > MAX_ALIAS_LENGTH
+    ? `RRD files store only the first ${MAX_ALIAS_LENGTH} characters.`
+    : undefined
 
 /**
  * @param otherQueryNames names of the other queries of the collection
@@ -136,15 +145,6 @@ export const validateQuery = (query: JdbcQuery, otherQueryNames: string[], types
 
   if (isBlank(query.queryString)) {
     errors.queryString = 'SQL statement is required.'
-  }
-
-  // A query returning several rows needs both to build one resource per row.
-  if (isBlank(query.resourceType) !== isBlank(query.instanceColumn)) {
-    if (isBlank(query.resourceType)) {
-      errors.resourceType = 'Required together with the instance column.'
-    } else {
-      errors.instanceColumn = 'Required together with the resource type.'
-    }
   }
 
   if (!query.columns.length) {

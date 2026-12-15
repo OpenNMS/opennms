@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.config.jdbc;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -28,7 +29,9 @@ import java.util.regex.Pattern;
 
 /**
  * The checks a JDBC data collection configuration must pass before it is stored, beyond what the schema of the
- * configuration manager checks: values the collector cannot work without, value ranges and uniqueness.
+ * configuration manager checks: values the collector cannot work without, value ranges and uniqueness. Nothing the
+ * collector copes with is rejected, as the upgrade imports the former files through these rules: an alias longer
+ * than RRDtool allows only gets a {@link #warnings warning}, because the RRD persister truncates it.
  *
  * <p>The configuration manager runs them on every write, including the import of the configuration upgrade (see
  * {@link org.opennms.netmgt.dao.jaxb.JdbcDataCollectionConfigValidator}). The v2 REST API checks the same rules on its
@@ -37,14 +40,18 @@ import java.util.regex.Pattern;
  */
 public final class JdbcDataCollectionConfigRules {
 
-    /** The longest datasource name RRDtool can store; the alias of a column becomes that name. */
+    /**
+     * The longest datasource name RRDtool can store; the alias of a column becomes that name. The RRD persister
+     * truncates a longer one, other time series strategies store it as is.
+     */
     public static final int MAX_ALIAS_LENGTH = 19;
 
     /**
      * The id of a configuration becomes part of the REST path and of the file name of a download, and was the
-     * name of a file in {@code jdbc-datacollection.d/}, so it is kept to what is safe in all three.
+     * name of a file in {@code jdbc-datacollection.d/}, so it is kept to what is safe in all three. It does not
+     * start with '.' (a hidden file, or '..') or '-' (an option on a command line).
      */
-    public static final Pattern SOURCE_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
+    public static final Pattern SOURCE_ID = Pattern.compile("[A-Za-z0-9_][A-Za-z0-9._-]*");
 
     public static final Pattern RRA = Pattern.compile("RRA:(AVERAGE|MIN|MAX|LAST):\\d*\\.?\\d+:\\d+:\\d+");
 
@@ -59,7 +66,7 @@ public final class JdbcDataCollectionConfigRules {
             return "The source id is required.";
         }
         if (!SOURCE_ID.matcher(id).matches()) {
-            return "Source id '" + id + "' must start with a letter or digit and contain only letters, digits, '.', '_' and '-'.";
+            return "Source id '" + id + "' must start with a letter, digit or '_' and contain only letters, digits, '.', '_' and '-'.";
         }
         return null;
     }
@@ -84,7 +91,43 @@ public final class JdbcDataCollectionConfigRules {
         return null;
     }
 
-    static String validateCollection(final JdbcDataCollection collection) {
+    /**
+     * @return what is stored but works differently than configured, e.g. an alias the RRD persister truncates;
+     *         empty when there is nothing
+     */
+    public static List<String> warnings(final JdbcDataCollectionConfig config) {
+        final List<String> warnings = new ArrayList<>();
+        if (config == null) {
+            return warnings;
+        }
+        for (final JdbcDataCollection collection : orEmpty(config.getJdbcDataCollections())) {
+            for (final JdbcQuery query : orEmpty(collection == null ? null : collection.getQueries())) {
+                for (final JdbcColumn column : orEmpty(query == null ? null : query.getJdbcColumns())) {
+                    final String warning = column == null ? null : aliasWarning(column.getAlias());
+                    if (warning != null) {
+                        warnings.add("Collection '" + collection.getName() + "', query '" + query.getQueryName() + "': " + warning);
+                    }
+                }
+            }
+        }
+        return warnings;
+    }
+
+    /**
+     * @return the warning for an alias longer than {@link #MAX_ALIAS_LENGTH}, or null when there is none
+     */
+    public static String aliasWarning(final String alias) {
+        if (alias == null || alias.trim().length() <= MAX_ALIAS_LENGTH) {
+            return null;
+        }
+        return "alias '" + alias.trim() + "' is longer than " + MAX_ALIAS_LENGTH
+                + " characters, the longest datasource name RRDtool can store; RRD files store it truncated.";
+    }
+
+    /**
+     * @return the first problem of the collection, without the checks across collections, or null when there is none
+     */
+    public static String validateCollection(final JdbcDataCollection collection) {
         if (collection == null) {
             return "The collection is required.";
         }
@@ -136,10 +179,6 @@ public final class JdbcDataCollectionConfigRules {
         if (query.getJdbcStatement() == null || isBlank(query.getJdbcStatement().getJdbcQuery())) {
             return "the SQL statement is required.";
         }
-        // A query returning several rows needs both to build one resource per row.
-        if (isBlank(query.getResourceType()) != isBlank(query.getInstanceColumn())) {
-            return "the resource type and the instance column must be set together.";
-        }
         final List<JdbcColumn> columns = orEmpty(query.getJdbcColumns());
         if (columns.isEmpty()) {
             return "at least one column is required.";
@@ -170,10 +209,6 @@ public final class JdbcDataCollectionConfigRules {
         }
         if (isBlank(column.getAlias())) {
             return "the alias is required.";
-        }
-        if (column.getAlias().trim().length() > MAX_ALIAS_LENGTH) {
-            return "alias '" + column.getAlias().trim() + "' is longer than " + MAX_ALIAS_LENGTH
-                    + " characters, the longest datasource name RRDtool can store.";
         }
         return null;
     }

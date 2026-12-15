@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { hasErrors, validateCollection, validateQuery, validateSource } from '@/lib/jdbcDataCollectionValidator'
+import { aliasWarning, hasErrors, validateCollection, validateQuery, validateSource } from '@/lib/jdbcDataCollectionValidator'
 import { getDefaultCollection } from '@/stores/jdbcDataCollectionStore'
 import type { JdbcQuery } from '@/types/jdbcDataCollection'
 
@@ -20,7 +20,10 @@ describe('jdbcDataCollectionValidator', () => {
   test('checks the source id', () => {
     expect(validateSource({ id: 'my-sql_2.0', collections: [] }, [])).toEqual({})
     expect(validateSource({ id: ' ', collections: [] }, []).id).toBe('Id is required.')
-    expect(validateSource({ id: '../etc', collections: [] }, []).id).toContain('letter or digit')
+    expect(validateSource({ id: '../etc', collections: [] }, []).id).toContain('letter, digit or')
+    expect(validateSource({ id: '-mysql', collections: [] }, []).id).toContain('letter, digit or')
+    // a former jdbc-datacollection.d/_custom.xml
+    expect(validateSource({ id: '_custom', collections: [] }, [])).toEqual({})
     expect(validateSource({ id: 'mysql', collections: [] }, ['mysql']).id).toContain('already exists')
   })
 
@@ -51,9 +54,9 @@ describe('jdbcDataCollectionValidator', () => {
     expect(errors.queryString).toBeDefined()
   })
 
-  test('requires the resource type and the instance column together', () => {
-    expect(validateQuery(query({ resourceType: 'pgDatabase' }), [], TYPES).instanceColumn).toBeDefined()
-    expect(validateQuery(query({ instanceColumn: 'datname' }), [], TYPES).resourceType).toBeDefined()
+  test('accepts a resource type or an instance column alone, which a query returning one row does not use', () => {
+    expect(validateQuery(query({ resourceType: 'pgDatabase' }), [], TYPES)).toEqual({})
+    expect(validateQuery(query({ instanceColumn: 'datname' }), [], TYPES)).toEqual({})
     expect(validateQuery(query({ resourceType: 'pgDatabase', instanceColumn: 'datname' }), [], TYPES)).toEqual({})
   })
 
@@ -69,7 +72,13 @@ describe('jdbcDataCollectionValidator', () => {
     expect(hasErrors(errors)).toBe(true)
     expect(errors.columnErrors?.[0]).toEqual({})
     expect(errors.columnErrors?.[1]).toEqual({ name: 'Name is required.', type: 'Type is required.', alias: 'Alias \'same\' is used by another column.' })
-    expect(errors.columnErrors?.[2].alias).toBe('At most 19 characters.')
+    expect(errors.columnErrors?.[2]).toEqual({})
     expect(validateQuery(query({ columns: [] }), [], TYPES).columns).toBeDefined()
+  })
+
+  test('warns about an alias that RRD files store truncated', () => {
+    expect(aliasWarning('1234567890123456789')).toBeUndefined()
+    expect(aliasWarning('12345678901234567890')).toBe('RRD files store only the first 19 characters.')
+    expect(aliasWarning(undefined)).toBeUndefined()
   })
 })

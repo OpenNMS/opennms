@@ -78,10 +78,6 @@ public class JdbcDataCollectionConfigValidatorTest {
         noSql.getQueries().get(0).setQueryString(" ");
         assertMessage(noSql, "query 'nodes': the SQL statement is required");
 
-        final JdbcCollectionDto halfInstance = valid();
-        halfInstance.getQueries().get(0).setResourceType("pgDatabase");
-        assertMessage(halfInstance, "must be set together");
-
         final JdbcCollectionDto negative = valid();
         negative.getQueries().get(0).setRecheckInterval(-1);
         assertMessage(negative, "must not be negative");
@@ -97,13 +93,18 @@ public class JdbcDataCollectionConfigValidatorTest {
         badType.getQueries().get(0).getColumns().get(0).setType("float");
         assertMessage(badType, "column 1: type 'float' is not one of");
 
-        final JdbcCollectionDto longAlias = valid();
-        longAlias.getQueries().get(0).getColumns().get(0).setAlias("12345678901234567890");
-        assertMessage(longAlias, "longer than 19");
-
         final JdbcCollectionDto sameAlias = valid();
         sameAlias.getQueries().get(0).getColumns().add(sameAlias.getQueries().get(0).getColumns().get(0));
         assertMessage(sameAlias, "alias 'nodeCount' is used by more than one column");
+    }
+
+    /** The collector copes with both: the RRD persister truncates the alias, a single-row query needs no instance column. */
+    @Test
+    public void acceptsALongAliasAndAResourceTypeWithoutInstanceColumn() {
+        final JdbcCollectionDto collection = valid();
+        collection.getQueries().get(0).getColumns().get(0).setAlias("12345678901234567890");
+        collection.getQueries().get(0).setResourceType("pgDatabase");
+        assertNull(JdbcDataCollectionConfigValidator.validateCollection(collection));
     }
 
     @Test

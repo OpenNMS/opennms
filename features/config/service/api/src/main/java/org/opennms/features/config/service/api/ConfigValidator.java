@@ -21,6 +21,8 @@
  */
 package org.opennms.features.config.service.api;
 
+import org.json.JSONObject;
+
 /**
  * Checks a configuration before the configuration manager stores it, beyond what its schema checks.
  *
@@ -41,4 +43,16 @@ public interface ConfigValidator {
      * @throws org.opennms.features.config.exception.ValidationException when the configuration must not be stored
      */
     void validate(ConfigUpdateInfo info);
+
+    /**
+     * Called by the configuration upgrade before it stores a configuration imported from a file, which
+     * {@link #validate} then checks as any other write. A configuration the old code read must not be lost as a
+     * whole for one part that breaks a rule: drop just that part here, and log what was dropped and why.
+     *
+     * @param info the name and id of the configuration and the configuration as read from the file
+     * @return the configuration to store; the default returns {@code info.getConfigJson()} unchanged
+     */
+    default JSONObject prepareImport(final ConfigUpdateInfo info) {
+        return info.getConfigJson();
+    }
 }

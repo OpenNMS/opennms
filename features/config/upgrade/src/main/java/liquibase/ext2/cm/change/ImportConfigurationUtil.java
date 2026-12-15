@@ -29,6 +29,9 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
+import java.util.ServiceLoader;
+
+import org.json.JSONObject;
 
 import org.opennms.features.config.dao.api.ConfigDefinition;
 import org.opennms.features.config.dao.api.ConfigItem;
@@ -36,6 +39,7 @@ import org.opennms.features.config.dao.impl.util.OpenAPIBuilder;
 import org.opennms.features.config.exception.ConfigConversionException;
 import org.opennms.features.config.exception.ConfigRuntimeException;
 import org.opennms.features.config.service.api.ConfigUpdateInfo;
+import org.opennms.features.config.service.api.ConfigValidator;
 import org.opennms.features.config.service.api.ConfigurationManagerService;
 import org.opennms.features.config.service.api.JsonAsString;
 import org.opennms.features.config.service.util.ConfigConvertUtil;
@@ -99,6 +103,7 @@ public class ImportConfigurationUtil {
             } else {
                 throw new ConfigConversionException(String.format("Unknown file type: '%s'", fileType));
             }
+            configObject = prepareImport(configurationIdentifier, configObject);
             configurationManagerService.registerConfiguration(configurationIdentifier, configObject);
             LOG.info("Configuration {} imported.", configurationIdentifier);
         } catch (Exception e) {
@@ -107,6 +112,28 @@ public class ImportConfigurationUtil {
         // The configuration is stored now. Failing here would report a stored configuration as not imported,
         // and a rerun of the changeset would fail because the configuration already exists.
         archive(configResource, configurationIdentifier, archivePath, etcRelativePath);
+    }
+
+    /**
+     * Lets the {@link ConfigValidator}s of the schema drop the parts of the configuration they would reject, so the
+     * rest is imported, see {@link ConfigValidator#prepareImport}. They are found with {@link ServiceLoader}, like
+     * the configuration manager finds them.
+     */
+    private static JsonAsString prepareImport(final ConfigUpdateInfo configurationIdentifier, final JsonAsString configObject) {
+        JSONObject json = new JSONObject(configObject.toString());
+        boolean changed = false;
+        for (final ConfigValidator validator : ServiceLoader.load(ConfigValidator.class, ConfigValidator.class.getClassLoader())) {
+            if (!configurationIdentifier.getConfigName().equals(validator.getConfigName())) {
+                continue;
+            }
+            final JSONObject prepared = validator.prepareImport(
+                    new ConfigUpdateInfo(configurationIdentifier.getConfigName(), configurationIdentifier.getConfigId(), json));
+            if (prepared != json) {
+                json = prepared;
+                changed = true;
+            }
+        }
+        return changed ? new JsonAsString(json.toString()) : configObject;
     }
 
     private static void archive(

@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 import org.opennms.features.config.dao.api.ConfigDefinition;
 import org.opennms.features.config.service.api.ConfigUpdateInfo;
@@ -59,7 +60,9 @@ import liquibase.util.file.FilenameUtils;
  * An empty or missing directory imports nothing.</p>
  *
  * <p>A file named {@code default.xml} becomes the configuration {@code default.d}, because the id
- * {@code default} belongs to the primary file of the schema.</p>
+ * {@code default} belongs to the primary file of the schema. A file name that is not a safe id is mapped to one:
+ * every character other than a letter, digit, '.', '_' or '-' becomes '_', and so does a leading '.' or '-', so
+ * {@code my db.xml} becomes {@code my_db} and {@code -mysql.xml} becomes {@code _mysql}.</p>
  *
  * <p>With {@code failOnError="false"} a file that can't be imported (e.g. it doesn't obey the schema, or a validator
  * of the schema rejects it or its name) doesn't stop the upgrade: the error is logged, nothing is stored for it, the
@@ -74,6 +77,9 @@ public class ImportConfigDirectory extends AbstractCmChange {
 
     /** configId of a file named {@code default.xml}, sorts right after {@code default} */
     static final String RENAMED_DEFAULT_CONFIG_ID = ConfigDefinition.DEFAULT_CONFIG_ID + ".d";
+
+    private static final Pattern UNSAFE_ID_CHARACTER = Pattern.compile("[^A-Za-z0-9._-]");
+    private static final Pattern UNSAFE_ID_START = Pattern.compile("^[.-]");
 
     private String schemaId;
     private String dirPath;
@@ -111,7 +117,16 @@ public class ImportConfigDirectory extends AbstractCmChange {
     static Map<String, Resource> findConfigResources(final String dirPath) {
         final Map<String, Resource> resources = new TreeMap<>();
         for (Resource resource : findConfigFiles(stripTrailingSlash(dirPath) + "/*" + EXTENSION)) {
-            String configId = toConfigId(resource.getFilename());
+            final String fileId = toConfigId(resource.getFilename());
+            String configId = toSafeId(fileId);
+            if (configId.isEmpty()) {
+                LOG.warn("{}/{} has no name to use as the configuration id and is ignored.", dirPath, resource.getFilename());
+                continue;
+            }
+            if (!configId.equals(fileId)) {
+                LOG.warn("{}/{} is imported as configuration '{}': an id may only contain letters, digits, '.', '_' and '-', "
+                        + "and may not start with '.' or '-'.", dirPath, resource.getFilename(), configId);
+            }
             if (ConfigDefinition.DEFAULT_CONFIG_ID.equals(configId)) {
                 LOG.warn("The id '{}' is reserved for the primary configuration, {}/{} is imported as configuration '{}'.",
                         ConfigDefinition.DEFAULT_CONFIG_ID, dirPath, resource.getFilename(), RENAMED_DEFAULT_CONFIG_ID);
@@ -143,6 +158,13 @@ public class ImportConfigDirectory extends AbstractCmChange {
             name = FilenameUtils.removeExtension(name);
         }
         return FilenameUtils.removeExtension(name);
+    }
+
+    /**
+     * @return the id with every character that is not safe in a REST path or a file name replaced by '_'
+     */
+    static String toSafeId(final String id) {
+        return UNSAFE_ID_START.matcher(UNSAFE_ID_CHARACTER.matcher(id).replaceAll("_")).replaceFirst("_");
     }
 
     private static String stripTrailingSlash(final String path) {

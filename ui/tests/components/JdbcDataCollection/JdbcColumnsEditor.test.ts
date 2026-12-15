@@ -47,10 +47,17 @@ describe('JdbcColumnsEditor.vue', () => {
   })
 
   it('shows the errors of a row', () => {
-    const wrapper = mountEditor({ errors: [{}, { alias: 'At most 19 characters.' }] })
+    const wrapper = mountEditor({ errors: [{}, { alias: 'Alias is required.' }] })
 
-    expect(wrapper.find('[data-test="jdbc-column-1"]').text()).toContain('At most 19 characters.')
-    expect(wrapper.find('[data-test="jdbc-column-0"]').text()).not.toContain('At most')
+    expect(wrapper.find('[data-test="jdbc-column-1"]').text()).toContain('Alias is required.')
+    expect(wrapper.find('[data-test="jdbc-column-0"]').text()).not.toContain('Alias is required.')
+  })
+
+  it('warns about an alias longer than RRD files store, without an error', () => {
+    const wrapper = mountEditor({ modelValue: [{ name: 'a', dataSourceName: '', type: 'gauge', alias: 'an-alias-of-20-chars' }, columns[1]] })
+
+    expect(wrapper.find('[data-test="jdbc-column-alias-warning-0"]').text()).toBe('RRD files store only the first 19 characters.')
+    expect(wrapper.find('[data-test="jdbc-column-alias-warning-1"]').exists()).toBe(false)
   })
 
   it('says when there are no columns', () => {

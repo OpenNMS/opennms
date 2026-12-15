@@ -35,7 +35,7 @@ public class JdbcColumnDto {
     @Schema(description = "Attribute type: `gauge`, `counter` or `string`.", example = "gauge")
     private String type;
 
-    @Schema(description = "Name the value is stored under; at most 19 characters.", example = "OnmsNodeCount")
+    @Schema(description = "Name the value is stored under. RRD files store at most 19 characters of it, a longer alias is truncated there.", example = "OnmsNodeCount")
     private String alias;
 
     public String getName() {

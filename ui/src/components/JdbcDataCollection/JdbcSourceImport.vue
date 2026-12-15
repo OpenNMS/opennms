@@ -59,7 +59,7 @@ import TableCard from '@/components/Common/TableCard.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { JDBC_FIELD_HINTS } from '@/lib/jdbcDataCollectionHelpText'
 import { sourcePath } from '@/lib/jdbcDataCollectionRoutes'
-import { SOURCE_ID_PATTERN } from '@/lib/jdbcDataCollectionValidator'
+import { SOURCE_ID_PATTERN, SOURCE_ID_RULE } from '@/lib/jdbcDataCollectionValidator'
 import { useJdbcDataCollectionStore } from '@/stores/jdbcDataCollectionStore'
 import { OnmsButton, OnmsInputText, OnmsToggleSwitch } from '@opennms/onms-ui'
 
@@ -79,7 +79,7 @@ const isUploading = ref(false)
 const idError = computed(() => {
   const value = id.value.trim()
   return value && !SOURCE_ID_PATTERN.test(value)
-    ? 'Start with a letter or digit and use only letters, digits, \'.\', \'_\' and \'-\'.'
+    ? SOURCE_ID_RULE
     : undefined
 })
 

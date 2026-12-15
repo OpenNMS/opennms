@@ -30,13 +30,13 @@ export const JDBC_FIELD_HINTS = {
   queryName: 'Unique within the collection; also the attribute group the values are stored in.',
   recheckInterval: 'Milliseconds between checks whether the query can run; in between, the result of the last check is reused. 0 checks before every collection.',
   ifType: 'Interface types the query applies to; \'ignore\' for node-level values, \'all\' otherwise.',
-  resourceType: 'When the query returns more than one row, each row becomes a resource of this type. Set it together with the instance column.',
+  resourceType: 'When the query returns more than one row, each row becomes a resource of this type, identified by the instance column. A query returning one row stores its values on the node.',
   instanceColumn: 'Column whose value identifies the resource of a row, e.g. the database name.',
   queryString: 'The SQL statement. Its result columns are matched by name to the columns below.',
   columnName: 'Name of the column.',
   dataSourceName: 'Column label in the result set; leave empty to use the name.',
   columnType: 'gauge and counter are stored as numbers, string as a string attribute.',
-  alias: 'Name the value is stored under; at most 19 characters.'
+  alias: 'Name the value is stored under, unique within the query. RRD files store at most 19 characters of it.'
 }
 
 export const SOURCES_HELP = 'A source is one stored JDBC data collection configuration. The source \'default\' holds the former jdbc-datacollection-config.xml, and every former file of jdbc-datacollection.d became a source of the same name. The JdbcCollector sees all sources merged: \'default\' first, then the others sorted by id. A collectd service selects one collection with its \'collection\' parameter. Changes take effect with the next collection.'

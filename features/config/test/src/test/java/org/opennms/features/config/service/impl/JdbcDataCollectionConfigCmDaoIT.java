@@ -198,20 +198,30 @@ public class JdbcDataCollectionConfigCmDaoIT {
     @Test
     public void configurationTheCollectorCannotUseIsRejected() {
         // the same checks for every write path, e.g. /rest/cm, which goes straight to the configuration manager
-        final JSONObject tooLongAlias = new JSONObject(ConfigConvertUtil.objectToJson(dao.getConfig("postgresql")));
-        tooLongAlias.getJSONArray("jdbc-collection").getJSONObject(0)
-                .getJSONObject("queries").getJSONArray("query").getJSONObject(0)
-                .getJSONObject("columns").getJSONArray("column").getJSONObject(0)
-                .put("alias", "an-alias-longer-than-rrdtool-allows");
-        final ValidationException tooLong = assertThrows(ValidationException.class,
-                () -> cm.registerConfiguration(CONFIG_NAME, "bad", new JsonAsString(tooLongAlias.toString())));
-        assertThat(tooLong.getMessage(), containsString("an-alias-longer-than-rrdtool-allows"));
+        final JSONObject badRra = new JSONObject(ConfigConvertUtil.objectToJson(dao.getConfig("postgresql")));
+        badRra.getJSONArray("jdbc-collection").getJSONObject(0).getJSONObject("rrd").getJSONArray("rra").put(0, "RRA:SUM:0.5:1:2016");
+        final ValidationException rejected = assertThrows(ValidationException.class,
+                () -> cm.registerConfiguration(CONFIG_NAME, "bad", new JsonAsString(badRra.toString())));
+        assertThat(rejected.getMessage(), containsString("RRA:SUM:0.5:1:2016"));
 
         final String valid = ConfigConvertUtil.objectToJson(dao.getConfig("mysql"));
         final ValidationException badId = assertThrows(ValidationException.class,
                 () -> cm.registerConfiguration(CONFIG_NAME, "../evil", new JsonAsString(valid)));
         assertThat(badId.getMessage(), containsString("../evil"));
         assertThat(cm.getConfigIds(CONFIG_NAME), equalTo(Set.of(ConfigDefinition.DEFAULT_CONFIG_ID, "mysql", "postgresql")));
+    }
+
+    /** The RRD persister truncates an alias longer than RRDtool allows, so it is stored with a warning only. */
+    @Test
+    public void tooLongAliasIsStored() {
+        final JSONObject tooLongAlias = new JSONObject(ConfigConvertUtil.objectToJson(dao.getConfig("postgresql")));
+        tooLongAlias.getJSONArray("jdbc-collection").getJSONObject(0)
+                .getJSONObject("queries").getJSONArray("query").getJSONObject(0)
+                .getJSONObject("columns").getJSONArray("column").getJSONObject(0)
+                .put("alias", "an-alias-longer-than-rrdtool-allows");
+        cm.updateConfiguration(CONFIG_NAME, "postgresql", new JsonAsString(tooLongAlias.toString()), true);
+        assertThat(dao.getDataCollectionByName("PostgreSQL").getQueries().get(0).getJdbcColumns().get(0).getAlias(),
+                equalTo("an-alias-longer-than-rrdtool-allows"));
     }
 
     @Test

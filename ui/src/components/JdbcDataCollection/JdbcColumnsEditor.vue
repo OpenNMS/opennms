@@ -66,6 +66,11 @@
               @update:modelValue="update(index, 'alias', $event)"
             />
             <small v-if="errors[index]?.alias" class="error">{{ errors[index].alias }}</small>
+            <small
+              v-else-if="aliasWarning(column.alias)"
+              class="alias-warning"
+              :data-test="`jdbc-column-alias-warning-${index}`"
+            >{{ aliasWarning(column.alias) }}</small>
           </td>
           <td>
             <OnmsIconButton
@@ -89,6 +94,7 @@
 
 <script setup lang="ts">
 import { JDBC_FIELD_HINTS } from '@/lib/jdbcDataCollectionHelpText'
+import { aliasWarning } from '@/lib/jdbcDataCollectionValidator'
 import { getDefaultColumn } from '@/stores/jdbcDataCollectionStore'
 import type { JdbcColumn, JdbcColumnErrors } from '@/types/jdbcDataCollection'
 import { OnmsButton, OnmsIcon, OnmsIconButton, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
@@ -157,8 +163,13 @@ const remove = (index: number) => {
     color: var(--p-red-500);
   }
 
-  .error {
+  .error,
+  .alias-warning {
     display: block;
+  }
+
+  .alias-warning {
+    color: var(--p-orange-600);
   }
 
   .empty {

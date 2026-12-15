@@ -57,10 +57,10 @@ import org.springframework.util.FileSystemUtils;
 
 /**
  * The upgrade imports the JDBC data collection files through the configuration manager, which runs the
- * {@link org.opennms.netmgt.dao.jaxb.JdbcDataCollectionConfigValidator} although no DAO has started: a file the
- * collector can't use is not imported and stays in etc/, so nothing is stored that later edits would be rejected for.
- * The DAO in the context registers no validation of its own. The upgrade module itself can't test this, it can't
- * depend on the jdbc-collector.
+ * {@link org.opennms.netmgt.dao.jaxb.JdbcDataCollectionConfigValidator} although no DAO has started. What the
+ * collector copes with is imported; a collection it can't use is left out, the other collections of its file are
+ * imported, so nothing is stored that later edits would be rejected for. The DAO in the context registers no
+ * validation of its own. The upgrade module itself can't test this, it can't depend on the jdbc-collector.
  */
 @RunWith(OpenNMSJUnit4ClassRunner.class)
 @TestExecutionListeners({TemporaryDatabaseExecutionListener.class})
@@ -118,39 +118,66 @@ public class JdbcDataCollectionUpgradeIT implements TemporaryDatabaseAware<Tempo
         FileSystemUtils.deleteRecursively(opennmsHome);
     }
 
+    /** The RRD persister truncates an alias longer than RRDtool allows, as it did before the upgrade. */
     @Test
-    public void filesTheCollectorCannotUseAreNotImported() throws Exception {
+    public void tooLongAliasesAreImported() throws Exception {
         Files.writeString(etcDir.resolve("jdbc-datacollection-config.xml"),
                 withTooLongAlias(ASSEMBLY_ETC + "jdbc-datacollection-config.xml", "OnmsEventCount"));
         Files.writeString(includeDir.resolve("postgresql.xml"),
                 withTooLongAlias(ASSEMBLY_ETC + "jdbc-datacollection.d/postgresql.xml", "spcname"));
-        Files.copy(Path.of(ASSEMBLY_ETC + "jdbc-datacollection.d/mysql.xml"), includeDir.resolve("mysql.xml"));
-
-        runUpgrade();
-
-        assertThat(cm.getConfigIds(CONFIG_NAME), equalTo(Set.of("mysql")));
-        assertThat(Files.exists(etcDir.resolve("jdbc-datacollection-config.xml")), equalTo(true));
-        assertThat(Files.exists(includeDir.resolve("postgresql.xml")), equalTo(true));
-        assertThat(Files.exists(includeDir.resolve("mysql.xml")), equalTo(false));
-
-        // what was imported can be edited
-        cm.updateConfiguration(CONFIG_NAME, "mysql", new JsonAsString(cm.getJSONStrConfiguration(CONFIG_NAME, "mysql").get()), true);
-    }
-
-    /**
-     * A file whose name is not an id the REST API accepts is not imported and stays in etc/, the others are imported.
-     */
-    @Test
-    public void fileWithInvalidIdIsNotImported() throws Exception {
-        Files.copy(Path.of(ASSEMBLY_ETC + "jdbc-datacollection-config.xml"), etcDir.resolve("jdbc-datacollection-config.xml"));
-        Files.copy(Path.of(ASSEMBLY_ETC + "jdbc-datacollection.d/postgresql.xml"), includeDir.resolve("postgresql.xml"));
-        Files.copy(Path.of(ASSEMBLY_ETC + "jdbc-datacollection.d/mysql.xml"), includeDir.resolve("-mysql.xml"));
 
         runUpgrade();
 
         assertThat(cm.getConfigIds(CONFIG_NAME), equalTo(Set.of(ConfigDefinition.DEFAULT_CONFIG_ID, "postgresql")));
-        assertThat(Files.exists(includeDir.resolve("-mysql.xml")), equalTo(true));
+        assertThat(cm.getJSONStrConfiguration(CONFIG_NAME, "postgresql").get(), containsString(TOO_LONG_ALIAS));
+        assertThat(Files.exists(etcDir.resolve("jdbc-datacollection-config.xml")), equalTo(false));
         assertThat(Files.exists(includeDir.resolve("postgresql.xml")), equalTo(false));
+
+        // what was imported can be edited
+        cm.updateConfiguration(CONFIG_NAME, "postgresql", new JsonAsString(cm.getJSONStrConfiguration(CONFIG_NAME, "postgresql").get()), true);
+    }
+
+    /**
+     * A collection the collector can't use is left out, the other collections of its file are imported, and the
+     * file is archived like any other.
+     */
+    @Test
+    public void onlyTheCollectionTheCollectorCannotUseIsLeftOut() throws Exception {
+        final String xml = Files.readString(Path.of(ASSEMBLY_ETC + "jdbc-datacollection.d/mysql.xml"), StandardCharsets.UTF_8);
+        final String broken = "  <jdbc-collection name=\"NoRrd\">\n"
+                + "    <queries>\n"
+                + "      <query name=\"q\" ifType=\"ignore\">\n"
+                + "        <statement><queryString>SELECT 1 AS one</queryString></statement>\n"
+                + "        <columns><column name=\"one\" type=\"gauge\" alias=\"one\"/></columns>\n"
+                + "      </query>\n"
+                + "    </queries>\n"
+                + "  </jdbc-collection>\n";
+        assertThat(xml, containsString("</jdbc-datacollection-config>"));
+        Files.writeString(includeDir.resolve("mysql.xml"), xml.replace("</jdbc-datacollection-config>", broken + "</jdbc-datacollection-config>"));
+
+        runUpgrade();
+
+        assertThat(cm.getConfigIds(CONFIG_NAME), equalTo(Set.of("mysql")));
+        final String stored = cm.getJSONStrConfiguration(CONFIG_NAME, "mysql").get();
+        assertThat(stored, containsString("MySQL-Global-Stats"));
+        assertThat(stored.contains("NoRrd"), equalTo(false));
+        assertThat(Files.exists(includeDir.resolve("mysql.xml")), equalTo(false));
+    }
+
+    /**
+     * A file whose name is not an id the REST API accepts is imported under one it accepts.
+     */
+    @Test
+    public void fileWithUnsafeNameIsImportedUnderSafeId() throws Exception {
+        Files.copy(Path.of(ASSEMBLY_ETC + "jdbc-datacollection-config.xml"), etcDir.resolve("jdbc-datacollection-config.xml"));
+        Files.copy(Path.of(ASSEMBLY_ETC + "jdbc-datacollection.d/postgresql.xml"), includeDir.resolve("_custom.xml"));
+        Files.copy(Path.of(ASSEMBLY_ETC + "jdbc-datacollection.d/mysql.xml"), includeDir.resolve("-mysql.xml"));
+
+        runUpgrade();
+
+        assertThat(cm.getConfigIds(CONFIG_NAME), equalTo(Set.of(ConfigDefinition.DEFAULT_CONFIG_ID, "_custom", "_mysql")));
+        assertThat(Files.exists(includeDir.resolve("_custom.xml")), equalTo(false));
+        assertThat(Files.exists(includeDir.resolve("-mysql.xml")), equalTo(false));
     }
 
     private void runUpgrade() throws Exception {

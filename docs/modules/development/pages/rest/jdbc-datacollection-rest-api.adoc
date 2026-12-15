@@ -118,11 +118,12 @@ These fields are ignored on writes.
 
 Besides the schema, a write is checked for:
 
-* a source id of letters, digits, `.`, `_` and `-`, starting with a letter or digit
+* a source id of letters, digits, `.`, `_` and `-`, starting with a letter, digit or `_`
 * a positive RRD step and at least one RRA of the form `RRA:<AVERAGE|MIN|MAX|LAST>:<xff>:<steps>:<rows>`
 * query names unique within their collection, a non-empty SQL statement, and an interface type
-* a resource type and an instance column set together, for queries returning more than one row
-* at least one column per query, of type `gauge`, `counter` or `string`, with an alias of at most 19 characters, unique within the query
+* at least one column per query, of type `gauge`, `counter` or `string`, with an alias unique within the query
+
+An alias longer than 19 characters is accepted: RRD files store it truncated to 19 characters, and the log shows a warning.
 
 === Uploads
 

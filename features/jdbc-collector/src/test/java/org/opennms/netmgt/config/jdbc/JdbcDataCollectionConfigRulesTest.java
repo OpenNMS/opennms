@@ -23,8 +23,10 @@ package org.opennms.netmgt.config.jdbc;
 
 import static org.junit.Assert.assertThat;
 import static org.hamcrest.CoreMatchers.containsString;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.InputStream;
 
@@ -46,6 +48,7 @@ public class JdbcDataCollectionConfigRulesTest {
     public void shippedConfigurationsPass() throws Exception {
         for (final String file : SHIPPED) {
             assertNull(file, JdbcDataCollectionConfigRules.validate(load(file)));
+            assertTrue(file, JdbcDataCollectionConfigRules.warnings(load(file)).isEmpty());
         }
     }
 
@@ -54,6 +57,9 @@ public class JdbcDataCollectionConfigRulesTest {
         assertNull(JdbcDataCollectionConfigRules.validateSourceId("default"));
         assertNull(JdbcDataCollectionConfigRules.validateSourceId("default.d"));
         assertNull(JdbcDataCollectionConfigRules.validateSourceId("my_db-1.2"));
+        // a former jdbc-datacollection.d/_custom.xml
+        assertNull(JdbcDataCollectionConfigRules.validateSourceId("_custom"));
+        assertNotNull(JdbcDataCollectionConfigRules.validateSourceId(".hidden"));
         assertNotNull(JdbcDataCollectionConfigRules.validateSourceId(null));
         assertNotNull(JdbcDataCollectionConfigRules.validateSourceId(""));
         assertNotNull(JdbcDataCollectionConfigRules.validateSourceId("-mysql"));
@@ -69,11 +75,27 @@ public class JdbcDataCollectionConfigRulesTest {
         assertThat(JdbcDataCollectionConfigRules.validate(config), containsString("the type is required"));
     }
 
+    /** The RRD persister truncates it, other time series strategies store it as is. */
     @Test
-    public void tooLongAliasIsRejected() throws Exception {
+    public void tooLongAliasIsOnlyAWarning() throws Exception {
         final JdbcDataCollectionConfig config = load("jdbc-datacollection.d/postgresql.xml");
         firstColumn(config).setAlias("twenty-characters-xx");
-        assertThat(JdbcDataCollectionConfigRules.validate(config), containsString("longer than 19 characters"));
+        assertNull(JdbcDataCollectionConfigRules.validate(config));
+        assertEquals(1, JdbcDataCollectionConfigRules.warnings(config).size());
+        assertThat(JdbcDataCollectionConfigRules.warnings(config).get(0), containsString("longer than 19 characters"));
+    }
+
+    /** A query that returns one row stores its values on the node and reads neither. */
+    @Test
+    public void resourceTypeWithoutInstanceColumnIsAccepted() throws Exception {
+        final JdbcDataCollectionConfig config = load("jdbc-datacollection.d/postgresql.xml");
+        final JdbcQuery query = config.getJdbcDataCollections().get(0).getQueries().get(0);
+        query.setResourceType("pgTableSpace");
+        query.setInstanceColumn(null);
+        assertNull(JdbcDataCollectionConfigRules.validate(config));
+        query.setResourceType(null);
+        query.setInstanceColumn("spcname");
+        assertNull(JdbcDataCollectionConfigRules.validate(config));
     }
 
     @Test

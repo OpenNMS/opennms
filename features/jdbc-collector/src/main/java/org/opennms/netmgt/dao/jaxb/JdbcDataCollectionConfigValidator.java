@@ -21,14 +21,21 @@
  */
 package org.opennms.netmgt.dao.jaxb;
 
+import java.util.HashSet;
+import java.util.Set;
+
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.opennms.features.config.exception.ConfigConversionException;
 import org.opennms.features.config.exception.ValidationException;
 import org.opennms.features.config.service.api.ConfigUpdateInfo;
 import org.opennms.features.config.service.api.ConfigValidator;
 import org.opennms.features.config.service.util.ConfigConvertUtil;
+import org.opennms.netmgt.config.jdbc.JdbcDataCollection;
 import org.opennms.netmgt.config.jdbc.JdbcDataCollectionConfig;
 import org.opennms.netmgt.config.jdbc.JdbcDataCollectionConfigRules;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Rejects JDBC data collection configurations that pass the schema but that the collector can't use: a column type
@@ -37,9 +44,15 @@ import org.opennms.netmgt.config.jdbc.JdbcDataCollectionConfigRules;
  *
  * <p>The configuration manager finds it with {@link java.util.ServiceLoader} and runs it on every write: the v2 and
  * the {@code /rest/cm} REST APIs, the DAO, and the import of the configuration upgrade, which runs before the DAO
- * has started.</p>
+ * has started. The upgrade first drops the collections that break a rule, see {@link #prepareImport}, so the other
+ * collections of a file are still imported.</p>
  */
 public class JdbcDataCollectionConfigValidator implements ConfigValidator {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JdbcDataCollectionConfigValidator.class);
+
+    /** the JSON key of the collections, see {@link JdbcDataCollectionConfig} */
+    static final String COLLECTIONS = "jdbc-collection";
 
     @Override
     public String getConfigName() {
@@ -66,5 +79,53 @@ public class JdbcDataCollectionConfigValidator implements ConfigValidator {
         if (problem != null) {
             throw new ValidationException(problem);
         }
+        for (final String warning : JdbcDataCollectionConfigRules.warnings(config)) {
+            LOG.warn("JDBC data collection configuration {}: {}", info.getConfigId(), warning);
+        }
+    }
+
+    /**
+     * Drops the collections that {@link #validate} would reject, and every collection after the first of the same
+     * name, which the collector ignored, and logs each with the reason. The old DAO read files without any checks,
+     * and a collection the collector can't run must not keep the other collections of its file from being imported.
+     */
+    @Override
+    public JSONObject prepareImport(final ConfigUpdateInfo info) {
+        final JSONObject json = info.getConfigJson();
+        final JSONArray collections = json == null ? null : json.optJSONArray(COLLECTIONS);
+        if (collections == null) {
+            return json;
+        }
+        final JSONArray kept = new JSONArray();
+        final Set<String> names = new HashSet<>();
+        for (int i = 0; i < collections.length(); i++) {
+            final Object entry = collections.get(i);
+            String problem;
+            try {
+                final JdbcDataCollection collection = ConfigConvertUtil.jsonToObject(entry.toString(), JdbcDataCollection.class);
+                problem = JdbcDataCollectionConfigRules.validateCollection(collection);
+                if (problem == null) {
+                    final String name = collection.getName().trim();
+                    if (!names.add(name)) {
+                        problem = "Collection '" + name + "' is defined more than once.";
+                    }
+                }
+            } catch (final ConfigConversionException e) {
+                problem = ConfigConvertUtil.rootCauseMessage(e);
+            }
+            if (problem == null) {
+                kept.put(entry);
+            } else {
+                final String name = entry instanceof JSONObject ? ((JSONObject) entry).optString("name", "") : "";
+                LOG.warn("JDBC data collection configuration {}: collection {} is not imported, the collector can't use it: {}",
+                        info.getConfigId(), name.isBlank() ? String.valueOf(i + 1) : "'" + name.trim() + "'", problem);
+            }
+        }
+        if (kept.length() == collections.length()) {
+            return json;
+        }
+        final JSONObject result = new JSONObject(json.toString());
+        result.put(COLLECTIONS, kept);
+        return result;
     }
 }
