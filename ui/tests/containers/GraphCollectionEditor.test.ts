@@ -24,6 +24,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 import GraphCollectionEditor from '@/containers/GraphCollectionEditor.vue'
 
 const {
@@ -370,6 +371,25 @@ describe('GraphCollectionEditor.vue', () => {
     expect(rows(wrapper)).toEqual([])
   })
 
+  it('keeps the newer collection when an earlier load finishes last', async () => {
+    let releaseFirst: (value: unknown) => void = () => {}
+    getGraphCollection
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        releaseFirst = resolve
+      }))
+      .mockResolvedValueOnce({ success: true, message: '', payload: { collection: { ...stored, id: 5, title: 'Second' }, etag: '"s"' }})
+    const wrapper = await mountEditor({ id: '4' })
+
+    await wrapper.setProps({ id: '5' })
+    await flushPromises()
+    releaseFirst({ success: true, message: '', payload: { collection: stored, etag: '"v1"' }})
+    await flushPromises()
+
+    expect((wrapper.find('[data-test="title"]').element as HTMLInputElement).value).toBe('Second')
+    expect(pageItemName.value).toBe('Second')
+    wrapper.unmount()
+  })
+
   it('goes back to the view when editing and to the list when creating', async () => {
     const wrapper = await mountEditor({ id: '4' })
     await wrapper.find('[data-test="cancel"]').trigger('click')
@@ -377,5 +397,35 @@ describe('GraphCollectionEditor.vue', () => {
     const fresh = await mountEditor()
     await fresh.find('[data-test="cancel"]').trigger('click')
     expect(push).toHaveBeenLastCalledWith('/graph-collections')
+  })
+
+  describe('page title', () => {
+    it('titles the page with the saved collection title, not what is being typed', async () => {
+      const wrapper = await mountEditor({ id: '4' })
+
+      expect(pageItemName.value).toBe('Core')
+
+      await wrapper.find('[data-test="title"]').setValue('Edited')
+      expect(pageItemName.value).toBe('Core')
+
+      wrapper.unmount()
+    })
+
+    it('has no item name for a new collection', async () => {
+      const wrapper = await mountEditor()
+
+      expect(pageItemName.value).toBeNull()
+
+      wrapper.unmount()
+    })
+
+    it('has no item name for a copy, which is not saved yet', async () => {
+      query.from = '4'
+      const wrapper = await mountEditor()
+
+      expect(pageItemName.value).toBeNull()
+
+      wrapper.unmount()
+    })
   })
 })

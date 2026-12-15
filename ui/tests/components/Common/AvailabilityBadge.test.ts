@@ -18,11 +18,16 @@ describe('AvailabilityBadge.vue', () => {
     expect(wrapper.element.tagName).toBe('SPAN')
     expect(wrapper.classes()).toEqual(['availability-badge'])
     expect(wrapper.attributes('data-level')).toBeUndefined()
+    expect(wrapper.find('[data-test="availability-level"]').exists()).toBe(false)
+    expect(wrapper.text()).toBe('Unmanaged')
   })
 
-  it('renders the text', () => {
+  it('renders the figure, then its level as text for assistive technology', () => {
     const wrapper = mount(AvailabilityBadge, { props: { text: '98.76%', level: 'warning' }})
+    const level = wrapper.get('[data-test="availability-level"]')
 
-    expect(wrapper.text()).toBe('98.76%')
+    expect(level.classes()).toContain('visually-hidden')
+    expect(level.text()).toBe('(warning)')
+    expect(wrapper.element.textContent).toBe('98.76% (warning)')
   })
 })

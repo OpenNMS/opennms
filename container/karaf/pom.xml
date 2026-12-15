@@ -247,16 +247,21 @@
                         </configuration>
                     </execution>
                     <execution>
-                        <!-- NMS-19841 (filed upstream as apache/karaf#2808):
-                             org.apache.karaf.features.core's SimpleDownloadTask stages
-                             wrap:/blueprint:/spring: bundle URLs (e.g.
-                             wrap:mvn:.../protobuf-java/...) via an unsynchronized
-                             delete-then-renameTo, so two overlapping resolutions of the
-                             same URL can delete the file out from under a reader that is
-                             mid-open, raising FileNotFoundException at runtime. Replace it
-                             with the patched jar from container/karaf-features-core-patch,
-                             built the same way as the pax-url-aether replacement above. -->
-                        <id>replace-racy-karaf-features-core</id>
+                        <!-- org.apache.karaf.features.core needs two fixes Karaf does not
+                             ship yet, so replace it with the patched jar from
+                             container/karaf-features-core-patch, the same way as the
+                             pax-url-aether replacement above:
+                             - NMS-19841 (filed upstream as apache/karaf#2808): its
+                               SimpleDownloadTask stages wrap:/blueprint:/spring: bundle URLs
+                               (e.g. wrap:mvn:.../protobuf-java/...) via an unsynchronized
+                               delete-then-renameTo, so two overlapping resolutions of the
+                               same URL can delete the file out from under a reader that is
+                               mid-open, raising FileNotFoundException at runtime.
+                             - it embeds a private copy of Jackson affected by
+                               CVE-2026-68494, CVE-2026-89425, CVE-2026-54512,
+                               CVE-2026-54513, CVE-2026-68497, CVE-2026-91776 and
+                               CVE-2026-91777. -->
+                        <id>replace-patched-karaf-features-core</id>
                         <phase>compile</phase>
                         <goals>
                             <goal>copy</goal>
@@ -531,6 +536,24 @@
         <dependency>
             <groupId>junit</groupId>
             <artifactId>junit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- build-order only: makes the reactor (and -am) build the patch modules whose
+             JARs the replace-* dependency:copy executions put into system/.
+             test scope, because karaf-maven-plugin turns compile/runtime/provided
+             dependencies into startup/boot/installed bundles and ignores test. -->
+        <dependency>
+            <groupId>org.opennms.container</groupId>
+            <artifactId>org.opennms.container.pax-url-aether-patch</artifactId>
+            <version>${project.version}</version>
+            <type>jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.opennms.container</groupId>
+            <artifactId>org.opennms.container.karaf-features-core-patch</artifactId>
+            <version>${project.version}</version>
+            <type>jar</type>
             <scope>test</scope>
         </dependency>
     </dependencies>

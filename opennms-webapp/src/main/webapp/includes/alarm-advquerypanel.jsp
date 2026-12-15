@@ -38,6 +38,7 @@
 <%@ page import="org.opennms.web.alarm.filter.ServiceOrFilter" %>
 <%@ page import="org.opennms.web.alarm.filter.ServiceFilter" %>
 <%@ page import="org.opennms.web.alarm.filter.NodeNameLikeFilter" %>
+<%@ page import="org.opennms.web.alarm.filter.PartialUEIFilter" %>
 <%@ page import="org.opennms.web.alarm.filter.AlarmTextFilter" %>
 <%@ page import="org.opennms.web.alarm.filter.LogMessageSubstringFilter" %>
 <%@ page import="org.opennms.web.alarm.filter.IPAddrLikeFilter" %>
@@ -88,6 +89,7 @@
     String prefillAlarmText = "";
     String prefillIpLike = "";
     String prefillNodeName = "";
+    String prefillPartialUei = "";
     String prefillSituation = "any";
     String prefillCategory = "";
     boolean prefillNestedCategoryNot = false;
@@ -172,6 +174,8 @@
                 }
             } else if (filter instanceof NodeNameLikeFilter) {
                 prefillNodeName = ((NodeNameLikeFilter) filter).getValue();
+            } else if (filter instanceof PartialUEIFilter) {
+                prefillPartialUei = ((PartialUEIFilter) filter).getUEI();
             } else if (filter instanceof IPAddrLikeFilter) {
                 prefillIpLike = ((IPAddrLikeFilter) filter).getValue();
             } else if (filter instanceof SituationFilter) {
@@ -298,6 +302,7 @@
         alarmtext: '<%= Encode.forJavaScript(prefillAlarmText) %>',
         iplike: '<%= Encode.forJavaScript(prefillIpLike) %>',
         nodenamelike: '<%= Encode.forJavaScript(prefillNodeName) %>',
+        partialuei: '<%= Encode.forJavaScript(prefillPartialUei) %>',
         sortby: '<%= Encode.forJavaScript(prefillSortStyle) %>',
         limit: '<%= prefillLimit %>',
         situation: '<%= Encode.forJavaScript(prefillSituation) %>',
@@ -341,6 +346,7 @@
         form.querySelector('[name="alarmtext"]').value = s.alarmtext;
         form.querySelector('[name="iplike"]').value = s.iplike;
         form.querySelector('[name="nodenamelike"]').value = s.nodenamelike;
+        form.querySelector('[name="partialuei"]').value = s.partialuei;
         form.querySelector('[name="sortby"]').value = s.sortby;
         form.querySelector('[name="limit"]').value = s.limit;
         form.querySelector('[name="situation"]').value = s.situation;
@@ -404,7 +410,7 @@
 
     window.resetAdvancedSearch = function() {
         applyState({
-            alarmtext: '', iplike: '', nodenamelike: '',
+            alarmtext: '', iplike: '', nodenamelike: '', partialuei: '',
             sortby: 'id', limit: '20', situation: 'any', category: '',
             nestedCategoryNot: false,
             severities: [], services: [],
@@ -445,6 +451,11 @@
 	<div class="form-group col-sm-6">
 		<label for="nodenamelike">Node Label Contains</label>
 		<input class="form-control" type="text" name="nodenamelike" value="<%= Encode.forHtmlAttribute(prefillNodeName) %>" />
+	</div>
+
+	<div class="form-group col-sm-6">
+		<label for="partialuei">Alarm UEI Contains</label>
+		<input class="form-control" type="text" name="partialuei" value="<%= Encode.forHtmlAttribute(prefillPartialUei) %>" />
 	</div>
 
     <div class="form-group col-sm-6">

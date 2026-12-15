@@ -49,6 +49,7 @@ import org.opennms.web.alarm.filter.LogMessageMatchesAnyFilter;
 import org.opennms.web.alarm.filter.LogMessageSubstringFilter;
 import org.opennms.web.alarm.filter.NodeLocationFilter;
 import org.opennms.web.alarm.filter.NodeNameLikeFilter;
+import org.opennms.web.alarm.filter.PartialUEIFilter;
 import org.opennms.web.alarm.filter.ServiceFilter;
 import org.opennms.web.alarm.filter.SeverityFilter;
 import org.opennms.web.alarm.filter.SituationFilter;
@@ -77,7 +78,7 @@ public class AlarmQueryServlet extends HttpServlet {
      * The list of parameters that are extracted by this servlet and not passed
      * on to the {@link AlarmFilterController AlarmFilterController}.
      */
-    protected static String[] IGNORE_LIST = new String[]{"situation", "alarmtext", "msgsub", "msgmatchany", "nodenamelike", "service", "iplike", "severity", "relativetime", "usebeforetime", "beforehour", "beforeminute", "beforeampm", "beforedate", "beforemonth", "beforeyear", "useaftertime", "afterhour", "afterminute", "afterampm", "afterdate", "aftermonth", "afteryear", "category", "_csrf"};
+    protected static String[] IGNORE_LIST = new String[]{"situation", "alarmtext", "msgsub", "msgmatchany", "nodenamelike", "partialuei", "service", "iplike", "severity", "relativetime", "usebeforetime", "beforehour", "beforeminute", "beforeampm", "beforedate", "beforemonth", "beforeyear", "useaftertime", "afterhour", "afterminute", "afterampm", "afterdate", "aftermonth", "afteryear", "category", "_csrf"};
 
     /**
      * The URL for the {@link AlarmFilterController AlarmFilterController}. The
@@ -133,6 +134,12 @@ public class AlarmQueryServlet extends HttpServlet {
         String nodeNameLike = WebSecurityUtils.sanitizeString(request.getParameter("nodenamelike"));
         if (nodeNameLike != null && nodeNameLike.length() > 0) {
             filterArray.add(new NodeNameLikeFilter(nodeNameLike));
+        }
+
+        // convenient syntax for PartialUEIFilter
+        String partialUEI = WebSecurityUtils.sanitizeString(request.getParameter("partialuei"));
+        if (partialUEI != null && partialUEI.length() > 0) {
+            filterArray.add(new PartialUEIFilter(partialUEI));
         }
 
         // convenient syntax for ServiceFilter

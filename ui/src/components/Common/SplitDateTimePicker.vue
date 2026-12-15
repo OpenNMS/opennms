@@ -73,13 +73,4 @@ const join = (day: string, time: string) => `${day}T${time}`
 .time-input {
   width: 7.5rem;
 }
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
 </style>

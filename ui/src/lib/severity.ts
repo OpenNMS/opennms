@@ -38,9 +38,9 @@ const nameOf = (severity: string | null | undefined): OnmsSeverityName | undefin
 }
 
 /**
- * The severities with a look of their own: an icon and its color (the --onms-severity-<key>-bg/-fg
- * tokens, which severityColorVar names too). Every other severity (cleared, one that is unknown or
- * missing) is `none`, which is grey.
+ * The severities with colors of their own (the --onms-severity-<key>-bg/-fg tokens, which
+ * severityColorVar names too). Every other severity (cleared, one that is unknown or missing) is
+ * `none`, which is grey. SeverityIcon draws each key's symbol, and gives Cleared one of its own.
  */
 export type SeverityKey = 'none' | 'indeterminate' | 'normal' | 'warning' | 'minor' | 'major' | 'critical'
 
@@ -52,6 +52,9 @@ export const severityKey = (severity: string | null | undefined): SeverityKey =>
 
   return KEYS.find(k => k === key) ?? 'none'
 }
+
+/** Whether the severity, in any case, is Cleared. */
+export const isClearedSeverity = (severity: string | null | undefined): boolean => nameOf(severity) === 'CLEARED'
 
 /** A severity name for people to read, for example "Major"; "Unknown" for one OpenNMS does not have. */
 export const severityName = (severity: string | null | undefined): string => {
@@ -97,7 +100,7 @@ export const highestSeverity = (severities: Iterable<string | null | undefined>)
  * does not have; undefined when nothing is left. Used to roll a node's alarms up to one color.
  */
 export const rollUpSeverity = (severities: Iterable<string | null | undefined>): OnmsSeverityName | undefined =>
-  highestSeverity([...severities].filter(severity => nameOf(severity) !== 'CLEARED'))
+  highestSeverity([...severities].filter(severity => !isClearedSeverity(severity)))
 
 /** The part of an alarm that rolls up per node. */
 export interface NodeSeverityAlarm {

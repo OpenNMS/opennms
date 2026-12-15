@@ -27,11 +27,13 @@ public class Feature {
     private final String name;
     private final String version;
     private final String karDependency;
+    private final String source;
 
     private Feature(Builder builder) {
         this.name = builder.name;
         this.version = builder.version;
         this.karDependency = builder.karDependency;
+        this.source = builder.source;
     }
 
     public static Builder builder() {
@@ -42,6 +44,7 @@ public class Feature {
         private String name;
         private String version;
         private String karDependency;
+        private String source;
 
         public Builder withName(String name) {
             this.name = name;
@@ -55,6 +58,15 @@ public class Feature {
 
         public Builder withKarDependency(String karDependency) {
             this.karDependency = karDependency;
+            return this;
+        }
+
+        /**
+         * Where the feature was listed, for example {@code etc/featuresBoot.d/kafka.boot}.
+         * Used only in messages: it is not part of {@link Feature#equals(Object)}.
+         */
+        public Builder withSource(String source) {
+            this.source = source;
             return this;
         }
 
@@ -74,6 +86,10 @@ public class Feature {
 
     public String getKarDependency() {
         return karDependency;
+    }
+
+    public String getSource() {
+        return source;
     }
 
     public String toInstallString() {

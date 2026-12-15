@@ -181,10 +181,10 @@ A missing or blank `name` returns `400`.
 |===
 | Path form | Query form
 
-| `GET /groups/{name}` | `GET /groups/item?name={name}`
-| `PUT /groups/{name}` | `PUT /groups/item?name={name}`
-| `POST /groups/{name}/rename` | `POST /groups/item/rename?name={name}`
-| `DELETE /groups/{name}` | `DELETE /groups/item?name={name}`
+| `GET /groups/\{name}` | `GET /groups/item?name=\{name}`
+| `PUT /groups/\{name}` | `PUT /groups/item?name=\{name}`
+| `POST /groups/\{name}/rename` | `POST /groups/item/rename?name=\{name}`
+| `DELETE /groups/\{name}` | `DELETE /groups/item?name=\{name}`
 |===
 
 New group names with those characters, and the reserved names, are still refused on create and on rename, so renaming a group such as `ops/east` to a valid name is the way out of them.

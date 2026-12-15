@@ -69,3 +69,19 @@ The provided `default` menu, for example, has operations more often
 performed by users at the top; more advanced options below;
 administrative options below that; and the Lock Menu option at the bottom.
 |===
+
+[[menu-customize]]
+== Customize the side menu
+
+The side menu is defined in `$\{OPENNMS_HOME}/jetty-webapps/opennms/WEB-INF/menu/menu-template.json`.
+Changes take effect when you reload the browser page.
+
+* `menu-template-default.json` in the same directory is the default menu. Do not edit it. To restore the default menu, copy it over `menu-template.json`.
+* Package upgrades replace both files. Keep a copy of a customized `menu-template.json`, and apply your changes to the new file after the upgrade.
+* In a container, put the file at `menu/menu-template.json` under `/opt/opennms-jetty-webinf-overlay`. Compare it with `menu-template-default.json` after an upgrade.
+* The `roles` attribute of an entry sets who sees the entry. It does not control access to the page.
+* The "Open ..." results of the central search come from the same file and follow the same `roles`. They are cached for each user for up to 5 minutes.
+* The `locationMatch` attribute is ignored.
+
+Pages that are shown inside an iframe do not show the menu.
+See xref:deep-dive/admin/configuration/http-security-headers.adoc[HTTP Security Headers] to keep the menu in a frame.

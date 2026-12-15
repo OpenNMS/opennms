@@ -17,6 +17,15 @@ For example, if you search for "foo" and get a node match of "foobar," the resul
 If you search for "foo" and a match is found in a node's metadata, the results display the node's name and the "foo" metadata associated with it.
 See <<search-customize, Customize search results>> for more information.
 
+If you enter more than one word, a result must contain all of them, in any order, in the same field.
+For example, `core sw1` finds a node labeled `dal-core-sw1`.
+Asset fields and address fields are exceptions: the words can be spread across the asset fields of a node, or across its address fields.
+For example, `cisco c9300` finds a node whose vendor is Cisco and whose model number is C9300.
+
+Results are ordered by how closely they match.
+An exact match is listed first, followed by values that start with the search term, values that contain it as a separate word, and values that contain it anywhere.
+A match on a node's label, ID, foreign ID, or IP address ranks above an equally close match on a property that nodes share, such as a category or location.
+
 From the search results, you can select a node to navigate to its page, or select one of the actions to navigate to the page that lets you complete said action.
 For example, clicking *Edit Requisition 'Test'* takes you to the page where you can edit the requisition named Test.
 

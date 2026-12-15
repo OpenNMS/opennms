@@ -67,6 +67,9 @@ LIMIT 1
 
 The IPLIKE operator compares IP addresses using `*`, lists, and ranges.
 Where possible, the expression is translated to native PostgreSQL `inet` comparisons that can be answered through an index; expressions that cannot be translated (for example, patterns that contain an IPv6 zone identifier, or that expand to many separate address ranges, such as `*.*.*.1`) call the `iplike` stored procedure instead.
+The match-all patterns `+*.*.*.*+` and `+*:*:*:*:*:*:*:*+` match every non-null address, IPv4 and IPv6.
+This also applies to installs that use the compiled iplike extension.
+Hexadecimal digits in IPv6 addresses and patterns match in uppercase and lowercase.
 isService is shorthand to build a complicated join to match on a service name.
 notisService is also available.
 

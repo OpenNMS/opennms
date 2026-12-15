@@ -84,7 +84,7 @@ public class MenuActionSearchProvider implements SearchProvider {
     @Override
     public SearchResult query(final SearchQuery query) {
         final List<MenuEntry> searchableMenuItems = getSearchableMenuItems(query);
-        final List<MenuEntry> menuEntries = searchableMenuItems.stream().filter(item -> QueryUtils.matches(item.getName(), query.getInput())).collect(Collectors.toList());
+        final List<MenuEntry> menuEntries = searchableMenuItems.stream().filter(item -> QueryUtils.matchesAll(item.getName(), query.getTokens())).collect(Collectors.toList());
         final List<MenuEntry> subList = QueryUtils.shrink(menuEntries, query.getMaxResults());
         final List<SearchResultItem> resultItems = subList.stream().map(entry -> {
             final SearchResultItem searchResultItem = new SearchResultItem();

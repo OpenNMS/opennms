@@ -164,10 +164,14 @@ public class OnmsThreshdDao extends AbstractThreshdDao implements WriteableThres
                 pendingDraft = copyOf(dbConfig);
             }
             consumerWithLock.accept(pendingDraft);
-        } finally {
+        } catch (final RuntimeException | Error e) {
             pendingDraft = previousDraft;
             lock.unlock();
+            drainPendingReloadAfter(e);
+            throw e;
         }
+        pendingDraft = previousDraft;
+        lock.unlock();
         drainPendingReload();
     }
 
@@ -208,9 +212,12 @@ public class OnmsThreshdDao extends AbstractThreshdDao implements WriteableThres
             if (reloadCount == reloadsBefore) {
                 reload();
             }
-        } finally {
+        } catch (final RuntimeException | Error e) {
             lock.unlock();
+            drainPendingReloadAfter(e);
+            throw e;
         }
+        lock.unlock();
         drainPendingReload();
     }
 
@@ -228,6 +235,19 @@ public class OnmsThreshdDao extends AbstractThreshdDao implements WriteableThres
     private void onCmsUpdate() {
         reloadPending = true;
         drainPendingReload();
+    }
+
+    /**
+     * Does the pending reload when a write ends with an exception. Without this, the DAO would publish the
+     * configuration of a deferred update only at the next write or the next update. The exception of the
+     * write stays the one that the caller gets; a failure of the reload is attached to it.
+     */
+    private void drainPendingReloadAfter(final Throwable failure) {
+        try {
+            drainPendingReload();
+        } catch (final RuntimeException e) {
+            failure.addSuppressed(e);
+        }
     }
 
     private void drainPendingReload() {

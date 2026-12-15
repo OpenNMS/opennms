@@ -28,7 +28,7 @@
         >{{ row.serviceName }}</a>
       </div>
     </th>
-    <td>
+    <td class="col-strip">
       <div
         class="strip"
         :class="{ 'strip--unmonitored': !monitored }"
@@ -146,11 +146,22 @@ const monitored = computed(() => isServiceMonitored(props.row))
   margin-block: -2px;
 }
 
+// The same side padding as the header cell that holds the axis, so the strip spans the axis
+// exactly and each gridline sits under its tick label. The timeline's padding rule is scoped to it
+// and does not reach this cell, which kept the browser's 1px: the strip came out 14px wider than
+// the axis, the labels drifting up to 7px off their gridlines toward the ends.
+.col-strip {
+  padding-inline: 0.5rem;
+}
+
 .col-pct {
   text-align: right;
   // As the interface rows: the timeline's own rule for this column is scoped to it, and does not
   // reach the cells of this component.
   white-space: nowrap;
+  // The interface row above has no side padding, but these cells kept the browser's 1px, which set
+  // each service's fixed-width chip 1px left of its interface's.
+  padding-right: 0;
 }
 
 .strip {

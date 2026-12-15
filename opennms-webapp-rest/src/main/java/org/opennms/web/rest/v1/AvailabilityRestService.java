@@ -24,6 +24,7 @@ package org.opennms.web.rest.v1;
 import static org.opennms.core.utils.InetAddressUtils.str;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -70,6 +71,7 @@ import org.opennms.web.category.Category;
 import org.opennms.web.category.CategoryList;
 import org.opennms.web.category.CategoryModel;
 import org.opennms.web.category.NodeList;
+import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.v1.model.AvailabilityDataResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -386,7 +388,7 @@ public class AvailabilityRestService extends OnmsRestService {
             if (node == null) {
                 throw getException(Status.NOT_FOUND, "Node {} was not found for category {}.", Long.toString(nodeId), categoryName);
             }
-            return getAvailabilityNode(node.getId().intValue(), null, null, 0, 0, false, category);
+            return getAvailabilityNode(new NodeAvailabilityQuery(node.getId().intValue(), null, null, 0, 0, false, category, null));
         } catch (final Exception e) {
             LOG.warn("Failed to get availability data for category {}: {}", categoryName, e.getMessage(), e);
             throw getException(Status.INTERNAL_SERVER_ERROR, "Failed to get availability data for category {} : {}", categoryName, e.getMessage());
@@ -419,6 +421,12 @@ public class AvailabilityRestService extends OnmsRestService {
         either one computes the figures over that window instead; the missing bound defaults to now, or to 24
         hours before `end`. A node or interface with no managed services reports 100, and an unmanaged service
         reports -1.
+
+        `ipAddress` limits the interfaces to the node's interface with that address, for a caller showing one
+        interface. It is applied after `withServices` and before counting and paging, so `ipinterfaceCount` is
+        then 1, or 0 when `withServices` leaves the interface out. The node's own `availability`,
+        `service-count` and `managed-service-count` still cover every interface. An address the node does not
+        have is a 404.
 
         An unknown node id is reported as 500, not 404.""",
             operationId = "getAvailabilityNode"
@@ -459,10 +467,14 @@ public class AvailabilityRestService extends OnmsRestService {
                             @Content(mediaType = MediaType.APPLICATION_XML,
                                     schema = @Schema(implementation = AvailabilityNode.class))
                     }),
-            @ApiResponse(responseCode = "400", description = "The requested window is empty or inverted, or `limit` or `offset` is negative.",
+            @ApiResponse(responseCode = "400", description = "The requested window is empty or inverted, `limit` or `offset` is negative, or `ipAddress` is not a literal IP address with, for IPv6, an optional numeric scope id.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "start (1787727543996) must be strictly before end (1787641143996)."))),
+            @ApiResponse(responseCode = "404", description = "`ipAddress` was given and the node has no interface with that address.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Node 1 has no interface 198.51.100.99."))),
             @ApiResponse(responseCode = "500", description = "The node does not exist, or its availability data could not be read.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -484,7 +496,11 @@ public class AvailabilityRestService extends OnmsRestService {
             @QueryParam("offset") final Integer offset,
             @Parameter(description = "Only interfaces with at least one monitored service, both in the page "
                     + "and in `ipinterfaceCount`.", example = "true")
-            @QueryParam("withServices") final Boolean withServices) {
+            @QueryParam("withServices") final Boolean withServices,
+            @Parameter(description = "Only the node's interface with this address. An IPv6 scope id must be the "
+                    + "numeric interface index, such as `%5`, not a name such as `%eth0`; its `%` is sent as `%25`.",
+                    example = "192.168.1.1")
+            @QueryParam("ipAddress") final String ipAddress) {
 
         // Resolved and validated before the try: the catch-all below rewraps every exception,
         // including a WebApplicationException, as a 500.
@@ -494,11 +510,14 @@ public class AvailabilityRestService extends OnmsRestService {
         }
         final int pageOffset = offset == null ? 0 : offset;
         final int pageLimit = limit == null ? 0 : limit;
+        final InetAddress interfaceAddress = resolveInterfaceAddress(nodeId, ipAddress);
 
         try {
             final AvailabilityNode avail = (window == null)
-                    ? getAvailabilityNode(nodeId, null, null, pageOffset, pageLimit, Boolean.TRUE.equals(withServices))
-                    : getAvailabilityNode(nodeId, window[0], window[1], pageOffset, pageLimit, Boolean.TRUE.equals(withServices));
+                    ? getAvailabilityNode(new NodeAvailabilityQuery(nodeId, null, null, pageOffset, pageLimit,
+                            Boolean.TRUE.equals(withServices), CategoryModel.OVERALL_AVAILABILITY_CATEGORY, interfaceAddress))
+                    : getAvailabilityNode(new NodeAvailabilityQuery(nodeId, window[0], window[1], pageOffset, pageLimit,
+                            Boolean.TRUE.equals(withServices), CategoryModel.OVERALL_AVAILABILITY_CATEGORY, interfaceAddress));
             if (avail == null) {
                 throw getException(Status.NOT_FOUND, "Node {} was not found.", Integer.toString(nodeId));
             }
@@ -509,33 +528,32 @@ public class AvailabilityRestService extends OnmsRestService {
         }
     }
 
-    AvailabilityNode getAvailabilityNode(final int id) throws Exception {
-        return getAvailabilityNode(id, null, null);
-    }
-
     /**
+     * What {@link #getAvailabilityNode(NodeAvailabilityQuery)} reports on.
+     *
+     * @param nodeId database id of the node
      * @param start window start, or null to use the rolling last-24-hours figures
      * @param end window end, ignored when start is null
-     */
-    AvailabilityNode getAvailabilityNode(final int id, final Date start, final Date end) throws Exception {
-        return getAvailabilityNode(id, start, end, 0, 0, false);
-    }
-
-    /**
      * @param offset interfaces to skip, in address order
      * @param limit most interfaces to include, or 0 for all of them
      * @param withServices count and page only the interfaces with at least one monitored service
+     * @param thresholdCategory category whose normal and warning thresholds are reported on the node
+     * @param ipAddress only the node's interface with exactly this address and IPv6 scope, or null for
+     *     every interface
      */
-    AvailabilityNode getAvailabilityNode(final int id, final Date start, final Date end, final int offset, final int limit,
-            final boolean withServices) throws Exception {
-        return getAvailabilityNode(id, start, end, offset, limit, withServices, CategoryModel.OVERALL_AVAILABILITY_CATEGORY);
+    record NodeAvailabilityQuery(int nodeId, Date start, Date end, int offset, int limit, boolean withServices,
+            String thresholdCategory, InetAddress ipAddress) {
     }
 
-    /**
-     * @param thresholdCategory category whose normal and warning thresholds are reported on the node
-     */
-    AvailabilityNode getAvailabilityNode(final int id, final Date start, final Date end, final int offset, final int limit,
-            final boolean withServices, final String thresholdCategory) throws Exception {
+    AvailabilityNode getAvailabilityNode(final NodeAvailabilityQuery query) throws Exception {
+        final int id = query.nodeId();
+        final Date start = query.start();
+        final Date end = query.end();
+        final int offset = query.offset();
+        final int limit = query.limit();
+        final boolean withServices = query.withServices();
+        final String thresholdCategory = query.thresholdCategory();
+        final InetAddress ipAddress = query.ipAddress();
 
         final OnmsNode dbNode = m_nodeDao.get(id);
         initialize(dbNode);
@@ -561,6 +579,11 @@ public class AvailabilityRestService extends OnmsRestService {
         if (withServices) {
             interfaces.removeIf(iface -> iface.getMonitoredServices().isEmpty());
         }
+        if (ipAddress != null) {
+            // The interface the 404 check accepted, so an unscoped IPv6 address keeps the one it resolved to.
+            final OnmsIpInterface match = IpAddressParam.findInterface(dbNode, ipAddress);
+            interfaces.removeIf(iface -> iface != match);
+        }
         interfaces.sort(Comparator.comparing(OnmsIpInterface::getIpAddress, new InetAddressComparator()));
         node.setIpInterfaceCount((long) interfaces.size());
         final int from = Math.min(offset, interfaces.size());
@@ -583,6 +606,36 @@ public class AvailabilityRestService extends OnmsRestService {
             node.addIpInterface(ai);
         }
         return node;
+    }
+
+    /**
+     * Parse the optional ipAddress parameter and check the node has that interface. Thrown by the caller
+     * before its try block, for the same reason as {@link #resolveWindow}. A node that does not exist is
+     * left to the existing path, which reports it as a 500.
+     *
+     * @return null when no address was supplied
+     * @throws javax.ws.rs.WebApplicationException 400 when the address is not a literal, 404 when the
+     *     node exists but has no interface with that address
+     */
+    private InetAddress resolveInterfaceAddress(final Integer nodeId, final String ipAddress) {
+        if (ipAddress == null) {
+            return null;
+        }
+        final InetAddress address;
+        try {
+            address = IpAddressParam.parseLiteral(ipAddress);
+        } catch (final IllegalArgumentException e) {
+            throw getException(Status.BAD_REQUEST, e.getMessage());
+        }
+        final OnmsNode node = nodeId == null ? null : m_nodeDao.get(nodeId);
+        if (node != null && IpAddressParam.findInterface(node, address) == null) {
+            final String ambiguity = IpAddressParam.ambiguity(node, address, ipAddress, Integer.toString(nodeId));
+            if (ambiguity != null) {
+                throw getException(Status.NOT_FOUND, ambiguity);
+            }
+            throw getException(Status.NOT_FOUND, "Node {} has no interface {}.", Integer.toString(nodeId), ipAddress);
+        }
+        return address;
     }
 
     /**

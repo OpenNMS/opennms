@@ -55,7 +55,7 @@ Generated definitions are stored under the `opennms.programmatic.events` event c
 | List threshold groups without their definitions. Groups contributed by an OSGi extension are flagged `readOnly`.
 
 | `GET`
-| `/api/v2/thresholding/groups/{groupName}`
+| `/api/v2/thresholding/groups/\{groupName}`
 | `application/json`
 | Get one group with all of its thresholds and expressions. Returns an `ETag`.
 
@@ -65,12 +65,12 @@ Generated definitions are stored under the `opennms.programmatic.events` event c
 | Create a group. Fails with `409` if the name is taken.
 
 | `PUT`
-| `/api/v2/thresholding/groups/{groupName}`
+| `/api/v2/thresholding/groups/\{groupName}`
 | `application/json`
 | Replace a group in full. A different `name` in the body renames it.
 
 | `DELETE`
-| `/api/v2/thresholding/groups/{groupName}`
+| `/api/v2/thresholding/groups/\{groupName}`
 | --
 | Delete a group.
 
@@ -195,7 +195,7 @@ curl -u admin:admin -X POST -F upload=@thresholds.xml \
 | List packages without their address and service detail.
 
 | `GET`
-| `/api/v2/threshd/packages/{packageName}`
+| `/api/v2/threshd/packages/\{packageName}`
 | `application/json`
 | Get one package. Returns an `ETag`.
 
@@ -205,12 +205,12 @@ curl -u admin:admin -X POST -F upload=@thresholds.xml \
 | Create a package. Fails with `409` if the name is taken.
 
 | `PUT`
-| `/api/v2/threshd/packages/{packageName}`
+| `/api/v2/threshd/packages/\{packageName}`
 | `application/json`
 | Replace a package in full. A different `name` in the body renames it.
 
 | `DELETE`
-| `/api/v2/threshd/packages/{packageName}`
+| `/api/v2/threshd/packages/\{packageName}`
 | --
 | Delete a package. The last one cannot be deleted.
 

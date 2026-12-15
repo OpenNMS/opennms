@@ -27,18 +27,19 @@ NOTE: To see a list of reloadable daemons, press kbd:[Tab] after the `reload-dae
 == Reload daemons with a reload event
 
 You can prompt some daemons to load configuration changes by sending a daemon reload event.
-This can be done either in a command shell or a Docker container.
+This can be done in the xref:reference:karaf-shell/karaf-shell.adoc[Karaf shell], also from a script over SSH or in a Docker container.
 
-.Example: Send a daemon reload event in a command shell
-[source, console]
+.Example: Send a daemon reload event in the Karaf shell
+[source, karaf]
 ----
-cd ${OPENNMS_HOME}/bin
-./send-event.pl uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName NAME'
+opennms:send-event -p daemonName=NAME uei.opennms.org/internal/reloadDaemonConfig
 ----
 
-.Example: Send a daemon reload event in a Docker container
+.Example: Send a daemon reload event from a script or to a Docker container
 [source, console]
-docker exec -it horizon /opt/opennms/bin/send-event.pl  uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName NAME'
+ssh -p 8101 admin@localhost opennms:send-event -p daemonName=NAME uei.opennms.org/internal/reloadDaemonConfig
+
+For a Docker container, publish the container's Karaf SSH port (8101) first.
 
 == Reload daemons with a REST event
 

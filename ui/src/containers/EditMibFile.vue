@@ -38,6 +38,7 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import { OnmsButton } from '@opennms/onms-ui'
 import { VAceEditor } from 'vue3-ace-editor'
 import 'ace-builds/src-noconflict/mode-text'
@@ -58,6 +59,9 @@ const menuStore = useMenuStore()
 const snackbar = useSnackbar()
 
 const fileName = computed(() => String(route.query.name ?? ''))
+// Set once the file has loaded; a file that fails to load has no name in the title.
+const loadedName = ref<string | null>(null)
+usePageTitle(loadedName)
 const content = ref('')
 const originalContent = ref('')
 const isLoading = ref(false)
@@ -104,6 +108,7 @@ onMounted(async () => {
     const text = await getMibFileContent('pending', fileName.value)
     content.value = text
     originalContent.value = text
+    loadedName.value = fileName.value
   } catch (error: unknown) {
     snackbar.showSnackBar({ msg: getGeneralErrorMessage(error, `Failed to load '${fileName.value}'.`), error: true })
     goBack()

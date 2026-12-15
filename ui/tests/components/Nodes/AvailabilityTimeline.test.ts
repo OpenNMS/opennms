@@ -63,7 +63,7 @@ describe('AvailabilityTimeline.vue', () => {
   it('classes the interface figure by the node\'s thresholds', () => {
     const badge = mountTimeline().get('.interface-row [data-test="availability-badge"]')
 
-    expect(badge.text()).toBe('99.5%')
+    expect(badge.text()).toBe('99.5% (warning)')
     expect(badge.attributes('data-level')).toBe('warning')
   })
 

@@ -47,10 +47,11 @@ import org.opennms.netmgt.config.threshd.Filter;
 import org.opennms.netmgt.config.threshd.Package;
 import org.opennms.netmgt.config.threshd.ThreshdConfiguration;
 import org.opennms.netmgt.events.api.EventConstants;
-import org.opennms.netmgt.events.api.EventProxy;
+import org.opennms.netmgt.events.api.EventForwarder;
+import org.opennms.netmgt.threshd.config.DefaultThreshdPackageService;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.api.Authentication;
-import org.opennms.web.rest.v2.FakeThresholdingDaos.FakeThreshdDao;
+import org.opennms.netmgt.threshd.config.FakeThresholdingDaos.FakeThreshdDao;
 import org.opennms.web.rest.v2.model.IpRangeDto;
 import org.opennms.web.rest.v2.model.ParameterDto;
 import org.opennms.web.rest.v2.model.ThreshdConfigDto;
@@ -62,16 +63,16 @@ public class ThreshdConfigRestServiceTest {
 
     private ThreshdConfigRestService restService;
     private FakeThreshdDao threshdDao;
-    private EventProxy eventProxy;
+    private EventForwarder eventForwarder;
 
     @Before
     public void setUp() throws Exception {
         restService = new ThreshdConfigRestService();
         threshdDao = new FakeThreshdDao(configWith(pkg("example1"), pkg("example2")));
-        eventProxy = mock(EventProxy.class);
+        eventForwarder = mock(EventForwarder.class);
 
-        setField(restService, "threshdDao", threshdDao);
-        setField(restService, "eventProxy", eventProxy);
+        // The real service on a fake DAO: these tests cover the REST layer and the rules behind it together.
+        setField(restService, "threshdPackageService", new DefaultThreshdPackageService(threshdDao, eventForwarder));
     }
 
     // ------------------------------------------------------------------- reads
@@ -99,7 +100,7 @@ public class ThreshdConfigRestServiceTest {
 
     @Test
     public void reportsNotFoundWhenNoConfigurationIsStored() {
-        setFieldQuietly(restService, "threshdDao", new FakeThreshdDao(null));
+        useDao(new FakeThreshdDao(null));
 
         try (Response response = restService.getThreshdConfiguration(adminContext())) {
             assertEquals(404, response.getStatus());
@@ -278,7 +279,7 @@ public class ThreshdConfigRestServiceTest {
     @Test
     public void refusesToDeleteTheLastPackage() {
         // thresholding.xsd declares package with minOccurs=1, so an empty list would not validate.
-        setFieldQuietly(restService, "threshdDao", new FakeThreshdDao(configWith(pkg("only"))));
+        useDao(new FakeThreshdDao(configWith(pkg("only"))));
 
         try (Response response = restService.deleteThreshdPackage("only", null, adminContext())) {
             assertEquals(400, response.getStatus());
@@ -417,12 +418,14 @@ public class ThreshdConfigRestServiceTest {
     private void assertSentOneConfigChangedEvent() {
         final ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
         try {
-            verify(eventProxy, org.mockito.Mockito.atLeastOnce()).send(captor.capture());
+            verify(eventForwarder, org.mockito.Mockito.atLeastOnce()).sendNow(captor.capture());
         } catch (final Exception e) {
             throw new AssertionError(e);
         }
         assertEquals(List.of(EventConstants.THRESHOLDCONFIG_CHANGED_EVENT_UEI),
                 captor.getAllValues().stream().map(Event::getUei).toList());
+        // The source the JSP threshold editor used, so event history stays continuous.
+        assertEquals("Web UI", captor.getValue().getSource());
     }
 
     private static ThreshdConfiguration configWith(final Package... packages) {
@@ -479,6 +482,12 @@ public class ThreshdConfigRestServiceTest {
         final Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
         field.set(target, value);
+    }
+
+    /** Puts the REST service on a service that uses the given DAO. */
+    private void useDao(final FakeThreshdDao dao) {
+        threshdDao = dao;
+        setFieldQuietly(restService, "threshdPackageService", new DefaultThreshdPackageService(dao, eventForwarder));
     }
 
     private static void setFieldQuietly(final Object target, final String name, final Object value) {

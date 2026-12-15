@@ -113,14 +113,16 @@ __onms_get_real_path() {
 # given a JAVA_HOME, output a major.minor.micro version string for that Java version
 __onms_get_java_version_string() {
 	home="$1"; shift
-	full_version_string="$("${home}"/bin/java -version 2>&1 | grep ' version ')"
+	full_output="$("${home}"/bin/java -version 2>&1)"
+	full_version_string="$(printf '%s\n' "${full_output}" | grep ' version ')"
 	#version_string="$(printf '%s' "${full_version_string}" | sed -e 's,^.* version ,,' -e 's,^"\(.*\)"$,\1,' -e 's,-[A-Za-z]*$,,' -e 's,^1\.,,')"
 	version_string="$(printf '%s' "${full_version_string}" | sed -e 's,^.* version ,,' -e 's, LTS$,,' -e 's, [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$,,' -e 's,^"\(.*\)"$,\1,' -e 's,-[A-Za-z]*$,,')"
 	if (printf '%s' "${version_string}" | grep -Eq '^[0-9\._]+$'); then
 		# valid parsed version string, only numbers and periods
 		printf '%s\n' "${version_string}"
 	else
-		(>&2 printf 'WARNING: unsure how to handle Java version output: %s\n' "${full_version_string}")
+		first_line="$(printf '%s\n' "${full_output}" | head -n 1)"
+		(>&2 printf 'WARNING: unable to determine the version of %s/bin/java, "java -version" printed: %s\n' "${home}" "${first_line:-nothing}")
 		printf ''
 	fi
 }

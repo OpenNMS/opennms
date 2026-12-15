@@ -98,7 +98,7 @@ describe('NodeAvailabilityBody.vue', () => {
     const badge = wrapper.get('[data-test="node-availability"]')
 
     expect(wrapper.text()).toContain('Availability (last day)')
-    expect(badge.text()).toBe('98.5%')
+    expect(badge.text()).toBe('98.5% (warning)')
     expect(badge.attributes('data-level')).toBe('warning')
   })
 

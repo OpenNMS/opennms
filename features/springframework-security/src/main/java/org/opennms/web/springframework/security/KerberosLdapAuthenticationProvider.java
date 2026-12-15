@@ -22,7 +22,9 @@
 package org.opennms.web.springframework.security;
 
 import java.util.Collection;
+import java.util.Set;
 
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.ldap.core.DirContextOperations;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -48,22 +50,26 @@ import org.springframework.security.ldap.userdetails.LdapAuthoritiesPopulator;
  * @see LdapUserSearch
  * @see LdapAuthoritiesPopulator
  */
-public class KerberosLdapAuthenticationProvider extends KerberosAuthenticationProvider {
+public class KerberosLdapAuthenticationProvider extends KerberosAuthenticationProvider implements InitializingBean {
     private KerberosClient m_kerberosClient;
     private LdapUserSearch m_ldapUserSearch;
     private LdapAuthoritiesPopulator m_ldapAuthoritiesPopulator;
     private boolean m_trimRealm = true;
+    private String[] m_allowedRealms;
+    private Set<String> m_resolvedRealms = Set.of();
+
+    @Override
+    public void afterPropertiesSet() {
+        m_resolvedRealms = KerberosRealms.resolve(getClass().getSimpleName(), m_allowedRealms);
+    }
     
     @Override
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
         UsernamePasswordAuthenticationToken auth = (UsernamePasswordAuthenticationToken) authentication;
         
-        /*
-         * The incoming username will be in the form of a Kerberos user principal name,
-         * e.g. user@EXAMPLE.ORG. We typically need to strip off the realm name before
-         * doing any LDAP operations with the username.
-         */
-        String validatedUsername = trimRealmFromUsername(m_kerberosClient.login(auth.getName(), auth.getCredentials().toString()));
+        String loginPrincipal = KerberosRealms.loginPrincipal(auth.getName(), m_resolvedRealms);
+        String principal = m_kerberosClient.login(loginPrincipal, auth.getCredentials().toString());
+        String validatedUsername = KerberosRealms.authenticatedUsername(principal, m_resolvedRealms, m_trimRealm, loginPrincipal);
 
         DirContextOperations ldapUserEntry = m_ldapUserSearch.searchForUser(validatedUsername);
         Collection<? extends GrantedAuthority> grantedAuthorities = m_ldapAuthoritiesPopulator.getGrantedAuthorities(ldapUserEntry, validatedUsername);
@@ -71,13 +77,6 @@ public class KerberosLdapAuthenticationProvider extends KerberosAuthenticationPr
         UserDetails userDetails = new User(validatedUsername, "notUsed", true, true, true, true, grantedAuthorities);
         UsernamePasswordAuthenticationToken output = new UsernamePasswordAuthenticationToken(userDetails, auth.getCredentials(), grantedAuthorities);
         return output;
-    }
-    
-    private String trimRealmFromUsername(final String username) {
-        if (m_trimRealm && username.contains("@")) {
-            return username.substring(0, username.indexOf("@"));
-        }
-        return username;
     }
     
     /**
@@ -127,5 +126,18 @@ public class KerberosLdapAuthenticationProvider extends KerberosAuthenticationPr
     
     public boolean getTrimRealm() {
         return m_trimRealm;
+    }
+
+    /**
+     *
+     * @param allowedRealms Kerberos realms whose principals can log in.
+     * Defaults to the default realm of the Kerberos configuration.
+     */
+    public void setAllowedRealms(String[] allowedRealms) {
+        m_allowedRealms = allowedRealms;
+    }
+
+    public String[] getAllowedRealms() {
+        return m_allowedRealms;
     }
 }
