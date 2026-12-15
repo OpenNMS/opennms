@@ -38,6 +38,8 @@ Read the collection, change what you need, and send the whole thing back.
 `GET` on a source or a collection returns the `ETag` of the source.
 Send it back as `If-Match` on a later write to the source or any of its collections, and the write fails with `412 Precondition Failed` if the source changed in the meantime, instead of silently overwriting the other change.
 Omitting `If-Match` keeps the last writer.
+The configuration manager API at `/rest/cm/jdbc-datacollection-config` has no entity tags: a write there keeps the last writer, also against a write through this API to the same source.
+Writes to different sources never overwrite each other, through either API.
 
 == Endpoint overview
 

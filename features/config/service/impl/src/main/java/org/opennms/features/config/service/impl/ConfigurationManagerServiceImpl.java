@@ -30,6 +30,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import org.json.JSONObject;
@@ -60,6 +61,11 @@ public class ConfigurationManagerServiceImpl implements ConfigurationManagerServ
     private final EventHandlerManager eventHandlerManager = new EventHandlerManager();
     /** configName -> the validators of its configurations */
     private final Map<String, List<ConfigValidator>> validators = new HashMap<>();
+    /**
+     * configName -> the lock of its writes. All configurations of a schema are stored as one document, which every
+     * write reads, changes and stores again, so two writes to different ids of a schema must not overlap or one is lost.
+     */
+    private final Map<String, Object> writeLocks = new ConcurrentHashMap<>();
 
     /**
      * Uses the {@link ConfigValidator}s found with {@link ServiceLoader}.
@@ -74,6 +80,10 @@ public class ConfigurationManagerServiceImpl implements ConfigurationManagerServ
             LOG.info("Configurations of {} are validated by {}.", validator.getConfigName(), validator.getClass().getName());
             this.validators.computeIfAbsent(validator.getConfigName(), k -> new ArrayList<>()).add(validator);
         }
+    }
+
+    private Object writeLock(final String configName) {
+        return writeLocks.computeIfAbsent(configName, k -> new Object());
     }
 
     /**
@@ -137,16 +147,23 @@ public class ConfigurationManagerServiceImpl implements ConfigurationManagerServ
         if (configDefinition.isEmpty()) {
             throw new SchemaNotFoundException(String.format("Unknown service with configName: %s.", configName));
         }
-        String configId = inConfigId;
-        if (configId == null) {
-            configId = DEFAULT_CONFIG_ID;
+        final String configId = inConfigId == null ? DEFAULT_CONFIG_ID : inConfigId;
+        synchronized (writeLock(configName)) {
+            addConfiguration(configDefinition.get(), configName, configId, configObject);
         }
+        LOG.info("ConfigurationManager.registeredConfiguration(configName={}, configId={}, config={});", configName, configId, configObject);
+
+        this.eventHandlerManager.callEventHandlers(EventType.CREATE, new ConfigUpdateInfo(configName, configId));
+    }
+
+    private void addConfiguration(final ConfigDefinition configDefinition, final String configName, final String configId,
+                                  final JsonAsString configObject) {
         final Set<String> configIds = this.getConfigIds(configName);
         if (configIds.contains(configId)) {
             throw new ConfigAlreadyExistsException(String.format(
                     "Configuration with service=%s, id=%s is already registered, update instead.", configName, configId));
         }
-        if (!configDefinition.get().getAllowMultiple()) {
+        if (!configDefinition.getAllowMultiple()) {
             if (!DEFAULT_CONFIG_ID.equals(configId)) {
                 throw new ConfigRuntimeException(String.format(
                         "The '%s' service allows only one configuration with id='%s'.", configName, DEFAULT_CONFIG_ID, configId));
@@ -159,19 +176,25 @@ public class ConfigurationManagerServiceImpl implements ConfigurationManagerServ
 
         validate(new ConfigUpdateInfo(configName, configId, new JSONObject(configObject.toString())));
         configStoreDao.addConfig(configName, configId, new JSONObject(configObject.toString()));
-        LOG.info("ConfigurationManager.registeredConfiguration(configName={}, configId={}, config={});", configName, configId, configObject);
-
-        this.eventHandlerManager.callEventHandlers(EventType.CREATE, new ConfigUpdateInfo(configName, configId));
     }
 
     @Override
     public void unregisterConfiguration(final String configName, final String configId) {
-        this.configStoreDao.deleteConfig(configName, configId);
+        synchronized (writeLock(configName)) {
+            this.configStoreDao.deleteConfig(configName, configId);
+        }
         this.eventHandlerManager.callEventHandlers(EventType.DELETE, new ConfigUpdateInfo(configName, configId));
     }
 
     @Override
     public void updateConfiguration(String configName, String configId, JsonAsString config, boolean isReplace) {
+        synchronized (writeLock(configName)) {
+            storeUpdate(configName, configId, config, isReplace);
+        }
+        this.eventHandlerManager.callEventHandlers(EventType.UPDATE, new ConfigUpdateInfo(configName, configId));
+    }
+
+    private void storeUpdate(final String configName, final String configId, final JsonAsString config, final boolean isReplace) {
         Optional<ConfigData<JSONObject>> configData = configStoreDao.getConfigs(configName);
         if (configData.isEmpty()) {
             throw new ConfigNotFoundException("ConfigData not found configName: " + configName);
@@ -195,7 +218,6 @@ public class ConfigurationManagerServiceImpl implements ConfigurationManagerServ
 
         validate(new ConfigUpdateInfo(configName, configId, configToUpdate));
         configStoreDao.updateConfigs(configName, configData.get());
-        this.eventHandlerManager.callEventHandlers(EventType.UPDATE, new ConfigUpdateInfo(configName, configId));
     }
 
     @Override

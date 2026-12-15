@@ -21,15 +21,27 @@
  */
 package org.opennms.features.config.service.impl;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.json.JSONObject;
 import org.junit.Before;
@@ -97,6 +109,51 @@ public class ConfigurationManagerServiceImplTest {
         assertThrows(ValidationException.class,
                 () -> cm.updateConfiguration(CONFIG_NAME, "a", new JsonAsString("{\"bad\":1}"), false));
         verify(store, never()).updateConfigs(anyString(), any());
+    }
+
+    /**
+     * All configurations of a schema are one document in the store, so writes to different ids must not overlap:
+     * the later one would store the document it read before the earlier one was stored.
+     */
+    @Test
+    public void concurrentWritesToDifferentIdsAreNotLost() throws Exception {
+        // the store as the JSON store keeps it: one document per schema, read and written as a whole
+        final AtomicReference<Map<String, String>> document = new AtomicReference<>(new HashMap<>());
+        when(store.getConfigs(CONFIG_NAME)).thenAnswer(invocation -> {
+            final ConfigData<JSONObject> data = new ConfigData<>();
+            document.get().forEach((id, json) -> data.getConfigs().put(id, new JSONObject(json)));
+            return Optional.of(data);
+        });
+        doAnswer(invocation -> {
+            final ConfigData<JSONObject> data = invocation.getArgument(1);
+            final Map<String, String> copy = data.getConfigs().entrySet().stream()
+                    .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().toString()));
+            // widen the window between reading and writing the document
+            Thread.sleep(5);
+            document.set(copy);
+            return null;
+        }).when(store).updateConfigs(anyString(), any());
+
+        final int count = 20;
+        final Map<String, String> initial = new HashMap<>();
+        IntStream.range(0, count).forEach(i -> initial.put("id" + i, "{\"value\":0}"));
+        document.set(initial);
+
+        final ExecutorService executor = Executors.newFixedThreadPool(count);
+        try {
+            final List<Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                final String id = "id" + i;
+                futures.add(executor.submit(() -> cm.updateConfiguration(CONFIG_NAME, id, new JsonAsString("{\"value\":1}"), true)));
+            }
+            for (final Future<?> future : futures) {
+                future.get();
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+
+        document.get().forEach((id, json) -> assertEquals(id, 1, new JSONObject(json).getInt("value")));
     }
 
     @Test
