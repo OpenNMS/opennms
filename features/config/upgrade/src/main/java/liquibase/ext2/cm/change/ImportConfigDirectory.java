@@ -117,13 +117,14 @@ public class ImportConfigDirectory extends AbstractCmChange {
                         ConfigDefinition.DEFAULT_CONFIG_ID, dirPath, resource.getFilename(), RENAMED_DEFAULT_CONFIG_ID);
                 configId = RENAMED_DEFAULT_CONFIG_ID;
             }
-            resources.merge(configId, resource, (a, b) -> {
+            final String id = configId;
+            resources.merge(id, resource, (a, b) -> {
                 final boolean sameFile = toConfigId(a.getFilename()).equals(toConfigId(b.getFilename()));
                 final Resource winner = a.getFilename().compareTo(b.getFilename()) >= 0 ? a : b;
                 if (!sameFile) {
                     final Resource loser = winner == a ? b : a;
                     LOG.warn("{}/{} and {}/{} both map to configuration '{}'. {} is imported, {} is ignored.",
-                            dirPath, a.getFilename(), dirPath, b.getFilename(), RENAMED_DEFAULT_CONFIG_ID,
+                            dirPath, a.getFilename(), dirPath, b.getFilename(), id,
                             winner.getFilename(), loser.getFilename());
                 }
                 return winner;
