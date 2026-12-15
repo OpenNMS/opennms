@@ -22,6 +22,7 @@
 
 import EventsTable from '@/components/Nodes/NodeDetails/EventsTable.vue'
 import NodeDownloadDropdown from '@/components/Nodes/NodeDownloadDropdown.vue'
+import { recordScopeKey, RecordScope } from '@/lib/recordScope'
 import { useEventStore } from '@/stores/eventStore'
 import { useMenuStore } from '@/stores/menuStore'
 import { createTestingPinia } from '@pinia/testing'
@@ -73,21 +74,24 @@ describe('EventsTable.vue', () => {
   let wrapper: VueWrapper<any>
   let eventStore: ReturnType<typeof useEventStore>
 
-  // Seed the store's node slice as a successful fetch for `nodeId` would leave it.
-  const setNodeEvents = (events: unknown[], totalCount = events.length, nodeId = mockNodeId) => {
-    eventStore.nodeEvents = events as any
-    eventStore.nodeEventsTotalCount = totalCount
-    eventStore.nodeEventsNodeId = nodeId
+  // Seed the store's slice for a scope as a successful fetch for it would leave it, in place of
+  // every other slice.
+  const setScopeEvents = (scope: RecordScope, events: unknown[], totalCount = events.length) => {
+    eventStore.scopedEvents = { [recordScopeKey(scope)]: { records: events as any, totalCount, page: { offset: 0, limit: 5 }}}
   }
+
+  const setNodeEvents = (events: unknown[], totalCount = events.length, nodeId = mockNodeId) =>
+    setScopeEvents({ nodeId }, events, totalCount)
 
   // The store action must be mocked BEFORE mounting — the component fetches in
   // onMounted, and an unmocked action would fire a real network request.
-  const mountTable = () => {
+  const mountTable = (props: Record<string, unknown> = {}) => {
     const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
     eventStore = useEventStore(pinia)
-    eventStore.getNodeEvents = vi.fn().mockResolvedValue({ success: true, message: '' })
+    eventStore.getScopedEvents = vi.fn().mockResolvedValue({ success: true, message: '' })
 
     return mount(EventsTable, {
+      props,
       global: {
         plugins: [pinia, PrimeVue],
         directives: {
@@ -231,7 +235,7 @@ describe('EventsTable.vue', () => {
 
       await runDownload('Download CSV...')
 
-      expect(eventStore.getNodeEvents).not.toHaveBeenCalled()
+      expect(eventStore.getScopedEvents).not.toHaveBeenCalled()
       expect(downloadNames).toEqual(['Events.csv'])
       expect(await blobs[0].text()).toContain(String(mockEvent.id))
     })
@@ -307,8 +311,8 @@ describe('EventsTable.vue', () => {
       ;(useRoute() as any).params.id = '99'
       await flushPromises()
 
-      expect(eventStore.getNodeEvents).toHaveBeenLastCalledWith(
-        '99',
+      expect(eventStore.getScopedEvents).toHaveBeenLastCalledWith(
+        { nodeId: '99' },
         expect.objectContaining({ offset: 0, limit: 5 })
       )
     })
@@ -352,7 +356,7 @@ describe('EventsTable.vue', () => {
 
     it('says the events could not be loaded when this node\'s fetch failed', async () => {
       setNodeEvents([], 0, 'some-other-node')
-      eventStore.nodeEventsFailedNodeId = mockNodeId
+      eventStore.scopedEventsFailed = { [recordScopeKey({ nodeId: mockNodeId })]: true }
       await nextTick()
 
       expect(wrapper.text()).toContain('Unable to load events for this node.')
@@ -362,14 +366,13 @@ describe('EventsTable.vue', () => {
     // The slice still holds page one, so the paginator must not say page two.
     it('goes back to the page on screen when a page change fails', async () => {
       setNodeEvents(Array.from({ length: 5 }, (_, i) => ({ id: i + 1 })), 12)
-      eventStore.nodeEventsPage = { offset: 0, limit: 5 }
-      eventStore.getNodeEvents = vi.fn().mockResolvedValue({ success: false, message: 'nope' })
+      eventStore.getScopedEvents = vi.fn().mockResolvedValue({ success: false, message: 'nope' })
       await nextTick()
 
       await wrapper.findAll('.p-paginator-page')[1].trigger('click')
       await flushPromises()
 
-      expect(eventStore.getNodeEvents).toHaveBeenCalledWith(mockNodeId, { offset: 5, limit: 5 })
+      expect(eventStore.getScopedEvents).toHaveBeenCalledWith({ nodeId: mockNodeId }, { offset: 5, limit: 5 })
       expect(wrapper.find('.p-paginator-page-selected').text()).toBe('1')
     })
   })
@@ -389,8 +392,8 @@ describe('EventsTable.vue', () => {
       await wrapper.vm.onPage({ first: 5, rows: 5, page: 1, pageCount: 2 })
       await flushPromises()
 
-      expect(eventStore.getNodeEvents).toHaveBeenLastCalledWith(
-        mockNodeId,
+      expect(eventStore.getScopedEvents).toHaveBeenLastCalledWith(
+        { nodeId: mockNodeId },
         expect.objectContaining({ offset: 5, limit: 5 })
       )
     })
@@ -399,7 +402,73 @@ describe('EventsTable.vue', () => {
       await wrapper.vm.onPage({ first: 10, rows: 10, page: 2, pageCount: 3 })
       await flushPromises()
 
-      expect(eventStore.getNodeEvents).toHaveBeenLastCalledWith(mockNodeId, expect.objectContaining({ limit: 10 }))
+      expect(eventStore.getScopedEvents).toHaveBeenLastCalledWith({ nodeId: mockNodeId }, expect.objectContaining({ limit: 10 }))
+    })
+  })
+
+  // The IP Interface page shows two of these, one for the interface's address and one for its
+  // ifIndex, beside each other: each must ask for, show and link to its own scope only.
+  describe('Scoped to an interface', () => {
+    const BY_IP = { nodeId: mockNodeId, ipAddress: 'fe80::1%5' }
+
+    beforeEach(async () => {
+      wrapper.unmount()
+      wrapper = mountTable({ ipAddress: 'fe80::1%5', title: 'Recent Events (IP Address: fe80::1%5)' })
+      await flushPromises()
+    })
+
+    it('asks for the interface\'s events', () => {
+      expect(eventStore.getScopedEvents).toHaveBeenLastCalledWith(BY_IP, expect.objectContaining({ offset: 0, limit: 5 }))
+    })
+
+    it('shows its title', () => {
+      expect(wrapper.text()).toContain('Recent Events (IP Address: fe80::1%5)')
+    })
+
+    it('shows the interface\'s events and not the node\'s', async () => {
+      eventStore.scopedEvents = {
+        [recordScopeKey({ nodeId: mockNodeId })]: { records: [{ ...mockEvent, id: 1 }] as any, totalCount: 1, page: { offset: 0, limit: 5 }},
+        [recordScopeKey(BY_IP)]: { records: [{ ...mockEvent, id: 2 }] as any, totalCount: 1, page: { offset: 0, limit: 5 }}
+      }
+      await nextTick()
+
+      expect(wrapper.findAll('tbody tr td a').map(a => a.text())).toEqual(['2'])
+    })
+
+    it('says it is loading while only the node\'s events are on hand', async () => {
+      setNodeEvents([mockEvent], 1)
+      await nextTick()
+
+      expect(wrapper.text()).toContain('Loading events…')
+    })
+
+    it('says the interface\'s events could not be loaded', async () => {
+      eventStore.scopedEventsFailed = { [recordScopeKey(BY_IP)]: true }
+      await nextTick()
+
+      expect(wrapper.text()).toContain('Unable to load events for this interface.')
+    })
+
+    it('links to the legacy event list filtered to the interface', async () => {
+      const assign = vi.fn()
+      vi.stubGlobal('location', { assign } as any)
+      useMenuStore().mainMenu = { baseHref: '/opennms/' } as any
+      await nextTick()
+
+      const button = wrapper.find('[data-test="events-for-node-button"]')
+      expect(button.attributes('aria-label')).toBe('Events for this Interface')
+      await button.trigger('click')
+
+      expect(assign).toHaveBeenCalledWith(`/opennms/event/list?filter=node%3D${mockNodeId}&filter=interface%3Dfe80%3A%3A1%255`)
+      vi.unstubAllGlobals()
+    })
+
+    it('asks for the events of an ifIndex', async () => {
+      wrapper.unmount()
+      wrapper = mountTable({ ifIndex: 3 })
+      await flushPromises()
+
+      expect(eventStore.getScopedEvents).toHaveBeenLastCalledWith({ nodeId: mockNodeId, ifIndex: 3 }, expect.objectContaining({ offset: 0 }))
     })
   })
 })

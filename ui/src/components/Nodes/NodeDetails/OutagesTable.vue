@@ -1,9 +1,9 @@
 <template>
-  <NodeDetailsPanel title="Recent Outages">
+  <NodeDetailsPanel :title="title">
     <template #actions>
       <OnmsIconButton
-        aria-label="View Outages for this Node"
-        tooltip="View Outages for this Node"
+        :aria-label="viewAllLabel"
+        :tooltip="viewAllLabel"
         data-test="view-outages-button"
         :icon="IconViewDetails"
         @click="onViewOutagesClick"
@@ -81,9 +81,19 @@ import {
   outageDetailLink as buildOutageDetailLink,
   serviceLink as buildServiceLink
 } from '@/lib/linkUtils'
+import { RecordScope, recordScopeKey } from '@/lib/recordScope'
 import { Outage } from '@/types/index'
 import useActiveNodeId from './hooks/useActiveNodeId'
 import useNodeTablePaging from './hooks/useNodeTablePaging'
+
+// A node's recent outages, or one interface's when `ipAddress` is given. The node is the route's.
+const props = withDefaults(defineProps<{
+  ipAddress?: string
+  title?: string
+}>(), {
+  ipAddress: undefined,
+  title: 'Recent Outages'
+})
 
 const menuStore = useMenuStore()
 const outageStore = useOutageStore()
@@ -96,34 +106,38 @@ const baseHref = computed(() => menuStore.mainMenu.baseHref)
 
 const DEFAULT_PAGE_SIZE = 5
 
-// The store's node slice is only replaced on a successful fetch, so it can still hold the
-// previous node's outages -- after a failed fetch, or while this node's is in flight. Show it
-// only when it is this node's.
-const isThisNode = computed<boolean>(() => outageStore.nodeOutagesNodeId === nodeId.value)
-const outages = computed<Outage[]>(() => (isThisNode.value ? outageStore.nodeOutages : []))
-const totalRecords = computed<number>(() => (isThisNode.value ? outageStore.nodeOutagesTotalCount : 0))
+const scope = computed<RecordScope>(() => (props.ipAddress ? { nodeId: nodeId.value, ipAddress: props.ipAddress } : { nodeId: nodeId.value }))
+const subject = computed<string>(() => (props.ipAddress ? 'this interface' : 'this node'))
+const viewAllLabel = computed<string>(() => (props.ipAddress ? 'View Outages for this Interface' : 'View Outages for this Node'))
 
-// With nothing on hand for this node, say why: still loading, failed to load, or truly none.
+// The store keeps a slice per scope, replaced only on a successful fetch, so there may be nothing
+// for this scope yet -- after a failed fetch, or while its first is in flight. Only this scope's
+// slice is shown.
+const slice = computed(() => outageStore.scopedOutages[recordScopeKey(scope.value)])
+const outages = computed<Outage[]>(() => slice.value?.records ?? [])
+const totalRecords = computed<number>(() => slice.value?.totalCount ?? 0)
+
+// With nothing on hand for this scope, say why: still loading, failed to load, or truly none.
 const emptyListContent = computed(() => {
-  if (isThisNode.value) {
+  if (slice.value) {
     return { msg: 'No results found.' }
   }
 
-  return outageStore.nodeOutagesFailedNodeId === nodeId.value
-    ? { msg: 'Unable to load outages for this node.' }
+  return outageStore.scopedOutagesFailed[recordScopeKey(scope.value)]
+    ? { msg: `Unable to load outages for ${subject.value}.` }
     : { msg: 'Loading outages…' }
 })
 
 const { first, rows, onPage, firstPage } = useNodeTablePaging({
   pageSize: DEFAULT_PAGE_SIZE,
-  load: page => outageStore.getNodeOutages(nodeId.value, page),
-  shownPage: () => (isThisNode.value ? outageStore.nodeOutagesPage : undefined),
+  load: page => outageStore.getScopedOutages(scope.value, page),
+  shownPage: () => slice.value?.page,
   total: () => totalRecords.value
 })
 
 // outtype=both so the legacy list shows current AND resolved outages, matching this panel.
 const onViewOutagesClick = () => {
-  window.location.assign(nodeOutageListLink(baseHref.value, nodeId.value, OUTAGE_LIST_TYPE_BOTH))
+  window.location.assign(nodeOutageListLink(baseHref.value, nodeId.value, OUTAGE_LIST_TYPE_BOTH, props.ipAddress))
 }
 
 const outageDetailLink = (outage: Outage) => buildOutageDetailLink(baseHref.value, outage.id)
@@ -147,7 +161,7 @@ const isUnresolved = (outage: Outage) => !!outage.ifLostService && !outage.ifReg
 const onDownload = (format: 'csv' | 'json') => {
   if (outages.value.length === 0) {
     showSnackBar({
-      msg: `No outages found for '${format}' download for this node`,
+      msg: `No outages found for '${format}' download for ${subject.value}`,
       error: true
     })
 
@@ -165,11 +179,11 @@ const onJsonDownload = () => {
   onDownload('json')
 }
 
-// The details page keeps one instance of this panel across node ids, so the id has to be
-// followed rather than read once: otherwise the table, its "View Outages for this Node" link
-// and its downloads would disagree about which node they are for. Back to the first page,
-// since the page the user was on says nothing about the new node.
-watch(nodeId, firstPage, { immediate: true })
+// The details page keeps one instance of this panel across node ids, so the scope has to be
+// followed rather than read once: otherwise the table, its view-all link and its downloads would
+// disagree about which node they are for. Back to the first page, since the page the user was on
+// says nothing about the new scope.
+watch(() => recordScopeKey(scope.value), firstPage, { immediate: true })
 
 defineExpose({ onPage })
 </script>

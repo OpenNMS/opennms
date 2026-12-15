@@ -78,17 +78,29 @@ export const outageDetailLink = (baseHref: string, outageId: string | number) =>
   `${baseHref}${OUTAGE_DETAIL_PATH}?id=${outageId}`
 
 /**
- * The outage list filtered to one node. `outageType` is optional because the two callers differ
- * deliberately: the Recent Outages panel passes 'both' so the legacy list shows what the panel
- * shows, while the node actions menu links to the list's own default.
+ * The outage list filtered to one node, or to one interface of it when `ipAddress` is given.
+ * `outageType` is optional because the callers differ deliberately: the Recent Outages panels pass
+ * 'both' so the legacy list shows what the panel shows, while the node actions menu links to the
+ * list's own default.
  */
-export const nodeOutageListLink = (baseHref: string, nodeId: string | number, outageType?: string) =>
-  `${baseHref}${OUTAGE_LIST_PATH}?filter=node%3D${nodeId}${outageType ? `&outtype=${outageType}` : ''}`
+export const nodeOutageListLink = (baseHref: string, nodeId: string | number, outageType?: string, ipAddress?: string) =>
+  `${baseHref}${OUTAGE_LIST_PATH}?filter=node%3D${nodeId}`
+  + (ipAddress ? `&filter=${encodeURIComponent(`intf=${ipAddress}`)}` : '')
+  + (outageType ? `&outtype=${outageType}` : '')
 
 // The legacy alarm detail page, and the legacy alarm list filtered to one node.
 export const alarmDetailLink = (baseHref: string, alarmId: string | number) => `${baseHref}alarm/detail.htm?id=${alarmId}`
 
 // The legacy event detail page.
 export const eventDetailLink = (baseHref: string, eventId: string | number) => `${baseHref}event/detail.jsp?id=${eventId}`
+
+/**
+ * The legacy event list filtered to one node, or to one interface of it: by address or by ifIndex,
+ * as the legacy interface page linked to it. Each filter is one encoded query value.
+ */
+export const eventListLink = (baseHref: string, nodeId: string | number, scope: { ipAddress?: string, ifIndex?: number } = {}) =>
+  `${baseHref}event/list?filter=node%3D${nodeId}`
+  + (scope.ipAddress ? `&filter=${encodeURIComponent(`interface=${scope.ipAddress}`)}` : '')
+  + (scope.ifIndex !== undefined ? `&filter=${encodeURIComponent(`ifindex=${scope.ifIndex}`)}` : '')
 
 export const nodeAlarmListLink = (baseHref: string, nodeId: string | number) => `${baseHref}alarm/list.htm?filter=node%3D${nodeId}`

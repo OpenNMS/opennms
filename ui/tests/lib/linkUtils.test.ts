@@ -24,6 +24,7 @@ import { describe, expect, test } from 'vitest'
 import {
   alarmDetailLink,
   eventDetailLink,
+  eventListLink,
   nodeAlarmListLink,
   INTERFACE_PATH,
   OUTAGE_DETAIL_PATH,
@@ -130,6 +131,12 @@ describe('linkUtils', () => {
     test('is relative with an empty baseHref', () => {
       expect(nodeOutageListLink('', 42)).toBe('outage/list.htm?filter=node%3D42')
     })
+
+    // The IP Interface page's Recent Outages panel: one interface of the node.
+    test('adds the interface as one encoded filter value', () => {
+      expect(nodeOutageListLink(BASE, 42, OUTAGE_LIST_TYPE_BOTH, 'fe80::1%5'))
+        .toBe('/opennms/outage/list.htm?filter=node%3D42&filter=intf%3Dfe80%3A%3A1%255&outtype=both')
+    })
   })
 
   // The paths are exported so callers never re-spell them; pin the spellings the legacy app uses.
@@ -159,5 +166,18 @@ describe('alarm links', () => {
 describe('event links', () => {
   test('links an event to its legacy detail page', () => {
     expect(eventDetailLink('/opennms/', 42)).toBe('/opennms/event/detail.jsp?id=42')
+  })
+
+  test('links a node to the legacy event list filtered to it', () => {
+    expect(eventListLink('/opennms/', '144')).toBe('/opennms/event/list?filter=node%3D144')
+  })
+
+  test('adds an interface address as one encoded filter value', () => {
+    expect(eventListLink('/opennms/', '144', { ipAddress: 'fe80::1%5' }))
+      .toBe('/opennms/event/list?filter=node%3D144&filter=interface%3Dfe80%3A%3A1%255')
+  })
+
+  test('adds an ifIndex as a filter', () => {
+    expect(eventListLink('/opennms/', '144', { ifIndex: 3 })).toBe('/opennms/event/list?filter=node%3D144&filter=ifindex%3D3')
   })
 })
