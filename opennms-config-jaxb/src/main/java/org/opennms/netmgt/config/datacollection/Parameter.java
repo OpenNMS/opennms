@@ -22,6 +22,8 @@
 package org.opennms.netmgt.config.datacollection;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.xml.bind.annotation.XmlAccessType;
 import javax.xml.bind.annotation.XmlAccessorType;
@@ -60,6 +62,33 @@ public class Parameter implements org.opennms.netmgt.collection.api.Parameter, S
     public Parameter(final String key, final String value) {
         m_key = key.intern();
         m_value = value.intern();
+    }
+
+    /**
+     * For the configuration manager JSON of the strategies: their parameter lists hold
+     * {@link org.opennms.netmgt.collection.api.Parameter}s, which Jackson can't instantiate, and may contain foreign
+     * implementations (e.g. from OIA extensions).
+     *
+     * @return the parameters as instances of this class, null if {@code parameters} is null
+     */
+    static List<Parameter> toJsonList(final List<org.opennms.netmgt.collection.api.Parameter> parameters) {
+        if (parameters == null) {
+            return null;
+        }
+        final List<Parameter> jsonParameters = new ArrayList<>(parameters.size());
+        for (final org.opennms.netmgt.collection.api.Parameter parameter : parameters) {
+            jsonParameters.add(parameter instanceof Parameter
+                    ? (Parameter) parameter
+                    : new Parameter(parameter.getKey(), parameter.getValue()));
+        }
+        return jsonParameters;
+    }
+
+    /**
+     * @return a mutable parameter list of a strategy, see {@link #toJsonList(List)}
+     */
+    static List<org.opennms.netmgt.collection.api.Parameter> fromJsonList(final List<Parameter> parameters) {
+        return parameters == null ? new ArrayList<>() : new ArrayList<>(parameters);
     }
 
     public String getKey() {

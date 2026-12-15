@@ -108,26 +108,16 @@ public class PersistenceSelectorStrategy implements StrategyDefinition, Serializ
     }
 
     /**
-     * The parameters for the configuration manager JSON. The list holds {@link org.opennms.netmgt.collection.api.Parameter}s,
-     * which Jackson can't instantiate, and may contain foreign implementations (e.g. from OIA extensions).
+     * The parameters for the configuration manager JSON, see {@link org.opennms.netmgt.config.datacollection.Parameter#toJsonList(List)}.
      */
     @JsonProperty("parameter")
     private List<org.opennms.netmgt.config.datacollection.Parameter> getJsonParameters() {
-        if (m_parameters == null) {
-            return null;
-        }
-        final List<org.opennms.netmgt.config.datacollection.Parameter> parameters = new ArrayList<>(m_parameters.size());
-        for (final Parameter parameter : m_parameters) {
-            parameters.add(parameter instanceof org.opennms.netmgt.config.datacollection.Parameter
-                    ? (org.opennms.netmgt.config.datacollection.Parameter) parameter
-                    : new org.opennms.netmgt.config.datacollection.Parameter(parameter.getKey(), parameter.getValue()));
-        }
-        return parameters;
+        return org.opennms.netmgt.config.datacollection.Parameter.toJsonList(m_parameters);
     }
 
     @JsonProperty("parameter")
     private void setJsonParameters(final List<org.opennms.netmgt.config.datacollection.Parameter> parameters) {
-        m_parameters = parameters == null ? new ArrayList<>() : new ArrayList<>(parameters);
+        m_parameters = org.opennms.netmgt.config.datacollection.Parameter.fromJsonList(parameters);
     }
 
     @Override
