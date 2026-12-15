@@ -74,7 +74,8 @@ import { pickerLocation, readGraphsRequest } from '@/lib/resourceGraphLinks'
 import { nodeCriteriaOf } from '@/lib/resourceIds'
 import { UpdateModelFunction } from '@/types'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
-import { GraphDefinition, useGraphStore } from '@/stores/graphStore'
+import { GraphDefinition, LoadedGraphs, useGraphStore } from '@/stores/graphStore'
+import { createResultWithPayload } from '@/types/validation'
 import { useMenuStore } from '@/stores/menuStore'
 import { BreadCrumb } from '@/types'
 
@@ -271,6 +272,11 @@ const load = async () => {
     result = asked.kind === 'node'
       ? await graphStore.loadGraphsForNode(asked.node, asked.reports)
       : await graphStore.loadGraphsForResourceIds(asked.resourceIds, asked.reports)
+  } catch (error) {
+    // The services turn HTTP errors into failures; this is an answer of an unexpected shape. Say
+    // so, rather than leaving the view loading with no message.
+    console.error('Loading the resource graphs failed', error)
+    result = createResultWithPayload<LoadedGraphs>(false, 'The graphs could not be loaded.', { definitions: [], missing: [] })
   } finally {
     if (thisLoad === latestLoad) {
       stopSpinner()

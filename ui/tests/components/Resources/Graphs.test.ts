@@ -313,6 +313,18 @@ describe('Graphs.vue', () => {
       expect(wrapper.get('[data-test="graphs-empty"]').text()).toContain('None of the requested graphs apply to these resources.')
     })
 
+    it('says the graphs could not be loaded when the answer is not what it should be', async () => {
+      // A 200 without the node's resource: the loader throws rather than returning a failure.
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      getGraphResourcesForNode.mockResolvedValue({ prefabGraphs: [] } as any)
+      const { wrapper } = await mountAt('/resource-graphs/graphs?node=1')
+
+      const empty = wrapper.get('[data-test="graphs-empty"]')
+      expect(empty.text()).toContain('The graphs could not be loaded.')
+      expect(empty.get('[data-test="graphs-picker-link"]').attributes('href')).toBe('/resource-graphs?node=1')
+      expect(consoleError).toHaveBeenCalled()
+    })
+
     it('says so when the node cannot be loaded, linking to the picker at it', async () => {
       const { wrapper } = await mountAt('/resource-graphs/graphs?node=99')
 
