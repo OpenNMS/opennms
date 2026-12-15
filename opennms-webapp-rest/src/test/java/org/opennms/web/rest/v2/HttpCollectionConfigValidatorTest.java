@@ -22,6 +22,7 @@
 package org.opennms.web.rest.v2;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -182,17 +183,43 @@ public class HttpCollectionConfigValidatorTest {
     }
 
     @Test
-    public void refusesCollectionsWhoseNamesDifferOnlyInCase() {
+    public void anUploadAcceptsWhatTheSchemaAndTheCollectorAccept() {
         final HttpCollectionConfigDto config = new HttpCollectionConfigDto();
         config.setRrdRepository("/tmp/");
-        final HttpCollectionDto other = collection();
-        other.setName("STATUS-COLLECTION");
-        config.setCollections(List.of(collection(), other));
-        assertEquals("The configuration contains HTTP collection 'STATUS-COLLECTION' more than once.",
-                HttpCollectionConfigValidator.validateConfig(config));
+        final HttpCollectionDto lenient = collection();
+        lenient.setName("with/slash");
+        final HttpUrlDto url = lenient.getUris().get(0).getUrl();
+        url.setMatches("([unclosed");
+        url.setResponseRange("ok");
+        final HttpAttribDto attrib = lenient.getUris().get(0).getAttributes().get(0);
+        attrib.setAlias("aVeryLongAliasNameOver19");
+        attrib.setMatchGroup(5);
+        lenient.getUris().get(0).getAttributes().add(attrib);
+        lenient.getUris().add(collection().getUris().get(0));
+        final HttpCollectionDto twin = collection();
+        twin.setName("WITH/SLASH");
+        config.setCollections(List.of(lenient, twin));
+        assertNull(HttpCollectionConfigValidator.validateConfig(config));
 
-        config.setRrdRepository(null);
+        // the edit rules still apply to a collection that is created or edited
+        assertNotNull(HttpCollectionConfigValidator.validateCollection(lenient));
+    }
+
+    @Test
+    public void anUploadStillNeedsWhatTheModelRequires() {
+        final HttpCollectionConfigDto config = new HttpCollectionConfigDto();
+        config.setCollections(List.of(collection()));
         assertEquals("rrdRepository is required.", HttpCollectionConfigValidator.validateConfig(config));
+        config.setRrdRepository("/tmp/");
+
+        final HttpCollectionDto collection = collection();
+        collection.getUris().get(0).getUrl().setPath(" ");
+        config.setCollections(List.of(collection));
+        assertTrue(HttpCollectionConfigValidator.validateConfig(config).contains("url path is required."));
+
+        collection.getUris().get(0).getUrl().setPath("/");
+        collection.getUris().get(0).getAttributes().get(0).setType("timeticks");
+        assertTrue(HttpCollectionConfigValidator.validateConfig(config).contains("type 'timeticks' must be one of"));
     }
 
     private static void assertMessage(final HttpCollectionDto collection, final String expected) {

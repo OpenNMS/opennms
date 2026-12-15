@@ -117,6 +117,10 @@ Besides the schema, writes are checked for what the schema cannot express:
 * `port` is between 1 and 65535, and `responseRange` has the form `low-high`.
 * Headers and parameters have a name and a value.
 
+An upload is checked only for what the schema, the configuration model and the collector need, so a downloaded configuration, or a file the upgrade imported, always uploads again.
+It skips the rules for unique URI names and aliases, the alias length, `matches` and its groups, `responseRange`, and collection names that are unique or free of `/`.
+Those rules apply when a collection is created or edited.
+
 == Examples
 
 Get a collection:

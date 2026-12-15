@@ -582,10 +582,39 @@ public class HttpCollectionConfigRestServiceTest {
     }
 
     @Test
-    public void refusesAnUploadWithDuplicateCollections() {
-        final String xml = CONFIG_XML.replace("name=\"unused\"", "name=\"Doc-Count\"");
+    public void acceptsAnUploadThatTheSchemaAccepts() {
+        // stricter rules than the schema's apply to edits only: a long alias, a duplicate alias,
+        // duplicate URI names and collections that differ only in case
+        final String xml = CONFIG_XML
+                .replace("name=\"unused\"", "name=\"Doc-Count\"")
+                .replace("alias=\"documentErrors\"", "alias=\"documentErrorsSinceStartup\"")
+                .replace("<uri name=\"status\"><url path=\"/status\"/></uri>",
+                        "<uri name=\"status\"><url path=\"/status\"/></uri><uri name=\"status\"><url path=\"/other\"/>"
+                        + "<attributes><attrib alias=\"a\" match-group=\"1\" type=\"gauge\"/><attrib alias=\"a\" match-group=\"1\" type=\"gauge\"/></attributes></uri>");
         try (Response response = restService.uploadConfigurationXml(attachment(xml), adminContext())) {
-            assertEquals(400, response.getStatus());
+            assertEquals(response.getEntity() == null ? "" : response.getEntity().toString(), 200, response.getStatus());
+        }
+        assertEquals(List.of("doc-count", "Doc-Count"), dao.config.getHttpCollection().stream().map(c -> c.getName()).toList());
+    }
+
+    @Test
+    public void aDownloadUploadsAgain() throws Exception {
+        // the shipped configuration has no doc-count, which the collectd fixture uses
+        when(collectdConfigFactory.getPackages()).thenReturn(List.of());
+        dao.config = JaxbUtils.unmarshal(HttpDatacollectionConfig.class,
+                java.nio.file.Path.of("../opennms-base-assembly/src/main/filtered/etc/http-datacollection-config.xml").toFile());
+        for (final String format : List.of("xml", "json")) {
+            final byte[] body;
+            try (Response response = restService.downloadConfiguration(format, adminContext())) {
+                assertEquals(200, response.getStatus());
+                body = (byte[]) response.getEntity();
+            }
+            final Attachment upload = attachment(new String(body, java.nio.charset.StandardCharsets.UTF_8));
+            try (Response response = "xml".equals(format)
+                    ? restService.uploadConfigurationXml(upload, adminContext())
+                    : restService.uploadConfiguration(upload, adminContext())) {
+                assertEquals(format + ": " + response.getEntity(), 200, response.getStatus());
+            }
         }
     }
 

@@ -48,6 +48,11 @@ import org.opennms.web.rest.v2.model.ParameterDto;
  * attributes refer to.</p>
  *
  * <p>Each method returns a human-readable message, or {@code null} when the input is valid.</p>
+ *
+ * <p>An upload is checked leniently: only for what the schema, the config model and the collector require. A file
+ * the upgrade imported, or a configuration downloaded from here, must upload again. The rules for an edit (unique
+ * names, alias length, regular expression, groups, response range) apply only to a collection that is created or
+ * edited.</p>
  */
 public abstract class HttpCollectionConfigValidator {
 
@@ -74,7 +79,10 @@ public abstract class HttpCollectionConfigValidator {
         return null;
     }
 
-    /** Validates a whole configuration, as uploaded, including that collection names are unique. */
+    /**
+     * Validates a whole configuration, as uploaded, leniently: see the class comment. Collections with the same name
+     * are accepted as the schema accepts them; the collector and this API use the first.
+     */
     public static String validateConfig(final HttpCollectionConfigDto config) {
         if (config == null) {
             return "Missing HTTP collection configuration.";
@@ -85,27 +93,31 @@ public abstract class HttpCollectionConfigValidator {
         if (config.getCollections() == null) {
             return null;
         }
-        final Set<String> names = new HashSet<>();
         for (final HttpCollectionDto collection : config.getCollections()) {
-            final String message = validateCollection(collection);
+            final String message = validateCollection(collection, false);
             if (message != null) {
                 return message;
-            }
-            if (!names.add(normalizedName(collection.getName()))) {
-                return "The configuration contains HTTP collection '" + collection.getName().trim() + "' more than once.";
             }
         }
         return null;
     }
 
+    /** Validates a collection that is created or edited. */
     public static String validateCollection(final HttpCollectionDto collection) {
+        return validateCollection(collection, true);
+    }
+
+    /**
+     * @param strict false for an upload: only what the schema, the config model and the collector require
+     */
+    static String validateCollection(final HttpCollectionDto collection, final boolean strict) {
         if (collection == null) {
             return "Missing HTTP collection in request body.";
         }
         if (isBlank(collection.getName())) {
             return "HTTP collection name is required.";
         }
-        if (collection.getName().contains("/")) {
+        if (strict && collection.getName().contains("/")) {
             // The name is a path segment of the REST API, and an encoded slash cannot be relied upon there.
             return "HTTP collection name must not contain '/'.";
         }
@@ -122,11 +134,11 @@ public abstract class HttpCollectionConfigValidator {
         final Set<String> uriNames = new HashSet<>();
         for (int i = 0; i < collection.getUris().size(); i++) {
             final HttpUriDto uri = collection.getUris().get(i);
-            final String message = validateUri(uri);
+            final String message = validateUri(uri, strict);
             if (message != null) {
                 return prefix + "URI at index " + i + ": " + message;
             }
-            if (!uriNames.add(uri.getName().trim())) {
+            if (strict && !uriNames.add(uri.getName().trim())) {
                 return prefix + "URI name '" + uri.getName().trim() + "' is used more than once.";
             }
         }
@@ -152,6 +164,10 @@ public abstract class HttpCollectionConfigValidator {
     }
 
     static String validateUri(final HttpUriDto uri) {
+        return validateUri(uri, true);
+    }
+
+    static String validateUri(final HttpUriDto uri, final boolean strict) {
         if (uri == null) {
             return "the URI is empty.";
         }
@@ -162,7 +178,7 @@ public abstract class HttpCollectionConfigValidator {
         if (url == null) {
             return "url is required.";
         }
-        final String urlMessage = validateUrl(url);
+        final String urlMessage = validateUrl(url, strict);
         if (urlMessage != null) {
             return urlMessage;
         }
@@ -170,15 +186,16 @@ public abstract class HttpCollectionConfigValidator {
         if (uri.getAttributes() == null) {
             return null;
         }
-        final int groupCount = groupCount(url);
+        // not for an upload: the collector skips an attribute whose group doesn't match
+        final int groupCount = strict ? groupCount(url) : -1;
         final Set<String> aliases = new HashSet<>();
         for (int i = 0; i < uri.getAttributes().size(); i++) {
             final HttpAttribDto attrib = uri.getAttributes().get(i);
-            final String message = validateAttrib(attrib, groupCount);
+            final String message = validateAttrib(attrib, groupCount, strict);
             if (message != null) {
                 return "attribute at index " + i + ": " + message;
             }
-            if (!aliases.add(attrib.getAlias().trim())) {
+            if (strict && !aliases.add(attrib.getAlias().trim())) {
                 return "attribute alias '" + attrib.getAlias().trim() + "' is used more than once.";
             }
         }
@@ -186,6 +203,10 @@ public abstract class HttpCollectionConfigValidator {
     }
 
     static String validateUrl(final HttpUrlDto url) {
+        return validateUrl(url, true);
+    }
+
+    static String validateUrl(final HttpUrlDto url, final boolean strict) {
         if (isBlank(url.getPath())) {
             return "url path is required.";
         }
@@ -198,13 +219,13 @@ public abstract class HttpCollectionConfigValidator {
         if (url.getPort() != null && (url.getPort() < 1 || url.getPort() > 65535)) {
             return "port " + url.getPort() + " must be between 1 and 65535.";
         }
-        if (url.getResponseRange() != null && !url.getResponseRange().isEmpty()) {
+        if (strict && url.getResponseRange() != null && !url.getResponseRange().isEmpty()) {
             final java.util.regex.Matcher m = RESPONSE_RANGE.matcher(url.getResponseRange());
             if (!m.matches() || Integer.parseInt(m.group(1)) > Integer.parseInt(m.group(2))) {
                 return "responseRange '" + url.getResponseRange() + "' must have the form low-high, such as 100-399.";
             }
         }
-        if (url.getMatches() != null && !url.getMatches().isEmpty()) {
+        if (strict && url.getMatches() != null && !url.getMatches().isEmpty()) {
             try {
                 Pattern.compile(url.getMatches(), flags(url));
             } catch (final PatternSyntaxException e) {
@@ -229,13 +250,21 @@ public abstract class HttpCollectionConfigValidator {
     }
 
     static String validateAttrib(final HttpAttribDto attrib, final int groupCount) {
+        return validateAttrib(attrib, groupCount, true);
+    }
+
+    /**
+     * @param strict false for an upload: an alias longer than RRDtool allows is accepted, the RRD strategy shortens it
+     *               and other time series strategies don't limit it
+     */
+    static String validateAttrib(final HttpAttribDto attrib, final int groupCount, final boolean strict) {
         if (attrib == null) {
             return "the attribute is empty.";
         }
         if (isBlank(attrib.getAlias())) {
             return "alias is required.";
         }
-        if (attrib.getAlias().trim().length() > MAX_DS_NAME_LENGTH) {
+        if (strict && attrib.getAlias().trim().length() > MAX_DS_NAME_LENGTH) {
             return "alias '" + attrib.getAlias().trim() + "' is longer than " + MAX_DS_NAME_LENGTH + " characters.";
         }
         if (attrib.getMatchGroup() == null || attrib.getMatchGroup() < 1) {
