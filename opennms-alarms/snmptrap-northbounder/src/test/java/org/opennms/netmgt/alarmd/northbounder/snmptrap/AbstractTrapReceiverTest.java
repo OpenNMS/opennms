@@ -65,8 +65,8 @@ public abstract class AbstractTrapReceiverTest implements TrapNotificationListen
     /** The trap receiver address. */
     protected static final InetAddress TRAP_DESTINATION = InetAddressUtils.getLocalHostAddress();
 
-    /** The received trap notification. */
-    private List<TrapData> trapNotifications = new ArrayList<>();
+    /** The received trap notifications. The trap listener thread adds to this list, and the test thread reads it. */
+    private List<TrapData> trapNotifications = Collections.synchronizedList(new ArrayList<>());
 
     @Rule
     public TemporaryFolder tempFolder = new TemporaryFolder();
