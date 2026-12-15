@@ -45,7 +45,7 @@ const clickNode = async (wrapper: Awaited<ReturnType<typeof mountAt>>['wrapper']
   await flushPromises()
 }
 
-const mountAt = async (url: string) => {
+const mountAt = async (url: string, pinia = createTestingPinia({ stubActions: false })) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -56,10 +56,10 @@ const mountAt = async (url: string) => {
   await router.push(url)
   await router.isReady()
   const wrapper = mount(Resources, {
-    global: { plugins: [router, createTestingPinia({ stubActions: false }), PrimeVue] }
+    global: { plugins: [router, pinia, PrimeVue] }
   })
   await flushPromises()
-  return { wrapper, router }
+  return { wrapper, router, pinia }
 }
 
 describe('Resources.vue', () => {
@@ -124,6 +124,24 @@ describe('Resources.vue', () => {
 
     expect(getResourceForNode).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-test="node-not-found"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="node-resource-heading"]').text()).toBe('db01')
+  })
+
+  it('a node still loading when the picker closes does not replace the node a new picker shows', async () => {
+    // Off to the graphs view and back: the store outlives the picker, and each picker counts its own loads.
+    let releaseFirst!: (value: unknown) => void
+    getResourceForNode.mockImplementationOnce(() => new Promise((resolve) => {
+      releaseFirst = resolve
+    }))
+    const first = await mountAt('/resource-graphs?node=FS%3AFID')
+    first.wrapper.unmount()
+
+    const { wrapper } = await mountAt('/resource-graphs?node=2', first.pinia)
+    expect(wrapper.get('[data-test="node-resource-heading"]').text()).toBe('db01')
+
+    releaseFirst(await nodeResource('FS:FID'))
+    await flushPromises()
+
     expect(wrapper.get('[data-test="node-resource-heading"]').text()).toBe('db01')
   })
 

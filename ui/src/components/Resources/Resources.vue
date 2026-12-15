@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import ResourceList from '@/components/Resources/ResourceList.vue'
@@ -71,6 +71,12 @@ const selectNode = async (node: string) => {
     notFoundNode.value = found ? undefined : node
   }
 }
+
+// The store outlives this picker, and the next picker counts its own loads: a load still pending
+// when this one closes must not land on the next one's node.
+onBeforeUnmount(() => {
+  latestLoad++
+})
 
 const selectedNode = () => readQueryList(route.query.node)[0] ?? ''
 
