@@ -32,6 +32,7 @@ import org.opennms.netmgt.config.api.SnmpAgentConfigFactory;
 import org.opennms.netmgt.config.snmp.SnmpProfile;
 import org.opennms.netmgt.filter.api.FilterDao;
 import org.opennms.netmgt.filter.api.FilterParseException;
+import org.opennms.netmgt.snmp.InetAddrUtils;
 import org.opennms.netmgt.snmp.SnmpAgentConfig;
 import org.opennms.netmgt.snmp.SnmpObjId;
 import org.opennms.netmgt.snmp.SnmpProfileMapper;
@@ -74,9 +75,15 @@ public class SnmpProfileMapperImpl implements SnmpProfileMapper {
 
         CompletableFuture<Optional<SnmpAgentConfig>> future = new CompletableFuture<>();
         List<SnmpProfile> snmpProfiles = agentConfigFactory.getProfiles();
+        LOG.debug("Fitting {} SNMP profile(s) for {} at location {}", snmpProfiles.size(), InetAddrUtils.str(inetAddress), location);
         // Get matching profiles for this IpAddress.
         List<SnmpProfile> matchedProfiles = snmpProfiles.stream()
-                .filter(snmpProfile -> isFilterExpressionValid(inetAddress, snmpProfile.getFilterExpression()))
+                .filter(snmpProfile -> {
+                    final boolean matches = isFilterExpressionValid(inetAddress, snmpProfile.getFilterExpression());
+                    LOG.debug("Profile '{}': filter '{}' {} {}", snmpProfile.getLabel(), Strings.nullToEmpty(snmpProfile.getFilterExpression()),
+                            matches ? "matches" : "does not match", InetAddrUtils.str(inetAddress));
+                    return matches;
+                })
                 .collect(Collectors.toList());
         // Run and collect futures.
         List<CompletableFuture<Optional<SnmpAgentConfig>>> futures = matchedProfiles.stream()
@@ -91,8 +98,15 @@ public class SnmpProfileMapperImpl implements SnmpProfileMapper {
         results.whenComplete((configList, throwable) -> {
             if (throwable == null) {
                 Optional<Optional<SnmpAgentConfig>> configOptional = configList.stream().filter(Optional::isPresent).findFirst();
-                future.complete(configOptional.orElse(Optional.empty()));
+                final Optional<SnmpAgentConfig> fitted = configOptional.orElse(Optional.empty());
+                if (fitted.isPresent()) {
+                    LOG.debug("Selected SNMP profile '{}' for {}", fitted.get().getProfileLabel(), InetAddrUtils.str(inetAddress));
+                } else {
+                    LOG.debug("No SNMP profile fits {}", InetAddrUtils.str(inetAddress));
+                }
+                future.complete(fitted);
             } else {
+                LOG.debug("No SNMP profile fits {}: {}", InetAddrUtils.str(inetAddress), throwable.getMessage());
                 future.complete(Optional.empty());
             }
         });
@@ -119,12 +133,14 @@ public class SnmpProfileMapperImpl implements SnmpProfileMapper {
         snmpResult.whenComplete(((snmpValue, throwable) -> {
             if (throwable == null) {
                 if (snmpValue != null && !snmpValue.isError()) {
+                    LOG.debug("Profile '{}' fits {}: '{}' returned {}", snmpProfile.getLabel(), InetAddrUtils.str(inetAddress), objectId, snmpValue);
                     future.complete(Optional.of(agentConfig));
                 } else {
+                    LOG.debug("Profile '{}' does not fit {}: '{}' returned no value", snmpProfile.getLabel(), InetAddrUtils.str(inetAddress), objectId);
                     future.complete(Optional.empty());
                 }
             } else {
-                LOG.info("Exception while doing SNMP get on OID '{}' with profile '{}'", objectId, snmpProfile.getLabel());
+                LOG.info("Exception while doing SNMP get on OID '{}' with profile '{}': {}", objectId, snmpProfile.getLabel(), throwable.getMessage());
                 future.complete(Optional.empty());
             }
         }));
@@ -149,8 +165,10 @@ public class SnmpProfileMapperImpl implements SnmpProfileMapper {
                 .filter(profile -> profile.getLabel().equals(profileLabel))
                 .findFirst();
         if (matchingProfile.isPresent()) {
+            LOG.debug("Fitting SNMP profile '{}' for {} at location {}", profileLabel, InetAddrUtils.str(inetAddress), location);
             return fitProfile(matchingProfile.get(), inetAddress, location, oid);
         } else {
+            LOG.debug("No SNMP profile with label '{}' is defined", profileLabel);
             return CompletableFuture.completedFuture(Optional.empty());
         }
     }

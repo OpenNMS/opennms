@@ -38,11 +38,14 @@ import java.util.regex.Pattern;
 
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.Appender;
+import org.apache.logging.log4j.core.Layout;
 import org.apache.logging.log4j.core.appender.AsyncAppender;
 import org.apache.logging.log4j.core.config.AppenderRef;
 import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.apache.logging.log4j.core.config.properties.PropertiesConfiguration;
 import org.apache.logging.log4j.core.config.properties.PropertiesConfigurationBuilder;
+import org.apache.logging.log4j.core.impl.Log4jLogEvent;
+import org.apache.logging.log4j.message.SimpleMessage;
 import org.apache.logging.log4j.status.StatusData;
 import org.apache.logging.log4j.status.StatusListener;
 import org.apache.logging.log4j.status.StatusLogger;
@@ -109,6 +112,17 @@ public class PaxLoggingConfigTest {
         final Appender trapAudit = config.getAppender("TrapAuditAsync");
         assertTrue("TrapAuditAsync should be an Async appender, was " + trapAudit, trapAudit instanceof AsyncAppender);
         assertArrayEquals(new String[] {"TrapAuditRollingFile"}, ((AsyncAppender) trapAudit).getAppenderRefStrings());
+    }
+
+    @Test
+    public void karafLogUsesTheLog4j2Timestamp() throws IOException {
+        final PropertiesConfiguration config = new PropertiesConfigurationBuilder().setRootProperties(loadAsPaxLoggingDoes()).build();
+        config.initialize();
+        final Layout<?> layout = config.getAppender("RollingFile").getLayout();
+        final String line = new String(layout.toByteArray(Log4jLogEvent.newBuilder()
+                .setLoggerName("test").setLevel(Level.INFO).setMessage(new SimpleMessage("hello")).build()));
+        assertTrue("unexpected karaf.log line: " + line,
+                line.matches("(?s)\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2},\\d{3} \\| INFO .*hello.*"));
     }
 
     private static void checkRefs(final PropertiesConfiguration config, final LoggerConfig logger, final List<String> errors) {

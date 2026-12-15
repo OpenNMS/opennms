@@ -324,6 +324,7 @@ import Options from '@opennms/onms-ui/icons/action/Options.vue'
 import SearchIcon from '@opennms/onms-ui/icons/action/Search.vue'
 import ContentCopy from '@opennms/onms-ui/icons/action/ContentCopy.vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import TopologyCanvas from '@/components/Topology/TopologyCanvas.vue'
 import TopologyToolStrip from '@/components/Topology/TopologyToolStrip.vue'
 import TopologySidePanel from '@/components/Topology/TopologySidePanel.vue'
@@ -354,6 +355,14 @@ const canvasRef = ref<InstanceType<typeof TopologyCanvas> | null>(null)
 // View-source dimension (the route's :source param). 'custom' is the
 // hand-composed catalog; the rest are discovered (read-only) topologies.
 const sourceSlug = computed<string>(() => (route.params.source as string) || CUSTOM_SOURCE_SLUG)
+// Only the custom view the URL names, as loadFromRoute reads it: on a discovered source, or
+// while another view loads, the store still names the last custom view.
+usePageTitle(() => {
+  const name = store.currentView?.name
+  const wanted = (route.query.view as string) || 'Default'
+
+  return sourceSlug.value === CUSTOM_SOURCE_SLUG && name === wanted ? name : null
+})
 const isDiscovered = computed<boolean>(() => isDiscoveredSlug(store.topologySources, sourceSlug.value))
 
 const currentSource = computed(() => sourceForSlug(store.topologySources, sourceSlug.value))

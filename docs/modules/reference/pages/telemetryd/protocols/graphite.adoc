@@ -33,9 +33,9 @@ To enable support for plaintext Graphite over UDP, edit `$OPENNMS_HOME/etc/telem
 Apply the changes without restarting by sending a `reloadDaemonConfig` event in the CLI or the Web UI:
 
 .Send a reloadDaemonConfig event through CLI
-[source, console]
+[source, karaf]
 ----
-$OPENNMS_HOME/bin/send-event.pl -p 'daemonName Telemetryd' uei.opennms.org/internal/reloadDaemonConfig
+opennms:send-event -p daemonName=Telemetryd uei.opennms.org/internal/reloadDaemonConfig
 ----
 
 By default, this opens a UDP socket bound to `0.0.0.0:2003` to which Graphite messages can be forwarded.

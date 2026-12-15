@@ -24,6 +24,7 @@ import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 import { computed, defineComponent, h, nextTick } from 'vue'
 import { createRouter, createWebHashHistory, matchedRouteKey } from 'vue-router'
 import Topology from '@/containers/Topology.vue'
@@ -739,5 +740,40 @@ describe('Topology unsaved changes', () => {
       .find(d => d.textContent?.includes('unsaved changes'))
     await click('Discard', again!)
     expect(open).toHaveBeenCalledWith('v2')
+  })
+})
+
+describe('Topology page title', () => {
+  afterEach(() => {
+    unmountAll()
+  })
+
+  it('puts the open view\'s name in the page title', async () => {
+    await mountPage()
+    // as the page itself does once a view has loaded
+    await router.replace({ path: '/topology/custom', query: { view: 'Core switches' }})
+    await flushPromises()
+
+    expect(pageItemName.value).toBe('Core switches')
+  })
+
+  it('shows no name while the view the URL names is still loading', async () => {
+    const { store } = await mountPage()
+    await router.replace({ path: '/topology/custom', query: { view: 'Core switches' }})
+    await flushPromises()
+    store.catalog = [currentView, { id: 'v2', name: 'Access switches' }] as never
+    vi.spyOn(store, 'openView').mockReturnValue(new Promise(() => {}))
+
+    await router.replace({ path: '/topology/custom', query: { view: 'Access switches' }})
+    await flushPromises()
+
+    expect(store.currentView?.name).toBe('Core switches')
+    expect(pageItemName.value).toBeNull()
+  })
+
+  it('shows no custom view name on a discovered source, though the store still holds one', async () => {
+    await mountPage('layer2')
+
+    expect(pageItemName.value).toBeNull()
   })
 })

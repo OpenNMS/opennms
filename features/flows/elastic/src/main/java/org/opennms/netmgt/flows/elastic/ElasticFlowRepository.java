@@ -31,6 +31,7 @@ import java.util.Objects;
 import java.util.TimerTask;
 import java.util.concurrent.locks.ReentrantLock;
 
+import org.opennms.core.logging.Logging;
 import org.opennms.core.tracing.api.TracerConstants;
 import org.opennms.core.tracing.api.TracerRegistry;
 import org.opennms.distributed.core.api.Identity;
@@ -61,6 +62,8 @@ public class ElasticFlowRepository implements FlowRepository {
     public static final String TRACER_FLOW_MODULE = "ElasticFlow";
 
     private static final Logger LOG = LoggerFactory.getLogger(ElasticFlowRepository.class);
+
+    private static final String LOG_PREFIX = "telemetryd";
 
     private static final String INDEX_NAME = "netflow";
 
@@ -141,33 +144,41 @@ public class ElasticFlowRepository implements FlowRepository {
         if (bulkFlushMs > 0) {
             int delay = Math.max(1, bulkFlushMs / 2);
             flushTimer = new java.util.Timer("ElasticFlowRepositoryFlush");
-            flushTimer.scheduleAtFixedRate(new TimerTask() {
-                @Override
-                public void run() {
-                    final long currentTimeMillis = System.currentTimeMillis();
-                    for(final Map.Entry<Thread, ElasticFlowRepository.FlowBulk> entry : flowBulks.entrySet()) {
-                        final ElasticFlowRepository.FlowBulk flowBulk = entry.getValue();
-                        if (currentTimeMillis - flowBulk.lastPersist > bulkFlushMs) {
-                            if (flowBulk.lock.tryLock()) {
-                                try {
-                                    if (flowBulk.documents.size() > 0) {
-                                        try {
-                                            persistBulk(flowBulk.documents);
-                                            flowBulk.lastPersist = currentTimeMillis;
-                                        } catch (Throwable t) {
-                                            LOG.error("An error occurred while flushing one or more bulks in ElasticFlowRepository.", t);
-                                        }
-                                    }
-                                } finally {
-                                    flowBulk.lock.unlock();
-                                }
-                            }
-                        }
-                    }
-                }
-            }, delay, delay);
+            flushTimer.scheduleAtFixedRate(withLogPrefix(this::flushBulks), delay, delay);
         } else {
             flushTimer = null;
+        }
+    }
+
+    static TimerTask withLogPrefix(final Runnable runnable) {
+        return new TimerTask() {
+            @Override
+            public void run() {
+                Logging.withPrefix(LOG_PREFIX, runnable);
+            }
+        };
+    }
+
+    private void flushBulks() {
+        final long currentTimeMillis = System.currentTimeMillis();
+        for(final Map.Entry<Thread, ElasticFlowRepository.FlowBulk> entry : flowBulks.entrySet()) {
+            final ElasticFlowRepository.FlowBulk flowBulk = entry.getValue();
+            if (currentTimeMillis - flowBulk.lastPersist > bulkFlushMs) {
+                if (flowBulk.lock.tryLock()) {
+                    try {
+                        if (flowBulk.documents.size() > 0) {
+                            try {
+                                persistBulk(flowBulk.documents);
+                                flowBulk.lastPersist = currentTimeMillis;
+                            } catch (Throwable t) {
+                                LOG.error("An error occurred while flushing one or more bulks in ElasticFlowRepository.", t);
+                            }
+                        }
+                    } finally {
+                        flowBulk.lock.unlock();
+                    }
+                }
+            }
         }
     }
 
