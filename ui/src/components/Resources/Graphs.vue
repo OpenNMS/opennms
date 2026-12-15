@@ -59,7 +59,7 @@
 <script setup lang="ts">
 import { OnmsIconButton, OnmsSearchInput } from '@opennms/onms-ui'
 import PdfIcon from '@opennms/onms-ui/icons/file/Pdf.vue'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useDebounceFn, useScroll } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -88,6 +88,17 @@ const menuStore = useMenuStore()
 const route = useRoute()
 const router = useRouter()
 const { startSpinner, stopSpinner } = useSpinner()
+// The spinner is one flag for the whole app, so this view remembers whether it turned it on: on
+// leaving, it turns off only its own (see onBeforeUnmount below).
+let spinning = false
+const spin = () => {
+  spinning = true
+  startSpinner()
+}
+const unspin = () => {
+  spinning = false
+  stopSpinner()
+}
 const now = new Date()
 const initNumOfGraphs = 4
 const searchVal = ref<string>('')
@@ -228,11 +239,11 @@ const debouncedSearch = useDebounceFn((forLoad: number) => {
     return
   }
   showFirstGraphs()
-  stopSpinner()
+  unspin()
 }, 1000)
 
 const searchHandler: UpdateModelFunction = (searchInputVal: string) => {
-  startSpinner()
+  spin()
   searchVal.value = searchInputVal
   debouncedSearch(latestLoad)
 }
@@ -266,7 +277,7 @@ const load = async () => {
   searchVal.value = ''
 
   // Only the latest load turns the spinner off: an older one finishing first would hide it early.
-  startSpinner()
+  spin()
   let result
   try {
     result = asked.kind === 'node'
@@ -279,7 +290,7 @@ const load = async () => {
     result = createResultWithPayload<LoadedGraphs>(false, 'The graphs could not be loaded.', { definitions: [], missing: [] })
   } finally {
     if (thisLoad === latestLoad) {
-      stopSpinner()
+      unspin()
     }
   }
   if (thisLoad !== latestLoad) {
@@ -294,6 +305,15 @@ const load = async () => {
     outcome.value = loadedDefinitions.value.length === 0 ? 'noneMatched' : 'loaded'
   }
 }
+
+// The next view counts its own loads: a load or search still pending when this one closes must not
+// touch the spinner or the store after it. Leaving mid-load turns off the spinner this view started.
+onBeforeUnmount(() => {
+  latestLoad++
+  if (spinning) {
+    unspin()
+  }
+})
 
 // Seed as soon as definitions are present: they arrive after the load above.
 watch(definitionsList, seedInitialGraphs, { immediate: true })

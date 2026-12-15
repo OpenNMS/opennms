@@ -275,6 +275,50 @@ describe('Graphs.vue', () => {
     expect(isActive.value).toBe(false)
   })
 
+  it('a load still pending when the view closes leaves the spinner to the next view', async () => {
+    // Back to the picker and on to another graphs link: the spinner is one flag for the whole app.
+    let releaseFirst: (value: unknown) => void = () => {}
+    getResourceById.mockImplementation((id: string) => new Promise((resolve) => {
+      if (id === RT1) {
+        releaseFirst = resolve
+      }
+    }))
+    const { isActive } = useSpinner()
+    const first = await mountAt(graphsUrl(RT1))
+    expect(isActive.value).toBe(true)
+
+    first.wrapper.unmount()
+    // Leaving releases the spinner this view turned on.
+    expect(isActive.value).toBe(false)
+
+    await mountAt(graphsUrl(RT2))
+    expect(isActive.value).toBe(true)
+
+    releaseFirst({ id: RT1, label: 'one' })
+    await flushPromises()
+    expect(isActive.value).toBe(true)
+  })
+
+  it('a search typed just before the view closes leaves the spinner to the next view', async () => {
+    vi.useFakeTimers()
+    try {
+      const { isActive } = useSpinner()
+      const first = await mountAt(graphsUrl(RT1))
+      first.wrapper.findComponent({ name: 'OnmsSearchInput' }).vm.$emit('update:modelValue', 'http')
+      first.wrapper.unmount()
+      expect(isActive.value).toBe(false)
+
+      getResourceById.mockImplementation(() => new Promise(() => {}))
+      await mountAt(graphsUrl(RT2))
+      expect(isActive.value).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(isActive.value).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   describe('node form', () => {
     it('shows every resource of the node from one request', async () => {
       const { wrapper } = await mountAt('/resource-graphs/graphs?node=1')
