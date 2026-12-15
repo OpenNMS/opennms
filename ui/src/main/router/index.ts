@@ -584,7 +584,7 @@ const router = createRouter({
       component: () => import('@/containers/ThresholdServiceEdit.vue'),
       beforeEnter: requireRole('adminRole', thresholdRoleMsg)
     },
-    // XML collector configuration; linked from the admin page only, not from the menu.
+    // XML collector configuration
     {
       path: '/xml-collection-config',
       name: 'XML Collection Configuration',
