@@ -136,6 +136,7 @@ import IpInterfaceLinks from '@/components/Nodes/IpInterfaces/IpInterfaceLinks.v
 import IpInterfaceLookupMessage from '@/components/Nodes/IpInterfaces/IpInterfaceLookupMessage.vue'
 import IpInterfaceStatusBanner from '@/components/Nodes/IpInterfaces/IpInterfaceStatusBanner.vue'
 import { IpInterfaceLinkContext } from '@/components/Nodes/IpInterfaces/ipInterfaceLinkGroups'
+import { findInterfaceGraphResources } from '@/components/Nodes/IpInterfaces/interfaceGraphResources'
 import { useIpInterfaceDetails } from '@/components/Nodes/IpInterfaces/hooks/useIpInterfaceDetails'
 import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
 import { NO_ADDRESS, validIfIndex } from '@/components/Nodes/utils'
@@ -147,7 +148,7 @@ import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { BreadCrumb, IpInterface, Node } from '@/types'
+import { BreadCrumb, IpInterface, Node, NodeGraphResources } from '@/types'
 
 const props = defineProps({
   id: {
@@ -210,11 +211,40 @@ const ifIndex = computed<number | undefined>(() => validIfIndex(shown.value?.ifI
 
 const infoExpanded = computed<boolean>(() => nodeStore.ipInterfaceInfoExpanded)
 
+// The node's resource tree, for the Graphs menu: fetched once per node, since every interface's
+// resources are in it. A failure leaves the menu out, with no message, as a node with none would.
+const graphResources = ref<{ nodeId: string, resources: NodeGraphResources | null }>()
+let graphRequest = 0
+
+watch(() => (pageState.value === 'node' ? nodeId.value : undefined), async (id) => {
+  const request = ++graphRequest
+  graphResources.value = undefined
+
+  if (!id) {
+    return
+  }
+
+  const resources = await API.getGraphResourcesForNode(id)
+
+  if (request === graphRequest) {
+    graphResources.value = { nodeId: id, resources }
+  }
+}, { immediate: true })
+
+const interfaceGraphs = computed(() => {
+  const graphs = graphResources.value
+
+  return graphs?.resources && graphs.nodeId === nodeId.value
+    ? findInterfaceGraphResources(graphs.resources, address.value, ifIndex.value)
+    : {}
+})
+
 const linkContext = computed<IpInterfaceLinkContext>(() => ({
   nodeId: nodeId.value,
   ipAddress: address.value,
   ifIndex: ifIndex.value,
-  isAdmin: adminRole.value
+  isAdmin: adminRole.value,
+  ...interfaceGraphs.value
 }))
 
 const lookupMessage = computed(() => {

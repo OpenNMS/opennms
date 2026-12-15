@@ -39,7 +39,8 @@ vi.mock('@/services', () => ({
     resolveNodeId: vi.fn(),
     getNodeIpInterface: vi.fn(),
     getNodeIpInterfaceCount: vi.fn(),
-    deleteIpInterface: vi.fn()
+    deleteIpInterface: vi.fn(),
+    getGraphResourcesForNode: vi.fn()
   }
 }))
 
@@ -52,6 +53,12 @@ const getInterface = vi.mocked(API.getNodeIpInterface)
 const resolveNodeId = vi.mocked(API.resolveNodeId)
 const getCount = vi.mocked(API.getNodeIpInterfaceCount)
 const deleteInterface = vi.mocked(API.deleteIpInterface)
+const getGraphResources = vi.mocked(API.getGraphResourcesForNode)
+
+// Children as /rest/graphs/fornode gives them: the type only in the id.
+const graphChild = (id: string, name: string, externalValueAttributes: Record<string, string> = {}) =>
+  ({ id, name, parentId: 'node[5]', externalValueAttributes, graphNames: ['some-graph'] })
+const graphTree = (...children: unknown[]) => ({ resource: { id: 'node[5]', parentId: null, children: { resource: children }}, prefabGraphs: [] }) as any
 
 const stub = (name: string, props: string[]) => ({ name, props, template: `<div data-test="${name}"></div>` })
 
@@ -128,6 +135,29 @@ describe('IpInterfaceDetails.vue', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface() })
+    getGraphResources.mockResolvedValue(null)
+  })
+
+  it('shows Graphs links for the resources that exist', async () => {
+    getGraphResources.mockResolvedValue(graphTree(
+      graphChild('node[5].responseTime[10.0.0.44]', '10.0.0.44'),
+      graphChild('node[5].interfaceSnmp[eth0]', 'eth0', { ifIndex: '3' })
+    ))
+    const { wrapper } = await mountPage('/node/5/interface/10.0.0.44')
+
+    expect(getGraphResources).toHaveBeenCalledWith('5')
+    expect(panel(wrapper, 'IpInterfaceLinks').props('context')).toMatchObject({
+      responseTimeResourceId: 'node[5].responseTime[10.0.0.44]',
+      snmpResourceId: 'node[5].interfaceSnmp[eth0]'
+    })
+  })
+
+  it('shows no Graphs menu when the lookup fails', async () => {
+    const { wrapper } = await mountPage('/node/5/interface/10.0.0.44')
+    const context = panel(wrapper, 'IpInterfaceLinks').props('context')
+
+    expect(context.responseTimeResourceId).toBeUndefined()
+    expect(context.snmpResourceId).toBeUndefined()
   })
 
   it('shows the interface page for a node and address', async () => {
