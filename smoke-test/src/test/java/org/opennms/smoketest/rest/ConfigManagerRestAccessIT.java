@@ -97,6 +97,11 @@ public class ConfigManagerRestAccessIT extends AbstractRestIT {
         given().get("/thresholding-config/default")
                 .then().log().status()
                 .assertThat().statusCode(403);
+
+        // HEAD runs the GET without a body, so a ROLE_USER cannot probe it either.
+        given().head("/thresholding-config/default")
+                .then().log().status()
+                .assertThat().statusCode(403);
     }
 
     @Test
