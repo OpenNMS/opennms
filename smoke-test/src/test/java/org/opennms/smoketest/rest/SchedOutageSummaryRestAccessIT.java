@@ -75,10 +75,14 @@ public class SchedOutageSummaryRestAccessIT extends AbstractRestIT {
         useCredentials(USER, PASSWORD);
         for (final String path : new String[] {
                 "/applies-to/summary",
+                "/applies-to/summary/",
                 "/applies-to/summary.json",
+                "/applies-to/summary.xml",
                 "/" + OUTAGE + "/applies-to/summary",
-                "/" + OUTAGE + "/applies-to/summary.json" }) {
-            given().accept(ContentType.JSON).get(path)
+                "/" + OUTAGE + "/applies-to/summary/",
+                "/" + OUTAGE + "/applies-to/summary.json",
+                "/" + OUTAGE + "/applies-to/summary.xml" }) {
+            given().accept(acceptFor(path)).get(path)
                     .then().log().status()
                     .assertThat().statusCode(200);
         }
@@ -89,13 +93,20 @@ public class SchedOutageSummaryRestAccessIT extends AbstractRestIT {
         useCredentials(USER, PASSWORD);
         for (final String path : new String[] {
                 "/applies-to",
-                "/applies-to.json",
                 "/applies-to/",
+                "/applies-to.json",
+                "/applies-to.xml",
                 "/" + OUTAGE + "/applies-to",
-                "/" + OUTAGE + "/applies-to.json" }) {
-            given().accept(ContentType.JSON).get(path)
+                "/" + OUTAGE + "/applies-to/",
+                "/" + OUTAGE + "/applies-to.json",
+                "/" + OUTAGE + "/applies-to.xml" }) {
+            given().accept(acceptFor(path)).get(path)
                     .then().log().status()
                     .assertThat().statusCode(403);
         }
+    }
+
+    private static ContentType acceptFor(final String path) {
+        return path.endsWith(".xml") ? ContentType.XML : ContentType.JSON;
     }
 }
