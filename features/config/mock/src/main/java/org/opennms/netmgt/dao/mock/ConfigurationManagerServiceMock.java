@@ -32,6 +32,8 @@ import org.opennms.features.config.service.api.ConfigUpdateInfo;
 import org.opennms.features.config.service.api.ConfigurationManagerService;
 import org.opennms.features.config.service.api.EventType;
 import org.opennms.features.config.service.api.JsonAsString;
+import org.opennms.features.config.service.util.ConfigConvertUtil;
+import org.opennms.core.xml.JaxbUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -67,6 +69,8 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
 
     // configName -> directory below etc/ whose files are seeded as configurations, see setConfigDirectories()
     private Map<String, String> configDirectories = Collections.emptyMap();
+    // configName -> JAXB class of the files in configDirectories
+    private Map<String, String> configClasses = Collections.emptyMap();
     private final Set<String> seededConfigNames = new HashSet<>();
 
     public void setConfigFileMap(Map<String, String> configFileMap) {
@@ -77,12 +81,22 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
      * Tests run against etc/ of the assembly (or their own opennms.home) and never run the upgrade that imports a
      * directory into the configuration manager (cm:importConfigDir). For every entry, the mock does the same on first
      * access: every {@code *.xml} file of {@code ${opennms.home}/etc/<directory>} becomes a configuration of the schema,
-     * named after the file. The schema is read from {@code <configName>.xsd} with root element {@code <configName>}.
+     * named after the file. The files are read with the JAXB class given by {@link #setConfigClasses(Map)} and stored
+     * as the JSON {@link ConfigConvertUtil} writes. The schema's XSD isn't used: building a configuration definition
+     * needs swagger, which isn't on the class path of every test.
      *
      * @param configDirectories configName -> directory below etc/, e.g. {@code resource-types -> resource-types.d}
      */
     public void setConfigDirectories(Map<String, String> configDirectories) {
         this.configDirectories = configDirectories == null ? Collections.emptyMap() : configDirectories;
+    }
+
+    /**
+     * @param configClasses configName -> JAXB class of the files of {@link #setConfigDirectories(Map)},
+     *                      e.g. {@code resource-types -> org.opennms.netmgt.config.datacollection.ResourceTypes}
+     */
+    public void setConfigClasses(Map<String, String> configClasses) {
+        this.configClasses = configClasses == null ? Collections.emptyMap() : configClasses;
     }
 
     @Override
@@ -112,11 +126,6 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
         if ("snmp-config".equals(configName)) {
             def = XsdHelper.buildConfigDefinition("snmp-config", "snmp-config.xsd",
                     "snmp-config", ConfigurationManagerService.BASE_PATH);
-        }
-
-        if (configDirectories.containsKey(configName)) {
-            def = XsdHelper.buildConfigDefinition(configName, configName + ".xsd",
-                    configName, ConfigurationManagerService.BASE_PATH, true);
         }
 
         return Optional.ofNullable(def);
@@ -334,11 +343,12 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
         if (!Files.isDirectory(dir)) {
             return;
         }
-        final ConfigConverter converter;
+        final Class<?> jaxbClass;
         try {
-            converter = XsdHelper.getConverter(getRegisteredConfigDefinition(configName).orElseThrow());
-        } catch (IOException e) {
-            LOG.warn("Failed to read the schema of {}, {} is not seeded: {}", configName, dir, e.getMessage());
+            jaxbClass = Class.forName(Objects.requireNonNull(configClasses.get(configName), "no JAXB class configured"),
+                    true, Thread.currentThread().getContextClassLoader());
+        } catch (Exception | LinkageError e) {
+            LOG.warn("Can't read the files of {}, {} is not seeded: {}", configName, dir, e.getMessage());
             return;
         }
         try (Stream<Path> files = Files.list(dir)) {
@@ -346,7 +356,8 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
                 final String fileName = file.getFileName().toString();
                 final String configId = fileName.substring(0, fileName.length() - XML_EXTENSION.length());
                 try {
-                    putConfig(configName, configId, converter.xmlToJson(Files.readString(file, StandardCharsets.UTF_8)));
+                    final Object config = JaxbUtils.unmarshal(jaxbClass, Files.readString(file, StandardCharsets.UTF_8));
+                    putConfig(configName, configId, ConfigConvertUtil.objectToJson(config));
                 } catch (Exception e) {
                     LOG.warn("Skipping {} file {}: {}", configName, file, e.getMessage());
                 }

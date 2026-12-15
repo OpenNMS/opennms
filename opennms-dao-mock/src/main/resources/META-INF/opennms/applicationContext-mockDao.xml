@@ -232,6 +232,11 @@
                 <entry key="resource-types" value="resource-types.d" />
             </map>
         </property>
+        <property name="configClasses">
+            <map>
+                <entry key="resource-types" value="org.opennms.netmgt.config.datacollection.ResourceTypes" />
+            </map>
+        </property>
     </bean>
 
 </beans>
