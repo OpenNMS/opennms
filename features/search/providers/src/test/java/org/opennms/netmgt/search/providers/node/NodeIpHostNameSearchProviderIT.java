@@ -23,10 +23,11 @@ package org.opennms.netmgt.search.providers.node;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -125,6 +126,33 @@ public class NodeIpHostNameSearchProviderIT {
     public void verifyAddressAsHostNameIsLeftToAddressSearch() {
         assertThat(provider.query(query("10.0.2.1", 20)).getResults(), empty());
         assertThat(provider.query(query("10.0", 20)).getResults(), empty());
+    }
+
+    @Test
+    public void verifyHostNameEqualToLabelIsLeftToLabelSearch() {
+        saveNode("core1.example.org", "10.0.4.1", "CORE1.example.org");
+        final NetworkBuilder builder = new NetworkBuilder();
+        builder.addNode("core2.example.org").setForeignSource("search").setForeignId("core2").setType(OnmsNode.NodeType.ACTIVE);
+        builder.addInterface("10.0.5.1").setIsManaged("M").setIsSnmpPrimary("P");
+        builder.addInterface("10.0.5.2").setIsManaged("M").setIsSnmpPrimary("N");
+        builder.getCurrentNode().getIpInterfaceByIpAddress("10.0.5.1").setIpHostName("core2.example.org");
+        builder.getCurrentNode().getIpInterfaceByIpAddress("10.0.5.2").setIpHostName("core2-mgmt.example.org");
+        nodeDao.save(builder.getCurrentNode());
+        nodeDao.flush();
+
+        assertThat(provider.query(query("core1", 20)).getResults(), empty());
+        final SearchResult result = provider.query(query("core2", 20));
+        assertThat(labels(result), contains("core2.example.org"));
+        final List<Match> matches = result.getResults().get(0).getMatches();
+        assertThat(matches, hasSize(1));
+        assertEquals("core2-mgmt.example.org", matches.get(0).getValue());
+    }
+
+    @Test
+    public void verifyMoreIsOnlyFlaggedWhenTruncated() {
+        assertTrue(provider.query(query("pubqa", 10)).hasMore());
+        assertFalse(provider.query(query("pubqa", 11)).hasMore());
+        assertThat(provider.query(query("pubqa", 10)).getResults().size(), lessThanOrEqualTo(20));
     }
 
     private void saveNode(final String label, final String ipAddress, final String hostName) {

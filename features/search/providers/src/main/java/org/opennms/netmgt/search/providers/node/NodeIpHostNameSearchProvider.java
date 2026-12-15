@@ -66,41 +66,47 @@ public class NodeIpHostNameSearchProvider implements SearchProvider {
     public SearchResult query(final SearchQuery query) {
         final List<String> tokens = query.getTokens();
         final List<String> contains = tokens.stream().map(token -> "%" + QueryUtils.escapeLike(token) + "%").collect(Collectors.toList());
-        final int totalCount = nodeDao.countMatching(hostNameLike(contains).toCriteria());
+        final int maxResults = query.getMaxResults();
+        // One node more than requested tells whether there are more, without counting all of them
+        final List<OnmsNode> containing = nodeDao.findMatching(hostNameLike(contains).orderBy("label").limit(maxResults + 1).toCriteria());
+        final boolean more = containing.size() > maxResults;
 
         final List<OnmsNode> matchingNodes = new ArrayList<>();
-        if (totalCount > query.getMaxResults()) {
+        if (more) {
             // The best matches may not be among the first by label, so fetch the host names starting with the input first
             final List<String> startsWith = new ArrayList<>(contains);
             startsWith.set(0, QueryUtils.escapeLike(tokens.get(0)) + "%");
-            matchingNodes.addAll(nodeDao.findMatching(hostNameLike(startsWith).orderBy("label").limit(query.getMaxResults()).toCriteria()));
+            matchingNodes.addAll(nodeDao.findMatching(hostNameLike(startsWith).orderBy("label").limit(maxResults).toCriteria()));
         }
-        nodeDao.findMatching(hostNameLike(contains).orderBy("label").limit(query.getMaxResults()).toCriteria()).stream()
+        containing.stream().limit(maxResults)
                 .filter(node -> matchingNodes.stream().noneMatch(n -> n.getId().equals(node.getId())))
                 .forEach(matchingNodes::add);
 
         final List<SearchResultItem> searchResultItems = matchingNodes.stream().map(node -> {
             final SearchResultItem searchResultItem = new SearchResultItemBuilder().withOnmsNode(node, entityScopeProvider).build();
             node.getIpInterfaces().stream()
-                    .filter(ipInterface -> isHostName(ipInterface) && QueryUtils.matchesAll(ipInterface.getIpHostName(), tokens))
+                    .filter(ipInterface -> isDistinctHostName(node, ipInterface) && QueryUtils.matchesAll(ipInterface.getIpHostName(), tokens))
                     .forEach(ipInterface -> searchResultItem.addMatch(new Match("ipInterface.ipHostName", "IP Host Name", ipInterface.getIpHostName()).asIdentifier()));
             return searchResultItem;
         }).collect(Collectors.toList());
-        return new SearchResult(Contexts.Node).withMore(totalCount > searchResultItems.size()).withResults(searchResultItems);
+        return new SearchResult(Contexts.Node).withMore(more).withResults(searchResultItems);
     }
 
-    // Interfaces without a resolvable name carry their address as host name, which the address search covers
+    // Interfaces without a resolvable name carry their address as host name, which the address search covers.
+    // A host name the node is labeled with is covered by the label search.
     private static CriteriaBuilder hostNameLike(final List<String> patterns) {
         final String allPatternsMatch = patterns.stream().map(pattern -> " AND i.iphostname ILIKE ?").collect(Collectors.joining());
         final Type[] types = new Type[patterns.size()];
         Arrays.fill(types, Type.STRING);
         return new CriteriaBuilder(OnmsNode.class)
-                .sql("{alias}.nodeid IN (SELECT i.nodeid FROM ipinterface i WHERE i.iphostname <> i.ipaddr" + allPatternsMatch + ")",
+                .sql("EXISTS (SELECT 1 FROM ipinterface i WHERE i.nodeid = {alias}.nodeid AND i.iphostname <> i.ipaddr"
+                                + " AND lower(i.iphostname) <> lower({alias}.nodelabel)" + allPatternsMatch + ")",
                         patterns.toArray(), types);
     }
 
-    private static boolean isHostName(final OnmsIpInterface ipInterface) {
+    private static boolean isDistinctHostName(final OnmsNode node, final OnmsIpInterface ipInterface) {
         return ipInterface.getIpHostName() != null
-                && !ipInterface.getIpHostName().equals(InetAddressUtils.str(ipInterface.getIpAddress()));
+                && !ipInterface.getIpHostName().equals(InetAddressUtils.str(ipInterface.getIpAddress()))
+                && !ipInterface.getIpHostName().equalsIgnoreCase(node.getLabel());
     }
 }
