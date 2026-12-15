@@ -61,11 +61,12 @@ public class JaegerTracingIT {
     @Test
     public void horizonTrapdListenerConfigTraceCheck() throws Exception {
         /*
-         * Horizon makes traces for this Twin key at startup, when it publishes the configuration and when a Minion requests it.
-         * The most recent trace does not always have two spans. The order changes when the Minion starts at the same time as Horizon.
-         * Examine the recent traces, and wait until one of them has two spans.
+         * Horizon makes a trace for this Twin key at startup, when it publishes the trap listener configuration.
+         * The trace has a span for the publish and a span for the local subscriber.
+         * If a Minion is connected at that time, the trace also has a span for each subscriber on the Minion.
+         * Thus wait until one of the recent traces has two spans or more.
          */
-        await("Wait for a 'trapd.listener.config' trace with two spans")
+        await("Wait for a 'trapd.listener.config' trace with two spans or more")
                 .atMost(20, TimeUnit.SECONDS)
                 .pollInterval(1, TimeUnit.SECONDS)
                 .pollDelay(0, TimeUnit.SECONDS)
@@ -80,7 +81,7 @@ public class JaegerTracingIT {
                                     .then().log().ifValidationFails()
                                     .assertThat()
                                     .statusCode(200)
-                                    .body("data.collect { it.spans.size() }", Matchers.hasItem(2));
+                                    .body("data.collect { it.spans.size() }", Matchers.hasItem(Matchers.greaterThanOrEqualTo(2)));
                             return true;
                         });
 
