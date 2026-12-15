@@ -11,6 +11,13 @@
     <bean id="skipConfigUpgrades" class="java.lang.Boolean">
         <constructor-arg value="true"/>
     </bean>
-    <bean id="configurationManagerService" class="org.opennms.netmgt.dao.mock.ConfigurationManagerServiceMock" />
+    <bean id="configurationManagerService" class="org.opennms.netmgt.dao.mock.ConfigurationManagerServiceMock">
+        <!-- like cm:importConfigDir in the upgrade, which the tests don't run -->
+        <property name="configDirectories">
+            <map>
+                <entry key="resource-types" value="resource-types.d" />
+            </map>
+        </property>
+    </bean>
 
 </beans>

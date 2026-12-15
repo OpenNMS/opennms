@@ -32,9 +32,6 @@ import org.opennms.features.config.service.api.ConfigUpdateInfo;
 import org.opennms.features.config.service.api.ConfigurationManagerService;
 import org.opennms.features.config.service.api.EventType;
 import org.opennms.features.config.service.api.JsonAsString;
-import org.opennms.features.config.service.util.ConfigConvertUtil;
-import org.opennms.core.xml.JaxbUtils;
-import org.opennms.netmgt.config.datacollection.ResourceTypes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -68,12 +65,24 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
     // It store override path for configs Map<configName, filePath>
     private Map<String, String> configFileMap;
 
-    /** Schema of the resource types that used to live in etc/resource-types.d/, see {@link #seedResourceTypes()} */
-    static final String RESOURCE_TYPES_CONFIG_NAME = "resource-types";
-    private boolean resourceTypesSeeded = false;
+    // configName -> directory below etc/ whose files are seeded as configurations, see setConfigDirectories()
+    private Map<String, String> configDirectories = Collections.emptyMap();
+    private final Set<String> seededConfigNames = new HashSet<>();
 
     public void setConfigFileMap(Map<String, String> configFileMap) {
         this.configFileMap = configFileMap;
+    }
+
+    /**
+     * Tests run against etc/ of the assembly (or their own opennms.home) and never run the upgrade that imports a
+     * directory into the configuration manager (cm:importConfigDir). For every entry, the mock does the same on first
+     * access: every {@code *.xml} file of {@code ${opennms.home}/etc/<directory>} becomes a configuration of the schema,
+     * named after the file. The schema is read from {@code <configName>.xsd} with root element {@code <configName>}.
+     *
+     * @param configDirectories configName -> directory below etc/, e.g. {@code resource-types -> resource-types.d}
+     */
+    public void setConfigDirectories(Map<String, String> configDirectories) {
+        this.configDirectories = configDirectories == null ? Collections.emptyMap() : configDirectories;
     }
 
     @Override
@@ -103,6 +112,11 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
         if ("snmp-config".equals(configName)) {
             def = XsdHelper.buildConfigDefinition("snmp-config", "snmp-config.xsd",
                     "snmp-config", ConfigurationManagerService.BASE_PATH);
+        }
+
+        if (configDirectories.containsKey(configName)) {
+            def = XsdHelper.buildConfigDefinition(configName, configName + ".xsd",
+                    configName, ConfigurationManagerService.BASE_PATH, true);
         }
 
         return Optional.ofNullable(def);
@@ -300,27 +314,31 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
     }
 
     private void seedIfNeeded(String configName) {
-        if (RESOURCE_TYPES_CONFIG_NAME.equals(configName)) {
-            seedResourceTypes();
+        final String directory = configDirectories.get(configName);
+        if (directory == null) {
+            return;
+        }
+        synchronized (seededConfigNames) {
+            if (seededConfigNames.add(configName)) {
+                seedDirectory(configName, directory);
+            }
         }
     }
 
-    /**
-     * Tests run against etc/ of the assembly (or their own opennms.home) and never run the upgrade that imports
-     * etc/resource-types.d/ into the configuration manager. Like the upgrade, every file becomes a configuration named
-     * after the file, so tests see the resource types they used to see.
-     */
-    private synchronized void seedResourceTypes() {
-        if (resourceTypesSeeded) {
-            return;
-        }
-        resourceTypesSeeded = true;
+    private void seedDirectory(String configName, String directory) {
         final String home = System.getProperty("opennms.home");
         if (home == null) {
             return;
         }
-        final Path dir = Path.of(home, "etc", "resource-types.d");
+        final Path dir = Path.of(home, "etc", directory);
         if (!Files.isDirectory(dir)) {
+            return;
+        }
+        final ConfigConverter converter;
+        try {
+            converter = XsdHelper.getConverter(getRegisteredConfigDefinition(configName).orElseThrow());
+        } catch (IOException e) {
+            LOG.warn("Failed to read the schema of {}, {} is not seeded: {}", configName, dir, e.getMessage());
             return;
         }
         try (Stream<Path> files = Files.list(dir)) {
@@ -328,14 +346,13 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
                 final String fileName = file.getFileName().toString();
                 final String configId = fileName.substring(0, fileName.length() - XML_EXTENSION.length());
                 try {
-                    final ResourceTypes resourceTypes = JaxbUtils.unmarshal(ResourceTypes.class, Files.readString(file, StandardCharsets.UTF_8));
-                    putConfig(RESOURCE_TYPES_CONFIG_NAME, configId, ConfigConvertUtil.objectToJson(resourceTypes));
+                    putConfig(configName, configId, converter.xmlToJson(Files.readString(file, StandardCharsets.UTF_8)));
                 } catch (Exception e) {
-                    LOG.warn("Skipping resource types file {}: {}", file, e.getMessage());
+                    LOG.warn("Skipping {} file {}: {}", configName, file, e.getMessage());
                 }
             });
         } catch (IOException e) {
-            LOG.warn("Failed to read resource types from {}: {}", dir, e.getMessage());
+            LOG.warn("Failed to read {} from {}: {}", configName, dir, e.getMessage());
         }
     }
 
