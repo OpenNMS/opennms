@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,9 +59,9 @@ import org.slf4j.LoggerFactory;
  * Resource types stored in the configuration manager, schema {@value #CONFIG_NAME}.
  *
  * <p>The schema allows multiple configurations: every file of the former {@code etc/resource-types.d/} became a
- * configuration named after the file, e.g. {@code postgresql-resource}. The configurations are merged sorted by id,
- * which is the order the files used to be read in. When a resource type name is defined more than once, the
- * later configuration wins, as the later file did.</p>
+ * configuration named after the file, e.g. {@code postgresql-resource}. The configurations are merged in the order
+ * the files used to be read in, sorted by file name, see {@link #FORMER_FILE_ORDER}. When a resource type name is
+ * defined more than once, the later configuration wins, as the later file did.</p>
  *
  * <p>The bean lives in the DAO context, next to the configuration manager, and is initialized after the upgrade
  * imported {@code etc/resource-types.d/}, see {@link #init()}.</p>
@@ -75,6 +76,18 @@ public class ResourceTypesDaoCm extends AbstractResourceTypesDao {
 
     /** the directory below {@code etc/} the resource types used to be read from */
     static final String DIRECTORY = "resource-types.d";
+
+    /**
+     * Sorts configuration ids by the name of the file they were imported from, e.g. {@code jmx-resource.xml} before
+     * {@code jmx.xml} although {@code jmx} sorts before {@code jmx-resource}: the order the files used to be merged in.
+     * {@code default.d} came from {@code default.xml}.
+     */
+    static final Comparator<String> FORMER_FILE_ORDER = Comparator.comparing(ResourceTypesDaoCm::formerFileName)
+            .thenComparing(Comparator.naturalOrder());
+
+    private static String formerFileName(final String configId) {
+        return "default.d".equals(configId) ? "default.xml" : configId + ".xml";
+    }
 
     private final AtomicLong lastUpdate = new AtomicLong(0);
     private volatile List<ResourceType> resourceTypes = Collections.emptyList();
@@ -160,7 +173,8 @@ public class ResourceTypesDaoCm extends AbstractResourceTypesDao {
      * A configuration that can't be read is logged and ignored, so it doesn't hide the others.
      */
     public synchronized void reload() {
-        final Map<String, JSONObject> configs = new TreeMap<>(cms.getConfigData(CONFIG_NAME)
+        final Map<String, JSONObject> configs = new TreeMap<>(FORMER_FILE_ORDER);
+        configs.putAll(cms.getConfigData(CONFIG_NAME)
                 .map(ConfigData::getConfigs)
                 .orElse(Collections.emptyMap()));
 

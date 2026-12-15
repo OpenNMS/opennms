@@ -156,6 +156,23 @@ public class ResourceTypesDaoCmTest {
         assertTrue(dao.getLastUpdate().after(DC_LAST_UPDATE));
     }
 
+    /**
+     * The files used to be merged sorted by file name: jmx-resource.xml before jmx.xml ('-' sorts before '.'), so a
+     * type defined by both came from jmx.xml, although the id jmx sorts before jmx-resource.
+     */
+    @Test
+    public void mergesConfigurationsInFormerFileNameOrder() {
+        configs.put("jmx", json(type("shared", "from jmx.xml")));
+        configs.put("jmx-resource", json(type("shared", "from jmx-resource.xml")));
+
+        dao.init();
+
+        assertEquals("from jmx.xml", dao.getResourceTypeByName("shared").getLabel());
+        assertEquals(List.of("default-x", "default.d", "jmx-resource", "jmx"),
+                List.of("jmx", "default-x", "jmx-resource", "default.d").stream()
+                        .sorted(ResourceTypesDaoCm.FORMER_FILE_ORDER).collect(Collectors.toList()));
+    }
+
     @Test
     public void registersForAllConfigurationsAndReloadsOnChange() {
         configs.put("a-file", json(type("first", "First")));
