@@ -27,6 +27,7 @@ import static org.junit.Assert.assertTrue;
 import java.net.InetAddress;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import org.joda.time.Duration;
 import org.junit.After;
@@ -122,6 +123,8 @@ public class NodeLocationChangeIT {
         m_eventAnticipator = m_mockEventIpcManager.getEventAnticipator();
 
         m_provisioner.start();
+        // The startup scheduling runs in the background. Wait for it before the test pauses the scheduled executor.
+        assertTrue(m_provisioner.awaitStartupScheduling(1, TimeUnit.MINUTES));
 
         m_foreignSource = new ForeignSource();
         m_foreignSource.setName("noRescanOnImport");
