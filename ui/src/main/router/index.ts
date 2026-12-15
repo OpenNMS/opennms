@@ -521,6 +521,7 @@ const router = createRouter({
     {
       path: '/jdbc-data-collection',
       name: 'JDBC Data Collection',
+      meta: { title: 'JDBC Data Collection' },
       component: () => import('@/containers/JdbcDataCollection.vue'),
       beforeEnter: requireRole('adminRole', jdbcRoleMsg)
     },
@@ -528,36 +529,42 @@ const router = createRouter({
       // Not '/jdbc-data-collection/source/create', so a source named 'create' stays reachable.
       path: '/jdbc-data-collection/create-source',
       name: 'JDBC Source Create',
+      meta: { title: 'Create JDBC Source' },
       component: () => import('@/containers/JdbcSourceCreate.vue'),
       beforeEnter: requireRole('adminRole', jdbcRoleMsg)
     },
     {
       path: '/jdbc-data-collection/source/:id',
       name: 'JDBC Source Detail',
+      meta: { title: 'JDBC Source' },
       component: () => import('@/containers/JdbcSourceDetail.vue'),
       beforeEnter: requireRole('adminRole', jdbcRoleMsg)
     },
     {
       path: '/jdbc-data-collection/source/:id/create-collection',
       name: 'JDBC Collection Create',
+      meta: { title: 'Create JDBC Collection' },
       component: () => import('@/containers/JdbcCollectionEdit.vue'),
       beforeEnter: requireRole('adminRole', jdbcRoleMsg)
     },
     {
       path: '/jdbc-data-collection/source/:id/collection/:name/edit',
       name: 'JDBC Collection Edit',
+      meta: { title: 'Edit JDBC Collection' },
       component: () => import('@/containers/JdbcCollectionEdit.vue'),
       beforeEnter: requireRole('adminRole', jdbcRoleMsg)
     },
     {
       path: '/jdbc-data-collection/source/:id/collection/:name/query/create',
       name: 'JDBC Query Create',
+      meta: { title: 'Create JDBC Query' },
       component: () => import('@/containers/JdbcQueryEdit.vue'),
       beforeEnter: requireRole('adminRole', jdbcRoleMsg)
     },
     {
       path: '/jdbc-data-collection/source/:id/collection/:name/query/:index(\\d+)/edit',
       name: 'JDBC Query Edit',
+      meta: { title: 'Edit JDBC Query' },
       component: () => import('@/containers/JdbcQueryEdit.vue'),
       beforeEnter: requireRole('adminRole', jdbcRoleMsg)
     },
