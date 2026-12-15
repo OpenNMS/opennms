@@ -45,8 +45,10 @@ import org.codehaus.jackson.map.ObjectMapper;
 import org.opennms.core.xml.JaxbUtils;
 import org.opennms.features.config.dao.api.ConfigDefinition;
 import org.opennms.features.config.exception.ConfigAlreadyExistsException;
+import org.opennms.features.config.exception.ConfigConversionException;
 import org.opennms.features.config.exception.ConfigNotFoundException;
 import org.opennms.features.config.exception.ValidationException;
+import org.opennms.features.config.service.util.ConfigConvertUtil;
 import org.opennms.netmgt.collection.api.AttributeType;
 import org.opennms.netmgt.config.CollectdConfigFactory;
 import org.opennms.netmgt.config.collectd.Collector;
@@ -129,7 +131,14 @@ public class JdbcDataCollectionConfigRestService implements JdbcDataCollectionCo
         try {
             final List<JdbcSourceSummaryDto> summaries = new ArrayList<>();
             for (final String id : jdbcDataCollectionConfigDao.getConfigIds()) {
-                summaries.add(JdbcDataCollectionConfigMapper.toSummaryDto(id, jdbcDataCollectionConfigDao.getConfig(id)));
+                try {
+                    summaries.add(JdbcDataCollectionConfigMapper.toSummaryDto(id, jdbcDataCollectionConfigDao.getConfig(id)));
+                } catch (final ConfigNotFoundException e) {
+                    LOG.debug("Source {} was deleted while listing the sources.", id);
+                } catch (final ConfigConversionException e) {
+                    // like the merged view the collector uses, don't let one unreadable source hide the others
+                    LOG.error("JDBC data collection source {} can not be read and is not listed: {}", id, ConfigConvertUtil.rootCauseMessage(e));
+                }
             }
             return Response.ok(summaries).build();
         } catch (final Exception e) {
@@ -559,6 +568,8 @@ public class JdbcDataCollectionConfigRestService implements JdbcDataCollectionCo
                 }
             } catch (final ConfigNotFoundException e) {
                 LOG.debug("Source {} was deleted while looking for collection {}.", id, collectionName);
+            } catch (final ConfigConversionException e) {
+                LOG.debug("Source {} can not be read and is skipped while looking for collection {}.", id, collectionName);
             }
         }
         return null;

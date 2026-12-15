@@ -99,6 +99,17 @@ public class JdbcDataCollectionConfigRestServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    public void listsSourcesWithoutOneThatDoesNotConvert() {
+        dao.putJson("broken", "{\"jdbc-collection\":[{\"name\":\"Broken\",\"rrd\":{\"step\":\"not-a-number\"}}]}");
+        try (Response response = restService.getSources(adminContext())) {
+            assertEquals(200, response.getStatus());
+            final List<JdbcSourceSummaryDto> sources = (List<JdbcSourceSummaryDto>) response.getEntity();
+            assertEquals(List.of("default", "mysql", "postgresql"), sources.stream().map(JdbcSourceSummaryDto::getId).toList());
+        }
+    }
+
+    @Test
     public void getsASourceWithItsVersionAndWhoUsesItsCollections() {
         try (Response response = restService.getSource("postgresql", adminContext())) {
             assertEquals(200, response.getStatus());

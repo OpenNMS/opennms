@@ -51,6 +51,11 @@ class FakeJdbcDataCollectionConfigDao extends JdbcDataCollectionConfigDaoCm {
         store.put(configId, ConfigConvertUtil.objectToJson(config));
     }
 
+    /** Stores the JSON as is, e.g. one that no longer converts. */
+    void putJson(final String configId, final String json) {
+        store.put(configId, json);
+    }
+
     int getWrites() {
         return writes;
     }
