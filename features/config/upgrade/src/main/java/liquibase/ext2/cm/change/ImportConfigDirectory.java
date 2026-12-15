@@ -42,8 +42,9 @@ import liquibase.util.file.FilenameUtils;
  * {@code jdbc-datacollection.d/mysql.xml} becomes the configuration {@code mysql}.
  *
  * <p>Files are looked up like {@link ImportConfiguration} does: {@code classpath:/defaults/<dir>/}, overridden by
- * {@code etc/<dir>/}, and only if neither has any file, the files archived by an earlier import in
- * {@code etc_archive/<dir>/}. Files imported from {@code etc/<dir>/} are moved to {@code etc_archive/<dir>/}.
+ * {@code etc/<dir>/}, and completed by the files archived by an earlier import in {@code etc_archive/<dir>/} that
+ * neither has (e.g. after a database reset). Files imported from {@code etc/<dir>/} are moved to
+ * {@code etc_archive/<dir>/}.
  * An empty or missing directory imports nothing.</p>
  *
  * <p>A file named {@code default.xml} becomes the configuration {@code default.d}, because the id
@@ -85,7 +86,7 @@ public class ImportConfigDirectory extends AbstractImportConfigs {
     }
 
     /**
-     * Finds the files to import, one per configuration id. Of several archived versions of a file, the newest is used.
+     * Finds the files to import, one per configuration id, see {@link ConfigFileUtil#findConfigFiles(String)}.
      * {@code default.xml} is mapped to {@code default.d}.
      */
     static Map<String, Resource> findConfigResources(final String dirPath) {
@@ -97,15 +98,13 @@ public class ImportConfigDirectory extends AbstractImportConfigs {
                         ConfigDefinition.DEFAULT_CONFIG_ID, dirPath, resource.getFilename(), RENAMED_DEFAULT_CONFIG_ID);
                 configId = RENAMED_DEFAULT_CONFIG_ID;
             }
+            // findConfigFiles() returns one file per file name, so two files only meet here if both map to the same id
             resources.merge(configId, resource, (a, b) -> {
-                final boolean sameFile = toConfigId(a.getFilename()).equals(toConfigId(b.getFilename()));
                 final Resource winner = a.getFilename().compareTo(b.getFilename()) >= 0 ? a : b;
-                if (!sameFile) {
-                    final Resource loser = winner == a ? b : a;
-                    LOG.warn("{}/{} and {}/{} both map to configuration '{}'. {} is imported, {} is ignored.",
-                            dirPath, a.getFilename(), dirPath, b.getFilename(), RENAMED_DEFAULT_CONFIG_ID,
-                            winner.getFilename(), loser.getFilename());
-                }
+                final Resource loser = winner == a ? b : a;
+                LOG.warn("{}/{} and {}/{} both map to configuration '{}'. {} is imported, {} is ignored.",
+                        dirPath, a.getFilename(), dirPath, b.getFilename(), RENAMED_DEFAULT_CONFIG_ID,
+                        winner.getFilename(), loser.getFilename());
                 return winner;
             });
         }

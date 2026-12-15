@@ -463,6 +463,40 @@ public class LiquibaseUpgraderIT implements TemporaryDatabaseAware<TemporaryData
         }
     }
 
+    /**
+     * A file that failed the import stays in etc/. It must not hide the archived files that were imported: after a
+     * database reset, they are imported again from etc_archive/.
+     */
+    @Test
+    public void shouldRestoreArchivedResourceTypesNextToFailedFileAfterDatabaseReset() throws Exception {
+        try {
+            // the changelog tables survive between tests, so the changeset would be skipped
+            resetDatabase();
+            final Path includeDir = Files.createDirectories(Path.of(this.opennmsHome + "/etc/resource-types.d"));
+            Files.copy(Path.of(ASSEMBLY_ETC + "resource-types.d/jmx-resource.xml"), includeDir.resolve("jmx-resource.xml"));
+            Files.copy(Path.of(ASSEMBLY_ETC + "resource-types.d/postgresql-resource.xml"), includeDir.resolve("postgresql-resource.xml"));
+            FileUtils.writeStringToFile(includeDir.resolve("broken.xml").toFile(), RESOURCE_TYPES_INVALID_XML, StandardCharsets.UTF_8);
+
+            new LiquibaseUpgrader(cmSpy).runChangelog(RESOURCE_TYPES_CHANGELOG, dataSource.getConnection());
+            assertEquals(Set.of("jmx-resource", "postgresql-resource"), this.cm.getConfigIds(SCHEMA_NAME_RESOURCE_TYPES));
+            assertTrue(Files.exists(includeDir.resolve("broken.xml")));
+
+            // an older archived version of a file is ignored
+            final Path archiveDir = Path.of(this.opennmsHome + "/etc_archive/resource-types.d");
+            FileUtils.writeStringToFile(archiveDir.resolve("jmx-resource.xml.20000101000000").toFile(), RESOURCE_TYPES_INVALID_XML, StandardCharsets.UTF_8);
+
+            // simulate dropdb
+            resetDatabase();
+            this.cm.unregisterSchema(SCHEMA_NAME_RESOURCE_TYPES);
+            new LiquibaseUpgrader(cm).runChangelog(RESOURCE_TYPES_CHANGELOG, dataSource.getConnection());
+
+            assertEquals(Set.of("jmx-resource", "postgresql-resource"), this.cm.getConfigIds(SCHEMA_NAME_RESOURCE_TYPES));
+            assertTrue(Files.exists(includeDir.resolve("broken.xml")));
+        } finally {
+            this.db.cleanUp();
+        }
+    }
+
     private void resetDatabase() throws SQLException {
         PreparedStatement statement = connection.prepareStatement("DROP TABLE IF EXISTS " + TABLE_NAME_DATABASECHANGELOG);
         statement.execute();
