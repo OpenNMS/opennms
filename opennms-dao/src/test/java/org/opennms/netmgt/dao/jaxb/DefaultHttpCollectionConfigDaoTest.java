@@ -23,12 +23,16 @@ package org.opennms.netmgt.dao.jaxb;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.opennms.features.config.dao.api.ConfigDefinition.DEFAULT_CONFIG_ID;
@@ -94,11 +98,53 @@ public class DefaultHttpCollectionConfigDaoTest {
 
     @Test
     public void replaceConfigReplacesTheStoredConfig() {
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/rrd/", "old"))));
         dao.replaceConfig(config("/rrd/", "first"));
 
         final ArgumentCaptor<JsonAsString> stored = ArgumentCaptor.forClass(JsonAsString.class);
         verify(cm).updateConfiguration(eq(CONFIG_NAME), eq(DEFAULT_CONFIG_ID), stored.capture(), eq(true));
         assertThat(ConfigConvertUtil.jsonToObject(stored.getValue().toString(), HttpDatacollectionConfig.class), equalTo(config("/rrd/", "first")));
+    }
+
+    @Test
+    public void withoutAStoredConfigTheConfigIsEmpty() {
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.empty());
+
+        final HttpDatacollectionConfig config = dao.getConfig();
+        assertThat(config.getHttpCollection(), empty());
+        assertThat(config.getRrdRepository(), endsWith("/rrd/snmp/"));
+
+        // not cached: a config stored later is read on the next call
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/rrd/", "first"))));
+        assertThat(dao.getConfig(), equalTo(config("/rrd/", "first")));
+    }
+
+    @Test
+    public void replaceConfigRegistersTheConfigWhenNoneIsStored() {
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.empty());
+        dao.replaceConfig(config("/rrd/", "first"));
+
+        final ArgumentCaptor<JsonAsString> stored = ArgumentCaptor.forClass(JsonAsString.class);
+        verify(cm).registerConfiguration(eq(CONFIG_NAME), eq(DEFAULT_CONFIG_ID), stored.capture());
+        verify(cm, never()).updateConfiguration(any(), any(), any(), anyBoolean());
+        assertThat(ConfigConvertUtil.jsonToObject(stored.getValue().toString(), HttpDatacollectionConfig.class), equalTo(config("/rrd/", "first")));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    public void theCacheFollowsUpdatesOfAConfigStoredAfterStartup() {
+        when(cm.getConfigIds(CONFIG_NAME)).thenReturn(Set.of());
+        dao.postConstruct();
+
+        final ArgumentCaptor<Consumer<ConfigUpdateInfo>> callback = ArgumentCaptor.forClass(Consumer.class);
+        verify(cm).registerEventHandler(eq(EventType.UPDATE), eq(new ConfigUpdateInfo(CONFIG_NAME, DEFAULT_CONFIG_ID)), callback.capture());
+
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/rrd/", "first"))));
+        final HttpDatacollectionConfig before = dao.getConfig();
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/rrd/", "second"))));
+        callback.getValue().accept(new ConfigUpdateInfo(CONFIG_NAME, DEFAULT_CONFIG_ID));
+
+        assertThat(before, equalTo(config("/rrd/", "second")));
     }
 
     @Test

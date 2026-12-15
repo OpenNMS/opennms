@@ -127,6 +127,34 @@ public class HttpDatacollectionConfigUpgradeIT implements TemporaryDatabaseAware
         assertImported(Path.of("../test/src/test/resources/" + FILE_NAME));
     }
 
+    @Test
+    public void aMissingFileImportsNothingAndDoesNotStopTheUpgrade() throws Exception {
+        new LiquibaseUpgrader(cm).runChangelog(CHANGELOG, dataSource.getConnection());
+
+        assertTrue("the schema is registered", cm.getRegisteredConfigDefinition(CONFIG_NAME).isPresent());
+        assertTrue("no configuration is stored", cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID).isEmpty());
+    }
+
+    @Test
+    public void anInvalidFileIsLeftInPlaceAndDoesNotStopTheUpgrade() throws Exception {
+        final Path etcFile = opennmsHome.resolve("etc").resolve(FILE_NAME);
+        // breaks the schema: no rrdRepository, and the collection has neither rrd nor uris
+        Files.writeString(etcFile, "<http-datacollection-config xmlns=\"http://xmlns.opennms.org/xsd/config/http-datacollection\">"
+                + "<http-collection name=\"broken\"/></http-datacollection-config>");
+
+        new LiquibaseUpgrader(cm).runChangelog(CHANGELOG, dataSource.getConnection());
+
+        assertTrue("the schema is registered", cm.getRegisteredConfigDefinition(CONFIG_NAME).isPresent());
+        assertTrue("no configuration is stored", cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID).isEmpty());
+        assertTrue("the file stays in etc", Files.exists(etcFile));
+        final Path archive = opennmsHome.resolve("etc_archive");
+        if (Files.exists(archive)) {
+            try (Stream<Path> archived = Files.list(archive)) {
+                assertEquals("nothing is archived", 0L, archived.count());
+            }
+        }
+    }
+
     private void assertImported(final Path source) throws IOException, LiquibaseException, SQLException {
         final Path etcFile = opennmsHome.resolve("etc").resolve(FILE_NAME);
         Files.copy(source, etcFile);

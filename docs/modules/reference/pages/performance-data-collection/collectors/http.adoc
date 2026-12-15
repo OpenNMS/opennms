@@ -112,6 +112,9 @@ Understanding <<operation:deep-dive/performance-data-collection/resource-types.a
 
 HTTP collections are stored in the database and are created and edited through the web UI or the xref:development:rest/http-datacollection-rest-api.adoc[HTTP Data Collection REST API].
 Editing `$\{OPENNMS_HOME}/etc/http-datacollection-config.xml` has no effect: the file's contents are migrated into the database during the upgrade, the file is moved to `$\{OPENNMS_HOME}/etc_archive/`, and it is no longer read.
+If the upgrade cannot import the file because it does not obey the schema, the upgrade still completes: it logs the error and leaves the file in `$\{OPENNMS_HOME}/etc/`.
+Until a configuration is stored, the HTTP collector collects nothing.
+Fix the file and upload it on the *Upload / download* tab of *Admin -> Configure HTTP Data Collection*.
 
 An HTTP collection lists the URIs that the collector requests and, for each URI, the attributes it extracts from the response body with the groups of a regular expression.
 A collectd service selects a collection through its `collection` parameter.
