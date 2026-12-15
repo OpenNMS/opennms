@@ -21,6 +21,7 @@
 ///
 
 import { nodeOutageListLink } from '@/lib/linkUtils'
+import { pickerHash } from '@/lib/resourceGraphLinks'
 import { IpInterface, Node } from '@/types'
 
 // The node action links, shared by every place the actions menu is rendered: the Node Details
@@ -126,7 +127,7 @@ export const mapLink = (name: string, node: Node, context: NodeActionLinkContext
       return ''
     }
     case 'graphs':
-      return `graph/chooseresource.jsp?node=${node.id}&reports=all`
+      return `ui/${pickerHash(String(node.id))}`
     case 'rescan':
       return `element/rescan.jsp?node=${node.id}`
     case 'admin':

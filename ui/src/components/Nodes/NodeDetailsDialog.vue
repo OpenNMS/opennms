@@ -14,7 +14,6 @@
         </div>
         <div class="onms-col-8">
           <router-link v-if="item.to" :to="item.to" @click="onUpdateVisible(false)">{{ item.text }}</router-link>
-          <a v-else-if="item.link" :href="item.link">{{ item.text }}</a>
           <span v-else>{{ item.text }}</span>
         </div>
       </div>
@@ -27,9 +26,8 @@ import { PropType, computed } from 'vue'
 import { OnmsDialog } from '@opennms/onms-ui'
 import { hasEgressFlow, hasIngressFlow } from './utils'
 import { useIpInterfaceQuery } from '@/components/Nodes/hooks/useIpInterfaceQuery'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { interfaceLink } from '@/lib/linkUtils'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import { Node } from '@/types'
 
@@ -53,20 +51,18 @@ const onUpdateVisible = (value: boolean) => {
 }
 
 const EMPTY = '--'
-const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
 const { getBestIpInterfaceForNode } = useIpInterfaceQuery()
 
 const nodeItems = computed(() => {
   const ipLabel = getBestIpInterfaceForNode(props.node?.id || '', nodeStore.nodeToIpInterfaceMap)
-  const { baseHref } = menuStore.mainMenu
   const nodeId = props.node?.id || 0
   const nodeRoute = nodeDetailsRoute(nodeId)
 
   return [
     { label: 'Node ID', text: props.node?.id, to: nodeRoute },
     { label: 'Node Label', text: props.node?.label, to: nodeRoute },
-    { label: 'IP Address', text: ipLabel.label, link: interfaceLink(baseHref, nodeId, ipLabel.label) },
+    { label: 'IP Address', text: ipLabel.label, to: ipLabel.label ? ipInterfaceRoute(nodeId, ipLabel.label) : undefined },
     { label: 'Monitoring Location', text: props.node?.location },
     { label: 'FS:FID', text: `${props.node?.foreignSource || EMPTY}:${props.node?.foreignId || EMPTY}` },
     { label: 'Sys Contact', text: props.node?.sysContact || EMPTY },

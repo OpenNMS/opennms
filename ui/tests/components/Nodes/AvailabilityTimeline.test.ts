@@ -23,7 +23,8 @@
 import AvailabilityTimeline from '@/components/Nodes/AvailabilityTimeline.vue'
 import { buildTimelineModel } from '@/components/Nodes/availabilityTimelineModel'
 import { NodeAvailability } from '@/types'
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { describe, expect, it } from 'vitest'
 
 const WINDOW = { start: 1_700_000_000_000, end: 1_700_086_400_000 }
@@ -55,11 +56,18 @@ const mountTimeline = () =>
       baseHref: '/opennms/',
       nodeId: 101,
       rangeLabel: 'Last day'
-    }
+    },
+    global: { stubs: { RouterLink: RouterLinkStub }}
   })
 
 describe('AvailabilityTimeline.vue', () => {
   // 99.5 is below the normal threshold (99.99) and at or above the warning one (97).
+  it('links each interface to its Vue page', () => {
+    const link = mountTimeline().get('.interface-row').getComponent(RouterLinkStub)
+
+    expect(link.props('to')).toEqual(ipInterfaceRoute(101, link.text()))
+  })
+
   it('classes the interface figure by the node\'s thresholds', () => {
     const badge = mountTimeline().get('.interface-row [data-test="availability-badge"]')
 

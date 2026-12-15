@@ -20,11 +20,12 @@
 /// License.
 ///
 
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PrimeVue from 'primevue/config'
 import ManagementIPTooltipCell from '@/components/Nodes/NodeList/ManagementIPTooltipCell.vue'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { useMenuStore } from '@/stores/menuStore'
 import { IpInterface, Node } from '@/types/index'
 
@@ -42,7 +43,8 @@ const mountCell = (ipInterfaces: Partial<IpInterface>[]) => {
       nodeToIpInterfaceMap: new Map([['42', ipInterfaces as IpInterface[]]])
     },
     global: {
-      plugins: [pinia, PrimeVue]
+      plugins: [pinia, PrimeVue],
+      stubs: { RouterLink: RouterLinkStub }
     }
   })
 }
@@ -58,17 +60,15 @@ describe('ManagementIPTooltipCell.vue', () => {
     const wrapper = mountCell([managedPrimary('10.0.0.44')])
 
     expect(wrapper.find('a').text()).toBe('10.0.0.44')
-    expect(wrapper.find('a').attributes('href'))
-      .toBe('/opennms/element/interface.jsp?node=42&intf=10.0.0.44')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual(ipInterfaceRoute('42', '10.0.0.44'))
   })
 
-  // The reason the link moved into linkUtils: this call site used to interpolate the address
-  // raw, so a zone index's '%' reached the legacy page as the start of an escape sequence.
-  it('encodes an IPv6 address', () => {
+  // The route carries the address as stored; vue-router encodes it, so a zone index's '%' does
+  // not start an escape (see ipInterfaceRoute.test.ts).
+  it('passes a scoped IPv6 address as it is', () => {
     const wrapper = mountCell([managedPrimary('fe80::1%eth0')])
 
-    expect(wrapper.find('a').attributes('href'))
-      .toBe('/opennms/element/interface.jsp?node=42&intf=fe80%3A%3A1%25eth0')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual(ipInterfaceRoute('42', 'fe80::1%eth0'))
   })
 
   it('renders nothing when the node has no interface to show', () => {

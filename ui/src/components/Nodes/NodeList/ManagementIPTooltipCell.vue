@@ -1,10 +1,10 @@
 <template>
-  <a
+  <router-link
     v-if="ipInfo.label"
     v-onms-tooltip.top="tooltipTitle"
-    :href="interfaceLink(baseHref, node.id, ipInfo.label)"
+    :to="ipInterfaceRoute(node.id, ipInfo.label)"
     class="pointer"
-  >{{ ipInfo.label }}</a>
+  >{{ ipInfo.label }}</router-link>
 </template>
 
 <script setup lang="ts">
@@ -12,14 +12,9 @@ import { IpInterface, Node } from '@/types/index'
 import { PropType, computed } from 'vue'
 import { IpInterfaceInfo } from '@/types/index'
 import { useIpInterfaceQuery } from '@/components/Nodes/hooks/useIpInterfaceQuery'
-import { useMenuStore } from '@/stores/menuStore'
-import { interfaceLink } from '@/lib/linkUtils'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 
 const { getBestIpInterfaceForNode } = useIpInterfaceQuery()
-const menuStore = useMenuStore()
-
-const baseHref = computed(() => menuStore.mainMenu.baseHref)
-
 const props = defineProps({
   node: {
     required: true,

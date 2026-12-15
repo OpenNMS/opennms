@@ -31,7 +31,7 @@
       </OnmsColumn>
       <OnmsColumn field="ipAddress" header="IP Address">
         <template #body="{ data }">
-          <a v-if="data.ipAddress" :href="interfaceLink(data)">{{ data.ipAddress }}</a>
+          <router-link v-if="data.ipAddress" :to="ipInterfaceRoute(nodeId, data.ipAddress)">{{ data.ipAddress }}</router-link>
           <span v-else>N/A</span>
         </template>
       </OnmsColumn>
@@ -76,11 +76,11 @@ import { useOutageStore } from '@/stores/outageStore'
 import { useRecordDownload } from './hooks/useRecordDownload'
 import {
   OUTAGE_LIST_TYPE_BOTH,
-  interfaceLink as buildInterfaceLink,
   nodeOutageListLink,
   outageDetailLink as buildOutageDetailLink,
   serviceLink as buildServiceLink
 } from '@/lib/linkUtils'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { RecordScope, recordScopeKey } from '@/lib/recordScope'
 import { Outage } from '@/types/index'
 import useActiveNodeId from './hooks/useActiveNodeId'
@@ -141,9 +141,6 @@ const onViewOutagesClick = () => {
 }
 
 const outageDetailLink = (outage: Outage) => buildOutageDetailLink(baseHref.value, outage.id)
-
-const interfaceLink = (outage: Outage) =>
-  buildInterfaceLink(baseHref.value, nodeId.value, outage.ipAddress)
 
 const serviceLink = (outage: Outage) =>
   buildServiceLink(baseHref.value, nodeId.value, outage.ipAddress, outage.serviceId)

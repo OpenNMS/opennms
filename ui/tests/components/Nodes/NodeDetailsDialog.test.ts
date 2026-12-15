@@ -4,7 +4,9 @@ import { createTestingPinia } from '@pinia/testing'
 import { describe, expect, it, vi } from 'vitest'
 import PrimeVue from 'primevue/config'
 import NodeDetailsDialog from '@/components/Nodes/NodeDetailsDialog.vue'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { useMenuStore } from '@/stores/menuStore'
+import { useNodeStore } from '@/stores/nodeStore'
 
 vi.mock('vue-router', async importOriginal => ({
   ...(await importOriginal<typeof import('vue-router')>()),
@@ -57,6 +59,19 @@ describe('NodeDetailsDialog.vue', () => {
       { name: 'Node Details', params: { id: '7' }},
       { name: 'Node Details', params: { id: '7' }}
     ])
+  })
+
+  it('links the IP address to the Vue interface page, only when there is one', () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn })
+    useNodeStore(pinia).nodeToIpInterfaceMap = new Map([['7', [{ ipAddress: 'fe80::1%5', isManaged: 'M', snmpPrimary: 'P' }]]]) as any
+    const wrapper = mount(NodeDetailsDialog, {
+      // The map is keyed by the node id as a string.
+      props: { visible: true, node: { ...node, id: '7' }},
+      global: { plugins: [PrimeVue, pinia], stubs: { Dialog: DialogStub, RouterLink: RouterLinkStub }}
+    })
+
+    expect(wrapper.findAllComponents(RouterLinkStub).map(l => l.props('to'))[2]).toEqual(ipInterfaceRoute(7, 'fe80::1%5'))
+    expect(mountIt(true).findAllComponents(RouterLinkStub)).toHaveLength(2)
   })
 
   // On the Node Details page these links point at the current route, so following them does

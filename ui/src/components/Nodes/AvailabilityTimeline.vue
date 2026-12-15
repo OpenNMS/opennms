@@ -58,10 +58,10 @@
           scope="rowgroup"
           class="col-label"
         >
-          <a
-            :href="interfaceLink(baseHref, nodeId, group.ipAddress)"
+          <router-link
+            :to="ipInterfaceRoute(nodeId, group.ipAddress)"
             :title="group.ipAddress"
-          >{{ group.ipAddress }}</a>
+          >{{ group.ipAddress }}</router-link>
         </th>
         <!-- No strip: the axis above spans this column for every row beneath it. -->
         <td />
@@ -90,7 +90,7 @@
 <script setup lang="ts">
 import AvailabilityBadge from '@/components/Common/AvailabilityBadge.vue'
 import AvailabilityTimelineRow from './AvailabilityTimelineRow.vue'
-import { interfaceLink } from '@/lib/linkUtils'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { interfaceAvailabilityClass, interfaceAvailabilityText, TimelineModel } from '@/components/Nodes/availabilityTimelineModel'
 import { tickEdgeClass, TimelineTick } from './availabilityTimelineAxis'
 

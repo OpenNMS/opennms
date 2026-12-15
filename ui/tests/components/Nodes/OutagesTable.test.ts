@@ -23,11 +23,12 @@
 import OutagesTable from '@/components/Nodes/OutagesTable.vue'
 import NodeDownloadDropdown from '@/components/Nodes/NodeDownloadDropdown.vue'
 import { OnmsTag } from '@opennms/onms-ui'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { recordScopeKey, RecordScope } from '@/lib/recordScope'
 import { useOutageStore } from '@/stores/outageStore'
 import { useMenuStore } from '@/stores/menuStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -83,6 +84,7 @@ describe('OutagesTable.vue', () => {
       props,
       global: {
         plugins: [pinia, PrimeVue],
+        stubs: { RouterLink: RouterLinkStub },
         directives: {
           // Marks the value instead of formatting it, so a test can tell the directive was
           // applied without depending on the app's date format or time zone.
@@ -177,7 +179,7 @@ describe('OutagesTable.vue', () => {
       const links = await cellLinks()
 
       expect(links[1].text()).toBe('10.0.0.44')
-      expect(links[1].attributes('href')).toBe(`/opennms/element/interface.jsp?node=${mockNodeId}&intf=10.0.0.44`)
+      expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual(ipInterfaceRoute(mockNodeId, '10.0.0.44'))
     })
 
     // The row carries monitoredService.serviceType.name, so the name needs no lookup against

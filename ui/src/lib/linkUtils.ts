@@ -33,7 +33,6 @@
 // Will need to replace with the Vue pages once they are implemented.
 export const OUTAGE_LIST_PATH = 'outage/list.htm'
 export const OUTAGE_DETAIL_PATH = 'outage/detail.htm'
-export const INTERFACE_PATH = 'element/interface.jsp'
 export const SNMP_INTERFACE_PATH = 'element/snmpinterface.jsp'
 export const SERVICE_PATH = 'element/service.jsp'
 
@@ -42,24 +41,13 @@ export const SERVICE_PATH = 'element/service.jsp'
 export const OUTAGE_LIST_TYPE_BOTH = 'both'
 
 /**
- * The '?node=&intf=' query the interface and service pages share. Both take the interface by
+ * The '?node=&intf=' query the legacy interface and service pages take. Both take the interface by
  * address rather than by id, so the address is encoded -- an IPv6 address is full of reserved
  * characters, a zone index ('fe80::1%eth0') especially, whose '%' would otherwise start an
  * escape sequence and corrupt the parameter.
  */
 export const nodeAndInterfaceQuery = (nodeId: string | number, ipAddress: string) =>
   `?node=${nodeId}&intf=${encodeURIComponent(ipAddress)}`
-
-/** The interface page for one address on a node. */
-export const interfaceLink = (baseHref: string, nodeId: string | number, ipAddress: string) =>
-  `${baseHref}${INTERFACE_PATH}${nodeAndInterfaceQuery(nodeId, ipAddress)}`
-
-/**
- * The same interface page addressed by IP interface id instead of node + address. Nothing needs
- * encoding here, which is the reason to prefer it where an id is in hand.
- */
-export const interfaceByIdLink = (baseHref: string, ipInterfaceId: string | number) =>
-  `${baseHref}${INTERFACE_PATH}?ipinterfaceid=${ipInterfaceId}`
 
 /** The SNMP interface page, which takes an ifIndex rather than an address. */
 export const snmpInterfaceLink = (baseHref: string, nodeId: string | number, ifIndex: string | number) =>

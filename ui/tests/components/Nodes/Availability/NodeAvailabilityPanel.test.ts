@@ -24,7 +24,7 @@ import NodeAvailabilityPanel from '@/components/Nodes/Availability/NodeAvailabil
 import { NodeAvailability, NodeAvailabilityInterface } from '@/types/index'
 import { NodeOutageTimeline } from '@/types/nodeAvailabilityTimeline'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -88,7 +88,7 @@ const mountPanel = (nodeId = '101', stubs: Record<string, unknown> = {}) =>
     },
     global: {
       plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false }), PrimeVue],
-      stubs: { TimeControls: true, ...stubs }
+      stubs: { TimeControls: true, RouterLink: RouterLinkStub, ...stubs }
     }
   })
 

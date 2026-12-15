@@ -73,6 +73,12 @@ export const pickerLocation = (node?: string): RouteLocationRaw => {
   return node ? { path: PICKER_PATH, query: { node }} : { path: PICKER_PATH }
 }
 
+/**
+ * The picker with `node` selected, as the hash part of a URL (`#/resource-graphs?node=…`), for links
+ * built as strings outside the router, such as the node menus' (nodeActionLinks.ts).
+ */
+export const pickerHash = (node: string): string => `#${PICKER_PATH}?node=${encodeURIComponent(node)}`
+
 /** A query parameter's values: trimmed, without blanks or duplicates, in first-seen order. */
 export const readQueryList = (value: LocationQueryValue | LocationQueryValue[] | undefined): string[] => {
   const values = Array.isArray(value) ? value : [value]

@@ -1,17 +1,19 @@
 // ui/tests/components/Nodes/NodeInterfacesPanel.test.ts
 import NodeInterfacesPanel from '@/components/Nodes/NodeList/NodeInterfacesPanel.vue'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { useNodeListStore } from '@/stores/nodeListStore'
 import { createTestingPinia } from '@pinia/testing'
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 const mountPanel = (node: any = { id: '1' }) => {
   const wrapper = mount(NodeInterfacesPanel, {
     props: { node },
     global: {
-      plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false })]
+      plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false })],
+      stubs: { RouterLink: RouterLinkStub }
     }
   })
 
@@ -43,9 +45,9 @@ describe('NodeInterfacesPanel.vue', () => {
     const rows = wrapper.findAll('[data-test="interface-row"]')
     expect(rows.length).toBe(1)
 
-    const link = rows[0].find('a')
+    const link = rows[0].getComponent(RouterLinkStub)
     expect(link.text()).toBe('10.0.0.1')
-    expect(link.attributes('href')).toBe('/opennms/element/interface.jsp?ipinterfaceid=ip1')
+    expect(link.props('to')).toEqual(ipInterfaceRoute('1', '10.0.0.1'))
   })
 
   it('excludes deleted/unmanaged (0.0.0.0) IP interfaces in default mode', async () => {

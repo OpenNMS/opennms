@@ -23,7 +23,7 @@
 import NodeAvailabilityBody from '@/components/Nodes/NodeAvailabilityBody.vue'
 import { TimelineModel } from '@/components/Nodes/availabilityTimelineModel'
 import { NodeOutageTimeline } from '@/types/nodeAvailabilityTimeline'
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { describe, expect, it } from 'vitest'
 
@@ -85,7 +85,8 @@ const mountBody = (props: Partial<typeof baseProps> & { model?: TimelineModel, s
       footer: '<nav data-test="footer-slot">footer</nav>'
     },
     global: {
-      plugins: [PrimeVue]
+      plugins: [PrimeVue],
+      stubs: { RouterLink: RouterLinkStub }
     }
   })
 

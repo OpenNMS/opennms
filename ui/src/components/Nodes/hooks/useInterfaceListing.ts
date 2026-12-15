@@ -30,14 +30,20 @@
 //     -> filter.extendedSearch.snmpParams.{snmpIfAlias,snmpIfName,snmpIfDescription}
 //        + filter.extendedSearch.snmpParams.snmpMatchType (MatchType.Equals / MatchType.Contains)
 import { normalizeMacSearch } from '@/lib/macAddress'
-import { interfaceByIdLink, snmpInterfaceLink } from '@/lib/linkUtils'
+import { RouteLocationRaw } from 'vue-router'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
+import { snmpInterfaceLink } from '@/lib/linkUtils'
+import { NO_ADDRESS } from '@/components/Nodes/utils'
 import { IpInterface, MatchType, NodeQueryFilter, SnmpInterface } from '@/types'
 
 export interface InterfaceListRow {
   key: string // stable unique key for v-for
   label: string // link text
   suffix?: string // rendered after the link as " : {suffix}"
-  href: string // absolute-from-baseHref legacy page link
+  // Where the row links: a Vue page (an IP interface), or a legacy page (an SNMP interface with no
+  // IP), absolute from baseHref. One or the other.
+  to?: RouteLocationRaw
+  href?: string
 }
 
 export type InterfaceListMode =
@@ -294,7 +300,9 @@ const findAssociatedIpInterface = (snmpInterface: SnmpInterface, ipInterfaces: I
 /**
  * Build the row for an SNMP interface shared by the maclike and snmpParm modes: label falls back
  * from the associated IP interface's address, to ifName, to ifDescr, to a formatted ifIndex; href
- * links to the associated IP interface when found, otherwise to the SNMP interface itself.
+ * links to the associated IP interface when found, otherwise to the SNMP interface itself. An
+ * associated 0.0.0.0 interface counts as none: its address names neither it nor the row, and an
+ * address URL cannot tell it from the node's other 0.0.0.0 interfaces.
  */
 const buildSnmpInterfaceRow = (
   nodeId: string,
@@ -304,7 +312,8 @@ const buildSnmpInterfaceRow = (
   suffix: string,
   formatIfIndexFallback: (ifIndex: number) => string
 ): InterfaceListRow => {
-  const associatedIp = findAssociatedIpInterface(snmpInterface, ipInterfaces)
+  const found = findAssociatedIpInterface(snmpInterface, ipInterfaces)
+  const associatedIp = found && found.ipAddress !== NO_ADDRESS ? found : undefined
 
   const label = associatedIp
     ? associatedIp.ipAddress
@@ -314,15 +323,15 @@ const buildSnmpInterfaceRow = (
         ? String(snmpInterface.ifDescr)
         : formatIfIndexFallback(snmpInterface.ifIndex)
 
-  const href = associatedIp
-    ? interfaceByIdLink(baseHref, associatedIp.id)
-    : snmpInterfaceLink(baseHref, nodeId, snmpInterface.ifIndex)
+  const target = associatedIp
+    ? { to: ipInterfaceRoute(nodeId, associatedIp.ipAddress) }
+    : { href: snmpInterfaceLink(baseHref, nodeId, snmpInterface.ifIndex) }
 
   return {
     key: `snmp-${snmpInterface.id}`,
     label,
     suffix,
-    href
+    ...target
   }
 }
 
@@ -331,9 +340,9 @@ const buildSnmpInterfaceRow = (
  * (panel display, sorted+mapped) and countInterfaceRowsForNode (count-only, no sort needed).
  */
 const filterDefaultModeIp = (ipInterfaces: IpInterface[]): IpInterface[] =>
-  ipInterfaces.filter(ip => ip.isManaged !== 'D' && ip.ipAddress !== '0.0.0.0')
+  ipInterfaces.filter(ip => ip.isManaged !== 'D' && ip.ipAddress !== NO_ADDRESS)
 
-const getDefaultModeRows = (ipInterfaces: IpInterface[], baseHref: string): InterfaceListRow[] => {
+const getDefaultModeRows = (nodeId: string, ipInterfaces: IpInterface[]): InterfaceListRow[] => {
   // No .slice() needed before .sort(): filterDefaultModeIp's .filter() already returns a fresh
   // array, so sorting it in place can't mutate anything the caller (or another mode) holds.
   return filterDefaultModeIp(ipInterfaces)
@@ -341,7 +350,7 @@ const getDefaultModeRows = (ipInterfaces: IpInterface[], baseHref: string): Inte
     .map(ip => ({
       key: `ip-${ip.id}`,
       label: ip.ipAddress,
-      href: interfaceByIdLink(baseHref, ip.id)
+      to: ipInterfaceRoute(nodeId, ip.ipAddress)
     }))
 }
 
@@ -445,7 +454,7 @@ export const getInterfaceRowsForNode = (
       return getSnmpParmModeRows(nodeId, mode, ipInterfaces, snmpInterfaces, baseHref)
     case 'default':
     default:
-      return getDefaultModeRows(ipInterfaces, baseHref)
+      return getDefaultModeRows(nodeId, ipInterfaces)
   }
 }
 

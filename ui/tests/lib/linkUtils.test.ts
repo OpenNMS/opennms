@@ -26,14 +26,11 @@ import {
   eventDetailLink,
   eventListLink,
   nodeAlarmListLink,
-  INTERFACE_PATH,
   OUTAGE_DETAIL_PATH,
   OUTAGE_LIST_PATH,
   OUTAGE_LIST_TYPE_BOTH,
   SERVICE_PATH,
   SNMP_INTERFACE_PATH,
-  interfaceByIdLink,
-  interfaceLink,
   nodeAndInterfaceQuery,
   nodeOutageListLink,
   outageDetailLink,
@@ -66,28 +63,6 @@ describe('linkUtils', () => {
 
     test('takes the node id as a string or a number', () => {
       expect(nodeAndInterfaceQuery('42', IPV4)).toBe(nodeAndInterfaceQuery(42, IPV4))
-    })
-  })
-
-  describe('interfaceLink', () => {
-    test('addresses the interface page by node and IPv4 address', () => {
-      expect(interfaceLink(BASE, 42, IPV4)).toBe('/opennms/element/interface.jsp?node=42&intf=10.0.0.44')
-    })
-
-    test('encodes an IPv6 address', () => {
-      expect(interfaceLink(BASE, 42, IPV6)).toBe('/opennms/element/interface.jsp?node=42&intf=2001%3Adb8%3A%3A1')
-    })
-
-    test('encodes an IPv6 zone index', () => {
-      expect(interfaceLink(BASE, 42, IPV6_ZONE))
-        .toBe('/opennms/element/interface.jsp?node=42&intf=fe80%3A%3A1%25eth0')
-    })
-  })
-
-  // Addressing by id needs no encoding, which is the reason to prefer it where an id is in hand.
-  describe('interfaceByIdLink', () => {
-    test('addresses the same page by IP interface id', () => {
-      expect(interfaceByIdLink(BASE, 55)).toBe('/opennms/element/interface.jsp?ipinterfaceid=55')
     })
   })
 
@@ -142,7 +117,6 @@ describe('linkUtils', () => {
   // The paths are exported so callers never re-spell them; pin the spellings the legacy app uses.
   describe('paths', () => {
     test.each([
-      [INTERFACE_PATH, 'element/interface.jsp'],
       [SNMP_INTERFACE_PATH, 'element/snmpinterface.jsp'],
       [SERVICE_PATH, 'element/service.jsp'],
       [OUTAGE_LIST_PATH, 'outage/list.htm'],
