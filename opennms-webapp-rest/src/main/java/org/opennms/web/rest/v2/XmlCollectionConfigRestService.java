@@ -72,8 +72,10 @@ import org.opennms.protocols.xml.collector.XmlCollector;
 import org.opennms.protocols.xml.config.XmlSource;
 import org.opennms.protocols.xml.dao.cm.XmlDataCollectionConfigDaoCm;
 import org.opennms.protocols.xml.dao.cm.XmlDataCollectionConfigStorage;
+import org.opennms.web.rest.support.SecurityHelper;
 import org.opennms.web.rest.v2.api.XmlCollectionConfigRestApi;
 import org.opennms.web.rest.v2.mapper.XmlCollectionConfigMapper;
+import org.opennms.web.rest.v2.mapper.XmlCollectionSecrets;
 import org.opennms.web.rest.v2.model.DsTypeDto;
 import org.opennms.web.rest.v2.model.XmlCollectionConfigDto;
 import org.opennms.web.rest.v2.model.XmlCollectionDto;
@@ -184,6 +186,8 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
             final XmlCollectionDto dto = XmlCollectionConfigMapper.toDto(collection.get());
             // the version covers the stored collection only; usedBy comes from collectd's configuration
             final String etag = ConfigEtags.etagOf(objectMapper, dto);
+            // masked after the version is taken, so a changed credential still changes the version
+            XmlCollectionSecrets.mask(dto);
             dto.setVersion(etag);
             dto.setUsedBy(collectdUsers().getOrDefault(name, List.of()));
             return Response.ok(dto).tag(etag).build();
@@ -196,6 +200,9 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
     @Override
     public Response createCollection(final XmlCollectionDto collection, final SecurityContext securityContext) {
         return write(() -> {
+            if (XmlCollectionSecrets.containsMask(collection)) {
+                return badRequest("A new collection has no stored credentials to keep: replace each " + SecurityHelper.MASKED_PASSWORD + " with the value.");
+            }
             final String message = XmlCollectionConfigValidator.validateCollection(collection, groupFileIds());
             if (message != null) {
                 return badRequest(message);
@@ -221,6 +228,16 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
     public Response updateCollection(final String name, final XmlCollectionDto collection, final String ifMatch,
                                      final SecurityContext securityContext) {
         return write(() -> {
+            final XmlDataCollectionConfig config = readConfig();
+            final Optional<XmlDataCollection> existing = findCollection(config, name);
+            // the masked credentials are put back first, so the validation sees the values that are stored
+            if (existing.isPresent() && collection != null) {
+                try {
+                    XmlCollectionSecrets.unmask(collection, existing.get());
+                } catch (final IllegalArgumentException e) {
+                    return badRequest(e.getMessage());
+                }
+            }
             final String message = XmlCollectionConfigValidator.validateCollection(collection, groupFileIds());
             if (message != null) {
                 return badRequest(message);
@@ -232,8 +249,6 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
                     return badRequest(nameMessage);
                 }
             }
-            final XmlDataCollectionConfig config = readConfig();
-            final Optional<XmlDataCollection> existing = findCollection(config, name);
             if (existing.isEmpty()) {
                 return notFound(unknownCollection(name));
             }

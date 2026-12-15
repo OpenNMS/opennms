@@ -28,6 +28,14 @@ A source collects its own groups plus the groups of every group file listed in i
 Imports in the former form `xml-datacollection/foo.xml` are accepted on writes and stored, and reported, as the group file id `foo`.
 Every imported group file must exist, and a group file that a source still imports cannot be deleted.
 
+== Credentials
+
+`GET` on a collection returns `******` in place of each credential of its sources: the password of a URL (`https://user:password@host/`), and the values of request parameters and headers whose names suggest a secret, such as `key-store-password` or `Authorization`.
+A value that refers to the secure credentials vault, such as `${scv:alias:password}`, is returned as it is.
+A `PUT` that sends `******` back keeps the stored value; it fails with `400` if the source has no stored counterpart with the same URL, or the parameter or header is new.
+A `POST` of a new collection must not contain `******`.
+The download and the upload are not masked, so they still move the whole configuration.
+
 == Concurrent edits
 
 `GET` on a collection or a group file returns an `ETag`.

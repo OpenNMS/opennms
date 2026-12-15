@@ -24,6 +24,7 @@ package org.opennms.web.rest.v2;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -316,6 +317,79 @@ public class XmlCollectionConfigRestServiceTest {
     @Test
     public void updatingAnUnknownCollectionIs404() {
         assertEquals(404, restService.updateCollection("nope", collection("nope"), null, admin()).getStatus());
+    }
+
+    // ------------------------------------------------------------- credentials
+
+    @Test
+    public void masksLiteralCredentialsAndKeepsScvReferences() {
+        assertEquals(201, restService.createCollection(withCredentials("secret"), admin()).getStatus());
+
+        final XmlSourceDto source = get("secret").getSources().get(0);
+        assertEquals("https://admin:******@{ipaddr}/status", source.getUrl());
+        assertEquals("3000", value(source.getRequest().getParameters(), "timeout"));
+        assertEquals("******", value(source.getRequest().getParameters(), "key-store-password"));
+        assertEquals("******", value(source.getRequest().getHeaders(), "Authorization"));
+        assertEquals("${scv:api:password}", value(source.getRequest().getHeaders(), "X-Api-Token"));
+        assertEquals("application/json", value(source.getRequest().getHeaders(), "Accept"));
+    }
+
+    @Test
+    public void anUpdateWithTheMasksKeepsTheStoredCredentials() {
+        restService.createCollection(withCredentials("secret"), admin());
+        final XmlCollectionDto dto = get("secret");
+        dto.getRrd().setStep(60);
+
+        assertEquals(204, restService.updateCollection("secret", dto, quoted(dto.getVersion()), admin()).getStatus());
+        final JSONObject source = storedSource(1);
+        assertEquals("https://admin:pa55@{ipaddr}/status", source.getString("url"));
+        assertEquals("Bearer abc", source.getJSONObject("request").getJSONArray("header").getJSONObject(0).getString("value"));
+        assertEquals("ks-secret", source.getJSONObject("request").getJSONArray("parameter").getJSONObject(1).getString("value"));
+    }
+
+    @Test
+    public void anUpdateStoresAChangedCredential() {
+        restService.createCollection(withCredentials("secret"), admin());
+        final XmlCollectionDto dto = get("secret");
+        dto.getSources().get(0).getRequest().getHeaders().get(0).setValue("Bearer new");
+        final String version = dto.getVersion();
+
+        assertEquals(204, restService.updateCollection("secret", dto, quoted(version), admin()).getStatus());
+        assertEquals("Bearer new", storedSource(1).getJSONObject("request").getJSONArray("header").getJSONObject(0).getString("value"));
+        assertNotEquals("a changed credential changes the version", version, get("secret").getVersion());
+    }
+
+    @Test
+    public void aMaskForAnotherUrlOrANewEntryIsRefused() {
+        restService.createCollection(withCredentials("secret"), admin());
+        final XmlCollectionDto otherHost = get("secret");
+        otherHost.getSources().get(0).setUrl("https://admin:******@elsewhere/status");
+        assertEquals(400, restService.updateCollection("secret", otherHost, null, admin()).getStatus());
+
+        final XmlCollectionDto newHeader = get("secret");
+        final ParameterDto cookie = new ParameterDto();
+        cookie.setKey("Cookie");
+        cookie.setValue("******");
+        newHeader.getSources().get(0).getRequest().setHeaders(new ArrayList<>(List.of(cookie)));
+        assertEquals(400, restService.updateCollection("secret", newHeader, null, admin()).getStatus());
+
+        assertEquals("Bearer abc", storedSource(1).getJSONObject("request").getJSONArray("header").getJSONObject(0).getString("value"));
+    }
+
+    @Test
+    public void aNewCollectionWithAMaskIsRefused() {
+        final XmlCollectionDto dto = withCredentials("secret");
+        dto.getSources().get(0).getRequest().getHeaders().get(0).setValue("******");
+        assertEquals(400, restService.createCollection(dto, admin()).getStatus());
+        assertEquals(404, restService.getCollection("secret", admin()).getStatus());
+    }
+
+    @Test
+    public void theDownloadIsNotMasked() {
+        restService.createCollection(withCredentials("secret"), admin());
+        final String download = new String((byte[]) restService.downloadConfiguration(admin()).getEntity(), StandardCharsets.UTF_8);
+        assertTrue(download.contains("Bearer abc"));
+        assertTrue(download.contains("admin:pa55@"));
     }
 
     @Test
@@ -633,6 +707,32 @@ public class XmlCollectionConfigRestServiceTest {
         group.setResourceXpath("/");
         group.setObjects(List.of(object));
         return group;
+    }
+
+    /** A collection whose source carries literal credentials and one vault reference. */
+    private static XmlCollectionDto withCredentials(final String name) {
+        final XmlCollectionDto dto = collection(name);
+        final XmlSourceDto source = dto.getSources().get(0);
+        source.setUrl("https://admin:pa55@{ipaddr}/status");
+        source.getRequest().setParameters(new ArrayList<>(List.of(entry("timeout", "3000"), entry("key-store-password", "ks-secret"))));
+        source.getRequest().setHeaders(new ArrayList<>(List.of(entry("Authorization", "Bearer abc"),
+                entry("X-Api-Token", "${scv:api:password}"), entry("Accept", "application/json"))));
+        return dto;
+    }
+
+    private static ParameterDto entry(final String key, final String value) {
+        final ParameterDto dto = new ParameterDto();
+        dto.setKey(key);
+        dto.setValue(value);
+        return dto;
+    }
+
+    private static String value(final List<ParameterDto> entries, final String key) {
+        return entries.stream().filter(e -> key.equals(e.getKey())).map(ParameterDto::getValue).findFirst().orElse(null);
+    }
+
+    private JSONObject storedSource(final int collectionIndex) {
+        return cm.get(CONFIG, DEFAULT).getJSONArray("xml-collection").getJSONObject(collectionIndex).getJSONArray("xml-source").getJSONObject(0);
     }
 
     private static XmlGroupFileDto groupFile(final String id) {
