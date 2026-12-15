@@ -225,6 +225,8 @@ public interface HttpCollectionConfigRestApi {
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
             @ApiResponse(responseCode = "409", description = "The new name is taken, or a collectd package uses the collection that is renamed.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "503", description = "The collectd configuration could not be read, so whether a collectd package uses the collection is unknown; nothing was changed.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
             @ApiResponse(responseCode = "412", description = "`If-Match` does not match the stored collection; it changed since it was read.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
     })
@@ -249,6 +251,8 @@ public interface HttpCollectionConfigRestApi {
             @ApiResponse(responseCode = "409", description = "A collectd package still uses the collection.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "HTTP collection 'doc-count' is used by collectd packages: example1."))),
+            @ApiResponse(responseCode = "503", description = "The collectd configuration could not be read, so whether a collectd package uses the collection is unknown; nothing was changed.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
             @ApiResponse(responseCode = "412", description = "`If-Match` does not match the stored collection.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
     })
@@ -320,6 +324,8 @@ public interface HttpCollectionConfigRestApi {
             @ApiResponse(responseCode = "403", description = "Admin role required.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
             @ApiResponse(responseCode = "409", description = "The upload drops a collection a collectd package still uses.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "503", description = "The collectd configuration could not be read, so whether a collectd package uses the collection is unknown; nothing was changed.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
     })
     Response uploadConfiguration(@Multipart("upload") Attachment attachment, @Context SecurityContext securityContext);
@@ -345,6 +351,8 @@ public interface HttpCollectionConfigRestApi {
             @ApiResponse(responseCode = "403", description = "Admin role required.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
             @ApiResponse(responseCode = "409", description = "The upload drops a collection a collectd package still uses.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "503", description = "The collectd configuration could not be read, so whether a collectd package uses the collection is unknown; nothing was changed.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
     })
     Response uploadConfigurationXml(@Multipart("upload") Attachment attachment, @Context SecurityContext securityContext);

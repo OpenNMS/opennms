@@ -286,11 +286,14 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
                         return conflict("HTTP collection '" + draft.getCollections().get(clash).getName() + "' already exists.");
                     }
                     // collectd-configuration.xml is not managed here, so its references cannot be moved along.
-                    final Set<String> users = packagesReferencing(existing.getName());
-                    if (!users.isEmpty() && !HttpCollectionConfigValidator.normalizedName(newName)
+                    // The collector looks collections up ignoring case, so a change of case keeps them working.
+                    if (!HttpCollectionConfigValidator.normalizedName(newName)
                             .equals(HttpCollectionConfigValidator.normalizedName(existing.getName()))) {
-                        return conflict("HTTP collection '" + existing.getName() + "' cannot be renamed: it is used by collectd packages: "
-                                + String.join(", ", users) + ".");
+                        final Set<String> users = packagesReferencing(existing.getName());
+                        if (!users.isEmpty()) {
+                            return conflict("HTTP collection '" + existing.getName() + "' cannot be renamed: it is used by collectd packages: "
+                                    + String.join(", ", users) + ".");
+                        }
                     }
                 }
 
@@ -305,6 +308,8 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
             return badRequest(e.getMessage());
         } catch (final MaskedCredentialException e) {
             return badRequest(e.getMessage());
+        } catch (final CollectdConfigUnavailableException e) {
+            return collectdUnavailable(e);
         } catch (final Exception e) {
             LOG.error("Failed to update HTTP collection {}.", name, e);
             return serverError(PERSIST_FAILED_MESSAGE);
@@ -345,6 +350,8 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
         } catch (final ValidationException e) {
             LOG.warn("Deleting HTTP collection {} failed schema validation.", name, e);
             return badRequest(e.getMessage());
+        } catch (final CollectdConfigUnavailableException e) {
+            return collectdUnavailable(e);
         } catch (final Exception e) {
             LOG.error("Failed to delete HTTP collection {}.", name, e);
             return serverError(PERSIST_FAILED_MESSAGE);
@@ -431,8 +438,14 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
         }
 
         // The same rule as for a delete: a collection a collectd package still uses must not disappear.
+        final Map<String, Set<String>> uses;
+        try {
+            uses = collectionUses();
+        } catch (final CollectdConfigUnavailableException e) {
+            return collectdUnavailable(e);
+        }
         final Map<String, Set<String>> missing = new LinkedHashMap<>();
-        for (final Map.Entry<String, Set<String>> use : collectionUses().entrySet()) {
+        for (final Map.Entry<String, Set<String>> use : uses.entrySet()) {
             if (find(uploaded.getCollections(), use.getKey()).isEmpty()) {
                 missing.put(use.getKey(), use.getValue());
             }
@@ -513,7 +526,7 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
     Map<String, Set<String>> collectionUses() {
         final Map<String, Set<String>> uses = new LinkedHashMap<>();
         if (collectdConfigFactory == null) {
-            return uses;
+            throw new CollectdConfigUnavailableException(null);
         }
         try {
             final Set<String> httpServices = collectdConfigFactory.getCollectors().stream()
@@ -536,8 +549,25 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
             }
         } catch (final Exception e) {
             LOG.warn("Could not read the collectd configuration to find the HTTP collections in use.", e);
+            throw new CollectdConfigUnavailableException(e);
         }
         return uses;
+    }
+
+    /**
+     * The collectd configuration could not be read, so whether a collection is in use is unknown. A change that could
+     * remove a collection in use is refused rather than risked.
+     */
+    static final class CollectdConfigUnavailableException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        private CollectdConfigUnavailableException(final Throwable cause) {
+            super("The collectd configuration could not be read, so it is unknown whether collectd packages use the HTTP collection. Nothing was changed: try again later.", cause);
+        }
+    }
+
+    private static Response collectdUnavailable(final CollectdConfigUnavailableException e) {
+        return Response.status(Status.SERVICE_UNAVAILABLE).entity(e.getMessage()).build();
     }
 
     private static String unknownCollection(final String name) {

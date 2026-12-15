@@ -195,4 +195,5 @@ curl -u admin:admin -X POST -F upload=@http-datacollection-config.xml \
 | `404` | No such collection, or no configuration is stored.
 | `409` | The name is already taken, or a collectd package uses the collection that is deleted, renamed or dropped by an upload.
 | `412` | `If-Match` no longer matches; the resource changed since it was read.
+| `503` | The collectd configuration could not be read, so a delete, a rename or an upload that could remove a collection in use is refused. Nothing was changed.
 |===

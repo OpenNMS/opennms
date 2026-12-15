@@ -335,11 +335,58 @@ public class HttpCollectionConfigRestServiceTest {
     }
 
     @Test
-    public void deletesWhenTheCollectdConfigurationCannotBeRead() {
+    public void refusesADeleteWhenTheCollectdConfigurationCannotBeRead() {
         when(collectdConfigFactory.getPackages()).thenThrow(new IllegalStateException("not loaded"));
         try (Response response = restService.deleteCollection("unused", null, adminContext())) {
+            assertEquals(503, response.getStatus());
+            assertTrue(response.getEntity().toString().contains("Nothing was changed"));
+        }
+        assertEquals(0, dao.writes);
+    }
+
+    @Test
+    public void refusesADeleteWithoutACollectdConfiguration() throws Exception {
+        setField(restService, "collectdConfigFactory", null);
+        try (Response response = restService.deleteCollection("unused", null, adminContext())) {
+            assertEquals(503, response.getStatus());
+        }
+        assertEquals(0, dao.writes);
+    }
+
+    @Test
+    public void refusesARenameWhenTheCollectdConfigurationCannotBeRead() {
+        when(collectdConfigFactory.getPackages()).thenThrow(new IllegalStateException("not loaded"));
+        final HttpCollectionDto renamed = read("unused");
+        renamed.setName("renamed");
+        try (Response response = restService.updateCollection("unused", renamed, null, adminContext())) {
+            assertEquals(503, response.getStatus());
+        }
+        assertEquals(0, dao.writes);
+    }
+
+    @Test
+    public void updatesAndChangesOfCaseNeedNoCollectdConfiguration() {
+        when(collectdConfigFactory.getPackages()).thenThrow(new IllegalStateException("not loaded"));
+        final HttpCollectionDto changed = read("unused");
+        changed.getRrd().setStep(120);
+        try (Response response = restService.updateCollection("unused", changed, null, adminContext())) {
             assertEquals(204, response.getStatus());
         }
+        final HttpCollectionDto recased = read("unused");
+        recased.setName("UNUSED");
+        try (Response response = restService.updateCollection("unused", recased, null, adminContext())) {
+            assertEquals(204, response.getStatus());
+        }
+        assertEquals(2, dao.writes);
+    }
+
+    @Test
+    public void refusesAnUploadWhenTheCollectdConfigurationCannotBeRead() {
+        when(collectdConfigFactory.getPackages()).thenThrow(new IllegalStateException("not loaded"));
+        try (Response response = restService.uploadConfigurationXml(attachment(CONFIG_XML), adminContext())) {
+            assertEquals(503, response.getStatus());
+        }
+        assertEquals(0, dao.writes);
     }
 
     @Test
