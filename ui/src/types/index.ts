@@ -364,6 +364,27 @@ export interface IpInterface {
   snmpPrimary: string
   hostName: string
 }
+// One monitored service of an IP interface, from /api/v2/ifservices: its name, whether it is polled
+// (status A), and whether it has an open outage. For the IP Interface page's status banner.
+export interface IpInterfaceService {
+  name: string
+  polled: boolean
+  down: boolean
+}
+
+// GET /api/v2/nodes/{node}/ipinterfaces/{ip}/pollingPackages: a poller package that includes the
+// interface, with the interface's services it defines and enables.
+export interface PollingPackage {
+  name: string
+  services: string[]
+}
+
+// The packages, or why there are none to show: `forbidden` is a user who is not an admin.
+export type PollingPackagesResult =
+  | { kind: 'ok', packages: PollingPackage[] }
+  | { kind: 'forbidden' }
+  | { kind: 'failed', message: string }
+
 // A monitored service on a node and the address it runs on, from /api/v2/ifservices: what the
 // Node Details Services menu links to.
 export interface NodeLinkService {
