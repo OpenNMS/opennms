@@ -180,6 +180,13 @@ public class XmlCollectionConfigRestServiceTest {
         final XmlCollectionMetadataDto metadata = (XmlCollectionMetadataDto) restService.getMetadata(admin()).getEntity();
         assertEquals(List.of("gauge", "counter", "string"), metadata.getAttributeTypes());
         assertEquals("node", metadata.getResourceTypes().get(0).getName());
+        assertTrue(metadata.isConfigStored());
+    }
+
+    @Test
+    public void metadataTellsThatNoConfigurationIsStored() {
+        cm.configs(CONFIG).clear();
+        assertFalse(((XmlCollectionMetadataDto) restService.getMetadata(admin()).getEntity()).isConfigStored());
     }
 
     @Test

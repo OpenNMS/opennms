@@ -112,7 +112,7 @@ describe('xmlCollectionConfigStore', () => {
 
   test('loads settings and metadata', async () => {
     vi.mocked(API.getXmlCollectionSettings).mockResolvedValue(ok({ rrdRepository: '/rrd' }))
-    vi.mocked(API.getXmlCollectionMetadata).mockResolvedValue(ok({ attributeTypes: ['gauge'], resourceTypes: [] }))
+    vi.mocked(API.getXmlCollectionMetadata).mockResolvedValue(ok({ attributeTypes: ['gauge'], resourceTypes: [], configStored: true }))
     vi.mocked(API.getXmlGroupFiles).mockResolvedValue(ok([{ id: 'f', groupCount: 1, usedBy: [] }]))
 
     const result = await store.fetchAll()

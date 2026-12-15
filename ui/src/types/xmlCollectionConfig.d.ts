@@ -116,6 +116,8 @@ export interface XmlResourceType {
 export interface XmlCollectionMetadata {
   attributeTypes: string[]
   resourceTypes: XmlResourceType[]
+  /** false when no configuration is stored, e.g. because the upgrade could not import xml-datacollection-config.xml */
+  configStored: boolean
 }
 
 export interface XmlUploadResult {

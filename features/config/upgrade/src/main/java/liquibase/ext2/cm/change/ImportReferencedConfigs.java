@@ -89,6 +89,7 @@ public class ImportReferencedConfigs extends AbstractCmChange {
     private String referencedBy;
     private String xpath;
     private Boolean failOnError;
+    private String importHint;
     private Path archivePath;
     /** path relative to etc -> file, in the order of the references */
     private Map<String, Resource> configResources = new LinkedHashMap<>();
@@ -180,8 +181,8 @@ public class ImportReferencedConfigs extends AbstractCmChange {
                 // Every reference resolves to the configuration named after the file. Importing one of the files would
                 // give the references to the others its content, so none is imported and all references stay unresolved.
                 error(validationErrors, String.format("%s refers to %s, which would all become configuration '%s' of schema %s: "
-                                + "none of them is imported, they stay where they are. Rename them and import each with the configuration manager REST API.",
-                        this.referencedBy, paths, entry.getKey(), this.schemaId));
+                                + "none of them is imported, they stay where they are. Give them distinct names, update the references and import them %s.",
+                        this.referencedBy, paths, entry.getKey(), this.schemaId, ImportConfiguration.importHint(this.importHint)));
                 continue;
             }
             final String reference = paths.get(0);
@@ -240,9 +241,8 @@ public class ImportReferencedConfigs extends AbstractCmChange {
                 if (!Boolean.FALSE.equals(this.failOnError)) {
                     throw e;
                 }
-                LOG.error("Configuration {} of schema {} was not imported from {}: {}. The file is left in place and ignored from now on: "
-                                + "fix it and store it with the configuration manager REST API.",
-                        configId, schemaId, entry.getKey(), ConfigConvertUtil.rootCauseMessage(e), e);
+                LOG.error("Configuration {} of schema {} was not imported from {}: {}. The file is left in place and ignored from now on: fix it and import it {}.",
+                        configId, schemaId, entry.getKey(), ConfigConvertUtil.rootCauseMessage(e), ImportConfiguration.importHint(this.importHint), e);
             }
         }
     }
@@ -280,5 +280,16 @@ public class ImportReferencedConfigs extends AbstractCmChange {
 
     public void setFailOnError(Boolean failOnError) {
         this.failOnError = failOnError;
+    }
+
+    /**
+     * @return the attribute as given, null if not set, like {@link ImportConfiguration#getImportHint()}
+     */
+    public String getImportHint() {
+        return importHint;
+    }
+
+    public void setImportHint(String importHint) {
+        this.importHint = importHint;
     }
 }

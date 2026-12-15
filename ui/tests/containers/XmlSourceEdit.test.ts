@@ -56,7 +56,7 @@ describe('XmlSourceEdit.vue', () => {
       return ok
     })
     store.fetchMetadata = vi.fn().mockImplementation(async () => {
-      store.metadata = { attributeTypes: ['gauge', 'counter', 'string'], resourceTypes: [{ name: 'node', label: 'Node' }] }
+      store.metadata = { attributeTypes: ['gauge', 'counter', 'string'], resourceTypes: [{ name: 'node', label: 'Node' }], configStored: true }
       return ok
     })
     store.fetchGroupFiles = vi.fn().mockImplementation(async () => {

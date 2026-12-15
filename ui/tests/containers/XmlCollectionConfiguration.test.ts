@@ -63,6 +63,28 @@ describe('XmlCollectionConfiguration.vue', () => {
     expect(deletes[1].attributes('disabled')).toBeUndefined()
   })
 
+  it('shows no notice while a configuration is stored', async () => {
+    await mountComponent()
+
+    expect(wrapper.find('[data-test="xml-config-missing"]').exists()).toBe(false)
+  })
+
+  it('points to the import when no configuration is stored', async () => {
+    const fetchAll = store.fetchAll
+    store.fetchAll = vi.fn().mockImplementation(async () => {
+      const result = await fetchAll()
+      store.metadata = { attributeTypes: [], resourceTypes: [], configStored: false }
+      return result
+    })
+    await mountComponent()
+
+    const notice = wrapper.find('[data-test="xml-config-missing"]')
+    expect(notice.exists()).toBe(true)
+    expect(notice.text()).toContain('Import XML files')
+    const link = wrapper.findAllComponents(RouterLinkStub).find(l => l.attributes('data-test') === 'xml-config-missing-import')
+    expect(link?.props('to')).toEqual({ query: { tab: 'transfer' }})
+  })
+
   it('reports a failed load', async () => {
     store.fetchAll = vi.fn().mockResolvedValue({ success: false, message: 'boom' })
     await mountComponent()

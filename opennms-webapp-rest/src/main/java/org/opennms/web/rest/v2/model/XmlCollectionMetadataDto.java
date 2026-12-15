@@ -35,6 +35,10 @@ public class XmlCollectionMetadataDto {
     @Schema(description = "Valid resource types of a group.")
     private List<DsTypeDto> resourceTypes;
 
+    @Schema(description = "False if no configuration is stored, so nothing is collected: the upgrade could not import "
+            + "etc/xml-datacollection-config.xml, and the file must be fixed and imported.")
+    private boolean configStored;
+
     public List<String> getAttributeTypes() {
         return attributeTypes;
     }
@@ -49,5 +53,13 @@ public class XmlCollectionMetadataDto {
 
     public void setResourceTypes(final List<DsTypeDto> resourceTypes) {
         this.resourceTypes = resourceTypes;
+    }
+
+    public boolean isConfigStored() {
+        return configStored;
+    }
+
+    public void setConfigStored(final boolean configStored) {
+        this.configStored = configStored;
     }
 }

@@ -393,6 +393,7 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
             final XmlCollectionMetadataDto dto = new XmlCollectionMetadataDto();
             dto.setAttributeTypes(Arrays.stream(AttributeType.values()).map(AttributeType::getName).collect(Collectors.toList()));
             dto.setResourceTypes(buildResourceTypes());
+            dto.setConfigStored(XmlDataCollectionConfigStorage.readConfig(configurationManagerService).isPresent());
             return Response.ok(dto).build();
         } catch (final Exception e) {
             LOG.error("Failed to build the XML collector metadata.", e);

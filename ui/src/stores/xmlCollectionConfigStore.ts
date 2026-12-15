@@ -91,7 +91,8 @@ export const getDefaultGroupFile = (): XmlGroupFile => ({
   groups: []
 })
 
-const emptyMetadata = (): XmlCollectionMetadata => ({ attributeTypes: [], resourceTypes: [] })
+// configStored is true until the server says otherwise, so the missing-configuration notice never flashes up while loading
+const emptyMetadata = (): XmlCollectionMetadata => ({ attributeTypes: [], resourceTypes: [], configStored: true })
 
 const isNotFound = (result: ValidationResult) => result.status === 404
 

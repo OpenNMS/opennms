@@ -93,6 +93,7 @@ The former form `xml-datacollection/<id>.xml` is still accepted, in the files to
 The upgrade to {page-component-title} 38 imports these files into the database and moves them to `$\{OPENNMS_HOME}/etc_archive/`.
 After that, edits to the files no longer take effect; to bring in files from another installation, use *Import XML files* on the *Upload / download* tab of the configuration page.
 Group files in different directories that share their name, such as `a/foo.xml` and `b/foo.xml`, would get the same id; the upgrade imports none of them, logs an error and leaves them in `etc`, and the sources that refer to them collect without these groups until you import the files under distinct ids and update the references.
+If `xml-datacollection-config.xml` is invalid, the upgrade logs an error and leaves it in `etc`, and the XML collector collects nothing: the configuration page then says so, and you fix the file and import it with *Import XML files*.
 The files are imported one after the other, so if one of them fails, those imported before it stay.
 A JSON upload of the whole configuration, in contrast, applies completely or not at all.
 

@@ -157,7 +157,11 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
         final long start = System.currentTimeMillis();
         final Optional<XmlDataCollectionConfig> json = XmlDataCollectionConfigStorage.readConfig(configurationManagerService);
         if (json.isEmpty()) {
-            LOG.warn("No configuration {}/{} found, no XML data collections are defined.", CONFIG_NAME, ConfigDefinition.DEFAULT_CONFIG_ID);
+            // The upgrade stores the shipped or the user's configuration, so none is there only if the upgrade could not import it.
+            LOG.error("No configuration {}/{} is stored, the XML collector collects nothing. If the upgrade could not import "
+                            + "etc/xml-datacollection-config.xml, its log names the error: fix the file and import it with \"Import XML files\" "
+                            + "on the Upload / download tab of Admin > Configure XML Data Collection.",
+                    CONFIG_NAME, ConfigDefinition.DEFAULT_CONFIG_ID);
             return new XmlDataCollectionConfig();
         }
         final XmlDataCollectionConfig loaded = json.get();

@@ -80,7 +80,7 @@ The `ETag` covers the stored configuration only, not `usedBy`.
 
 | `GET`
 | `/api/v2/xml-collection/metadata`
-| Attribute types and resource types, the choices the editor offers. The group files are listed by `/api/v2/xml-collection/groups`.
+| Attribute types and resource types, the choices the editor offers, and `configStored`: `false` if no configuration is stored, e.g. because the upgrade could not import `etc/xml-datacollection-config.xml`. The group files are listed by `/api/v2/xml-collection/groups`.
 
 | `GET`
 | `/api/v2/xml-collection/download`

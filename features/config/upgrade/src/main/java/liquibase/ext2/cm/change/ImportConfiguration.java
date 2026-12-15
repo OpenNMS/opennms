@@ -64,6 +64,7 @@ public class ImportConfiguration extends AbstractCmChange {
     private String configId;
     private String filePath;
     private Boolean failOnError;
+    private String importHint;
     private Path archivePath;
     private Resource configResource;
 
@@ -117,9 +118,8 @@ public class ImportConfiguration extends AbstractCmChange {
             if (!Boolean.FALSE.equals(this.failOnError)) {
                 throw e;
             }
-            LOG.error("Configuration {} of schema {} was not imported from {}: {}. The file is left in place and ignored from now on: "
-                            + "fix it and store it with the configuration manager REST API.",
-                    getConfigId(), schemaId, this.filePath, ConfigConvertUtil.rootCauseMessage(e), e);
+            LOG.error("Configuration {} of schema {} was not imported from {}: {}. The file is left in place and ignored from now on: fix it and import it {}.",
+                    getConfigId(), schemaId, this.filePath, ConfigConvertUtil.rootCauseMessage(e), importHint(this.importHint), e);
         }
     }
 
@@ -149,6 +149,29 @@ public class ImportConfiguration extends AbstractCmChange {
 
     public void setFailOnError(Boolean failOnError) {
         this.failOnError = failOnError;
+    }
+
+    /**
+     * @return the attribute as given, null if not set, like {@link #getFailOnError()}
+     */
+    public String getImportHint() {
+        return importHint;
+    }
+
+    /**
+     * @param importHint how to import a file that the upgrade could not import, e.g. the page of the web UI that imports it:
+     *                   {@code on the XYZ page}. It completes the advice "fix it and import it ..." logged with the error;
+     *                   if not set: "with the configuration manager REST API".
+     */
+    public void setImportHint(String importHint) {
+        this.importHint = importHint;
+    }
+
+    /**
+     * @return how to import a file that the upgrade could not import
+     */
+    static String importHint(final String importHint) {
+        return importHint == null || importHint.isBlank() ? "with the configuration manager REST API" : importHint.trim();
     }
 
     public String getFilePath() {
