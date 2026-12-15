@@ -118,6 +118,45 @@ public class OpenApiDocsContentTest {
         assertPathCountAtLeast(document, "v2", 200);
     }
 
+    /**
+     * The Reader merges an overriding method's parameters with the ones it inherits, so a query parameter
+     * re-documented on the override appears twice until the generator drops the inherited one. This checks
+     * the generator's output, so it fails if that step is removed; the override's own text must win.
+     */
+    @Test
+    public void eachParameterIsListedOncePerOperation() throws Exception {
+        for (final OpenApiDocGenerator.Api api : OpenApiDocGenerator.Api.values()) {
+            final JsonNode document = load(api.getFileName());
+            document.path("paths").fields().forEachRemaining(path -> path.getValue().fields().forEachRemaining(method -> {
+                final Set<String> seen = new HashSet<>();
+                method.getValue().path("parameters").forEach(parameter -> {
+                    final String key = parameter.path("in").asText() + ":" + parameter.path("name").asText();
+                    assertTrue(key + " listed twice on " + method.getKey() + " " + path.getKey() + " in " + api.getFileName(), seen.add(key));
+                });
+            }));
+        }
+        final JsonNode services = load("openapi-v2.json").path("paths").path("/nodes/{nodeCriteria}/ipinterfaces/{id}/services").path("get");
+        services.path("parameters").forEach(parameter -> {
+            if ("orderBy".equals(parameter.path("name").asText())) {
+                assertTrue(parameter.path("description").asText(), parameter.path("description").asText().contains("`node.label`"));
+            }
+        });
+    }
+
+    /** Form PUTs that set bean properties say how keys are normalised: a camel-case key is ignored. */
+    @Test
+    public void beanPropertyFormBodiesDescribeKeyNormalisation() throws Exception {
+        final JsonNode paths = load("openapi-v2.json").path("paths");
+        for (final String path : List.of(
+                "/nodes", "/nodes/{id}",
+                "/nodes/{nodeCriteria}/categories", "/nodes/{nodeCriteria}/categories/{id}",
+                "/nodes/{nodeCriteria}/ipinterfaces", "/nodes/{nodeCriteria}/ipinterfaces/{id}",
+                "/nodes/{nodeCriteria}/ipinterfaces/{id}/services", "/nodes/{nodeCriteria}/ipinterfaces/{id}/services/{id}")) {
+            final String description = paths.path(path).path("put").path("requestBody").path("description").asText();
+            assertTrue("PUT " + path + ": " + description, description.contains("the camel-case spelling"));
+        }
+    }
+
     /** Swagger UI shows the tag groups in list order, so the OSGi tags must not trail the webapp tags. */
     @Test
     public void tagsAreSortedByName() throws Exception {

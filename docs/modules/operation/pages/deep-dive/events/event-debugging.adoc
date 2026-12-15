@@ -21,7 +21,7 @@ In these cases, you can get terse event summaries by setting eventd to log at le
 [[send-event]]
 == Manually send events
 
-You can manually create and send an event to trigger processes inside of {page-component-title} through the UI or using the <<event-utility, `send-event.pl` utility>>.
+You can manually create and send an event to trigger processes inside of {page-component-title} through the UI or with the <<event-utility, `opennms:send-event` Karaf shell command>>.
 In most cases, you would do this to reload daemon configuration without having to restart {page-component-title}.
 
 [[send-event-ui]]
@@ -35,23 +35,24 @@ To manually send an event in the web UI, follow these steps:
 The event that you created is shown at the top of the list.
 
 [[event-utility]]
-=== send-event.pl utility
+=== opennms:send-event command
 
-In addition to manually adding events, you can also use the `send-event.pl` utility as an automation tool to trigger events as part of continuous integration scripts or other automated processes.
-For example, you can use the utility to do the following:
+In addition to manually adding events, you can use the `opennms:send-event` command in the xref:reference:karaf-shell/karaf-shell.adoc[Karaf shell] as an automation tool to trigger events as part of continuous integration scripts or other automated processes.
+For example, you can use the command to do the following:
 
 * Create a new suspect event every time you add a new resource.
 * Clear out alarms.
 * Open a ticket in your integrated ticketing system.
 * Send a notification reminder to order new ink cartridges when your printer is out of toner.
 
-Commands for the utility should follow the `$\{OPENNMS_HOME}/bin/send-event.pl <uei> [host:port] [options]` format.
-The `host:port` defines the hostname and port to send the event; by default, it points to the local host.
+Commands follow the `opennms:send-event [options] <uei>` format and send the event to the {page-component-title} instance that runs the shell.
+To run the command from a script, pass it to the Karaf shell over SSH, for example `ssh -p 8101 admin@localhost opennms:send-event <uei>`.
+The Karaf shell port (8101 by default) listens on the local host only unless you change `etc/org.apache.karaf.shell.cfg`; for a container, publish the port.
 
 You can find UEIs and their associated parameters in `$\{OPENNMS_HOME}/etc/eventd-configuration.xml` (see xref:deep-dive/events/event-configuration.adoc[]).
 
 [caption=]
-.`send-event.pl` parameters
+.`opennms:send-event` parameters
 [cols="1,3"]
 |===
 | Name/Alias    | Description
@@ -69,10 +70,7 @@ You can also define your own UEIs.
 | Description for the event browser.
 
 | -f (--ifindex)
-| `ifIndex` of the associated service.
-
-| -h (--help)
-| Help message for the script (the content from this table).
+| `ifIndex` of the associated L2 interface.
 
 | -i (--interface)
 | IP address of associated interface.
@@ -81,43 +79,28 @@ You can also define your own UEIs.
 | A short log message for the event browser (secure field by default).
 
 | -n (--nodeid)
-| Database ID of associated node (or use `foreignSource`, `foreignId` parameters).
+| Database ID of associated node (or use the `_foreignSource` and `_foreignId` parameters).
 
-| -p (-parameter)
-| Parameter in `key=value` form (for example, `-p 'url \http://www.opennms.com/'`).
+| -p (--parameter)
+| Parameter in `key=value` form (for example, `-p 'url=\http://www.opennms.com/'`).
+Repeat the option for each parameter.
 
 | -s (--service)
 | Name of the associated service.
 
 | -x (--severity)
-| Severity of the event: +
-1 = Indeterminate +
-2 = Cleared +
-3 = Normal +
-4 = Warning +
-5 = Minor +
-6 = Major +
-7 = Critical +
-
-| -t (--timezone)
-| Your time zone.
-
-| -v (--verbose)
-| Print the raw XML that is generated.
-
-| -V (--version)
-| Print version and exit successfully.
+| Severity of the event: `Indeterminate`, `Cleared`, `Normal`, `Warning`, `Minor`, `Major`, or `Critical`.
 |===
 
 Note that parameter descriptions use the percentage sign (`%`) as a delimiter to mark a replacement variable (see xref:deep-dive/events/event-tokens.adoc[]).
-If a literal percent sign appears in your description, you must escape it with a `%` (for example, `'testUrl \https://www.opennms.org/ReportSection?filter=FOO_BAR_BAZ%%20eq%%20%%27101%%27'`).
+If a literal percent sign appears in your description, you must escape it with a `%` (for example, `'testUrl=\https://www.opennms.org/ReportSection?filter=FOO_BAR_BAZ%%20eq%%20%%27101%%27'`).
 
 === Example
 
 Send an event to reload the eventd configuration:
 
-[source, console]
-$\{OPENNMS_HOME}/bin/send-event.pl -p 'daemonName Eventd' uei.opennms.org/internal/reloadDaemonConfig
+[source, karaf]
+opennms:send-event -p daemonName=Eventd uei.opennms.org/internal/reloadDaemonConfig
 
 == Karaf Shell
 

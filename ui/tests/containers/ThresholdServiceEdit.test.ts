@@ -7,6 +7,7 @@ import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 
 const { showSnackBarMock, pushMock, route, leaveGuard } = vi.hoisted(() => ({
   showSnackBarMock: vi.fn(),
@@ -185,5 +186,28 @@ describe('ThresholdServiceEdit.vue', () => {
 
     leaveGuard.value?.({ name: 'Threshold Configuration', params: {}})
     expect(store.clearCurrentPackage).toHaveBeenCalled()
+  })
+
+  describe('page title', () => {
+    it('puts the saved service name in the page title when editing', async () => {
+      await mountComponent()
+      await wrapper.find('[data-test="package-service-name"]').setValue('Typed')
+
+      expect(pageItemName.value).toBe('SNMP')
+    })
+
+    it('has no item name when creating', async () => {
+      route.params = { name: 'example1' }
+      await mountComponent()
+
+      expect(pageItemName.value).toBeNull()
+    })
+
+    it('has no item name for a service that does not exist', async () => {
+      route.params = { name: 'example1', index: '5' }
+      await mountComponent()
+
+      expect(pageItemName.value).toBeNull()
+    })
   })
 })

@@ -713,6 +713,10 @@
         <feature>opennms-collection-api</feature>
         <bundle>mvn:org.opennms.features.collection/org.opennms.features.collection.thresholding.api/${project.version}</bundle>
     </feature>
+    <!-- Core only: the DAO that these commands use does not exist on Sentinel or Minion. -->
+    <feature name="opennms-trapd-config-shell" description="OpenNMS :: Features :: Events :: Trapd Config Shell" version="${project.version}">
+        <bundle>mvn:org.opennms.features.events/org.opennms.features.events.trapd-config-shell/${project.version}</bundle>
+    </feature>
     <feature name="opennms-trapd" version="${project.version}" description="OpenNMS :: Trapd">
         <feature version="[5.3,5.4)">spring</feature>
         <feature>camel-core</feature>

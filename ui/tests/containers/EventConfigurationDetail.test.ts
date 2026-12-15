@@ -10,6 +10,7 @@ import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { format } from 'date-fns'
 import { setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 import { useRoute } from 'vue-router'
 
 vi.mock('@/lib/utils', () => ({
@@ -435,5 +436,24 @@ describe('EventConfigurationDetail.vue', () => {
     store.$patch({ selectedSource: { ...mockConfig, enabled: false }})
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).toContain('Disabled')
+  })
+
+  describe('page title', () => {
+    beforeEach(() => {
+      // an earlier test leaves the route without an id
+      vi.mocked(useRoute).mockReturnValue({ params: { id: '1' }} as any)
+    })
+
+    it('puts the source name in the page title', async () => {
+      wrapper = await createWrapper()
+
+      expect(pageItemName.value).toBe('Test Config')
+    })
+
+    it('shows no source name while the store still holds another source', async () => {
+      wrapper = await createWrapper({ ...mockConfig, id: 2, name: 'Other Config' })
+
+      expect(pageItemName.value).toBeNull()
+    })
   })
 })

@@ -95,6 +95,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import FormField from '@/components/Common/FormField.vue'
 import KeyValueListEditor from '@/components/Common/KeyValueListEditor.vue'
 import ConfigEditPage from '@/components/Common/ConfigEditPage.vue'
@@ -127,6 +128,9 @@ const isLoaded = ref(false)
 const isSaving = ref(false)
 const hasService = ref(false)
 const draft = ref<ThreshdService>(getDefaultThreshdService())
+// The service's saved name, not the one being typed; none when creating.
+const savedName = ref<string | null>(null)
+usePageTitle(savedName)
 
 const packageName = computed(() => nameFromParam(route.params.name))
 const index = computed(() => indexFromParam(route.params.index))
@@ -164,6 +168,7 @@ onMounted(async () => {
     hasService.value = true
   } else if (index.value < services.length) {
     draft.value = cloneState(services[index.value])
+    savedName.value = draft.value.name
     hasService.value = true
   }
 

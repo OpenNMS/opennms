@@ -695,6 +695,30 @@ endif::[]
 |opennms:track-service
 |Track services that match a given filter
 |Enabled By Default
+|opennms:trapd-config-export
+|Prints the stored trapd configuration as XML
+|Enabled By Default
+|opennms:trapd-config-import
+|Replaces the stored trapd configuration with the content of an XML file
+|Enabled By Default
+|opennms:trapd-config-set
+|Changes trap listener settings
+|Enabled By Default
+|opennms:trapd-config-show
+|Prints the stored trapd configuration
+|Enabled By Default
+|opennms:trapd-snmpv3-user-add
+|Adds an SNMPv3 user to the trapd configuration
+|Enabled By Default
+|opennms:trapd-snmpv3-user-delete
+|Removes an SNMPv3 user from the trapd configuration
+|Enabled By Default
+|opennms:trapd-snmpv3-user-list
+|Lists the SNMPv3 users of trapd
+|Enabled By Default
+|opennms:trapd-snmpv3-user-update
+|Changes an SNMPv3 user of the trapd configuration
+|Enabled By Default
 |opennms:ts-stats
 |Prints statistics about the timeseries integration layer
 |xref:deployment:time-series-storage/timeseries/ts-integration-layer.adoc[opennms-timeseries-shell]

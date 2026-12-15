@@ -37,7 +37,7 @@ import org.opennms.netmgt.telemetry.protocols.jti.adapter.proto.Port;
  *
  * This example requires a node with interface 192.168.2.1 to exist in the database
  * for the messages to be handled:
- *  ./bin/send-event.pl --interface 192.168.2.1 uei.opennms.org/internal/discovery/newSuspect
+ *  opennms:send-event -i 192.168.2.1 uei.opennms.org/internal/discovery/newSuspect (Karaf shell)
  *
  * @author jwhite
  */

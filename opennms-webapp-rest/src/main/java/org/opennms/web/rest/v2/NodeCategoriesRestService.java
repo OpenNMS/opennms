@@ -351,7 +351,7 @@ public class NodeCategoriesRestService extends AbstractNodeDependentRestService<
             operationId = "NodeCategoriesRestServicePUTCategories",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
-    @RequestBody(required = true, description = "Category bean properties to set, form-encoded. `name` is rejected.",
+    @RequestBody(required = true, description = "Category bean properties to set. `name` is rejected. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "description=Managed+by+the+network+team")))
@@ -416,7 +416,7 @@ public class NodeCategoriesRestService extends AbstractNodeDependentRestService<
             operationId = "NodeCategoriesRestServicePUTCategoryProperties",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
-    @RequestBody(required = true, description = "Category bean properties to set, form-encoded. `name` is rejected.",
+    @RequestBody(required = true, description = "Category bean properties to set. `name` is rejected. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "description=Managed+by+the+network+team")))

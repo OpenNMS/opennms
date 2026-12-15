@@ -1,6 +1,6 @@
 <events xmlns="http://xmlns.opennms.org/xsd/eventconf">
    <!-- generic test event to generate topologies -->
-   <!-- send-event.pl  uei.opennms.plugins/assettopology/create localhost  -p 'providerId test' -p 'label test' -p 'assetLayers asset-country,asset-city,asset-building'-->
+   <!-- opennms:send-event -p providerId=test -p label=test -p assetLayers=asset-country,asset-city,asset-building uei.opennms.plugins/assettopology/create -->
    <event>
       <uei>uei.opennms.plugins/assettopology/create</uei>
       <event-label>Asset Topology Event : Create Topology</event-label>

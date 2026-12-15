@@ -11,9 +11,9 @@ With the default provisiond configuration, the update takes place once every 24 
 
 You can reload the provisiond WsmanAssetProvisioningAdapter with this command (or just restart OpenNMS):
 
-[source, console]
+[source, karaf]
 ----
-${OPENNMS_HOME}/bin# ./send-event.pl uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName Provisiond.WsmanAssetProvisioningAdapter'
+opennms:send-event -p daemonName=Provisiond.WsmanAssetProvisioningAdapter uei.opennms.org/internal/reloadDaemonConfig
 ----
 
 NOTE: By default, this adapter runs 5 minutes after a provisiond `nodeScanCompleted` event is sent to indicate that provisiond completed the import.
