@@ -36,4 +36,17 @@ export interface AboutInfo {
   databaseVersion: string
   timeSeriesStrategy: string
   ipcStrategy: string
+  // administrators only
+  configuration?: AboutConfiguration | null
+}
+
+export interface AboutConfiguration {
+  homeDirectory: string | null
+  reportsDirectory: string | null
+  storeByGroup: boolean
+  storeByForeignSource: boolean
+  httpListener: string | null
+  httpsListener: string | null
+  syslogPort: number | null
+  runningServices: string[] | null
 }

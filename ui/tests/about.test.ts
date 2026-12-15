@@ -83,6 +83,30 @@ describe('About', () => {
       .toBe('https://docs.opennms.com/horizon/latest/releasenotes/whatsnew.html')
     expect(wrapper.find('[data-test="load-error"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="license"]').text()).toContain('copyright © 2002-2026 The OpenNMS Group')
+    expect(detail(wrapper, 'Home Directory')).toBeUndefined()
+  })
+
+  it('shows the instance configuration when the server includes it', async () => {
+    getAbout.mockResolvedValue({ success: true, message: '', payload: { ...about, configuration: {
+      homeDirectory: '/opt/opennms',
+      reportsDirectory: '/opt/opennms/share/reports',
+      storeByGroup: true,
+      storeByForeignSource: false,
+      httpListener: '*:8980',
+      httpsListener: null,
+      syslogPort: 10514,
+      runningServices: ['Eventd', 'Trapd']
+    }}})
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(detail(wrapper, 'Home Directory')?.text()).toBe('/opt/opennms')
+    expect(detail(wrapper, 'RRD Store by Group')?.text()).toBe('Enabled')
+    expect(detail(wrapper, 'RRD Store by Foreign Source')?.text()).toBe('Disabled')
+    expect(detail(wrapper, 'HTTP Listener')?.text()).toBe('*:8980')
+    expect(detail(wrapper, 'HTTPS Listener')?.text()).toBe('Not configured')
+    expect(detail(wrapper, 'Syslog Port')?.text()).toBe('10514')
+    expect(detail(wrapper, 'Running Services')?.text()).toBe('Eventd, Trapd')
   })
 
   it('hides the release notes link when the product or docs version is unknown', async () => {

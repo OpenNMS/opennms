@@ -91,6 +91,7 @@ import { OnmsIcon } from '@opennms/onms-ui'
 import Database from '@opennms/onms-ui/icons/network/Database.vue'
 import DesktopWindows from '@opennms/onms-ui/icons/hardware/DesktopWindows.vue'
 import ExitToApp from '@opennms/onms-ui/icons/action/ExitToApp.vue'
+import Configuration from '@opennms/onms-ui/icons/network/Configuration.vue'
 import Microservices from '@opennms/onms-ui/icons/network/Microservices.vue'
 import Server from '@opennms/onms-ui/icons/network/Server.vue'
 
@@ -171,6 +172,24 @@ const detailGroups = computed<DetailGroup[]>(() => {
         ]
       }
     )
+    const c = a.configuration
+    if (c) {
+      const enabled = (value: boolean) => value ? 'Enabled' : 'Disabled'
+      groups.push({
+        title: 'Configuration',
+        icon: Configuration,
+        rows: [
+          { label: 'Home Directory', value: c.homeDirectory ?? 'Unknown' },
+          { label: 'Reports Directory', value: c.reportsDirectory ?? 'Unknown' },
+          { label: 'RRD Store by Group', value: enabled(c.storeByGroup) },
+          { label: 'RRD Store by Foreign Source', value: enabled(c.storeByForeignSource) },
+          { label: 'HTTP Listener', value: c.httpListener ?? 'Not configured' },
+          { label: 'HTTPS Listener', value: c.httpsListener ?? 'Not configured' },
+          { label: 'Syslog Port', value: c.syslogPort?.toString() ?? 'Unknown' },
+          { label: 'Running Services', value: c.runningServices?.join(', ') ?? 'Unknown' }
+        ]
+      })
+    }
   }
   groups.push({
     title: 'Your browser',
