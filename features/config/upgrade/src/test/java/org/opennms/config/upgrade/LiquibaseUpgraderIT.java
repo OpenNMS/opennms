@@ -464,6 +464,32 @@ public class LiquibaseUpgraderIT implements TemporaryDatabaseAware<TemporaryData
     }
 
     /**
+     * default.xml becomes 'default.d', so default.d.xml maps to the same configuration: only one of them is imported,
+     * the other one stays in etc/ and the upgrade goes on.
+     */
+    @Test
+    public void shouldImportOneOfTwoResourceTypesFilesWithTheSameId() throws Exception {
+        try {
+            // the changelog tables survive between tests, so the changeset would be skipped
+            resetDatabase();
+            final Path includeDir = Files.createDirectories(Path.of(this.opennmsHome + "/etc/resource-types.d"));
+            Files.copy(Path.of(ASSEMBLY_ETC + "resource-types.d/postgresql-resource.xml"), includeDir.resolve("default.xml"));
+            Files.copy(Path.of(ASSEMBLY_ETC + "resource-types.d/jmx-resource.xml"), includeDir.resolve("default.d.xml"));
+
+            new LiquibaseUpgrader(cmSpy).runChangelog(RESOURCE_TYPES_CHANGELOG, dataSource.getConnection());
+
+            assertEquals(Set.of("default.d"), this.cm.getConfigIds(SCHEMA_NAME_RESOURCE_TYPES));
+            // the greater file name wins: default.xml
+            assertEquals("pgTableSpace", this.cm.getJSONConfiguration(SCHEMA_NAME_RESOURCE_TYPES, "default.d").get()
+                    .getJSONArray("resourceType").getJSONObject(0).getString("name"));
+            assertFalse(Files.exists(includeDir.resolve("default.xml")));
+            assertTrue(Files.exists(includeDir.resolve("default.d.xml")));
+        } finally {
+            this.db.cleanUp();
+        }
+    }
+
+    /**
      * A file that failed the import stays in etc/. It must not hide the archived files that were imported: after a
      * database reset, they are imported again from etc_archive/.
      */

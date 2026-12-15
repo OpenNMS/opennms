@@ -99,11 +99,12 @@ public class ImportConfigDirectory extends AbstractImportConfigs {
                 configId = RENAMED_DEFAULT_CONFIG_ID;
             }
             // findConfigFiles() returns one file per file name, so two files only meet here if both map to the same id
-            resources.merge(configId, resource, (a, b) -> {
+            final String id = configId;
+            resources.merge(id, resource, (a, b) -> {
                 final Resource winner = a.getFilename().compareTo(b.getFilename()) >= 0 ? a : b;
                 final Resource loser = winner == a ? b : a;
                 LOG.warn("{}/{} and {}/{} both map to configuration '{}'. {} is imported, {} is ignored.",
-                        dirPath, a.getFilename(), dirPath, b.getFilename(), RENAMED_DEFAULT_CONFIG_ID,
+                        dirPath, a.getFilename(), dirPath, b.getFilename(), id,
                         winner.getFilename(), loser.getFilename());
                 return winner;
             });
