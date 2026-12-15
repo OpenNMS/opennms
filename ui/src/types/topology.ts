@@ -260,3 +260,17 @@ export interface DiscoveredGraph {
   nodes: CanvasNode[]
   links: CanvasLink[]
 }
+
+/**
+ * A graph container as listed by `GET /api/v2/graphs`: an id, a display label,
+ * and the graphs (namespaces) it holds. This is what makes the topology source
+ * menu self-registering rather than hardcoded: providers bridged in from the
+ * legacy topology map (Application, BSM, VMware) and operator-defined GraphML
+ * topologies all show up here without a UI change.
+ */
+export interface GraphContainerMeta {
+  id: string
+  label?: string
+  description?: string
+  graphs: Array<{ namespace: string, label?: string, description?: string }>
+}

@@ -19,7 +19,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, watchEffect } from 'vue'
 
-import { getExtensionFromFilenameSafely } from './utils'
+import { getExtensionFromFilenameSafely } from '@/lib/fileEditor'
 import { useAppStore } from '@/stores/appStore'
 import { VAceEditor } from 'vue3-ace-editor'
 import { onKeyStroke } from '@vueuse/core'

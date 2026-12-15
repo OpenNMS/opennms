@@ -23,7 +23,6 @@
 import { describe, expect, test } from 'vitest'
 import { mock } from 'vitest-mock-extended'
 import {
-  severityTag,
   hasRecentFlows,
   MAX_FLOW_AGE_MS,
   buildSnmpNarrowing,
@@ -33,6 +32,7 @@ import {
   hasIngressFlow,
   ipInterfaceStatus,
   matchesSearchTerm,
+  monitoredServiceStatus,
   snmpIfStatusText,
   snmpInterfaceFlowGraphsTooltip,
   snmpInterfaceFlows,
@@ -389,6 +389,29 @@ describe('Nodes utils test', () => {
     })
   })
 
+  describe('monitoredServiceStatus', () => {
+    test.each([
+      ['A', 'Managed'],
+      ['U', 'Unmanaged'],
+      ['D', 'Deleted'],
+      ['F', 'Forced Unmanaged'],
+      ['N', 'Not Monitored'],
+      ['R', 'Rescan to Resume'],
+      ['S', 'Rescan to Suspend'],
+      ['X', 'Remotely Monitored']
+    ])('reads %s as "%s"', (code, label) => {
+      expect(monitoredServiceStatus(code)).toBe(label)
+    })
+
+    test('names an undefined code', () => {
+      expect(monitoredServiceStatus('Q')).toBe('Unknown (Q)')
+    })
+
+    test.each([[null], [undefined], ['']])('reads %s as Unknown', (code) => {
+      expect(monitoredServiceStatus(code)).toBe('Unknown')
+    })
+  })
+
 })
 
 describe('hasRecentFlows', () => {
@@ -412,21 +435,5 @@ describe('hasRecentFlows', () => {
     expect(hasRecentFlows(flows(), NOW)).toBe(false)
     expect(hasRecentFlows(flows(null, 0), NOW)).toBe(false)
     expect(hasRecentFlows(flows('yesterday'), NOW)).toBe(false)
-  })
-})
-
-describe('severityTag', () => {
-  test.each([
-    ['CRITICAL', 'danger'],
-    ['Major', 'danger'],
-    ['minor', 'warn'],
-    ['WARNING', 'warn'],
-    ['NORMAL', 'success'],
-    ['CLEARED', 'success'],
-    ['INDETERMINATE', 'secondary'],
-    ['bogus', 'secondary'],
-    [undefined, 'secondary']
-  ])('%s -> %s', (severity, tag) => {
-    expect(severityTag(severity)).toBe(tag)
   })
 })

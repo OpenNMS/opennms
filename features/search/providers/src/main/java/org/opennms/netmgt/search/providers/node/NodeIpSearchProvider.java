@@ -28,6 +28,7 @@
 
 package org.opennms.netmgt.search.providers.node;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -47,6 +48,7 @@ import org.opennms.netmgt.search.api.SearchResult;
 import org.opennms.netmgt.search.api.SearchResultItem;
 import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.providers.SearchResultItemBuilder;
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 
 public class NodeIpSearchProvider implements SearchProvider {
 
@@ -65,19 +67,29 @@ public class NodeIpSearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(final SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
                 .alias("ipInterfaces", "ipInterfaces")
-                .ilike("ipInterfaces.ipAddress", QueryUtils.ilike(input))
+                .and(TokenRestrictions.ilikeAll("ipInterfaces.ipAddress", tokens))
                 .distinct();
         final int totalCount = nodeDao.countMatching(criteriaBuilder.toCriteria());
         final Criteria criteria = criteriaBuilder.orderBy("label").distinct().limit(query.getMaxResults()).toCriteria();
-        final List<OnmsNode> matchingNodes = nodeDao.findMatching(criteria);
+        final List<OnmsNode> matchingNodes = new ArrayList<>();
+        if (totalCount > query.getMaxResults()) {
+            // The best matches may not be among the first by label, so fetch the addresses starting with the input first
+            matchingNodes.addAll(nodeDao.findMatching(new CriteriaBuilder(OnmsNode.class)
+                    .alias("ipInterfaces", "ipInterfaces")
+                    .and(TokenRestrictions.startsWith("ipInterfaces.ipAddress", tokens))
+                    .distinct().orderBy("label").limit(query.getMaxResults()).toCriteria()));
+        }
+        nodeDao.findMatching(criteria).stream()
+                .filter(node -> matchingNodes.stream().noneMatch(n -> n.getId().equals(node.getId())))
+                .forEach(matchingNodes::add);
         final List<SearchResultItem> searchResultItems = matchingNodes.stream().map(node -> {
             final SearchResultItem searchResultItem = new SearchResultItemBuilder().withOnmsNode(node, entityScopeProvider).build();
             node.getIpInterfaces().stream()
-                    .filter(ipInterface -> QueryUtils.matches(ipInterface.getIpAddress().toString(), input))
-                    .forEach(ipInterface -> searchResultItem.addMatch(new Match("ipInterface.ipAddress", "IP Address", InetAddressUtils.str(ipInterface.getIpAddress()))));
+                    .filter(ipInterface -> QueryUtils.matchesAll(InetAddressUtils.str(ipInterface.getIpAddress()), tokens))
+                    .forEach(ipInterface -> searchResultItem.addMatch(new Match("ipInterface.ipAddress", "IP Address", InetAddressUtils.str(ipInterface.getIpAddress())).asIdentifier()));
             return searchResultItem;
         }).collect(Collectors.toList());
         final SearchResult searchResult = new SearchResult(Contexts.Node).withMore(totalCount > searchResultItems.size()).withResults(searchResultItems);

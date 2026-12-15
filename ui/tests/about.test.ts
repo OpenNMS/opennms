@@ -27,7 +27,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import About from '@/containers/About.vue'
 
 const about = {
-  displayVersion: '37.0.0-SNAPSHOT',
+  displayVersion: '38.0.0-SNAPSHOT',
   copyrightDates: '2002-2026',
   serverTime: 'Fri Oct 30 12:00:00 EDT 2026',
   javaVersion: '21.0.12 (Ubuntu)',
@@ -78,7 +78,7 @@ describe('About', () => {
     expect(detail(wrapper, 'Database Type')?.text()).toBe('PostgreSQL')
     expect(detail(wrapper, 'IPC Strategy')?.text()).toBe('Sink: OSGI; RPC: OSGI')
     expect(wrapper.find('.product').text()).toBe('OpenNMS Horizon')
-    expect(wrapper.find('[data-test="version"]').text()).toBe('37.0.0-SNAPSHOT')
+    expect(wrapper.find('[data-test="version"]').text()).toBe('38.0.0-SNAPSHOT')
     expect(wrapper.find('[data-test="release-notes"]').attributes('href'))
       .toBe('https://docs.opennms.com/horizon/latest/releasenotes/whatsnew.html')
     expect(wrapper.find('[data-test="load-error"]').exists()).toBe(false)

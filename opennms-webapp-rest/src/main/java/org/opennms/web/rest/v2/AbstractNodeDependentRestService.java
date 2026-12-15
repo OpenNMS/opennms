@@ -22,13 +22,17 @@
 package org.opennms.web.rest.v2;
 
 import java.io.Serializable;
+import java.net.InetAddress;
 
+import javax.ws.rs.core.Response.Status;
 import javax.ws.rs.core.UriInfo;
 
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.web.rest.support.Aliases;
+import org.opennms.web.rest.support.IpAddressParam;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -58,7 +62,55 @@ public abstract class AbstractNodeDependentRestService<T,Q,K extends Serializabl
         return m_nodeDao.get(lookupCriteria);
     }
 
-    private String getNodeCriteria(final UriInfo uriInfo) {
+    /**
+     * The node's interface named by an {@code {ipAddress}} path value, looked up in the order every
+     * interface endpoint uses: the address is checked before anything is read, then the node is looked
+     * up, then the interface with exactly that address and IPv6 scope ({@link IpAddressParam#findInterface}).
+     *
+     * @return the interface, or null when the node does not exist or has no interface with that address;
+     *     the caller answers that with its own status
+     * @throws javax.ws.rs.WebApplicationException 400 when the value is not a literal address, or its
+     *     IPv6 scope is not a numeric interface index; 404 naming the scopes when an unscoped IPv6
+     *     address matches several interfaces
+     */
+    protected OnmsIpInterface findInterface(final UriInfo uriInfo, final String ipAddress) {
+        return findInterface(uriInfo, ipAddress, Status.NOT_FOUND);
+    }
+
+    /**
+     * As {@link #findInterface(UriInfo, String)}, for a caller whose not-found status is not 404.
+     *
+     * @param ambiguousStatus the status to answer an unscoped IPv6 address that matches several
+     *     interfaces with, which should be the caller's own not-found status; null to return null instead
+     */
+    protected OnmsIpInterface findInterface(final UriInfo uriInfo, final String ipAddress, final Status ambiguousStatus) {
+        final InetAddress address = parseAddress(ipAddress);
+        final OnmsNode node = getNode(uriInfo);
+        if (node == null) {
+            return null;
+        }
+        final OnmsIpInterface iface = IpAddressParam.findInterface(node, address);
+        if (iface == null && ambiguousStatus != null) {
+            final String ambiguity = IpAddressParam.ambiguity(node, address, ipAddress, getNodeCriteria(uriInfo));
+            if (ambiguity != null) {
+                throw getException(ambiguousStatus, ambiguity);
+            }
+        }
+        return iface;
+    }
+
+    /**
+     * Parses an {@code {ipAddress}} path segment as a literal address, answering anything else with 400.
+     */
+    protected static InetAddress parseAddress(final String ipAddress) {
+        try {
+            return IpAddressParam.parseLiteral(ipAddress);
+        } catch (final IllegalArgumentException e) {
+            throw getException(Status.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    protected String getNodeCriteria(final UriInfo uriInfo) {
         return uriInfo.getPathSegments(true).get(1).getPath();
     }
 

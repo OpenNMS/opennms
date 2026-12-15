@@ -39,7 +39,8 @@ import Open from '@opennms/onms-ui/icons/navigation/ExpandMore.vue'
 import Close from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
 import Remove from '@opennms/onms-ui/icons/action/Remove.vue'
 import NewFileInput from './NewFileInput.vue'
-import { useFileEditorStore, IFile } from '@/stores/fileEditorStore'
+import { useFileEditorStore } from '@/stores/fileEditorStore'
+import { IFile } from '@/types/fileEditor'
 import { PropType, computed, ref, watch } from 'vue'
 
 const props = defineProps({

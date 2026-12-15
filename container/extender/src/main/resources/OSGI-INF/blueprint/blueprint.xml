@@ -27,6 +27,7 @@
         <property name="featuresService" ref="featuresService" />
         <property name="karService" ref="karService" />
         <property name="defaultPassiveHealthCheck" ref="karafExtenderHealthCheck" />
+        <property name="bundleContext" ref="blueprintBundleContext" />
     </bean>
 
     <service ref="karafExtenderHealthCheck">

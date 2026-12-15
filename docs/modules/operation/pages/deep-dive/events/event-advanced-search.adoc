@@ -49,6 +49,12 @@ Select the services that you want to filter by.
 By default, they are unselected; this returns all events.
 Selecting one or more services restricts your search results to those selected.
 
+| Event UEI Contains
+| Performs a `substring` filter on the event UEI.
+The search is case-insensitive.
+You can use an underscore (`_`) as a single-character wildcard, or a percent character (`%`) as a multiple-character wildcard.
+To match one of these characters literally, put a backslash (`+\+`) in front of it.
+
 | Exact Event UEI
 | Performs an `equals` filter on the event UEI.
 

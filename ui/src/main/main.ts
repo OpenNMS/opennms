@@ -46,6 +46,7 @@ import { setupPrimeVue } from '../theme/primevue-setup'
 import { useAppStore } from '@/stores/appStore'
 import { rest, restFile, v2 } from '@/services/axiosInstances'
 import { installRouterSessionHandling, installSessionExpiryInterceptor } from '@/services/sessionExpiry'
+import { installPageTitle } from '@/composables/usePageTitle'
 
 // let plugins use state mngmnt / router
 (window as any).Vue = Vue;
@@ -82,6 +83,8 @@ for (const plugin of plugins) {
       {
         path: `/plugins/${plugin.extensionId}/:resourceRootPath/:moduleFileName`,
         name: `Plugin-${plugin.extensionId}`,
+        // the plugin's child routes inherit this title
+        meta: { title: plugin.menuEntry },
         props: route => ({
           extensionId: plugin.extensionId,
           resourceRootPath: route.params.resourceRootPath,
@@ -114,8 +117,9 @@ if (import.meta.env.DEV && import.meta.env.VITE_EXAMPLE_PLUGIN === 'true') {
   router.addRoute({
     path: '/example-plugin',
     name: 'ExamplePluginDev',
+    meta: { title: 'Example Plugin' },
     component: () => import('@/components/Plugin/Container.vue'),
-    props: { script: '/plugin-modules/exampleUiExtension/exampleUiExtension.es.js' }
+    props: { script: `${import.meta.env.BASE_URL}plugin-modules/exampleUiExtension/exampleUiExtension.es.js` }
   })
 }
 
@@ -127,14 +131,15 @@ if (import.meta.env.DEV && import.meta.env.VITE_EXAMPLE_PLUGIN === 'true') {
 // app mount — like production plugins above — so those routes exist before
 // first navigation. Enable by setting VITE_SERVICENOW_PLUGIN_DIST.
 if (import.meta.env.DEV && import.meta.env.VITE_SERVICENOW_PLUGIN_DIST) {
-  const script = '/plugin-modules/serviceNowUiExtension/serviceNowUiExtension.es.js'
+  const script = `${import.meta.env.BASE_URL}plugin-modules/serviceNowUiExtension/serviceNowUiExtension.es.js`
   router.addRoute({
     path: '/servicenow-plugin',
     name: 'Plugin-serviceNowUiExtension',
+    meta: { title: 'ServiceNow' },
     component: () => import('@/components/Plugin/Container.vue'),
     props: { script }
   })
-  addStylesheet('/plugin-modules/serviceNowUiExtension/style.css')
+  addStylesheet(`${import.meta.env.BASE_URL}plugin-modules/serviceNowUiExtension/style.css`)
   try {
     await externalComponent(script)
   } catch (e) {
@@ -155,5 +160,7 @@ app
   .directive('date', dateFormatDirective)
 
 useAppStore().initTheme()
+// SPA only: the menu app runs inside JSP pages, which set their own titles
+installPageTitle(router)
 
 app.mount('#app')

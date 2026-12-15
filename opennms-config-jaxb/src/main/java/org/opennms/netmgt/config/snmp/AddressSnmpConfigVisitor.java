@@ -167,7 +167,6 @@ public class AddressSnmpConfigVisitor extends AbstractSnmpConfigVisitor implemen
             if (BYTE_ARRAY_COMPARATOR.compare(begin, end) <= 0) {
                 inRange = InetAddressUtils.isInetAddressInRange(addr, begin, end);
             } else {
-                LOG.warn("{} has an 'end' that is earlier than its 'beginning'!", range);
                 inRange = InetAddressUtils.isInetAddressInRange(addr, end, begin);
             }
             if (inRange) {

@@ -66,3 +66,9 @@ export interface NodeOutageTimeline {
   truncated?: boolean
   outage: NodeOutageTimelineEntry[]
 }
+
+/** The window the panel is showing, in epoch milliseconds. */
+export interface TimelineWindow {
+  start: number
+  end: number
+}

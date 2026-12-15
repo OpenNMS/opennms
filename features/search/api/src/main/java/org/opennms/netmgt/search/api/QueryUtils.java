@@ -21,7 +21,11 @@
  */
 package org.opennms.netmgt.search.api;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 public abstract class QueryUtils {
@@ -29,7 +33,14 @@ public abstract class QueryUtils {
     private QueryUtils() {}
 
     public static Object ilike(String input) {
-        return String.format("%%%s%%", input);
+        return "%" + escapeLike(input) + "%";
+    }
+
+    /**
+     * Escapes the wildcards of a LIKE pattern, so the input is matched literally.
+     */
+    public static String escapeLike(String input) {
+        return input.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     public static boolean equals(Integer checkMe, String input) {
@@ -43,7 +54,53 @@ public abstract class QueryUtils {
         if (checkMe == null) {
             return false;
         }
-        return checkMe.toLowerCase().contains(input.toLowerCase());
+        return checkMe.toLowerCase(Locale.ROOT).contains(input.toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Splits the input at whitespace. Words which only differ in case are returned once.
+     */
+    public static List<String> tokenize(String input) {
+        if (input == null) {
+            return List.of();
+        }
+        final Map<String, String> tokens = new LinkedHashMap<>();
+        for (String token : input.trim().split("\\s+")) {
+            if (!token.isEmpty()) {
+                tokens.putIfAbsent(token.toLowerCase(Locale.ROOT), token);
+            }
+        }
+        return List.copyOf(tokens.values());
+    }
+
+    /**
+     * @return true if every token occurs in <code>checkMe</code>, ignoring case.
+     */
+    public static boolean matchesAll(String checkMe, Collection<String> tokens) {
+        if (checkMe == null || tokens.isEmpty()) {
+            return false;
+        }
+        return tokens.stream().allMatch(token -> matches(checkMe, token));
+    }
+
+    /**
+     * @return true if at least one token occurs in <code>checkMe</code>, ignoring case.
+     */
+    public static boolean matchesAny(String checkMe, Collection<String> tokens) {
+        if (checkMe == null) {
+            return false;
+        }
+        return tokens.stream().anyMatch(token -> matches(checkMe, token));
+    }
+
+    /**
+     * @return true if at least one of the values contains every token, ignoring case.
+     */
+    public static boolean anyMatchesAll(List<String> checkMe, Collection<String> tokens) {
+        if (checkMe != null) {
+            return checkMe.stream().anyMatch(it -> matchesAll(it, tokens));
+        }
+        return false;
     }
 
     public static boolean matches(List<String> checkMe, String input) {
@@ -61,6 +118,11 @@ public abstract class QueryUtils {
 
     public static String getFirstMatch(List<String> aliases, String input) {
         return aliases.stream().filter(alias -> matches(alias, input)).findFirst()
+                .orElseThrow(() -> new RuntimeException("Could not find any match"));
+    }
+
+    public static String getFirstMatch(List<String> aliases, Collection<String> tokens) {
+        return aliases.stream().filter(alias -> matchesAll(alias, tokens)).findFirst()
                 .orElseThrow(() -> new RuntimeException("Could not find any match"));
     }
 }

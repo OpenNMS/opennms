@@ -73,11 +73,6 @@ xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.sprin
     <property name="monitoringLocationDao" ref="monitoringLocationDao"/>
     <property name="eventProxy" ref="eventProxy"/>
   </bean>
-  <bean id="adminCategoryService" class="org.opennms.web.svclayer.support.DefaultAdminCategoryService">
-    <property name="categoryDao" ref="categoryDao"/>
-    <property name="nodeDao" ref="nodeDao"/>
-    <property name="eventProxy" ref="eventProxy"/>
-  </bean>
   <bean name="defaultForeignSourceService" class="org.opennms.netmgt.provision.persist.DefaultForeignSourceService">
       <property name="pendingForeignSourceRepository" ref="selectedPendingForeignSourceRepository"/>
       <property name="deployedForeignSourceRepository" ref="selectedDeployedForeignSourceRepository"/>

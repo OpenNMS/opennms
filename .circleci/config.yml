@@ -53,15 +53,13 @@ commands:
     steps:
       - run:
           name: Verify Dynamic Config
+          # The CLI comes from the circleci/circleci-cli executor image (see
+          # trigger-path-filtering) rather than being downloaded from GitHub
+          # releases, which started failing with HTTP 618 on CircleCI (NMS-20659).
           command: |
-            CIRCLE_BIN_DIR="$HOME/.local/bin"
-            mkdir -p "$CIRCLE_BIN_DIR"
-            export PATH="$CIRCLE_BIN_DIR:$PATH"
             export CIRCLECI_CLI_TELEMETRY_OPTOUT=1
-            # Pin to version 0.1.38646 as new versions requires TOKEN
-            curl -fLSs https://raw.githubusercontent.com/CircleCI-Public/circleci-cli/master/install.sh | VERSION=0.1.38646 DESTDIR="$CIRCLE_BIN_DIR" bash
-            "$CIRCLE_BIN_DIR/circleci" version
-            "$CIRCLE_BIN_DIR/circleci" config validate --skip-update-check /tmp/.circleci/main.yml || exit 1
+            circleci version
+            circleci config validate --skip-update-check /tmp/.circleci/main.yml
 
 workflows:
   coverage:
@@ -149,7 +147,9 @@ jobs:
 
   trigger-path-filtering:
     docker:
-      - image: cimg/python:3.10
+      # Ships the CircleCI CLI used by verify-config, plus python3 and git.
+      # Pinned to 0.1.38646 because newer CLI versions require a token.
+      - image: circleci/circleci-cli:0.1.38646
     parameters:
       base-revision:
         default: main

@@ -37,7 +37,10 @@ The BSFMonitor also grants access to a selection of {page-component-title} inter
 3+|*Required*
 
 | file-name
-| Path to the script file.
+| Name of the script file, relative to the BSF script directory.
+The default directory is `$OPENNMS_HOME/etc/bsf-scripts`.
+Set the `org.opennms.bsf.scriptDir` system property to use a different directory.
+The monitor rejects a script that is outside this directory.
 | n/a
 
 | bsf-engine
@@ -219,7 +222,7 @@ Note that you must include the `monitor` section for each service in your defini
 [source, xml]
 ----
 <service name="MinimalGroovy" interval="300000" user-defined="true" status="on">
-  <parameter key="file-name"  value="/tmp/MinimalGroovy.groovy"/>
+  <parameter key="file-name"  value="MinimalGroovy.groovy"/>
   <parameter key="bsf-engine" value="org.codehaus.groovy.bsf.GroovyEngine"/>
 </service>
 
@@ -243,7 +246,7 @@ if (testFile.exists()) {
 [source, xml]
 ----
 <service name="MinimalGroovy" interval="300000" user-defined="true" status="on">
-  <parameter key="file-name"  value="/tmp/MinimalGroovy.groovy"/>
+  <parameter key="file-name"  value="MinimalGroovy.groovy"/>
   <parameter key="bsf-engine" value="org.codehaus.groovy.bsf.GroovyEngine"/>
   <parameter key="run-type" value="exec"/>
 </service>
@@ -275,7 +278,7 @@ Note that you must include the `monitor` section for each service in your defini
 [source, xml]
 ----
 <service name="MinimalJython" interval="300000" user-defined="true" status="on">
-  <parameter key="file-name"  value="/tmp/MinimalJython.py"/>
+  <parameter key="file-name"  value="MinimalJython.py"/>
   <parameter key="bsf-engine" value="org.apache.bsf.engines.jython.JythonEngine"/>
   <parameter key="run-type" value="exec"/>
 </service>
@@ -314,7 +317,7 @@ For Debian/Ubuntu, use `/var/lib/opennms/rrd/response`.
 [source, xml]
 ----
 <service name="MinimalGroovy" interval="30000" user-defined="true" status="on">
-  <parameter key="file-name"  value="/tmp/MinimalGroovy.groovy"/>
+  <parameter key="file-name"  value="MinimalGroovy.groovy"/>
   <parameter key="bsf-engine" value="org.codehaus.groovy.bsf.GroovyEngine"/>
 
   <!-- custom parameters (passed to the script) -->

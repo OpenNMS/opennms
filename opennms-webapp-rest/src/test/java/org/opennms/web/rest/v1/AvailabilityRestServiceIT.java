@@ -40,12 +40,15 @@ import org.junit.runner.RunWith;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.test.rest.AbstractSpringJerseyRestTestCase;
+import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.core.xml.JaxbUtils;
 import org.opennms.netmgt.dao.DatabasePopulator;
 import org.opennms.netmgt.model.OnmsIpInterface;
+import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.opennms.web.category.AvailabilityNode;
+import org.opennms.web.category.CategoryModel;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -192,7 +195,8 @@ public class AvailabilityRestServiceIT extends AbstractSpringJerseyRestTestCase 
         final OnmsNode node = m_populator.getNode1();
         final AvailabilityRestService ars = new AvailabilityRestService();
         ars.setNodeDao(m_populator.getNodeDao());
-        final AvailabilityNode an = ars.getAvailabilityNode(node.getId());
+        final AvailabilityNode an = ars.getAvailabilityNode(new AvailabilityRestService.NodeAvailabilityQuery(
+                node.getId(), null, null, 0, 0, false, CategoryModel.OVERALL_AVAILABILITY_CATEGORY, null));
         assertNotNull(an);
         System.err.println(JaxbUtils.marshal(an));
 
@@ -276,6 +280,190 @@ public class AvailabilityRestServiceIT extends AbstractSpringJerseyRestTestCase 
 
         Assert.assertEquals(4, node.getInt("ipinterfaceCount"));
         Assert.assertEquals(List.of("192.168.1.2", "192.168.1.3", "fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5"), addresses(node));
+    }
+
+    @Test
+    @JUnitTemporaryDatabase
+    public void testGetAvailabilityNodeReportsServiceStatus() throws Exception {
+        final int nodeId = m_populator.getNode1().getId();
+        final int forcedId = m_template.execute(status -> {
+            final OnmsMonitoredService svc = m_populator.getMonitoredServiceDao()
+                    .get(nodeId, InetAddressUtils.addr("192.168.1.1"), "SNMP");
+            svc.setStatus("F");
+            m_populator.getMonitoredServiceDao().saveOrUpdate(svc);
+            m_populator.getMonitoredServiceDao().flush();
+            return svc.getId();
+        });
+
+        final JSONObject node = getNodeJson(nodeId, "");
+        int seen = 0;
+        final JSONArray interfaces = node.getJSONArray("ipinterfaces");
+        for (int i = 0; i < interfaces.length(); i++) {
+            final JSONArray services = interfaces.getJSONObject(i).getJSONArray("services");
+            for (int j = 0; j < services.length(); j++) {
+                final JSONObject svc = services.getJSONObject(j);
+                Assert.assertEquals(svc.getInt("id") == forcedId ? "F" : "A", svc.getString("status"));
+                seen++;
+            }
+        }
+        Assert.assertEquals(6, seen);
+    }
+
+    /**
+     * Each interface carries its ipinterface.ismanaged code, so a client can name an unmanaged
+     * interface ("Forced Unmanaged") rather than show the -1 of its availability as "Not Monitored".
+     */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testGetAvailabilityNodeReportsInterfaceIsManaged() throws Exception {
+        final int nodeId = m_populator.getNode1().getId();
+        final int forcedId = m_template.execute(status -> {
+            final OnmsIpInterface iface = m_populator.getIpInterfaceDao()
+                    .findByNodeIdAndIpAddress(nodeId, "192.168.1.2");
+            iface.setIsManaged("F");
+            m_populator.getIpInterfaceDao().saveOrUpdate(iface);
+            m_populator.getIpInterfaceDao().flush();
+            return iface.getId();
+        });
+
+        final JSONArray interfaces = getNodeJson(nodeId, "").getJSONArray("ipinterfaces");
+        Assert.assertEquals(4, interfaces.length());
+        for (int i = 0; i < interfaces.length(); i++) {
+            final JSONObject iface = interfaces.getJSONObject(i);
+            Assert.assertEquals(iface.getInt("id") == forcedId ? "F" : "M", iface.getString("is-managed"));
+        }
+    }
+
+    @Test
+    @JUnitTemporaryDatabase
+    public void testGetAvailabilityNodeManagedServiceCountIgnoresPaging() throws Exception {
+        final int nodeId = m_populator.getNode1().getId();
+        final long expected = m_template.execute(status -> m_populator.getNodeDao().get(nodeId).getIpInterfaces().stream()
+                .filter(iface -> "M".equals(iface.getIsManaged()))
+                .flatMap(iface -> iface.getMonitoredServices().stream())
+                .filter(svc -> "A".equals(svc.getStatus()))
+                .count());
+        Assert.assertTrue(expected > 0);
+
+        Assert.assertEquals(expected, getNodeJson(nodeId, "").getLong("managed-service-count"));
+        Assert.assertEquals(expected, getNodeJson(nodeId, "limit=1&offset=0").getLong("managed-service-count"));
+        Assert.assertEquals(expected, getNodeJson(nodeId, "limit=1&offset=1").getLong("managed-service-count"));
+    }
+
+    @Test
+    @JUnitTemporaryDatabase
+    public void testGetAvailabilityNodeReportsOverallThresholds() throws Exception {
+        final JSONObject node = getNodeJson(m_populator.getNode1().getId(), "");
+        Assert.assertEquals(99.99, node.getDouble("normal-threshold"), 0.0001);
+        Assert.assertEquals(97.0, node.getDouble("warning-threshold"), 0.0001);
+    }
+
+    /**
+     * ipAddress narrows the roster to one interface. ipinterfaceCount counts what is left, as it does
+     * for withServices; the node's own figures still cover every interface.
+     */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testAvailabilityIpAddressFilter() throws Exception {
+        final int nodeId = m_populator.getNode1().getId();
+
+        final JSONObject filtered = getNodeJson(nodeId, "ipAddress=192.168.1.2");
+        Assert.assertEquals(List.of("192.168.1.2"), addresses(filtered));
+        Assert.assertEquals(1, filtered.getInt("ipinterfaceCount"));
+
+        final JSONObject whole = getNodeJson(nodeId, "");
+        Assert.assertEquals(whole.getDouble("availability"), filtered.getDouble("availability"), 0.0);
+        Assert.assertEquals(whole.getInt("service-count"), filtered.getInt("service-count"));
+        Assert.assertEquals(whole.getInt("managed-service-count"), filtered.getInt("managed-service-count"));
+    }
+
+    @Test
+    @JUnitTemporaryDatabase
+    public void testAvailabilityIpAddressFilterIpv6() throws Exception {
+        final JSONObject filtered = getNodeJson(m_populator.getNode1().getId(), "ipAddress=fe80::aaaa:bbbb:cccc:dddd%255");
+        Assert.assertEquals(List.of("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5"), addresses(filtered));
+    }
+
+    // The same link-local address on a second interface, told apart only by its scope id.
+    @Test
+    @JUnitTemporaryDatabase
+    public void testAvailabilityIpAddressFilterHonoursIpv6Scope() throws Exception {
+        final int nodeId = m_populator.getNode1().getId();
+        m_template.execute(status -> {
+            final OnmsNode node = m_populator.getNodeDao().get(nodeId);
+            m_populator.getIpInterfaceDao().save(new OnmsIpInterface("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%6", node));
+            m_populator.getIpInterfaceDao().flush();
+            return null;
+        });
+
+        final JSONObject filtered = getNodeJson(nodeId, "ipAddress=fe80::aaaa:bbbb:cccc:dddd%255");
+        Assert.assertEquals(List.of("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5"), addresses(filtered));
+        // Without a scope the address matches both, so neither is chosen.
+        sendNodeRequest(nodeId, "ipAddress=fe80::aaaa:bbbb:cccc:dddd", 404);
+    }
+
+    // With one interface on that address, an unscoped request reaches it.
+    @Test
+    @JUnitTemporaryDatabase
+    public void testAvailabilityIpAddressFilterUnscopedMatchesTheOnlyScopedInterface() throws Exception {
+        final JSONObject filtered = getNodeJson(m_populator.getNode1().getId(), "ipAddress=fe80::aaaa:bbbb:cccc:dddd");
+        Assert.assertEquals(List.of("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5"), addresses(filtered));
+    }
+
+    @Test
+    @JUnitTemporaryDatabase
+    public void testAvailabilityIpAddressWithWindowAndServices() throws Exception {
+        final long end = System.currentTimeMillis();
+        final JSONObject filtered = getNodeJson(m_populator.getNode1().getId(),
+                "ipAddress=192.168.1.1&withServices=true&start=" + (end - 3_600_000L) + "&end=" + end);
+        Assert.assertEquals(List.of("192.168.1.1"), addresses(filtered));
+        final JSONArray services = filtered.getJSONArray("ipinterfaces").getJSONObject(0).getJSONArray("services");
+        final List<String> names = new ArrayList<>();
+        for (int i = 0; i < services.length(); i++) {
+            names.add(services.getJSONObject(i).getString("name"));
+        }
+        names.sort(null);
+        Assert.assertEquals(List.of("ICMP", "SNMP"), names);
+    }
+
+    // An interface with no monitored services exists, so it is not a 404: withServices just leaves nothing.
+    @Test
+    @JUnitTemporaryDatabase
+    public void testAvailabilityIpAddressWithoutServicesIsEmptyNotMissing() throws Exception {
+        final int nodeId = m_populator.getNode1().getId();
+        m_template.execute(status -> {
+            final OnmsNode node = m_populator.getNodeDao().get(nodeId);
+            m_populator.getIpInterfaceDao().save(new OnmsIpInterface("192.168.1.0", node));
+            m_populator.getIpInterfaceDao().flush();
+            return null;
+        });
+
+        final JSONObject filtered = getNodeJson(nodeId, "ipAddress=192.168.1.0&withServices=true");
+        Assert.assertEquals(0, filtered.getInt("ipinterfaceCount"));
+        Assert.assertTrue(addresses(filtered).isEmpty());
+    }
+
+    @Test
+    @JUnitTemporaryDatabase
+    public void testAvailabilityIpAddressNotOnNode() throws Exception {
+        final int nodeId = m_populator.getNode1().getId();
+        // node2's address: never another node's interface.
+        sendNodeRequest(nodeId, "ipAddress=192.168.2.1", 404);
+        sendNodeRequest(nodeId, "ipAddress=10.99.99.99", 404);
+    }
+
+    @Test
+    @JUnitTemporaryDatabase
+    public void testAvailabilityRejectsMalformedIpAddress() throws Exception {
+        sendNodeRequest(m_populator.getNode1().getId(), "ipAddress=not-an-ip", 400);
+    }
+
+    private String sendNodeRequest(final int nodeId, final String query, final int expectedStatus) throws Exception {
+        final MockHttpServletRequest request = createRequest(m_servletContext, GET,
+                "/availability/nodes/" + nodeId, parseParamData(query), getUser(), getUserRoles());
+        request.setQueryString(query);
+        request.addHeader("Accept", MediaType.APPLICATION_JSON);
+        return sendRequest(request, expectedStatus);
     }
 
     private JSONObject getNodeJson(final int nodeId, final String query) throws Exception {

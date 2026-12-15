@@ -2,17 +2,17 @@
   <div class="onms-row">
     <div class="onms-col-12">
       <splitpanes
-        :dbl-click-splitter="true"
-        @pane-maximize="minimizeBottomPane"
+        :maximize-panes="false"
+        @splitter-dblclick="minimizeBottomPane"
         class="default-theme map-panes"
         horizontal
-        ref="split"
         @resize="resize"
+        @resized="onResized"
       >
-        <pane min-size="1" max-size="100" :size="72">
+        <pane min-size="1" max-size="100" :size="topPaneSize">
           <LeafletMap v-if="nodesReady" ref="leafletComponent" />
         </pane>
-        <pane min-size="1" max-size="100" :size="28" class="bottom-pane">
+        <pane min-size="1" max-size="100" :size="bottomPaneSize" class="bottom-pane">
           <GridTabs />
         </pane>
       </splitpanes>
@@ -28,8 +28,8 @@ export default { name: 'MapKeepAlive' }
 </script>
 
 <script setup lang="ts">
-import { debounce } from 'lodash'
-import { Splitpanes, Pane } from 'splitpanes'
+import { useDebounceFn } from '@vueuse/core'
+import { Splitpanes, Pane, type SplitpanesResizedPayload } from 'splitpanes'
 import 'splitpanes/dist/splitpanes.css'
 import LeafletMap from '../components/Map/LeafletMap.vue'
 import GridTabs from '@/components/Map/GridTabs.vue'
@@ -38,17 +38,28 @@ import { useMapStore } from '@/stores/mapStore'
 
 const mapStore = useMapStore()
 const { startSpinner, stopSpinner } = useSpinner()
-const split = ref()
 const nodesReady = ref(false)
 const leafletComponent = ref()
 
-// resizes the map / loads missing tiles
-const resize = debounce(() => leafletComponent.value.invalidateSizeFn(), 200)
+// Pane sizes (percent) are controlled here: Splitpanes does not expose its panes,
+// so a size change goes through the Pane `size` props.
+const topPaneSize = ref(72)
+const bottomPaneSize = ref(28)
 
+// resizes the map / loads missing tiles
+const resize = useDebounceFn(() => leafletComponent.value.invalidateSizeFn(), 200)
+
+// keep the controlled sizes in step after a drag, so a later double-click still changes them
+const onResized = ({ panes }: SplitpanesResizedPayload) => {
+  topPaneSize.value = panes[0].size
+  bottomPaneSize.value = panes[1].size
+  resize()
+}
+
+// double-clicking the splitter collapses the bottom pane (instead of Splitpanes' maximize)
 const minimizeBottomPane = () => {
-  // override splitpane event
-  split.value.panes[0].size = 96
-  split.value.panes[1].size = 4
+  topPaneSize.value = 96
+  bottomPaneSize.value = 4
   resize()
 }
 

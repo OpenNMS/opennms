@@ -55,7 +55,7 @@
 <% Bootstrap.with(pageContext)
           .headTitle("Rescan")
           .headTitle("Element")
-          .breadcrumb("Search", "element/index.jsp")
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", "${nodeLink}")
           .breadcrumb("Rescan")
           .build(request);
@@ -72,7 +72,7 @@
 <% Bootstrap.with(pageContext)
           .headTitle("Rescan")
           .headTitle("Element")
-          .breadcrumb("Search", "element/index.jsp")
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", "${nodeLink}")
           .breadcrumb("Interface", "${interfaceLink}")
           .breadcrumb("Rescan")

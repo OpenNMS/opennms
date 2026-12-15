@@ -24,7 +24,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   compileMibFile,
   deleteMibFile,
-  findExistingUeis,
+  findEventConflicts,
   generateDataCollection,
   generateEvents,
   generateGraphTemplates,
@@ -125,12 +125,12 @@ describe('mibCompilerService', () => {
     expect(v2.post).toHaveBeenCalledWith('/mibs/compiled/IF-MIB.mib/events', null, { params: {}})
   })
 
-  it('findExistingUeis POSTs the events XML and returns the map', async () => {
+  it('findEventConflicts POSTs the events XML and returns the map', async () => {
     const existing = { 'uei.opennms.org/a': [{ name: 'acme.events', enabled: true }] }
     vi.mocked(v2.post).mockResolvedValue({ status: 200, data: existing })
-    const result = await findExistingUeis('IF-MIB.events', '<events/>')
+    const result = await findEventConflicts('IF-MIB.events', '<events/>')
     expect(v2.post).toHaveBeenCalledWith(
-      '/mibs/events/existing-ueis',
+      '/mibs/events/conflicts',
       '<events/>',
       { params: { source: 'IF-MIB.events' }, headers: { 'Content-Type': 'application/xml' }}
     )

@@ -28,6 +28,7 @@ import type {
   DiscoveredNeighbor,
   DiscoveredGraph,
   DiscoveredGraphSource,
+  GraphContainerMeta,
   TopologyView,
   TopologyViewBackground,
   TopologyViewStyle,
@@ -48,11 +49,10 @@ import {
   listGraphContainers,
   type NodeIconsAndLocations
 } from '@/services/topologyService'
-import type { GraphContainerMeta } from '@/services/topologyService'
-import { buildSources, type TopologySourceOption } from '@/components/Topology/sources'
-import { focusSubgraph } from '@/components/Topology/focus'
-import type { DeviceIconId } from '@/components/Topology/deviceIcons'
-import type { GeoPoint } from '@/components/Topology/geo'
+import { buildSources, type TopologySourceOption } from '@/lib/topology/sources'
+import { focusSubgraph } from '@/lib/topology/focus'
+import type { DeviceIconId } from '@/lib/topology/deviceIcons'
+import type { GeoPoint } from '@/lib/topology/geo'
 
 /**
  * The live canvas geometry the canvas component hands back on save:

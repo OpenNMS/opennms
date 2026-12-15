@@ -1,1 +1,2 @@
 /opt/opennms/jetty-webapps/hawtio/WEB-INF/web.xml
+/opt/opennms/jetty-webapps/hawtio/WEB-INF/jetty-web.xml

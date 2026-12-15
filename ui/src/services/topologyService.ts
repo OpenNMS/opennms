@@ -22,8 +22,8 @@
 
 import { v2 } from './axiosInstances'
 import { getNodes } from './nodeService'
-import { assetLocation, type GeoPoint } from '@/components/Topology/geo'
-import { placedIdFor } from '@/components/Topology/nodeIds'
+import { assetLocation, type GeoPoint } from '@/lib/topology/geo'
+import { placedIdFor } from '@/lib/topology/nodeIds'
 import type {
   CanvasLink,
   CanvasNode,
@@ -31,12 +31,13 @@ import type {
   DiscoveredGraphSource,
   DiscoveredLinkType,
   DiscoveredNeighbor,
+  GraphContainerMeta,
   TopologyView,
   TopologyViewSummary
 } from '@/types/topology'
 import type { NodeApiResponse, QueryParameters } from '@/types'
-import { aggregateNodeSeverities } from '@/components/Topology/severity'
-import { deviceIconForSysObjectId, type DeviceIconId } from '@/components/Topology/deviceIcons'
+import { aggregateNodeSeverities } from '@/lib/severity'
+import { deviceIconForSysObjectId, type DeviceIconId } from '@/lib/topology/deviceIcons'
 
 /**
  * Palette node source: the real OpenNMS node inventory from
@@ -599,20 +600,6 @@ const loadDiscoveredGraph = async (
   } catch {
     return false
   }
-}
-
-/**
- * A graph container as listed by `GET /api/v2/graphs`: an id, a display label,
- * and the graphs (namespaces) it holds. This is what makes the topology source
- * menu self-registering rather than hardcoded: providers bridged in from the
- * legacy topology map (Application, BSM, VMware) and operator-defined GraphML
- * topologies all show up here without a UI change.
- */
-export interface GraphContainerMeta {
-  id: string
-  label?: string
-  description?: string
-  graphs: Array<{ namespace: string, label?: string, description?: string }>
 }
 
 /**

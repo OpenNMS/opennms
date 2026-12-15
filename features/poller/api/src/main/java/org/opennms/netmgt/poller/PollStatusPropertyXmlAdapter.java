@@ -51,9 +51,16 @@ public class PollStatusPropertyXmlAdapter extends XmlAdapter<PollStatusPropertie
             return null;
         }
         final List<PollStatusProperty> props = new ArrayList<>(map.size());
-        map.entrySet().stream().forEach(e -> {
-           props.add(new PollStatusProperty(e.getKey(), e.getValue()));
-        });
+        for (final Map.Entry<String, Number> e : map.entrySet()) {
+            final Number value = e.getValue();
+            if (value != null && !Double.isFinite(value.doubleValue())) {
+                // NaN and infinity cannot be marshalled as a number, and the whole poll status would be lost
+                // (e.g. a failed remote poll would never reach the Core). Send no properties instead: the
+                // status and the reason still get through.
+                return new PollStatusProperties();
+            }
+            props.add(new PollStatusProperty(e.getKey(), value));
+        }
         return new PollStatusProperties(props);
     }
 

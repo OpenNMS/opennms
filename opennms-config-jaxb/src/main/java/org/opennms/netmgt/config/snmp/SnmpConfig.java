@@ -25,7 +25,6 @@ import org.codehaus.jackson.annotate.JsonIgnore;
 import org.codehaus.jackson.annotate.JsonProperty;
 
 import java.io.Serializable;
-import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -38,7 +37,12 @@ import javax.xml.bind.annotation.XmlRootElement;
 import javax.xml.bind.annotation.XmlType;
 import javax.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
+import org.opennms.core.utils.ByteArrayComparator;
+import org.opennms.core.utils.InetAddressUtils;
+import org.opennms.core.utils.LocationUtils;
 import org.opennms.core.xml.ValidateUsing;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Top-level element for the snmp-config.xml configuration file.
@@ -49,6 +53,8 @@ import org.opennms.core.xml.ValidateUsing;
 @XmlType(propOrder={"definition", "profiles"})
 public class SnmpConfig extends Configuration implements Serializable {
     private static final long serialVersionUID = -5963402509661530467L;
+    private static final Logger LOG = LoggerFactory.getLogger(SnmpConfig.class);
+    private static final ByteArrayComparator BYTE_ARRAY_COMPARATOR = new ByteArrayComparator();
 
     /**
      * Maps IP addresses to specific SNMP parameters (retries, timeouts...)
@@ -227,9 +233,46 @@ public class SnmpConfig extends Configuration implements Serializable {
         visitor.visitSnmpConfigFinished();
     }
 
-    public Definition findDefinition(final InetAddress agentInetAddress) {
-        final AddressSnmpConfigVisitor visitor = new AddressSnmpConfigVisitor(agentInetAddress);
-        visit(visitor);
-        return visitor.getDefinition();
+    /**
+     * Swaps every range whose begin is after its end, logging one WARN per range. Call it once per
+     * load or save, not per lookup; lookups match a range only in begin-to-end order.
+     *
+     * @return the number of ranges corrected
+     */
+    public int correctReversedRanges() {
+        int corrected = 0;
+        for (int i = 0; i < definition.size(); i++) {
+            final Definition def = definition.get(i);
+            final List<Range> ranges = new ArrayList<>(def.getRanges());
+            boolean changed = false;
+            for (int j = 0; j < ranges.size(); j++) {
+                final Range range = ranges.get(j);
+                if (isReversed(range)) {
+                    LOG.warn("SNMP config definition {} (location {}) has a range whose begin {} is after its end {}; using it as {} to {}.",
+                            i + 1, LocationUtils.getEffectiveLocationName(def.getLocation()),
+                            range.getBegin(), range.getEnd(), range.getEnd(), range.getBegin());
+                    ranges.set(j, new Range(range.getEnd(), range.getBegin()));
+                    changed = true;
+                    corrected++;
+                }
+            }
+            if (changed) {
+                // a new list, so a concurrent lookup sees either the old or the corrected ranges
+                def.setRanges(ranges);
+            }
+        }
+        return corrected;
+    }
+
+    private static boolean isReversed(final Range range) {
+        if (range == null || range.getBegin() == null || range.getEnd() == null) {
+            return false;
+        }
+        try {
+            return BYTE_ARRAY_COMPARATOR.compare(InetAddressUtils.toIpAddrBytes(range.getBegin()),
+                    InetAddressUtils.toIpAddrBytes(range.getEnd())) > 0;
+        } catch (final IllegalArgumentException e) {
+            return false;
+        }
     }
 }

@@ -28,37 +28,44 @@ License.
   to the builder instead and is drawn from its stored builder state.
 -->
 <template>
-  <div class="gc-cell" data-test="gc-cell">
+  <div class="gc-cell" data-test="gc-cell" :data-pdf-caption="pdfCaption">
     <div class="gc-cell__header">
-      <div class="gc-cell__title-block">
+      <div class="gc-cell__info">
         <div class="gc-cell__title" data-test="gc-title">{{ heading }}</div>
         <div class="gc-cell__window" data-test="gc-window">
           From {{ formatGraphInstant(graph.start) }} to {{ formatGraphInstant(graph.end) }}
         </div>
-      </div>
-      <div class="gc-cell__resource">
-        <template v-if="graph.resource?.parent">
+        <div v-if="graph.resource?.parent">
           <span class="gc-cell__type">{{ graph.resource.parent.typeLabel ?? 'Parent' }}:</span>
           <ResourceLink :resource="graph.resource.parent" data-test="gc-parent" />
-        </template>
-        <template v-if="graph.resource">
+        </div>
+        <div v-if="graph.resource">
           <span class="gc-cell__type">{{ graph.resource.typeLabel ?? 'Resource' }}:</span>
           <ResourceLink :resource="graph.resource" data-test="gc-resource" />
-        </template>
-        <router-link
-          v-if="detailRoute"
-          :to="detailRoute"
-          target="_blank"
-          class="gc-cell__detail"
-          data-test="gc-detail"
-        >Detail</router-link>
-        <router-link
-          v-if="builderRoute"
-          :to="builderRoute"
-          target="_blank"
-          class="gc-cell__detail"
-          data-test="gc-builder"
-        >Open in the builder</router-link>
+        </div>
+      </div>
+      <div class="gc-cell__actions">
+        <OnmsIconButton
+          v-if="prefab"
+          variant="outlined"
+          :icon="DownloadFile"
+          iconSize="1rem"
+          tooltip="Download this graph's data as CSV"
+          tooltipPosition="left"
+          :disabled="!graphRef?.hasData"
+          data-test="gc-csv"
+          @click="graphRef?.downloadCsv()"
+        />
+        <router-link v-if="detailRoute" :to="detailRoute" target="_blank" data-test="gc-detail">
+          <OnmsButton
+            v-onms-tooltip.top="'Open this graph on its own page in a new tab'"
+            variant="outlined"
+            label="Detail"
+          />
+        </router-link>
+        <router-link v-if="builderRoute" :to="builderRoute" target="_blank" data-test="gc-builder">
+          <OnmsButton variant="outlined" label="Open in the builder" />
+        </router-link>
       </div>
     </div>
 
@@ -72,12 +79,14 @@ License.
     </div>
     <div v-else-if="prefab" class="gc-cell__graph">
       <Graph
+        ref="graphRef"
         :canvasId="canvasId"
         :definition="prefab.graphtype"
         :resourceId="prefab.resource.id"
         :time="time"
         :label="prefab.resource.label"
         :isSingleGraph="true"
+        :showActions="false"
       />
     </div>
     <div v-else class="gc-cell__placeholder" role="note" data-test="gc-placeholder">
@@ -88,8 +97,10 @@ License.
 </template>
 
 <script setup lang="ts">
-import { computed, h } from 'vue'
+import { computed, h, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { OnmsButton, OnmsIconButton } from '@opennms/onms-ui'
+import DownloadFile from '@opennms/onms-ui/icons/action/DownloadFile.vue'
 import Graph from '@/components/Resources/Graph.vue'
 import { GraphCollectionResource, ResolvedGraphCollectionGraph } from '@/types/graphCollection'
 import AdhocCollectionGraph from './AdhocCollectionGraph.vue'
@@ -120,11 +131,27 @@ ResourceLink.props = ['resource']
 
 const isAdhoc = computed(() => props.graph.kind === 'adhoc')
 
+const graphRef = ref<{ downloadCsv: () => void, hasData: boolean } | null>(null)
+
 const heading = computed(() =>
   props.graph.title || props.graph.prefabGraphTitle ||
   (isAdhoc.value ? adhocStateTitle(props.graph.adhocState) || 'Custom performance graph' : props.graph.graphtype))
 
 const time = computed(() => graphTimeFor(props.graph.start, props.graph.end))
+
+// the cell header as plain text, which the collection's PDF export prints above the graph
+const pdfCaption = computed(() => {
+  const resource = props.graph.resource
+  const resourceLine = [resource?.parent, resource]
+    .filter((r): r is GraphCollectionResource => !!r)
+    .map(r => `${r.typeLabel ?? 'Resource'}: ${r.label}`)
+    .join('    ')
+  return [
+    heading.value,
+    `From ${formatGraphInstant(props.graph.start)} to ${formatGraphInstant(props.graph.end)}`,
+    resourceLine
+  ].filter(Boolean).join('\n')
+})
 
 /** The stored builder state of a drawable ad-hoc entry, or null. */
 const adhoc = computed(() => (isAdhoc.value && props.graph.valid && props.graph.adhocState) || null)
@@ -178,21 +205,24 @@ const detailRoute = computed(() => {
     color: var(--p-text-muted-color);
   }
 
-  &__resource {
-    display: grid;
-    grid-template-columns: auto auto;
-    column-gap: 0.4rem;
-    align-content: start;
-    text-align: right;
+  &__info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    flex-shrink: 0;
   }
 
   &__type {
     color: var(--p-text-muted-color);
-  }
-
-  &__detail {
-    grid-column: 1 / -1;
+    margin-right: 0.4rem;
   }
 
   &__graph {

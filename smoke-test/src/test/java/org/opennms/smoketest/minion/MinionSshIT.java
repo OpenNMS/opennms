@@ -46,4 +46,9 @@ public class MinionSshIT {
         LOG.info("Waiting for Minion ssh health check...");
         KarafShellUtils.awaitHealthCheckSucceeded(stack.minion());
     }
+
+    @Test
+    public void testBinClientOnMinion() throws Exception {
+        KarafShellUtils.assertBinClientReachesLogin(stack.minion());
+    }
 }

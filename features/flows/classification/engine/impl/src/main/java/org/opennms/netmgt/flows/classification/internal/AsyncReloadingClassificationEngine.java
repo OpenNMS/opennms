@@ -39,8 +39,11 @@ import org.slf4j.LoggerFactory;
  * <p>
  * Reloads are triggered oftentimes while editing classification rules. In addition, reloads may take a couple of seconds
  * depending on the enabled rules. In order to keep the front-end responsive, reloads are done asynchronously.
- * Usages of the classification engine are blocked until ongoing reloads did finish. If a reload fails then
- * future usages of this classification engine also fail until a following reload succeeds.
+ * Usages of the classification engine are blocked until the first reload did finish. If the first reload fails then
+ * usages fail until a following reload succeeds. Later reloads do not block usages, and a failed later reload does
+ * not stop them; the delegate classifies with its previous rules until a reload succeeds. The rule editor uses
+ * {@link #classifyWithLatestRules} and {@link #getInvalidRulesOfLatestReload}, which wait for a running reload and
+ * fail when the last reload failed.
  */
 public class AsyncReloadingClassificationEngine implements ClassificationEngine {
 
@@ -61,6 +64,7 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
     );
 
     private State state = State.READY;
+    private boolean loadedOnce = false;
     private Throwable reloadException;
     private Future<?> reloadFuture;
 
@@ -76,12 +80,29 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
         notifyAll();
     }
 
-    private void waitUntilReadyOrFailed() {
+    private synchronized void waitUntilReadyOrFailed() {
+        waitUntil(false);
+    }
+
+    /** Waits until the engine can classify. The delegate keeps its previous rules while a reload runs. */
+    private synchronized void waitUntilUsable() {
+        waitUntil(true);
+    }
+
+    private void waitUntil(boolean previousRulesAreSufficient) {
         while (true) {
             switch (state) {
                 case READY:
                     return;
+                case RELOADING:
+                    if (previousRulesAreSufficient && loadedOnce) {
+                        return;
+                    }
+                    break;
                 case FAILED:
+                    if (previousRulesAreSufficient && loadedOnce) {
+                        return;
+                    }
                     throw new RuntimeException("classification engine can not be used because last reload failed", reloadException);
             }
             try {
@@ -103,12 +124,17 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
             LOG.debug("reload was interrupted");
             // another reload is submitted or already under way that changes the state on its completion
         } catch (Throwable e) {
-            LOG.error("reload of classification engine failed", e);
+            if (loadedOnce) {
+                LOG.error("reload of classification engine failed, flows are classified with the previous rules until a reload succeeds", e);
+            } else {
+                LOG.error("reload of classification engine failed, flows are not classified until a reload succeeds", e);
+            }
             onReloadFailed(e);
         }
     }
 
     private synchronized void onReloadSucceeded() {
+        loadedOnce = true;
         setState(State.READY);
     }
 
@@ -118,15 +144,35 @@ public class AsyncReloadingClassificationEngine implements ClassificationEngine 
     }
 
     @Override
-    public synchronized String classify(ClassificationRequest classificationRequest) {
-        waitUntilReadyOrFailed();
+    public String classify(ClassificationRequest classificationRequest) {
+        waitUntilUsable();
         return delegate.classify(classificationRequest);
     }
 
     @Override
-    public synchronized List<Rule> getInvalidRules() {
+    public List<Rule> getInvalidRules() {
+        waitUntilUsable();
+        return delegate.getInvalidRules();
+    }
+
+    /** Classifies with the rules of the latest reload. Waits while a reload runs. */
+    public String classifyWithLatestRules(ClassificationRequest classificationRequest) {
+        waitUntilReadyOrFailed();
+        return delegate.classify(classificationRequest);
+    }
+
+    /** Returns the invalid rules of the latest reload. Waits while a reload runs. */
+    public List<Rule> getInvalidRulesOfLatestReload() {
         waitUntilReadyOrFailed();
         return delegate.getInvalidRules();
+    }
+
+    /**
+     * Reloads and returns when the reload has finished. Throws when the reload failed.
+     */
+    public void reloadAndWait() {
+        reload();
+        waitUntilReadyOrFailed();
     }
 
     @Override

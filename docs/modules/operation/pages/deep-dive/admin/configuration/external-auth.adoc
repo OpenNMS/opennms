@@ -81,6 +81,48 @@ If this command produces no output, then the `.xml` files are well formed.
 
 If your configuration is set correctly, you will be able to log in to the {page-component-title} web UI using your directory credentials after restarting OpenNMS.
 
+[[kerberos-realms]]
+== Kerberos realms
+
+Only users of an allowed realm can log in with Kerberos.
+Set the allowed realms in the `allowedRealms` property of `kerberosAuthenticationProvider` and `kerberosServiceAuthenticationProvider`.
+Use a comma to separate more than one realm.
+Realm names are case sensitive.
+An empty `allowedRealms` value refuses all Kerberos logins.
+
+If you do not set `allowedRealms`, {page-component-title} allows only the default realm.
+The default realm is the value of the `java.security.krb5.realm` system property.
+If this property is not set, the default realm is the `default_realm` value in the `[libdefaults]` section of `krb5.conf`.
+{page-component-title} refuses all Kerberos logins in these cases:
+
+* `krb5.conf` has no `default_realm` value.
+* `krb5.conf` has two or more different `default_realm` values, in the same file or in its included files.
+
+The reason is in `web.log`.
+In these cases, set `allowedRealms`.
+
+A user can log in with a short user name, without a realm.
+If you allow one realm, {page-component-title} adds that realm to the user name.
+If you allow more than one realm, {page-component-title} adds the default realm of the JVM.
+If that realm is not in `allowedRealms`, the login is refused.
+
+By default, {page-component-title} removes the realm from the user name before it searches LDAP.
+If you allow more than one realm, the same short name can belong to different users in different realms.
+In that case, keep the realm on both providers and search LDAP for the full principal:
+
+[source, xml]
+----
+<property name="allowedRealms" value="EXAMPLE.ORG,EU.EXAMPLE.ORG"/>
+<property name="trimRealm" value="false"/>
+----
+
+Then set the user search filter (constructor argument `index="1"` of `kerberosLdapUserSearch`) to an attribute that holds the full principal.
+For example, use `(userPrincipalName={0})` for Active Directory or `(krbPrincipalName={0})` for FreeIPA.
+
+NOTE: The Kerberos principal of an Active Directory user is `sAMAccountName@REALM`.
+The `(userPrincipalName={0})` filter finds the user only if the user principal name has the same value, in any case.
+If your users have a different UPN suffix or name, keep the default `trimRealm` value and allow only one realm.
+
 == Troubleshooting
 
 If your server is not allowing login via your configured external authentication provider, check your authentication logs.

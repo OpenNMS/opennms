@@ -71,6 +71,14 @@ public abstract class Bootstrap {
     public static final String DEFAULT_RRD_STRATEGY_CLASS = "org.opennms.netmgt.rrd.rrdtool.MultithreadedJniRrdStrategy";
 
     /**
+     * BouncyCastle is in lib/ for the SSH library only. These keep the embedded ActiveMQ broker
+     * and the SSH library from registering it as a JVM-wide security provider.
+     */
+    protected static final Map<String, String> DEFAULT_SYSTEM_PROPERTIES = Map.of(
+            "org.apache.activemq.broker.BouncyCastleNotAdded", "true",
+            "org.apache.sshd.security.provider.BC.useNamed", "false");
+
+    /**
      * Matches any file that is a directory.
      */
     private static FileFilter m_dirFilter = new FileFilter() {
@@ -353,6 +361,13 @@ public abstract class Bootstrap {
                 if (DEBUG) { System.err.println("Skipping: " + propertiesFile.getAbsolutePath()); }
             }
         }
+
+        // Defaults for anything not set on the command line or in a properties file
+        DEFAULT_SYSTEM_PROPERTIES.forEach((key, value) -> {
+            if (System.getProperty(key) == null) {
+                System.setProperty(key, value);
+            }
+        });
     }
 
     /**

@@ -80,7 +80,7 @@
 <% Bootstrap.with(pageContext)
           .headTitle("${nodeLabel}")
           .headTitle("Linked Node Info")
-          .breadcrumb("Search", "element/index.jsp")
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", ElementConstants.NODE_DETAILS_URI + "${nodeId}")
           .breadcrumb("Links")
           .build(request);

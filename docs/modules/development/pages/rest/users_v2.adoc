@@ -199,11 +199,11 @@ A missing or blank `userId` returns `400`.
 |===
 | Path form | Query form
 
-| `GET /users/{userId}` | `GET /users/item?userId={userId}`
-| `PUT /users/{userId}` | `PUT /users/item?userId={userId}`
-| `PUT /users/{userId}/password` | `PUT /users/item/password?userId={userId}`
-| `POST /users/{userId}/rename` | `POST /users/item/rename?userId={userId}`
-| `DELETE /users/{userId}` | `DELETE /users/item?userId={userId}`
+| `GET /users/\{userId}` | `GET /users/item?userId=\{userId}`
+| `PUT /users/\{userId}` | `PUT /users/item?userId=\{userId}`
+| `PUT /users/\{userId}/password` | `PUT /users/item/password?userId=\{userId}`
+| `POST /users/\{userId}/rename` | `POST /users/item/rename?userId=\{userId}`
+| `DELETE /users/\{userId}` | `DELETE /users/item?userId=\{userId}`
 |===
 
 New user ids with those characters, and the reserved ids, are still refused on create and on rename, so renaming a user such as `DOMAIN\jdoe` to a valid id is the way out of them.

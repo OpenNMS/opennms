@@ -22,6 +22,7 @@
 package org.opennms.smoketest.sentinel;
 
 
+import static org.opennms.smoketest.utils.KarafShellUtils.assertBinClientReachesLogin;
 import static org.opennms.smoketest.utils.KarafShellUtils.awaitHealthCheckSucceeded;
 
 import org.junit.ClassRule;
@@ -46,5 +47,10 @@ public class SentinelSshIT {
         //Test for no exception to occur
         LOG.info("Waiting for Sentinel ssh health check...");
         awaitHealthCheckSucceeded(stack.sentinel());
+    }
+
+    @Test
+    public void testBinClientOnSentinel() throws Exception {
+        assertBinClientReachesLogin(stack.sentinel());
     }
 }

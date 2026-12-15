@@ -70,7 +70,7 @@
       </thead>
       <tbody>
         <tr v-for="alarm in alarms" :key="alarm.id">
-          <td :class="alarm.severity" class="first-td">
+          <td :class="`severity-edge--${severityKey(alarm.severity ?? 'NORMAL')}`">
             <OnmsCheckbox
               aria-label="Alarm"
               @update:modelValue="selectCheckbox(alarm)"
@@ -97,6 +97,7 @@ import { OnmsCheckbox, OnmsSelect } from '@opennms/onms-ui'
 import { SORT } from '@/types'
 import FormField from '@/components/Common/FormField.vue'
 import SortableTh from './SortableTh.vue'
+import { severityKey } from '@/lib/severity'
 import { useMapStore } from '@/stores/mapStore'
 
 const mapStore = useMapStore()
@@ -255,17 +256,5 @@ thead th {
 }
 .first-th {
   padding-left: 20px;
-}
-.first-td {
-  border-left: 4px solid var($success);
-}
-.WARNING,
-.MINOR,
-.MAJOR {
-  border-left: 4px solid var($warning);
-}
-
-.CRITICAL {
-  border-left: 4px solid var($error);
 }
 </style>

@@ -10,7 +10,8 @@
           variant="outlined"
           class="reorder-button"
           data-test="reorder-events-button"
-          @click="store.startEventsReorder()"
+          :disabled="!store.selectedSource"
+          @click="onReorderEvents"
         >Reorder Events</OnmsButton>
         <div
           class="search-container"
@@ -52,7 +53,7 @@
       filter-placeholder="Filter by UEI or label — several terms match any"
       :saving="store.isSavingEventsOrder"
       :save="store.saveEventsOrder"
-      :refetch="store.fetchOrderedEvents"
+      :refetch="refetchOrderedEvents"
       @close="store.stopEventsReorder()"
     >
       <template #item="{ item }">
@@ -203,6 +204,7 @@
 import { computed, ref, useId } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
+import useActionFeedback from '@/composables/useActionFeedback'
 import { VENDOR_OPENNMS } from '@/lib/utils'
 import { useEventConfigDetailStore } from '@/stores/eventConfigDetailStore'
 import { useEventModificationStore } from '@/stores/eventModificationStore'
@@ -225,7 +227,7 @@ import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
 import Info from '@opennms/onms-ui/icons/action/Info.vue'
 import MenuIcon from '@opennms/onms-ui/icons/navigation/MoreHoriz.vue'
 import Refresh from '@opennms/onms-ui/icons/navigation/Refresh.vue'
-import { debounce } from 'lodash'
+import { useDebounceFn } from '@vueuse/core'
 import EmptyList from '../Common/EmptyList.vue'
 import FormField from '@/components/Common/FormField.vue'
 import StagedReorderList from '@/components/Common/StagedReorderList.vue'
@@ -234,6 +236,12 @@ import ChangeEventConfigEventStatusDialog from './Dialog/ChangeEventConfigEventS
 import DeleteEventConfigEventDialog from './Dialog/DeleteEventConfigEventDialog.vue'
 
 const store = useEventConfigDetailStore()
+const { report } = useActionFeedback()
+
+const onReorderEvents = async () => report(await store.startEventsReorder())
+
+// StagedReorderList calls this only after a save fails with 400/404, to reload the current order; a failed load needs saying
+const refetchOrderedEvents = async () => report(await store.fetchOrderedEvents())
 const router = useRouter()
 const searchId = useId()
 const emptyListContent = {
@@ -313,7 +321,7 @@ const onEditEvent = (event: EventConfigEvent) => {
   }
 }
 
-const debouncedSearch = debounce((value: string) => {
+const debouncedSearch = useDebounceFn((value: string) => {
   store.onChangeEventsSearchTerm(value)
 }, 500)
 

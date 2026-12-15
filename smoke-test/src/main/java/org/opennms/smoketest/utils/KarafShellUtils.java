@@ -184,6 +184,30 @@ public class KarafShellUtils {
     }
 
     /**
+     * Runs Karaf's {@code bin/client} inside the container and checks that it reaches the SSH login step
+     * (NMS-20638).
+     * <p>
+     * {@code JAVA_OPTS} is unset so that {@code bin/inc} falls back to Karaf's {@code DEFAULT_JAVA_OPTS}, which
+     * is what an operator gets when running {@code bin/client} in a shell. A wrong password is used on purpose:
+     * the "No more authentication methods available" reply only comes back after the JVM has started, the MINA SSHD
+     * jars on the launcher class path have loaded and the SSH handshake has completed. That makes it a stable
+     * check, while the output of a command in a non-interactive session is not reliable.
+     */
+    public static void assertBinClientReachesLogin(KarafContainer container) throws Exception {
+        awaitHealthCheckSucceeded(container);
+        final String client = container.getKarafHomeDirectory().resolve("bin/client").toString();
+        final var result = container.execInContainer(
+                "timeout", "180",
+                "env", "-u", "JAVA_OPTS",
+                client, "-u", OpenNMSContainer.ADMIN_USER, "-p", "not-the-admin-password",
+                "-r", "3", "-d", "5", "echo bin-client");
+        final String output = result.getStdout() + result.getStderr();
+        LOG.info("{} exited with {}:\n{}", client, result.getExitCode(), output);
+        assertThat(client + " did not reach the SSH login step (exit code " + result.getExitCode() + "). Output:\n" + output,
+                output, Matchers.containsString("No more authentication methods available"));
+    }
+
+    /**
      * Calls a test function within the context of an open Karaf shell. The test function is called only once, i.e.
      * there are no retries.
      *

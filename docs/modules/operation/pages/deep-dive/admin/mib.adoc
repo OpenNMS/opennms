@@ -12,11 +12,6 @@ The SNMP MIB compiler parses MIB files and generates the following from them:
 * An SNMP data collection group from the `OBJECT-TYPE` symbols.
 * Graph templates for the numeric values that the data collection group collects.
 
-You can use the `mib2opennms` command line utility to help create event definitions from MIB definitions.
-The MIB compiler achieves similar results.
-
-NOTE: We do not recommend using `mib2opennms`, as it produces more bus errors than event definitions.
-
 [[mib-open]]
 == Open the MIB compiler
 
@@ -69,41 +64,49 @@ The default is `uei.opennms.org/traps/<MIB module name>`.
 . Click *Generate Preview*.
 . Review the generated event definitions and edit the XML if needed.
 +
-If other event sources already define some of the generated UEIs, a warning lists those UEIs and the sources that define them.
+If definitions in other event sources conflict with some of the generated events, a warning lists those UEIs and the conflicting definitions (see <<mib-conflicting-definitions>>).
 A source with only disabled definitions of a UEI is marked *disabled*.
 . Click *Save Events*.
 +
 The events are stored in the database as the event source `<MIB module name>.events`.
 If that source already exists, you are asked to confirm that you want to replace all of its event definitions.
-If other event sources define some of the UEIs, you are asked to confirm the effect on their definitions (see <<mib-duplicate-ueis>>).
+If definitions in other event sources conflict with the new ones, you are asked to confirm the effect on those definitions (see <<mib-conflicting-definitions>>).
 . To fine-tune the events, click *Go to Event Configuration*.
 
 If you were getting unformatted events, they will now be formatted.
 
-[[mib-duplicate-ueis]]
-=== UEIs that other event sources define
+[[mib-conflicting-definitions]]
+=== Definitions that other event sources already have
+
+A definition in another event source conflicts with a generated definition in either of these cases:
+
+* It has the same UEI.
+UEIs are compared without surrounding whitespace.
+Disabled definitions count too, and are marked *disabled*.
+* It matches the same traps under another UEI.
+Traps are matched by the mask (enterprise ID, generic type, and specific type), not by the UEI.
+A vendor event source with its own UEI base often covers the same traps as a MIB, for example.
+The warning shows the UEI of such a definition after the name of its source.
 
 {page-component-title} uses only the definition from the event source that it evaluates first.
 The xref:deep-dive/events/event-configuration.adoc[event configuration] page sets the source order.
 
 * A new event source is evaluated before all existing sources.
-The new definitions replace the existing definitions of the same UEIs, and {page-component-title} no longer uses the existing ones.
+The new definitions replace the conflicting definitions, and {page-component-title} no longer uses them.
 * An existing `<MIB module name>.events` source keeps its position when you replace it.
 The new definitions replace only the definitions of sources that are evaluated after it.
 Sources that are evaluated before it keep their definitions, and {page-component-title} does not use the new ones.
+If such a definition matches only some instances of a trap (tagged *some traps*, see <<mib-trap-check>>), the new definition receives the other instances, and the sources after it lose them.
+* A definition with a priority (tagged *priority*) is tried before the definitions of all sources, whatever the position of its source.
+It keeps its traps, and {page-component-title} does not use the new definitions for them.
 
 {page-component-title} does not load disabled event definitions, so they are not in these groups.
 If you enable a disabled definition again, these rules apply to it.
 
 Before the save, a confirmation lists the UEIs in each of these groups.
-The save checks the UEIs of the edited XML again, so the confirmation also shows duplicates that your edits add.
-
-NOTE: The check compares only UEIs, without surrounding whitespace.
-Trap matching uses the mask (enterprise ID, generic type, and specific type), not the UEI.
-An existing definition for the same trap with a different UEI is not reported, for example from a vendor event source with its own UEI base.
-The new source still receives that trap if it is evaluated first.
-If a vendor event source already covers the MIB, review its definitions on the xref:deep-dive/events/event-configuration.adoc[event configuration] page before you save.
+The save checks the edited XML again, so the confirmation also shows conflicts that your edits add, for example to a UEI or a mask.
 To continue, click *Save Anyway* or *Replace Events*.
+A new source needs this confirmation only if it conflicts with other definitions.
 To go back to the XML, click *Back*.
 
 IMPORTANT: The generated definitions have the severity `Indeterminate` and do not contain alarm data.
@@ -111,6 +114,43 @@ If a replaced definition creates or clears alarms, the traps for that UEI no lon
 To keep the existing behavior, remove those events from the XML before you save, or add the alarm data to them.
 The confirmation tells you how many of the replaced UEIs have new definitions without alarm data.
 You can also change the source order on the event configuration page after the save.
+
+[[mib-trap-check]]
+==== How the trap check works
+
+For each generated definition, {page-component-title} builds a trap from the enterprise ID, generic type, and specific type of its mask.
+It then looks for the definitions that match this trap in the order and with the rules that it uses for a received trap: first the definitions with a priority, highest priority first, then the event sources in evaluation order.
+These rules include patterns in the existing masks, such as a regular expression for the specific type or an enterprise ID pattern like `.1.3.6.1.4.1.9.%`, and definitions that match by trap OID.
+The trap is checked with each trap OID that it can have, for example the trap OID of an SNMPv1 trap and that of an SNMPv2 notification.
+
+* The first definition that matches the whole trap is the one that handles the trap today.
+The definitions after it are not listed, because they do not receive the trap now and lose nothing.
+If that first definition is in `<MIB module name>.events` itself, nothing after it is listed.
+* Some definitions also need certain varbinds, a host, or a community, for example.
+Such a definition matches only some instances of the trap, and it is tagged *some traps*.
+It is listed when {page-component-title} tests it against the trap and its other trap elements match.
+That is the case when its enterprise ID is the same or a pattern that matches, or when it has no enterprise ID and names the trap OID.
+A new source that is evaluated before it still takes over all instances of the trap, unless the new definition also has such conditions.
+* Within one source, only the definitions before its first definition that matches the whole trap are listed.
+{page-component-title} never uses the later ones for that trap.
+* If several definitions of one source have the same UEI, the source is listed once for that UEI.
+It is tagged *some traps* only if all of these definitions match only some instances.
+
+The check leaves out these definitions:
+
+* The definitions of the target source `<MIB module name>.events`, because the save replaces them.
+* The catch-all source `opennms.catch-all.events`, because it matches every trap by design.
+* A vendor's fallback for the enterprise-specific traps that it has no own definition for, such as the `.../EnterpriseDefault` definitions of the shipped vendor event files.
+Such a definition has an enterprise ID pattern, no specific type or trap OID, and the generic type 6 or none.
+Like the catch-all, it exists to be replaced by more specific definitions, so the save takes these traps over without a confirmation.
+If it has a priority, or its source is evaluated before an existing `<MIB module name>.events` source, it is listed, because it keeps these traps and the new definitions do not receive them.
+* Disabled definitions, because {page-component-title} does not load them.
+* A generated definition is not checked if its mask has no single enterprise ID, generic type, and specific type, for example after you change one of them to a pattern.
+
+NOTE: The trap check uses the event configuration that {page-component-title} has loaded, which is updated shortly after each change to the event configuration.
+A definition that was disabled or deleted since is not listed, because the check compares its matches with the database.
+A definition that was added, enabled, or changed since is not checked until the update completes.
+The check also ignores the varbinds and other conditions that you add to the new definitions, so it can list a conflict for instances of a trap that the new definition does not take.
 
 [[mib-generate-data-collection]]
 == Generate data collection

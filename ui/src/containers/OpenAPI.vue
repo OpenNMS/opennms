@@ -25,9 +25,7 @@
             ref="doc"
             class="doc"
             render-style="focused"
-            load-fonts="false"
-            regular-font="OpenSans, Helvetica, Arial, sans-serif"
-            mono-font="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+            :color-scheme="colorScheme"
             fetch-credentials="include"
             update-route="false"
             allow-authentication="false"
@@ -41,9 +39,7 @@
             ref="docV1"
             class="doc"
             render-style="focused"
-            load-fonts="false"
-            regular-font="OpenSans, Helvetica, Arial, sans-serif"
-            mono-font="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+            :color-scheme="colorScheme"
             fetch-credentials="include"
             update-route="false"
             allow-authentication="false"
@@ -145,7 +141,7 @@ const fetchSpecs = (): Promise<Specs> => {
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 
 import 'rapidoc'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
@@ -170,15 +166,9 @@ const breadcrumbs = computed<BreadCrumb[]>(() => {
   ]
 })
 
-const getTheme = computed(() => {
-  const theme = appStore.theme
-
-  if (theme === 'open-dark') {
-    return 'dark'
-  }
-
-  return 'light'
-})
+// RapiDoc's colours come from the app's tokens (see the .doc rule below); it only needs to know
+// which of its light or dark defaults to start from.
+const colorScheme = computed<'light' | 'dark'>(() => appStore.theme === 'open-dark' ? 'dark' : 'light')
 
 // Any page overflow lets scrollIntoView scroll the document, so take the space
 // actually left over rather than guessing at the chrome heights.
@@ -322,31 +312,6 @@ const onTabChange = (value: string | number) => {
   }
 }
 
-const setTheme = (element: HTMLElement | null) => {
-  const theme = getTheme.value
-  if (element) {
-    if (theme === 'light') {
-      element.setAttribute('theme', 'light')
-      element.setAttribute('bg-color', '#fff')
-      element.setAttribute('nav-bg-color', '#f4f7fc')
-      element.setAttribute('nav-text-color', '#131736')
-      element.setAttribute('nav-hover-bg-color', '#fff')
-      element.setAttribute('nav-hover-text-color', '#00BFCB')
-      element.setAttribute('nav-accent-color', '#00BFCB')
-      element.setAttribute('primary-color', '#00BFCB')
-    } else {
-      element.setAttribute('theme', 'dark')
-      element.setAttribute('bg-color', '#15182B')
-      element.setAttribute('nav-bg-color', '#0a0c1b')
-      element.setAttribute('nav-text-color', '#fff')
-      element.setAttribute('nav-hover-bg-color', '#3a3d4d')
-      element.setAttribute('nav-hover-text-color', '#fff')
-      element.setAttribute('nav-accent-color', '#b5eff3')
-      element.setAttribute('primary-color', '#00BFCB')
-    }
-  }
-}
-
 const setup = async () => {
   const [openApiSpec] = await fetchSpecs()
 
@@ -356,16 +321,7 @@ const setup = async () => {
   }
 
   doc.value.loadSpec(cloneSpec(openApiSpec))
-  setTheme(document.getElementById('thedoc'))
-  setTheme(document.getElementById('thedocV1'))
-
-  if (v1Rendered) {
-    // re-running for a theme change; loadSpec is what makes RapiDoc pick the colours up
-    await renderV1()
-  }
 }
-
-watch(getTheme, () => setup())
 
 onMounted(async () => {
   setup()
@@ -411,8 +367,31 @@ html.openapi-no-page-scroll {
 </style>
 
 <style scoped lang="scss">
-rapi-doc::part(section-tag) {
-  display: none;
+// RapiDoc 15 is themed by custom properties on its host element. A rule here outranks its own
+// :host defaults, the properties inherit into its shadow DOM, and the .open-light/.open-dark class
+// is on <html>, so the docs follow a theme switch with no re-render.
+.doc {
+  --font-sans: var(--onms-font-family);
+  --heading-font: var(--onms-font-family);
+
+  --background: var(--onms-surface);
+  --foreground: var(--onms-primary-text-on-surface);
+  --heading-color: var(--onms-primary-text-on-surface);
+  --muted-foreground: var(--onms-secondary-text-on-surface);
+  --border: var(--onms-border-on-surface);
+  // set, or RapiDoc's default preset would show its own card and error colours
+  --card: var(--onms-background);
+  --destructive: var(--onms-error);
+
+  --primary: var(--onms-primary);
+  --primary-foreground: var(--onms-primary-text-on-color);
+  --primary-text: var(--onms-primary);
+  --ring: var(--onms-primary);
+
+  --sidebar: var(--onms-background);
+  --sidebar-foreground: var(--onms-primary-text-on-surface);
+  --sidebar-primary: var(--onms-primary);
+  --sidebar-border: var(--onms-border-on-surface);
 }
 
 // height is a fallback only; fitColumnToViewport sets the real one. clip, not

@@ -60,6 +60,7 @@ import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.netmgt.model.events.EventUtils;
 import org.opennms.netmgt.xml.event.Event;
+import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.api.RestUtils;
 import org.slf4j.Logger;
@@ -256,7 +257,7 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
                       <nodeId>258</nodeId>
                     </ipInterface>"""))
                     }),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, or no node matches `nodeCriteria`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Node 999999 was not found."))),
@@ -267,13 +268,9 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
     })
     public OnmsIpInterface getIpInterface(@Parameter(description = "Node identifier: either the database node id or `foreignSource:foreignId`. Both forms are accepted.", example = "Router-Requisition:node1")
                                           @PathParam("nodeCriteria") final String nodeCriteria,
-                                          @Parameter(description = "Literal IPv4 or IPv6 address of the interface.", example = "192.0.2.10")
+                                          @Parameter(description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.10")
                                           @PathParam("ipAddress") final String ipAddress) {
-        final OnmsNode node = m_nodeDao.get(nodeCriteria);
-        if (node == null) {
-            throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
-        }
-        final OnmsIpInterface iface = node.getIpInterfaceByIpAddress(InetAddressUtils.getInetAddress(ipAddress));
+        final OnmsIpInterface iface = findIpInterface(m_nodeDao, nodeCriteria, ipAddress, Status.NOT_FOUND);
         if (iface == null) {
             throw getException(Status.NOT_FOUND, "IP Interface {} was not found on node {}.", ipAddress, nodeCriteria);
         }
@@ -398,7 +395,7 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "At least one field was written. No body."),
             @ApiResponse(responseCode = "304", description = "No key in the body resolved to a writable, unprotected property."),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, or no node matches `nodeCriteria`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Node 999999 was not found."))),
@@ -409,16 +406,12 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
     })
     public Response updateIpInterface(@Parameter(description = "Node identifier: either the database node id or `foreignSource:foreignId`. Both forms are accepted.", example = "Router-Requisition:node1")
                                       @PathParam("nodeCriteria") final String nodeCriteria,
-                                      @Parameter(description = "Literal IPv4 or IPv6 address of the interface.", example = "192.0.2.10")
+                                      @Parameter(description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.10")
                                       @PathParam("ipAddress") final String ipAddress, final MultivaluedMapImpl params) {
         writeLock();
         
         try {
-            final OnmsNode node = m_nodeDao.get(nodeCriteria);
-            if (node == null) {
-                throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
-            }
-            final OnmsIpInterface ipInterface = node.getIpInterfaceByIpAddress(ipAddress);
+            final OnmsIpInterface ipInterface = findIpInterface(m_nodeDao, nodeCriteria, ipAddress, Status.CONFLICT);
             if (ipInterface == null) {
                 throw getException(Status.CONFLICT, "Can't find interface with IP address {} for node {}.", ipAddress, nodeCriteria);
             }
@@ -470,8 +463,8 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
                     asynchronously by provisiond, so the interface is normally still readable for a moment after
                     the 202.
 
-                    Only the node is checked, not whether it has that interface, so a request naming an address
-                    the node does not have is accepted and has no effect.
+                    The interface must exist on the node: an address it does not have is a 404 and publishes
+                    nothing. The event carries the interface's stored address, scope included.
 
                     Removing a node's last IP interface has been observed to delete the node as well: a following
                     request for the node returns 404.""",
@@ -479,10 +472,14 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "202", description = "The delete request was published. No body. Completion is not confirmed."),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, or no node matches `nodeCriteria`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Node 999999 was not found."))),
+            @ApiResponse(responseCode = "404", description = "The node has no interface with that address. No event is sent.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "IP Interface 192.0.2.99 was not found on node 258."))),
             @ApiResponse(responseCode = "500", description = "Publishing `deleteInterface` failed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -490,18 +487,18 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
     })
     public Response deleteIpInterface(@Parameter(description = "Node identifier: either the database node id or `foreignSource:foreignId`. Both forms are accepted.", example = "Router-Requisition:node1")
                                       @PathParam("nodeCriteria") final String nodeCriteria,
-                                      @Parameter(description = "Literal IPv4 or IPv6 address of the interface.", example = "192.0.2.10")
+                                      @Parameter(description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.10")
                                       @PathParam("ipAddress") final String ipAddress) {
         writeLock();
         
         try {
-            final OnmsNode node = m_nodeDao.get(nodeCriteria);
-            if (node == null) {
-                throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
+            final OnmsIpInterface iface = findIpInterface(m_nodeDao, nodeCriteria, ipAddress, Status.NOT_FOUND);
+            if (iface == null) {
+                throw getException(Status.NOT_FOUND, "IP Interface {} was not found on node {}.", ipAddress, nodeCriteria);
             }
             LOG.debug("deleteIpInterface: deleting interface {} from node {}", ipAddress, nodeCriteria);
 
-            Event e = EventUtils.createDeleteInterfaceEvent("OpenNMS.REST", node.getId(), ipAddress, -1, -1L);
+            Event e = EventUtils.createDeleteInterfaceEvent("OpenNMS.REST", iface.getNodeId(), InetAddressUtils.str(iface.getIpAddress()), -1, -1L);
             sendEvent(e);
 
             return Response.accepted().build();

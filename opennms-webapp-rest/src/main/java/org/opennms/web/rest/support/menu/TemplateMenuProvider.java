@@ -66,7 +66,8 @@ public class TemplateMenuProvider implements org.opennms.web.api.MenuProvider, S
         final MainMenu mainMenu = MenuProvider.parseMenuTemplate(path);
 
         if (mainMenu == null) {
-            LOG.warn("No search menu actions available, because menu template '{}' could not be read", path);
+            // MenuTemplateCache has logged why, once for each change of the file.
+            LOG.debug("No search menu actions available, because menu template '{}' could not be read", path);
             return new ArrayList<>();
         }
 

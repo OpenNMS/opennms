@@ -67,7 +67,7 @@ import markerIconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png'
 import markerShadowUrl from 'leaflet/dist/images/marker-shadow.png'
 import { getGeolocationConfig } from '@/services/geolocationService'
 import { useAppStore } from '@/stores/appStore'
-import { DARK_TILE_FILTER } from '@/components/Topology/geo'
+import { DARK_TILE_FILTER } from '@/lib/topology/geo'
 
 /**
  * A small map of one node's position, for the inspector. Matches what the Vaadin

@@ -50,7 +50,7 @@
 <% Bootstrap.with(pageContext)
           .headTitleText(ipAddr)
           .headTitle("Meta-Data")
-          .breadcrumb("Search", "element/index.jsp")
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", ElementConstants.NODE_DETAILS_URI + nodeId)
           .breadcrumbText("Interface", "element/interface.jsp?node=" + nodeId  + "&intf=" + org.opennms.web.api.Util.encode(ipAddr))
           .breadcrumb("Meta-Data")

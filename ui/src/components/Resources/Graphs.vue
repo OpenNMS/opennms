@@ -14,19 +14,21 @@
         <div class="controls-right" v-if="!singleGraphDefinition">
           <OnmsIconButton
             variant="outlined"
-            :icon="DownloadFile"
+            :icon="PdfIcon"
+            iconSize="1rem"
+            tooltip="Download the graphs currently loaded on this page as a PDF"
+            tooltipPosition="bottom"
             data-test="pdf-download-btn"
-            title="Download the graphs currently loaded on this page as a PDF"
             @click="downloadPdf"
           />
-          <FormField class="search-input">
-            <OnmsInputText
-              placeholder="Search"
-              aria-label="Search"
-              :modelValue="searchVal"
-              @update:modelValue="(val) => searchHandler(val as string)"
-            />
-          </FormField>
+          <OnmsSearchInput
+            class="search-input"
+            placeholder="Search graphs"
+            ariaLabel="Search graphs"
+            dataTest="graph-search"
+            :modelValue="searchVal"
+            @update:modelValue="(val) => searchHandler(val ?? '')"
+          />
         </div>
       </div>
       <GraphContainer
@@ -43,8 +45,8 @@
 </template>
 
 <script setup lang="ts">
-import { OnmsIconButton, OnmsInputText } from '@opennms/onms-ui'
-import DownloadFile from '@opennms/onms-ui/icons/action/DownloadFile.vue'
+import { OnmsIconButton, OnmsSearchInput } from '@opennms/onms-ui'
+import PdfIcon from '@opennms/onms-ui/icons/file/Pdf.vue'
 import { computed, onBeforeMount, onMounted, reactive, ref, watch } from 'vue'
 import { useDebounceFn, useScroll } from '@vueuse/core'
 import { useRouter } from 'vue-router'
@@ -55,7 +57,6 @@ import { exportGraphsToPdf } from './utils/graphExport'
 import useSnackbar from '@/composables/useSnackbar'
 import { sub, getUnixTime } from 'date-fns'
 import { StartEndTime } from '@/types'
-import FormField from '@/components/Common/FormField.vue'
 import useSpinner from '@/composables/useSpinner'
 import { UpdateModelFunction } from '@/types'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
@@ -214,16 +215,17 @@ onBeforeMount(() => {
   display: flex;
   justify-content: space-between;
 
+  align-items: center;
+  margin-bottom: 0.75rem;
+
   .controls-right {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 0.75rem;
   }
 
   .search-input {
     width: 230px;
-    margin-top: 5px;
-    margin-bottom: -7px;
   }
 }
 </style>

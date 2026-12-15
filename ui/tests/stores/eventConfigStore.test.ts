@@ -408,7 +408,7 @@ describe('useEventConfigStore', () => {
   it('should maintain state consistency after failed operations', async () => {
     const error = new Error('Network error')
     vi.mocked(filterEventConfigSources).mockRejectedValue(error)
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const initialSources = [...store.sources]
     const initialPagination = { ...store.sourcesPagination }
@@ -418,6 +418,7 @@ describe('useEventConfigStore', () => {
     expect(store.sources).toEqual(initialSources)
     expect(store.sourcesPagination).toEqual(initialPagination)
     expect(store.isLoading).toBe(false)
+    expect(consoleError).toHaveBeenCalled()
   })
 
   it('should show create event config source dialog', () => {
@@ -498,8 +499,9 @@ describe('useEventConfigStore', () => {
     it('startSourcesReorder enters the mode and fetches the ordered list', async () => {
       vi.mocked(getOrderedEventConfigSources).mockResolvedValue([...mockSources, catchAll])
 
-      await store.startSourcesReorder()
+      const result = await store.startSourcesReorder()
 
+      expect(result.success).toBe(true)
       expect(store.sourcesReorderMode).toBe(true)
       expect(store.orderedSources.map(s => s.id)).toEqual(mockSources.map(s => s.id))
       expect(store.catchAllSource?.id).toBe(99)
@@ -508,16 +510,19 @@ describe('useEventConfigStore', () => {
       expect(store.sourcesReorderMode).toBe(false)
     })
 
-    it('fetchOrderedSources failure leaves the reorder mode and says why', async () => {
+    it('fetchOrderedSources failure leaves the reorder mode and returns the message', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       vi.mocked(getOrderedEventConfigSources).mockRejectedValue(new Error('boom'))
 
-      await store.startSourcesReorder()
+      const result = await store.startSourcesReorder()
 
+      expect(result).toEqual({ success: false, message: 'Failed to load the source order. Try again.' })
       expect(store.orderedSources).toEqual([])
       expect(store.catchAllSource).toBeNull()
       // an empty reorder view with no explanation is worse than no reorder view
       expect(store.sourcesReorderMode).toBe(false)
-      expect(mockShowSnackBar).toHaveBeenCalledWith({ msg: 'Failed to load the source order. Try again.', error: true })
+      expect(mockShowSnackBar).not.toHaveBeenCalled()
+      expect(consoleError).toHaveBeenCalled()
     })
 
     it('saveSourcesOrder refreshes the table on success', async () => {

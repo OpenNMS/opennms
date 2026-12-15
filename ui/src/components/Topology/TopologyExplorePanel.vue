@@ -50,7 +50,7 @@
       >
         <OnmsColumn header="" :style="{ width: '2rem' }">
           <template #body="{ data }">
-            <span class="te-dot" :style="{ background: severityColor(data.severity) }" />
+            <span class="te-dot" :style="{ background: severityDotBackground(data.severity) }" />
           </template>
         </OnmsColumn>
         <OnmsColumn field="label" header="Node" sortable />
@@ -107,7 +107,7 @@
       >
         <OnmsColumn header="" :style="{ width: '2rem' }">
           <template #body="{ data }">
-            <span class="te-dot" :style="{ background: severityColor(data.severity) }" />
+            <span class="te-dot" :style="{ background: severityDotBackground(data.severity) }" />
           </template>
         </OnmsColumn>
         <OnmsColumn field="nodeLabel" header="Node" sortable />
@@ -137,8 +137,8 @@
 import { computed, ref, watch } from 'vue'
 import { OnmsColumn, OnmsTable } from '@opennms/onms-ui'
 import { useTopologyStore } from '@/stores/topologyStore'
-import { severityColor } from '@/components/Topology/severity'
-import { nodeIdFromPlacedId } from '@/components/Topology/nodeIds'
+import { severityDotBackground } from '@/components/Topology/severity'
+import { nodeIdFromPlacedId } from '@/lib/topology/nodeIds'
 import { getNodes } from '@/services/nodeService'
 import { getAlarms } from '@/services/alarmService'
 import {
