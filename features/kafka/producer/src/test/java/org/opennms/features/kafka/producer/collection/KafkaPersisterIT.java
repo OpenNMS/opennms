@@ -160,7 +160,7 @@ public class KafkaPersisterIT {
         persister.visitCollectionSet(collectionSet);
         persister.visitCollectionSet(responseTimeCollectionSet);
 
-        await().atMost(1, TimeUnit.MINUTES).pollInterval(15, TimeUnit.SECONDS).until(() -> kafkaConsumer.getCollectionSetValues().size(), equalTo(2));
+        await().atMost(1, TimeUnit.MINUTES).pollInterval(500, TimeUnit.MILLISECONDS).until(() -> kafkaConsumer.getCollectionSetValues().size(), equalTo(2));
         List<CollectionSetProtos.CollectionSetResource> resources = kafkaConsumer.getCollectionSetValues().stream().map(CollectionSetProtos.CollectionSet::getResourceList).flatMap(Collection::stream).collect(Collectors.toList());
         Optional<CollectionSetProtos.CollectionSetResource> responseTimeResource = resources.stream().filter(CollectionSetProtos.CollectionSetResource::hasResponse).findFirst();
         responseTimeResource.ifPresent(resource -> {
@@ -194,7 +194,7 @@ public class KafkaPersisterIT {
         CollectionSet responseTimeCollectionSet = new SingleResourceCollectionSet(latencyCollectionResource, new Date());
         persister.visitCollectionSet(responseTimeCollectionSet);
 
-        await().atMost(1, TimeUnit.MINUTES).pollInterval(15, TimeUnit.SECONDS).until(() -> kafkaConsumer.getCollectionSetValues().size(), equalTo(1));
+        await().atMost(1, TimeUnit.MINUTES).pollInterval(500, TimeUnit.MILLISECONDS).until(() -> kafkaConsumer.getCollectionSetValues().size(), equalTo(1));
         List<CollectionSetProtos.CollectionSetResource> resources = kafkaConsumer.getCollectionSetValues().stream().map(CollectionSetProtos.CollectionSet::getResourceList).flatMap(Collection::stream).collect(Collectors.toList());
         Optional<CollectionSetProtos.CollectionSetResource> responseTimeResource = resources.stream().filter(CollectionSetProtos.CollectionSetResource::hasResponse).findFirst();
         assertThat(responseTimeResource.isPresent(), equalTo(Boolean.TRUE));
@@ -233,7 +233,7 @@ public class KafkaPersisterIT {
         persister.visitCollectionSet(responseTimeCollectionSet);
 
         // Make sure only one resource was persisted
-        await().atMost(1, TimeUnit.MINUTES).pollInterval(15, TimeUnit.SECONDS).until(() -> kafkaConsumer.getCollectionSetValues().size(), equalTo(1));
+        await().atMost(1, TimeUnit.MINUTES).pollInterval(500, TimeUnit.MILLISECONDS).until(() -> kafkaConsumer.getCollectionSetValues().size(), equalTo(1));
         List<CollectionSetProtos.CollectionSetResource> resources = kafkaConsumer.getCollectionSetValues().stream().map(CollectionSetProtos.CollectionSet::getResourceList).flatMap(Collection::stream).collect(Collectors.toList());
         Optional<CollectionSetProtos.CollectionSetResource> responseResource = resources.stream().findFirst();
         assertThat(responseResource.isPresent(), equalTo(Boolean.TRUE));
@@ -262,7 +262,7 @@ public class KafkaPersisterIT {
 
         persister.visitCollectionSet(collectionSet);
 
-        await().atMost(1, TimeUnit.MINUTES).pollInterval(15, TimeUnit.SECONDS).until(() -> kafkaConsumer.getCollectionSetValues().size(), equalTo(1));
+        await().atMost(1, TimeUnit.MINUTES).pollInterval(500, TimeUnit.MILLISECONDS).until(() -> kafkaConsumer.getCollectionSetValues().size(), equalTo(1));
         List<CollectionSetProtos.CollectionSetResource> resources = kafkaConsumer.getCollectionSetValues().stream().map(CollectionSetProtos.CollectionSet::getResourceList).flatMap(Collection::stream).collect(Collectors.toList());
 
         final Optional<CollectionSetProtos.CollectionSetResource> nodeLevelResource = resources.stream().filter(CollectionSetProtos.CollectionSetResource::hasNode).findFirst();

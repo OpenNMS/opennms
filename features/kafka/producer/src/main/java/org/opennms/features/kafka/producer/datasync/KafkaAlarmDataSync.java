@@ -192,7 +192,8 @@ public class KafkaAlarmDataSync implements AlarmDataStore, Runnable {
     public void destroy() {
         closed.set(true);
         if (scheduler != null) {
-            scheduler.shutdown();
+            // Interrupt the start task. It can wait up to 2 minutes for the first forwarded alarm.
+            scheduler.shutdownNow();
             try {
                 scheduler.awaitTermination(2, TimeUnit.MINUTES);
             } catch (final InterruptedException e) {

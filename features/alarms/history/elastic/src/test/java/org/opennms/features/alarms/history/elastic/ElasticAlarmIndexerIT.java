@@ -74,8 +74,10 @@ public class ElasticAlarmIndexerIT {
     @BeforeClass
     public static void classSetUp() {
         MockLogAppender.setupLogging(true, "DEBUG");
-        Awaitility.setDefaultPollDelay(1, TimeUnit.SECONDS);
-        Awaitility.setDefaultPollInterval(5, TimeUnit.SECONDS);
+        Awaitility.setDefaultPollDelay(500, TimeUnit.MILLISECONDS);
+        Awaitility.setDefaultPollInterval(500, TimeUnit.MILLISECONDS);
+        // A search right after the first index operation can fail before the shard of the new index starts. Repeat the search until it succeeds.
+        Awaitility.ignoreExceptionsByDefault();
     }
 
     @Before
