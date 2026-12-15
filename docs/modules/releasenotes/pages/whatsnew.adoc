@@ -212,6 +212,12 @@ Kerberos login now accepts only users of the realms in the new `allowedRealms` p
 If the property is not set, only the default realm is allowed.
 See xref:operation:deep-dive/admin/configuration/external-auth.adoc#kerberos-realms[Kerberos realms].
 
+=== Base URL scheme follows X-Forwarded-Proto
+The `%s` substitution in `opennms.web.base-url`, which the default value `%s://%x%c/` uses, now takes the first value of the `X-Forwarded-Proto` header when it is `http` or `https`, and the scheme of the request otherwise.
+Behind a reverse proxy that terminates TLS and sends `X-Forwarded-Proto: https`, links and redirects in the web UI now use `https` without a custom base URL.
+To keep a fixed scheme, set `opennms.web.base-url` with the scheme written out, for example `http://%x%c/`.
+See xref:reference:configuration/system-properties.adoc[System properties].
+
 === BSF scripts run only from a dedicated directory
 The BSF detector and the BSF monitor now run scripts only from one directory.
 The default directory is `$\{OPENNMS_HOME}/etc/bsf-scripts`; set the `org.opennms.bsf.scriptDir` system property to use a different one.
