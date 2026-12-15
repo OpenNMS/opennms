@@ -192,7 +192,7 @@ curl -u admin:admin -X POST -F upload=@http-datacollection-config.xml \
 | `204` | Write succeeded. No response body.
 | `400` | A failed validation rule, an unparseable upload, or a missing body. The response body carries the reason.
 | `403` | Admin role required.
-| `404` | No such collection, or no configuration is stored.
+| `404` | No such collection. While no configuration is stored, the API shows no collections and the default settings, and the first write stores one.
 | `409` | The name is already taken, or a collectd package uses the collection that is deleted, renamed or dropped by an upload.
 | `412` | `If-Match` no longer matches; the resource changed since it was read.
 | `503` | The collectd configuration could not be read, so a delete, a rename or an upload that could remove a collection in use is refused. Nothing was changed.

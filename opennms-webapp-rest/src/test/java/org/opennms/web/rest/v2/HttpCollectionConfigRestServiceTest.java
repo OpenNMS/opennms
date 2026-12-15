@@ -121,14 +121,58 @@ public class HttpCollectionConfigRestServiceTest {
         }
     }
 
+    // ---------------------------------------------- no configuration stored
+
+    /** What the DAO returns while no configuration is stored. */
+    private void storeNothing() {
+        final HttpDatacollectionConfig empty = new HttpDatacollectionConfig();
+        empty.setRrdRepository("/opt/opennms/share/rrd/snmp/");
+        dao.config = empty;
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     public void listsNothingWhenNoConfigurationIsStored() {
-        dao.config = null;
+        storeNothing();
         try (Response response = restService.getCollections(adminContext())) {
             assertEquals(200, response.getStatus());
             assertTrue(((List<HttpCollectionSummaryDto>) response.getEntity()).isEmpty());
         }
+    }
+
+    @Test
+    public void showsTheDefaultSettingsWhenNoConfigurationIsStored() {
+        storeNothing();
+        try (Response response = restService.getSettings(adminContext())) {
+            assertEquals(200, response.getStatus());
+            assertEquals("/opt/opennms/share/rrd/snmp/", ((HttpCollectionSettingsDto) response.getEntity()).getRrdRepository());
+        }
+    }
+
+    @Test
+    public void findsNoCollectionWhenNoConfigurationIsStored() {
+        storeNothing();
+        try (Response response = restService.getCollection("doc-count", adminContext())) {
+            assertEquals(404, response.getStatus());
+        }
+    }
+
+    @Test
+    public void createsTheFirstCollectionWhenNoConfigurationIsStored() {
+        storeNothing();
+        try (Response response = restService.createCollection(collection("first"), adminContext())) {
+            assertEquals(201, response.getStatus());
+        }
+        assertEquals(List.of("first"), dao.config.getHttpCollection().stream().map(c -> c.getName()).toList());
+    }
+
+    @Test
+    public void uploadsWhenNoConfigurationIsStored() {
+        storeNothing();
+        try (Response response = restService.uploadConfigurationXml(attachment(CONFIG_XML), adminContext())) {
+            assertEquals(200, response.getStatus());
+        }
+        assertEquals(List.of("doc-count", "unused"), dao.config.getHttpCollection().stream().map(c -> c.getName()).toList());
     }
 
     @Test

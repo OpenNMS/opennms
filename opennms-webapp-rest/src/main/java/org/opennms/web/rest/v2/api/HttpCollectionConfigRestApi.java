@@ -115,9 +115,7 @@ public interface HttpCollectionConfigRestApi {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Settings retrieved successfully.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON,
-                            schema = @Schema(implementation = HttpCollectionSettingsDto.class))),
-            @ApiResponse(responseCode = "404", description = "No HTTP collector configuration is stored.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
+                            schema = @Schema(implementation = HttpCollectionSettingsDto.class)))
     })
     Response getSettings(@Context SecurityContext securityContext);
 
@@ -134,8 +132,6 @@ public interface HttpCollectionConfigRestApi {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Settings updated. No response body."),
             @ApiResponse(responseCode = "400", description = "Missing body or a failed validation rule.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
-            @ApiResponse(responseCode = "404", description = "No HTTP collector configuration is stored.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
             @ApiResponse(responseCode = "412", description = "`If-Match` does not match the stored settings.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
@@ -197,8 +193,6 @@ public interface HttpCollectionConfigRestApi {
             @ApiResponse(responseCode = "400", description = "Missing body or a failed validation rule.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "HTTP collection 'doc-count': URI at index 0: url path is required."))),
-            @ApiResponse(responseCode = "404", description = "No HTTP collector configuration is stored.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
             @ApiResponse(responseCode = "409", description = "A collection of that name already exists.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
     })
@@ -294,8 +288,6 @@ public interface HttpCollectionConfigRestApi {
             @ApiResponse(responseCode = "400", description = "`format` was neither `json` nor `xml`.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
             @ApiResponse(responseCode = "403", description = "Admin role required.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
-            @ApiResponse(responseCode = "404", description = "No HTTP collector configuration is stored.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
     })
     Response downloadConfiguration(

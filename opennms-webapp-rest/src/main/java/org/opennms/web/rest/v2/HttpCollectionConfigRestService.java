@@ -72,6 +72,9 @@ import org.springframework.stereotype.Service;
  * collector may be reading it at the same time. Writes are serialized within the webapp, and the ETag check
  * catches the remaining case of a concurrent change made somewhere else.</p>
  *
+ * <p>{@link HttpCollectionConfigDao#getConfig()} never returns null: while no configuration is stored it returns an
+ * empty one, and the first write stores it.</p>
+ *
  * <p>No event is sent after a write: the configuration manager notifies the DAO, which reloads, and the
  * collector looks the collection up on every collection.</p>
  */
@@ -84,7 +87,6 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
     /** Service parameters through which a collectd package selects an HTTP collection, as the collector reads them. */
     static final List<String> COLLECTION_PARAMETERS = List.of("collection", "http-collection");
 
-    private static final String NO_CONFIG_MESSAGE = "HTTP collector configuration not found.";
     private static final String PERSIST_FAILED_MESSAGE = "Failed to persist the HTTP collector configuration.";
 
     static final List<String> SCHEMES = List.of("http", "https");
@@ -113,9 +115,6 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
     public Response getSettings(final SecurityContext securityContext) {
         try {
             final HttpDatacollectionConfig config = httpCollectionConfigDao.getConfig();
-            if (config == null) {
-                return notFound(NO_CONFIG_MESSAGE);
-            }
             final HttpCollectionSettingsDto dto = settingsOf(config);
             final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
             dto.setVersion(etag);
@@ -137,9 +136,6 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
         try {
             synchronized (WRITE_LOCK) {
                 final HttpDatacollectionConfig current = httpCollectionConfigDao.getConfig();
-                if (current == null) {
-                    return notFound(NO_CONFIG_MESSAGE);
-                }
                 final String etag = ThresholdRestSupport.etagOf(objectMapper, settingsOf(current));
                 if (!ThresholdRestSupport.matchesIfMatch(ifMatch, etag)) {
                     return preconditionFailed("The HTTP collector settings have changed since they were read.");
@@ -165,9 +161,6 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
     public Response getCollections(final SecurityContext securityContext) {
         try {
             final HttpDatacollectionConfig config = httpCollectionConfigDao.getConfig();
-            if (config == null) {
-                return Response.ok(new ArrayList<HttpCollectionSummaryDto>()).build();
-            }
             final List<HttpCollectionSummaryDto> summaries = config.getHttpCollection().stream()
                     .map(HttpCollectionConfigMapper::toSummaryDto)
                     .collect(Collectors.toList());
@@ -182,8 +175,7 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
     public Response getCollection(final String name, final SecurityContext securityContext) {
         try {
             final HttpDatacollectionConfig config = httpCollectionConfigDao.getConfig();
-            final Optional<HttpCollectionDto> collection = config == null ? Optional.empty()
-                    : find(HttpCollectionConfigMapper.toDto(config).getCollections(), name);
+            final Optional<HttpCollectionDto> collection = find(HttpCollectionConfigMapper.toDto(config).getCollections(), name);
             if (collection.isEmpty()) {
                 return notFound(unknownCollection(name));
             }
@@ -226,9 +218,6 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
         try {
             synchronized (WRITE_LOCK) {
                 final HttpDatacollectionConfig current = httpCollectionConfigDao.getConfig();
-                if (current == null) {
-                    return notFound(NO_CONFIG_MESSAGE);
-                }
                 final HttpCollectionConfigDto draft = HttpCollectionConfigMapper.toDto(current);
                 final Optional<HttpCollectionDto> existing = find(draft.getCollections(), name);
                 if (existing.isPresent()) {
@@ -265,9 +254,6 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
         try {
             synchronized (WRITE_LOCK) {
                 final HttpDatacollectionConfig current = httpCollectionConfigDao.getConfig();
-                if (current == null) {
-                    return notFound(NO_CONFIG_MESSAGE);
-                }
                 final HttpCollectionConfigDto draft = HttpCollectionConfigMapper.toDto(current);
                 final int index = indexOf(draft.getCollections(), name);
                 if (index < 0) {
@@ -322,9 +308,6 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
         try {
             synchronized (WRITE_LOCK) {
                 final HttpDatacollectionConfig current = httpCollectionConfigDao.getConfig();
-                if (current == null) {
-                    return notFound(NO_CONFIG_MESSAGE);
-                }
                 final HttpCollectionConfigDto draft = HttpCollectionConfigMapper.toDto(current);
                 final int index = indexOf(draft.getCollections(), name);
                 if (index < 0) {
@@ -374,9 +357,6 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
         final byte[] body;
         try {
             final HttpDatacollectionConfig config = httpCollectionConfigDao.getConfig();
-            if (config == null) {
-                return notFound(NO_CONFIG_MESSAGE);
-            }
             body = (isXml
                     ? JaxbUtils.marshal(config)
                     : objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(HttpCollectionConfigMapper.toDto(config)))
