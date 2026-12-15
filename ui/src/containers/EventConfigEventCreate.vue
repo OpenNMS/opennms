@@ -18,8 +18,10 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
+import usePageTitle from '@/composables/usePageTitle'
 import BasicInformation from '@/components/EventConfigEventCreate/BasicInformation.vue'
 import { useEventModificationStore } from '@/stores/eventModificationStore'
 import { CreateEditMode } from '@/types'
@@ -27,6 +29,20 @@ import { OnmsButton } from '@opennms/onms-ui'
 
 const router = useRouter()
 const store = useEventModificationStore()
+
+// One route both creates and edits an event, so the page says which.
+const MODE_TITLES: Partial<Record<CreateEditMode, string>> = {
+  [CreateEditMode.Create]: 'Create Event Configuration',
+  [CreateEditMode.Edit]: 'Edit Event Configuration'
+}
+const mode = computed(() => store.eventModificationState.isEditMode)
+usePageTitle(
+  () => {
+    const event = store.eventModificationState.eventConfigEvent
+    return mode.value === CreateEditMode.Edit ? event?.eventLabel?.trim() || event?.uei : null
+  },
+  () => MODE_TITLES[mode.value]
+)
 
 const goBack = () => {
   if (store.selectedSource?.id) {

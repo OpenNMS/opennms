@@ -26,6 +26,7 @@ import org.opennms.core.xml.JaxbUtils;
 import org.opennms.netmgt.config.api.EventConfDao;
 import org.opennms.netmgt.dao.api.EventConfEventDao;
 import org.opennms.netmgt.dao.api.EventConfGlobalSecurityDao;
+import org.opennms.netmgt.dao.api.EventConfSourceDao;
 import org.opennms.netmgt.model.EventConfEvent;
 import org.opennms.netmgt.model.EventConfGlobalSecurity;
 import org.opennms.netmgt.model.EventConfSource;
@@ -296,5 +297,84 @@ public class EventConfServiceHelper {
         // Attempt to resolve the severity label to a known OnmsSeverity enum.
         // OnmsSeverity.get(String) already defaults to INDETERMINATE if no match is found.
         return OnmsSeverity.get(severity).getLabel();
+    }
+
+    /**
+     * Source name for event definitions created on the fly rather than uploaded. Kept byte-identical to the
+     * name the JSP threshold editor used, so an upgraded system reuses its existing row.
+     */
+    public static final String PROGRAMMATIC_SOURCE_NAME = "opennms.programmatic.events";
+
+    private static final String PROGRAMMATIC_SOURCE_VENDOR = "opennms";
+
+    /**
+     * Saves events into the source reserved for programmatically generated event definitions, creating that
+     * source on first use. The caller must run this in one transaction.
+     *
+     * <p>Used when a threshold names a triggered or rearmed UEI that eventconf does not know yet: without a
+     * definition the daemon would emit an event that raises no alarm and fires no notification, silently.</p>
+     *
+     * <p>An event whose UEI the source already holds is skipped. Callers decide what is missing from the
+     * in-memory eventconf, which only catches up once the asynchronous reload has run, so without this check
+     * two saves in quick succession would both add the same UEI.</p>
+     *
+     * <p>Does not reload: the caller reloads once, after this transaction has committed.</p>
+     *
+     * @param events the event definitions to store
+     * @param username the user the events are attributed to
+     * @return the number of events actually saved
+     */
+    public static int saveProgrammaticEvents(final EventConfSourceDao eventConfSourceDao,
+                                             final EventConfEventDao eventConfEventDao,
+                                             final List<Event> events, final String username) {
+        if (events == null || events.isEmpty()) {
+            return 0;
+        }
+
+        // Lock (and re-read) the source before appending: serializes concurrent callers for the UEI check
+        // below, and keeps the count from being a lost update
+        final EventConfSource source = eventConfSourceDao.lockForUpdate(
+                getOrCreateProgrammaticSource(eventConfSourceDao).getId());
+        final Date now = new Date();
+
+        int saved = 0;
+        for (final Event event : events) {
+            if (!eventConfEventDao.findByUeiAndSourceId(event.getUei(), source.getId()).isEmpty()) {
+                LOG.debug("Programmatic event source already holds {}, not adding it again.", event.getUei());
+                continue;
+            }
+            saveEvent(eventConfEventDao, source, event, username, now);
+            saved++;
+        }
+
+        if (saved > 0) {
+            // Update event count from the table, under the lock
+            source.setEventCount(eventConfEventDao.countBySourceId(source.getId()));
+            eventConfSourceDao.save(source);
+        }
+        return saved;
+    }
+
+    private static EventConfSource getOrCreateProgrammaticSource(final EventConfSourceDao eventConfSourceDao) {
+        EventConfSource source = eventConfSourceDao.findByName(PROGRAMMATIC_SOURCE_NAME);
+        if (source == null) {
+            LOG.info("Creating new programmatic event source: {}", PROGRAMMATIC_SOURCE_NAME);
+            source = new EventConfSource();
+            source.setName(PROGRAMMATIC_SOURCE_NAME);
+            source.setVendor(PROGRAMMATIC_SOURCE_VENDOR);
+            source.setDescription("Programmatically generated events (e.g., from thresholds)");
+            source.setEnabled(true);
+            source.setEventCount(0);
+            source.setUploadedBy("system");
+            final Date now = new Date();
+            source.setCreatedTime(now);
+            source.setLastModified(now);
+
+            // Higher fileOrder is evaluated first, so max + 1 puts programmatic events ahead of all other sources
+            source.setFileOrder(eventConfSourceDao.nextFileOrder());
+
+            eventConfSourceDao.saveOrUpdate(source);
+        }
+        return source;
     }
 }

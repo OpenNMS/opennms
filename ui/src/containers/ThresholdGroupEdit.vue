@@ -43,6 +43,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import FormField from '@/components/Common/FormField.vue'
 import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
@@ -64,6 +65,8 @@ const draft = ref<ThresholdGroup>(getDefaultThresholdGroup())
 
 const isCreate = computed(() => route.name === 'Threshold Group Create')
 const groupName = computed(() => nameFromParam(route.params.name))
+// Only once the route's group has loaded, so not for a group that doesn't exist.
+usePageTitle(() => !isCreate.value && store.currentGroup?.name === groupName.value ? groupName.value : null)
 
 const notFoundMessage = computed(() => {
   if (isCreate.value) {

@@ -38,6 +38,7 @@ import org.junit.Assert;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import org.junit.Rule;
@@ -70,6 +71,7 @@ public class MenuProviderTest {
         assertEquals(1, menu.menus.size());
         assertEquals("Info", menu.menus.get(0).name);
     }
+
     final static String MENU_TEMPLATE_PATH = "src/test/resources/menu/menu-template.json";
 
     final static String[] ADMIN_ROLES = new String[] { "ROLE_ADMIN", "ROLE_FLOW_MANAGER" };
@@ -246,6 +248,44 @@ public class MenuProviderTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    private String writeInfoTemplate() throws Exception {
+        File file = tempFolder.newFile("menu-template.json");
+        Files.write(file.toPath(), "{\"menus\": [{\"name\": \"Info\"}]}".getBytes(StandardCharsets.UTF_8));
+        return file.getAbsolutePath();
+    }
+
+    @Test
+    public void repeatedParsesReturnDistinctObjects() throws Exception {
+        String path = writeInfoTemplate();
+
+        MainMenu a = MenuProvider.parseMenuTemplate(path);
+        MainMenu b = MenuProvider.parseMenuTemplate(path);
+
+        assertNotSame(a, b);
+        assertNotSame(a.menus.get(0), b.menus.get(0));
+    }
+
+    @Test
+    public void mutationsDoNotLeakBetweenCalls() throws Exception {
+        String path = writeInfoTemplate();
+
+        MainMenu a = MenuProvider.parseMenuTemplate(path);
+        a.menus.clear();
+        a.templateName = "changed";
+        MainMenu b = MenuProvider.parseMenuTemplate(path);
+
+        assertEquals(1, b.menus.size());
+        assertEquals("Info", b.menus.get(0).name);
+        assertNull(b.templateName);
+    }
+
+    @Test
+    public void emptyTemplateReturnsNull() throws Exception {
+        File file = tempFolder.newFile("menu-template.json");
+
+        assertNull(MenuProvider.parseMenuTemplate(file.getAbsolutePath()));
     }
 
     private MainMenu parseMainMenu(boolean isZenithConnectEnabled, String[] roles) {

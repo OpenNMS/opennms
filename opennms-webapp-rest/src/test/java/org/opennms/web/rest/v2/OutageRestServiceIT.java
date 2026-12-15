@@ -26,6 +26,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Date;
+import java.util.Set;
+import java.util.TreeSet;
 
 import javax.ws.rs.core.MediaType;
 
@@ -268,6 +270,104 @@ public class OutageRestServiceIT extends AbstractSpringJerseyRestTestCase {
         request.addHeader("Accept", MediaType.APPLICATION_XML);
         final String xml = sendRequest(request, 200);
         assertTrue(xml, xml.contains("<outage-timeline"));
+    }
+
+    /** A resolved outage on another of node1's interfaces, so a window holds outages on two addresses. */
+    private void addOutageOn(final String ipAddress, final String service) {
+        final OnmsMonitoredService svc = m_databasePopulator.getMonitoredServiceDao()
+                .get(m_nodeId, InetAddressUtils.addr(ipAddress), service);
+        m_databasePopulator.getOutageDao().save(new OnmsOutage(new Date(LOST), new Date(LOST + 500L), svc));
+        m_databasePopulator.getOutageDao().flush();
+    }
+
+    private String timelineRequest(final String query, final int expectedStatus) throws Exception {
+        final MockHttpServletRequest request = createRequest(servletContext, GET,
+                "/outages/timeline/" + m_nodeId, parseParamData(query), getUser(), getUserRoles());
+        // With more than one parameter CXF needs the query string as well as the parameters.
+        request.setQueryString(query);
+        request.addHeader("Accept", MediaType.APPLICATION_JSON);
+        return sendRequest(request, expectedStatus);
+    }
+
+    private static Set<String> addressesOf(final JSONArray rows) {
+        final Set<String> result = new TreeSet<>();
+        for (int i = 0; i < rows.length(); i++) {
+            result.add(rows.getJSONObject(i).getString("ipAddress"));
+        }
+        return result;
+    }
+
+    @Test
+    public void testTimelineIpAddressFilter() throws Exception {
+        addOutageOn("192.168.1.2", "ICMP");
+        final String window = "start=" + (LOST - 1000L) + "&end=" + (LOST + 1000L);
+
+        final JSONArray all = outages(new JSONObject(timelineRequest(window, 200)));
+        assertEquals(Set.of("192.168.1.1", "192.168.1.2"), addressesOf(all));
+
+        final JSONArray filtered = outages(new JSONObject(timelineRequest(window + "&ipAddress=192.168.1.1", 200)));
+        assertTrue(filtered.length() > 0);
+        assertEquals(Set.of("192.168.1.1"), addressesOf(filtered));
+    }
+
+    @Test
+    public void testTimelineIpAddressFilterIpv6() throws Exception {
+        addOutageOn("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", "ICMP");
+        final String query = "start=" + (LOST - 1000L) + "&end=" + (LOST + 1000L) + "&ipAddress=fe80::aaaa:bbbb:cccc:dddd%255";
+
+        final JSONArray filtered = outages(new JSONObject(timelineRequest(query, 200)));
+        assertEquals(1, filtered.length());
+        assertEquals(Set.of("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5"), addressesOf(filtered));
+    }
+
+    // A wrong scope matches nothing. No scope matches the node's only interface with that address.
+    @Test
+    public void testTimelineIpAddressFilterHonoursIpv6Scope() throws Exception {
+        timelineRequest("ipAddress=fe80::aaaa:bbbb:cccc:dddd%256", 404);
+        addOutageOn("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", "ICMP");
+        final String query = "start=" + (LOST - 1000L) + "&end=" + (LOST + 1000L) + "&ipAddress=fe80::aaaa:bbbb:cccc:dddd";
+        assertEquals(Set.of("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5"), addressesOf(outages(new JSONObject(timelineRequest(query, 200)))));
+    }
+
+    @Test
+    public void testTimelineIpAddressNotOnNode() throws Exception {
+        // node2's address: never another node's outages.
+        timelineRequest("ipAddress=192.168.2.1", 404);
+    }
+
+    @Test
+    public void testTimelineRejectsMalformedIpAddress() throws Exception {
+        timelineRequest("ipAddress=not-an-ip", 400);
+    }
+
+    // The filter the IP Interface page sends for its Outages panel.
+    @Test
+    public void testOutagesFilteredByNodeAndInterface() throws Exception {
+        addOutageOn("192.168.1.2", "ICMP");
+
+        final JSONObject object = new JSONObject(sendRequest(GET, "/outages",
+                parseParamData("_s=node.id==" + m_nodeId + ";ipInterface.ipAddress==192.168.1.1"), 200));
+        final JSONArray rows = object.getJSONArray("outage");
+        assertTrue(rows.length() > 0);
+        for (int i = 0; i < rows.length(); i++) {
+            assertEquals("192.168.1.1", rows.getJSONObject(i).getString("ipAddress"));
+        }
+    }
+
+    // FIQL values are URL-encoded inside the expression (CXF search.decode.values=true), as the UI's
+    // lib/fiql does, and the query string is encoded again: the scope's '%' is sent as %2525.
+    @Test
+    public void testOutagesFilteredByNodeAndScopedIpv6Interface() throws Exception {
+        addOutageOn("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", "ICMP");
+
+        final JSONObject object = new JSONObject(sendRequest(GET, "/outages",
+                parseParamData("_s=node.id==" + m_nodeId + ";ipInterface.ipAddress==fe80::aaaa:bbbb:cccc:dddd%25255"), 200));
+        final JSONArray rows = object.getJSONArray("outage");
+        assertEquals(1, rows.length());
+        assertEquals("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", rows.getJSONObject(0).getString("ipAddress"));
+
+        sendRequest(GET, "/outages",
+                parseParamData("_s=node.id==" + m_nodeId + ";ipInterface.ipAddress==fe80::aaaa:bbbb:cccc:dddd%25256"), 204);
     }
 
     // TODO Needs some work

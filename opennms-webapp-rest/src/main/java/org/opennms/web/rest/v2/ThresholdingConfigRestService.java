@@ -25,16 +25,10 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import javax.ws.rs.core.Response;
@@ -46,20 +40,16 @@ import org.apache.cxf.jaxrs.ext.multipart.Attachment;
 import org.codehaus.jackson.map.ObjectMapper;
 import org.opennms.core.xml.JaxbUtils;
 import org.opennms.features.config.exception.ValidationException;
-import org.opennms.netmgt.config.dao.thresholding.api.WriteableThreshdDao;
-import org.opennms.netmgt.config.dao.thresholding.api.WriteableThresholdingDao;
-import org.opennms.netmgt.config.threshd.Basethresholddef;
 import org.opennms.netmgt.config.threshd.FilterOperator;
 import org.opennms.netmgt.config.threshd.Group;
-import org.opennms.netmgt.config.threshd.Package;
-import org.opennms.netmgt.config.threshd.Parameter;
-import org.opennms.netmgt.config.threshd.ThreshdConfiguration;
 import org.opennms.netmgt.config.threshd.ThresholdType;
 import org.opennms.netmgt.config.threshd.ThresholdingConfig;
 import org.opennms.netmgt.dao.api.ResourceDao;
-import org.opennms.netmgt.events.api.EventProxy;
-import org.opennms.netmgt.model.OnmsResourceType;
 import org.opennms.netmgt.dao.support.GenericIndexResourceType;
+import org.opennms.netmgt.model.OnmsResourceType;
+import org.opennms.netmgt.threshd.api.config.ThresholdConfigException;
+import org.opennms.netmgt.threshd.api.config.ThresholdGroupInfo;
+import org.opennms.netmgt.threshd.api.config.ThresholdGroupService;
 import org.opennms.web.api.Authentication;
 import org.opennms.web.rest.v2.api.ThresholdingConfigRestApi;
 import org.opennms.web.rest.v2.mapper.ThresholdingConfigMapper;
@@ -71,7 +61,6 @@ import org.opennms.web.rest.v2.model.ThresholdingMetadataDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import com.google.common.collect.Multimap;
@@ -84,54 +73,32 @@ import com.google.common.collect.TreeMultimap;
  * no identity in the schema and can only be addressed by its index, and every {@code saveConfig()} triggers
  * a synchronous reload that replaces the whole object graph. Index-addressed sub-resources would therefore
  * hand out positions that go stale the moment anyone else writes.</p>
+ *
+ * <p>This class maps between the REST representation and {@link ThresholdGroupService}, which holds the
+ * rules and stores the configuration.</p>
  */
 @Service
 public class ThresholdingConfigRestService implements ThresholdingConfigRestApi {
 
     private static final Logger LOG = LoggerFactory.getLogger(ThresholdingConfigRestService.class);
 
-
-    /** Service parameter through which a threshd package binds a service to a threshold group. */
-    static final String THRESHOLDING_GROUP_PARAMETER = "thresholding-group";
-    private static final String NO_CONFIG_MESSAGE = "Thresholding configuration not found.";
-
     // The REST stack is wired to the codehaus JsonProvider, so the download endpoint has to serialize with
     // the same mapper the response bodies use.
     private static final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
-    private WriteableThresholdingDao thresholdingDao;
-
-    @Autowired
-    private WriteableThreshdDao threshdDao;
+    private ThresholdGroupService thresholdGroupService;
 
     @Autowired
     private ResourceDao resourceDao;
-
-    @Autowired
-    private ThresholdUeiService thresholdUeiService;
-
-    @Autowired
-    private EventConfPersistenceService eventConfPersistenceService;
-
-    @Autowired
-    @Qualifier("eventProxy")
-    private EventProxy eventProxy;
 
     // ------------------------------------------------------------------- reads
 
     @Override
     public Response getThresholdGroups(final SecurityContext securityContext) {
         try {
-            final ThresholdingConfig merged = thresholdingDao.getReadOnlyConfig();
-            if (merged == null) {
-                return Response.ok(new ArrayList<ThresholdGroupSummaryDto>()).build();
-            }
-
-            final Set<String> writeableNames = writeableGroupNames();
-            final List<ThresholdGroupSummaryDto> summaries = merged.getGroups().stream()
-                    .sorted(Comparator.comparing(Group::getName, Comparator.nullsLast(String::compareTo)))
-                    .map(group -> ThresholdingConfigMapper.toSummaryDto(group, !writeableNames.contains(group.getName())))
+            final List<ThresholdGroupSummaryDto> summaries = thresholdGroupService.getGroups().stream()
+                    .map(info -> ThresholdingConfigMapper.toSummaryDto(info.getGroup(), info.isReadOnly()))
                     .collect(Collectors.toList());
 
             return Response.ok(summaries).build();
@@ -144,14 +111,13 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
     @Override
     public Response getThresholdGroup(final String groupName, final SecurityContext securityContext) {
         try {
-            final ThresholdingConfig merged = thresholdingDao.getReadOnlyConfig();
-            final Optional<Group> group = findGroup(merged, groupName);
+            final Optional<ThresholdGroupInfo> group = thresholdGroupService.getGroup(groupName);
             if (group.isEmpty()) {
-                return Response.status(Status.NOT_FOUND).entity(unknownGroup(groupName)).build();
+                return Response.status(Status.NOT_FOUND)
+                        .entity("Threshold group '" + groupName + "' does not exist.").build();
             }
 
-            final boolean readOnly = !writeableGroupNames().contains(groupName);
-            final ThresholdGroupDto dto = ThresholdingConfigMapper.toDto(group.get(), readOnly);
+            final ThresholdGroupDto dto = ThresholdingConfigMapper.toDto(group.get().getGroup(), group.get().isReadOnly());
             final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
             dto.setVersion(etag);
 
@@ -222,48 +188,19 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
         }
 
         final String groupName = group.getName().trim();
-        final AtomicReference<Response> failure = new AtomicReference<>();
-        final AtomicBoolean eventsCreated = new AtomicBoolean();
 
         try {
-            thresholdingDao.withWriteLock(config -> {
-                if (config == null) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build());
-                    return;
-                }
-                final Response conflict = nameConflict(config, groupName);
-                if (conflict != null) {
-                    failure.set(conflict);
-                    return;
-                }
-
-                final Group entity = ThresholdingConfigMapper.toEntity(group);
-                eventsCreated.set(thresholdUeiService.ensureUeisInEventConf(entity.getThresholdsAndExpressions()));
-
-                final List<Group> groups = new ArrayList<>(config.getGroups());
-                groups.add(entity);
-                // setGroups rebuilds the name index; mutating the list in place would leave it stale.
-                config.setGroups(groups);
-
-                thresholdingDao.saveConfig();
-            });
+            thresholdGroupService.createGroup(ThresholdRestSupport.ORIGIN, ThresholdingConfigMapper.toEntity(group));
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
             LOG.warn("Threshold group {} failed schema validation.", groupName, e);
             return Response.status(Status.BAD_REQUEST).entity(e.getMessage()).build();
         } catch (final Exception e) {
             LOG.error("Failed to create threshold group {}.", groupName, e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Failed to persist thresholding configuration.").build();
-        } finally {
-            // Also after a failed save: the definitions are committed either way, and until the reload
-            // eventconf would neither use them nor know not to create them again.
-            reloadEventConfIf(eventsCreated.get());
         }
 
-        if (failure.get() != null) {
-            return failure.get();
-        }
-
-        sendConfigChanged();
         return Response.created(UriBuilder.fromPath("thresholding/groups/{name}").build(groupName)).build();
     }
 
@@ -275,152 +212,33 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
             return Response.status(Status.BAD_REQUEST).entity(validationMessage).build();
         }
 
-        final String newName = group.getName().trim();
-        final boolean renamed = !newName.equals(groupName);
-        final AtomicReference<Response> failure = new AtomicReference<>();
-        final AtomicBoolean eventsCreated = new AtomicBoolean();
-
         try {
-            thresholdingDao.withWriteLock(config -> {
-                if (config == null) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build());
-                    return;
-                }
-
-                final Optional<Group> existing = findGroup(config, groupName);
-                if (existing.isEmpty()) {
-                    failure.set(readOnlyOrNotFound(groupName));
-                    return;
-                }
-                if (renamed) {
-                    final Response conflict = nameConflict(config, newName);
-                    if (conflict != null) {
-                        failure.set(conflict);
-                        return;
-                    }
-                    // Packages contributed by extensions cannot be rewritten, so they would be left pointing
-                    // at a group that no longer exists.
-                    final Set<String> extensionUsers = extensionPackagesReferencing(groupName);
-                    if (!extensionUsers.isEmpty()) {
-                        failure.set(Response.status(Status.CONFLICT)
-                                .entity("Threshold group '" + groupName + "' cannot be renamed: it is used by threshd "
-                                        + "packages provided by an extension: " + String.join(", ", extensionUsers) + ".")
-                                .build());
-                        return;
-                    }
-                }
-
-                final String currentEtag = ThresholdRestSupport.etagOf(objectMapper,
-                        ThresholdingConfigMapper.toDto(existing.get(), false));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, currentEtag)) {
-                    failure.set(Response.status(Status.PRECONDITION_FAILED)
-                            .entity("Threshold group '" + groupName + "' has changed since it was read.").build());
-                    return;
-                }
-
-                final Group entity = ThresholdingConfigMapper.toEntity(group);
-                eventsCreated.set(thresholdUeiService.ensureUeisInEventConf(entity.getThresholdsAndExpressions()));
-
-                final List<Group> previousGroups = new ArrayList<>(config.getGroups());
-                final List<Group> groups = new ArrayList<>();
-                for (final Group candidate : previousGroups) {
-                    groups.add(groupName.equals(candidate.getName()) ? entity : candidate);
-                }
-                config.setGroups(groups);
-
-                if (renamed) {
-                    // Lock order: thresholding, then threshd. Nothing takes them the other way round.
-                    threshdDao.withWriteLock(threshd -> {
-                        final boolean referenced = renameReferences(threshd, groupName, newName);
-                        thresholdingDao.saveConfig();
-                        if (!referenced) {
-                            return;
-                        }
-                        try {
-                            threshdDao.saveConfig();
-                        } catch (final RuntimeException e) {
-                            // The group is already stored under its new name; put the old one back so the
-                            // packages that still use it keep working.
-                            restoreGroups(config, previousGroups, e);
-                            throw e;
-                        }
-                    });
-                } else {
-                    thresholdingDao.saveConfig();
-                }
-            });
+            thresholdGroupService.updateGroup(ThresholdRestSupport.ORIGIN, groupName, ThresholdingConfigMapper.toEntity(group), matches(ifMatch));
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
             LOG.warn("Threshold group {} failed schema validation.", groupName, e);
             return Response.status(Status.BAD_REQUEST).entity(e.getMessage()).build();
         } catch (final Exception e) {
             LOG.error("Failed to update threshold group {}.", groupName, e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Failed to persist thresholding configuration.").build();
-        } finally {
-            // Also after a failed save: the definitions are committed either way, and until the reload
-            // eventconf would neither use them nor know not to create them again.
-            reloadEventConfIf(eventsCreated.get());
         }
 
-        if (failure.get() != null) {
-            return failure.get();
-        }
-
-        // One notification covers both documents: the thresholding sets are rebuilt from both either way.
-        sendConfigChanged();
         return Response.noContent().build();
     }
 
     @Override
     public Response deleteThresholdGroup(final String groupName, final String ifMatch,
                                          final SecurityContext securityContext) {
-        final AtomicReference<Response> failure = new AtomicReference<>();
-
         try {
-            thresholdingDao.withWriteLock(config -> {
-                if (config == null) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build());
-                    return;
-                }
-
-                final Optional<Group> existing = findGroup(config, groupName);
-                if (existing.isEmpty()) {
-                    failure.set(readOnlyOrNotFound(groupName));
-                    return;
-                }
-
-                final String currentEtag = ThresholdRestSupport.etagOf(objectMapper,
-                        ThresholdingConfigMapper.toDto(existing.get(), false));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, currentEtag)) {
-                    failure.set(Response.status(Status.PRECONDITION_FAILED)
-                            .entity("Threshold group '" + groupName + "' has changed since it was read.").build());
-                    return;
-                }
-
-                final Set<String> users = packagesReferencing(threshdDao.getReadOnlyConfig(), groupName);
-                if (!users.isEmpty()) {
-                    failure.set(Response.status(Status.CONFLICT)
-                            .entity("Threshold group '" + groupName + "' is used by threshd packages: "
-                                    + String.join(", ", users) + ".").build());
-                    return;
-                }
-
-                final List<Group> groups = config.getGroups().stream()
-                        .filter(candidate -> !groupName.equals(candidate.getName()))
-                        .collect(Collectors.toList());
-                config.setGroups(groups);
-
-                thresholdingDao.saveConfig();
-            });
+            thresholdGroupService.deleteGroup(ThresholdRestSupport.ORIGIN, groupName, matches(ifMatch));
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final Exception e) {
             LOG.error("Failed to delete threshold group {}.", groupName, e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Failed to persist thresholding configuration.").build();
         }
 
-        if (failure.get() != null) {
-            return failure.get();
-        }
-
-        sendConfigChanged();
         return Response.noContent().build();
     }
 
@@ -439,10 +257,7 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
 
         final byte[] body;
         try {
-            final ThresholdingConfig config = thresholdingDao.getWriteableConfig();
-            if (config == null) {
-                return Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build();
-            }
+            final ThresholdingConfig config = thresholdGroupService.getStoredConfig();
 
             if (isXml) {
                 body = JaxbUtils.marshal(config).getBytes(StandardCharsets.UTF_8);
@@ -453,6 +268,8 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
                         .collect(Collectors.toList()));
                 body = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(dto).getBytes(StandardCharsets.UTF_8);
             }
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final Exception e) {
             LOG.error("Error serializing the thresholding configuration.", e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Error retrieving the thresholding configuration.").build();
@@ -514,243 +331,29 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
             return Response.status(Status.BAD_REQUEST).entity("Invalid thresholding " + fileType + " configuration.").build();
         }
 
-        final Set<String> uploadedNames = new HashSet<>();
-        for (final Group group : groups) {
-            if (!uploadedNames.add(group.getName())) {
-                return Response.status(Status.BAD_REQUEST)
-                        .entity("The uploaded configuration contains threshold group '" + group.getName() + "' more than once.")
-                        .build();
-            }
-        }
-
-        final AtomicReference<Response> failure = new AtomicReference<>();
-        final AtomicBoolean eventsCreated = new AtomicBoolean();
-
         try {
-            thresholdingDao.withWriteLock(config -> {
-                if (config == null) {
-                    failure.set(Response.status(Status.NOT_FOUND).entity(NO_CONFIG_MESSAGE).build());
-                    return;
-                }
-
-                final Set<String> extensionGroups = extensionGroupNames(config);
-                for (final String name : uploadedNames) {
-                    if (extensionGroups.contains(name)) {
-                        failure.set(extensionConflict(name));
-                        return;
-                    }
-                }
-
-                // The same rule as for a delete: a group a package still uses must not disappear.
-                final Map<String, Set<String>> missing = new LinkedHashMap<>();
-                final ThreshdConfiguration threshd = threshdDao.getReadOnlyConfig();
-                if (threshd != null) {
-                    for (final Package pkg : threshd.getPackages()) {
-                        for (final String name : groupsReferencedBy(pkg)) {
-                            if (!uploadedNames.contains(name) && !extensionGroups.contains(name)) {
-                                missing.computeIfAbsent(name, k -> new LinkedHashSet<>()).add(pkg.getName());
-                            }
-                        }
-                    }
-                }
-                if (!missing.isEmpty()) {
-                    failure.set(Response.status(Status.CONFLICT)
-                            .entity("The uploaded configuration drops threshold groups that threshd packages still use: "
-                                    + missing.entrySet().stream()
-                                            .map(e -> "'" + e.getKey() + "' (used by " + String.join(", ", e.getValue()) + ")")
-                                            .collect(Collectors.joining(", ")) + ".")
-                            .build());
-                    return;
-                }
-
-                final List<Basethresholddef> defs = new ArrayList<>();
-                groups.forEach(group -> defs.addAll(group.getThresholdsAndExpressions()));
-                eventsCreated.set(thresholdUeiService.ensureUeisInEventConf(defs));
-
-                config.setGroups(groups);
-                thresholdingDao.saveConfig();
-            });
+            thresholdGroupService.replaceGroups(ThresholdRestSupport.ORIGIN, groups);
+        } catch (final ThresholdConfigException e) {
+            return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
             LOG.warn("The uploaded thresholding configuration failed schema validation.", e);
             return Response.status(Status.BAD_REQUEST).entity(e.getMessage()).build();
         } catch (final Exception e) {
             LOG.error("Failed to persist the uploaded thresholding configuration.", e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity("Failed to persist thresholding configuration.").build();
-        } finally {
-            reloadEventConfIf(eventsCreated.get());
         }
 
-        if (failure.get() != null) {
-            return failure.get();
-        }
-
-        sendConfigChanged();
         return Response.ok().build();
     }
 
     // ------------------------------------------------------------------ helpers
 
     /**
-     * Reloads eventconf into memory once per request, and only when the request created event definitions.
-     * Done here rather than per event: the reload is asynchronous and re-reads every event from the database.
+     * The test that tells the service whether the stored group is still the one the client read. The entity
+     * tag is derived from the REST representation, so it is computed here and not in the service.
      */
-    private void reloadEventConfIf(final boolean eventsCreated) {
-        if (eventsCreated) {
-            eventConfPersistenceService.reloadEventsIntoMemory();
-        }
-    }
-
-    private Set<String> writeableGroupNames() {
-        final ThresholdingConfig writeable = thresholdingDao.getWriteableConfig();
-        if (writeable == null) {
-            return Set.of();
-        }
-        return writeable.getGroups().stream()
-                .map(Group::getName)
-                .filter(java.util.Objects::nonNull)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-    }
-
-    /**
-     * {@code ThresholdingConfig.getGroup} throws on an unknown name rather than returning null, which would
-     * turn every typo into a 500.
-     */
-    private static Optional<Group> findGroup(final ThresholdingConfig config, final String groupName) {
-        if (config == null || groupName == null) {
-            return Optional.empty();
-        }
-        return config.getGroups().stream()
-                .filter(group -> groupName.equals(group.getName()))
-                .findFirst();
-    }
-
-    /**
-     * Distinguishes "there is no such group" from "the group exists but is contributed by an extension", so
-     * the client is not told to create something that is already there.
-     */
-    private Response readOnlyOrNotFound(final String groupName) {
-        final ThresholdingConfig merged = thresholdingDao.getReadOnlyConfig();
-        if (findGroup(merged, groupName).isPresent()) {
-            return Response.status(Status.FORBIDDEN)
-                    .entity("Threshold group '" + groupName + "' is provided by an extension and cannot be modified.").build();
-        }
-        return Response.status(Status.NOT_FOUND).entity(unknownGroup(groupName)).build();
-    }
-
-    private static String unknownGroup(final String groupName) {
-        return "Threshold group '" + groupName + "' does not exist.";
-    }
-
-    /**
-     * Returns a 409 when {@code name} is taken, either by a stored group or by one an extension provides. The
-     * merged view keeps whichever duplicate comes last, so a clash with an extension group would silently
-     * shadow one of the two definitions.
-     */
-    private Response nameConflict(final ThresholdingConfig draft, final String name) {
-        if (findGroup(draft, name).isPresent()) {
-            return Response.status(Status.CONFLICT).entity("Threshold group '" + name + "' already exists.").build();
-        }
-        if (extensionGroupNames(draft).contains(name)) {
-            return extensionConflict(name);
-        }
-        return null;
-    }
-
-    private static Response extensionConflict(final String name) {
-        return Response.status(Status.CONFLICT)
-                .entity("Threshold group '" + name + "' already exists and is provided by an extension.").build();
-    }
-
-    /** Names of the groups only extensions provide: in the merged view, but not stored. */
-    private Set<String> extensionGroupNames(final ThresholdingConfig draft) {
-        final ThresholdingConfig merged = thresholdingDao.getReadOnlyConfig();
-        if (merged == null) {
-            return Set.of();
-        }
-        final Set<String> stored = new HashSet<>();
-        final ThresholdingConfig writeable = thresholdingDao.getWriteableConfig();
-        if (writeable != null) {
-            writeable.getGroups().forEach(group -> stored.add(group.getName()));
-        }
-        if (draft != null) {
-            draft.getGroups().forEach(group -> stored.add(group.getName()));
-        }
-        return merged.getGroups().stream()
-                .map(Group::getName)
-                .filter(name -> name != null && !stored.contains(name))
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-    }
-
-    /** Names of the threshd packages, stored or provided by an extension, whose services use {@code groupName}. */
-    static Set<String> packagesReferencing(final ThreshdConfiguration threshd, final String groupName) {
-        if (threshd == null) {
-            return Set.of();
-        }
-        return threshd.getPackages().stream()
-                .filter(pkg -> groupsReferencedBy(pkg).contains(groupName))
-                .map(Package::getName)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-    }
-
-    private Set<String> extensionPackagesReferencing(final String groupName) {
-        final Set<String> users = new LinkedHashSet<>(packagesReferencing(threshdDao.getReadOnlyConfig(), groupName));
-        users.removeAll(packagesReferencing(threshdDao.getWriteableConfig(), groupName));
-        return users;
-    }
-
-    private static Set<String> groupsReferencedBy(final Package pkg) {
-        final Set<String> names = new LinkedHashSet<>();
-        for (final org.opennms.netmgt.config.threshd.Service service : pkg.getServices()) {
-            for (final Parameter parameter : service.getParameters()) {
-                if (THRESHOLDING_GROUP_PARAMETER.equals(parameter.getKey()) && parameter.getValue() != null) {
-                    names.add(parameter.getValue());
-                }
-            }
-        }
-        return names;
-    }
-
-    /**
-     * Points every {@code thresholding-group} parameter in the threshd draft that names {@code oldName} at
-     * {@code newName}. The draft is a private copy, so editing it in place is safe.
-     *
-     * @return whether any parameter was changed
-     */
-    private static boolean renameReferences(final ThreshdConfiguration threshd, final String oldName, final String newName) {
-        if (threshd == null) {
-            return false;
-        }
-        boolean changed = false;
-        for (final Package pkg : threshd.getPackages()) {
-            for (final org.opennms.netmgt.config.threshd.Service service : pkg.getServices()) {
-                for (final Parameter parameter : service.getParameters()) {
-                    if (THRESHOLDING_GROUP_PARAMETER.equals(parameter.getKey()) && oldName.equals(parameter.getValue())) {
-                        parameter.setValue(newName);
-                        changed = true;
-                    }
-                }
-            }
-        }
-        return changed;
-    }
-
-    private void restoreGroups(final ThresholdingConfig config, final List<Group> previousGroups, final RuntimeException cause) {
-        try {
-            config.setGroups(previousGroups);
-            thresholdingDao.saveConfig();
-        } catch (final RuntimeException e) {
-            LOG.error("Could not restore the thresholding configuration after the threshd save failed; threshd "
-                    + "packages may now reference a threshold group that no longer exists.", e);
-            cause.addSuppressed(e);
-        }
-    }
-
-    private void sendConfigChanged() {
-        try {
-            ThresholdRestSupport.sendConfigChangedEvent(eventProxy);
-        } catch (final Exception e) {
-            // The configuration is already stored at this point, so failing the request would be misleading.
-            LOG.warn("Saved the thresholding configuration but could not tell the thresholding service it changed.", e);
-        }
+    private static Predicate<Group> matches(final String ifMatch) {
+        return existing -> ThresholdRestSupport.matchesIfMatch(ifMatch,
+                ThresholdRestSupport.etagOf(objectMapper, ThresholdingConfigMapper.toDto(existing, false)));
     }
 }

@@ -577,6 +577,23 @@
       <groupId>org.opennms</groupId>
       <artifactId>opennms-services</artifactId>
     </dependency>
+    <!-- sshd-osgi is shared from lib/ with the OSGi container (see custom.properties) and
+         loads BouncyCastle from its own class loader, so these must sit next to it in lib/ -->
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcprov-jdk18on</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcutil-jdk18on</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcpkix-jdk18on</artifactId>
+      <scope>runtime</scope>
+    </dependency>
     <dependency>
       <groupId>org.opennms.features.ticketing</groupId>
       <artifactId>org.opennms.features.ticketing.api</artifactId>

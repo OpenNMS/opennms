@@ -157,8 +157,7 @@
         <bundle>wrap:mvn:org.owasp.encoder/encoder/${owaspEncoderVersion}$Bundle-SymbolicName=org.owasp.encoder&amp;Bundle-Version=${owaspEncoderVersion}&amp;Export-Package=org.owasp.encoder</bundle>
     </feature>
     <feature name="owasp-html-sanitizer" version="${owaspHtmlSanitizerVersion}" description="OWASP :: HTML Sanitizer">
-        <feature version="${guavaOsgiVersion}">guava</feature>
-        <bundle>wrap:mvn:com.googlecode.owasp-java-html-sanitizer/owasp-java-html-sanitizer/${owaspHtmlSanitizerVersion}$overwrite=merge&amp;Import-Package=javax.annotation;version=!,*</bundle>
+        <bundle>mvn:com.googlecode.owasp-java-html-sanitizer/owasp-java-html-sanitizer/${owaspHtmlSanitizerVersion}</bundle>
     </feature>
     <feature name="postgresql" version="${postgresqlVersion}" description="PostgreSQL :: JDBC Driver">
         <feature>pax-jdbc-spec</feature>
@@ -221,6 +220,7 @@
     </feature>
 
     <feature name="opennms-util" version="${project.version}" description="OpenNMS :: Util">
+        <feature version="${guavaOsgiVersion}">guava</feature>
         <feature>owasp-encoder</feature>
         <feature>owasp-html-sanitizer</feature>
         <feature>commons-io</feature>
@@ -592,6 +592,7 @@
         <feature>opennms-icmp-api</feature>
         <feature>java-native-access</feature>
         <bundle>mvn:org.opennms.core/org.opennms.core.icmp-jna/${project.version}</bundle>
+        <bundle>mvn:org.opennms.core/org.opennms.core.icmp-ffm/${project.version}</bundle>
         <bundle>mvn:org.opennms/opennms-icmp-jna/${project.version}</bundle>
     </feature>
     <feature name="opennms-icmp-jni" version="${project.version}" description="OpenNMS :: ICMP :: JNI">
@@ -711,6 +712,10 @@
         <feature>opennms-dao-api</feature>
         <feature>opennms-collection-api</feature>
         <bundle>mvn:org.opennms.features.collection/org.opennms.features.collection.thresholding.api/${project.version}</bundle>
+    </feature>
+    <!-- Core only: the DAO that these commands use does not exist on Sentinel or Minion. -->
+    <feature name="opennms-trapd-config-shell" description="OpenNMS :: Features :: Events :: Trapd Config Shell" version="${project.version}">
+        <bundle>mvn:org.opennms.features.events/org.opennms.features.events.trapd-config-shell/${project.version}</bundle>
     </feature>
     <feature name="opennms-trapd" version="${project.version}" description="OpenNMS :: Trapd">
         <feature version="[5.3,5.4)">spring</feature>
@@ -1595,6 +1600,11 @@
 
     <feature name="opennms-threshold-states-shell" description="OpenNMS :: Features :: Collection :: Thresholding :: Shell" version="${project.version}">
         <bundle>mvn:org.opennms.features.collection/org.opennms.features.collection.thresholding.shell/${project.version}</bundle>
+    </feature>
+
+    <!-- Core only: the services that these commands use do not exist on Sentinel or Minion. -->
+    <feature name="opennms-threshold-config-shell" description="OpenNMS :: Features :: Collection :: Thresholding :: Config Shell" version="${project.version}">
+        <bundle>mvn:org.opennms.features.collection/org.opennms.features.collection.thresholding.config.shell/${project.version}</bundle>
     </feature>
 
     <feature name="opennms-core-ipc-grpc-server" description="OpenNMS :: Core :: IPC :: GRPC :: Server" version="${project.version}">

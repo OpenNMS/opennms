@@ -1,3 +1,3 @@
 <template>
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11,9v3a1,1,0,1,0,2,0V9a1,1,0,0,0-2,0Z"></path><path d="M21.4,10.54l-7.95-8a2.11,2.11,0,0,0-2.9,0l-8,8a2.05,2.05,0,0,0,0,2.9l8,8a2.05,2.05,0,0,0,2.9,0l8-8a2.05,2.05,0,0,0,0-2.9ZM20,12h0l-8,8L4,12l8-8,8,8A0,0,0,0,1,20,12Z"></path><rect x="11" y="13.99" width="2" height="2" rx="0.65"></rect></svg>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="4.66" y="10.68" width="14.68" height="2.64" rx="1.32" transform="rotate(45 12 12)"></rect><rect x="4.66" y="10.68" width="14.68" height="2.64" rx="1.32" transform="rotate(-45 12 12)"></rect></svg>
 </template>

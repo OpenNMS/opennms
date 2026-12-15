@@ -23,20 +23,17 @@ package org.opennms.web.rest.v2;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
 
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
 import javax.ws.rs.core.SecurityContext;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.jaxrs.ext.multipart.Attachment;
 import org.codehaus.jackson.map.ObjectMapper;
 import org.opennms.core.xml.JaxbUtils;
 import org.opennms.features.config.exception.ValidationException;
 import org.opennms.netmgt.config.trapd.Snmpv3User;
+import org.opennms.netmgt.config.trapd.TrapdConfigRules;
 import org.opennms.netmgt.config.trapd.TrapdConfiguration;
 import org.opennms.netmgt.dao.api.TrapdConfigDao;
 import org.opennms.web.api.Authentication;
@@ -53,9 +50,6 @@ import org.springframework.stereotype.Service;
 public class TrapdRestService implements TrapdRestApi {
 
     private static final Logger LOG = LoggerFactory.getLogger(TrapdRestService.class);
-    private static final Set<String> AUTH_PROTOCOLS = new HashSet<>(Arrays.asList("MD5", "SHA", "SHA-224", "SHA-256", "SHA-512"));
-    private static final Set<String> PRIVACY_PROTOCOLS = new HashSet<>(Arrays.asList("DES", "AES", "AES192", "AES256"));
-    private static final int MIN_PASSPHRASE_BYTES = 8;
     private static final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
@@ -255,134 +249,24 @@ public class TrapdRestService implements TrapdRestApi {
      * @return an error message string, or {@code null} if the request is valid.
      */
     private String validateTrapdConfigRequest(final TrapdConfigDto configDto) {
-        // snmpTrapPort is a required field (no default in TrapdConfiguration).
-        if (configDto.getSnmpTrapPort() == null || configDto.getSnmpTrapPort() < 1 || configDto.getSnmpTrapPort() > 65535) {
-            return "snmpTrapPort is required and must be between 1 and 65535.";
+        final TrapdConfiguration candidate = configDto.toEntity();
+        // snmpTrapPort is a required field (no default in TrapdConfiguration). An absent port is 0 in the
+        // entity, so the range rule also refuses a request without a port.
+        final String portMessage = TrapdConfigRules.validatePort(candidate.getSnmpTrapPort());
+        if (portMessage != null) {
+            return portMessage;
         }
 
         // newSuspectOnTrap is required by the XSD. Because this endpoint replaces the whole
         // config, accepting a null here would silently disable new-suspect generation on
-        // configs that previously had it enabled.
+        // configs that previously had it enabled. The entity cannot show that the field was
+        // absent, so this check stays here.
         if (configDto.getNewSuspectOnTrap() == null) {
             return "newSuspectOnTrap is required.";
         }
 
-        // Optional fields: only validate range when the client explicitly provides a value.
-        // TrapdConfiguration defaults: threads=0 (auto), queueSize=10000, batchSize=1000, batchInterval=500.
-        if (configDto.getThreads() != null && configDto.getThreads() < 0) {
-            return "threads must be non-negative.";
-        }
-        if (configDto.getQueueSize() != null && configDto.getQueueSize() < 1) {
-            return "queueSize must be greater than 0.";
-        }
-        if (configDto.getBatchSize() != null && configDto.getBatchSize() < 1) {
-            return "batchSize must be greater than 0.";
-        }
-        if (configDto.getBatchInterval() != null && configDto.getBatchInterval() < 0) {
-            return "batchInterval must be non-negative.";
-        }
-
-        if (configDto.getSnmpv3User() != null) {
-            final Set<String> seenUserIds = new HashSet<>();
-            int index = 0;
-            for (Snmpv3UserDto user : configDto.getSnmpv3User()) {
-                String userValidation = validateSnmpv3UserPayload(user);
-                if (userValidation != null) {
-                    return "Invalid SNMPv3 user at index " + index + ": " + userValidation;
-                }
-                // Ids correlate users across read/write cycles; masked-credential resolution relies on
-                // getSnmpv3UserById() returning a unique match, so duplicate ids would silently corrupt
-                // credentials on the next round-trip. Blank ids are new users (assigned an id at persist
-                // time), so only guard non-blank ids here.
-                final String userId = user.getId();
-                if (StringUtils.isNotBlank(userId) && !seenUserIds.add(userId)) {
-                    return "Duplicate SNMPv3 user id '" + userId + "' at index " + index
-                            + "; each SNMPv3 user id must be unique.";
-                }
-                index++;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Validates a single SNMPv3 user payload.
-     *
-     * <p>{@code securityName} is the only required field. All other fields —
-     * including {@code securityLevel} — are optional per the XSD
-     * ({@code use="optional"}, no default). When {@code securityLevel} is
-     * supplied its value must be 1 (noAuthNoPriv), 2 (authNoPriv), or 3 (authPriv),
-     * and it must be consistent with the provided auth/privacy credentials.
-     * Cross-field pairing checks (e.g. authProtocol ↔ authPassphrase) are always
-     * applied regardless of whether securityLevel is present.</p>
-     *
-     * @return an error message string, or {@code null} if the user is valid.
-     */
-    private String validateSnmpv3UserPayload(final Snmpv3UserDto user) {
-        if (user == null) {
-            return "entry must not be null.";
-        }
-
-        if (StringUtils.isBlank(user.getSecurityName())) {
-            return "securityName is required.";
-        }
-
-        // securityLevel is optional; only validate range when explicitly provided.
-        final Integer securityLevel = user.getSecurityLevel();
-        if (securityLevel != null && (securityLevel < 1 || securityLevel > 3)) {
-            return "securityLevel must be between 1 and 3.";
-        }
-
-        if (!StringUtils.isBlank(user.getAuthProtocol()) && !AUTH_PROTOCOLS.contains(user.getAuthProtocol())) {
-            return "Unsupported authProtocol.";
-        }
-        if (!StringUtils.isBlank(user.getPrivacyProtocol()) && !PRIVACY_PROTOCOLS.contains(user.getPrivacyProtocol())) {
-            return "Unsupported privacyProtocol.";
-        }
-
-        final boolean hasAuthProtocol = !StringUtils.isBlank(user.getAuthProtocol());
-        final boolean hasAuthPassphrase = !StringUtils.isBlank(user.getAuthPassphrase());
-        final boolean hasPrivacyProtocol = !StringUtils.isBlank(user.getPrivacyProtocol());
-        final boolean hasPrivacyPassphrase = !StringUtils.isBlank(user.getPrivacyPassphrase());
-
-        if (hasAuthProtocol != hasAuthPassphrase) {
-            return "authProtocol and authPassphrase must be provided together.";
-        }
-        if (hasPrivacyProtocol != hasPrivacyPassphrase) {
-            return "privacyProtocol and privacyPassphrase must be provided together.";
-        }
-
-        // Star-prefix check before length: a value like "*short" is more usefully rejected as
-        // "must not begin with *" than as "too short", since the star prefix is the real mistake.
-        if (hasAuthPassphrase && !SecurityHelper.isMaskedPassword(user.getAuthPassphrase()) && user.getAuthPassphrase().startsWith("*")) {
-            return "authPassphrase must not begin with '*'.";
-        }
-        if (hasPrivacyPassphrase && !SecurityHelper.isMaskedPassword(user.getPrivacyPassphrase()) && user.getPrivacyPassphrase().startsWith("*")) {
-            return "privacyPassphrase must not begin with '*'.";
-        }
-
-        // SNMP4J rejects short passphrases at UsmUser construction; catch it here so the trap
-        // daemon doesn't fail to restart on reload. A well-formed ${scv:...} placeholder or
-        // the masked sentinel trivially passes the length check.
-        if (hasAuthPassphrase && !SecurityHelper.isMaskedPassword(user.getAuthPassphrase())
-                && user.getAuthPassphrase().getBytes(StandardCharsets.UTF_8).length < MIN_PASSPHRASE_BYTES) {
-            return "authPassphrase must be at least " + MIN_PASSPHRASE_BYTES + " bytes.";
-        }
-        if (hasPrivacyPassphrase && !SecurityHelper.isMaskedPassword(user.getPrivacyPassphrase())
-                && user.getPrivacyPassphrase().getBytes(StandardCharsets.UTF_8).length < MIN_PASSPHRASE_BYTES) {
-            return "privacyPassphrase must be at least " + MIN_PASSPHRASE_BYTES + " bytes.";
-        }
-
-        if (securityLevel != null && securityLevel == 1 && (hasAuthProtocol || hasPrivacyProtocol)) {
-            return "securityLevel 1 does not allow auth or privacy credentials.";
-        }
-        if (securityLevel != null && securityLevel == 2 && (!hasAuthProtocol || hasPrivacyProtocol)) {
-            return "securityLevel 2 requires auth credentials and does not allow privacy credentials.";
-        }
-        if (securityLevel != null && securityLevel == 3 && (!hasAuthProtocol || !hasPrivacyProtocol)) {
-            return "securityLevel 3 requires both auth and privacy credentials.";
-        }
-
-        return null;
+        // The other rules are shared with the Karaf shell commands. An optional numeric field that the
+        // client omitted has its default value in the entity, and the default obeys the rules.
+        return TrapdConfigRules.validate(candidate);
     }
 }
