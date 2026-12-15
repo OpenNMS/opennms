@@ -1,0 +1,174 @@
+/*
+ * Licensed to The OpenNMS Group, Inc (TOG) under one or more
+ * contributor license agreements.  See the LICENSE.md file
+ * distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * TOG licenses this file to You under the GNU Affero General
+ * Public License Version 3 (the "License") or (at your option)
+ * any later version.  You may not use this file except in
+ * compliance with the License.  You may obtain a copy of the
+ * License at:
+ *
+ *      https://www.gnu.org/licenses/agpl-3.0.txt
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied.  See the License for the specific
+ * language governing permissions and limitations under the
+ * License.
+ */
+package org.opennms.smoketest.ui;
+
+import static org.awaitility.Awaitility.await;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.concurrent.TimeUnit;
+
+import javax.ws.rs.core.Response;
+
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
+import org.junit.Test;
+import org.opennms.core.utils.InetAddressUtils;
+import org.opennms.netmgt.model.OnmsIpInterface;
+import org.opennms.netmgt.model.OnmsNode;
+import org.opennms.smoketest.OpenNMSSeleniumIT;
+import org.opennms.smoketest.utils.RestClient;
+import org.openqa.selenium.By;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+
+/**
+ * The Vue IP Interface page (NMS-20695): reached from Node Details, by the interface's own id, and
+ * directly; its panels; its messages; and its Delete, as far as the confirmation.
+ */
+public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
+    private static final String LABEL = "Test_Ip_Interface";
+    private static final String CRITERIA = "test:ipintf1";
+    private static final String IP = "10.10.20.11";
+    private static final String OTHER_IP = "10.10.20.12";
+    private static int nodeId;
+    private static int ipInterfaceId;
+
+    // Every test only reads the node, so it is made once for the class: two interfaces, so the
+    // Delete dialog does not also warn that the node goes with it.
+    @BeforeClass
+    public static void createNode() throws Exception {
+        final RestClient restClient = stack.opennms().getRestClient();
+
+        // A delete is asynchronous (202), so an earlier run's node may still exist.
+        waitUntilNodeIsGone(CRITERIA);
+
+        final OnmsNode node = new OnmsNode();
+        node.setLabel(LABEL);
+        node.setType(OnmsNode.NodeType.ACTIVE);
+        node.setForeignSource("test");
+        node.setForeignId("ipintf1");
+        try (Response response = restClient.addNode(node)) {
+            assertEquals(201, response.getStatus());
+        }
+        final OnmsNode created = restClient.getNode(CRITERIA);
+        nodeId = created.getId();
+
+        for (final String address : new String[] { IP, OTHER_IP }) {
+            final OnmsIpInterface ipInterface = new OnmsIpInterface();
+            ipInterface.setNode(created);
+            ipInterface.setIpAddress(InetAddressUtils.getInetAddress(address));
+            ipInterface.setIpHostName(address);
+            ipInterface.setIsManaged("M");
+            try (Response response = restClient.addInterface(CRITERIA, ipInterface)) {
+                assertEquals(201, response.getStatus());
+            }
+        }
+        ipInterfaceId = restClient.getInterface(CRITERIA, IP).getId();
+    }
+
+    @AfterClass
+    public static void deleteNode() {
+        try (Response response = stack.opennms().getRestClient().deleteNode(CRITERIA)) {
+            assertEquals(202, response.getStatus());
+        }
+        // Leave nothing behind for the next test class.
+        waitUntilNodeIsGone(CRITERIA);
+    }
+
+    /** The delete answers 202 and runs later, so poll (up to 30 s) until the node answers 404. */
+    private static void waitUntilNodeIsGone(final String nodeCriteria) {
+        final RestClient restClient = stack.opennms().getRestClient();
+        await().atMost(30, TimeUnit.SECONDS)
+                .pollInterval(500, TimeUnit.MILLISECONDS)
+                .until(() -> {
+                    try (Response response = restClient.getResponseForNode(nodeCriteria)) {
+                        return response.getStatus() == 404;
+                    }
+                });
+    }
+
+    private void waitForInterfacePage(final String address) {
+        wait.until(ExpectedConditions.urlMatches(".*#/node/" + nodeId + "/interface/" + address.replace(".", "\\.") + "$"));
+        wait.until(ExpectedConditions.textToBe(By.cssSelector(".onms-ip-interface-details h2"), "Interface: " + address));
+    }
+
+    private void waitForDataTest(final String dataTest) {
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-test='" + dataTest + "']")));
+    }
+
+    @Test
+    public void nodeDetailsLinksToTheInterfacePage() {
+        new NodeDetailsPage(this).open(CRITERIA).clickIpInterface(IP);
+
+        waitForInterfacePage(IP);
+        new IpInterfacePage(this).waitUntilLoaded();
+    }
+
+    @Test
+    public void interfacePageShowsItsPanels() {
+        new IpInterfacePage(this).open(String.valueOf(nodeId), IP);
+
+        waitForDataTest("ip-interface-status");
+        waitForDataTest("node-availability");
+        waitForDataTest("outages-table");
+        waitForDataTest("events-table");
+        waitForDataTest("ip-interface-links");
+    }
+
+    @Test
+    public void foreignIdResolvesToTheCanonicalPage() {
+        new IpInterfacePage(this).open(CRITERIA, IP);
+
+        waitForInterfacePage(IP);
+    }
+
+    @Test
+    public void interfaceByIdResolvesToTheCanonicalPage() {
+        getDriver().get(getBaseUrlInternal() + "opennms/ui/index.html#/interface/" + ipInterfaceId);
+
+        waitForInterfacePage(IP);
+    }
+
+    @Test
+    public void unknownInterfaceShowsItsMessage() {
+        getDriver().get(getBaseUrlInternal() + "opennms/ui/index.html#/node/" + nodeId + "/interface/10.10.20.99");
+
+        waitForDataTest("ip-interface-lookup-message");
+        final String message = getDriver().findElement(By.cssSelector("[data-test='ip-interface-lookup-message']")).getText();
+        assertTrue(message, message.contains("has no interface '10.10.20.99'"));
+    }
+
+    @Test
+    public void adminCanAskToDeleteAnInterface() {
+        new IpInterfacePage(this).open(String.valueOf(nodeId), IP).clickLink("Admin", "Delete");
+
+        final By dialog = By.xpath("//div[contains(@class, 'p-dialog') and .//button[normalize-space(.)='Delete']]");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(dialog));
+        final String text = getDriver().findElement(dialog).getText();
+        assertTrue(text, text.contains("Are you sure you want to delete interface " + IP + " from node " + LABEL + "?"));
+
+        // Cancelled: the class's node keeps its interface.
+        clickElement(By.xpath("//div[contains(@class, 'p-dialog')]//button[normalize-space(.)='Cancel']"));
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(dialog));
+        waitForInterfacePage(IP);
+    }
+}
