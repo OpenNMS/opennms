@@ -588,6 +588,7 @@ const router = createRouter({
     {
       path: '/xml-collection-config',
       name: 'XML Collection Configuration',
+      meta: { title: 'XML Data Collection Configuration' },
       component: () => import('@/containers/XmlCollectionConfiguration.vue'),
       beforeEnter: requireRole('adminRole', xmlCollectionRoleMsg)
     },
@@ -595,42 +596,49 @@ const router = createRouter({
       // Not '/xml-collection-config/collection/create', so a collection named 'create' stays reachable.
       path: '/xml-collection-config/create-collection',
       name: 'XML Collection Create',
+      meta: { title: 'Create XML Collection' },
       component: () => import('@/containers/XmlCollectionEdit.vue'),
       beforeEnter: requireRole('adminRole', xmlCollectionRoleMsg)
     },
     {
       path: '/xml-collection-config/collection/:name',
       name: 'XML Collection Detail',
+      meta: { title: 'XML Collection' },
       component: () => import('@/containers/XmlCollectionDetail.vue'),
       beforeEnter: requireRole('adminRole', xmlCollectionRoleMsg)
     },
     {
       path: '/xml-collection-config/collection/:name/edit',
       name: 'XML Collection Edit',
+      meta: { title: 'Edit XML Collection' },
       component: () => import('@/containers/XmlCollectionEdit.vue'),
       beforeEnter: requireRole('adminRole', xmlCollectionRoleMsg)
     },
     {
       path: '/xml-collection-config/collection/:name/source/create',
       name: 'XML Source Create',
+      meta: { title: 'Create XML Source' },
       component: () => import('@/containers/XmlSourceEdit.vue'),
       beforeEnter: requireRole('adminRole', xmlCollectionRoleMsg)
     },
     {
       path: '/xml-collection-config/collection/:name/source/:index(\\d+)/edit',
       name: 'XML Source Edit',
+      meta: { title: 'Edit XML Source' },
       component: () => import('@/containers/XmlSourceEdit.vue'),
       beforeEnter: requireRole('adminRole', xmlCollectionRoleMsg)
     },
     {
       path: '/xml-collection-config/create-group-file',
       name: 'XML Group File Create',
+      meta: { title: 'Create XML Group File' },
       component: () => import('@/containers/XmlGroupFileEdit.vue'),
       beforeEnter: requireRole('adminRole', xmlCollectionRoleMsg)
     },
     {
       path: '/xml-collection-config/group-file/:id',
       name: 'XML Group File',
+      meta: { title: 'XML Group File' },
       component: () => import('@/containers/XmlGroupFileEdit.vue'),
       beforeEnter: requireRole('adminRole', xmlCollectionRoleMsg)
     },
