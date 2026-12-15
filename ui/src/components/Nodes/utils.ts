@@ -199,6 +199,13 @@ export const snmpInterfaceStatusTooltip = (snmpInterface: SnmpInterface) =>
   ].join('\n')
 
 /**
+ * The address a non-IP interface is stored as. The events for it are not one interface's, and a
+ * node can have any number of such interfaces (the schema's unique index on node and address leaves
+ * 0.0.0.0 out), so the address alone names none of them.
+ */
+export const NO_ADDRESS = '0.0.0.0'
+
+/**
  * The ipinterface.isManaged codes, spelled out. Labels are ElementUtil's m_interfaceStatusMap
  * (opennms-webapp/.../web/element/ElementUtil.java), which is the only place in the product that
  * turns these codes into words -- the column is an unconstrained char(1) with no enum behind it,
