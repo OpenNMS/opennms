@@ -62,7 +62,7 @@ import org.springframework.stereotype.Component;
 /**
  * Backs the About page: product version plus the runtime environment details the
  * legacy about/index.jsp rendered server-side. Administrators also get the instance
- * configuration the former admin/sysconfig.jsp showed.
+ * configuration the legacy admin/sysconfig.jsp showed.
  */
 @Component
 @Path("about")
@@ -138,8 +138,8 @@ public class AboutRestService {
         config.reportsDirectory = Vault.getProperty("opennms.report.dir");
         config.storeByGroup = Boolean.parseBoolean(Vault.getProperty("org.opennms.rrd.storeByGroup"));
         config.storeByForeignSource = Boolean.parseBoolean(Vault.getProperty("org.opennms.rrd.storeByForeignSource"));
-        config.httpListener = listener("org.opennms.netmgt.jetty.host", "org.opennms.netmgt.jetty.port");
-        config.httpsListener = listener("org.opennms.netmgt.jetty.https-host", "org.opennms.netmgt.jetty.https-port");
+        config.jettyHttp = jettyAddress("org.opennms.netmgt.jetty.host", "org.opennms.netmgt.jetty.port", "8980");
+        config.jettyHttps = jettyAddress("org.opennms.netmgt.jetty.https-host", "org.opennms.netmgt.jetty.https-port", null);
         try {
             config.syslogPort = m_syslogPort.get();
         } catch (final RuntimeException e) {
@@ -156,14 +156,18 @@ public class AboutRestService {
         return config;
     }
 
-    // "host:port", with "*" for an unset host; null when the port is unset and the listener is off
-    private static String listener(final String hostProperty, final String portProperty) {
-        final String port = Vault.getProperty(portProperty);
+    // The "host:port" Jetty settings with jetty.xml's defaults, not the live connectors: the HTTPS
+    // connector is enabled in jetty.xml, so its settings are reported only once a port is set.
+    private static String jettyAddress(final String hostProperty, final String portProperty, final String defaultPort) {
+        String port = Vault.getProperty(portProperty);
         if (port == null || port.isBlank()) {
-            return null;
+            if (defaultPort == null) {
+                return null;
+            }
+            port = defaultPort;
         }
         final String host = Vault.getProperty(hostProperty);
-        return (host == null || host.isBlank() ? "*" : host) + ":" + port;
+        return (host == null || host.isBlank() ? "0.0.0.0" : host.trim()) + ":" + port.trim();
     }
 
     // "name (detail, detail)" from system properties, matching the legacy page's layout
@@ -227,8 +231,8 @@ public class AboutRestService {
         @XmlElement private String reportsDirectory;
         @XmlElement private boolean storeByGroup;
         @XmlElement private boolean storeByForeignSource;
-        @XmlElement private String httpListener;
-        @XmlElement private String httpsListener;
+        @XmlElement private String jettyHttp;
+        @XmlElement private String jettyHttps;
         @XmlElement private Integer syslogPort;
         @XmlElement private List<String> runningServices;
 
@@ -236,8 +240,8 @@ public class AboutRestService {
         public String getReportsDirectory() { return reportsDirectory; }
         public boolean isStoreByGroup() { return storeByGroup; }
         public boolean isStoreByForeignSource() { return storeByForeignSource; }
-        public String getHttpListener() { return httpListener; }
-        public String getHttpsListener() { return httpsListener; }
+        public String getJettyHttp() { return jettyHttp; }
+        public String getJettyHttps() { return jettyHttps; }
         public Integer getSyslogPort() { return syslogPort; }
         public List<String> getRunningServices() { return runningServices; }
     }

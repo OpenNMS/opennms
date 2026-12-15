@@ -92,8 +92,8 @@ describe('About', () => {
       reportsDirectory: '/opt/opennms/share/reports',
       storeByGroup: true,
       storeByForeignSource: false,
-      httpListener: '*:8980',
-      httpsListener: null,
+      jettyHttp: '0.0.0.0:8980',
+      jettyHttps: null,
       syslogPort: 10514,
       runningServices: ['Eventd', 'Trapd']
     }}})
@@ -103,10 +103,24 @@ describe('About', () => {
     expect(detail(wrapper, 'Home Directory')?.text()).toBe('/opt/opennms')
     expect(detail(wrapper, 'RRD Store by Group')?.text()).toBe('Enabled')
     expect(detail(wrapper, 'RRD Store by Foreign Source')?.text()).toBe('Disabled')
-    expect(detail(wrapper, 'HTTP Listener')?.text()).toBe('*:8980')
-    expect(detail(wrapper, 'HTTPS Listener')?.text()).toBe('Not configured')
+    expect(detail(wrapper, 'Jetty HTTP Setting')?.text()).toBe('0.0.0.0:8980')
+    expect(detail(wrapper, 'Jetty HTTPS Setting')?.text()).toBe('Not set')
     expect(detail(wrapper, 'Syslog Port')?.text()).toBe('10514')
     expect(detail(wrapper, 'Running Services')?.text()).toBe('Eventd, Trapd')
+  })
+
+  it('says so when no services are running or their status is unavailable', async () => {
+    const configuration = { homeDirectory: null, reportsDirectory: null, storeByGroup: false, storeByForeignSource: false,
+      jettyHttp: null, jettyHttps: null, syslogPort: null }
+    getAbout.mockResolvedValue({ success: true, message: '', payload: { ...about, configuration: { ...configuration, runningServices: [] }}})
+    let wrapper = mountPage()
+    await flushPromises()
+    expect(detail(wrapper, 'Running Services')?.text()).toBe('None')
+
+    getAbout.mockResolvedValue({ success: true, message: '', payload: { ...about, configuration: { ...configuration, runningServices: null }}})
+    wrapper = mountPage()
+    await flushPromises()
+    expect(detail(wrapper, 'Running Services')?.text()).toBe('Unknown')
   })
 
   it('hides the release notes link when the product or docs version is unknown', async () => {

@@ -60,4 +60,10 @@ public class AboutPageIT extends OpenNMSSeleniumIT {
         driver.get(getBaseUrlInternal() + "opennms/about/index.jsp");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h2[text()='System details']")));
     }
+
+    @Test
+    public void formerSystemConfigurationUrlRedirects() {
+        driver.get(getBaseUrlInternal() + "opennms/admin/sysconfig.jsp");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@data-test='version-details']//dt[text()='Home Directory']")));
+    }
 }

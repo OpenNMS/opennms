@@ -52,7 +52,8 @@ public class AboutRestServiceTest {
 
     private static final String[] VAULT_KEYS = {
             "version.display", "opennms.home", "opennms.report.dir", "org.opennms.rrd.storeByGroup",
-            "org.opennms.netmgt.jetty.port", "org.opennms.netmgt.jetty.https-host", "org.opennms.netmgt.jetty.https-port"
+            "org.opennms.netmgt.jetty.host", "org.opennms.netmgt.jetty.port",
+            "org.opennms.netmgt.jetty.https-host", "org.opennms.netmgt.jetty.https-port"
     };
 
     @Before
@@ -103,8 +104,10 @@ public class AboutRestServiceTest {
         Vault.getProperties().setProperty("opennms.home", "/opt/opennms");
         Vault.getProperties().setProperty("opennms.report.dir", "/opt/opennms/share/reports");
         Vault.getProperties().setProperty("org.opennms.rrd.storeByGroup", "true");
-        Vault.getProperties().setProperty("org.opennms.netmgt.jetty.port", "8980");
+        Vault.getProperties().setProperty("org.opennms.netmgt.jetty.host", "127.0.0.1");
+        Vault.getProperties().setProperty("org.opennms.netmgt.jetty.port", "8981");
         Vault.getProperties().setProperty("org.opennms.netmgt.jetty.https-host", "192.0.2.1");
+        Vault.getProperties().setProperty("org.opennms.netmgt.jetty.https-port", "8443");
 
         final DataSource ds = mock(DataSource.class);
         when(ds.getConnection()).thenThrow(new SQLException("connection refused"));
@@ -124,9 +127,8 @@ public class AboutRestServiceTest {
         assertEquals("/opt/opennms/share/reports", config.getReportsDirectory());
         assertTrue(config.isStoreByGroup());
         assertFalse(config.isStoreByForeignSource());
-        assertEquals("*:8980", config.getHttpListener());
-        // a host without a port is not a listener
-        assertNull(config.getHttpsListener());
+        assertEquals("127.0.0.1:8981", config.getJettyHttp());
+        assertEquals("192.0.2.1:8443", config.getJettyHttps());
         assertEquals(Integer.valueOf(10514), config.getSyslogPort());
         assertEquals(List.of("Eventd", "Trapd"), config.getRunningServices());
     }
@@ -146,6 +148,9 @@ public class AboutRestServiceTest {
 
         assertNull(config.getSyslogPort());
         assertNull(config.getRunningServices());
+        // unset properties: jetty.xml's HTTP defaults, and no HTTPS settings to report
+        assertEquals("0.0.0.0:8980", config.getJettyHttp());
+        assertNull(config.getJettyHttps());
     }
 
     @Test

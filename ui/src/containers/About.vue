@@ -183,10 +183,10 @@ const detailGroups = computed<DetailGroup[]>(() => {
           { label: 'Reports Directory', value: c.reportsDirectory ?? 'Unknown' },
           { label: 'RRD Store by Group', value: enabled(c.storeByGroup) },
           { label: 'RRD Store by Foreign Source', value: enabled(c.storeByForeignSource) },
-          { label: 'HTTP Listener', value: c.httpListener ?? 'Not configured' },
-          { label: 'HTTPS Listener', value: c.httpsListener ?? 'Not configured' },
+          { label: 'Jetty HTTP Setting', value: c.jettyHttp ?? 'Unknown' },
+          { label: 'Jetty HTTPS Setting', value: c.jettyHttps ?? 'Not set' },
           { label: 'Syslog Port', value: c.syslogPort?.toString() ?? 'Unknown' },
-          { label: 'Running Services', value: c.runningServices?.join(', ') ?? 'Unknown' }
+          { label: 'Running Services', value: c.runningServices ? c.runningServices.join(', ') || 'None' : 'Unknown' }
         ]
       })
     }

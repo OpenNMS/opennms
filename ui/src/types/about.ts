@@ -45,8 +45,9 @@ export interface AboutConfiguration {
   reportsDirectory: string | null
   storeByGroup: boolean
   storeByForeignSource: boolean
-  httpListener: string | null
-  httpsListener: string | null
+  // host:port settings from opennms.properties, not the live connectors
+  jettyHttp: string | null
+  jettyHttps: string | null
   syslogPort: number | null
   runningServices: string[] | null
 }
