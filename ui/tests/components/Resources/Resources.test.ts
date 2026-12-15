@@ -127,6 +127,17 @@ describe('Resources.vue', () => {
     expect(wrapper.get('[data-test="node-resource-heading"]').text()).toBe('db01')
   })
 
+  it('shows no node while another loads, so its buttons cannot graph the wrong node', async () => {
+    const { wrapper, router } = await mountAt('/resource-graphs?node=2')
+    expect(wrapper.get('[data-test="node-resource-heading"]').text()).toBe('db01')
+    getResourceForNode.mockImplementationOnce(() => new Promise(() => {}))
+
+    await router.replace('/resource-graphs?node=FS%3AFID')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="node-resource-heading"]').exists()).toBe(false)
+  })
+
   it('a node still loading when the picker closes does not replace the node a new picker shows', async () => {
     // Off to the graphs view and back: the store outlives the picker, and each picker counts its own loads.
     let releaseFirst!: (value: unknown) => void

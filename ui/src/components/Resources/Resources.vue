@@ -60,8 +60,9 @@ const selectNode = async (node: string) => {
   }
   const thisLoad = ++latestLoad
   notFoundNode.value = undefined
+  // Show no node while this one loads: the previous one's graph buttons would open its graphs.
+  resourceStore.setNodeResource(null)
   if (!node) {
-    resourceStore.setNodeResource(null)
     return
   }
   const found = await resourceStore.getResourcesForNode(node)
