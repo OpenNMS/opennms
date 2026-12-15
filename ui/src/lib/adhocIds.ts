@@ -25,18 +25,10 @@
  * the store and the link codec cannot drift apart on it.
  */
 
-const NODE_SEGMENT = /^(?:node|nodeSource)\[([^\]]+)\]/
-
-/**
- * The node a resource belongs to, as `m_nodeDao.get()` accepts it: a bare node id
- * from `node[1].interfaceSnmp[eth0]`, or a foreign-source pair from
- * `nodeSource[Demo:1].interfaceSnmp[eth0]`.
- */
-export const nodeCriteriaOf = (resourceId: string): string | null => NODE_SEGMENT.exec(resourceId)?.[1] ?? null
+import { stripNodeSegment } from '@/lib/resourceIds'
 
 /** The part of a resource id after the node segment: `interfaceSnmp[eth0]`. */
-export const resourceShortId = (resourceId: string): string =>
-  resourceId.replace(/^(?:node|nodeSource)\[[^\]]*\]\.?/, '')
+export const resourceShortId = (resourceId: string): string => stripNodeSegment(resourceId)
 
 /** The selection identity of one attribute on one resource. */
 export const datasourceKey = (resourceId: string, attribute: string): string => `${resourceId}|${attribute}`

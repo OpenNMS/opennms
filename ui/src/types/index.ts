@@ -630,6 +630,18 @@ export interface Resource {
   typeLabel: string
 }
 
+/** A resource as `/graphs/fornode` gives it: with the names of the graphs that apply to it. */
+export interface GraphResource extends Omit<Resource, 'children'> {
+  graphNames: string[]
+  children?: { resource: GraphResource[] }
+}
+
+/** A node's resource tree and the prefab definitions of every graph named in it. */
+export interface NodeGraphResources {
+  resource: GraphResource
+  prefabGraphs: PreFabGraph[]
+}
+
 export interface PreFabGraph {
   columns: string[]
   command: string

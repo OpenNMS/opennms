@@ -73,7 +73,7 @@ import {
   getGraphDefinitionsByResourceId,
   getDefinitionData,
   getGraphMetrics,
-  getPreFabGraphs
+  getGraphResourcesForNode
 } from './graphService'
 
 import {
@@ -300,7 +300,7 @@ export default {
   putProvisionDService,
   getResources,
   getGraphMetrics,
-  getPreFabGraphs,
+  getGraphResourcesForNode,
   getDefinitionData,
   getResourceForNode,
   getResourceById,
