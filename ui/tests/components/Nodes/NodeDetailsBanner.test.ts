@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import NodeDetailsBanner from '@/components/Nodes/NodeDetails/NodeDetailsBanner.vue'
+import NodeDetailsBanner from '@/components/Nodes/NodeDetailsBanner.vue'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 

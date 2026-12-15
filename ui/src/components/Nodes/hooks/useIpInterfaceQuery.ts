@@ -69,7 +69,7 @@ export const useIpInterfaceQuery = () => {
   }
 }
 
-const getSnmpPrimaryLabel = (primaryType: string) => {
+export const getSnmpPrimaryLabel = (primaryType: string) => {
   switch (primaryType) {
     case 'P': return 'Primary'
     case 'S': return 'Secondary'

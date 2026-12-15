@@ -55,7 +55,7 @@ import SeverityIcon from '@/components/Common/SeverityIcon.vue'
 import { useAlarmStore } from '@/stores/alarmStore'
 import { useMenuStore } from '@/stores/menuStore'
 import NodeBannerTagLink from './NodeBannerTagLink.vue'
-import NodeDetailsBanner from './NodeDetailsBanner.vue'
+import NodeDetailsBanner from '@/components/Nodes/NodeDetailsBanner.vue'
 import { BannerSeverity, bannerSeverity, computeNodeStatus, NodeStatus, SeverityCount } from './nodeStatus'
 import useActiveNodeId from './hooks/useActiveNodeId'
 
