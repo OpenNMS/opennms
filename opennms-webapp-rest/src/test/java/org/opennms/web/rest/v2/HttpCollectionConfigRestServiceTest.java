@@ -498,6 +498,95 @@ public class HttpCollectionConfigRestServiceTest {
         }
     }
 
+    // ----------------------------------------------------------------- secrets
+
+    private static final String SECURED_URL = "<url path=\"/status\" user-info=\"admin:s3cret\">"
+            + "<parameters><parameter key=\"password\" value=\"form-pw\"/><parameter key=\"page\" value=\"1\"/></parameters>"
+            + "<headers><header name=\"Authorization\" value=\"Bearer abc\"/><header name=\"X-API-Key\" value=\"${scv:api:password}\"/>"
+            + "<header name=\"Accept\" value=\"text/plain\"/></headers></url>";
+
+    private void storeSecuredCollection() {
+        dao.config = JaxbUtils.unmarshal(HttpDatacollectionConfig.class,
+                CONFIG_XML.replace("<uri name=\"status\"><url path=\"/status\"/></uri>", "<uri name=\"status\">" + SECURED_URL + "</uri>"));
+    }
+
+    @Test
+    public void masksLiteralCredentialsOnRead() {
+        storeSecuredCollection();
+        final org.opennms.web.rest.v2.model.HttpUrlDto url = read("unused").getUris().get(0).getUrl();
+
+        assertEquals("admin:******", url.getUserInfo());
+        assertEquals("******", url.getHeaders().get(0).getValue());
+        assertEquals("a vault reference is no secret", "${scv:api:password}", url.getHeaders().get(1).getValue());
+        assertEquals("text/plain", url.getHeaders().get(2).getValue());
+        assertEquals("******", url.getParameters().get(0).getValue());
+        assertEquals("1", url.getParameters().get(1).getValue());
+    }
+
+    @Test
+    public void anUpdateThatSendsTheMaskKeepsTheStoredCredentials() {
+        storeSecuredCollection();
+        final HttpCollectionDto read = read("unused");
+        read.getRrd().setStep(120);
+
+        try (Response response = restService.updateCollection("unused", read, read.getVersion(), adminContext())) {
+            assertEquals(204, response.getStatus());
+        }
+        final Url url = dao.config.getHttpCollection().get(1).getUris().get(0).getUrl();
+        assertEquals(120, dao.config.getHttpCollection().get(1).getRrd().getStep());
+        assertEquals("admin:s3cret", url.getUserInfo().orElseThrow());
+        assertEquals("Bearer abc", url.getHeaders().get(0).getValue());
+        assertEquals("${scv:api:password}", url.getHeaders().get(1).getValue());
+        assertEquals("form-pw", url.getParameters().get(0).getValue());
+    }
+
+    @Test
+    public void anUpdateCanChangeAMaskedUserAndKeepThePassword() {
+        storeSecuredCollection();
+        final HttpCollectionDto read = read("unused");
+        read.getUris().get(0).getUrl().setUserInfo("root:******");
+
+        try (Response response = restService.updateCollection("unused", read, read.getVersion(), adminContext())) {
+            assertEquals(204, response.getStatus());
+        }
+        assertEquals("root:s3cret", dao.config.getHttpCollection().get(1).getUris().get(0).getUrl().getUserInfo().orElseThrow());
+    }
+
+    @Test
+    public void refusesAMaskWithoutAStoredCredential() {
+        storeSecuredCollection();
+        final HttpCollectionDto read = read("unused");
+        read.getUris().get(0).setName("renamed");
+
+        try (Response response = restService.updateCollection("unused", read, read.getVersion(), adminContext())) {
+            assertEquals(400, response.getStatus());
+            assertTrue(response.getEntity().toString(), response.getEntity().toString().contains("enter the credential"));
+        }
+        assertEquals(0, dao.writes);
+    }
+
+    @Test
+    public void refusesAMaskInANewCollection() {
+        final HttpCollectionDto collection = collection("new-one");
+        collection.getUris().get(0).getUrl().setUserInfo("admin:******");
+
+        try (Response response = restService.createCollection(collection, adminContext())) {
+            assertEquals(400, response.getStatus());
+        }
+        assertEquals(0, dao.writes);
+    }
+
+    @Test
+    public void theDownloadIsNotMasked() throws Exception {
+        storeSecuredCollection();
+        try (Response response = restService.downloadConfiguration("json", adminContext())) {
+            assertEquals(200, response.getStatus());
+            final String body = new String((byte[]) response.getEntity(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(body.contains("admin:s3cret"));
+            assertTrue(body.contains("Bearer abc"));
+        }
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private HttpCollectionDto read(final String name) {

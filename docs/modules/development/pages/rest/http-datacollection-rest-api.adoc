@@ -35,6 +35,14 @@ A `null` field in a write also means the default; a field that holds its default
 Send it back as `If-Match` on a later write and the write fails with `412 Precondition Failed` if the stored configuration changed in the meantime, instead of silently overwriting the other change.
 Omitting `If-Match` keeps the last writer.
 
+== Credentials
+
+`GET` on a collection returns `******` in place of a credential: the password of a URL's `userInfo` (`user:password`), and the value of a header or parameter whose name looks like one, such as `Authorization`, `X-API-Key`, `Cookie` or `password`.
+A reference to the secure credentials vault, such as `$\{scv:alias:password}`, holds no secret and is returned as it is.
+Send `******` back unchanged on a `PUT` to keep the stored value: it is matched by the URI name and the header name or parameter key.
+A mask without a stored value, for example in a new or renamed URI, fails with `400 Bad Request`.
+The download and the upload of the whole configuration are not masked.
+
 == Endpoint overview
 
 [options="header"]

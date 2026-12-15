@@ -46,6 +46,12 @@ describe('HttpUriEdit.vue', () => {
 
   const save = () => wrapper.find('[data-test="threshold-edit-save"]')
 
+  /** The input of a field: data-test sits on the input of a text field, but on the wrapper of a password field. */
+  const input = (dataTest: string): HTMLInputElement => {
+    const field = wrapper.find(`[data-test="${dataTest}"]`)
+    return (field.element.tagName === 'INPUT' ? field.element : field.find('input').element) as HTMLInputElement
+  }
+
   beforeEach(() => {
     vi.clearAllMocks()
     route.name = 'HTTP Collection URI Edit'
@@ -116,6 +122,38 @@ describe('HttpUriEdit.vue', () => {
     await flushPromises()
 
     expect(store.saveUri).toHaveBeenCalledWith(null, expect.objectContaining({ name: 'status' }))
+  })
+
+  it('shows user and masked password apart and in a password field for a secret header', async () => {
+    store.uriAt = vi.fn().mockImplementation(() => {
+      const uri = storedUri()
+      uri.url.userInfo = 'admin:******'
+      uri.url.headers = [{ name: 'Authorization', value: '******' }, { name: 'Accept', value: 'text/html' }]
+      return uri
+    })
+    await mountComponent()
+
+    expect(input('http-uri-user').value).toBe('admin')
+    expect(input('http-uri-password').type).toBe('password')
+    expect(input('http-uri-password').value).toBe('******')
+    expect(input('http-uri-header-value-0').type).toBe('password')
+    expect(input('http-uri-header-value-1').type).toBe('text')
+  })
+
+  it('sends the unchanged mask back and joins a changed user with it', async () => {
+    store.uriAt = vi.fn().mockImplementation(() => {
+      const uri = storedUri()
+      uri.url.userInfo = 'admin:******'
+      return uri
+    })
+    await mountComponent()
+    await wrapper.find('[data-test="http-uri-user"]').setValue('root')
+    await save().trigger('click')
+    await flushPromises()
+
+    expect(store.saveUri).toHaveBeenCalledWith(0, expect.objectContaining({
+      url: expect.objectContaining({ userInfo: 'root:******' })
+    }))
   })
 
   it('says so when there is no uri at the index', async () => {

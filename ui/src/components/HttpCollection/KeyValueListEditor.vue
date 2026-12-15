@@ -16,7 +16,19 @@
         />
       </FormField>
       <FormField label="Value" :for="`${idPrefix}-value-${index}`">
+        <!-- the server masks the values of credentials, e.g. an Authorization header -->
+        <OnmsPassword
+          v-if="isSecretKey(entry[keyField])"
+          :modelValue="entry.value"
+          :inputId="`${idPrefix}-value-${index}`"
+          :data-test="`${idPrefix}-value-${index}`"
+          :invalid="!entry.value?.trim()"
+          toggleMask
+          fluid
+          @update:modelValue="onUpdate(index, 'value', $event)"
+        />
         <OnmsInputText
+          v-else
           :modelValue="entry.value"
           :inputId="`${idPrefix}-value-${index}`"
           :data-test="`${idPrefix}-value-${index}`"
@@ -43,7 +55,8 @@
 
 <script setup lang="ts" generic="T extends { value: string } & Record<K, string>, K extends string">
 import FormField from '@/components/Common/FormField.vue'
-import { OnmsButton, OnmsIconButton, OnmsInputText } from '@opennms/onms-ui'
+import { OnmsButton, OnmsIconButton, OnmsInputText, OnmsPassword } from '@opennms/onms-ui'
+import { isSecretKey } from '@/lib/securityHelper'
 import DeleteIcon from '@opennms/onms-ui/icons/action/Delete.vue'
 
 // Edits a list of name/value pairs: URL parameters (key) and request headers (name).

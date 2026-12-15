@@ -51,6 +51,8 @@ import org.opennms.netmgt.dao.api.HttpCollectionConfigDao;
 import org.opennms.web.api.Authentication;
 import org.opennms.web.rest.v2.api.HttpCollectionConfigRestApi;
 import org.opennms.web.rest.v2.mapper.HttpCollectionConfigMapper;
+import org.opennms.web.rest.v2.mapper.HttpCollectionSecrets;
+import org.opennms.web.rest.v2.mapper.HttpCollectionSecrets.MaskedCredentialException;
 import org.opennms.web.rest.v2.model.HttpCollectionConfigDto;
 import org.opennms.web.rest.v2.model.HttpCollectionDto;
 import org.opennms.web.rest.v2.model.HttpCollectionMetadataDto;
@@ -186,8 +188,10 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
                 return notFound(unknownCollection(name));
             }
             final HttpCollectionDto dto = collection.get();
+            // of the real values, so that a changed credential changes the ETag too
             final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
             dto.setVersion(etag);
+            HttpCollectionSecrets.mask(dto);
             return Response.ok(dto).tag(etag).build();
         } catch (final Exception e) {
             LOG.error("Failed to retrieve HTTP collection {}.", name, e);
@@ -230,12 +234,16 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
                 if (existing.isPresent()) {
                     return conflict("HTTP collection '" + existing.get().getName() + "' already exists.");
                 }
+                // a new collection has no stored credentials a mask could stand for
+                HttpCollectionSecrets.unmask(collection, null);
                 final HttpDatacollectionConfig updated = copyOf(current);
                 updated.getHttpCollection().add(HttpCollectionConfigMapper.toEntity(collection));
                 httpCollectionConfigDao.replaceConfig(updated);
             }
         } catch (final ValidationException e) {
             LOG.warn("HTTP collection {} failed schema validation.", name, e);
+            return badRequest(e.getMessage());
+        } catch (final MaskedCredentialException e) {
             return badRequest(e.getMessage());
         } catch (final Exception e) {
             LOG.error("Failed to create HTTP collection {}.", name, e);
@@ -286,12 +294,16 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
                     }
                 }
 
+                // the GET masks the credentials, a client that didn't change them sends the mask back
+                HttpCollectionSecrets.unmask(collection, current.getHttpCollection().get(index));
                 final HttpDatacollectionConfig updated = copyOf(current);
                 updated.getHttpCollection().set(index, HttpCollectionConfigMapper.toEntity(collection));
                 httpCollectionConfigDao.replaceConfig(updated);
             }
         } catch (final ValidationException e) {
             LOG.warn("HTTP collection {} failed schema validation.", name, e);
+            return badRequest(e.getMessage());
+        } catch (final MaskedCredentialException e) {
             return badRequest(e.getMessage());
         } catch (final Exception e) {
             LOG.error("Failed to update HTTP collection {}.", name, e);

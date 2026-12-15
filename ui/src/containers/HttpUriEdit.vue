@@ -104,13 +104,23 @@
           @update:modelValue="url.fragment = optional($event)"
         />
       </FormField>
-      <FormField label="User info" for="http-uri-user-info" hint="user:password for basic authentication.">
+      <FormField label="User" for="http-uri-user" hint="User for basic authentication.">
         <OnmsInputText
-          inputId="http-uri-user-info"
-          data-test="http-uri-user-info"
-          :modelValue="url.userInfo ?? ''"
+          inputId="http-uri-user"
+          data-test="http-uri-user"
+          :modelValue="userInfo.user"
           fluid
-          @update:modelValue="url.userInfo = optional($event)"
+          @update:modelValue="setUserInfo(String($event ?? ''), userInfo.password)"
+        />
+      </FormField>
+      <FormField label="Password" for="http-uri-password" hint="Password for basic authentication; ${scv:alias:password} reads it from the secure credentials vault.">
+        <OnmsPassword
+          inputId="http-uri-password"
+          data-test="http-uri-password"
+          :modelValue="userInfo.password"
+          toggleMask
+          fluid
+          @update:modelValue="setUserInfo(userInfo.user, String($event ?? ''))"
         />
       </FormField>
       <FormField label="Virtual host" for="http-uri-virtual-host" hint="Host header for name-based virtual hosts.">
@@ -218,9 +228,10 @@ import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/Thresh
 import useActionFeedback from '@/composables/useActionFeedback'
 import { collectionPath, indexFromParam, nameFromParam } from '@/lib/httpCollectionRoutes'
 import { hasErrors, validateUri } from '@/lib/httpCollectionValidator'
+import { joinUserInfo, splitUserInfo } from '@/lib/httpUserInfo'
 import { getDefaultUri, useHttpCollectionStore } from '@/stores/httpCollectionStore'
 import type { HttpUri, HttpUrl } from '@/types/httpCollectionConfig'
-import { OnmsCheckbox, OnmsInputNumber, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
+import { OnmsCheckbox, OnmsInputNumber, OnmsInputText, OnmsPassword, OnmsSelect } from '@opennms/onms-ui'
 
 type FlagField = 'canonicalEquivalence' | 'caseInsensitive' | 'comments' | 'dotall' | 'literal' | 'multiline' | 'unicodeCase' | 'unixLines'
 
@@ -246,6 +257,13 @@ const isMissing = ref(false)
 const draft = ref<HttpUri>(getDefaultUri())
 
 const url = computed<HttpUrl>(() => draft.value.url)
+
+/** The server masks the password of the user-info, so it gets a password field of its own. */
+const userInfo = computed(() => splitUserInfo(url.value.userInfo))
+
+const setUserInfo = (user: string, password: string) => {
+  url.value.userInfo = joinUserInfo(user, password)
+}
 
 const isCreate = computed(() => route.name === 'HTTP Collection URI Create')
 const collectionName = computed(() => nameFromParam(route.params.name))
