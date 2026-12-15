@@ -22,6 +22,7 @@
 package liquibase.ext2.cm.change;
 
 import static liquibase.ext2.cm.change.ConfigFileUtil.asString;
+import static liquibase.ext2.cm.change.ConfigFileUtil.stripArchiveTimestamp;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -83,13 +84,7 @@ public class ImportConfigurationUtil {
                 throw new IllegalArgumentException(String.format("For the '%s' only one configuration can be provided (configId='%s')",
                         configurationIdentifier.getConfigName(), ConfigDefinition.DEFAULT_CONFIG_ID));
             }
-            String fileName = configResource.getFilename();
-            String fileType = FilenameUtils.getExtension(fileName);
-            // Strip timestamp suffix from archived files (format: yyyyMMddHHmmss = 14 digits)
-            if (fileType.matches("\\d{14}")) {
-                fileName = FilenameUtils.removeExtension(fileName);
-                fileType = FilenameUtils.getExtension(fileName);
-            }
+            final String fileType = FilenameUtils.getExtension(stripArchiveTimestamp(configResource.getFilename()));
             JsonAsString configObject;
             if("xml".equalsIgnoreCase(fileType)) {
                 configObject = new XmlToJson(asString(configResource), configDefinition).getJson();

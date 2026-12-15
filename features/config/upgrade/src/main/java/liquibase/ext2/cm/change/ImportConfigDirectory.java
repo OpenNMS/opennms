@@ -137,11 +137,7 @@ public class ImportConfigDirectory extends AbstractCmChange {
      * @return the file name without the archive time stamp and {@code .xml}, e.g. {@code mysql}
      */
     static String toConfigId(final String fileName) {
-        String name = fileName;
-        if (FilenameUtils.getExtension(name).matches("\\d{14}")) {
-            name = FilenameUtils.removeExtension(name);
-        }
-        return FilenameUtils.removeExtension(name);
+        return FilenameUtils.removeExtension(ConfigFileUtil.stripArchiveTimestamp(fileName));
     }
 
     private static String stripTrailingSlash(final String path) {

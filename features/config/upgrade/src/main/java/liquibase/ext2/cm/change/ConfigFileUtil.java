@@ -122,6 +122,17 @@ class ConfigFileUtil {
         }
     }
 
+    /**
+     * @param fileName e.g. {@code mysql.xml}, or {@code mysql.xml.20260101120000} for a file moved to the archive
+     * @return the file name without the archive time stamp (format yyyyMMddHHmmss), e.g. {@code mysql.xml}
+     */
+    static String stripArchiveTimestamp(final String fileName) {
+        if (FilenameUtils.getExtension(fileName).matches("\\d{14}")) {
+            return FilenameUtils.removeExtension(fileName);
+        }
+        return fileName;
+    }
+
     static String asString(Resource resource) throws IOException {
         try (Reader reader = new InputStreamReader(resource.getInputStream(), UTF_8)) {
             return FileCopyUtils.copyToString(reader);
