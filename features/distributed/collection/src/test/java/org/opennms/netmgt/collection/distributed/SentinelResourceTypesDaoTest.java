@@ -138,6 +138,41 @@ public class SentinelResourceTypesDaoTest {
         verify(jsonStore, times(1)).getLastUpdated(KEY, CONTEXT);
     }
 
+    @Test
+    public void worksWithoutJsonStore() {
+        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(-1);
+
+        assertEquals(2, dao.getResourceTypes().size());
+        assertEquals("Data Collection", dao.getResourceTypeByName("fromDc").getLabel());
+        assertNull(dao.getResourceTypeByName("published"));
+        assertEquals(new Date(1000), dao.getLastUpdate());
+    }
+
+    @Test
+    public void readsFromJsonStoreBoundLater() throws Exception {
+        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(-1);
+        assertNull(dao.getResourceTypeByName("published"));
+
+        publish(1, type("published", "Published"));
+        dao.bindJsonStore(jsonStore);
+        assertEquals("Published", dao.getResourceTypeByName("published").getLabel());
+    }
+
+    @Test
+    public void keepsTypesWhenJsonStoreIsUnbound() throws Exception {
+        publish(1, type("published", "Published"));
+        final SentinelResourceTypesDao dao = new SentinelResourceTypesDao(jsonStore, -1);
+        assertEquals("Published", dao.getResourceTypeByName("published").getLabel());
+
+        // another store leaving doesn't matter
+        dao.unbindJsonStore(mock(JsonStore.class));
+        dao.unbindJsonStore(jsonStore);
+        publish(2, type("second", "Second"));
+
+        assertEquals("Published", dao.getResourceTypeByName("published").getLabel());
+        assertNull("the unbound store isn't read anymore", dao.getResourceTypeByName("second"));
+    }
+
     private void publish(final long lastUpdated, final ResourceType... types) throws Exception {
         final ResourceTypes document = new ResourceTypes();
         document.setResourceTypes(List.of(types));
