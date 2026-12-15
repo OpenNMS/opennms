@@ -21,6 +21,10 @@
  */
 package org.opennms.netmgt.dao.support;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -30,6 +34,8 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.json.JSONObject;
 import org.opennms.core.xml.JacksonUtils;
@@ -67,6 +73,9 @@ public class ResourceTypesDaoCm extends AbstractResourceTypesDao {
 
     public static final String CONFIG_NAME = "resource-types";
 
+    /** the directory below {@code etc/} the resource types used to be read from */
+    static final String DIRECTORY = "resource-types.d";
+
     private final AtomicLong lastUpdate = new AtomicLong(0);
     private volatile List<ResourceType> resourceTypes = Collections.emptyList();
     private final ConfigurationManagerService cms;
@@ -99,6 +108,33 @@ public class ResourceTypesDaoCm extends AbstractResourceTypesDao {
         cms.registerEventHandler(EventType.UPDATE, allConfigs, reload);
         cms.registerEventHandler(EventType.DELETE, allConfigs, reload);
         reload();
+        warnAboutFilesLeftInDirectory(Paths.get(System.getProperty("opennms.home", ""), "etc", DIRECTORY));
+    }
+
+    /**
+     * The files of {@code etc/resource-types.d/} are imported once, by the upgrade. Files that are still there (they
+     * failed the import, or were added later) are never read: say so, or they seem to be ignored silently.
+     */
+    static void warnAboutFilesLeftInDirectory(final Path directory) {
+        if (!Files.isDirectory(directory)) {
+            return;
+        }
+        final List<String> files;
+        try (Stream<Path> paths = Files.list(directory)) {
+            files = paths.map(path -> path.getFileName().toString())
+                    .filter(name -> name.endsWith(".xml"))
+                    .sorted()
+                    .collect(Collectors.toList());
+        } catch (final IOException e) {
+            LOG.warn("Failed to list {}: {}", directory, e.getMessage());
+            return;
+        }
+        if (!files.isEmpty()) {
+            LOG.warn("The files {} in {} are not read: resource types are stored in the database since the upgrade imported this "
+                            + "directory, and a file left here failed that import or was added later. Store them with the Resource Types "
+                            + "page of the web UI or the REST API /api/v2/resource-types, then remove them from {}.",
+                    files, directory, directory);
+        }
     }
 
     /**

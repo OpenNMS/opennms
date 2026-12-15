@@ -33,6 +33,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Date;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -45,7 +47,9 @@ import java.util.stream.Collectors;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.mockito.ArgumentCaptor;
 import org.opennms.core.test.Level;
 import org.opennms.core.test.MockLogAppender;
@@ -103,6 +107,9 @@ public class ResourceTypesDaoCmTest {
         dao = new ResourceTypesDaoCm(cms);
         dao.setJsonStore(jsonStore);
     }
+
+    @Rule
+    public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @After
     public void tearDown() {
@@ -217,6 +224,28 @@ public class ResourceTypesDaoCmTest {
         dao.init();
 
         assertEquals("CM", dao.getResourceTypeByName("cmType").getLabel());
+    }
+
+    @Test
+    public void warnsAboutFilesLeftInDirectory() throws Exception {
+        final Path dir = temporaryFolder.newFolder("resource-types.d").toPath();
+        Files.writeString(dir.resolve("README.txt"), "not a resource type");
+
+        MockLogAppender.setupLogging();
+        ResourceTypesDaoCm.warnAboutFilesLeftInDirectory(dir);
+        MockLogAppender.assertNoWarningsOrGreater();
+
+        Files.writeString(dir.resolve("b-left.xml"), "<resource-types/>");
+        Files.writeString(dir.resolve("a-left.xml"), "<resource-types/>");
+        ResourceTypesDaoCm.warnAboutFilesLeftInDirectory(dir);
+        MockLogAppender.assertLogMatched(Level.WARN, "[a-left.xml, b-left.xml]");
+    }
+
+    @Test
+    public void missingDirectoryIsFine() {
+        MockLogAppender.setupLogging();
+        ResourceTypesDaoCm.warnAboutFilesLeftInDirectory(temporaryFolder.getRoot().toPath().resolve("resource-types.d"));
+        MockLogAppender.assertNoWarningsOrGreater();
     }
 
     private static ResourceType type(final String name, final String label) {
