@@ -127,9 +127,10 @@ const props = defineProps({
     required: true,
     type: Boolean
   },
-  // The canvas and legend element ids default to label and definition, which is unique on the
-  // resource graphs page. A page that draws the same graph for the same resource more than once
-  // (a graph collection with two timespans of one graph) passes its own id.
+  // The canvas and legend element ids default to resource id and definition, which is unique on the
+  // resource graphs page; a label is not, as a link may name resources on several nodes. A page that
+  // draws the same graph for the same resource more than once (a graph collection with two timespans
+  // of one graph) passes its own id.
   canvasId: {
     type: String
   },
@@ -151,7 +152,7 @@ const props = defineProps({
 const canLink = computed<boolean>(() => !props.isSingleGraph && !!props.definition && !!props.resourceId)
 const linkLabel = computed<string>(() => props.label || props.resourceId)
 
-const chartId = computed(() => props.canvasId || `${props.label}-${props.definition}`)
+const chartId = computed(() => props.canvasId || `${props.resourceId}-${props.definition}`)
 
 const { readOnlyRole, rolesAreLoaded } = useRole()
 const canEditCollections = computed(() => rolesAreLoaded.value && !readOnlyRole.value)

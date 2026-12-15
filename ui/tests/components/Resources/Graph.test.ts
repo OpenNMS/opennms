@@ -111,6 +111,30 @@ describe('Graph.vue', () => {
     expect(wrapper.findAllComponents(RouterLinkStub)).toHaveLength(0)
   })
 
+  it('gives graphs of resources with the same label their own canvas', async () => {
+    // A link may name resources on several nodes, and each node's node-level resource has the same label.
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const global = { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+    const props = { definition: 'mib2.bits', time: timeFrom(0), label: 'Node-level Performance Data', isSingleGraph: false }
+    const one = mount(Graph, { props: { ...props, resourceId: 'node[1].nodeSnmp[]' }, global })
+    const two = mount(Graph, { props: { ...props, resourceId: 'node[2].nodeSnmp[]' }, global })
+    await flushPromises()
+
+    expect(one.get('canvas').attributes('id')).not.toBe(two.get('canvas').attributes('id'))
+    expect(one.get('canvas').attributes('id')).toBe('node[1].nodeSnmp[]-mib2.bits')
+  })
+
+  it('takes the canvas id its host passes', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const wrapper = mount(Graph, {
+      props: { definition: 'mib2.bits', resourceId: 'node[1].nodeSnmp[]', time: timeFrom(0), label: 'rtr', isSingleGraph: true, canvasId: 'cell-3' },
+      global: { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+    })
+    await flushPromises()
+
+    expect(wrapper.get('canvas').attributes('id')).toBe('cell-3')
+  })
+
   it('shows the actions beside the title, and none when the host draws its own', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     const props = { definition: 'mib2.bits', resourceId: 'node[1].nodeSnmp[]', time: timeFrom(0), label: 'rtr', isSingleGraph: false }
