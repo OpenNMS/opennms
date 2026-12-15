@@ -22,30 +22,18 @@
 package liquibase.ext2.cm.change;
 
 import static liquibase.ext2.cm.change.ConfigFileUtil.findConfigFiles;
-import static liquibase.ext2.cm.change.ConfigFileUtil.validateAndGetArchiveDir;
-import static liquibase.ext2.cm.change.ImportConfigurationUtil.importConfig;
 
-import java.nio.file.Path;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
 
 import org.opennms.features.config.dao.api.ConfigDefinition;
-import org.opennms.features.config.service.api.ConfigUpdateInfo;
-import org.opennms.features.config.service.api.ConfigurationManagerService;
-import org.opennms.features.config.service.util.ConfigConvertUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 
 import liquibase.change.ChangeMetaData;
 import liquibase.change.DatabaseChange;
-import liquibase.database.Database;
 import liquibase.exception.ValidationErrors;
-import liquibase.ext2.cm.database.CmDatabase;
-import liquibase.ext2.cm.statement.GenericCmStatement;
-import liquibase.statement.SqlStatement;
 import liquibase.util.file.FilenameUtils;
 
 /**
@@ -66,7 +54,7 @@ import liquibase.util.file.FilenameUtils;
  * file stays where it is, and the other files are still imported.</p>
  */
 @DatabaseChange(name = "importConfigDir", description = "Imports all xml configurations of a directory.", priority = ChangeMetaData.PRIORITY_DATABASE)
-public class ImportConfigDirectory extends AbstractCmChange {
+public class ImportConfigDirectory extends AbstractImportConfigs {
 
     private static final Logger LOG = LoggerFactory.getLogger(ImportConfigDirectory.class);
 
@@ -75,33 +63,25 @@ public class ImportConfigDirectory extends AbstractCmChange {
     /** configId of a file named {@code default.xml}, sorts right after {@code default} */
     static final String RENAMED_DEFAULT_CONFIG_ID = ConfigDefinition.DEFAULT_CONFIG_ID + ".d";
 
-    private String schemaId;
     private String dirPath;
     private Boolean failOnError;
-    private Path archivePath;
-    /** configId -> file, sorted by configId */
-    private Map<String, Resource> configResources = new TreeMap<>();
-    /** the configIds that were stored */
-    private final Set<String> importedConfigIds = new TreeSet<>();
 
     @Override
-    public ValidationErrors validate(CmDatabase db, ValidationErrors validationErrors) {
-        validationErrors.checkRequiredField("schemaId", this.schemaId);
+    protected boolean validateSource(ValidationErrors validationErrors) {
         validationErrors.checkRequiredField("dirPath", this.dirPath);
-        if (this.dirPath != null && (this.dirPath.contains("*") || this.dirPath.contains("..") || this.dirPath.startsWith("/"))) {
+        if (this.dirPath == null) {
+            return false;
+        }
+        if (this.dirPath.contains("*") || this.dirPath.contains("..") || this.dirPath.startsWith("/")) {
             validationErrors.addError(String.format("dirPath must be a plain directory relative to etc/: %s", this.dirPath));
-            return validationErrors;
+            return false;
         }
-        if (this.dirPath != null) {
-            configResources = findConfigResources(this.dirPath);
-            for (Resource resource : configResources.values()) {
-                if (!resource.isReadable()) {
-                    validationErrors.addError("Found configuration file but can not read it: " + resource.getFilename());
-                }
-            }
-        }
-        archivePath = validateAndGetArchiveDir(validationErrors);
-        return validationErrors;
+        return true;
+    }
+
+    @Override
+    protected Map<String, Resource> findConfigResources() {
+        return findConfigResources(this.dirPath);
     }
 
     /**
@@ -145,46 +125,18 @@ public class ImportConfigDirectory extends AbstractCmChange {
     }
 
     @Override
-    public String getConfirmationMessage() {
-        if (this.configResources.isEmpty()) {
-            return String.format("No configuration files found in %s for schema=%s.", this.dirPath, this.schemaId);
-        }
-        return String.format("Imported configurations %s of %s from %s for schema=%s.", this.importedConfigIds,
-                this.configResources.keySet(), this.dirPath, this.schemaId);
+    protected String toEtcRelativePath(final Resource resource) {
+        return stripTrailingSlash(this.dirPath) + "/" + resource.getFilename();
     }
 
     @Override
-    public SqlStatement[] generateStatements(Database database) {
-        return new SqlStatement[] {
-                // this method is called before validate(), therefore we wrap everything in one statement.
-                new GenericCmStatement(this::importConfigs)
-        };
+    protected String describeSource() {
+        return this.dirPath;
     }
 
-    private void importConfigs(ConfigurationManagerService cm) {
-        final String dir = stripTrailingSlash(this.dirPath);
-        for (Map.Entry<String, Resource> entry : this.configResources.entrySet()) {
-            final String etcRelativePath = dir + "/" + entry.getValue().getFilename();
-            try {
-                importConfig(cm, entry.getValue(), new ConfigUpdateInfo(schemaId, entry.getKey()), archivePath, etcRelativePath);
-                importedConfigIds.add(entry.getKey());
-            } catch (RuntimeException e) {
-                if (!Boolean.FALSE.equals(this.failOnError)) {
-                    throw e;
-                }
-                LOG.error("Configuration {} of schema {} was not imported from {}: {}. The file is left in place and ignored from now on: "
-                                + "fix it and store it with the configuration manager REST API.",
-                        entry.getKey(), schemaId, etcRelativePath, ConfigConvertUtil.rootCauseMessage(e), e);
-            }
-        }
-    }
-
-    public String getSchemaId() {
-        return schemaId;
-    }
-
-    public void setSchemaId(String schemaId) {
-        this.schemaId = schemaId;
+    @Override
+    protected boolean skipFailedConfigs() {
+        return Boolean.FALSE.equals(this.failOnError);
     }
 
     public String getDirPath() {
