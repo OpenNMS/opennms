@@ -23,7 +23,6 @@ package org.opennms.smoketest.ui;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import java.util.concurrent.TimeUnit;
 
@@ -152,9 +151,9 @@ public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
     public void unknownInterfaceShowsItsMessage() {
         getDriver().get(getBaseUrlInternal() + "opennms/ui/index.html#/node/" + nodeId + "/interface/10.10.20.99");
 
-        waitForDataTest("ip-interface-lookup-message");
-        final String message = getDriver().findElement(By.cssSelector("[data-test='ip-interface-lookup-message']")).getText();
-        assertTrue(message, message.contains("has no interface '10.10.20.99'"));
+        // The message box fades in, and Selenium reads no text while it does: wait for the text itself.
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(
+                By.cssSelector("[data-test='ip-interface-lookup-message']"), "has no interface '10.10.20.99'"));
     }
 
     @Test
@@ -162,9 +161,9 @@ public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
         new IpInterfacePage(this).open(String.valueOf(nodeId), IP).clickLink("Admin", "Delete");
 
         final By dialog = By.xpath("//div[contains(@class, 'p-dialog') and .//button[normalize-space(.)='Delete']]");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(dialog));
-        final String text = getDriver().findElement(dialog).getText();
-        assertTrue(text, text.contains("Are you sure you want to delete interface " + IP + " from node " + LABEL + "?"));
+        // The dialog animates open as the message box does: wait for the text, not the element.
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(dialog,
+                "Are you sure you want to delete interface " + IP + " from node " + LABEL + "?"));
 
         // Cancelled: the class's node keeps its interface.
         clickElement(By.xpath("//div[contains(@class, 'p-dialog')]//button[normalize-space(.)='Cancel']"));
