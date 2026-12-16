@@ -64,6 +64,7 @@ import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
+import org.opennms.web.api.InterfaceAddresses;
 import org.opennms.web.category.AvailabilityIpInterface;
 import org.opennms.web.category.AvailabilityMonitoredService;
 import org.opennms.web.category.AvailabilityNode;
@@ -71,7 +72,6 @@ import org.opennms.web.category.Category;
 import org.opennms.web.category.CategoryList;
 import org.opennms.web.category.CategoryModel;
 import org.opennms.web.category.NodeList;
-import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.v1.model.AvailabilityDataResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -581,7 +581,7 @@ public class AvailabilityRestService extends OnmsRestService {
         }
         if (ipAddress != null) {
             // The interface the 404 check accepted, so an unscoped IPv6 address keeps the one it resolved to.
-            final OnmsIpInterface match = IpAddressParam.findInterface(dbNode, ipAddress);
+            final OnmsIpInterface match = InterfaceAddresses.findInterface(dbNode, ipAddress);
             interfaces.removeIf(iface -> iface != match);
         }
         interfaces.sort(Comparator.comparing(OnmsIpInterface::getIpAddress, new InetAddressComparator()));
@@ -623,13 +623,13 @@ public class AvailabilityRestService extends OnmsRestService {
         }
         final InetAddress address;
         try {
-            address = IpAddressParam.parseLiteral(ipAddress);
+            address = InterfaceAddresses.parseLiteral(ipAddress);
         } catch (final IllegalArgumentException e) {
             throw getException(Status.BAD_REQUEST, e.getMessage());
         }
         final OnmsNode node = nodeId == null ? null : m_nodeDao.get(nodeId);
-        if (node != null && IpAddressParam.findInterface(node, address) == null) {
-            final String ambiguity = IpAddressParam.ambiguity(node, address, ipAddress, Integer.toString(nodeId));
+        if (node != null && InterfaceAddresses.findInterface(node, address) == null) {
+            final String ambiguity = InterfaceAddresses.ambiguity(node, address, ipAddress, Integer.toString(nodeId));
             if (ambiguity != null) {
                 throw getException(Status.NOT_FOUND, ambiguity);
             }

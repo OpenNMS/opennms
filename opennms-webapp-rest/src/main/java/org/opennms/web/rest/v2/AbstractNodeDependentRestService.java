@@ -31,8 +31,8 @@ import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsNode;
+import org.opennms.web.api.InterfaceAddresses;
 import org.opennms.web.rest.support.Aliases;
-import org.opennms.web.rest.support.IpAddressParam;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -65,7 +65,7 @@ public abstract class AbstractNodeDependentRestService<T,Q,K extends Serializabl
     /**
      * The node's interface named by an {@code {ipAddress}} path value, looked up in the order every
      * interface endpoint uses: the address is checked before anything is read, then the node is looked
-     * up, then the interface with exactly that address and IPv6 scope ({@link IpAddressParam#findInterface}).
+     * up, then the interface with exactly that address and IPv6 scope ({@link org.opennms.web.api.InterfaceAddresses#findInterface}).
      *
      * @return the interface, or null when the node does not exist or has no interface with that address;
      *     the caller answers that with its own status
@@ -89,9 +89,9 @@ public abstract class AbstractNodeDependentRestService<T,Q,K extends Serializabl
         if (node == null) {
             return null;
         }
-        final OnmsIpInterface iface = IpAddressParam.findInterface(node, address);
+        final OnmsIpInterface iface = InterfaceAddresses.findInterface(node, address);
         if (iface == null && ambiguousStatus != null) {
-            final String ambiguity = IpAddressParam.ambiguity(node, address, ipAddress, getNodeCriteria(uriInfo));
+            final String ambiguity = InterfaceAddresses.ambiguity(node, address, ipAddress, getNodeCriteria(uriInfo));
             if (ambiguity != null) {
                 throw getException(ambiguousStatus, ambiguity);
             }
@@ -104,7 +104,7 @@ public abstract class AbstractNodeDependentRestService<T,Q,K extends Serializabl
      */
     protected static InetAddress parseAddress(final String ipAddress) {
         try {
-            return IpAddressParam.parseLiteral(ipAddress);
+            return InterfaceAddresses.parseLiteral(ipAddress);
         } catch (final IllegalArgumentException e) {
             throw getException(Status.BAD_REQUEST, e.getMessage());
         }
