@@ -54,7 +54,7 @@
         </adapter>
     </queue>
 
-    <!-- gNMI dial-out: devices connect to the listener (Calix AXOS tunnel or OpenConfig grpctunnel) -->
+    <!-- gNMI dial-out: devices connect to the listener (OpenConfig grpctunnel; set protocols to "grpctunnel,calix" to also serve the Calix AXOS tunnel) -->
     <listener name="gNMI-DialOut-9339" class-name="org.opennms.netmgt.telemetry.protocols.openconfig.listener.GnmiDialOutListener" enabled="false">
         <parameter key="port" value="9339"/>
         <!-- Paths subscribed on OpenConfig grpctunnel targets; AXOS streams its configured sensor groups -->

@@ -256,11 +256,11 @@ Some devices do not accept inbound gNMI connections for streaming and instead co
 The gNMI dial-out listener accepts these connections and subscribes to telemetry through a tunnel that the device opens.
 The messages it receives are gNMI `SubscribeResponse` messages, so they are handled by the <<OpenConfig adapter>> in `gnmi` mode.
 
-The listener serves two tunnel protocols on the same port:
+The listener serves the tunnel protocols set in the `protocols` parameter on the same port:
 
-* The https://github.com/openconfig/grpctunnel[OpenConfig gRPC tunnel].
+* `grpctunnel`: the https://github.com/openconfig/grpctunnel[OpenConfig gRPC tunnel].
 The device registers a target of type `GNMI_GNOI`, and the listener subscribes to the paths set in the `paths` parameter.
-* The Calix AXOS gNMI tunnel.
+* `calix`: the Calix AXOS gNMI tunnel.
 The device streams the sensor groups that are configured on it, so the `paths` parameter does not apply.
 
 NOTE: The Calix AXOS tunnel has been tested against a simulated device only.
@@ -312,6 +312,20 @@ Requires `serverCertPath` and `serverKeyPath`.
 When set, devices must present a client certificate.
 | none
 
+| protocols
+| Comma-separated tunnel protocols to serve: `grpctunnel`, `calix`.
+| grpctunnel
+
+| keepAliveTime
+| Interval at which the listener checks that a connected device still responds, in seconds.
+The sessions of a device that does not respond are closed.
+Set to `0` to disable the check.
+| 60
+
+| maxSessions
+| Maximum number of sessions that are open at the same time.
+| 1000
+
 | paths
 | Comma-separated paths to subscribe to on OpenConfig gRPC tunnel targets.
 Targets are not subscribed to when no path is set.
@@ -326,16 +340,23 @@ Targets are not subscribed to when no path is set.
 | openconfig
 
 | retryInterval
-| Time to wait before a session to an OpenConfig gRPC tunnel target is requested again after it ended, in seconds.
+| Time to wait before a session to an OpenConfig gRPC tunnel target is requested again, in seconds.
+This applies after a session ended and when the device did not open a requested session in this time.
 | 30
 
 | username
 | User name sent to the device as gRPC metadata.
+See <<gnmi-dial-out-credentials>>.
 | none
 
 | password
 | Password sent to the device as gRPC metadata.
+See <<gnmi-dial-out-credentials>>.
 | none
+
+| allowInsecureCredentials
+| Set to `true` to send the user name and password to devices that are not verified with a client certificate.
+| false
 
 | targetTlsEnabled
 | Set to `true` if the gNMI server of the device expects TLS inside the tunnel.
@@ -399,15 +420,26 @@ parsers.0.name = gNMI-DialOut
 parsers.0.class-name = org.opennms.netmgt.telemetry.protocols.common.parser.ForwardParser
 ----
 
+[[gnmi-dial-out-credentials]]
+=== Credentials
+
+The listener sends the `username` and `password` to every device that opens a tunnel.
+For this reason, a listener with credentials starts only when it requires client certificates, that is, when `tlsEnabled` is `true` and `trustCertPath` is set.
+
+WARNING: With `allowInsecureCredentials` set to `true`, any host that can reach the port of the listener receives the credentials.
+The `targetTlsEnabled` parameter does not prevent this, because the device chooses the target name that its certificate is verified against.
+
 === Node matching
 
 A message is associated with a node in this order:
 
-. The source address is matched to an IP interface at the location of the listener.
+. The target name of the device is matched to a node label at the location of the listener.
+. The target name of the device is matched to a foreign ID at the location.
+. The source address is matched to an IP interface at the location.
 For Calix AXOS devices, the source address is the one the device reports for itself when it is a valid IP address.
 Otherwise it is the address the connection comes from.
-. The target name of the device is matched to a node label at the location.
-. The target name of the device is matched to a foreign ID at the location.
+
+The target name comes first because devices that connect through the same NAT gateway share one source address.
 
 The target name is the target the device registered or reported when it opened the tunnel, unless the device sets a target in the prefix of its messages.
 Messages that do not match a node are dropped.
@@ -418,6 +450,7 @@ On an AXOS device, gNMI streaming and IPFIX cannot be enabled at the same time.
 The device needs the following gNMI settings; see the Calix AXOS gNMI telemetry guide for the commands:
 
 * A dial-out destination with the address and port of the listener.
+The `protocols` parameter of the listener must include `calix`.
 * The sensor groups to stream, each with an export interval and the destination, applied to the entities to monitor.
 * Optionally `subscribe-payload enabled`, so that the device sets its host name as the target in each message.
 

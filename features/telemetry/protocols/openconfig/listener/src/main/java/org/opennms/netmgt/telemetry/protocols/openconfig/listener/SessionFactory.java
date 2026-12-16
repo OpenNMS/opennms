@@ -25,17 +25,14 @@ import java.net.InetSocketAddress;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-interface SessionFactory {
-    enum Variant {
-        CALIX,
-        OPENCONFIG
-    }
+import org.opennms.features.openconfig.proto.gnmi.Gnmi;
 
+interface SessionFactory {
     /**
-     * Creates and starts a session.
+     * Creates and starts a session that sends the given request through the tunnel.
      *
-     * @return empty if no session can be opened for the variant
+     * @return empty if the session cannot be opened
      */
-    Optional<TunnelSession> open(Variant variant, String target, InetSocketAddress source,
+    Optional<TunnelSession> open(String target, InetSocketAddress source, Gnmi.SubscribeRequest request,
                                  Consumer<byte[]> toDevice, Runnable onClosed);
 }

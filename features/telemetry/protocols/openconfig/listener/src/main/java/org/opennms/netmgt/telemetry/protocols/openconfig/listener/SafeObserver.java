@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.telemetry.protocols.openconfig.listener;
 
+import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 
 /** Serializes calls to a response observer that is used by more than one thread. */
@@ -53,6 +54,18 @@ class SafeObserver<T> {
         done = true;
         try {
             delegate.onCompleted();
+        } catch (final RuntimeException e) {
+            // already closed
+        }
+    }
+
+    synchronized void fail(final Status status) {
+        if (done) {
+            return;
+        }
+        done = true;
+        try {
+            delegate.onError(status.asRuntimeException());
         } catch (final RuntimeException e) {
             // already closed
         }

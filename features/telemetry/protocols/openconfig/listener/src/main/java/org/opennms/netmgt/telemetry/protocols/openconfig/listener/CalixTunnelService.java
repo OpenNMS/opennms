@@ -29,12 +29,14 @@ import java.util.Optional;
 import org.opennms.features.openconfig.proto.calix.CalixGnmiTunnel.IPPacket;
 import org.opennms.features.openconfig.proto.calix.CalixGnmiTunnel.TargetDiscovery;
 import org.opennms.features.openconfig.proto.calix.gNMITunnelGrpc;
+import org.opennms.features.openconfig.proto.gnmi.Gnmi;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.common.net.InetAddresses;
 import com.google.protobuf.ByteString;
 
+import io.grpc.BindableService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 
@@ -47,6 +49,22 @@ import io.grpc.stub.StreamObserver;
  */
 class CalixTunnelService extends gNMITunnelGrpc.gNMITunnelImplBase {
     private static final Logger LOG = LoggerFactory.getLogger(CalixTunnelService.class);
+
+    static final TunnelProtocol PROTOCOL = new TunnelProtocol() {
+        @Override
+        public String getName() {
+            return "calix";
+        }
+
+        @Override
+        public BindableService createService(final Environment environment) {
+            return new CalixTunnelService(environment.sessions());
+        }
+    };
+
+    // AXOS streams the sensor groups configured on the device and expects an empty subscription list
+    private static final Gnmi.SubscribeRequest REQUEST = Gnmi.SubscribeRequest.newBuilder()
+            .setSubscribe(Gnmi.SubscriptionList.getDefaultInstance()).build();
 
     private final SessionFactory sessions;
 
@@ -76,8 +94,8 @@ class CalixTunnelService extends gNMITunnelGrpc.gNMITunnelImplBase {
                     }
                     LOG.info("Calix gNMI dial-out from {}: target '{}', model '{}', source address '{}'",
                             peer, td.getTarget(), td.getModelName(), td.getSourceAddress());
-                    final Optional<TunnelSession> opened = sessions.open(SessionFactory.Variant.CALIX, td.getTarget(),
-                            sourceOf(td, peer), data -> out.send(IPPacket.newBuilder().setPacket(ByteString.copyFrom(data)).build()),
+                    final Optional<TunnelSession> opened = sessions.open(td.getTarget(), sourceOf(td, peer), REQUEST,
+                            data -> out.send(IPPacket.newBuilder().setPacket(ByteString.copyFrom(data)).build()),
                             out::complete);
                     if (opened.isEmpty()) {
                         fail("no session available");
@@ -92,7 +110,7 @@ class CalixTunnelService extends gNMITunnelGrpc.gNMITunnelImplBase {
 
             private void fail(final String reason) {
                 failed = true;
-                responseObserver.onError(Status.UNAVAILABLE.withDescription(reason).asRuntimeException());
+                out.fail(Status.UNAVAILABLE.withDescription(reason));
             }
 
             @Override

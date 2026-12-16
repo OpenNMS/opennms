@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import org.opennms.features.openconfig.proto.calix.CalixGnmiTunnel.IPPacket;
@@ -77,6 +78,9 @@ public class DialOutTargetSimulator implements Closeable {
 
     private Server gnmiServer;
     private ManagedChannel channel;
+    private TunnelGrpc.TunnelStub tunnelStub;
+    private StreamObserver<RegisterOp> register;
+    private volatile boolean openRequestedSessions = true;
     private volatile Throwable tunnelError;
 
     public DialOutTargetSimulator(final Mode mode, final String target, final String sourceAddress) {
@@ -100,6 +104,26 @@ public class DialOutTargetSimulator implements Closeable {
 
     public Throwable getTunnelError() {
         return tunnelError;
+    }
+
+    /** Set to false for a device that ignores the session requests of the collector. */
+    public void setOpenRequestedSessions(final boolean openRequestedSessions) {
+        this.openRequestedSessions = openRequestedSessions;
+    }
+
+    /** Sends a target registration of the grpctunnel protocol. */
+    public void sendTarget(final Target.TargetOp op, final String targetType) {
+        synchronized (register) {
+            register.onNext(RegisterOp.newBuilder().setTarget(Target.newBuilder()
+                    .setOp(op)
+                    .setTarget(target)
+                    .setTargetType(targetType)).build());
+        }
+    }
+
+    /** Opens the tunnel of a session the collector requested. */
+    public void openTunnel(final Session session) {
+        openTunnel(tunnelStub, session);
     }
 
     public void start() throws IOException {
@@ -153,6 +177,7 @@ public class DialOutTargetSimulator implements Closeable {
     }
 
     private void connectCalix() {
+        // The bridge is connected before the tunnel is announced, so that no byte of the collector is lost
         final Bridge bridge = new Bridge();
         final StreamObserver<IPPacket> out = gNMITunnelGrpc.newStub(channel).tunnel(new StreamObserver<>() {
             @Override
@@ -176,7 +201,7 @@ public class DialOutTargetSimulator implements Closeable {
                 .setMfgName("Calix")
                 .setTarget(target)
                 .setSourceAddress(sourceAddress == null ? "" : sourceAddress)).build());
-        bridge.open(bytes -> {
+        bridge.pump(bytes -> {
             synchronized (out) {
                 out.onNext(IPPacket.newBuilder().setPacket(ByteString.copyFrom(bytes)).build());
             }
@@ -185,11 +210,12 @@ public class DialOutTargetSimulator implements Closeable {
 
     private void connectGrpcTunnel() {
         final TunnelGrpc.TunnelStub stub = TunnelGrpc.newStub(channel);
-        final StreamObserver<RegisterOp> register = stub.register(new StreamObserver<>() {
+        tunnelStub = stub;
+        register = stub.register(new StreamObserver<>() {
             @Override
             public void onNext(final RegisterOp op) {
                 registerReplies.add(op);
-                if (op.hasSession()) {
+                if (op.hasSession() && openRequestedSessions) {
                     openTunnel(stub, op.getSession());
                 }
             }
@@ -203,10 +229,7 @@ public class DialOutTargetSimulator implements Closeable {
             public void onCompleted() {
             }
         });
-        register.onNext(RegisterOp.newBuilder().setTarget(Target.newBuilder()
-                .setOp(Target.TargetOp.ADD)
-                .setTarget(target)
-                .setTargetType("GNMI_GNOI")).build());
+        sendTarget(Target.TargetOp.ADD, "GNMI_GNOI");
     }
 
     private void openTunnel(final TunnelGrpc.TunnelStub stub, final Session session) {
@@ -231,7 +254,7 @@ public class DialOutTargetSimulator implements Closeable {
             }
         });
         out.onNext(Data.newBuilder().setTag(session.getTag()).build());
-        bridge.open(bytes -> {
+        bridge.pump(bytes -> {
             synchronized (out) {
                 out.onNext(Data.newBuilder().setData(ByteString.copyFrom(bytes)).build());
             }
@@ -248,15 +271,19 @@ public class DialOutTargetSimulator implements Closeable {
 
     /** Connects a tunnel to the local gNMI server. */
     private class Bridge {
-        private Socket socket;
+        private final Socket socket;
 
-        void open(final Consumer<byte[]> toCollector) {
+        Bridge() {
             try {
                 socket = new Socket(InetAddress.getLoopbackAddress(), gnmiServer.getPort());
                 socket.setTcpNoDelay(true);
             } catch (final IOException e) {
                 throw new IllegalStateException(e);
             }
+        }
+
+        /** Starts to copy the bytes of the gNMI server into the tunnel. */
+        void pump(final Consumer<byte[]> toCollector) {
             final Socket connected = socket;
             final Thread pump = new Thread(() -> {
                 try {
@@ -277,7 +304,7 @@ public class DialOutTargetSimulator implements Closeable {
         }
 
         synchronized void write(final byte[] data) {
-            if (socket == null || data.length == 0) {
+            if (data.length == 0) {
                 return;
             }
             try {
@@ -290,12 +317,10 @@ public class DialOutTargetSimulator implements Closeable {
         }
 
         synchronized void close() {
-            if (socket != null) {
-                try {
-                    socket.close();
-                } catch (final IOException e) {
-                    // ignore
-                }
+            try {
+                socket.close();
+            } catch (final IOException e) {
+                // ignore
             }
         }
     }
@@ -329,7 +354,7 @@ public class DialOutTargetSimulator implements Closeable {
     /** An interface counter update like the ones {@link OpenConfigTestServer} sends. */
     public static Gnmi.SubscribeResponse interfaceCounter(final String ifName, final String counter, final long value) {
         return Gnmi.SubscribeResponse.newBuilder().setUpdate(Gnmi.Notification.newBuilder()
-                .setTimestamp(System.currentTimeMillis())
+                .setTimestamp(TimeUnit.MILLISECONDS.toNanos(System.currentTimeMillis()))
                 .setPrefix(Gnmi.Path.newBuilder()
                         .addElem(Gnmi.PathElem.newBuilder().setName("interfaces"))
                         .addElem(Gnmi.PathElem.newBuilder().setName("interface").putKey("name", ifName)))

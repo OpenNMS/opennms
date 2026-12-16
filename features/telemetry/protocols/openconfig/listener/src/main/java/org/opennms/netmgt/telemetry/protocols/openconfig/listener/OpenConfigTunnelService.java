@@ -22,14 +22,17 @@
 package org.opennms.netmgt.telemetry.protocols.openconfig.listener;
 
 import java.net.InetSocketAddress;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.opennms.features.openconfig.proto.gnmi.Gnmi;
 import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.Data;
 import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.RegisterOp;
 import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.Session;
@@ -42,6 +45,7 @@ import org.slf4j.LoggerFactory;
 
 import com.google.protobuf.ByteString;
 
+import io.grpc.BindableService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 
@@ -53,24 +57,54 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
     private static final Logger LOG = LoggerFactory.getLogger(OpenConfigTunnelService.class);
     static final String GNMI_TARGET_TYPE = TargetType.GNMI_GNOI.name();
 
+    static final TunnelProtocol PROTOCOL = new TunnelProtocol() {
+        @Override
+        public String getName() {
+            return "grpctunnel";
+        }
+
+        @Override
+        public BindableService createService(final Environment environment) {
+            return new OpenConfigTunnelService(environment);
+        }
+    };
+
     private final SessionFactory sessions;
     private final ScheduledExecutorService scheduler;
+    private final Optional<Gnmi.SubscribeRequest> subscription;
     private final long retrySeconds;
+    private final int maxTargets;
 
     private final AtomicInteger nextTag = new AtomicInteger(1);
-    private final Map<Integer, Registration.Pending> pending = new ConcurrentHashMap<>();
+    private final Map<Integer, Pending> pending = new ConcurrentHashMap<>();
 
-    OpenConfigTunnelService(final SessionFactory sessions, final ScheduledExecutorService scheduler, final long retrySeconds) {
-        this.sessions = Objects.requireNonNull(sessions);
-        this.scheduler = Objects.requireNonNull(scheduler);
-        this.retrySeconds = retrySeconds;
+    /** A session the device was asked to open. */
+    private record Pending(Registration registration, String target, TargetState state) {
+    }
+
+    /** A registered gNMI target. A target that is removed and registered again gets a new state. */
+    private static class TargetState {
+        // Tag of the outstanding session request, 0 if there is none
+        private int tag;
+        // Set from the moment a tunnel is accepted for the target until its session ended
+        private boolean active;
+        private TunnelSession session;
+    }
+
+    OpenConfigTunnelService(final TunnelProtocol.Environment environment) {
+        this.sessions = Objects.requireNonNull(environment.sessions());
+        this.scheduler = Objects.requireNonNull(environment.scheduler());
+        this.subscription = environment.pathSubscription();
+        this.retrySeconds = environment.retrySeconds();
+        this.maxTargets = environment.maxSessions();
     }
 
     @Override
     public StreamObserver<RegisterOp> register(final StreamObserver<RegisterOp> responseObserver) {
         final Registration registration = new Registration(GnmiDialOutListener.PEER.get(), new SafeObserver<>(responseObserver));
         if (registration.peer == null) {
-            responseObserver.onError(Status.UNAVAILABLE.withDescription("no peer address").asRuntimeException());
+            registration.closed = true;
+            registration.out.fail(Status.UNAVAILABLE.withDescription("no peer address"));
         }
         return registration;
     }
@@ -90,29 +124,21 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
                     return;
                 }
                 if (session == null) {
-                    // The first message only carries the tag of the session request
-                    final Registration.Pending request = pending.remove(data.getTag());
-                    if (request == null || peer == null || !request.registration().peer.getAddress().equals(peer.getAddress())) {
+                    // The first message only carries the tag of the session request. Like the reference
+                    // server, accept it only on the connection that carries the register stream.
+                    final Pending request = pending.get(data.getTag());
+                    if (request == null || !request.registration().peer.equals(peer) || !pending.remove(data.getTag(), request)) {
                         failed = true;
-                        responseObserver.onError(Status.NOT_FOUND
-                                .withDescription("no session was requested with tag " + data.getTag()).asRuntimeException());
+                        out.fail(Status.NOT_FOUND.withDescription("no session was requested with tag " + data.getTag()));
                         return;
                     }
-                    final Registration registration = request.registration();
-                    final Optional<TunnelSession> opened = sessions.open(SessionFactory.Variant.OPENCONFIG, request.target(), peer,
-                            bytes -> out.send(Data.newBuilder().setData(ByteString.copyFrom(bytes)).build()),
-                            () -> {
-                                out.send(Data.newBuilder().setClose(true).build());
-                                out.complete();
-                                registration.sessionClosed(request.target());
-                            });
+                    final Optional<TunnelSession> opened = request.registration().openSession(request, out);
                     if (opened.isEmpty()) {
                         failed = true;
-                        responseObserver.onError(Status.UNAVAILABLE.withDescription("no session available").asRuntimeException());
+                        out.fail(Status.UNAVAILABLE.withDescription("no session available"));
                         return;
                     }
                     session = opened.get();
-                    registration.sessionOpened(request.target(), session);
                     return;
                 }
                 if (!data.getData().isEmpty()) {
@@ -144,13 +170,9 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
 
     /** The register stream of one device and the gNMI targets it announced. */
     private class Registration implements StreamObserver<RegisterOp> {
-        record Pending(Registration registration, String target) {
-        }
-
         private final InetSocketAddress peer;
         private final SafeObserver<RegisterOp> out;
-        // Target name to its session; a registered target without a session maps to an empty optional
-        private final Map<String, Optional<TunnelSession>> targets = new ConcurrentHashMap<>();
+        private final Map<String, TargetState> targets = new HashMap<>();
         private volatile boolean closed;
 
         Registration(final InetSocketAddress peer, final SafeObserver<RegisterOp> out) {
@@ -159,7 +181,10 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
         }
 
         @Override
-        public void onNext(final RegisterOp op) {
+        public synchronized void onNext(final RegisterOp op) {
+            if (closed) {
+                return;
+            }
             switch (op.getRegistrationCase()) {
                 case TARGET:
                     handleTarget(op.getTarget());
@@ -180,20 +205,37 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
 
         private void handleTarget(final Target target) {
             final String name = target.getTarget();
+            final boolean gnmi = GNMI_TARGET_TYPE.equals(target.getTargetType());
             switch (target.getOp()) {
                 case ADD:
-                    LOG.info("Device {} registered target '{}' of type {}", peer, name, target.getTargetType());
-                    ack(target);
-                    if (GNMI_TARGET_TYPE.equals(target.getTargetType()) && targets.putIfAbsent(name, Optional.empty()) == null) {
-                        requestSession(name);
+                    if (gnmi && !targets.containsKey(name)) {
+                        if (targets.size() >= maxTargets) {
+                            LOG.warn("Device {} registered more than {} targets, refusing target '{}'", peer, maxTargets, name);
+                            reply(target, "too many targets");
+                            return;
+                        }
+                        LOG.info("Device {} registered target '{}'", peer, name);
+                        reply(target, null);
+                        final TargetState state = new TargetState();
+                        targets.put(name, state);
+                        if (subscription.isPresent()) {
+                            requestSession(name, state);
+                        } else {
+                            LOG.warn("Not subscribing to target '{}' of device {}: no paths are configured", name, peer);
+                        }
+                    } else {
+                        reply(target, null);
                     }
                     break;
                 case REMOVE:
-                    LOG.info("Device {} removed target '{}'", peer, name);
-                    ack(target);
-                    final Optional<TunnelSession> session = targets.remove(name);
-                    if (session != null) {
-                        session.ifPresent(TunnelSession::close);
+                    reply(target, null);
+                    // Other target types can share the name
+                    if (gnmi) {
+                        LOG.info("Device {} removed target '{}'", peer, name);
+                        final TargetState state = targets.remove(name);
+                        if (state != null) {
+                            release(state);
+                        }
                     }
                     break;
                 default:
@@ -201,51 +243,114 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
             }
         }
 
-        private void ack(final Target target) {
-            out.send(RegisterOp.newBuilder().setTarget(Target.newBuilder()
-                    .setOp(target.getOp())
-                    .setAccept(true)
+        // The reply leaves the operation unset: a client reads a target with an operation as the announcement of a peer target
+        private void reply(final Target target, final String error) {
+            final Target.Builder reply = Target.newBuilder()
+                    .setAccept(error == null)
                     .setTarget(target.getTarget())
-                    .setTargetType(target.getTargetType())).build());
+                    .setTargetType(target.getTargetType());
+            if (error != null) {
+                reply.setError(error);
+            }
+            out.send(RegisterOp.newBuilder().setTarget(reply).build());
         }
 
         // The device answers on the register stream only when it cannot open the session
         private void handleSession(final Session session) {
-            final Pending request = pending.remove(session.getTag());
-            if (request != null) {
-                LOG.warn("Device {} did not open a session for target '{}': {}", peer, request.target(), session.getError());
-                scheduleRetry(request.target());
+            final Pending request = pending.get(session.getTag());
+            if (request == null || request.registration() != this || !pending.remove(session.getTag(), request)) {
+                return;
             }
+            LOG.warn("Device {} did not open a session for target '{}': {}", peer, request.target(), session.getError());
+            request.state().tag = 0;
+            scheduleRetry(request.target(), request.state());
         }
 
-        private void requestSession(final String target) {
-            if (closed || !targets.containsKey(target)) {
+        private synchronized void requestSession(final String target, final TargetState state) {
+            if (closed || targets.get(target) != state || state.tag != 0 || state.active) {
                 return;
             }
             final int tag = nextTag.getAndIncrement();
-            pending.put(tag, new Pending(this, target));
+            state.tag = tag;
+            pending.put(tag, new Pending(this, target, state));
             out.send(RegisterOp.newBuilder().setSession(Session.newBuilder()
                     .setTag(tag)
                     .setAccept(true)
                     .setTarget(target)
                     .setTargetType(GNMI_TARGET_TYPE)).build());
+            schedule(() -> expire(tag));
         }
 
-        void sessionOpened(final String target, final TunnelSession session) {
-            if (closed || targets.replace(target, Optional.of(session)) == null) {
+        /** Requests the session again when the device neither opened nor declined it. */
+        private synchronized void expire(final int tag) {
+            final Pending request = pending.remove(tag);
+            if (request != null) {
+                LOG.warn("Device {} did not open a session for target '{}' within {} seconds", peer, request.target(), retrySeconds);
+                request.state().tag = 0;
+                requestSession(request.target(), request.state());
+            }
+        }
+
+        /** Starts the session of a request the device opened a tunnel for. */
+        synchronized Optional<TunnelSession> openSession(final Pending request, final SafeObserver<Data> tunnel) {
+            final String target = request.target();
+            final TargetState state = request.state();
+            state.tag = 0;
+            if (closed || targets.get(target) != state || subscription.isEmpty()) {
+                return Optional.empty();
+            }
+            state.active = true;
+            final Optional<TunnelSession> opened = sessions.open(target, peer, subscription.get(),
+                    bytes -> tunnel.send(Data.newBuilder().setData(ByteString.copyFrom(bytes)).build()),
+                    () -> {
+                        tunnel.send(Data.newBuilder().setClose(true).build());
+                        tunnel.complete();
+                        sessionEnded(target, state);
+                    });
+            if (state.active) {
+                if (opened.isPresent()) {
+                    state.session = opened.get();
+                } else {
+                    sessionEnded(target, state);
+                }
+            }
+            return opened;
+        }
+
+        private synchronized void sessionEnded(final String target, final TargetState state) {
+            if (!state.active) {
+                return;
+            }
+            state.active = false;
+            state.session = null;
+            scheduleRetry(target, state);
+        }
+
+        private void scheduleRetry(final String target, final TargetState state) {
+            if (!closed && targets.get(target) == state) {
+                schedule(() -> requestSession(target, state));
+            }
+        }
+
+        private void schedule(final Runnable task) {
+            try {
+                scheduler.schedule(task, retrySeconds, TimeUnit.SECONDS);
+            } catch (final RejectedExecutionException e) {
+                // the listener is stopping
+            }
+        }
+
+        /** Drops the session and the session request of a target that is no longer registered. */
+        private void release(final TargetState state) {
+            if (state.tag != 0) {
+                pending.remove(state.tag);
+                state.tag = 0;
+            }
+            final TunnelSession session = state.session;
+            state.active = false;
+            state.session = null;
+            if (session != null) {
                 session.close();
-            }
-        }
-
-        void sessionClosed(final String target) {
-            if (!closed && targets.replace(target, Optional.empty()) != null) {
-                scheduleRetry(target);
-            }
-        }
-
-        private void scheduleRetry(final String target) {
-            if (!closed && !scheduler.isShutdown()) {
-                scheduler.schedule(() -> requestSession(target), retrySeconds, TimeUnit.SECONDS);
             }
         }
 
@@ -261,10 +366,9 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
             close();
         }
 
-        private void close() {
+        private synchronized void close() {
             closed = true;
-            pending.values().removeIf(request -> request.registration() == this);
-            targets.values().forEach(session -> session.ifPresent(TunnelSession::close));
+            targets.values().forEach(this::release);
             targets.clear();
             out.complete();
         }

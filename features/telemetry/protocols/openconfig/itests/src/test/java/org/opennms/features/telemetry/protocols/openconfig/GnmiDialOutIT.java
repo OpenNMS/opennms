@@ -206,6 +206,7 @@ public class GnmiDialOutIT {
         listener.getParameters().add(new Parameter("host", "127.0.0.1"));
         listener.getParameters().add(new Parameter("port", Integer.toString(port)));
         listener.getParameters().add(new Parameter("paths", "/interfaces"));
+        listener.getParameters().add(new Parameter("protocols", "grpctunnel,calix"));
         telemetrydConfig.getListeners().add(listener);
 
         final ParserConfig parser = new ParserConfig();

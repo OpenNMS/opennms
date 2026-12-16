@@ -27,7 +27,9 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.Assert.assertThrows;
 
 import java.io.File;
 import java.net.InetSocketAddress;
@@ -41,15 +43,24 @@ import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Test;
 import org.opennms.features.openconfig.proto.gnmi.Gnmi;
+import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.Data;
+import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.RegisterOp;
+import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.Session;
+import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.Target;
+import org.opennms.features.openconfig.proto.tunnel.TunnelGrpc;
 import org.opennms.features.telemetry.protocols.openconfig.DialOutTargetSimulator.Mode;
 import org.opennms.netmgt.telemetry.listeners.UdpParser;
 import org.opennms.netmgt.telemetry.protocols.openconfig.listener.GnmiDialOutListener;
 
 import com.codahale.metrics.MetricRegistry;
 
+import io.grpc.ManagedChannel;
+import io.grpc.Status;
 import io.grpc.netty.shaded.io.grpc.netty.GrpcSslContexts;
+import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder;
 import io.grpc.netty.shaded.io.netty.handler.ssl.SslContext;
 import io.grpc.netty.shaded.io.netty.handler.ssl.SslContextBuilder;
+import io.grpc.stub.StreamObserver;
 import io.netty.buffer.ByteBuf;
 
 public class GnmiDialOutListenerTest {
@@ -136,6 +147,8 @@ public class GnmiDialOutListenerTest {
 
         // The registration is acknowledged before a session is requested
         assertThat(router.getRegisterReplies().get(0).getTarget().getAccept(), is(true));
+        // An operation in the reply would announce a peer target to the device
+        assertThat(router.getRegisterReplies().get(0).getTarget().getOp(), is(Target.TargetOp.UNKNOWN));
         assertThat(router.getRegisterReplies().get(1).getSession().getTargetType(), equalTo("GNMI_GNOI"));
     }
 
@@ -145,8 +158,10 @@ public class GnmiDialOutListenerTest {
         final DialOutTargetSimulator router = simulator(Mode.GRPCTUNNEL, "router-1", null);
         router.connect("127.0.0.1", listener.getBoundPort(), null);
 
-        await().atMost(15, TimeUnit.SECONDS).until(() -> router.getRegisterReplies().size() >= 2);
+        await().atMost(15, TimeUnit.SECONDS).until(() -> !router.getRegisterReplies().isEmpty());
         Thread.sleep(1000);
+        // No session is requested
+        assertThat(router.getRegisterReplies(), hasSize(1));
         assertThat(router.getRequests(), hasSize(0));
         assertThat(parser.messages, hasSize(0));
         assertThat(sessionsActive(), equalTo(0L));
@@ -166,6 +181,148 @@ public class GnmiDialOutListenerTest {
 
         await().atMost(15, TimeUnit.SECONDS).until(() -> router.getRequests().size() == 2);
         await().atMost(15, TimeUnit.SECONDS).until(() -> sessionsActive() == 1L);
+    }
+
+    @Test
+    public void grpcTunnelSessionIsRequestedAgainWhenTheDeviceDoesNotOpenIt() throws Exception {
+        listener = newListener();
+        listener.setPaths("/interfaces");
+        listener.setRetryInterval(1);
+        listener.start();
+        final DialOutTargetSimulator router = simulator(Mode.GRPCTUNNEL, "router-1", null);
+        router.setOpenRequestedSessions(false);
+        router.connect("127.0.0.1", listener.getBoundPort(), null);
+
+        await().atMost(15, TimeUnit.SECONDS).until(() -> sessionRequests(router).size() >= 2);
+        final List<Session> requested = sessionRequests(router);
+        assertThat(requested.get(1).getTag(), not(equalTo(requested.get(0).getTag())));
+
+        // The request that timed out is no longer valid, the current one is
+        router.openTunnel(requested.get(requested.size() - 1));
+        await().atMost(15, TimeUnit.SECONDS).until(() -> router.getRequests().size() == 1);
+    }
+
+    @Test
+    public void sessionRequestCanOnlyBeUsedOnTheConnectionItWasSentTo() throws Exception {
+        listener = newListener();
+        listener.setPaths("/interfaces");
+        listener.start();
+        final DialOutTargetSimulator router = simulator(Mode.GRPCTUNNEL, "router-1", null);
+        router.setOpenRequestedSessions(false);
+        router.connect("127.0.0.1", listener.getBoundPort(), null);
+        await().atMost(15, TimeUnit.SECONDS).until(() -> sessionRequests(router).size() == 1);
+        final Session requested = sessionRequests(router).get(0);
+
+        // Another host that shares the address of the device declines the session and tries to open its tunnel
+        final ManagedChannel other = NettyChannelBuilder.forAddress("127.0.0.1", listener.getBoundPort()).usePlaintext().build();
+        try {
+            final TunnelGrpc.TunnelStub stub = TunnelGrpc.newStub(other);
+            final Result<RegisterOp> registered = new Result<>();
+            stub.register(registered).onNext(RegisterOp.newBuilder()
+                    .setSession(Session.newBuilder().setTag(requested.getTag()).setError("declined")).build());
+            final Result<Data> tunnel = new Result<>();
+            stub.tunnel(tunnel).onNext(Data.newBuilder().setTag(requested.getTag()).build());
+            await().atMost(15, TimeUnit.SECONDS).until(() -> tunnel.error != null);
+            assertThat(Status.fromThrowable(tunnel.error).getCode(), is(Status.Code.NOT_FOUND));
+            assertThat(sessionsActive(), equalTo(0L));
+
+            router.openTunnel(requested);
+            await().atMost(15, TimeUnit.SECONDS).until(() -> !parser.messages.isEmpty());
+            assertThat(sessionsActive(), equalTo(1L));
+        } finally {
+            other.shutdownNow();
+        }
+    }
+
+    @Test
+    public void grpcTunnelTargetCanBeRemovedAndRegisteredAgain() throws Exception {
+        listener = newListener();
+        listener.setPaths("/interfaces");
+        listener.start();
+        final DialOutTargetSimulator router = simulator(Mode.GRPCTUNNEL, "router-1", null);
+        router.connect("127.0.0.1", listener.getBoundPort(), null);
+        await().atMost(15, TimeUnit.SECONDS).until(() -> router.getRequests().size() == 1);
+
+        // Another service of the device with the same name does not affect the gNMI target
+        router.sendTarget(Target.TargetOp.ADD, "SSH");
+        router.sendTarget(Target.TargetOp.REMOVE, "SSH");
+        await().atMost(15, TimeUnit.SECONDS).until(() -> router.getRegisterReplies().size() == 4);
+        assertThat(sessionsActive(), equalTo(1L));
+
+        router.sendTarget(Target.TargetOp.REMOVE, "GNMI_GNOI");
+        await().atMost(15, TimeUnit.SECONDS).until(() -> sessionsActive() == 0L);
+
+        router.sendTarget(Target.TargetOp.ADD, "GNMI_GNOI");
+        await().atMost(15, TimeUnit.SECONDS).until(() -> router.getRequests().size() == 2);
+        await().atMost(15, TimeUnit.SECONDS).until(() -> sessionsActive() == 1L);
+        assertThat(sessionRequests(router), hasSize(2));
+    }
+
+    @Test
+    public void calixTunnelIsNotServedUnlessEnabled() throws Exception {
+        listener = new GnmiDialOutListener(LISTENER, parser, metrics);
+        listener.setHost("127.0.0.1");
+        listener.setPort(0);
+        listener.start();
+        final DialOutTargetSimulator olt = simulator(Mode.CALIX, "olt-1", "192.0.2.10");
+        olt.connect("127.0.0.1", listener.getBoundPort(), null);
+
+        await().atMost(15, TimeUnit.SECONDS).until(() -> olt.getTunnelError() != null);
+        assertThat(Status.fromThrowable(olt.getTunnelError()).getCode(), is(Status.Code.UNIMPLEMENTED));
+        assertThat(olt.getRequests(), hasSize(0));
+    }
+
+    @Test
+    public void unknownProtocolIsRejected() {
+        listener = newListener();
+        listener.setProtocols("grpctunnel, other");
+        assertThrows(IllegalStateException.class, listener::start);
+    }
+
+    @Test
+    public void sessionsAreLimited() throws Exception {
+        listener = newListener();
+        listener.setMaxSessions(1);
+        listener.start();
+        final DialOutTargetSimulator olt1 = simulator(Mode.CALIX, "olt-1", "192.0.2.10");
+        olt1.connect("127.0.0.1", listener.getBoundPort(), null);
+        await().atMost(15, TimeUnit.SECONDS).until(() -> parser.messages.size() == 1);
+
+        final DialOutTargetSimulator olt2 = simulator(Mode.CALIX, "olt-2", "192.0.2.11");
+        olt2.connect("127.0.0.1", listener.getBoundPort(), null);
+        await().atMost(15, TimeUnit.SECONDS).until(() -> olt2.getTunnelError() != null);
+        assertThat(olt2.getRequests(), hasSize(0));
+        assertThat(sessionsActive(), equalTo(1L));
+    }
+
+    @Test
+    public void credentialsAreOnlySentToAuthenticatedDevices() throws Exception {
+        listener = newListener();
+        listener.setUsername("admin");
+        listener.setPassword("secret");
+        assertThrows(IllegalStateException.class, listener::start);
+
+        // TLS alone does not identify the device
+        listener.setTlsEnabled(true);
+        listener.setServerCertPath(resource("server.crt"));
+        listener.setServerKeyPath(resource("server.key"));
+        assertThrows(IllegalStateException.class, listener::start);
+
+        listener.setTrustCertPath(resource("client.crt"));
+        listener.start();
+    }
+
+    @Test
+    public void credentialsCanBeSentToUnauthenticatedDevicesWhenAllowed() throws Exception {
+        listener = newListener();
+        listener.setUsername("admin");
+        listener.setPassword("secret");
+        listener.setAllowInsecureCredentials(true);
+        listener.start();
+        final DialOutTargetSimulator olt = simulator(Mode.CALIX, "olt-1", "192.0.2.10");
+        olt.connect("127.0.0.1", listener.getBoundPort(), null);
+
+        await().atMost(15, TimeUnit.SECONDS).until(() -> !parser.messages.isEmpty());
     }
 
     @Test
@@ -239,6 +396,7 @@ public class GnmiDialOutListenerTest {
         final GnmiDialOutListener created = new GnmiDialOutListener(LISTENER, parser, metrics);
         created.setHost("127.0.0.1");
         created.setPort(0);
+        created.setProtocols("grpctunnel,calix");
         return created;
     }
 
@@ -278,8 +436,29 @@ public class GnmiDialOutListenerTest {
         return simulator;
     }
 
+    private static List<Session> sessionRequests(final DialOutTargetSimulator simulator) {
+        return simulator.getRegisterReplies().stream().filter(RegisterOp::hasSession).map(RegisterOp::getSession).toList();
+    }
+
     private long sessionsActive() {
         return metrics.counter(MetricRegistry.name("listeners", LISTENER, "sessionsActive")).getCount();
+    }
+
+    private static class Result<T> implements StreamObserver<T> {
+        private volatile Throwable error;
+
+        @Override
+        public void onNext(final T value) {
+        }
+
+        @Override
+        public void onError(final Throwable t) {
+            error = t;
+        }
+
+        @Override
+        public void onCompleted() {
+        }
     }
 
     private static class Message {

@@ -22,6 +22,7 @@
 package org.opennms.netmgt.telemetry.protocols.openconfig.adapter;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -32,8 +33,10 @@ import static org.mockito.Mockito.when;
 import java.io.File;
 import java.net.InetAddress;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.junit.Before;
@@ -58,6 +61,7 @@ public class OpenConfigAdapterNodeLookupTest {
 
     private static final String LOCATION = "Remote";
     private static final String SOURCE = "192.0.2.10";
+    private static final long TIMESTAMP_MS = 1751293808127L;
 
     private final InterfaceToNodeCache interfaceToNodeCache = mock(InterfaceToNodeCache.class);
     private final NodeDao nodeDao = mock(NodeDao.class);
@@ -88,12 +92,33 @@ public class OpenConfigAdapterNodeLookupTest {
     }
 
     @Test
-    public void sourceAddressIsMatchedFirst() throws Exception {
+    public void prefixTargetIsMatchedBeforeTheSourceAddress() throws Exception {
+        // Devices behind a NAT gateway share its address, and the gateway can be a node itself
+        final CollectionAgent gateway = mock(CollectionAgent.class);
+        when(interfaceToNodeCache.getFirstNodeId(LOCATION, InetAddress.getByName(SOURCE))).thenReturn(Optional.of(2));
+        when(collectionAgentFactory.createCollectionAgent("2", InetAddress.getByName(SOURCE))).thenReturn(gateway);
+        when(nodeDao.findByLabelForLocation("olt-1", LOCATION)).thenReturn(List.of(node));
+
+        final List<CollectionSetWithAgent> result = handle("olt-1");
+        assertEquals(1, result.size());
+        assertSame(agent, result.get(0).getAgent());
+    }
+
+    @Test
+    public void sourceAddressIsMatchedWhenTheTargetIsUnknown() throws Exception {
         when(interfaceToNodeCache.getFirstNodeId(LOCATION, InetAddress.getByName(SOURCE))).thenReturn(Optional.of(1));
         when(collectionAgentFactory.createCollectionAgent("1", InetAddress.getByName(SOURCE))).thenReturn(agent);
 
         assertEquals(1, handle("olt-1").size());
-        verify(nodeDao, never()).findByLabelForLocation(anyString(), anyString());
+        assertEquals(1, handle("").size());
+        verify(nodeDao, never()).findByLabelForLocation("", LOCATION);
+    }
+
+    @Test
+    public void timestampIsConvertedFromNanoseconds() {
+        when(nodeDao.findByLabelForLocation("olt-1", LOCATION)).thenReturn(List.of(node));
+
+        assertEquals(new Date(TIMESTAMP_MS), handle("olt-1").get(0).getCollectionSet().getCollectionTimestamp());
     }
 
     @Test
@@ -119,6 +144,7 @@ public class OpenConfigAdapterNodeLookupTest {
 
     private List<CollectionSetWithAgent> handle(final String target) {
         final Gnmi.SubscribeResponse response = Gnmi.SubscribeResponse.newBuilder().setUpdate(Gnmi.Notification.newBuilder()
+                .setTimestamp(TimeUnit.MILLISECONDS.toNanos(TIMESTAMP_MS))
                 .setPrefix(Gnmi.Path.newBuilder()
                         .setTarget(target)
                         .addElem(Gnmi.PathElem.newBuilder().setName("interfaces"))

@@ -26,6 +26,7 @@ import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
@@ -68,16 +69,22 @@ import io.netty.buffer.Unpooled;
 
 /**
  * Accepts gNMI dial-out connections: devices connect to this listener and telemetry is
- * subscribed to through a tunnel the device opens. Calix AXOS tunnels and OpenConfig
- * grpctunnel are served on the same port.
+ * subscribed to through a tunnel the device opens. The tunnel protocols that are enabled
+ * are served on the same port.
  */
 public class GnmiDialOutListener implements GracefulShutdownListener, SessionFactory, TunnelSession.Sink {
     private static final Logger LOG = LoggerFactory.getLogger(GnmiDialOutListener.class);
 
     static final Context.Key<InetSocketAddress> PEER = Context.key("gnmi-dialout-peer");
 
+    /** The tunnel protocols a listener can serve. */
+    static final List<TunnelProtocol> PROTOCOLS = List.of(OpenConfigTunnelService.PROTOCOL, CalixTunnelService.PROTOCOL);
+
+    private static final long KEEP_ALIVE_TIMEOUT_SECONDS = 20;
+
     private final String name;
     private final UdpParser parser;
+    private final List<TunnelProtocol> available;
     private final Meter messagesReceived;
     private final Counter sessionsActive;
 
@@ -88,6 +95,10 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
     private String serverCertPath;
     private String serverKeyPath;
     private String trustCertPath;
+    private String protocols = OpenConfigTunnelService.PROTOCOL.getName();
+    private int keepAliveTime = 60;
+    private int maxSessions = 1000;
+    private boolean allowInsecureCredentials;
 
     private String paths;
     private int frequency = 300;
@@ -102,8 +113,15 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
     private CompletableFuture<String> stopFuture = CompletableFuture.completedFuture(null);
 
     public GnmiDialOutListener(final String name, final UdpParser parser, final MetricRegistry metrics) {
+        this(name, parser, metrics, PROTOCOLS);
+    }
+
+    GnmiDialOutListener(final String name, final UdpParser parser, final MetricRegistry metrics,
+                        final List<TunnelProtocol> available) {
         this.name = Objects.requireNonNull(name);
         this.parser = Objects.requireNonNull(parser);
+        this.available = List.copyOf(available);
+        this.targetSettings.maxMessageSize = maxMessageSize;
         Objects.requireNonNull(metrics);
         this.messagesReceived = metrics.meter(MetricRegistry.name("listeners", name, "messagesReceived"));
         this.sessionsActive = metrics.counter(MetricRegistry.name("listeners", name, "sessionsActive"));
@@ -111,6 +129,8 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
 
     @Override
     public void start() throws InterruptedException {
+        final List<TunnelProtocol> enabled = enabledProtocols();
+        checkCredentialsAreProtected();
         scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             final Thread thread = new Thread(r, "telemetryd-gnmi-dialout-" + name);
             thread.setDaemon(true);
@@ -126,6 +146,11 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
                 // Devices keep idle tunnels alive with pings
                 .permitKeepAliveTime(10, TimeUnit.SECONDS)
                 .permitKeepAliveWithoutCalls(true);
+        if (keepAliveTime > 0) {
+            // Finds devices that went away without closing the connection, for example behind NAT
+            builder.keepAliveTime(keepAliveTime, TimeUnit.SECONDS)
+                    .keepAliveTimeout(KEEP_ALIVE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        }
         if (tlsEnabled) {
             final Properties tls = new Properties();
             setIfPresent(tls, GrpcIpcUtils.SERVER_CERTIFICATE_FILE_PATH, serverCertPath);
@@ -143,9 +168,10 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
             }
         }
         final ServerInterceptor peerInterceptor = new PeerInterceptor();
-        builder.addService(ServerInterceptors.intercept(new CalixTunnelService(this), peerInterceptor));
-        builder.addService(ServerInterceptors.intercept(
-                new OpenConfigTunnelService(this, scheduler, retryInterval), peerInterceptor));
+        final TunnelProtocol.Environment environment = environment(scheduler);
+        for (final TunnelProtocol protocol : enabled) {
+            builder.addService(ServerInterceptors.intercept(protocol.createService(environment), peerInterceptor));
+        }
         try {
             server = builder.build().start();
         } catch (final IOException e) {
@@ -153,7 +179,66 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
             throw new IllegalStateException("Cannot start gNMI dial-out listener " + name + " on " + address, e);
         }
         localAddress = new InetSocketAddress(address.getAddress(), server.getPort());
-        LOG.info("gNMI dial-out listener {} started on {} (TLS {})", name, localAddress, tlsEnabled ? "enabled" : "disabled");
+        LOG.info("gNMI dial-out listener {} started on {} (TLS {}, protocols {})", name, localAddress,
+                tlsEnabled ? "enabled" : "disabled", protocols);
+    }
+
+    private List<TunnelProtocol> enabledProtocols() {
+        final List<TunnelProtocol> enabled = Splitter.on(',').trimResults().omitEmptyStrings()
+                .splitToList(Strings.nullToEmpty(protocols)).stream().distinct()
+                .map(wanted -> available.stream().filter(protocol -> protocol.getName().equalsIgnoreCase(wanted)).findFirst()
+                        .orElseThrow(() -> new IllegalStateException("Unknown protocol '" + wanted
+                                + "' for gNMI dial-out listener " + name)))
+                .toList();
+        if (enabled.isEmpty()) {
+            throw new IllegalStateException("No protocol is set for gNMI dial-out listener " + name);
+        }
+        return enabled;
+    }
+
+    // The credentials go to every device that opens a tunnel, so the devices have to be authenticated first
+    private void checkCredentialsAreProtected() {
+        final boolean credentials = !Strings.isNullOrEmpty(targetSettings.username) && !Strings.isNullOrEmpty(targetSettings.password);
+        if (!credentials || (tlsEnabled && !Strings.isNullOrEmpty(trustCertPath))) {
+            return;
+        }
+        if (!allowInsecureCredentials) {
+            throw new IllegalStateException("gNMI dial-out listener " + name + " has a username and password set"
+                    + " but does not require client certificates. Set tlsEnabled and trustCertPath, or set"
+                    + " allowInsecureCredentials to send the credentials to any host that connects.");
+        }
+        LOG.warn("gNMI dial-out listener {} sends its username and password to any host that connects,"
+                + " because it does not require client certificates", name);
+    }
+
+    private TunnelProtocol.Environment environment(final ScheduledExecutorService executor) {
+        final Optional<Gnmi.SubscribeRequest> pathSubscription = Optional.ofNullable(pathRequest());
+        return new TunnelProtocol.Environment() {
+            @Override
+            public SessionFactory sessions() {
+                return GnmiDialOutListener.this;
+            }
+
+            @Override
+            public ScheduledExecutorService scheduler() {
+                return executor;
+            }
+
+            @Override
+            public Optional<Gnmi.SubscribeRequest> pathSubscription() {
+                return pathSubscription;
+            }
+
+            @Override
+            public long retrySeconds() {
+                return retryInterval;
+            }
+
+            @Override
+            public int maxSessions() {
+                return maxSessions;
+            }
+        };
     }
 
     @Override
@@ -184,11 +269,11 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
     }
 
     @Override
-    public Optional<TunnelSession> open(final Variant variant, final String target, final InetSocketAddress source,
+    public Optional<TunnelSession> open(final String target, final InetSocketAddress source, final Gnmi.SubscribeRequest request,
                                         final Consumer<byte[]> toDevice, final Runnable onClosed) {
-        final Gnmi.SubscribeRequest request = variant == Variant.CALIX ? calixRequest() : pathRequest();
-        if (request == null) {
-            LOG.warn("Not subscribing to target '{}' at {}: the listener {} has no paths configured", target, source, name);
+        if (sessions.size() >= maxSessions) {
+            LOG.warn("Not subscribing to target '{}' at {}: the listener {} has reached its limit of {} sessions",
+                    target, source, name, maxSessions);
             return Optional.empty();
         }
         final TunnelSession[] holder = new TunnelSession[1];
@@ -219,11 +304,6 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
         } catch (final Exception e) {
             LOG.warn("Cannot dispatch a telemetry message from {}: {}", source, e.getMessage());
         }
-    }
-
-    // AXOS streams the sensor groups configured on the device and expects an empty subscription list
-    private static Gnmi.SubscribeRequest calixRequest() {
-        return Gnmi.SubscribeRequest.newBuilder().setSubscribe(Gnmi.SubscriptionList.getDefaultInstance()).build();
     }
 
     private Gnmi.SubscribeRequest pathRequest() {
@@ -331,6 +411,38 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
 
     public void setTrustCertPath(final String trustCertPath) {
         this.trustCertPath = trustCertPath;
+    }
+
+    public String getProtocols() {
+        return protocols;
+    }
+
+    public void setProtocols(final String protocols) {
+        this.protocols = protocols;
+    }
+
+    public int getKeepAliveTime() {
+        return keepAliveTime;
+    }
+
+    public void setKeepAliveTime(final int keepAliveTime) {
+        this.keepAliveTime = keepAliveTime;
+    }
+
+    public int getMaxSessions() {
+        return maxSessions;
+    }
+
+    public void setMaxSessions(final int maxSessions) {
+        this.maxSessions = maxSessions;
+    }
+
+    public boolean isAllowInsecureCredentials() {
+        return allowInsecureCredentials;
+    }
+
+    public void setAllowInsecureCredentials(final boolean allowInsecureCredentials) {
+        this.allowInsecureCredentials = allowInsecureCredentials;
     }
 
     public String getPaths() {
