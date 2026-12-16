@@ -52,12 +52,6 @@ public abstract class ElementUtil {
     private static final EnumMap<NodeType, String> m_nodeStatusMap;
 
     /**
-     * Do not use directly. Call {@link #getInterfaceStatusMap 
-     * getInterfaceStatusMap} instead.
-     */
-    private static final Map<Character, String> m_interfaceStatusMap;
-
-    /**
      * Do not use directly. Call {@link #getSnmpInterfaceStatusMap 
      * getInterfaceStatusMap} instead.
      */
@@ -74,13 +68,6 @@ public abstract class ElementUtil {
         m_nodeStatusMap.put(NodeType.ACTIVE, "Active");
         m_nodeStatusMap.put(NodeType.UNKNOWN, "Unknown");
         m_nodeStatusMap.put(NodeType.DELETED, "Deleted");
-        
-        m_interfaceStatusMap = new HashMap<Character, String>();
-        m_interfaceStatusMap.put('M', "Managed");
-        m_interfaceStatusMap.put('U', "Unmanaged");
-        m_interfaceStatusMap.put('D', "Deleted");
-        m_interfaceStatusMap.put('F', "Forced Unmanaged");
-        m_interfaceStatusMap.put('N', "Not Monitored");
         
         m_interfaceSnmpStatusMap = new HashMap<Character, String>();
         m_interfaceSnmpStatusMap.put('P', "Polled");
@@ -449,29 +436,6 @@ public abstract class ElementUtil {
     }
     
     /**
-     * Return the human-readable name for a interface's status, may be null.
-     *
-     * @param intf a {@link org.opennms.web.element.Interface} object.
-     * @return a {@link java.lang.String} object.
-     */
-    public static String getInterfaceStatusString(Interface intf) {
-        Assert.notNull(intf, "intf argument cannot be null");
-
-        return getInterfaceStatusString(intf.isManagedChar());
-    }
-
-    /**
-     * Return the human-readable name for a interface status character, may be
-     * null.
-     *
-     * @param c a char.
-     * @return a {@link java.lang.String} object.
-     */
-    public static String getInterfaceStatusString(char c) {
-        return m_interfaceStatusMap.get(c);
-    }
-
-    /**
      * Return the human-readable name for an SNMP interface's status, may be null.
      *
      * @param intf a {@link org.opennms.web.element.Interface} object.
@@ -613,107 +577,6 @@ public abstract class ElementUtil {
         }
         
         return node;
-    }
-
-	/**
-     * <p>getInterfaceByParams</p>
-     *
-     * @param request a {@link javax.servlet.http.HttpServletRequest} object.
-     * @return a {@link org.opennms.web.element.Interface} object.
-     * @throws javax.servlet.ServletException if any.
-     * @throws java.sql.SQLException if any.
-     */
-    public static Interface getInterfaceByParams(HttpServletRequest request, ServletContext servletContext)
-            throws ServletException, SQLException {
-        return getInterfaceByParams(request, "ipinterfaceid", "node", "intf", servletContext);
-    }
-    
-    /**
-     * <p>getInterfaceByParams</p>
-     *
-     * @param request a {@link javax.servlet.http.HttpServletRequest} object.
-     * @param ipInterfaceIdParam a {@link java.lang.String} object.
-     * @param nodeIdParam a {@link java.lang.String} object.
-     * @param ipAddrParam a {@link java.lang.String} object.
-     * @param ifIndexParam a {@link java.lang.String} object.
-     * @return a {@link org.opennms.web.element.Interface} object.
-     * @throws javax.servlet.ServletException if any.
-     * @throws java.sql.SQLException if any.
-     */
-    public static Interface getInterfaceByParams(HttpServletRequest request,
-                                                 String ipInterfaceIdParam,
-                                                 String nodeIdParam,
-                                                 String ipAddrParam,
-                                                 ServletContext servletContext)
-            throws ServletException, SQLException {
-        Interface intf;
-        
-        if (request.getParameter(ipInterfaceIdParam) != null) {
-            String ifServiceIdString = request.getParameter(ipInterfaceIdParam);
-            
-            int ipInterfaceId;
-            
-            try {
-                ipInterfaceId = Integer.parseInt(ifServiceIdString);
-            } catch (NumberFormatException e) {
-                throw new ElementIdNotFoundException("Wrong data type for \""
-                        + ipInterfaceIdParam + "\", should be integer",
-                        ifServiceIdString, "service");
-            }
-
-            intf = NetworkElementFactory.getInstance(servletContext).getInterface(ipInterfaceId);
-            if (intf !=  null && intf.getIfIndex() <= 0)
-            	intf.m_ifIndex = NetworkElementFactory.getInstance(servletContext).getIfIndex(ipInterfaceId);
-            	
-        } else {
-            String nodeIdString = request.getParameter(nodeIdParam);
-            String ipAddr = request.getParameter(ipAddrParam);
-            
-            int nodeId;
-
-            final String[] requiredParameters = new String[] {
-                nodeIdParam,
-                ipAddrParam
-            };
-
-            if (nodeIdString == null) {
-                throw new MissingParameterException(nodeIdParam,
-                                                    requiredParameters);
-            }
-
-            if (ipAddr == null) {
-                throw new MissingParameterException(ipAddrParam,
-                                                    requiredParameters);
-            }
-
-            if (nodeIdString.contains(":")) {
-                final OnmsNode node = NetworkElementFactory.getInstance(servletContext).getNode(nodeIdString);
-                if (node != null) {
-                    nodeId = node.getId();
-                } else {
-                    throw new ElementNotFoundException("No such node in database", "node", ElementConstants.NODE_DETAILS_URI, "node", "ui/#/nodes");
-                }
-            } else {
-                try {
-                    nodeId = Integer.parseInt(nodeIdString);
-                } catch (NumberFormatException e) {
-                    throw new ElementIdNotFoundException("Wrong data type for \""
-                            + nodeIdParam + "\", should be integer",
-                            nodeIdString, "node");
-                }
-            }
-
-            intf = NetworkElementFactory.getInstance(servletContext).getInterface(nodeId, ipAddr);
-            if (intf != null && intf.getIfIndex() <= 0) {
-            		intf.m_ifIndex = NetworkElementFactory.getInstance(servletContext).getIfIndex(nodeId, ipAddr);
-            }
-        }
-
-        if (intf == null) {
-            throw new ElementNotFoundException("No such interface in database", "interface", "element/interface.jsp", "ipinterfaceid", "element/interface.jsp");
-        }
-        
-        return intf;
     }
 
     /**

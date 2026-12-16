@@ -225,11 +225,6 @@
         <property name="webOutageRepository" ref="webOutageRepository"/>
     </bean>
 
-    <bean name="/outage/interfaceOutages-box.htm" class="org.opennms.web.controller.outage.InterfaceOutagesController">
-        <property name="successView" value="outage/interfaceOutages-box"/>
-        <property name="webOutageRepository" ref="webOutageRepository"/>
-    </bean>
-
     <bean name="/outage/serviceOutages-box.htm" class="org.opennms.web.controller.outage.ServiceOutagesController">
         <property name="successView" value="outage/serviceOutages-box"/>
         <property name="webOutageRepository" ref="webOutageRepository"/>
