@@ -22,7 +22,6 @@
 package org.opennms.web.element;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
@@ -30,7 +29,6 @@ import javax.servlet.http.HttpServletResponse;
 
 import org.opennms.web.api.ElementConstants;
 import org.opennms.web.api.Util;
-import org.springframework.web.util.UriUtils;
 
 /**
  * Serves the legacy node page URL, {@code element/node.jsp?node=<id|foreignSource:foreignId>},
@@ -57,6 +55,6 @@ public class NodeDetailsRedirectServlet extends HttpServlet {
             return ElementConstants.NODE_LIST_URI;
         }
         // One path segment of the hash route: '/', '#', '?', '%' and spaces are encoded, ':' is not.
-        return ElementConstants.NODE_DETAILS_URI + UriUtils.encodePathSegment(node, StandardCharsets.UTF_8);
+        return ElementConstants.nodeDetailsUri(node);
     }
 }

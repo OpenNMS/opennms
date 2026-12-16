@@ -40,8 +40,9 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
 /**
- * The Vue IP Interface page (NMS-20695): reached from Node Details, by the interface's own id, and
- * directly; its panels; its messages; and its Delete, as far as the confirmation.
+ * The Vue IP Interface page (NMS-20695): reached from Node Details, by the interface's own id,
+ * directly, and through the legacy interface.jsp URL (NMS-20696); its panels; its messages; and its
+ * Delete, as far as the confirmation.
  */
 public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
     private static final String LABEL = "Test_Ip_Interface";
@@ -143,6 +144,20 @@ public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
     @Test
     public void interfaceByIdResolvesToTheCanonicalPage() {
         getDriver().get(getBaseUrlInternal() + "opennms/ui/index.html#/interface/" + ipInterfaceId);
+
+        waitForInterfacePage(IP);
+    }
+
+    @Test
+    public void legacyUrlRedirectsToThePage() {
+        getDriver().get(getBaseUrlInternal() + "opennms/element/interface.jsp?node=" + nodeId + "&intf=" + IP);
+
+        waitForInterfacePage(IP);
+    }
+
+    @Test
+    public void legacyIdUrlRedirectsToThePage() {
+        getDriver().get(getBaseUrlInternal() + "opennms/element/interface.jsp?ipinterfaceid=" + ipInterfaceId);
 
         waitForInterfacePage(IP);
     }

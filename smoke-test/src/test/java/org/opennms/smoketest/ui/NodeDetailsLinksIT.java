@@ -275,13 +275,6 @@ public class NodeDetailsLinksIT extends OpenNMSSeleniumIT {
     // --- legacy entry points ---
 
     @Test
-    public void interfacePageBreadcrumbOpensTheNode() {
-        getDriver().get(getBaseUrlInternal() + "opennms/element/interface.jsp?node=" + nodeId + "&intf=10.10.10.10");
-        clickElement(By.xpath("//ol[@class='breadcrumb']//a[text()='Node']"));
-        waitForVueNodeDetails();
-    }
-
-    @Test
     public void nodeLabelPageLinksToTheNode() {
         getDriver().get(getBaseUrlInternal() + "opennms/admin/nodelabel.jsp?node=" + nodeId);
         clickElement(By.xpath("//a[@title='More information for this node']"));

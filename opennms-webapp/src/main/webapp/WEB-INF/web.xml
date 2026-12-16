@@ -354,10 +354,6 @@
   </filter-mapping>
   <filter-mapping>
     <filter-name>AddRefreshHeader-300</filter-name>
-    <url-pattern>/element/interface.jsp</url-pattern>
-  </filter-mapping>
-  <filter-mapping>
-    <filter-name>AddRefreshHeader-300</filter-name>
     <url-pattern>/element/service.jsp</url-pattern>
   </filter-mapping>
   <filter-mapping>
@@ -618,6 +614,15 @@
   <servlet-mapping>
     <servlet-name>nodeDetailsRedirect</servlet-name>
     <url-pattern>/element/node.jsp</url-pattern>
+  </servlet-mapping>
+  <!-- The legacy IP interface page URL redirects to the Vue IP interface page, for the same reasons. -->
+  <servlet>
+    <servlet-name>ipInterfaceRedirect</servlet-name>
+    <servlet-class>org.opennms.web.element.IpInterfaceRedirectServlet</servlet-class>
+  </servlet>
+  <servlet-mapping>
+    <servlet-name>ipInterfaceRedirect</servlet-name>
+    <url-pattern>/element/interface.jsp</url-pattern>
   </servlet-mapping>
 
   <!-- Servlet for modify Discovery configuration service -->
