@@ -35,11 +35,23 @@ import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
 vi.mock('@/services', () => ({
-  default: { resolveNodeId: vi.fn(), getNodeIpInterface: vi.fn() }
+  default: {
+    resolveNodeId: vi.fn(),
+    getNodeIpInterface: vi.fn(),
+    getNodeIpInterfaceCount: vi.fn(),
+    deleteIpInterface: vi.fn()
+  }
+}))
+
+const showSnackBar = vi.fn()
+vi.mock('@/composables/useSnackbar', () => ({
+  default: () => ({ showSnackBar })
 }))
 
 const getInterface = vi.mocked(API.getNodeIpInterface)
 const resolveNodeId = vi.mocked(API.resolveNodeId)
+const getCount = vi.mocked(API.getNodeIpInterfaceCount)
+const deleteInterface = vi.mocked(API.deleteIpInterface)
 
 const stub = (name: string, props: string[]) => ({ name, props, template: `<div data-test="${name}"></div>` })
 
@@ -53,6 +65,7 @@ const STUBS = {
   OutagesTable: stub('OutagesTable', ['ipAddress', 'title']),
   EventsTable: stub('EventsTable', ['ipAddress', 'ifIndex', 'title']),
   NodeLookupMessage: true,
+  IpInterfaceDeleteDialog: stub('IpInterfaceDeleteDialog', ['visible', 'ipAddress', 'nodeLabel', 'lastInterface']),
   RouterLink: RouterLinkStub
 }
 
@@ -251,5 +264,85 @@ describe('IpInterfaceDetails.vue', () => {
     const message = panel(wrapper, 'NodeLookupMessage')
     expect(message.props('state')).toBe('notFound')
     expect(panel(wrapper, 'IpInterfaceStatusBanner').exists()).toBe(false)
+  })
+
+  // Admin -> Delete: confirmed, then the v1 DELETE, which only asks Provisiond to delete it.
+  describe('Delete', () => {
+    const dialog = (wrapper: any) => panel(wrapper, 'IpInterfaceDeleteDialog')
+
+    const askToDelete = async (count: number | null) => {
+      getCount.mockResolvedValue(count === null ? { success: false, message: 'nope' } : { success: true, message: '', payload: count })
+      const page = await mountPage('/node/5/interface/fe80::1%255')
+      getInterface.mockClear()
+      panel(page.wrapper, 'IpInterfaceLinks').vm.$emit('delete')
+      await flushPromises()
+
+      return page
+    }
+
+    beforeEach(() => {
+      getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ ipAddress: 'fe80::1%5' }) })
+    })
+
+    it('asks first, naming the interface and the node', async () => {
+      const { wrapper } = await askToDelete(3)
+
+      expect(getCount).toHaveBeenCalledWith('5')
+      expect(dialog(wrapper).props()).toEqual({ visible: true, ipAddress: 'fe80::1%5', nodeLabel: 'web-01', lastInterface: false })
+      expect(deleteInterface).not.toHaveBeenCalled()
+    })
+
+    it('deletes after confirming and goes to the node', async () => {
+      deleteInterface.mockResolvedValue(true)
+      const { wrapper, router } = await askToDelete(3)
+
+      dialog(wrapper).vm.$emit('ok')
+      await flushPromises()
+
+      expect(deleteInterface).toHaveBeenCalledWith('5', 'fe80::1%5')
+      expect(showSnackBar).toHaveBeenCalledWith({ msg: 'Deletion of interface fe80::1%5 requested. It may still show for a moment.' })
+      expect(router.currentRoute.value.name).toBe('Node Details')
+      expect(router.currentRoute.value.params.id).toBe('5')
+    })
+
+    it('goes to the node list after deleting the last interface', async () => {
+      deleteInterface.mockResolvedValue(true)
+      const { wrapper, router } = await askToDelete(1)
+      expect(dialog(wrapper).props('lastInterface')).toBe(true)
+
+      dialog(wrapper).vm.$emit('ok')
+      await flushPromises()
+
+      expect(router.currentRoute.value.name).toBe('Nodes')
+    })
+
+    it('still asks when the count fails, without the last-interface warning', async () => {
+      const { wrapper } = await askToDelete(null)
+
+      expect(dialog(wrapper).props()).toMatchObject({ visible: true, lastInterface: false })
+    })
+
+    it('stays and shows an error when the delete fails', async () => {
+      deleteInterface.mockResolvedValue(false)
+      const { wrapper, router } = await askToDelete(3)
+
+      dialog(wrapper).vm.$emit('ok')
+      await flushPromises()
+
+      expect(showSnackBar).toHaveBeenCalledWith({ msg: 'Unable to delete interface fe80::1%5.', error: true })
+      expect(router.currentRoute.value.name).toBe(IP_INTERFACE_ROUTE_NAME)
+      expect(dialog(wrapper).props('visible')).toBe(false)
+    })
+
+    it('does not delete when cancelled', async () => {
+      const { wrapper, router } = await askToDelete(3)
+
+      dialog(wrapper).vm.$emit('cancel')
+      await flushPromises()
+
+      expect(deleteInterface).not.toHaveBeenCalled()
+      expect(dialog(wrapper).props('visible')).toBe(false)
+      expect(router.currentRoute.value.name).toBe(IP_INTERFACE_ROUTE_NAME)
+    })
   })
 })

@@ -104,13 +104,21 @@
             />
           </div>
         </div>
+        <IpInterfaceDeleteDialog
+          :visible="deleteDialogVisible"
+          :ipAddress="shown.ipAddress"
+          :nodeLabel="nodeLabel ?? nodeId"
+          :lastInterface="lastInterface"
+          @ok="onDeleteConfirmed"
+          @cancel="deleteDialogVisible = false"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouteLocationNamedRaw, useRouter } from 'vue-router'
 import { OnmsIconButton } from '@opennms/onms-ui'
 import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
@@ -122,6 +130,7 @@ import EventsTable from '@/components/Nodes/EventsTable.vue'
 import OutagesTable from '@/components/Nodes/OutagesTable.vue'
 import IpInterfaceAvailabilityPanel from '@/components/Nodes/IpInterfaces/IpInterfaceAvailabilityPanel.vue'
 import IpInterfaceBadges from '@/components/Nodes/IpInterfaces/IpInterfaceBadges.vue'
+import IpInterfaceDeleteDialog from '@/components/Nodes/IpInterfaces/IpInterfaceDeleteDialog.vue'
 import IpInterfaceInfoPanel from '@/components/Nodes/IpInterfaces/IpInterfaceInfoPanel.vue'
 import IpInterfaceLinks from '@/components/Nodes/IpInterfaces/IpInterfaceLinks.vue'
 import IpInterfaceLookupMessage from '@/components/Nodes/IpInterfaces/IpInterfaceLookupMessage.vue'
@@ -130,10 +139,12 @@ import { IpInterfaceLinkContext } from '@/components/Nodes/IpInterfaces/ipInterf
 import { useIpInterfaceDetails } from '@/components/Nodes/IpInterfaces/hooks/useIpInterfaceDetails'
 import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
 import { NO_ADDRESS, validIfIndex } from '@/components/Nodes/utils'
+import useActionFeedback from '@/composables/useActionFeedback'
 import useRole from '@/composables/useRole'
 import usePageTitle from '@/composables/usePageTitle'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { BreadCrumb, IpInterface, Node } from '@/types'
@@ -220,8 +231,34 @@ const lookupMessage = computed(() => {
   return { heading: 'Interface Lookup Failed', detail: `Interface '${address.value}' could not be loaded. Try again later.` }
 })
 
-const onDelete = () => {
-  // Admin → Delete: added with the confirmation dialog.
+// Admin → Delete. The v1 DELETE only asks Provisiond to delete the interface (202), so the page
+// moves on at once; the interface may still show on Node Details until Provisiond is done. When it
+// is the node's last interface, Provisiond deletes the node too, so the page goes to the node list.
+const { withSpinner, showError, showSuccess } = useActionFeedback()
+const deleteDialogVisible = ref(false)
+const lastInterface = ref(false)
+
+const onDelete = async () => {
+  // A failed count leaves out the warning rather than the dialog.
+  const count = await withSpinner(() => API.getNodeIpInterfaceCount(nodeId.value))
+  lastInterface.value = count.success && count.payload === 1
+  deleteDialogVisible.value = true
+}
+
+const onDeleteConfirmed = async () => {
+  deleteDialogVisible.value = false
+  const ipAddress = address.value
+  const deleted = await withSpinner(() => API.deleteIpInterface(nodeId.value, ipAddress))
+
+  if (!deleted) {
+    showError(`Unable to delete interface ${ipAddress}.`)
+    return
+  }
+
+  showSuccess(`Deletion of interface ${ipAddress} requested. It may still show for a moment.`)
+  // Without a count (it failed) the page goes to Node Details, which says "Node not found" if this
+  // was in fact the last interface: a wrong page, but no wrong warning.
+  router.push(lastInterface.value ? { name: 'Nodes' } : nodeDetailsRoute(nodeId.value))
 }
 
 usePageTitle(() => (pageState.value === 'node' && shown.value ? shown.value.ipAddress : null))
