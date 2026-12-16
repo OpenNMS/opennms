@@ -26,7 +26,9 @@ import {
   SnmpIfStatus,
   SnmpInterface
 } from '@/types'
+import { RouteLocationNamedRaw } from 'vue-router'
 import { encodeFiqlPattern } from '@/lib/fiql'
+import { ipInterfaceByIdRoute, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { isNumber } from '@/lib/utils'
 import { normalizeMacSearch } from '@/lib/macAddress'
 import type { InterfaceListMode } from './hooks/useInterfaceListing'
@@ -219,6 +221,29 @@ export const validIfIndex = (value: unknown): number | undefined => {
  */
 export const noAddressIfIndex = (ipAddress: string, ifIndex: unknown): number | undefined =>
   (ipAddress === NO_ADDRESS ? validIfIndex(ifIndex) : undefined)
+
+/**
+ * The route to an interface's page, for a row that has the interface's database id but not its
+ * ifIndex (an outage, an availability group): by address, or for a 0.0.0.0 interface by its id, as
+ * the address names none of the node's 0.0.0.0 interfaces. The by-id page then sends it to its SNMP
+ * interface page. Undefined without an address, or for a 0.0.0.0 interface without an id.
+ */
+export const ipInterfaceRouteWithId = (
+  nodeId: string | number,
+  ipAddress: string | null | undefined,
+  ipInterfaceId: number | string | null | undefined
+): RouteLocationNamedRaw | undefined => {
+  if (!ipAddress) {
+    return undefined
+  }
+  if (ipAddress !== NO_ADDRESS) {
+    return ipInterfaceRoute(nodeId, ipAddress)
+  }
+
+  return ipInterfaceId !== null && ipInterfaceId !== undefined && ipInterfaceId !== ''
+    ? ipInterfaceByIdRoute(ipInterfaceId)
+    : undefined
+}
 
 /**
  * The ipinterface.isManaged codes, spelled out. Labels are ElementUtil's m_interfaceStatusMap

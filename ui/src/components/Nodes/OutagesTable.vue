@@ -31,8 +31,8 @@
       </OnmsColumn>
       <OnmsColumn field="ipAddress" header="IP Address">
         <template #body="{ data }">
-          <router-link v-if="data.ipAddress" :to="ipInterfaceRoute(nodeId, data.ipAddress)">{{ data.ipAddress }}</router-link>
-          <span v-else>N/A</span>
+          <router-link v-if="interfaceRoute(data)" :to="interfaceRoute(data)!">{{ data.ipAddress }}</router-link>
+          <span v-else>{{ data.ipAddress || 'N/A' }}</span>
         </template>
       </OnmsColumn>
       <OnmsColumn field="serviceName" header="Service Name">
@@ -80,11 +80,11 @@ import {
   outageDetailLink as buildOutageDetailLink,
   serviceLink as buildServiceLink
 } from '@/lib/linkUtils'
-import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { RecordScope, recordScopeKey } from '@/lib/recordScope'
 import { Outage } from '@/types/index'
 import useActiveNodeId from './hooks/useActiveNodeId'
 import useNodeTablePaging from './hooks/useNodeTablePaging'
+import { ipInterfaceRouteWithId } from './utils'
 
 // A node's recent outages, or one interface's when `ipAddress` is given. The node is the route's.
 const props = withDefaults(defineProps<{
@@ -102,6 +102,10 @@ const { showSnackBar } = useSnackbar()
 const { downloadRecords } = useRecordDownload()
 
 const nodeId = useActiveNodeId()
+
+// An outage's interface, by address, or by id for a 0.0.0.0 one, which the address cannot tell
+// from the node's others; none for a 0.0.0.0 one without an id.
+const interfaceRoute = (outage: Outage) => ipInterfaceRouteWithId(nodeId.value, outage.ipAddress, outage.monitoredService?.ipInterfaceId)
 const baseHref = computed(() => menuStore.mainMenu.baseHref)
 
 const DEFAULT_PAGE_SIZE = 5

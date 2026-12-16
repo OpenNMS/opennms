@@ -422,6 +422,8 @@ export interface NodeCriticalPath {
 
 export interface MonitoredService {
   id: number
+  /** The service's IP interface's database id. */
+  ipInterfaceId?: number
   lastGood?: Date | null
   lastFail?: Date | null
   qualifier?: string

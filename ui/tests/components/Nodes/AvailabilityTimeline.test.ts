@@ -24,7 +24,7 @@ import AvailabilityTimeline from '@/components/Nodes/AvailabilityTimeline.vue'
 import { buildTimelineModel } from '@/components/Nodes/availabilityTimelineModel'
 import { NodeAvailability } from '@/types'
 import { mount, RouterLinkStub } from '@vue/test-utils'
-import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
+import { ipInterfaceByIdRoute, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { describe, expect, it } from 'vitest'
 
 const WINDOW = { start: 1_700_000_000_000, end: 1_700_086_400_000 }
@@ -48,10 +48,10 @@ const availability: NodeAvailability = {
   }]
 }
 
-const mountTimeline = () =>
+const mountTimeline = (nodeAvailability: NodeAvailability = availability) =>
   mount(AvailabilityTimeline, {
     props: {
-      model: buildTimelineModel(availability, null, WINDOW),
+      model: buildTimelineModel(nodeAvailability, null, WINDOW),
       ticks: [],
       baseHref: '/opennms/',
       nodeId: 101,
@@ -66,6 +66,15 @@ describe('AvailabilityTimeline.vue', () => {
     const link = mountTimeline().get('.interface-row').getComponent(RouterLinkStub)
 
     expect(link.props('to')).toEqual(ipInterfaceRoute(101, link.text()))
+  })
+
+  // The address names none of the node's 0.0.0.0 interfaces, so one is linked by its id.
+  it('links a 0.0.0.0 interface by its id', () => {
+    const noAddress = { ...availability, ipinterfaces: [{ ...availability.ipinterfaces![0], address: '0.0.0.0', id: 7 }] }
+    const link = mountTimeline(noAddress).get('.interface-row').getComponent(RouterLinkStub)
+
+    expect(link.text()).toBe('0.0.0.0')
+    expect(link.props('to')).toEqual(ipInterfaceByIdRoute(7))
   })
 
   it('classes the interface figure by the node\'s thresholds', () => {

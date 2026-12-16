@@ -58,10 +58,13 @@
           scope="rowgroup"
           class="col-label"
         >
+          <!-- A 0.0.0.0 interface by its id: the address names none of the node's 0.0.0.0 interfaces. -->
           <router-link
-            :to="ipInterfaceRoute(nodeId, group.ipAddress)"
+            v-if="interfaceRoute(group)"
+            :to="interfaceRoute(group)!"
             :title="group.ipAddress"
           >{{ group.ipAddress }}</router-link>
+          <span v-else>{{ group.ipAddress }}</span>
         </th>
         <!-- No strip: the axis above spans this column for every row beneath it. -->
         <td />
@@ -90,11 +93,11 @@
 <script setup lang="ts">
 import AvailabilityBadge from '@/components/Common/AvailabilityBadge.vue'
 import AvailabilityTimelineRow from './AvailabilityTimelineRow.vue'
-import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { interfaceAvailabilityClass, interfaceAvailabilityText, TimelineModel } from '@/components/Nodes/availabilityTimelineModel'
+import { ipInterfaceRouteWithId } from './utils'
+import { interfaceAvailabilityClass, interfaceAvailabilityText, TimelineInterfaceGroup, TimelineModel } from '@/components/Nodes/availabilityTimelineModel'
 import { tickEdgeClass, TimelineTick } from './availabilityTimelineAxis'
 
-defineProps<{
+const props = defineProps<{
   model: TimelineModel
   ticks: TimelineTick[]
   baseHref: string
@@ -102,6 +105,8 @@ defineProps<{
   /** Names the window in the table's accessible name, e.g. 'Last day'. */
   rangeLabel: string
 }>()
+
+const interfaceRoute = (group: TimelineInterfaceGroup) => ipInterfaceRouteWithId(props.nodeId, group.ipAddress, group.ipInterfaceId)
 </script>
 
 <style lang="scss" scoped>

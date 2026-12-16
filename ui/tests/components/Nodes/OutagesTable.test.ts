@@ -23,7 +23,7 @@
 import OutagesTable from '@/components/Nodes/OutagesTable.vue'
 import NodeDownloadDropdown from '@/components/Nodes/NodeDownloadDropdown.vue'
 import { OnmsTag } from '@opennms/onms-ui'
-import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
+import { ipInterfaceByIdRoute, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { recordScopeKey, RecordScope } from '@/lib/recordScope'
 import { useOutageStore } from '@/stores/outageStore'
 import { useMenuStore } from '@/stores/menuStore'
@@ -180,6 +180,18 @@ describe('OutagesTable.vue', () => {
 
       expect(links[1].text()).toBe('10.0.0.44')
       expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual(ipInterfaceRoute(mockNodeId, '10.0.0.44'))
+    })
+
+    // The address names none of the node's 0.0.0.0 interfaces, so one is linked by its id.
+    it('links a 0.0.0.0 interface by its id, or not at all without one', async () => {
+      setNodeOutages([{ ...mockOutage, ipAddress: '0.0.0.0', monitoredService: { ...mockOutage.monitoredService, ipInterfaceId: 77 }}], 1)
+      await nextTick()
+      expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual(ipInterfaceByIdRoute(77))
+
+      setNodeOutages([{ ...mockOutage, ipAddress: '0.0.0.0' }], 1)
+      await nextTick()
+      expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+      expect(wrapper.find('tbody tr').text()).toContain('0.0.0.0')
     })
 
     // The row carries monitoredService.serviceType.name, so the name needs no lookup against
