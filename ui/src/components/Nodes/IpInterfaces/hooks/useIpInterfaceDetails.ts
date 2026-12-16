@@ -36,12 +36,15 @@ export type IpInterfaceState = 'loading' | 'found' | 'invalid' | 'notFound' | 'e
 export const useIpInterfaceDetails = (nodeId: () => string | undefined, ipAddress: () => string) => {
   const ipInterface = ref<IpInterface>()
   const state = ref<IpInterfaceState>('loading')
+  // The server's reason for a notFound, when it gives one.
+  const notFoundMessage = ref<string>()
   let requestId = 0
 
   const reload = async () => {
     const id = ++requestId
     const node = nodeId()
     ipInterface.value = undefined
+    notFoundMessage.value = undefined
     state.value = 'loading'
 
     if (!node) {
@@ -57,6 +60,9 @@ export const useIpInterfaceDetails = (nodeId: () => string | undefined, ipAddres
     if (result.kind === 'found') {
       ipInterface.value = result.ipInterface
       state.value = 'found'
+    } else if (result.kind === 'notFound') {
+      notFoundMessage.value = result.message
+      state.value = 'notFound'
     } else {
       state.value = result.kind === 'failed' ? 'error' : result.kind
     }
@@ -64,5 +70,5 @@ export const useIpInterfaceDetails = (nodeId: () => string | undefined, ipAddres
 
   watch([nodeId, ipAddress], reload, { immediate: true })
 
-  return { ipInterface, state, reload }
+  return { ipInterface, state, notFoundMessage, reload }
 }

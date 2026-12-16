@@ -36,13 +36,23 @@ const interfacePath = (nodeId: string, ipAddress: string) => `/nodes/${nodeId}/i
 export type IpInterfaceLookup =
   | { kind: 'found', ipInterface: IpInterface }
   | { kind: 'invalid' }
-  | { kind: 'notFound' }
+  /** `message` is the server's, when it says why, as for an ambiguous IPv6 address. */
+  | { kind: 'notFound', message?: string }
   | { kind: 'failed' }
+
+// The server's plain-text reason in an error body; undefined for an empty one or an HTML page.
+const plainMessage = (err: unknown): string | undefined => {
+  const body = (err as { response?: { data?: unknown }})?.response?.data
+  const message = typeof body === 'string' ? body.trim() : ''
+
+  return message && !/[<>]/.test(message) ? message : undefined
+}
 
 /**
  * One interface of a node, by its address. The node-scoped v2 GET is the only lookup by address
  * that cannot be ambiguous: an address can be on several nodes. 400 is an address the server
- * cannot read; 404 is no such node, or no such interface on it.
+ * cannot read; 404 is no such node, or no such interface on it, and comes with a message when an
+ * unscoped IPv6 address matches several of the node's interfaces (it lists their scopes).
  */
 export const getNodeIpInterface = async (nodeId: string, ipAddress: string): Promise<IpInterfaceLookup> => {
   try {
@@ -53,8 +63,11 @@ export const getNodeIpInterface = async (nodeId: string, ipAddress: string): Pro
     switch (statusOf(err)) {
       case 400:
         return { kind: 'invalid' }
-      case 404:
-        return { kind: 'notFound' }
+      case 404: {
+        const message = plainMessage(err)
+
+        return message ? { kind: 'notFound', message } : { kind: 'notFound' }
+      }
       default:
         return { kind: 'failed' }
     }

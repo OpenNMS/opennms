@@ -268,6 +268,16 @@ describe('IpInterfaceDetails.vue', () => {
     expect(panel(wrapper, 'IpInterfaceStatusBanner').exists()).toBe(false)
   })
 
+  it('shows the server\'s message for an unscoped IPv6 address several interfaces share', async () => {
+    const reason = 'fe80::1 matches 2 interfaces of node 5 (fe80::1%2, fe80::1%3). Add the scope to name one, sending its % as %25.'
+    getInterface.mockResolvedValue({ kind: 'notFound', message: reason })
+    const { wrapper } = await mountPage('/node/5/interface/fe80::1')
+
+    const message = wrapper.get('[data-test="ip-interface-lookup-message"]').text()
+    expect(message).toContain(reason)
+    expect(message).not.toContain('has no interface')
+  })
+
   it('says an address is not valid', async () => {
     getInterface.mockResolvedValue({ kind: 'invalid' })
     const { wrapper } = await mountPage('/node/5/interface/nope')

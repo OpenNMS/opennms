@@ -69,6 +69,19 @@ describe('ipInterfaceDetailsService', () => {
       expect(await getNodeIpInterface('5', '10.0.0.44')).toEqual({ kind })
     })
 
+    it('keeps the server\'s message for an ambiguous IPv6 address', async () => {
+      const message = 'fe80::1 matches 2 interfaces of node 5 (fe80::1%2, fe80::1%3). Add the scope to name one, sending its % as %25.'
+      get.mockRejectedValue(httpError(404, `${message}\n`))
+
+      expect(await getNodeIpInterface('5', 'fe80::1')).toEqual({ kind: 'notFound', message })
+    })
+
+    it('leaves out a 404 body that is not a plain message', async () => {
+      get.mockRejectedValue(httpError(404, '<html><body>Not Found</body></html>'))
+
+      expect(await getNodeIpInterface('5', '10.0.0.44')).toEqual({ kind: 'notFound' })
+    })
+
     it('answers a request that never reached the server as failed', async () => {
       get.mockRejectedValue(new Error('network'))
 

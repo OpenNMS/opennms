@@ -176,7 +176,7 @@ const { lookupValue, pageState, followRoute } = useNodeRouteResolution(() => pro
 
 // Asked as soon as the route holds a canonical node id, alongside the node.
 const nodeId = computed<string>(() => props.id ?? '')
-const { ipInterface, state, reload } = useIpInterfaceDetails(
+const { ipInterface, state, notFoundMessage, reload } = useIpInterfaceDetails(
   () => (pageState.value === 'node' ? nodeId.value : undefined),
   () => address.value
 )
@@ -252,9 +252,10 @@ const lookupMessage = computed(() => {
     case 'invalid':
       return { heading: 'Invalid IP Address', detail: `'${address.value}' is not a valid IP address.` }
     case 'notFound':
+      // The server says why when it can, as for an unscoped IPv6 address several interfaces share.
       return {
         heading: 'Interface Not Found',
-        detail: `Node ${nodeLabel.value ?? nodeId.value} has no interface '${address.value}'.`
+        detail: notFoundMessage.value ?? `Node ${nodeLabel.value ?? nodeId.value} has no interface '${address.value}'.`
       }
   }
 

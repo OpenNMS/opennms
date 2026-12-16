@@ -89,6 +89,19 @@ describe('useIpInterfaceDetails', () => {
     expect(result.ipInterface.value).toBeUndefined()
   })
 
+  it('keeps the server\'s reason for a notFound until the next load', async () => {
+    getInterface.mockResolvedValueOnce({ kind: 'notFound', message: 'fe80::1 matches 2 interfaces' })
+    getInterface.mockReturnValueOnce(new Promise(() => undefined))
+    const { address, result } = run('5', 'fe80::1')
+    await flushPromises()
+
+    expect(result.notFoundMessage.value).toBe('fe80::1 matches 2 interfaces')
+
+    address.value = 'fe80::2'
+    await flushPromises()
+    expect(result.notFoundMessage.value).toBeUndefined()
+  })
+
   it('clears the previous interface when the address changes', async () => {
     getInterface.mockResolvedValueOnce(found('10.0.0.1'))
     getInterface.mockReturnValueOnce(new Promise(() => undefined))
