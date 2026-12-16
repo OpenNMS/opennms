@@ -42,7 +42,7 @@ public class JmxConnectionConfigBuilder {
         builder.withUsername(properties.get("username"));
         builder.withPassword(properties.get("password"));
         builder.withFactory(properties.getOrDefault("factory", "STANDARD"));
-        builder.withRmiRegistrySsl(ParameterMap.getKeyedBoolean(properties, "rmiRegistrySsl", false));
+        builder.withRmiRegistrySsl(Boolean.parseBoolean(properties.get("rmiRegistrySsl")));
 
         // Legacy
         if (properties.get("url") == null) {

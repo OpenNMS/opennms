@@ -52,11 +52,6 @@ See xref:operation:deep-dive/kafka-producer/configure-kafka.adoc#alarm-stream-mo
 The Prometheus, HTTP, and XML/JSON collectors can present a client certificate with the `key-store` parameters.
 See xref:reference:performance-data-collection/collectors/prometheus.adoc#ga-performance-mgmt-collectors-prometheus-collector-tls[Prometheus collector] and xref:reference:performance-data-collection/collectors/http.adoc#ref-collector-http-tls[HTTP collector] for details.
 
-=== JMX over an SSL RMI registry
-The JMX collector, the JMX monitor and the JSR160 detector have a new `rmiRegistrySsl` parameter for agents whose RMI registry requires SSL, such as a JVM started with `com.sun.management.jmxremote.registry.ssl=true`.
-The parameter is `false` by default, and the registry certificate must be trusted by the default trust store of the {page-component-title} JVM.
-See xref:reference:performance-data-collection/collectors/jmx.adoc[JMX collector] for details.
-
 === Graph Collections replace KSC Reports
 KSC Reports are now Graph Collections, with new pages in the Vue UI under *Dashboards -> Graph Collections*.
 You can add graphs from the custom performance graph builder to a collection, and export a collection to PDF.
