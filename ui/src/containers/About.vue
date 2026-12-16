@@ -130,9 +130,11 @@ const runningServicesLabel = computed(() => {
 
 // fetched apart from the rest so a slow status lookup does not hold up the page
 const loadRunningServices = async () => {
-  const services = (await API.getInfo()).services as Record<string, string> | undefined
-  runningServices.value = services
-    ? Object.keys(services).filter(name => services[name] === 'running').sort()
+  // /rest/info answers a failed status lookup with an empty map
+  const services = ((await API.getInfo()).services ?? {}) as Record<string, string>
+  const names = Object.keys(services)
+  runningServices.value = names.length
+    ? names.filter(name => services[name] === 'running').sort()
     : null
 }
 

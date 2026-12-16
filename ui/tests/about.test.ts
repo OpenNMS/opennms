@@ -129,15 +129,18 @@ describe('About', () => {
     expect(detail(wrapper, 'Home Directory')?.text()).toBe('/opt/opennms')
     expect(detail(wrapper, 'Running Services')?.text()).toBe('Loading...')
 
-    resolveInfo({ services: {}})
+    resolveInfo({ services: { Trapd: 'stopped' }})
     await flushPromises()
     expect(detail(wrapper, 'Running Services')?.text()).toBe('None')
 
+    // /rest/info reports no services when the status lookup fails, and
     // the info service resolves to an empty object when its request fails
-    getInfo.mockResolvedValue({})
-    wrapper = mountPage()
-    await flushPromises()
-    expect(detail(wrapper, 'Running Services')?.text()).toBe('Unknown')
+    for (const info of [{ services: {}}, {}]) {
+      getInfo.mockResolvedValue(info)
+      wrapper = mountPage()
+      await flushPromises()
+      expect(detail(wrapper, 'Running Services')?.text()).toBe('Unknown')
+    }
   })
 
   it('hides the release notes link when the product or docs version is unknown', async () => {
