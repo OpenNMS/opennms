@@ -123,25 +123,41 @@ public final class InterfaceAddresses {
                 .toList();
     }
 
+    /** What a REST client does about an ambiguous address: name the scope, encoded for a URL path. */
+    public static final String REST_SCOPE_HINT = "Add the scope to name one, sending its % as %25.";
+
     /**
      * Why {@link #findInterface} found nothing, when the reason is that an unscoped IPv6 address matches
-     * several interfaces; null otherwise.
+     * several interfaces; null otherwise. The message ends with {@link #REST_SCOPE_HINT}.
      *
      * @param requested the address as the caller sent it
      * @param nodeName how the caller named the node
      */
     public static String ambiguity(final OnmsNode node, final InetAddress address, final String requested, final String nodeName) {
+        return ambiguity(node, address, requested, nodeName, REST_SCOPE_HINT);
+    }
+
+    /**
+     * {@link #ambiguity(OnmsNode, InetAddress, String, String)}, ending with the caller's own hint, for a
+     * page whose reader does not build URLs.
+     */
+    public static String ambiguity(final OnmsNode node, final InetAddress address, final String requested, final String nodeName,
+                                   final String hint) {
         final List<OnmsIpInterface> candidates = unscopedMatches(node, address);
-        return candidates.size() > 1 ? ambiguousMessage(requested, nodeName, candidates) : null;
+        return candidates.size() > 1 ? ambiguousMessage(requested, nodeName, candidates, hint) : null;
     }
 
     /** The answer for an unscoped IPv6 address that several of a node's interfaces share. */
     public static String ambiguousMessage(final String requested, final String nodeName, final List<OnmsIpInterface> candidates) {
+        return ambiguousMessage(requested, nodeName, candidates, REST_SCOPE_HINT);
+    }
+
+    private static String ambiguousMessage(final String requested, final String nodeName, final List<OnmsIpInterface> candidates,
+                                           final String hint) {
         final String addresses = candidates.stream()
                 .map(iface -> InetAddressUtils.str(iface.getIpAddress()))
                 .sorted()
                 .collect(Collectors.joining(", "));
-        return requested + " matches " + candidates.size() + " interfaces of node " + nodeName + " (" + addresses
-                + "). Add the scope to name one, sending its % as %25.";
+        return requested + " matches " + candidates.size() + " interfaces of node " + nodeName + " (" + addresses + "). " + hint;
     }
 }

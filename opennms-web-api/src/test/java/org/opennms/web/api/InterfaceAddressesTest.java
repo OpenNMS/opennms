@@ -143,6 +143,16 @@ public class InterfaceAddressesTest {
         assertNull(found(node(STORED5, STORED6), "fe80::aaaa:bbbb:cccc:dddd%0"));
     }
 
+    // OnmsNode.getIpInterfaceByIpAddress compares with InetAddress.equals, which ignores the scope, so it gives
+    // the same interface for both scopes; the interface Metadata page used it and could show the other one's data.
+    @Test
+    public void testScopedFindsItsOwnInterfaceWhereTheNodeLookupDoesNot() {
+        final OnmsNode node = node(STORED5, STORED6);
+        assertEquals(STORED5, found(node, STORED5));
+        assertEquals(STORED6, found(node, STORED6));
+        assertTrue(node.getIpInterfaceByIpAddress(STORED5) == node.getIpInterfaceByIpAddress(STORED6));
+    }
+
     @Test
     public void testAmbiguityMessageNamesTheScopes() {
         final OnmsNode node = node(STORED5, STORED6);
@@ -151,5 +161,16 @@ public class InterfaceAddressesTest {
         assertTrue(message, message.contains(STORED5));
         assertTrue(message, message.contains(STORED6));
         assertTrue(message, message.contains("%25"));
+    }
+
+    @Test
+    public void testAmbiguityTakesTheCallersHint() {
+        final OnmsNode node = node(STORED5, STORED6);
+        final String message = InterfaceAddresses.ambiguity(node, InterfaceAddresses.parseLiteral("fe80::aaaa:bbbb:cccc:dddd"),
+                "fe80::aaaa:bbbb:cccc:dddd", "5", "Open the interface from the node's page.");
+        assertTrue(message, message.contains(STORED5));
+        assertTrue(message, message.endsWith("). Open the interface from the node's page."));
+        assertFalse(message, message.contains("%25"));
+        assertNull(InterfaceAddresses.ambiguity(node, InterfaceAddresses.parseLiteral(STORED5), STORED5, "5", "unused"));
     }
 }
