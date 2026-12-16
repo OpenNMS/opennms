@@ -252,6 +252,13 @@ A Minion has no default directory, so set `org.opennms.bsf.scriptDir` in `$\{MIN
 The legacy node page, `element/node.jsp`, is removed; its URL redirects to the new node details page.
 The new page does not show links that plugins add with `ConditionalPageNavEntry` services registered with `Page=node`.
 
+=== Legacy IP interface page removed
+The legacy IP interface page, `element/interface.jsp`, is removed; its URL redirects to the new IP interface page.
+Both forms of the URL work: `?node=<node>&intf=<address>` and `?ipinterfaceid=<id>`.
+The new page has no Telnet or HTTP links.
+Links to an IP interface in API answers now point at the new page: the `link` of response-time resources and of SNMP interface resources with an IP address in the resources API, and the IP interface URLs in the v2 node links API.
+They have the form `ui/index.html#/node/<node>/interface/<address>` or `ui/index.html#/interface/<id>`.
+
 === Legacy navigation bar removed
 The legacy navigation bar and the `?oldmenu=true` switch are removed.
 
