@@ -78,9 +78,9 @@ public class SnmpConfigRestService implements SnmpConfigRestApi {
         downloadObjectMapper.setSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
     }
 
-    public static final String DEFINITION_MISSING_CONTENTS_MESSAGE = "Definition must have at least one specific IP, IP range or IP match specified.";
+    public static final String DEFINITION_MISSING_CONTENTS_MESSAGE = SnmpConfigUtils.DEFINITION_MISSING_CONTENTS_MESSAGE;
     public static final String DEFINITION_CANNOT_MIX_RANGE_AND_IPMATCH_MESSAGE =
-            "Cannot have an IP match expression along with IP ranges or specific IP addresses.";
+            SnmpConfigUtils.DEFINITION_CANNOT_MIX_RANGE_AND_IPMATCH_MESSAGE;
     public static final String DEFINITION_NO_ITEMS_REMOVED_MESSAGE = "No configuration items removed, mostly likely no matching definitions found.";
 
     @Autowired
@@ -158,12 +158,10 @@ public class SnmpConfigRestService implements SnmpConfigRestApi {
                 return createBadRequestResponse("Missing or invalid request parameters.");
             }
 
-            SnmpConfigUtils.DefinitionStatsValidationStatus status = SnmpConfigUtils.validateDefinitionContents(definition);
+            final String contentsError = SnmpConfigUtils.validateDefinitionContentsMessage(definition);
 
-            if (status == SnmpConfigUtils.DefinitionStatsValidationStatus.MISSING_CONTENTS) {
-                return createBadRequestResponse(DEFINITION_MISSING_CONTENTS_MESSAGE);
-            } else if (status == SnmpConfigUtils.DefinitionStatsValidationStatus.CANNOT_MIX_RANGE_AND_IPMATCH) {
-                return createBadRequestResponse(DEFINITION_CANNOT_MIX_RANGE_AND_IPMATCH_MESSAGE);
+            if (contentsError != null) {
+                return createBadRequestResponse(contentsError);
             }
 
             final String convertedLocation = convertToValidLocation(definition.getLocation());
@@ -174,18 +172,11 @@ public class SnmpConfigRestService implements SnmpConfigRestApi {
                 definition.setLocation(convertedLocation);
             }
 
-            // Validate IP addresses in the definition
-            String ipValidationError = SnmpConfigUtils.validateDefinitionIpAddresses(definition);
+            // Validate IP addresses and IP match expressions in the definition
+            final String addressError = SnmpConfigUtils.validateDefinitionAddresses(definition);
 
-            if (ipValidationError != null) {
-                return createBadRequestResponse(ipValidationError);
-            }
-
-            // Validate IP match expressions in the definition
-            String ipMatchValidationError = SnmpConfigUtils.validateDefinitionIpMatches(definition);
-
-            if (ipMatchValidationError != null) {
-                return createBadRequestResponse(ipMatchValidationError);
+            if (addressError != null) {
+                return createBadRequestResponse(addressError);
             }
 
             SnmpPeerFactory.getInstance().saveDefinition(definition, true);
