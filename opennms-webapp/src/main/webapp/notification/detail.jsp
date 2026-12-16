@@ -137,10 +137,7 @@
     <th class="col-md-1">Interface</th>
     <td class="col-md-2">
       <%if (nodeLabel!=null && notice.getIpAddress()!=null) { %>
-        <c:url var="interfaceLink" value="element/interface.jsp">
-          <c:param name="node" value="<%=String.valueOf(notice.getNodeId())%>"/>
-          <c:param name="intf" value="<%=notice.getIpAddress()%>"/>
-        </c:url>
+        <c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(notice.getNodeId()), notice.getIpAddress()) %>"/>
         <a href="${interfaceLink}"><%=notice.getIpAddress()%></a>
       <% } else if (notice.getIpAddress()!=null) { %>
         <%=notice.getIpAddress()%>

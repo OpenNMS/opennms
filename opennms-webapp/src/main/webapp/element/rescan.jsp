@@ -63,10 +63,9 @@
 <jsp:directive.include file="/includes/bootstrap.jsp" />
 	</c:when>
 	<c:otherwise>
-		<c:url var="interfaceLink" value="element/interface.jsp">
-			<c:param name="node" value="<%=String.valueOf(nodeId)%>"/>
-			<c:param name="intf" value="<%=WebSecurityUtils.sanitizeString(ipAddr)%>"/>
-		</c:url>
+		<%-- ipAddr is HTML-escaped before it is path-escaped, which leaves ' alone: the Cancel button writes
+		     this URL unescaped into a JavaScript string. --%>
+		<c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(nodeId), WebSecurityUtils.sanitizeString(ipAddr)) %>"/>
 		<c:set var="returnUrl" value="${interfaceLink}"/>
 		<%@ page import="org.opennms.web.utils.Bootstrap" %>
 <% Bootstrap.with(pageContext)

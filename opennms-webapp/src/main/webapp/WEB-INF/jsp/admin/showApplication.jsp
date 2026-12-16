@@ -63,7 +63,7 @@
             <c:forEach items="${model.memberServices}" var="service">
               <tr>
                 <td><a href="${ElementConstants.NODE_DETAILS_URI}${service.ipInterface.node.id}">${fn:escapeXml(service.ipInterface.node.label)}</a></td>
-                <td><a href="element/interface.jsp?ipinterfaceid=${service.ipInterface.id}">${service.ipInterface.ipAddress.hostAddress}</a></td>
+                <td><a href="${ElementConstants.IP_INTERFACE_BY_ID_URI}${service.ipInterface.id}">${service.ipInterface.ipAddress.hostAddress}</a></td>
                 <td><a href="element/service.jsp?ifserviceid=${service.id}">${fn:escapeXml(service.serviceName)}</a></td>
               </tr>
             </c:forEach>

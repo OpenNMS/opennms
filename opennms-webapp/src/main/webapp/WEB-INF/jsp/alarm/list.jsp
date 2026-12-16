@@ -682,10 +682,7 @@
             <% if(alarms[i].getIpAddr() != null ) { %>
               <% Filter intfFilter = new InterfaceFilter(alarms[i].getIpAddr()); %>
               <% if( alarms[i].getNodeId() != null ) { %>
-                <c:url var="interfaceLink" value="element/interface.jsp">
-                  <c:param name="node" value="<%=String.valueOf(alarms[i].getNodeId())%>"/>
-                  <c:param name="intf" value="<%=InetAddressUtils.str(alarms[i].getIpAddr())%>"/>
-                </c:url>
+                <c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(alarms[i].getNodeId()), InetAddressUtils.str(alarms[i].getIpAddr())) %>"/>
                 <a href="<c:out value="${interfaceLink}"/>" title="More info on this interface"><%=InetAddressUtils.str(alarms[i].getIpAddr())%></a>
               <% } else { %>
                 <%=InetAddressUtils.str(alarms[i].getIpAddr())%>

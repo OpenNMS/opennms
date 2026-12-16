@@ -54,7 +54,7 @@
           .headTitle("Meta-Data")
           .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", ElementConstants.NODE_DETAILS_URI + nodeId)
-          .breadcrumbText("Interface", "element/interface.jsp?node=" + nodeId  + "&intf=" + org.opennms.web.api.Util.encode(ipAddr))
+          .breadcrumbText("Interface", ElementConstants.ipInterfaceUri(String.valueOf(nodeId), ipAddr))
           .breadcrumbText("Service", "element/service.jsp?node=" + nodeId  + "&intf=" + org.opennms.web.api.Util.encode(ipAddr) + "&service=" + entity.getServiceId())
           .breadcrumb("Meta-Data")
           .build(request);
