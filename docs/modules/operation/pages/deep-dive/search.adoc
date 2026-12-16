@@ -24,7 +24,7 @@ For example, `cisco c9300` finds a node whose vendor is Cisco and whose model nu
 
 Results are ordered by how closely they match.
 An exact match is listed first, followed by values that start with the search term, values that contain it as a separate word, and values that contain it anywhere.
-A match on a node's label, ID, foreign ID, or IP address ranks above an equally close match on a property that nodes share, such as a category or location.
+A match on a node's label, ID, foreign ID, IP address, or IP host name ranks above an equally close match on a property that nodes share, such as a category or location.
 
 From the search results, you can select a node to navigate to its page, or select one of the actions to navigate to the page that lets you complete said action.
 For example, clicking *Edit Requisition 'Test'* takes you to the page where you can edit the requisition named Test.
