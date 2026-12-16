@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.poller;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -30,6 +31,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
+import java.util.concurrent.TimeUnit;
 
 import javax.management.InstanceNotFoundException;
 import javax.management.ObjectName;
@@ -270,11 +272,19 @@ public class PollerRpcTimeoutIT implements TemporaryDatabaseAware<MockDatabase> 
         // Start the poller: polls will timeout because there is no consumer for the location
         startDaemons();
 
-        // Sleep long enough so that messages would be flushed to the DLQ
-        Thread.sleep(60000);
+        // Wait until the broker expires the first messages. The queue does not exist before the first poll.
+        await().atMost(2, TimeUnit.MINUTES)
+                .pollInterval(1, TimeUnit.SECONDS)
+                .ignoreExceptions()
+                .until(() -> getQueueCount(queueName, "ExpiredCount") > 0L);
 
         // Stop the poller daemon
         stopDaemons();
+
+        // The broker counts the dequeue of an expired message a short time after the expiry
+        await().atMost(1, TimeUnit.MINUTES)
+                .pollInterval(500, TimeUnit.MILLISECONDS)
+                .until(() -> getQueueCount(queueName, "ExpiredCount").equals(getQueueCount(queueName, "DequeueCount")));
 
         try {
             ManagementFactory.getPlatformMBeanServer().getObjectInstance(
@@ -301,5 +311,12 @@ public class PollerRpcTimeoutIT implements TemporaryDatabaseAware<MockDatabase> 
         assertTrue("No expired messages were present", expiredCount > 0L);
         assertEquals("Dequeued messages do not equal expired messages", expiredCount, dequeueCount);
         assertEquals("Dispatched message count was not zero", 0, dispatchCount.intValue());
+    }
+
+    private static Long getQueueCount(final String queueName, final String attribute) throws Exception {
+        return (Long)ManagementFactory.getPlatformMBeanServer().getAttribute(
+            ObjectName.getInstance("org.apache.activemq:type=Broker,brokerName=localhost,destinationType=Queue,destinationName=" + queueName),
+            attribute
+        );
     }
 }
