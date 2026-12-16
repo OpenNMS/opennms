@@ -73,6 +73,10 @@ Writing OpenNMS configuration through the REST API (`POST`/`PUT`/`DELETE` on `/r
 Update any integration that used a `ROLE_REST` account to change configuration to use a `ROLE_ADMIN` account.
 Reading configuration and all other `ROLE_REST` data operations are unchanged.
 
+=== REST API Config Manager access requires ROLE_REST or ROLE_ADMIN
+Config Manager REST access now needs a role. `GET` on `/rest/cm/**` requires `ROLE_REST` or `ROLE_ADMIN`. `POST`, `PUT`, and `DELETE` require `ROLE_ADMIN`.
+Update any integration that uses a `ROLE_REST` account to write a Config Manager configuration to use a `ROLE_ADMIN` account.
+
 === REST API requisition reads require ROLE_PROVISION
 Reading requisitions through the REST API now requires `ROLE_PROVISION` or `ROLE_ADMIN`.
 Give `ROLE_PROVISION` to integration accounts that read requisitions.
