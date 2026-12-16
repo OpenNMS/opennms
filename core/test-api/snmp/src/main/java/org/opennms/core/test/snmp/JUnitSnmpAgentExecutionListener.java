@@ -134,6 +134,10 @@ public class JUnitSnmpAgentExecutionListener extends AbstractTestExecutionListen
             provider.resetData();
         }
 
+        // The mock SNMP agents stop after each test. Remove their address mappings, so that a later test does not
+        // send requests to a stopped agent and wait for a timeout. The next test adds its mappings again.
+        SnmpAgentConfigProxyMapper.setInstance(null);
+
         // Put the strategy class property back the way it was before the tests.
         final Object strategyClass = testContext.getAttribute(STRATEGY_CLASS_KEY);
         if (strategyClass == null) {
