@@ -142,6 +142,31 @@ public class JettyXmlTest {
         assertEquals("HTTP/1.1 404 Not Found", requestStatusLine("/opennms//login.jsp"));
     }
 
+    /**
+     * A scoped IPv6 address (fe80::1%5) is sent in a URL path with its '%' as '%25'. Jetty 12
+     * rejects an encoded '%' in a path by default, but Jetty 9 accepted it, and the REST API and
+     * the IP interface page need it.
+     */
+    @Test
+    public void shippedJettyXmlAcceptsAnEncodedPercentInThePath() throws Exception {
+        jettyServer.onInit();
+        jettyServer.onStart();
+
+        // no web application is deployed, so the default handler answers
+        assertEquals("HTTP/1.1 404 Not Found", requestStatusLine("/opennms/api/v2/nodes/1/ipinterfaces/fe80::1%255"));
+    }
+
+    /** Only the encoded '%' is allowed: an encoded '/' and an encoded traversal are still refused. */
+    @Test
+    public void shippedJettyXmlRejectsOtherAmbiguousPaths() throws Exception {
+        jettyServer.onInit();
+        jettyServer.onStart();
+
+        assertEquals("HTTP/1.1 400 Bad Request", requestStatusLine("/opennms/api/v2/nodes/1/ipinterfaces/a%2Fb"));
+        assertEquals("HTTP/1.1 400 Bad Request", requestStatusLine("/opennms/api/v2/..%2F..%2FWEB-INF/web.xml"));
+        assertEquals("HTTP/1.1 400 Bad Request", requestStatusLine("/opennms/%2e%2e/WEB-INF/web.xml"));
+    }
+
     private String requestStatusLine(final String path) throws Exception {
         final int port = ((ServerConnector) getServer().getConnectors()[0]).getLocalPort();
         try (Socket socket = new Socket("127.0.0.1", port)) {

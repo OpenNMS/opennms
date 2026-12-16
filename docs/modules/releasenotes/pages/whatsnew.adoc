@@ -22,6 +22,11 @@ The web UI, including the Vaadin-based topology map, business service admin, JMX
 * *HTTPS host check:* Jetty 12 can reject HTTPS requests whose `Host` header does not match the server certificate.
   OpenNMS turns this check off by default, so HTTPS works as before, for example with `https://localhost:8443`.
   To turn it on, set `org.opennms.netmgt.jetty.https-sniHostCheck=true`.
+* *Ambiguous URIs:* Jetty 12 refuses some ambiguous URIs that Jetty 9 accepted.
+  By default, OpenNMS still accepts empty path segments (`//`) and an encoded `%` (`%25`) in a path.
+  A scoped IPv6 address in a path needs the encoded `%`, for example `fe80::1%5` sent as `fe80::1%255`.
+  The xref:reference:configuration/system-properties.adoc[system property] `org.opennms.netmgt.jetty.uriCompliance` sets which ambiguous URIs Jetty accepts.
+  If you change it, keep `AMBIGUOUS_PATH_ENCODING`, or requests for scoped IPv6 addresses fail with `400 Ambiguous URI path encoding`.
 * *AJP removed:* Jetty 12 has no AJP connector, and the `org.opennms.netmgt.jetty.ajp-port` property is no longer used.
   Connect reverse proxies to OpenNMS over HTTP or HTTPS instead.
 * *Jolokia in the core's Karaf:* the `jolokia` Karaf feature is no longer available in the core, because Jolokia 2 needs the `jakarta.servlet` web server of Karaf 4.5, which the core does not run.
