@@ -220,7 +220,8 @@ A stale entry in `etc/featuresBoot.d/` stops the startup; see <<boot-feature-sta
 
 === Manually Add an Interface page removed
 The *Manually Add an Interface* admin page is removed.
-To scan a single IP address, send a `newSuspect` event; see xref:operation:deep-dive/provisioning/directed-discovery.adoc[Directed Discovery].
+To scan a single IP address, send a `newSuspect` event; see xref:operation:deep-dive/provisioning/directed-discovery.adoc#requisition-new-suspect[Add nodes via newSuspect events].
+If you customized `etc/search-actions.xml`, remove the *Manually Add an Interface* action from it; the search entry otherwise leads to a 404 page.
 
 === Detectors removed
 These detectors are removed.
