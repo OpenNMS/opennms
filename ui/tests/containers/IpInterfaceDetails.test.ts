@@ -401,6 +401,21 @@ describe('IpInterfaceDetails.vue', () => {
       expect(dialog(wrapper).props('visible')).toBe(false)
     })
 
+    it('leaves the user where they went while the delete was pending', async () => {
+      const deletion = deferred<boolean>()
+      deleteInterface.mockReturnValue(deletion.promise)
+      const { wrapper, router } = await askToDelete(3)
+
+      dialog(wrapper).vm.$emit('ok')
+      await flushPromises()
+      await router.push('/')
+      deletion.resolve(true)
+      await flushPromises()
+
+      expect(showSnackBar).toHaveBeenCalledWith({ msg: 'Deletion of interface fe80::1%5 requested. It may still show for a moment.' })
+      expect(router.currentRoute.value.path).toBe('/')
+    })
+
     it('deletes the interface the dialog named, with its node', async () => {
       deleteInterface.mockResolvedValue(true)
       const { wrapper } = await askToDelete(2)

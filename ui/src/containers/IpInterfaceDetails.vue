@@ -305,6 +305,7 @@ const onDeleteConfirmed = async () => {
   }
 
   const { nodeId: targetNodeId, ipAddress } = target
+  const from = router.currentRoute.value.fullPath
   const deleted = await withSpinner(() => API.deleteIpInterface(targetNodeId, ipAddress))
 
   if (!deleted) {
@@ -313,6 +314,12 @@ const onDeleteConfirmed = async () => {
   }
 
   showSuccess(`Deletion of interface ${ipAddress} requested. It may still show for a moment.`)
+
+  // The user went elsewhere while the request was pending (Back, another link): they stay there.
+  if (router.currentRoute.value.fullPath !== from) {
+    return
+  }
+
   // Without a count (it failed) the page goes to Node Details, which says "Node not found" if this
   // was in fact the last interface: the dialog warned that it might be.
   router.push(target.lastInterface === 'yes' ? { name: 'Nodes' } : nodeDetailsRoute(targetNodeId))
