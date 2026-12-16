@@ -66,6 +66,16 @@ describe('ipInterfaceRoute', () => {
     expect(router.currentRoute.value.name).toBe(IP_INTERFACE_ROUTE_NAME)
     expect(router.currentRoute.value.params.ip).toBe('10.0.0.44')
   })
+
+  // The server builds this URL (ElementConstants.ipInterfaceUri, NodeResourceType.ipInterfaceLink),
+  // for the legacy interface.jsp redirect and for JSP and Java links: the route must read it back.
+  it('reads the URL the server builds for a scoped IPv6 address', async () => {
+    const router = makeRouter()
+    await router.push('/node/SmokeTests:TestMachine1/interface/fe80:0000:0000:0000:0000:0000:0000:0001%255')
+
+    expect(router.currentRoute.value.params.id).toBe('SmokeTests:TestMachine1')
+    expect(router.currentRoute.value.params.ip).toBe('fe80:0000:0000:0000:0000:0000:0000:0001%5')
+  })
 })
 
 describe('ipInterfaceByIdRoute', () => {

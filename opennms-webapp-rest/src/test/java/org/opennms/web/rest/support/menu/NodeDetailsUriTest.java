@@ -28,8 +28,8 @@ import org.opennms.netmgt.dao.support.NodeResourceType;
 import org.opennms.web.api.ElementConstants;
 
 /**
- * opennms-dao cannot depend on opennms-web-api, so the node details URI is defined in both
- * places. This module sees both, so it checks they stay equal.
+ * opennms-dao cannot depend on opennms-web-api, so the node details URI and the IP interface links
+ * are defined in both places. This module sees both, so it checks they stay equal.
  */
 public class NodeDetailsUriTest {
 
@@ -38,5 +38,16 @@ public class NodeDetailsUriTest {
         assertEquals("NodeResourceType.NODE_DETAILS_URI differs from ElementConstants.NODE_DETAILS_URI; "
                 + "node resource links would break",
                 ElementConstants.NODE_DETAILS_URI, NodeResourceType.NODE_DETAILS_URI);
+    }
+
+    @Test
+    public void resourceTypeInterfaceByIdUriMatchesElementConstants() {
+        assertEquals(ElementConstants.IP_INTERFACE_BY_ID_URI, NodeResourceType.IP_INTERFACE_BY_ID_URI);
+    }
+
+    @Test
+    public void resourceTypeInterfaceLinkMatchesElementConstants() {
+        assertEquals(ElementConstants.ipInterfaceUri("SmokeTests:TestMachine1", "fe80::1%5"),
+                NodeResourceType.ipInterfaceLink("SmokeTests:TestMachine1", "fe80::1%5"));
     }
 }
