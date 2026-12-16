@@ -1,18 +1,26 @@
 <template>
   <NodeDetailsBanner
-    :severity="status?.severity ?? 'none'"
+    :severity="status ? SERVICE_STATUS_COLORS[status.status] : 'none'"
     role="status"
     data-test="ip-interface-status"
   >
+    <!-- The icons are hidden from assistive technology: the message says the status. -->
     <template v-if="status">
-      <SeverityIcon
-        :severity="status.severity === 'none' ? undefined : status.severity"
+      <ServiceStatusIcon
+        :status="status.status"
         class="ip-interface-status-icon"
+        aria-hidden="true"
+        data-test="ip-interface-status-icon"
       />
       <strong class="ip-interface-status-message">{{ status.message }}</strong>
     </template>
     <template v-else-if="loadFailed">
-      <SeverityIcon class="ip-interface-status-icon" />
+      <ServiceStatusIcon
+        status="unknown"
+        class="ip-interface-status-icon"
+        aria-hidden="true"
+        data-test="ip-interface-status-icon"
+      />
       <span>Interface status is unavailable.</span>
     </template>
     <span v-else>Checking interface status&hellip;</span>
@@ -23,14 +31,16 @@
 import { computed, ref, watch } from 'vue'
 import API from '@/services/index'
 import useVisiblePolling from '@/composables/useVisiblePolling'
-import SeverityIcon from '@/components/Common/SeverityIcon.vue'
+import ServiceStatusIcon from '@/components/Common/ServiceStatusIcon.vue'
 import NodeDetailsBanner from '@/components/Nodes/NodeDetailsBanner.vue'
+import { SERVICE_STATUS_COLORS } from '@/lib/serviceStatus'
 import { IpInterfaceService } from '@/types'
 import { computeIpInterfaceStatus, IpInterfaceStatus } from './ipInterfaceStatus'
 
 const POLL_INTERVAL_MS = 60_000
 
-// The state of the interface's monitored services, refreshed while the page is in view.
+// The state of the interface's monitored services, refreshed while the page is in view. It comes
+// from outages, so it shows a service status, tinted with that status's severity color.
 const props = defineProps<{
   nodeId: string
   /** The address as stored, scope included. */

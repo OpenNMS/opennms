@@ -69,8 +69,22 @@ describe('IpInterfaceStatusBanner.vue', () => {
 
     const banner = wrapper.get('[data-test="ip-interface-status"]')
     expect(banner.attributes('role')).toBe('status')
-    expect(banner.classes()).toContain('node-details-banner--major')
+    // Down borrows Critical's red, but shows a status's symbol, never a severity's.
+    expect(banner.classes()).toContain('node-details-banner--critical')
     expect(message(wrapper)).toContain('1 of 2 services down: ICMP')
+    const icon = wrapper.get('[data-test="ip-interface-status-icon"]')
+    expect(icon.attributes('data-status')).toBe('down')
+    expect(icon.attributes('aria-hidden')).toBe('true')
+    expect(wrapper.find('.severity-icon').exists()).toBe(false)
+  })
+
+  it('shows services that are all up in green', async () => {
+    getServices.mockResolvedValue(ok([{ name: 'ICMP', down: false }]))
+    const wrapper = mountBanner()
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="ip-interface-status"]').classes()).toContain('node-details-banner--normal')
+    expect(wrapper.get('[data-test="ip-interface-status-icon"]').attributes('data-status')).toBe('up')
   })
 
   it('drops a late answer for the previous address', async () => {
@@ -105,6 +119,7 @@ describe('IpInterfaceStatusBanner.vue', () => {
     await flushPromises()
 
     expect(message(wrapper)).toContain('Interface status is unavailable.')
+    expect(wrapper.get('[data-test="ip-interface-status-icon"]').attributes('data-status')).toBe('unknown')
   })
 
   it('needs no services to say an unmanaged interface is not monitored', async () => {

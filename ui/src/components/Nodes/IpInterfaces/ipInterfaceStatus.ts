@@ -21,15 +21,16 @@
 ///
 
 import { ipInterfaceStatus as pollingStatusLabel } from '@/components/Nodes/utils'
-import { SeverityKey, severityKey } from '@/lib/severity'
+import { ServiceStatus } from '@/lib/serviceStatus'
 import { plural } from '@/lib/utils'
 import { IpInterfaceService } from '@/types'
 
 // What the IP Interface page's banner says: the state of the interface's monitored services, as
-// the legacy page's service table showed it, in one line.
+// the legacy page's service table showed it, in one line. The state comes from outages, so it is a
+// service status (down when any polled service is), not an alarm severity.
 
 export interface IpInterfaceStatus {
-  severity: SeverityKey
+  status: ServiceStatus
   message: string
 }
 
@@ -44,23 +45,23 @@ export const computeIpInterfaceStatus = (
   services: IpInterfaceService[] | undefined
 ): IpInterfaceStatus | undefined => {
   if (isManaged === 'N') {
-    return { severity: 'none', message: 'Not monitored' }
+    return { status: 'unknown', message: 'Not monitored' }
   }
   if (isManaged !== 'M') {
-    return { severity: 'none', message: `Not monitored (${pollingStatusLabel(isManaged)})` }
+    return { status: 'unknown', message: `Not monitored (${pollingStatusLabel(isManaged)})` }
   }
   if (!services) {
     return undefined
   }
   if (services.length === 0) {
-    return { severity: 'none', message: 'No monitored services' }
+    return { status: 'unknown', message: 'No monitored services' }
   }
 
   const polled = services.filter(service => service.polled)
   const notPolled = services.length - polled.length
 
   if (polled.length === 0) {
-    return { severity: 'none', message: `No polled services (${notPolled} not polled)` }
+    return { status: 'unknown', message: `No polled services (${notPolled} not polled)` }
   }
 
   // "polled" only says something when some services are not.
@@ -70,10 +71,10 @@ export const computeIpInterfaceStatus = (
 
   if (down.length > 0) {
     return {
-      severity: severityKey('MAJOR'),
+      status: 'down',
       message: `${down.length} of ${plural(polled.length, noun)} down: ${down.join(', ')}${suffix}`
     }
   }
 
-  return { severity: severityKey('NORMAL'), message: `All ${plural(polled.length, noun)} up${suffix}` }
+  return { status: 'up', message: `All ${plural(polled.length, noun)} up${suffix}` }
 }

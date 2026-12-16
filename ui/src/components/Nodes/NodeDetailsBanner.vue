@@ -12,6 +12,7 @@ import { SeverityKey } from '@/lib/severity'
 
 // A full-width strip for notices at the top of a details page -- the node's status, scheduled
 // outages in effect, an interface's service state -- tinted by severity, as the legacy page's severity rows were.
+// A service state takes the severity colors its status borrows (SERVICE_STATUS_COLORS).
 // `none` is the neutral, untinted look, for while there is nothing to say yet.
 //
 // `strip` is the thick, severity-coloured left edge. A box that only borrows the banner's look,

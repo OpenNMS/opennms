@@ -28,48 +28,48 @@ const unpolled = (name: string) => ({ name, polled: false, down: false })
 
 describe('computeIpInterfaceStatus', () => {
   it('says an interface that is not managed is not monitored, and why', () => {
-    expect(computeIpInterfaceStatus('U', [svc('ICMP')])).toEqual({ severity: 'none', message: 'Not monitored (Unmanaged)' })
-    expect(computeIpInterfaceStatus('F', [])).toEqual({ severity: 'none', message: 'Not monitored (Forced Unmanaged)' })
-    expect(computeIpInterfaceStatus(null, [])).toEqual({ severity: 'none', message: 'Not monitored (Unknown)' })
+    expect(computeIpInterfaceStatus('U', [svc('ICMP')])).toEqual({ status: 'unknown', message: 'Not monitored (Unmanaged)' })
+    expect(computeIpInterfaceStatus('F', [])).toEqual({ status: 'unknown', message: 'Not monitored (Forced Unmanaged)' })
+    expect(computeIpInterfaceStatus(null, [])).toEqual({ status: 'unknown', message: 'Not monitored (Unknown)' })
   })
 
   it('does not repeat itself for an interface whose polling status is Not Monitored', () => {
-    expect(computeIpInterfaceStatus('N', [svc('ICMP')])).toEqual({ severity: 'none', message: 'Not monitored' })
+    expect(computeIpInterfaceStatus('N', [svc('ICMP')])).toEqual({ status: 'unknown', message: 'Not monitored' })
   })
 
   it('says a managed interface with no services has none monitored', () => {
-    expect(computeIpInterfaceStatus('M', [])).toEqual({ severity: 'none', message: 'No monitored services' })
+    expect(computeIpInterfaceStatus('M', [])).toEqual({ status: 'unknown', message: 'No monitored services' })
   })
 
   it('names the services that are down, sorted, as a major problem', () => {
     expect(computeIpInterfaceStatus('M', [svc('SNMP', true), svc('HTTP'), svc('ICMP', true)])).toEqual({
-      severity: 'major',
+      status: 'down',
       message: '2 of 3 services down: ICMP, SNMP'
     })
   })
 
   it('says all are up, as normal', () => {
-    expect(computeIpInterfaceStatus('M', [svc('ICMP'), svc('SNMP')])).toEqual({ severity: 'normal', message: 'All 2 services up' })
-    expect(computeIpInterfaceStatus('M', [svc('ICMP')])).toEqual({ severity: 'normal', message: 'All 1 service up' })
+    expect(computeIpInterfaceStatus('M', [svc('ICMP'), svc('SNMP')])).toEqual({ status: 'up', message: 'All 2 services up' })
+    expect(computeIpInterfaceStatus('M', [svc('ICMP')])).toEqual({ status: 'up', message: 'All 1 service up' })
   })
 
   it('counts the services that are not polled apart, rather than as up', () => {
     expect(computeIpInterfaceStatus('M', [svc('ICMP'), unpolled('HTTP'), unpolled('SNMP')])).toEqual({
-      severity: 'normal',
+      status: 'up',
       message: 'All 1 polled service up (2 not polled)'
     })
   })
 
   it('names the polled services that are down, and counts those that are not polled', () => {
     expect(computeIpInterfaceStatus('M', [svc('ICMP'), svc('HTTP', true), unpolled('SNMP')])).toEqual({
-      severity: 'major',
+      status: 'down',
       message: '1 of 2 polled services down: HTTP (1 not polled)'
     })
   })
 
   it('says a managed interface whose services are all not polled has none polled', () => {
     expect(computeIpInterfaceStatus('M', [unpolled('HTTP'), unpolled('SNMP')])).toEqual({
-      severity: 'none',
+      status: 'unknown',
       message: 'No polled services (2 not polled)'
     })
   })
