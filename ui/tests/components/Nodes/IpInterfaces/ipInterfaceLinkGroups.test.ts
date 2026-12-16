@@ -62,6 +62,14 @@ describe('createIpInterfaceLinkGroups', () => {
     expect(shape(context({ isAdmin: false })).map(([label]) => label)).toEqual(['Inventory', 'Monitoring', 'Graphs'])
   })
 
+  // Provisiond finds the interface to delete by node and address, which fails for one of several
+  // 0.0.0.0 interfaces after the REST call has answered 202.
+  it('leaves out Delete for 0.0.0.0, keeping the other Admin items', () => {
+    const admin = shape(context({ ipAddress: '0.0.0.0' })).find(([label]) => label === 'Admin')
+
+    expect(admin).toEqual(['Admin', ['rescan', 'schedule-outage']])
+  })
+
   it('leaves out events by address for 0.0.0.0', () => {
     expect(item(context({ ipAddress: '0.0.0.0' }), 'events-by-ip')).toBeUndefined()
     expect(item(context({ ipAddress: '0.0.0.0' }), 'events-by-ifindex')).toBeDefined()

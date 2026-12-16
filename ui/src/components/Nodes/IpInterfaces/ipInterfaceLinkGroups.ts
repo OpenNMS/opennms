@@ -99,7 +99,10 @@ export const createIpInterfaceLinkGroups = (context: IpInterfaceLinkContext): Ip
       label: 'Admin',
       items: isAdmin
         ? [
-          { name: IP_INTERFACE_DELETE_ITEM, label: 'Delete' },
+          // Not for 0.0.0.0: the DELETE names the interface by address, and Provisiond's lookup by
+          // node and address fails when the node has several 0.0.0.0 interfaces, after the REST
+          // call has already answered 202, so nothing would be deleted and nothing would say so.
+          ipAddress !== NO_ADDRESS && { name: IP_INTERFACE_DELETE_ITEM, label: 'Delete' },
           { name: 'rescan', label: 'Rescan', link: `element/rescan.jsp?node=${nodeId}&ipaddr=${ip}` },
           {
             name: 'schedule-outage',
