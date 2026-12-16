@@ -279,7 +279,9 @@ The following files and directories are required:
 
  * `$\{OPENNMS_HOME}/etc/datacollection`
  * `$\{OPENNMS_HOME}/etc/datacollection-config.xml`
- * `$\{OPENNMS_HOME}/etc/resource-types.d`
+
+Sentinel reads the other resource types from the JSON store, where _{page-component-title}_ publishes them: install a JSON store feature, for example `sentinel-jsonstore-postgres`, too.
+See xref:operation:deep-dive/performance-data-collection/resource-types.adoc#manage-resource-types[Manage resource types].
 
 Afterwards the adapter can be set up:
 
@@ -309,7 +311,9 @@ The following files and directories are required:
 
  * `$\{OPENNMS_HOME}/etc/datacollection`
  * `$\{OPENNMS_HOME}/etc/datacollection-config.xml`
- * `$\{OPENNMS_HOME}/etc/resource-types.d`
+
+Sentinel reads the other resource types from the JSON store, where _{page-component-title}_ publishes them: install a JSON store feature, for example `sentinel-jsonstore-postgres`, too.
+See xref:operation:deep-dive/performance-data-collection/resource-types.adoc#manage-resource-types[Manage resource types].
 
 Afterwards the adapter can be set up:
 

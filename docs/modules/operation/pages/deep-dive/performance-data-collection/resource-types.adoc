@@ -16,7 +16,7 @@ The storage strategy converts an index into a resource path label for persistenc
 
 Two resource types do not have a `resource-type` definition: `node` and `ifIndex`.
 
-For non-SNMP collectors, you can define resource types by placing files in `$\{OPENNMS_HOME}/etc/resource-types.d`.
+For non-SNMP collectors, define resource types in the `resource-types` configuration of the configuration manager, see <<manage-resource-types>>.
 For SNMP, manage resource types through *Admin -> Manage SNMP Data Collection Config*; the schema below shows the underlying definition.
 
 .Example `diskIOIndex` resource type definition (originally shipped in `etc/datacollection/netsnmp.xml`, now managed via the admin page)
@@ -34,6 +34,46 @@ For SNMP, manage resource types through *Admin -> Manage SNMP Data Collection Co
   </storageStrategy>
 </resourceType>
 ----
+
+[[manage-resource-types]]
+== Manage resource types for non-SNMP collectors
+
+{page-component-title} stores the resource types for non-SNMP collectors in the database, as configurations of the `resource-types` schema.
+Each configuration holds a list of resource types, in the same structure as the XML definition above.
+Manage them with the xref:development:rest/config_management.adoc[Config Management REST API]; changes take effect immediately.
+
+.List the configurations
+[source, console]
+----
+curl -u admin:admin https://opennms.example.com/opennms/rest/cm/resource-types
+----
+
+.Add a configuration named `my-resources`
+[source, console]
+----
+curl -X POST -u admin:admin https://opennms.example.com/opennms/rest/cm/resource-types/my-resources \
+  -H 'Content-type: application/json' --data '{
+  "resourceType": [ {
+    "name": "eventType",
+    "label": "Event Application",
+    "resourceLabel": "Instance ${instance}",
+    "persistenceSelectorStrategy": { "class": "org.opennms.netmgt.collection.support.PersistAllSelectorStrategy" },
+    "storageStrategy": { "class": "org.opennms.netmgt.collection.support.IndexStorageStrategy" }
+  } ]
+}'
+----
+
+The resource types of the data collection configuration come first, then the configurations of the `resource-types` schema, in the order their former file names sorted in.
+When a resource type name is defined more than once, the later definition wins.
+
+Earlier versions read these definitions from files in `$\{OPENNMS_HOME}/etc/resource-types.d`.
+The upgrade imports every file there once, as a configuration named after the file (for example, `jmx-resource.xml` becomes `jmx-resource`), and moves it to `$\{OPENNMS_HOME}/etc_archive/resource-types.d`.
+A file that cannot be imported is logged and left in place.
+{page-component-title} no longer reads files from this directory: it logs a warning at startup that lists the files left there.
+Store its content through the REST API instead.
+
+Sentinel reads the resource types from the JSON store, where {page-component-title} publishes them.
+Install a JSON store feature, for example `sentinel-jsonstore-postgres`, on Sentinels that persist telemetry data; without one, Sentinel only knows the resource types of the data collection configuration.
 
 [[resource-label-expressions]]
 == Resource label expressions

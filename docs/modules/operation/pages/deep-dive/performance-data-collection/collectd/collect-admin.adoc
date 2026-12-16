@@ -26,5 +26,5 @@ This section describes reference and administrative information associated with 
 | Event definitions for {page-component-title} system events, including collectd.
 
 | $OPENNMS_HOME/etc/resource-types.d
-| Directory to store generic resource type definitions (see xref:deep-dive/performance-data-collection/resource-types.adoc[]).
+| Former directory of generic resource type definitions, now stored in the database and imported from here only on upgrade (see xref:deep-dive/performance-data-collection/resource-types.adoc#manage-resource-types[Manage resource types]).
 |===

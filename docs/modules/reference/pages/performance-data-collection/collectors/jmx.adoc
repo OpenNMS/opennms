@@ -136,8 +136,8 @@ opennms:collect org.opennms.netmgt.collectd.Jsr160Collector 127.0.0.1 collection
 To allow wildcards (`*`) in objectname, the JMX collector supports generic resource types.
 JMX configuration requires two changes for this to work:
 
-First, create a custom resource type in `etc/resource-types.d/`.
-For example, there is already a definition in `jmx-resource.xml` that defines a custom resource for Kafka lag.
+First, define a custom resource type in the `resource-types` configuration, see xref:operation:deep-dive/performance-data-collection/resource-types.adoc#manage-resource-types[Manage resource types].
+For example, the configuration `jmx-resource` already defines a custom resource for Kafka lag.
 
 [source, xml]
 ----
