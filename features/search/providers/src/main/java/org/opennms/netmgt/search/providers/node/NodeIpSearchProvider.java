@@ -70,7 +70,7 @@ public class NodeIpSearchProvider implements SearchProvider {
         final List<String> tokens = query.getTokens();
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
                 .alias("ipInterfaces", "ipInterfaces")
-                .and(TokenRestrictions.ilikeAll("ipInterfaces.ipAddress", tokens))
+                .and(TokenRestrictions.ilikeAllVariants("ipInterfaces.ipAddress", tokens))
                 .distinct();
         final int totalCount = nodeDao.countMatching(criteriaBuilder.toCriteria());
         final Criteria criteria = criteriaBuilder.orderBy("label").distinct().limit(query.getMaxResults()).toCriteria();
@@ -79,7 +79,7 @@ public class NodeIpSearchProvider implements SearchProvider {
             // The best matches may not be among the first by label, so fetch the addresses starting with the input first
             matchingNodes.addAll(nodeDao.findMatching(new CriteriaBuilder(OnmsNode.class)
                     .alias("ipInterfaces", "ipInterfaces")
-                    .and(TokenRestrictions.startsWith("ipInterfaces.ipAddress", tokens))
+                    .and(TokenRestrictions.startsWithVariant("ipInterfaces.ipAddress", tokens))
                     .distinct().orderBy("label").limit(query.getMaxResults()).toCriteria()));
         }
         nodeDao.findMatching(criteria).stream()
@@ -88,7 +88,7 @@ public class NodeIpSearchProvider implements SearchProvider {
         final List<SearchResultItem> searchResultItems = matchingNodes.stream().map(node -> {
             final SearchResultItem searchResultItem = new SearchResultItemBuilder().withOnmsNode(node, entityScopeProvider).build();
             node.getIpInterfaces().stream()
-                    .filter(ipInterface -> QueryUtils.matchesAll(InetAddressUtils.str(ipInterface.getIpAddress()), tokens))
+                    .filter(ipInterface -> QueryUtils.matchesAllVariants(InetAddressUtils.str(ipInterface.getIpAddress()), tokens))
                     .forEach(ipInterface -> searchResultItem.addMatch(new Match("ipInterface.ipAddress", "IP Address", InetAddressUtils.str(ipInterface.getIpAddress())).asIdentifier()));
             return searchResultItem;
         }).collect(Collectors.toList());
