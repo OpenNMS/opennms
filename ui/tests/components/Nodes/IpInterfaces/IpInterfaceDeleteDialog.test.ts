@@ -33,13 +33,14 @@ const ConfirmStub = {
   template: '<div v-if="visible"><h3>{{ title }}</h3><slot name="content" /><button class="ok" @click="$emit(\'ok\')">{{ actionButtonText }}</button><button class="cancel" @click="$emit(\'cancel\')" /></div>'
 }
 
-const mountDialog = (lastInterface = false, visible = true) =>
+const mountDialog = (lastInterface: 'yes' | 'no' | 'unknown' = 'no', visible = true) =>
   mount(IpInterfaceDeleteDialog, {
     props: { visible, ipAddress: 'fe80::1%5', nodeLabel: 'web-01', lastInterface },
     global: { plugins: [PrimeVue], stubs: { OnmsConfirmationDialog: ConfirmStub }}
   })
 
 const LAST = 'This is the node\'s last interface, so the node will be deleted too.'
+const MAYBE_LAST = 'The node\'s interfaces could not be counted. If this is its last interface, the node will be deleted too.'
 
 describe('IpInterfaceDeleteDialog.vue', () => {
   it('asks before deleting, as the legacy page did', () => {
@@ -48,10 +49,21 @@ describe('IpInterfaceDeleteDialog.vue', () => {
     expect(text).toContain('Delete Interface')
     expect(text).toContain('Are you sure you want to delete interface fe80::1%5 from node web-01? This permanently deletes it and cannot be undone.')
     expect(text).not.toContain(LAST)
+    expect(text).not.toContain(MAYBE_LAST)
   })
 
   it('warns that deleting the last interface deletes the node', () => {
-    expect(mountDialog(true).text()).toContain(LAST)
+    const text = mountDialog('yes').text()
+
+    expect(text).toContain(LAST)
+    expect(text).not.toContain(MAYBE_LAST)
+  })
+
+  it('warns that the node may be deleted too when its interfaces could not be counted', () => {
+    const text = mountDialog('unknown').text()
+
+    expect(text.replace(/\s+/g, ' ')).toContain(MAYBE_LAST)
+    expect(text).not.toContain(LAST)
   })
 
   it('emits ok and cancel', async () => {

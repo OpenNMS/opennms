@@ -318,7 +318,7 @@ describe('IpInterfaceDetails.vue', () => {
       const { wrapper } = await askToDelete(3)
 
       expect(getCount).toHaveBeenCalledWith('5')
-      expect(dialog(wrapper).props()).toEqual({ visible: true, ipAddress: 'fe80::1%5', nodeLabel: 'web-01', lastInterface: false })
+      expect(dialog(wrapper).props()).toEqual({ visible: true, ipAddress: 'fe80::1%5', nodeLabel: 'web-01', lastInterface: 'no' })
       expect(deleteInterface).not.toHaveBeenCalled()
     })
 
@@ -338,7 +338,7 @@ describe('IpInterfaceDetails.vue', () => {
     it('goes to the node list after deleting the last interface', async () => {
       deleteInterface.mockResolvedValue(true)
       const { wrapper, router } = await askToDelete(1)
-      expect(dialog(wrapper).props('lastInterface')).toBe(true)
+      expect(dialog(wrapper).props('lastInterface')).toBe('yes')
 
       dialog(wrapper).vm.$emit('ok')
       await flushPromises()
@@ -346,10 +346,60 @@ describe('IpInterfaceDetails.vue', () => {
       expect(router.currentRoute.value.name).toBe('Nodes')
     })
 
-    it('still asks when the count fails, without the last-interface warning', async () => {
+    it('still asks when the count fails, warning that the node may be deleted too', async () => {
       const { wrapper } = await askToDelete(null)
 
-      expect(dialog(wrapper).props()).toMatchObject({ visible: true, lastInterface: false })
+      expect(dialog(wrapper).props()).toMatchObject({ visible: true, lastInterface: 'unknown' })
+    })
+
+    it('goes to the node after deleting when the count failed', async () => {
+      deleteInterface.mockResolvedValue(true)
+      const { wrapper, router } = await askToDelete(null)
+
+      dialog(wrapper).vm.$emit('ok')
+      await flushPromises()
+
+      expect(router.currentRoute.value.name).toBe('Node Details')
+    })
+
+    it('closes the dialog when the page moves to another interface, so OK cannot delete that one', async () => {
+      const { wrapper, router } = await askToDelete(1)
+      getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ ipAddress: '10.0.0.45' }) })
+
+      await router.push(ipInterfaceRoute('5', '10.0.0.45'))
+      await flushPromises()
+
+      expect(dialog(wrapper).props()).toMatchObject({ visible: false, ipAddress: '10.0.0.45', lastInterface: 'no' })
+      dialog(wrapper).vm.$emit('ok')
+      await flushPromises()
+      expect(deleteInterface).not.toHaveBeenCalled()
+    })
+
+    it('drops a count that comes back after the page has moved to another interface', async () => {
+      const count = deferred<any>()
+      getCount.mockReturnValue(count.promise)
+      const { wrapper, router } = await mountPage('/node/5/interface/fe80::1%255')
+      panel(wrapper, 'IpInterfaceLinks').vm.$emit('delete')
+      await flushPromises()
+
+      getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ ipAddress: '10.0.0.45' }) })
+      await router.push(ipInterfaceRoute('5', '10.0.0.45'))
+      await flushPromises()
+      count.resolve({ success: true, message: '', payload: 1 })
+      await flushPromises()
+
+      expect(dialog(wrapper).props('visible')).toBe(false)
+    })
+
+    it('deletes the interface the dialog named, with its node', async () => {
+      deleteInterface.mockResolvedValue(true)
+      const { wrapper } = await askToDelete(2)
+
+      dialog(wrapper).vm.$emit('ok')
+      await flushPromises()
+
+      expect(deleteInterface).toHaveBeenCalledTimes(1)
+      expect(deleteInterface).toHaveBeenCalledWith('5', 'fe80::1%5')
     })
 
     it('stays and shows an error when the delete fails', async () => {

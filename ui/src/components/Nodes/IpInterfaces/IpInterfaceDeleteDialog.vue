@@ -12,7 +12,11 @@
         Are you sure you want to delete interface {{ ipAddress }} from node {{ nodeLabel }}? This
         permanently deletes it and cannot be undone.
       </p>
-      <p v-if="lastInterface">This is the node's last interface, so the node will be deleted too.</p>
+      <p v-if="lastInterface === 'yes'">This is the node's last interface, so the node will be deleted too.</p>
+      <p v-else-if="lastInterface === 'unknown'">
+        The node's interfaces could not be counted. If this is its last interface, the node will be
+        deleted too.
+      </p>
     </template>
   </OnmsConfirmationDialog>
 </template>
@@ -21,12 +25,14 @@
 import { OnmsConfirmationDialog } from '@opennms/onms-ui'
 
 // Asked before Admin → Delete, as the legacy page's doDelete() confirm() was. Provisiond deletes a
-// node left with no interfaces, so the last one says so.
+// node left with no interfaces, so the last one says so, and so does one whose node's interfaces
+// could not be counted.
 defineProps<{
   visible: boolean
   ipAddress: string
   nodeLabel: string
-  lastInterface: boolean
+  /** Whether it is the node's last interface: 'unknown' when they could not be counted. */
+  lastInterface: 'yes' | 'no' | 'unknown'
 }>()
 
 const emit = defineEmits<{

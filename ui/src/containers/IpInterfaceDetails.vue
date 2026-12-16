@@ -105,12 +105,12 @@
           </div>
         </div>
         <IpInterfaceDeleteDialog
-          :visible="deleteDialogVisible"
-          :ipAddress="shown.ipAddress"
+          :visible="deleteTarget !== undefined"
+          :ipAddress="deleteTarget?.ipAddress ?? shown.ipAddress"
           :nodeLabel="nodeLabel ?? nodeId"
-          :lastInterface="lastInterface"
+          :lastInterface="deleteTarget?.lastInterface ?? 'no'"
           @ok="onDeleteConfirmed"
-          @cancel="deleteDialogVisible = false"
+          @cancel="deleteTarget = undefined"
         />
       </div>
     </div>
@@ -265,20 +265,46 @@ const lookupMessage = computed(() => {
 // moves on at once; the interface may still show on Node Details until Provisiond is done. When it
 // is the node's last interface, Provisiond deletes the node too, so the page goes to the node list.
 const { withSpinner, showError, showSuccess } = useActionFeedback()
-const deleteDialogVisible = ref(false)
-const lastInterface = ref(false)
+
+// What the dialog asks to delete, kept together so the DELETE is for the interface the dialog
+// named, with the count that was asked for its node; undefined while the dialog is closed.
+interface DeleteTarget {
+  nodeId: string
+  ipAddress: string
+  lastInterface: 'yes' | 'no' | 'unknown'
+}
+
+const deleteTarget = ref<DeleteTarget>()
+
+// A move to another interface closes the dialog: it was about the last one.
+watch(panelKey, () => {
+  deleteTarget.value = undefined
+})
 
 const onDelete = async () => {
-  // A failed count leaves out the warning rather than the dialog.
-  const count = await withSpinner(() => API.getNodeIpInterfaceCount(nodeId.value))
-  lastInterface.value = count.success && count.payload === 1
-  deleteDialogVisible.value = true
+  const target = { nodeId: nodeId.value, ipAddress: address.value }
+  const count = await withSpinner(() => API.getNodeIpInterfaceCount(target.nodeId))
+
+  // The page has moved to another interface while the count was asked for: it is not this one's.
+  if (nodeId.value !== target.nodeId || address.value !== target.ipAddress) {
+    return
+  }
+
+  // A failed count still asks, with a warning that the node may go too.
+  const lastInterface = !count.success ? 'unknown' : count.payload === 1 ? 'yes' : 'no'
+  deleteTarget.value = { ...target, lastInterface }
 }
 
 const onDeleteConfirmed = async () => {
-  deleteDialogVisible.value = false
-  const ipAddress = address.value
-  const deleted = await withSpinner(() => API.deleteIpInterface(nodeId.value, ipAddress))
+  const target = deleteTarget.value
+  deleteTarget.value = undefined
+
+  if (!target) {
+    return
+  }
+
+  const { nodeId: targetNodeId, ipAddress } = target
+  const deleted = await withSpinner(() => API.deleteIpInterface(targetNodeId, ipAddress))
 
   if (!deleted) {
     showError(`Unable to delete interface ${ipAddress}.`)
@@ -287,8 +313,8 @@ const onDeleteConfirmed = async () => {
 
   showSuccess(`Deletion of interface ${ipAddress} requested. It may still show for a moment.`)
   // Without a count (it failed) the page goes to Node Details, which says "Node not found" if this
-  // was in fact the last interface: a wrong page, but no wrong warning.
-  router.push(lastInterface.value ? { name: 'Nodes' } : nodeDetailsRoute(nodeId.value))
+  // was in fact the last interface: the dialog warned that it might be.
+  router.push(target.lastInterface === 'yes' ? { name: 'Nodes' } : nodeDetailsRoute(targetNodeId))
 }
 
 usePageTitle(() => (pageState.value === 'node' && shown.value ? shown.value.ipAddress : null))
