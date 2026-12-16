@@ -18,9 +18,11 @@
         </dependency>
 
         <!-- for SimpleTag support -->
+        <!-- Servlet and JSP APIs -->
         <dependency>
-            <groupId>org.eclipse.jetty</groupId>
-            <artifactId>apache-jsp</artifactId>
+            <groupId>org.opennms.dependencies</groupId>
+            <artifactId>servlet-dependencies</artifactId>
+            <type>pom</type>
             <scope>provided</scope>
         </dependency>
 

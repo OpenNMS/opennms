@@ -47,7 +47,7 @@
     <!-- NMS-20061: Karaf's standard jline feature pins an older jline; force jlineVersion
          (same as container/shared/src/main/internal/features-processing.xml). -->
     <bundle replacement="mvn:org.jline/jline/${jlineVersion}"
-            originalUri="mvn:org.jline/jline/[3,4)" mode="maven" />
+            originalUri="mvn:org.jline/jline/[3,5)" mode="maven" />
     <bundle replacement="mvn:org.ops4j.pax.logging/pax-logging-api/${paxLoggingVersion}"
             originalUri="mvn:org.ops4j.pax.logging/pax-logging-api/[2,${paxLoggingVersion})" mode="maven" />
     <bundle replacement="mvn:org.ops4j.pax.logging/pax-logging-log4j2/${paxLoggingVersion}"
@@ -105,59 +105,6 @@
     <bundle replacement="mvn:org.apache.commons/commons-pool2/${commonsPool2Version}"
             originalUri="mvn:org.apache.commons/commons-pool2/[2,${commonsPool2Version})" mode="maven" />
 
-    <!-- Just In Case (tm) make sure Jetty always gets only our vetted version -->
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-client/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-client/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-continuation/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-continuation/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-deploy/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-deploy/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-http/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-http/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-io/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-io/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-jaas/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-jaas/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-jaspi/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-jaspi/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-jmx/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-jmx/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-jndi/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-jndi/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-plus/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-plus/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-rewrite/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-rewrite/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-security/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-security/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-server/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-server/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-servlet/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-servlet/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-servlets/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-servlets/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-util-ajax/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-util-ajax/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-util/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-util/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-webapp/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-webapp/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty/jetty-xml/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty/jetty-xml/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty.websocket/javax-websocket-client-impl/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty.websocket/javax-websocket-client-impl/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty.websocket/javax-websocket-server-impl/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty.websocket/javax-websocket-server-impl/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty.websocket/websocket-api/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty.websocket/websocket-api/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty.websocket/websocket-client/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty.websocket/websocket-client/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty.websocket/websocket-common/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty.websocket/websocket-common/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty.websocket/websocket-server/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty.websocket/websocket-server/[9,${jettyVersion})" mode="maven" />
-    <bundle replacement="mvn:org.eclipse.jetty.websocket/websocket-servlet/${jettyVersion}"
-            originalUri="mvn:org.eclipse.jetty.websocket/websocket-servlet/[9,${jettyVersion})" mode="maven" />
     <bundle replacement="mvn:org.apache.aries.spifly/org.apache.aries.spifly.dynamic.bundle/${spiflyVersion}"
             originalUri="mvn:org.apache.aries.spifly/org.apache.aries.spifly.dynamic.bundle/[1,${spiflyVersion})" mode="maven" />
     <bundle replacement="mvn:org.apache.aries/org.apache.aries.util/${ariesUtilVersion}"
@@ -264,8 +211,9 @@
             originalUri="mvn:com.google.guava/failureaccess/[1,1.0.1)" mode="maven" />
     <bundle replacement="mvn:javax.annotation/javax.annotation-api/${javaxAnnotationApiVersion}"
             originalUri="mvn:javax.annotation/javax.annotation-api/[1,${javaxAnnotationApiVersion})" mode="maven" />
-    <bundle replacement="mvn:javax.servlet/javax.servlet-api/${servletApiVersion}"
-            originalUri="mvn:javax.servlet/javax.servlet-api/[3,${servletApiVersion})" mode="maven" />
+    <!-- 3.1, not ${servletApiVersion}: bundles here import javax.servlet [3.1,4) -->
+    <bundle replacement="mvn:javax.servlet/javax.servlet-api/${servletApiCompatVersion}"
+            originalUri="mvn:javax.servlet/javax.servlet-api/[3,${servletApiCompatVersion})" mode="maven" />
     <bundle replacement="mvn:joda-time/joda-time/${jodaTimeVersion}"
             originalUri="mvn:joda-time/joda-time/[2,${jodaTimeVersion})" mode="maven" />
     <bundle replacement="mvn:org.apache.servicemix.bundles/org.apache.servicemix.bundles.jasypt/${jasyptVersion}_1"
@@ -290,8 +238,6 @@
             originalUri="mvn:io.dropwizard.metrics/metrics-jvm/[3,10)" mode="maven" />
     <bundle replacement="wrap:mvn:org.dom4j/dom4j/${dom4jVersion}"
             originalUri="mvn:dom4j/dom4j/[0,${dom4jVersion})" mode="maven" />
-    <bundle replacement="mvn:org.jolokia/jolokia-osgi/${jolokiaVersion}"
-            originalUri="mvn:org.jolokia/jolokia-osgi/[1,${jolokiaVersion})" mode="maven" />
     <bundle replacement="mvn:org.jolokia/jolokia-client-java/${jolokiaVersion}"
             originalUri="mvn:org.jolokia/jolokia-client-java/[1,${jolokiaVersion})" mode="maven" />
     <bundle replacement="mvn:org.osgi/org.osgi.service.jdbc/${osgiServiceJdbcVersion}"

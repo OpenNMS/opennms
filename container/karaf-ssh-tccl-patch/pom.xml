@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>org.opennms</groupId>
+        <artifactId>org.opennms.container</artifactId>
+        <version>38.0.0-SNAPSHOT</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>org.opennms.container</groupId>
+    <artifactId>org.opennms.container.karaf-ssh-tccl-patch</artifactId>
+    <packaging>pom</packaging>
+    <name>OpenNMS :: Container :: Karaf SSH TCCL Patch</name>
+    <description>
+        On JDK 24+ Apache MINA sshd runs its NIO2 handlers on InnocuousThreads, whose context
+        class loader is always the system class loader. Karaf's org.apache.karaf.shell.ssh
+        uses that thread for the JAAS login (LoginContext looks the login modules up through
+        the context class loader) and starts the console and command threads from it, which
+        inherit it. On plain Karaf jaas.boot is on the system class path, so nothing breaks
+        there; on OpenNMS it is on opennms_bootstrap's loader, so SSH logins fail, and in
+        commands Spring proxies and anything else relying on the context class loader fail.
+
+        This patch recompiles KarafJaasAuthenticator, ShellCommand and ShellFactoryImpl from
+        the Karaf ${karafVersion} sources with the context class loader set to jaas.boot's
+        loader (changes marked OPENNMS) and overlays them on the original bundle, attached
+        with the classifier shell-ssh. The assembly modules (container/karaf, container/shared
+        and features/container/sentinel) copy it over the original in system/.
+
+        Karaf 4.5 already moved JaasHelper to Subject.current()/callAs(), so this is all that
+        is left of the former karaf-jaas-subject-patch. When upgrading Karaf, re-base the three
+        classes on the new sources.
+    </description>
+
+    <properties>
+        <license.skipAddThirdParty>true</license.skipAddThirdParty>
+    </properties>
+
+    <!-- compile classpath for the patched classes only, nothing here is shipped -->
+    <dependencies>
+        <dependency>
+            <groupId>org.apache.karaf.shell</groupId>
+            <artifactId>org.apache.karaf.shell.ssh</artifactId>
+            <version>${karafVersion}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.karaf.shell</groupId>
+            <artifactId>org.apache.karaf.shell.core</artifactId>
+            <version>${karafVersion}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.karaf.jaas</groupId>
+            <artifactId>org.apache.karaf.jaas.boot</artifactId>
+            <version>${karafVersion}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.karaf.jaas</groupId>
+            <artifactId>org.apache.karaf.jaas.modules</artifactId>
+            <version>${karafVersion}</version>
+            <scope>provided</scope>
+            <!-- only for PublickeyCallback; its JAXB 4 and the like are banned and not needed -->
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <!-- the version Karaf ${karafVersion} builds shell.ssh against -->
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-osgi</artifactId>
+            <version>${minaSshdVersion}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.osgi</groupId>
+            <artifactId>osgi.core</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.osgi</groupId>
+            <artifactId>osgi.cmpn</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>${slf4jVersion}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-original-karaf-bundle</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <overWriteReleases>true</overWriteReleases>
+                            <overWriteSnapshots>true</overWriteSnapshots>
+                            <outputDirectory>${project.build.directory}/original</outputDirectory>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>org.apache.karaf.shell</groupId>
+                                    <artifactId>org.apache.karaf.shell.ssh</artifactId>
+                                    <version>${karafVersion}</version>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <!-- packaging is "pom" so the default lifecycle does not bind compilation on its own -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>compile-patched-classes</id>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                        <configuration>
+                            <release>21</release>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>${maven.antrun.plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>patch-karaf-bundle</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <property name="bundle.dir" value="${project.build.directory}/bundle"/>
+                                <unzip src="${project.build.directory}/original/org.apache.karaf.shell.ssh-${karafVersion}.jar"
+                                       dest="${bundle.dir}"/>
+                                <!-- overlay the recompiled classes, inner classes included -->
+                                <copy overwrite="true" todir="${bundle.dir}">
+                                    <fileset dir="${project.build.directory}/classes"/>
+                                </copy>
+                                <!-- passing the original manifest keeps the OSGi headers untouched
+                                     and writes META-INF/MANIFEST.MF as the first entry, which Karaf's
+                                     JarInputStream based manifest readers depend on -->
+                                <jar destfile="${project.build.directory}/org.apache.karaf.shell.ssh-${karafVersion}.jar"
+                                     basedir="${bundle.dir}"
+                                     manifest="${bundle.dir}/META-INF/MANIFEST.MF"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>attach-patched-karaf-bundle</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>attach-artifact</goal>
+                        </goals>
+                        <configuration>
+                            <artifacts>
+                                <artifact>
+                                    <file>${project.build.directory}/org.apache.karaf.shell.ssh-${karafVersion}.jar</file>
+                                    <type>jar</type>
+                                    <classifier>shell-ssh</classifier>
+                                </artifact>
+                            </artifacts>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
