@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 
 import org.opennms.features.openconfig.proto.gnmi.Gnmi;
 
-interface SessionFactory {
+public interface SessionFactory {
     /**
      * Creates and starts a session that sends the given request through the tunnel.
      *

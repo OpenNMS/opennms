@@ -21,15 +21,23 @@
  */
 package org.opennms.netmgt.telemetry.protocols.openconfig.listener;
 
+import java.net.InetSocketAddress;
 import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
 
 import org.opennms.features.openconfig.proto.gnmi.Gnmi;
 
 import io.grpc.BindableService;
+import io.grpc.Context;
 
-/** A tunnel protocol that devices use to dial out, served by the {@link GnmiDialOutListener}. */
-interface TunnelProtocol {
+/**
+ * A tunnel protocol that devices use to dial out, served by the {@link GnmiDialOutListener}.
+ * Bundles add a protocol by registering an implementation as an OSGi service.
+ */
+public interface TunnelProtocol {
+
+    /** The address of the device that made the current call. */
+    Context.Key<InetSocketAddress> PEER = Context.key("gnmi-dialout-peer");
 
     /** The name that selects the protocol in the {@code protocols} listener parameter. */
     String getName();

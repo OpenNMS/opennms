@@ -9,6 +9,10 @@
     <argument ref="telemetryRegistry" />
   </bean>
 
+  <reference-list interface="org.opennms.netmgt.telemetry.protocols.openconfig.listener.TunnelProtocol" availability="optional">
+    <reference-listener ref="gnmiDialOutListenerFactory" bind-method="onBind" unbind-method="onUnbind" />
+  </reference-list>
+
   <service ref="gnmiDialOutListenerFactory" interface="org.opennms.netmgt.telemetry.api.receiver.ListenerFactory">
     <service-properties>
       <entry key="registration.export" value="true" />

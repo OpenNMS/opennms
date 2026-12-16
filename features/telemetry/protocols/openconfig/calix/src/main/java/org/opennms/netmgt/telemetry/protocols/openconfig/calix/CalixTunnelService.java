@@ -19,7 +19,7 @@
  * language governing permissions and limitations under the
  * License.
  */
-package org.opennms.netmgt.telemetry.protocols.openconfig.listener;
+package org.opennms.netmgt.telemetry.protocols.openconfig.calix;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -30,13 +30,16 @@ import org.opennms.features.openconfig.proto.calix.CalixGnmiTunnel.IPPacket;
 import org.opennms.features.openconfig.proto.calix.CalixGnmiTunnel.TargetDiscovery;
 import org.opennms.features.openconfig.proto.calix.gNMITunnelGrpc;
 import org.opennms.features.openconfig.proto.gnmi.Gnmi;
+import org.opennms.netmgt.telemetry.protocols.openconfig.listener.SafeObserver;
+import org.opennms.netmgt.telemetry.protocols.openconfig.listener.SessionFactory;
+import org.opennms.netmgt.telemetry.protocols.openconfig.listener.TunnelProtocol;
+import org.opennms.netmgt.telemetry.protocols.openconfig.listener.TunnelSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.common.net.InetAddresses;
 import com.google.protobuf.ByteString;
 
-import io.grpc.BindableService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 
@@ -50,18 +53,6 @@ import io.grpc.stub.StreamObserver;
 class CalixTunnelService extends gNMITunnelGrpc.gNMITunnelImplBase {
     private static final Logger LOG = LoggerFactory.getLogger(CalixTunnelService.class);
 
-    static final TunnelProtocol PROTOCOL = new TunnelProtocol() {
-        @Override
-        public String getName() {
-            return "calix";
-        }
-
-        @Override
-        public BindableService createService(final Environment environment) {
-            return new CalixTunnelService(environment.sessions());
-        }
-    };
-
     // AXOS streams the sensor groups configured on the device and expects an empty subscription list
     private static final Gnmi.SubscribeRequest REQUEST = Gnmi.SubscribeRequest.newBuilder()
             .setSubscribe(Gnmi.SubscriptionList.getDefaultInstance()).build();
@@ -74,7 +65,7 @@ class CalixTunnelService extends gNMITunnelGrpc.gNMITunnelImplBase {
 
     @Override
     public StreamObserver<IPPacket> tunnel(final StreamObserver<IPPacket> responseObserver) {
-        final InetSocketAddress peer = GnmiDialOutListener.PEER.get();
+        final InetSocketAddress peer = TunnelProtocol.PEER.get();
         final SafeObserver<IPPacket> out = new SafeObserver<>(responseObserver);
 
         return new StreamObserver<>() {

@@ -7,6 +7,11 @@
 
     <bean id="gnmiDialOutListenerFactory" class="org.opennms.netmgt.telemetry.protocols.openconfig.listener.GnmiDialOutListenerFactory">
         <constructor-arg ref="telemetryRegistry" />
+        <constructor-arg>
+            <list>
+                <bean class="org.opennms.netmgt.telemetry.protocols.openconfig.calix.CalixTunnelProtocol" />
+            </list>
+        </constructor-arg>
     </bean>
     <onmsgi:service interface="org.opennms.netmgt.telemetry.api.receiver.ListenerFactory" ref="gnmiDialOutListenerFactory" />
 

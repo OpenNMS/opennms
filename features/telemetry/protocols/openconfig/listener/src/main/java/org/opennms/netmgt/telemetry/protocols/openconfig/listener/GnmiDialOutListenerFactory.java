@@ -21,7 +21,15 @@
  */
 package org.opennms.netmgt.telemetry.protocols.openconfig.listener;
 
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+
+import org.opennms.core.soa.lookup.ServiceLookup;
+import org.opennms.core.soa.lookup.ServiceLookupBuilder;
 
 import org.opennms.netmgt.telemetry.api.receiver.Listener;
 import org.opennms.netmgt.telemetry.api.receiver.ListenerFactory;
@@ -33,9 +41,50 @@ import org.opennms.netmgt.telemetry.listeners.UdpParser;
 public class GnmiDialOutListenerFactory implements ListenerFactory {
 
     private final TelemetryRegistry telemetryRegistry;
+    // Protocol name in lower case to the protocol
+    private final Map<String, TunnelProtocol> protocols = new ConcurrentHashMap<>();
+    private final ServiceLookup<String, Void> protocolLookup;
 
     public GnmiDialOutListenerFactory(final TelemetryRegistry telemetryRegistry) {
+        this(telemetryRegistry, List.of());
+    }
+
+    public GnmiDialOutListenerFactory(final TelemetryRegistry telemetryRegistry, final List<TunnelProtocol> additionalProtocols) {
         this.telemetryRegistry = Objects.requireNonNull(telemetryRegistry);
+        onBind(OpenConfigTunnelService.PROTOCOL);
+        additionalProtocols.forEach(this::onBind);
+        // While the system starts, a listener waits for the bundle of its protocol like telemetryd waits for a factory
+        this.protocolLookup = new ServiceLookupBuilder<>(new ServiceLookup<String, Void>() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T> T lookup(final String name, final Void filter) {
+                return (T) protocols.get(name);
+            }
+        }).blocking().build();
+    }
+
+    /** Called when a bundle registers a tunnel protocol. */
+    public void onBind(final TunnelProtocol protocol) {
+        if (protocol != null) {
+            protocols.put(key(protocol), protocol);
+        }
+    }
+
+    public void onUnbind(final TunnelProtocol protocol) {
+        if (protocol != null) {
+            protocols.remove(key(protocol), protocol);
+        }
+    }
+
+    private static String key(final TunnelProtocol protocol) {
+        return protocol.getName().toLowerCase(Locale.ROOT);
+    }
+
+    static Function<String, TunnelProtocol> lookupIn(final List<TunnelProtocol> additionalProtocols) {
+        final Map<String, TunnelProtocol> byName = new ConcurrentHashMap<>();
+        byName.put(key(OpenConfigTunnelService.PROTOCOL), OpenConfigTunnelService.PROTOCOL);
+        additionalProtocols.forEach(protocol -> byName.put(key(protocol), protocol));
+        return byName::get;
     }
 
     @Override
@@ -52,6 +101,7 @@ public class GnmiDialOutListenerFactory implements ListenerFactory {
         if (!(parser instanceof UdpParser)) {
             throw new IllegalArgumentException("The parser of the gNMI dial-out listener must be of type UdpParser");
         }
-        return new GnmiDialOutListener(listenerDefinition.getName(), (UdpParser) parser, telemetryRegistry.getMetricRegistry());
+        return new GnmiDialOutListener(listenerDefinition.getName(), (UdpParser) parser, telemetryRegistry.getMetricRegistry(),
+                (Function<String, TunnelProtocol>) name -> protocolLookup.lookup(name, null));
     }
 }

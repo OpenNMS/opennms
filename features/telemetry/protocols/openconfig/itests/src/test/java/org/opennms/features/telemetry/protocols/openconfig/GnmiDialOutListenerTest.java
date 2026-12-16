@@ -50,6 +50,7 @@ import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.Target;
 import org.opennms.features.openconfig.proto.tunnel.TunnelGrpc;
 import org.opennms.features.telemetry.protocols.openconfig.DialOutTargetSimulator.Mode;
 import org.opennms.netmgt.telemetry.listeners.UdpParser;
+import org.opennms.netmgt.telemetry.protocols.openconfig.calix.CalixTunnelProtocol;
 import org.opennms.netmgt.telemetry.protocols.openconfig.listener.GnmiDialOutListener;
 
 import com.codahale.metrics.MetricRegistry;
@@ -273,9 +274,14 @@ public class GnmiDialOutListenerTest {
     }
 
     @Test
-    public void unknownProtocolIsRejected() {
+    public void protocolThatIsNotAvailableIsRejected() {
         listener = newListener();
         listener.setProtocols("grpctunnel, other");
+        assertThrows(IllegalStateException.class, listener::start);
+
+        // The Calix tunnel comes from its own bundle
+        listener = new GnmiDialOutListener(LISTENER, parser, metrics);
+        listener.setProtocols("grpctunnel, calix");
         assertThrows(IllegalStateException.class, listener::start);
     }
 
@@ -393,7 +399,7 @@ public class GnmiDialOutListenerTest {
     }
 
     private GnmiDialOutListener newListener() {
-        final GnmiDialOutListener created = new GnmiDialOutListener(LISTENER, parser, metrics);
+        final GnmiDialOutListener created = new GnmiDialOutListener(LISTENER, parser, metrics, List.of(new CalixTunnelProtocol()));
         created.setHost("127.0.0.1");
         created.setPort(0);
         created.setProtocols("grpctunnel,calix");

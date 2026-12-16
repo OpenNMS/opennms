@@ -25,15 +25,15 @@ import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 
 /** Serializes calls to a response observer that is used by more than one thread. */
-class SafeObserver<T> {
+public class SafeObserver<T> {
     private final StreamObserver<T> delegate;
     private boolean done;
 
-    SafeObserver(final StreamObserver<T> delegate) {
+    public SafeObserver(final StreamObserver<T> delegate) {
         this.delegate = delegate;
     }
 
-    synchronized boolean send(final T value) {
+    public synchronized boolean send(final T value) {
         if (done) {
             return false;
         }
@@ -47,7 +47,7 @@ class SafeObserver<T> {
         }
     }
 
-    synchronized void complete() {
+    public synchronized void complete() {
         if (done) {
             return;
         }
@@ -59,7 +59,7 @@ class SafeObserver<T> {
         }
     }
 
-    synchronized void fail(final Status status) {
+    public synchronized void fail(final Status status) {
         if (done) {
             return;
         }

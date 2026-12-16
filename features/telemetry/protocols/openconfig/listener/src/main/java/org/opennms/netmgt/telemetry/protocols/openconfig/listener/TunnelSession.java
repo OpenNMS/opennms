@@ -58,7 +58,7 @@ import io.grpc.stub.StreamObserver;
  * One gNMI Subscribe call to a device, carried over the byte stream of a dial-out tunnel.
  * The tunnel is bridged to a loopback socket so that a regular gRPC channel can run over it.
  */
-class TunnelSession implements Closeable {
+public class TunnelSession implements Closeable {
     private static final Logger LOG = LoggerFactory.getLogger(TunnelSession.class);
     private static final long CONNECT_TIMEOUT_SECONDS = 10;
 
@@ -195,7 +195,7 @@ class TunnelSession implements Closeable {
     }
 
     /** Hands bytes received from the tunnel to the gRPC channel. */
-    void fromDevice(final byte[] data) {
+    public void fromDevice(final byte[] data) {
         if (closed.get() || data.length == 0) {
             return;
         }

@@ -24,9 +24,11 @@ package org.opennms.netmgt.telemetry.protocols.openconfig.listener;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
@@ -38,6 +40,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import org.opennms.core.grpc.common.GrpcIpcUtils;
 import org.opennms.features.openconfig.proto.gnmi.Gnmi;
@@ -75,16 +78,11 @@ import io.netty.buffer.Unpooled;
 public class GnmiDialOutListener implements GracefulShutdownListener, SessionFactory, TunnelSession.Sink {
     private static final Logger LOG = LoggerFactory.getLogger(GnmiDialOutListener.class);
 
-    static final Context.Key<InetSocketAddress> PEER = Context.key("gnmi-dialout-peer");
-
-    /** The tunnel protocols a listener can serve. */
-    static final List<TunnelProtocol> PROTOCOLS = List.of(OpenConfigTunnelService.PROTOCOL, CalixTunnelService.PROTOCOL);
-
     private static final long KEEP_ALIVE_TIMEOUT_SECONDS = 20;
 
     private final String name;
     private final UdpParser parser;
-    private final List<TunnelProtocol> available;
+    private final Function<String, TunnelProtocol> protocolLookup;
     private final Meter messagesReceived;
     private final Counter sessionsActive;
 
@@ -95,7 +93,7 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
     private String serverCertPath;
     private String serverKeyPath;
     private String trustCertPath;
-    private String protocols = OpenConfigTunnelService.PROTOCOL.getName();
+    private String protocols = OpenConfigTunnelService.NAME;
     private int keepAliveTime = 60;
     private int maxSessions = 1000;
     private boolean allowInsecureCredentials;
@@ -113,14 +111,23 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
     private CompletableFuture<String> stopFuture = CompletableFuture.completedFuture(null);
 
     public GnmiDialOutListener(final String name, final UdpParser parser, final MetricRegistry metrics) {
-        this(name, parser, metrics, PROTOCOLS);
+        this(name, parser, metrics, List.of());
     }
 
+    /** A listener that can serve the given protocols in addition to grpctunnel. */
+    public GnmiDialOutListener(final String name, final UdpParser parser, final MetricRegistry metrics,
+                               final List<TunnelProtocol> additionalProtocols) {
+        this(name, parser, metrics, GnmiDialOutListenerFactory.lookupIn(additionalProtocols));
+    }
+
+    /**
+     * @param protocolLookup returns the protocol with the given lower-case name, or null
+     */
     GnmiDialOutListener(final String name, final UdpParser parser, final MetricRegistry metrics,
-                        final List<TunnelProtocol> available) {
+                        final Function<String, TunnelProtocol> protocolLookup) {
         this.name = Objects.requireNonNull(name);
         this.parser = Objects.requireNonNull(parser);
-        this.available = List.copyOf(available);
+        this.protocolLookup = Objects.requireNonNull(protocolLookup);
         this.targetSettings.maxMessageSize = maxMessageSize;
         Objects.requireNonNull(metrics);
         this.messagesReceived = metrics.meter(MetricRegistry.name("listeners", name, "messagesReceived"));
@@ -184,12 +191,16 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
     }
 
     private List<TunnelProtocol> enabledProtocols() {
-        final List<TunnelProtocol> enabled = Splitter.on(',').trimResults().omitEmptyStrings()
-                .splitToList(Strings.nullToEmpty(protocols)).stream().distinct()
-                .map(wanted -> available.stream().filter(protocol -> protocol.getName().equalsIgnoreCase(wanted)).findFirst()
-                        .orElseThrow(() -> new IllegalStateException("Unknown protocol '" + wanted
-                                + "' for gNMI dial-out listener " + name)))
-                .toList();
+        final List<TunnelProtocol> enabled = new ArrayList<>();
+        for (final String wanted : Splitter.on(',').trimResults().omitEmptyStrings().split(Strings.nullToEmpty(protocols))) {
+            final TunnelProtocol protocol = protocolLookup.apply(wanted.toLowerCase(Locale.ROOT));
+            if (protocol == null) {
+                throw new IllegalStateException("Protocol '" + wanted + "' of gNMI dial-out listener " + name + " is not available");
+            }
+            if (!enabled.contains(protocol)) {
+                enabled.add(protocol);
+            }
+        }
         if (enabled.isEmpty()) {
             throw new IllegalStateException("No protocol is set for gNMI dial-out listener " + name);
         }
@@ -332,7 +343,7 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
                                                                      final ServerCallHandler<ReqT, RespT> next) {
             final SocketAddress remote = call.getAttributes().get(Grpc.TRANSPORT_ATTR_REMOTE_ADDR);
             final InetSocketAddress peer = remote instanceof InetSocketAddress ? (InetSocketAddress) remote : null;
-            return Contexts.interceptCall(Context.current().withValue(PEER, peer), call, headers, next);
+            return Contexts.interceptCall(Context.current().withValue(TunnelProtocol.PEER, peer), call, headers, next);
         }
     }
 

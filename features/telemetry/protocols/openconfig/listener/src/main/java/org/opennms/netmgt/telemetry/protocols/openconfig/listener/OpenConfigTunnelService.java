@@ -57,10 +57,12 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
     private static final Logger LOG = LoggerFactory.getLogger(OpenConfigTunnelService.class);
     static final String GNMI_TARGET_TYPE = TargetType.GNMI_GNOI.name();
 
+    static final String NAME = "grpctunnel";
+
     static final TunnelProtocol PROTOCOL = new TunnelProtocol() {
         @Override
         public String getName() {
-            return "grpctunnel";
+            return NAME;
         }
 
         @Override
@@ -101,7 +103,7 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
 
     @Override
     public StreamObserver<RegisterOp> register(final StreamObserver<RegisterOp> responseObserver) {
-        final Registration registration = new Registration(GnmiDialOutListener.PEER.get(), new SafeObserver<>(responseObserver));
+        final Registration registration = new Registration(TunnelProtocol.PEER.get(), new SafeObserver<>(responseObserver));
         if (registration.peer == null) {
             registration.closed = true;
             registration.out.fail(Status.UNAVAILABLE.withDescription("no peer address"));
@@ -111,7 +113,7 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
 
     @Override
     public StreamObserver<Data> tunnel(final StreamObserver<Data> responseObserver) {
-        final InetSocketAddress peer = GnmiDialOutListener.PEER.get();
+        final InetSocketAddress peer = TunnelProtocol.PEER.get();
         final SafeObserver<Data> out = new SafeObserver<>(responseObserver);
 
         return new StreamObserver<>() {
