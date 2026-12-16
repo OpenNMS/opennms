@@ -836,14 +836,30 @@ describe('parseEnlinkdNeighbors far-end resolution', () => {
     const neighbors = parseEnlinkdNeighbors({
       ospfLinkNodes: [{
         ospfLocalPort: '(ifindex:2)(10.10.1.1)',
-        ospfLocalPortUrl: 'element/interface.jsp?node=1&intf=10.10.1.1',
+        ospfLocalPortUrl: 'ui/index.html#/node/1/interface/10.10.1.1',
         ospfRemRouterUrl: 'element/linkednode.jsp?node=2',
         ospfRemPort: '(10.10.1.2)',
-        ospfRemPortUrl: 'element/interface.jsp?node=2&intf=10.10.1.2'
+        ospfRemPortUrl: 'ui/index.html#/node/2/interface/10.10.1.2'
       }]
     }, 1)
     expect(neighbors).toHaveLength(1)
     expect(neighbors[0].neighborNodeId).toBe(2)
+  })
+
+  it('reads the neighbor from a Vue IP interface URL when no node URL comes with it', () => {
+    const neighbors = parseEnlinkdNeighbors({
+      ospfLinkNodes: [{
+        ospfLocalPortUrl: 'ui/index.html#/node/1/interface/10.10.1.1',
+        ospfRemPortUrl: 'ui/index.html#/node/23/interface/10.10.1.2'
+      }]
+    }, 1)
+    expect(neighbors.map(n => n.neighborNodeId)).toEqual([23])
+  })
+
+  it('does not read a foreign id that starts with digits as a node id', () => {
+    expect(parseEnlinkdNeighbors({
+      ospfLinkNodes: [{ ospfRemPortUrl: 'ui/index.html#/node/23:abc/interface/10.10.1.2' }]
+    }, 1)).toEqual([])
   })
 
   it('still discards a link that names no node but itself', () => {
@@ -867,8 +883,10 @@ describe('parseEnlinkdNeighbors across protocols', () => {
       }],
       ospfLinkNodes: [{
         ospfLocalPort: '(ifindex:9)(10.10.1.1)',
-        ospfLocalPortUrl: 'element/interface.jsp?node=1&intf=10.10.1.1',
-        ospfRemPortUrl: 'element/interface.jsp?node=2&intf=10.10.1.2'
+        ospfLocalPortUrl: 'ui/index.html#/node/1/interface/10.10.1.1',
+        // As the server sends it: an IP interface port URL comes with the router's linkednode.jsp URL.
+        ospfRemRouterUrl: 'element/linkednode.jsp?node=2',
+        ospfRemPortUrl: 'ui/index.html#/node/2/interface/10.10.1.2'
       }]
     }, 1)
 

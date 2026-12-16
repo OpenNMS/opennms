@@ -136,7 +136,7 @@ public class OspfLinkNodeDTO {
 
     @XmlElement(name="ospfRemPortUrl")
     @JsonProperty("ospfRemPortUrl")
-    @Schema(description = "Relative URL of the neighbour's IP or SNMP interface page.", example = "element/interface.jsp?node=2&intf=10.10.1.2")
+    @Schema(description = "Relative URL of the neighbour's IP or SNMP interface page.", example = "ui/index.html#/node/2/interface/10.10.1.2")
     public String getOspfRemPortUrl() {
         return ospfRemPortUrl;
     }

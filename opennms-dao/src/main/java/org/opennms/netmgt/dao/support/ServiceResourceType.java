@@ -56,7 +56,7 @@ public abstract class ServiceResourceType implements OnmsResourceType {
     /** {@inheritDoc} */
     @Override
     public String getLinkForResource(final OnmsResource resource) {
-        return "element/interface.jsp?node=" + resource.getParent().getName() + "&intf=" + resource.getName();
+        return NodeResourceType.ipInterfaceLink(resource.getParent().getName(), resource.getName());
     }
 
     @Override

@@ -274,7 +274,7 @@ public class InterfaceSnmpResourceType implements OnmsResourceType {
                 Set<OnmsIpInterface> ipInterfaces = snmpInterface.getIpInterfaces();
                 if (ipInterfaces.size() > 0) {
                     int id = ipInterfaces.iterator().next().getId();
-                    resource.setLink("element/interface.jsp?ipinterfaceid=" + id);
+                    resource.setLink(NodeResourceType.IP_INTERFACE_BY_ID_URI + id);
                 } else {
                     int ifIndex = snmpInterface.getIfIndex();
                     if(ifIndex > -1) {

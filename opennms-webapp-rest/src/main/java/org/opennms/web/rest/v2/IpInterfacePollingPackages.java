@@ -32,7 +32,7 @@ import org.opennms.web.rest.v2.model.IpInterfacePollingPackageDto;
 
 /**
  * The poller packages that include an IP interface, each with the interface's services it polls: what
- * the legacy {@code element/interface.jsp} listed as "Polling Package" rows.
+ * the legacy IP interface page listed as "Polling Package" rows.
  */
 final class IpInterfacePollingPackages {
 
@@ -45,7 +45,7 @@ final class IpInterfacePollingPackages {
 
     /**
      * The packages come from Pollerd's package-to-address map ({@link PollerConfig#getAllPackageMatches}),
-     * read as it stands: unlike {@code element/interface.jsp}, nothing rebuilds it, which would flush the
+     * read as it stands: unlike the legacy IP interface page, nothing rebuilds it, which would flush the
      * filter cache and run every package's filter.
      *
      * @param ipAddress the interface's address, as {@code InetAddressUtils.str} formats it
