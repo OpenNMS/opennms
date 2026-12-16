@@ -13,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { until } from '@vueuse/core'
 import IpInterfaceLookupMessage from '@/components/Nodes/IpInterfaces/IpInterfaceLookupMessage.vue'
@@ -95,6 +95,11 @@ const lookUp = async () => {
 }
 
 watch(() => props.ipInterfaceId, lookUp, { immediate: true })
+
+// A lookup still pending when the page closes must not move the user from wherever they went.
+onBeforeUnmount(() => {
+  requestId++
+})
 </script>
 
 <style lang="scss" scoped>

@@ -80,6 +80,20 @@ describe('IpInterfaceLookup.vue', () => {
     expect(replace).toHaveBeenCalledWith({ name: 'IP Interface Details', params: { id: '5', ip: 'fe80::1%5' }})
   })
 
+  it('does not move the user once it has closed', async () => {
+    let resolve!: (value: any) => void
+    getById.mockReturnValue(new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = await mountLookup('349')
+
+    wrapper.unmount()
+    resolve({ success: true, message: '', payload: { nodeId: '5', ipAddress: '10.0.0.1' }})
+    await flushPromises()
+
+    expect(replace).not.toHaveBeenCalled()
+  })
+
   // The address route would show the node's first 0.0.0.0 interface, which may be another.
   describe('a 0.0.0.0 interface', () => {
     const noAddress = (ifIndex: number | null) =>
@@ -105,6 +119,20 @@ describe('IpInterfaceLookup.vue', () => {
       await flushPromises()
 
       expect(locationReplace).toHaveBeenCalledWith('/opennms/element/snmpinterface.jsp?node=5&ifindex=9')
+    })
+
+    it('does not leave the page once it has closed while waiting for the menu', async () => {
+      menu.mainMenuLoaded = false
+      getById.mockResolvedValue(noAddress(9))
+      const wrapper = await mountLookup('349')
+
+      wrapper.unmount()
+      menuStore.mainMenuLoaded = true
+      await nextTick()
+      await flushPromises()
+
+      expect(locationReplace).not.toHaveBeenCalled()
+      expect(replace).not.toHaveBeenCalled()
     })
 
     it('goes to the address route without an ifIndex, or without a menu', async () => {
