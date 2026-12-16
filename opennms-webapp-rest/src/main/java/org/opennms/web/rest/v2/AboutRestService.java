@@ -25,11 +25,7 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.util.Date;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 import javax.servlet.ServletContext;
 import javax.sql.DataSource;
@@ -51,8 +47,6 @@ import org.opennms.core.resource.Vault;
 import org.opennms.core.spring.BeanUtils;
 import org.opennms.core.utils.TimeSeries;
 import org.opennms.netmgt.config.SyslogdConfig;
-import org.opennms.netmgt.vmmgr.Controller;
-import org.opennms.netmgt.vmmgr.StatusGetter;
 import org.opennms.web.api.Authentication;
 import org.opennms.web.rest.support.menu.MenuProvider;
 import org.slf4j.Logger;
@@ -78,18 +72,12 @@ public class AboutRestService {
     private Supplier<Integer> m_syslogPort = () ->
             BeanUtils.getBean("commonContext", "syslogdConfigFactory", SyslogdConfig.class).getSyslogPort();
 
-    private Supplier<Map<String, String>> m_serviceStatus = () -> new StatusGetter(new Controller()).retrieveStatus();
-
     void setDataSource(final Supplier<DataSource> dataSource) {
         m_dataSource = dataSource;
     }
 
     void setSyslogPort(final Supplier<Integer> syslogPort) {
         m_syslogPort = syslogPort;
-    }
-
-    void setServiceStatus(final Supplier<Map<String, String>> serviceStatus) {
-        m_serviceStatus = serviceStatus;
     }
 
     @GET
@@ -125,7 +113,7 @@ public class AboutRestService {
         about.timeSeriesStrategy = TimeSeries.getTimeseriesStrategy().getDescr();
         about.ipcStrategy = "Sink: " + SinkStrategy.getSinkStrategy().getName() + "; RPC: " + RpcStrategy.getRpcStrategy().getName();
 
-        // paths, listener addresses and the daemon list stay with administrators
+        // paths and listener settings stay with administrators
         if (securityContext != null && securityContext.isUserInRole(Authentication.ROLE_ADMIN)) {
             about.configuration = getConfiguration();
         }
@@ -138,36 +126,22 @@ public class AboutRestService {
         config.reportsDirectory = Vault.getProperty("opennms.report.dir");
         config.storeByGroup = Boolean.parseBoolean(Vault.getProperty("org.opennms.rrd.storeByGroup"));
         config.storeByForeignSource = Boolean.parseBoolean(Vault.getProperty("org.opennms.rrd.storeByForeignSource"));
-        config.jettyHttp = jettyAddress("org.opennms.netmgt.jetty.host", "org.opennms.netmgt.jetty.port", "8980");
-        config.jettyHttps = jettyAddress("org.opennms.netmgt.jetty.https-host", "org.opennms.netmgt.jetty.https-port", null);
+        config.jettyHttpHost = property("org.opennms.netmgt.jetty.host");
+        config.jettyHttpPort = property("org.opennms.netmgt.jetty.port");
+        config.jettyHttpsHost = property("org.opennms.netmgt.jetty.https-host");
+        config.jettyHttpsPort = property("org.opennms.netmgt.jetty.https-port");
         try {
             config.syslogPort = m_syslogPort.get();
         } catch (final RuntimeException e) {
             LOG.warn("Unable to read the syslog port.", e);
         }
-        try {
-            config.runningServices = new TreeMap<>(m_serviceStatus.get()).entrySet().stream()
-                    .filter(e -> "running".equals(e.getValue()))
-                    .map(Map.Entry::getKey)
-                    .collect(Collectors.toList());
-        } catch (final RuntimeException e) {
-            LOG.warn("Unable to read the service statuses.", e);
-        }
         return config;
     }
 
-    // The "host:port" Jetty settings with jetty.xml's defaults, not the live connectors: the HTTPS
-    // connector is enabled in jetty.xml, so its settings are reported only once a port is set.
-    private static String jettyAddress(final String hostProperty, final String portProperty, final String defaultPort) {
-        String port = Vault.getProperty(portProperty);
-        if (port == null || port.isBlank()) {
-            if (defaultPort == null) {
-                return null;
-            }
-            port = defaultPort;
-        }
-        final String host = Vault.getProperty(hostProperty);
-        return (host == null || host.isBlank() ? "0.0.0.0" : host.trim()) + ":" + port.trim();
+    // The property as configured, or null when unset: jetty.xml's own defaults are not applied here.
+    private static String property(final String name) {
+        final String value = Vault.getProperty(name);
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     // "name (detail, detail)" from system properties, matching the legacy page's layout
@@ -231,18 +205,20 @@ public class AboutRestService {
         @XmlElement private String reportsDirectory;
         @XmlElement private boolean storeByGroup;
         @XmlElement private boolean storeByForeignSource;
-        @XmlElement private String jettyHttp;
-        @XmlElement private String jettyHttps;
+        @XmlElement private String jettyHttpHost;
+        @XmlElement private String jettyHttpPort;
+        @XmlElement private String jettyHttpsHost;
+        @XmlElement private String jettyHttpsPort;
         @XmlElement private Integer syslogPort;
-        @XmlElement private List<String> runningServices;
 
         public String getHomeDirectory() { return homeDirectory; }
         public String getReportsDirectory() { return reportsDirectory; }
         public boolean isStoreByGroup() { return storeByGroup; }
         public boolean isStoreByForeignSource() { return storeByForeignSource; }
-        public String getJettyHttp() { return jettyHttp; }
-        public String getJettyHttps() { return jettyHttps; }
+        public String getJettyHttpHost() { return jettyHttpHost; }
+        public String getJettyHttpPort() { return jettyHttpPort; }
+        public String getJettyHttpsHost() { return jettyHttpsHost; }
+        public String getJettyHttpsPort() { return jettyHttpsPort; }
         public Integer getSyslogPort() { return syslogPort; }
-        public List<String> getRunningServices() { return runningServices; }
     }
 }

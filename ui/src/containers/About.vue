@@ -115,6 +115,26 @@ const breadcrumbs = computed<BreadCrumb[]>(() => [
 const about = ref<AboutInfo | null>(null)
 const loadError = ref<string | null>(null)
 const clientTime = new Date().toString()
+const UNSPECIFIED = 'Unspecified'
+
+// undefined while loading, null when the status is unavailable
+const runningServices = ref<string[] | null | undefined>(undefined)
+
+const runningServicesLabel = computed(() => {
+  const services = runningServices.value
+  if (services === undefined) {
+    return 'Loading...'
+  }
+  return services ? services.join(', ') || 'None' : 'Unknown'
+})
+
+// fetched apart from the rest so a slow status lookup does not hold up the page
+const loadRunningServices = async () => {
+  const services = (await API.getInfo()).services as Record<string, string> | undefined
+  runningServices.value = services
+    ? Object.keys(services).filter(name => services[name] === 'running').sort()
+    : null
+}
 
 // both are computed by the server; the menu's copy covers a failed /about load
 const copyrightDates = computed(() => about.value?.copyrightDates ?? menuStore.mainMenu?.copyrightDates)
@@ -183,10 +203,12 @@ const detailGroups = computed<DetailGroup[]>(() => {
           { label: 'Reports Directory', value: c.reportsDirectory ?? 'Unknown' },
           { label: 'RRD Store by Group', value: enabled(c.storeByGroup) },
           { label: 'RRD Store by Foreign Source', value: enabled(c.storeByForeignSource) },
-          { label: 'Jetty HTTP Setting', value: c.jettyHttp ?? 'Unknown' },
-          { label: 'Jetty HTTPS Setting', value: c.jettyHttps ?? 'Not set' },
+          { label: 'Jetty HTTP Host', value: c.jettyHttpHost ?? UNSPECIFIED },
+          { label: 'Jetty HTTP Port', value: c.jettyHttpPort ?? UNSPECIFIED },
+          { label: 'Jetty HTTPS Host', value: c.jettyHttpsHost ?? UNSPECIFIED },
+          { label: 'Jetty HTTPS Port', value: c.jettyHttpsPort ?? UNSPECIFIED },
           { label: 'Syslog Port', value: c.syslogPort?.toString() ?? 'Unknown' },
-          { label: 'Running Services', value: c.runningServices ? c.runningServices.join(', ') || 'None' : 'Unknown' }
+          { label: 'Running Services', value: runningServicesLabel.value }
         ]
       })
     }
@@ -213,6 +235,9 @@ onMounted(async () => {
   const result = await API.getAbout()
   if (result.success && result.payload) {
     about.value = result.payload
+    if (result.payload.configuration) {
+      loadRunningServices()
+    }
   } else {
     loadError.value = result.message
   }

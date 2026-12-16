@@ -33,8 +33,6 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.List;
-import java.util.Map;
 
 import javax.servlet.ServletContext;
 import javax.sql.DataSource;
@@ -114,7 +112,6 @@ public class AboutRestServiceTest {
         final AboutRestService service = new AboutRestService();
         service.setDataSource(() -> ds);
         service.setSyslogPort(() -> 10514);
-        service.setServiceStatus(() -> Map.of("Trapd", "running", "Eventd", "running", "Syslogd", "stopped"));
 
         final SecurityContext user = mock(SecurityContext.class);
         assertNull(service.getAbout(null, user).getConfiguration());
@@ -127,10 +124,11 @@ public class AboutRestServiceTest {
         assertEquals("/opt/opennms/share/reports", config.getReportsDirectory());
         assertTrue(config.isStoreByGroup());
         assertFalse(config.isStoreByForeignSource());
-        assertEquals("127.0.0.1:8981", config.getJettyHttp());
-        assertEquals("192.0.2.1:8443", config.getJettyHttps());
+        assertEquals("127.0.0.1", config.getJettyHttpHost());
+        assertEquals("8981", config.getJettyHttpPort());
+        assertEquals("192.0.2.1", config.getJettyHttpsHost());
+        assertEquals("8443", config.getJettyHttpsPort());
         assertEquals(Integer.valueOf(10514), config.getSyslogPort());
-        assertEquals(List.of("Eventd", "Trapd"), config.getRunningServices());
     }
 
     @Test
@@ -140,17 +138,17 @@ public class AboutRestServiceTest {
         final AboutRestService service = new AboutRestService();
         service.setDataSource(() -> ds);
         service.setSyslogPort(() -> { throw new IllegalStateException("no syslogd configuration"); });
-        service.setServiceStatus(() -> { throw new IllegalStateException("status unavailable"); });
 
         final SecurityContext admin = mock(SecurityContext.class);
         when(admin.isUserInRole(Authentication.ROLE_ADMIN)).thenReturn(true);
         final ConfigurationDTO config = service.getAbout(null, admin).getConfiguration();
 
         assertNull(config.getSyslogPort());
-        assertNull(config.getRunningServices());
-        // unset properties: jetty.xml's HTTP defaults, and no HTTPS settings to report
-        assertEquals("0.0.0.0:8980", config.getJettyHttp());
-        assertNull(config.getJettyHttps());
+        // unset properties are reported as unset, without jetty.xml's defaults
+        assertNull(config.getJettyHttpHost());
+        assertNull(config.getJettyHttpPort());
+        assertNull(config.getJettyHttpsHost());
+        assertNull(config.getJettyHttpsPort());
     }
 
     @Test
