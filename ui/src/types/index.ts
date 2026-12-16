@@ -892,6 +892,8 @@ export interface IpInterfaceInfo {
   managed: boolean
   primaryLabel: string
   primaryType: string
+  /** The interface's ifIndex, when it has a valid one: a 0.0.0.0 interface is linked by it. */
+  ifIndex?: number
 }
 
 export enum FilterTypeEnum {

@@ -74,6 +74,36 @@ describe('NodeDetailsDialog.vue', () => {
     expect(mountIt(true).findAllComponents(RouterLinkStub)).toHaveLength(2)
   })
 
+  describe('a 0.0.0.0 interface', () => {
+    const mountWith = (ipInterface: Record<string, unknown>) => {
+      const pinia = createTestingPinia({ createSpy: vi.fn })
+      useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as never
+      useNodeStore(pinia).nodeToIpInterfaceMap = new Map([['7', [{ isManaged: 'M', snmpPrimary: 'P', ...ipInterface }]]]) as any
+
+      return mount(NodeDetailsDialog, {
+        props: { visible: true, node: { ...node, id: '7' }},
+        global: { plugins: [PrimeVue, pinia], stubs: { Dialog: DialogStub, RouterLink: RouterLinkStub }}
+      })
+    }
+
+    // The address route would show the node's first 0.0.0.0 interface, which may be another.
+    it('links it to its SNMP interface page by ifIndex', () => {
+      const wrapper = mountWith({ ipAddress: '0.0.0.0', ifIndex: '4' })
+
+      expect(wrapper.findAllComponents(RouterLinkStub)).toHaveLength(2)
+      const link = wrapper.findAll('a').find(a => a.text() === '0.0.0.0')
+      expect(link?.attributes('href')).toBe('/opennms/element/snmpinterface.jsp?node=7&ifindex=4')
+    })
+
+    it('shows it as text without an ifIndex', () => {
+      const wrapper = mountWith({ ipAddress: '0.0.0.0' })
+
+      expect(wrapper.findAllComponents(RouterLinkStub)).toHaveLength(2)
+      expect(wrapper.findAll('a').some(a => a.text() === '0.0.0.0')).toBe(false)
+      expect(wrapper.text()).toContain('0.0.0.0')
+    })
+  })
+
   // On the Node Details page these links point at the current route, so following them does
   // nothing; the dialog has to close itself.
   it('emits close when a node link is clicked', async () => {

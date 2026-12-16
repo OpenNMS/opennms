@@ -20,6 +20,7 @@
 /// License.
 ///
 
+import { validIfIndex } from '@/components/Nodes/utils'
 import { IpInterface, IpInterfaceInfo } from '@/types'
 
 export const useIpInterfaceQuery = () => {
@@ -51,7 +52,8 @@ export const useIpInterfaceQuery = () => {
           label: intf.ipAddress,
           managed,
           primaryLabel,
-          primaryType
+          primaryType,
+          ifIndex: validIfIndex(intf.ifIndex)
         } as IpInterfaceInfo
       }
     }

@@ -71,6 +71,23 @@ describe('ManagementIPTooltipCell.vue', () => {
     expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual(ipInterfaceRoute('42', 'fe80::1%eth0'))
   })
 
+  // The address route would show the node's first 0.0.0.0 interface, which may be another.
+  it('links a 0.0.0.0 interface to its SNMP interface page by ifIndex', () => {
+    const wrapper = mountCell([{ ...managedPrimary('0.0.0.0'), ifIndex: '7' }])
+
+    const link = wrapper.get('[data-test="management-ip-snmp-link"]')
+    expect(link.text()).toBe('0.0.0.0')
+    expect(link.attributes('href')).toBe('/opennms/element/snmpinterface.jsp?node=42&ifindex=7')
+    expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+  })
+
+  it('shows a 0.0.0.0 interface without an ifIndex as text', () => {
+    const wrapper = mountCell([managedPrimary('0.0.0.0')])
+
+    expect(wrapper.text()).toBe('0.0.0.0')
+    expect(wrapper.find('a').exists()).toBe(false)
+  })
+
   it('renders nothing when the node has no interface to show', () => {
     const wrapper = mountCell([])
 
