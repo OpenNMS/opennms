@@ -456,7 +456,7 @@ describe('EventsTable.vue', () => {
       await nextTick()
 
       const button = wrapper.find('[data-test="events-for-node-button"]')
-      expect(button.attributes('aria-label')).toBe('Events for this Interface')
+      expect(button.attributes('aria-label')).toBe('View Events by IP Address')
       await button.trigger('click')
 
       expect(assign).toHaveBeenCalledWith(`/opennms/event/list?filter=node%3D${mockNodeId}&filter=interface%3Dfe80%3A%3A1%255`)
@@ -469,6 +469,16 @@ describe('EventsTable.vue', () => {
       await flushPromises()
 
       expect(eventStore.getScopedEvents).toHaveBeenLastCalledWith({ nodeId: mockNodeId, ifIndex: 3 }, expect.objectContaining({ offset: 0 }))
+    })
+
+    // The page's two panels open differently filtered lists, so their buttons are named apart.
+    it('names the ifIndex panel\'s view-all button for its filter', async () => {
+      wrapper.unmount()
+      wrapper = mountTable({ ifIndex: 3 })
+      await flushPromises()
+
+      const button = wrapper.find('[data-test="events-for-node-button"]')
+      expect(button.attributes('aria-label')).toBe('View Events by ifIndex')
     })
   })
 })

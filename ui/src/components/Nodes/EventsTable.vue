@@ -100,7 +100,15 @@ const scope = computed<RecordScope>(() => ({
 }))
 const isInterface = computed<boolean>(() => !!props.ipAddress || props.ifIndex !== undefined)
 const subject = computed<string>(() => (isInterface.value ? 'this interface' : 'this node'))
-const viewAllLabel = computed<string>(() => (isInterface.value ? 'Events for this Interface' : 'Events for this Node'))
+// The IP Interface page shows a panel by address and one by ifIndex, which open differently
+// filtered lists, so each says which: in the words of the page's Monitoring menu.
+const viewAllLabel = computed<string>(() => {
+  if (props.ipAddress) {
+    return 'View Events by IP Address'
+  }
+
+  return props.ifIndex !== undefined ? 'View Events by ifIndex' : 'Events for this Node'
+})
 
 // The store keeps a slice per scope, replaced only on a successful fetch, so there may be nothing
 // for this scope yet -- after a failed fetch, or while its first is in flight -- while the store
