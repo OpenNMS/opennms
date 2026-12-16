@@ -22,11 +22,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { createTestingPinia } from '@pinia/testing'
+import { createTestingPinia, TestingPinia } from '@pinia/testing'
 import PrimeVue from 'primevue/config'
 import { defineComponent, h, PropType } from 'vue'
 import { createMemoryHistory, createRouter, Router } from 'vue-router'
 import Graphs from '@/components/Resources/Graphs.vue'
+import { useGraphStore } from '@/stores/graphStore'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import { BreadCrumb } from '@/types'
 import useSpinner from '@/composables/useSpinner'
@@ -90,14 +91,14 @@ const makeRouter = () => createRouter({
   ]
 })
 
-const mountAt = async (url: string, options: { props?: Record<string, string> } = {}) => {
+const mountAt = async (url: string, options: { props?: Record<string, string>, pinia?: TestingPinia } = {}) => {
   const router: Router = makeRouter()
   await router.push(url)
   await router.isReady()
   const wrapper = mount(Graphs, {
     props: options.props,
     global: {
-      plugins: [router, createTestingPinia({ stubActions: false }), PrimeVue],
+      plugins: [router, options.pinia ?? createTestingPinia({ stubActions: false }), PrimeVue],
       stubs: { GraphContainer: GraphContainerStub, TimeControls: true }
     }
   })
@@ -403,5 +404,20 @@ describe('Graphs.vue', () => {
 
     expect(getResourceById).not.toHaveBeenCalled()
     expect(containers(wrapper)).toEqual([`${RT1}|one|icmp`])
+  })
+
+  it('single-graph route asks for the graph definition afresh, as the other graph views do', async () => {
+    const pinia = createTestingPinia({ stubActions: false })
+    const graphStore = useGraphStore(pinia)
+    await graphStore.getDefinitionData('icmp')
+    expect(getDefinitionData).toHaveBeenCalledTimes(1)
+
+    await mountAt('/resource-graphs/graphs', {
+      pinia,
+      props: { label: 'one', singleGraphDefinition: 'icmp', singleGraphResourceId: RT1 }
+    })
+    await graphStore.getDefinitionData('icmp')
+
+    expect(getDefinitionData).toHaveBeenCalledTimes(2)
   })
 })

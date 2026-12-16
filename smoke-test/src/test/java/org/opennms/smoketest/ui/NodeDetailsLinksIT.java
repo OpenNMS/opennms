@@ -265,6 +265,13 @@ public class NodeDetailsLinksIT extends OpenNMSSeleniumIT {
         wait.until(pageContainsText("Node: " + LABEL));
     }
 
+    @Test
+    public void resourceGraphsLinkOpensTheVuePicker() {
+        new NodeDetailsPage(this).open(nodeId).clickLink("Graphs", "Resource Graphs");
+        wait.until(ExpectedConditions.urlContains("#/resource-graphs?node=" + nodeId));
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-test='node-resource-heading']"), LABEL));
+    }
+
     // --- legacy entry points ---
 
     @Test

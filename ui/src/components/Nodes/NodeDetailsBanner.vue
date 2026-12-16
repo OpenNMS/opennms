@@ -8,17 +8,18 @@
 </template>
 
 <script setup lang="ts">
-import { BannerSeverity } from './nodeStatus'
+import { SeverityKey } from '@/lib/severity'
 
-// A full-width strip for node-wide notices at the top of the details page -- the node's status,
-// scheduled outages in effect -- tinted by severity, as the legacy page's severity rows were.
+// A full-width strip for notices at the top of a details page -- the node's status, scheduled
+// outages in effect, an interface's service state -- tinted by severity, as the legacy page's severity rows were.
+// A service state takes the severity colors its status borrows (SERVICE_STATUS_COLORS).
 // `none` is the neutral, untinted look, for while there is nothing to say yet.
 //
 // `strip` is the thick, severity-coloured left edge. A box that only borrows the banner's look,
 // with no severity of its own to signal, turns it off and keeps just the tint.
 
 withDefaults(defineProps<{
-  severity?: BannerSeverity
+  severity?: SeverityKey
   strip?: boolean
 }>(), {
   severity: 'none',

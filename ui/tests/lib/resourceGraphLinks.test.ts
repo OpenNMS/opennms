@@ -26,6 +26,7 @@ import {
   forecastLocation,
   graphsLocation,
   nodeGraphsLocation,
+  pickerHash,
   pickerLocation,
   readGraphsRequest,
   readQueryList,
@@ -107,6 +108,25 @@ describe('resourceGraphLinks', () => {
     it('has no query without a node', () => {
       expect(pickerLocation()).toEqual({ path: '/resource-graphs' })
       expect(pickerLocation('')).toEqual({ path: '/resource-graphs' })
+    })
+  })
+
+  describe('pickerHash', () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/resource-graphs', component: { template: '<div />' }}]
+    })
+
+    it('is the hash of the picker with the node selected', () => {
+      expect(pickerHash('42')).toBe('#/resource-graphs?node=42')
+    })
+
+    // The router reads it back as pickerLocation wrote it, whatever the node criteria hold.
+    it.each(['42', 'FS:FID', 'a b+c&d'])('reads back as pickerLocation for %s', (node) => {
+      const resolved = router.resolve(pickerHash(node).slice(1))
+
+      expect(resolved.path).toBe('/resource-graphs')
+      expect(resolved.query).toEqual((pickerLocation(node) as { query: object }).query)
     })
   })
 

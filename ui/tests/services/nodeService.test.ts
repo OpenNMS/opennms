@@ -130,6 +130,14 @@ describe('nodeService.getNodeAvailabilityPercentage', () => {
     })
   })
 
+  it('limits the roster to one interface when given its address', async () => {
+    await getNodeAvailabilityPercentage('144', 1000, 2000, { limit: 1, offset: 0 }, 'fe80::1%5')
+
+    expect(rest.get).toHaveBeenCalledWith('/availability/nodes/144', {
+      params: { start: 1000, end: 2000, limit: 1, offset: 0, ipAddress: 'fe80::1%5' }
+    })
+  })
+
   it('answers false when the request fails', async () => {
     vi.mocked(rest.get).mockRejectedValue(new Error('boom'))
 

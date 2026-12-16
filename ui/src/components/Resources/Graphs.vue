@@ -175,6 +175,12 @@ const resources = props.singleGraphResourceId ?
   ref([{ id: props.singleGraphResourceId, definitions: [props.singleGraphDefinition as string], label: props.label as string } as GraphDefinition]) :
   loadedDefinitions
 
+// The single graph loads nothing here, so it starts its page view afresh before its graph mounts and
+// asks for its definition, as a load does for the other graph views.
+if (props.singleGraphDefinition) {
+  graphStore.forgetDefinitions()
+}
+
 const definitionsList = computed<string[]>(() => [...new Set(loadedDefinitions.value.flatMap(item => item.definitions))])
 
 // Filled reactively (see seedInitialGraphs) rather than snapshotted at setup:

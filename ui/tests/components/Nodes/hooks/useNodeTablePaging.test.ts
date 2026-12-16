@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import useNodeTablePaging from '@/components/Nodes/NodeDetails/hooks/useNodeTablePaging'
+import useNodeTablePaging from '@/components/Nodes/hooks/useNodeTablePaging'
 import { NodePage } from '@/types/index'
 import { describe, expect, it, vi } from 'vitest'
 

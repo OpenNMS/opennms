@@ -76,7 +76,7 @@ describe('AvailabilityTimelineRow.vue', () => {
   // The JSP showed the name of a managed service with a current outage in red. Colour is not the
   // only sign: an icon goes before the name, and the link's title and name say so too.
   describe('a service that is down now', () => {
-    it('has a red name, a critical icon and a label that says so', () => {
+    it('has a red name, a down icon and a label that says so', () => {
       const wrapper = mountRow({ down: true })
       const link = serviceLink(wrapper)
       const icon = wrapper.get('[data-test="service-down-icon"]')
@@ -86,8 +86,10 @@ describe('AvailabilityTimelineRow.vue', () => {
       expect(link.attributes('title')).toBe('ICMP, down now')
       expect(link.attributes('aria-label')).toBe('ICMP, down now')
       expect(link.text()).toBe('ICMP')
-      expect(icon.classes()).toContain('severity-icon--critical')
-      expect(icon.classes()).toContain('severity-icon--small')
+      // A service status, not an alarm severity: the down symbol in the down red.
+      expect(icon.attributes('data-status')).toBe('down')
+      expect(icon.classes()).toContain('service-status-icon--small')
+      expect(icon.classes()).not.toContain('severity-icon')
       // The link's name already says it; the icon would say it twice.
       expect(icon.attributes('aria-hidden')).toBe('true')
     })

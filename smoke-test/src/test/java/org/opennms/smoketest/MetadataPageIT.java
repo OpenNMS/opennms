@@ -33,6 +33,7 @@ import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsMetaData;
 import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
+import org.opennms.smoketest.ui.IpInterfacePage;
 import org.opennms.smoketest.ui.NodeDetailsPage;
 import org.openqa.selenium.Alert;
 import org.openqa.selenium.By;
@@ -211,10 +212,9 @@ public class MetadataPageIT extends OpenNMSSeleniumIT {
         waitUntil(pageContainsText("valueC2"));
         waitUntil(pageContainsText("valueC3"));
 
-        // visit the node's page to click the interface 10.10.10.10
+        // visit the node's page to click the interface 10.10.10.10, then go to its metadata page
         nodePage.open("SmokeTests:TestNode").clickIpInterface("10.10.10.10");
-        // go to the metadata page
-        findElementByLink("Meta-Data").click();
+        new IpInterfacePage(this).waitUntilLoaded().clickLink("Inventory", "Metadata");
         // checking interface-level values
         waitUntil(pageContainsText("Context contextD"));
         waitUntil(pageContainsText("keyD1"));

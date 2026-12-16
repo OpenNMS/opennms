@@ -20,13 +20,15 @@
 /// License.
 ///
 
-import OutagesTable from '@/components/Nodes/NodeDetails/OutagesTable.vue'
+import OutagesTable from '@/components/Nodes/OutagesTable.vue'
 import NodeDownloadDropdown from '@/components/Nodes/NodeDownloadDropdown.vue'
 import { OnmsTag } from '@opennms/onms-ui'
+import { ipInterfaceByIdRoute, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
+import { recordScopeKey, RecordScope } from '@/lib/recordScope'
 import { useOutageStore } from '@/stores/outageStore'
 import { useMenuStore } from '@/stores/menuStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -61,24 +63,28 @@ describe('OutagesTable.vue', () => {
   let wrapper: VueWrapper<any>
   let outageStore: ReturnType<typeof useOutageStore>
 
-  // Seed the store's node slice as a successful fetch for `nodeId` would leave it.
-  const setNodeOutages = (outages: unknown[], totalCount = outages.length, nodeId = mockNodeId) => {
-    outageStore.nodeOutages = outages as any
-    outageStore.nodeOutagesTotalCount = totalCount
-    outageStore.nodeOutagesNodeId = nodeId
+  // Seed the store's slice for a scope as a successful fetch for it would leave it, in place of
+  // every other slice.
+  const setScopeOutages = (scope: RecordScope, outages: unknown[], totalCount = outages.length) => {
+    outageStore.scopedOutages = { [recordScopeKey(scope)]: { records: outages as any, totalCount, page: { offset: 0, limit: 5 }}}
   }
+
+  const setNodeOutages = (outages: unknown[], totalCount = outages.length, nodeId = mockNodeId) =>
+    setScopeOutages({ nodeId }, outages, totalCount)
 
   // The store action must be mocked BEFORE mounting — the component fetches in
   // onMounted, and an unmocked action would fire a real network request.
-  const mountTable = () => {
+  const mountTable = (props: Record<string, unknown> = {}) => {
     const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
     outageStore = useOutageStore(pinia)
-    outageStore.getNodeOutages = vi.fn().mockResolvedValue({ success: true, message: '' })
+    outageStore.getScopedOutages = vi.fn().mockResolvedValue({ success: true, message: '' })
     useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as any
 
     return mount(OutagesTable, {
+      props,
       global: {
         plugins: [pinia, PrimeVue],
+        stubs: { RouterLink: RouterLinkStub },
         directives: {
           // Marks the value instead of formatting it, so a test can tell the directive was
           // applied without depending on the app's date format or time zone.
@@ -173,7 +179,19 @@ describe('OutagesTable.vue', () => {
       const links = await cellLinks()
 
       expect(links[1].text()).toBe('10.0.0.44')
-      expect(links[1].attributes('href')).toBe(`/opennms/element/interface.jsp?node=${mockNodeId}&intf=10.0.0.44`)
+      expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual(ipInterfaceRoute(mockNodeId, '10.0.0.44'))
+    })
+
+    // The address names none of the node's 0.0.0.0 interfaces, so one is linked by its id.
+    it('links a 0.0.0.0 interface by its id, or not at all without one', async () => {
+      setNodeOutages([{ ...mockOutage, ipAddress: '0.0.0.0', monitoredService: { ...mockOutage.monitoredService, ipInterfaceId: 77 }}], 1)
+      await nextTick()
+      expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual(ipInterfaceByIdRoute(77))
+
+      setNodeOutages([{ ...mockOutage, ipAddress: '0.0.0.0' }], 1)
+      await nextTick()
+      expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+      expect(wrapper.find('tbody tr').text()).toContain('0.0.0.0')
     })
 
     // The row carries monitoredService.serviceType.name, so the name needs no lookup against
@@ -286,7 +304,7 @@ describe('OutagesTable.vue', () => {
 
       await runDownload('Download CSV...')
 
-      expect(outageStore.getNodeOutages).not.toHaveBeenCalled()
+      expect(outageStore.getScopedOutages).not.toHaveBeenCalled()
       expect(downloadNames).toEqual(['Outages.csv'])
       expect(await blobs[0].text()).toContain(String(mockOutage.id))
     })
@@ -361,7 +379,7 @@ describe('OutagesTable.vue', () => {
       ;(useRoute() as any).params.id = '99'
       await flushPromises()
 
-      expect(outageStore.getNodeOutages).toHaveBeenLastCalledWith('99', { limit: 5, offset: 0 })
+      expect(outageStore.getScopedOutages).toHaveBeenLastCalledWith({ nodeId: '99' }, { limit: 5, offset: 0 })
     })
 
     // The store's slice is replaced only on success, so until node 99's outages arrive -- or
@@ -388,7 +406,7 @@ describe('OutagesTable.vue', () => {
 
     it('says the outages could not be loaded when this node\'s fetch failed', async () => {
       setNodeOutages([], 0, 'some-other-node')
-      outageStore.nodeOutagesFailedNodeId = mockNodeId
+      outageStore.scopedOutagesFailed = { [recordScopeKey({ nodeId: mockNodeId })]: true }
       await nextTick()
 
       expect(wrapper.text()).toContain('Unable to load outages for this node.')
@@ -398,14 +416,13 @@ describe('OutagesTable.vue', () => {
     // The slice still holds page one, so the paginator must not say page two.
     it('goes back to the page on screen when a page change fails', async () => {
       setNodeOutages(Array.from({ length: 5 }, (_, i) => ({ id: i + 1 })), 12)
-      outageStore.nodeOutagesPage = { offset: 0, limit: 5 }
-      outageStore.getNodeOutages = vi.fn().mockResolvedValue({ success: false, message: 'nope' })
+      outageStore.getScopedOutages = vi.fn().mockResolvedValue({ success: false, message: 'nope' })
       await nextTick()
 
       await wrapper.findAll('.p-paginator-page')[1].trigger('click')
       await flushPromises()
 
-      expect(outageStore.getNodeOutages).toHaveBeenCalledWith(mockNodeId, { offset: 5, limit: 5 })
+      expect(outageStore.getScopedOutages).toHaveBeenCalledWith({ nodeId: mockNodeId }, { offset: 5, limit: 5 })
       expect(wrapper.find('.p-paginator-page-selected').text()).toBe('1')
     })
   })
@@ -427,8 +444,8 @@ describe('OutagesTable.vue', () => {
       await flushPromises()
       await nextTick()
 
-      expect(outageStore.getNodeOutages).toHaveBeenCalledWith(
-        mockNodeId,
+      expect(outageStore.getScopedOutages).toHaveBeenCalledWith(
+        { nodeId: mockNodeId },
         expect.objectContaining({ offset: 0, limit: 5 })
       )
 
@@ -441,8 +458,8 @@ describe('OutagesTable.vue', () => {
       await wrapper.vm.onPage({ first: 10, rows: 10, page: 1, pageCount: 2 } as any)
       await flushPromises()
 
-      expect(outageStore.getNodeOutages).toHaveBeenLastCalledWith(
-        mockNodeId,
+      expect(outageStore.getScopedOutages).toHaveBeenLastCalledWith(
+        { nodeId: mockNodeId },
         expect.objectContaining({ offset: 10, limit: 10 })
       )
     })
@@ -451,7 +468,52 @@ describe('OutagesTable.vue', () => {
       await wrapper.vm.onPage({ first: 0, rows: 10, page: 0, pageCount: 1 } as any)
       await flushPromises()
 
-      expect(outageStore.getNodeOutages).toHaveBeenLastCalledWith(mockNodeId, expect.anything())
+      expect(outageStore.getScopedOutages).toHaveBeenLastCalledWith({ nodeId: mockNodeId }, expect.anything())
+    })
+  })
+
+  // The IP Interface page's Recent Outages: one interface of the node, by its stored address.
+  describe('Scoped to an interface', () => {
+    const BY_IP = { nodeId: mockNodeId, ipAddress: 'fe80::1%5' }
+
+    beforeEach(async () => {
+      wrapper.unmount()
+      wrapper = mountTable({ ipAddress: 'fe80::1%5' })
+      await flushPromises()
+    })
+
+    it('asks for the interface\'s outages', () => {
+      expect(outageStore.getScopedOutages).toHaveBeenLastCalledWith(BY_IP, expect.objectContaining({ offset: 0, limit: 5 }))
+    })
+
+    it('shows the interface\'s outages and not the node\'s', async () => {
+      outageStore.scopedOutages = {
+        [recordScopeKey({ nodeId: mockNodeId })]: { records: [{ ...mockOutage, id: 1 }] as any, totalCount: 1, page: { offset: 0, limit: 5 }},
+        [recordScopeKey(BY_IP)]: { records: [{ ...mockOutage, id: 2 }] as any, totalCount: 1, page: { offset: 0, limit: 5 }}
+      }
+      await nextTick()
+
+      expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+      expect(wrapper.find('tbody tr td a').text()).toBe('2')
+    })
+
+    it('says the interface\'s outages could not be loaded', async () => {
+      outageStore.scopedOutagesFailed = { [recordScopeKey(BY_IP)]: true }
+      await nextTick()
+
+      expect(wrapper.text()).toContain('Unable to load outages for this interface.')
+    })
+
+    it('links to the legacy outage list filtered to the interface', async () => {
+      const assign = vi.fn()
+      vi.stubGlobal('location', { assign } as any)
+
+      const button = wrapper.find('[data-test="view-outages-button"]')
+      expect(button.attributes('aria-label')).toBe('View Outages for this Interface')
+      await button.trigger('click')
+
+      expect(assign).toHaveBeenCalledWith(`/opennms/outage/list.htm?filter=node%3D${mockNodeId}&filter=intf%3Dfe80%3A%3A1%255&outtype=both`)
+      vi.unstubAllGlobals()
     })
   })
 })

@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import useActiveNodeId from '@/components/Nodes/NodeDetails/hooks/useActiveNodeId'
+import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, KeepAlive, nextTick, ref, watch } from 'vue'

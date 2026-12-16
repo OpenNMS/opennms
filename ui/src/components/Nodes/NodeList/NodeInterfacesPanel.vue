@@ -17,7 +17,14 @@
         :key="row.key"
         data-test="interface-row"
       >
-        <a :href="row.href">{{ row.label }}</a><span v-if="row.suffix"> : {{ row.suffix }}</span>
+        <router-link
+          v-if="row.to"
+          :to="row.to"
+        >{{ row.label }}</router-link>
+        <a
+          v-else
+          :href="row.href"
+        >{{ row.label }}</a><span v-if="row.suffix"> : {{ row.suffix }}</span>
       </li>
     </ul>
   </div>

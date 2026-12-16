@@ -20,15 +20,11 @@
 /// License.
 ///
 
+import { NodeDetailsField } from '@/components/Nodes/nodeDetailsField'
 import { BridgeElement, CdpElement, IsisElement, LldpElement, OspfElement } from '@/types/enlinkd'
 
 // What the Neighbors tab's panels show for each Enlinkd element: the legacy node page's rows, with
 // tidied labels. Kept apart from the components so the rules can be tested on their own.
-
-export interface NodeDetailsField {
-  label: string
-  text: string
-}
 
 export interface BridgeGroup {
   title: string

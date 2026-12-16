@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { useNodeExport } from '@/components/Nodes/hooks/useNodeExport'
+import { useNodeExport } from './useNodeExport'
 
 export type RecordDownloadFormat = 'csv' | 'json'
 
