@@ -75,8 +75,10 @@ public class KarafExtender {
 
     /** Maximum time to wait until the feature repositories resolve. */
     private static final long REPOSITORY_WAIT_SECONDS = 30;
+    /** Time to wait before the first check, after a change to the Maven repository list. */
+    private static final long REPOSITORY_UPDATE_DELAY_MS = 2000;
     /** Interval between two checks of the feature repositories. */
-    private static final long REPOSITORY_POLL_MS = 250;
+    private static final long REPOSITORY_POLL_MS = 1000;
 
     public static final String FEATURES_URI = "features.uri";
     public static final String FEATURES_BOOT = "features.boot";
@@ -140,6 +142,7 @@ public class KarafExtender {
             final String mavenRepos = mavenReposSb.toString();
 
             LOG.info("Updating Maven repositories to include: {}", mavenRepos);
+            boolean repositoriesChanged = false;
             try {
                 final Configuration config = m_configurationAdmin.getConfiguration(PAX_MVN_PID);
                 if (config == null) {
@@ -150,6 +153,7 @@ public class KarafExtender {
                 if (!mavenRepos.equals(props.get(PAX_MVN_REPOSITORIES))) {
                     props.put(PAX_MVN_REPOSITORIES, mavenRepos);
                     config.update(props);
+                    repositoriesChanged = true;
                 }
             } catch (IOException e) {
                 m_extenderStatus.error("Failed to update the list of Maven repositories to '{}'. Aborting",
@@ -158,10 +162,15 @@ public class KarafExtender {
             }
 
             // The configuration update is asynchronous. Wait until the feature URLs resolve before we use them.
-            // This code runs on the framework start thread and blocks all later bundles, so check often
-            // instead of a fixed sleep. On a restart, the first check usually succeeds.
+            // This code runs on the framework start thread and blocks all later bundles.
+            // If the repository list is unchanged, no update is pending, and the first check usually succeeds.
+            // If the list changed, wait before the first check. A check before the update applies fails,
+            // and pax-url logs a warning with a stack trace for each failed check.
             LOG.info("Waiting up-to {} seconds for the Maven repositories to be updated...", REPOSITORY_WAIT_SECONDS);
             final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(REPOSITORY_WAIT_SECONDS);
+            if (repositoriesChanged) {
+                Thread.sleep(REPOSITORY_UPDATE_DELAY_MS);
+            }
             while (!canResolveAllFeatureUris(repositories) && System.nanoTime() < deadline) {
                 Thread.sleep(REPOSITORY_POLL_MS);
             }
