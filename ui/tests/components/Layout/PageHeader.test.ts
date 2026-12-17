@@ -26,7 +26,8 @@ import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { OnmsIconButton } from '@opennms/onms-ui'
+import { OnmsIconButton, OnmsMenu } from '@opennms/onms-ui'
+import type { OnmsMenuItem } from '@opennms/onms-ui'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import PageHelpDialog from '@/components/Layout/PageHelpDialog.vue'
 import { providePageHelp } from '@/composables/usePageHelp'
@@ -346,6 +347,33 @@ describe('PageHeader', () => {
       const fold = wrapper.get('.crumb-fold')
       expect(fold.attributes('aria-label')).toBe('2 more: B › C')
       expect(fold.attributes('data-tooltip')).toBe('B › C')
+    })
+
+    it('makes the fold a button opening a menu of the hidden crumbs, which go through the router', async () => {
+      const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B' }])
+      const wrapper = mountWithCrumbs(crumbs)
+      crumbs.value = [
+        { label: 'A', to: { name: 'A' }},
+        { label: 'B', to: { name: 'B' }},
+        { label: 'C', href: '/opennms/c.jsp' },
+        { label: 'D' },
+        { label: 'E', to: { name: 'E' }},
+        { label: 'F' }
+      ]
+      await settle()
+      const fold = wrapper.get('[data-test="page-trail-fold"]')
+      expect(fold.element.tagName).toBe('BUTTON')
+      expect(fold.attributes('aria-haspopup')).toBe('menu')
+
+      await fold.trigger('click')
+      const items = wrapper.findComponent(OnmsMenu).props('items') as OnmsMenuItem[]
+      expect(items.map(i => i.label)).toEqual(['B', 'C', 'D'])
+      expect(items[1].url).toBe('/opennms/c.jsp')
+      expect(items[2].disabled).toBe(true)
+
+      const push = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+      items[0].command?.({ originalEvent: new Event('click'), item: items[0] })
+      expect(push).toHaveBeenCalledWith({ name: 'B' })
     })
 
     it('unfolds when the trail widens enough for the full trail', async () => {

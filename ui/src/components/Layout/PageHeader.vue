@@ -41,13 +41,16 @@
                   size="0.875rem"
                   aria-hidden="true"
                 />
-                <span
+                <button
                   v-if="item.kind === 'fold'"
                   v-onms-tooltip="foldLabels(item.hidden)"
+                  type="button"
                   class="crumb crumb-fold"
-                  role="img"
+                  aria-haspopup="menu"
                   :aria-label="`${item.hidden.length} more: ${foldLabels(item.hidden)}`"
-                >…</span>
+                  data-test="page-trail-fold"
+                  @click="openFoldMenu($event, item.hidden)"
+                >…</button>
                 <span
                   v-else-if="item.current"
                   v-onms-tooltip="truncated.has(item.crumb.label) ? item.crumb.label : undefined"
@@ -75,6 +78,11 @@
             </template>
           </ol>
         </nav>
+        <OnmsMenu
+          ref="foldMenu"
+          :items="foldMenuItems"
+          data-test="page-trail-fold-menu"
+        />
       </div>
       <div
         v-if="hasHelp"
@@ -129,9 +137,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, h, inject, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { routerKey } from 'vue-router'
 import { useResizeObserver } from '@vueuse/core'
-import { OnmsIcon, OnmsIconButton } from '@opennms/onms-ui'
+import { OnmsIcon, OnmsIconButton, OnmsMenu } from '@opennms/onms-ui'
+import type { OnmsMenuItem } from '@opennms/onms-ui'
 import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
 import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
 import BackButton from '@/components/Layout/BackButton.vue'
@@ -208,6 +218,24 @@ watch(hasHelp, (has) => {
 
 // the folded crumbs, read out by the fold's tooltip and accessible name
 const foldLabels = (hidden: PageCrumb[]) => hidden.map(c => c.label).join(' › ')
+
+// The fold opens a menu of the crumbs it hides, so they stay reachable, by keyboard too. A crumb with a
+// route goes through the router (none in a bare test mount), one with an href is a link, one with
+// neither is listed but disabled, as it is plain text in the trail.
+const router = inject(routerKey, null)
+const foldMenu = useTemplateRef<InstanceType<typeof OnmsMenu>>('foldMenu')
+const foldMenuItems = ref<OnmsMenuItem[]>([])
+
+const openFoldMenu = (event: Event, hidden: PageCrumb[]) => {
+  foldMenuItems.value = hidden.map((crumb): OnmsMenuItem => {
+    const to = crumb.to
+    if (to) {
+      return { label: crumb.label, command: () => router?.push(to) }
+    }
+    return crumb.href ? { label: crumb.label, url: crumb.href } : { label: crumb.label, disabled: true }
+  })
+  foldMenu.value?.toggle(event)
+}
 
 const trailRef = ref<HTMLElement>()
 const folded = ref(false)
@@ -353,9 +381,27 @@ watch(crumbsKey, async () => {
 }
 
 .crumb-current,
-.crumb-text,
-.crumb-fold {
+.crumb-text {
   color: var(--onms-secondary-text-on-surface);
+}
+
+.crumb-fold {
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: var(--p-button-border-radius, 6px);
+  background: none;
+  font: inherit;
+  color: var(--onms-clickable-normal);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--p-button-text-primary-hover-background);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--onms-clickable-normal);
+    outline-offset: 1px;
+  }
 }
 
 .crumb-separator {
