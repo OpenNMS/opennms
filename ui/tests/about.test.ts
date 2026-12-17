@@ -45,9 +45,11 @@ const about = {
 }
 
 const getAbout = vi.fn()
+const getInfo = vi.fn()
 vi.mock('@/services', () => ({
   default: {
-    getAbout: (...a: unknown[]) => getAbout(...a)
+    getAbout: (...a: unknown[]) => getAbout(...a),
+    getInfo: (...a: unknown[]) => getInfo(...a)
   }
 }))
 
@@ -69,6 +71,7 @@ describe('About', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getAbout.mockResolvedValue({ success: true, message: '', payload: { ...about }})
+    getInfo.mockResolvedValue({ services: { Trapd: 'running', Syslogd: 'stopped', Eventd: 'running' }})
   })
 
   it('shows the server details and links the version to its release notes', async () => {
@@ -83,6 +86,61 @@ describe('About', () => {
       .toBe('https://docs.opennms.com/horizon/latest/releasenotes/whatsnew.html')
     expect(wrapper.find('[data-test="load-error"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="license"]').text()).toContain('copyright © 2002-2026 The OpenNMS Group')
+    expect(detail(wrapper, 'Home Directory')).toBeUndefined()
+    expect(getInfo).not.toHaveBeenCalled()
+  })
+
+  it('shows the instance configuration when the server includes it', async () => {
+    getAbout.mockResolvedValue({ success: true, message: '', payload: { ...about, configuration: {
+      homeDirectory: '/opt/opennms',
+      reportsDirectory: '/opt/opennms/share/reports',
+      storeByGroup: true,
+      storeByForeignSource: false,
+      jettyHttpHost: null,
+      jettyHttpPort: '8980',
+      jettyHttpsHost: null,
+      jettyHttpsPort: null,
+      syslogPort: 10514
+    }}})
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(detail(wrapper, 'Home Directory')?.text()).toBe('/opt/opennms')
+    expect(detail(wrapper, 'RRD Store by Group')?.text()).toBe('Enabled')
+    expect(detail(wrapper, 'RRD Store by Foreign Source')?.text()).toBe('Disabled')
+    expect(detail(wrapper, 'Jetty HTTP Host')?.text()).toBe('Unspecified')
+    expect(detail(wrapper, 'Jetty HTTP Port')?.text()).toBe('8980')
+    expect(detail(wrapper, 'Jetty HTTPS Port')?.text()).toBe('Unspecified')
+    expect(detail(wrapper, 'Syslog Port')?.text()).toBe('10514')
+    expect(detail(wrapper, 'Running Services')?.text()).toBe('Eventd, Trapd')
+  })
+
+  it('loads the running services apart from the rest of the page', async () => {
+    const configuration = { homeDirectory: '/opt/opennms', reportsDirectory: null, storeByGroup: false, storeByForeignSource: false,
+      jettyHttpHost: null, jettyHttpPort: null, jettyHttpsHost: null, jettyHttpsPort: null, syslogPort: null }
+    getAbout.mockResolvedValue({ success: true, message: '', payload: { ...about, configuration }})
+
+    let resolveInfo: (info: object) => void = () => undefined
+    getInfo.mockReturnValue(new Promise((resolve) => {
+      resolveInfo = resolve
+    }))
+    let wrapper = mountPage()
+    await flushPromises()
+    expect(detail(wrapper, 'Home Directory')?.text()).toBe('/opt/opennms')
+    expect(detail(wrapper, 'Running Services')?.text()).toBe('Loading...')
+
+    resolveInfo({ services: { Trapd: 'stopped' }})
+    await flushPromises()
+    expect(detail(wrapper, 'Running Services')?.text()).toBe('None')
+
+    // /rest/info reports no services when the status lookup fails, and
+    // the info service resolves to an empty object when its request fails
+    for (const info of [{ services: {}}, {}]) {
+      getInfo.mockResolvedValue(info)
+      wrapper = mountPage()
+      await flushPromises()
+      expect(detail(wrapper, 'Running Services')?.text()).toBe('Unknown')
+    }
   })
 
   it('hides the release notes link when the product or docs version is unknown', async () => {

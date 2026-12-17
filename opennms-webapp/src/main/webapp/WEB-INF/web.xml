@@ -754,11 +754,6 @@
     <servlet-class>org.opennms.web.admin.nodeManagement.GetInterfacesServlet</servlet-class>
   </servlet>
   <servlet>
-    <!-- servlet for adding a new interface -->
-    <servlet-name>addNewInterface</servlet-name>
-    <servlet-class>org.opennms.web.admin.nodeManagement.AddNewInterfaceServlet</servlet-class>
-  </servlet>
-  <servlet>
     <!-- servlet for deleting nodes -->
     <servlet-name>deleteNodes</servlet-name>
     <servlet-class>org.opennms.web.admin.nodeManagement.DeleteGetNodesServlet</servlet-class>
@@ -914,10 +909,6 @@
   <servlet-mapping>
     <servlet-name>getInterfaces</servlet-name>
     <url-pattern>/admin/nodemanagement/getInterfaces</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>addNewInterface</servlet-name>
-    <url-pattern>/admin/addNewInterface</url-pattern>
   </servlet-mapping>
   <servlet-mapping>
     <servlet-name>setCriticalPath</servlet-name>

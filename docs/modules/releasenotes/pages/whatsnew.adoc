@@ -246,6 +246,10 @@ Kerberos login now accepts only users of the realms in the new `allowedRealms` p
 If the property is not set, only the default realm is allowed.
 See xref:operation:deep-dive/admin/configuration/external-auth.adoc#kerberos-realms[Kerberos realms].
 
+=== REST API Config Manager access requires ROLE_REST or ROLE_ADMIN
+Config Manager REST access now needs a role. `GET` on `/rest/cm/**` requires `ROLE_REST` or `ROLE_ADMIN`. `POST`, `PUT`, and `DELETE` require `ROLE_ADMIN`.
+Update any integration that uses a `ROLE_REST` account to write a Config Manager configuration to use a `ROLE_ADMIN` account.
+
 === BSF scripts run only from a dedicated directory
 The BSF detector and the BSF monitor now run scripts only from one directory.
 The default directory is `$\{OPENNMS_HOME}/etc/bsf-scripts`; set the `org.opennms.bsf.scriptDir` system property to use a different one.
@@ -279,6 +283,11 @@ A stale entry in `etc/featuresBoot.d/` stops the startup; see <<boot-feature-sta
 The web-based JMX Configuration Generator is removed, together with the `vaadin-jmxconfiggenerator` Karaf feature; use the xref:operation:deep-dive/admin/jmx-config-generator/cli.adoc[CLI-based utility] instead.
 Before you upgrade, remove `vaadin-jmxconfiggenerator` from `featuresBoot` in `etc/org.apache.karaf.features.cfg` and from the files in `etc/featuresBoot.d/`.
 A stale entry in `etc/featuresBoot.d/` stops the startup; see <<boot-feature-startup-failure>>.
+
+=== Manually Add an Interface page removed
+The *Manually Add an Interface* admin page is removed.
+To scan a single IP address, send a `newSuspect` event; see xref:operation:deep-dive/provisioning/directed-discovery.adoc#requisition-new-suspect[Add nodes via newSuspect events].
+If you customized `etc/search-actions.xml`, remove the *Manually Add an Interface* action from it; the search entry otherwise leads to a 404 page.
 
 === Detectors removed
 These detectors are removed.

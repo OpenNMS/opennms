@@ -18,16 +18,6 @@
 
     <!-- OpenNMS System Card -->
     <action>
-        <label>System Configuration</label>
-        <url>admin/sysconfig.jsp</url>
-        <aliases>
-            <alias>Show System Information</alias>
-        </aliases>
-        <roles>
-            <role>ROLE_ADMIN</role>
-        </roles>
-    </action>
-    <action>
         <label>Configure Users</label>
         <url>ui/index.html#/admin/users</url>
         <roles>
@@ -88,13 +78,6 @@
     <action>
         <label>Configure SNMP Community Names by IP Address</label>
         <url>ui/index.html#/snmp-config</url>
-        <roles>
-            <role>ROLE_ADMIN</role>
-        </roles>
-    </action>
-    <action>
-        <label>Manually Add an Interface</label>
-        <url>admin/newInterface.jsp?action=new</url>
         <roles>
             <role>ROLE_ADMIN</role>
         </roles>
