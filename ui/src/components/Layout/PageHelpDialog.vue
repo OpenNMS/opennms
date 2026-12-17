@@ -3,7 +3,7 @@
     :visible="visible"
     modal
     :header="`About ${(section ?? page)?.title ?? pageTitle}`"
-    width="min(47.5rem, 95vw)"
+    :width="width ?? 'min(47.5rem, 95vw)'"
     data-test="page-help-dialog"
     @update:visible="(value: boolean) => emit('update:visible', value)"
   >
@@ -57,6 +57,8 @@ const props = defineProps<{
   pageTitle: string
   page?: PageHelpEntry
   section?: PageHelpEntry
+  // narrower for help with a single column, such as one field's
+  width?: string
 }>()
 
 const emit = defineEmits<{
