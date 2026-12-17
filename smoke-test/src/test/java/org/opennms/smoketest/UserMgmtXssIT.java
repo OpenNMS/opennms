@@ -318,7 +318,7 @@ public class UserMgmtXssIT extends AbstractRestIT {
     @Test
     public void testManageUsersPage() throws Exception {
         open(base() + "ui/index.html#/admin/users");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and text()='Manage Users']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and normalize-space(.)='Manage Users']")));
         pageToRow("[data-test='users-table']", USER);
         assertBodyContains(FULL_NAME);
         assertBodyContains(EMAIL);
@@ -328,7 +328,7 @@ public class UserMgmtXssIT extends AbstractRestIT {
     @Test
     public void testManageUsersPageShowsClassicUserAsText() throws Exception {
         open(base() + "ui/index.html#/admin/users");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and text()='Manage Users']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and normalize-space(.)='Manage Users']")));
         pageToRow("[data-test='users-table']", CLASSIC_USER);
         assertNothingRan();
     }
@@ -337,7 +337,7 @@ public class UserMgmtXssIT extends AbstractRestIT {
     public void testManageGroupsPage() throws Exception {
         // GROUP_COMMENTS are plain text, so the members are what the page shows
         open(base() + "ui/index.html#/admin/groups");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and text()='Manage Groups']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and normalize-space(.)='Manage Groups']")));
         pageToRow("[data-test='groups-table']", GROUP);
         assertBodyContains(USER);
         assertNothingRan();
@@ -346,7 +346,7 @@ public class UserMgmtXssIT extends AbstractRestIT {
     @Test
     public void testManageGroupsPageShowsClassicGroupAsText() throws Exception {
         open(base() + "ui/index.html#/admin/groups");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and text()='Manage Groups']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and normalize-space(.)='Manage Groups']")));
         pageToRow("[data-test='groups-table']", CLASSIC_GROUP);
         assertBodyContains(CLASSIC_COMMENTS);
         assertNothingRan();
@@ -356,7 +356,7 @@ public class UserMgmtXssIT extends AbstractRestIT {
     public void testManageOnCallRolesPage() throws Exception {
         // the name and description render as literal text
         open(base() + "ui/index.html#/admin/oncall-roles");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and text()='Manage On-Call Roles']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and normalize-space(.)='Manage On-Call Roles']")));
         pageToRow("[data-test='oncall-roles-table']", ROLE);
         assertBodyContains(DESCRIPTION);
         assertNothingRan();
@@ -366,7 +366,7 @@ public class UserMgmtXssIT extends AbstractRestIT {
     public void testManageOnCallRolesPageShowsClassicRoleAsText() throws Exception {
         // the classic role's name carries markup and %27; the table renders it as text
         open(base() + "ui/index.html#/admin/oncall-roles");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and text()='Manage On-Call Roles']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and normalize-space(.)='Manage On-Call Roles']")));
         pageToRow("[data-test='oncall-roles-table']", CLASSIC_ROLE);
         assertNothingRan();
     }

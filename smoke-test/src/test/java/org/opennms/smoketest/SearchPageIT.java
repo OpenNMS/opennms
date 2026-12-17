@@ -66,7 +66,7 @@ public class SearchPageIT extends OpenNMSSeleniumIT {
 
     @Test
     public void testAllTextIsPresent() throws Exception {
-        findElementByXpath("//h1[@data-test='page-title' and text()='Search for Nodes']");
+        findElementByXpath("//h1[@data-test='page-title' and normalize-space(.)='Search for Nodes']");
     }
 
     @Test

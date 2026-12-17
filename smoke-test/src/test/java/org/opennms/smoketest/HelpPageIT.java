@@ -72,7 +72,7 @@ public class HelpPageIT extends OpenNMSSeleniumIT {
         waitForLink("Generate a System Report");
         // clickElement waits out the page spinner fading over the tile
         clickElement(By.xpath(linkXpath("Generate a System Report")));
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and normalize-space(text())='Generate System Report']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and normalize-space(.)='Generate System Report']")));
         wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//button[contains(normalize-space(.), 'Generate System Report')]")));
         // the options come from /api/v2/system-report; a failed load would still render the button
         wait.until(ExpectedConditions.presenceOfElementLocated(By.id("sr-plugin-Java")));
