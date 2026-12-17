@@ -86,6 +86,23 @@ describe('usePageHelp', () => {
     expect(ctx!.section.value?.title).toBe('B')
   })
 
+  it('skips a top registration whose entry is undefined', async () => {
+    const top = ref<PageHelpEntry | undefined>(undefined)
+    mountTree(undefined, () => [
+      h(Child, { help: entry('A') }),
+      h(defineComponent({
+        setup() {
+          usePageHelp(() => top.value)
+          return () => h('span')
+        }
+      }))
+    ])
+    expect(ctx!.section.value?.title).toBe('A')
+    top.value = entry('B')
+    await nextTick()
+    expect(ctx!.section.value?.title).toBe('B')
+  })
+
   it('does nothing and does not warn without a provider', () => {
     const wrapper = mount(Child, { props: { help: entry('A') }})
     expect(wrapper.exists()).toBe(true)

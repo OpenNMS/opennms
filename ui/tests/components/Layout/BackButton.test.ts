@@ -72,6 +72,15 @@ describe('BackButton', () => {
     expect(button.attributes('aria-label')).toBe('Back to Nodes')
   })
 
+  it('keeps the full name of a long label in the tooltip and aria-label while the label truncates', () => {
+    const long = 'A very long threshold group name that would push the trail off the bar'
+    const wrapper = mountButton({ label: long })
+    const button = wrapper.find('[data-test=back-button]')
+    expect(button.find('.back-button-label').text()).toBe(long)
+    expect(button.attributes('data-tooltip')).toBe(`Back to ${long}`)
+    expect(button.attributes('aria-label')).toBe(`Back to ${long}`)
+  })
+
   it('needs no router without `to`, so an in-tab editor can use it outside a router', async () => {
     const wrapper = mountButton({ label: 'Users' })
     await wrapper.find('[data-test=back-button]').trigger('click')

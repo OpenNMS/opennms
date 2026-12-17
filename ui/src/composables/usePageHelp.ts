@@ -37,8 +37,9 @@ const PageHelpKey: InjectionKey<PageHelpRegistry> = Symbol('pageHelp')
 
 /**
  * Called by a page container: provides the help registry. `page` is the
- * page-level help entry; `section` is the most recently registered
- * tab/editor entry.
+ * page-level help entry; `section` is the entry of the most recent
+ * tab/editor registration that currently has one (a registration whose
+ * getter returns undefined does not hide the ones below it).
  */
 export const providePageHelp = (page?: MaybeRefOrGetter<PageHelpEntry | undefined>): PageHelpContext => {
   const stack = shallowRef<symbol[]>([])
@@ -47,8 +48,13 @@ export const providePageHelp = (page?: MaybeRefOrGetter<PageHelpEntry | undefine
   const registry: PageHelpRegistry = {
     page: computed(() => toValue(page)),
     section: computed(() => {
-      const top = stack.value[stack.value.length - 1]
-      return top ? getters.get(top)?.() : undefined
+      for (let i = stack.value.length - 1; i >= 0; i--) {
+        const entry = getters.get(stack.value[i]!)?.()
+        if (entry) {
+          return entry
+        }
+      }
+      return undefined
     }),
     register: (getter) => {
       const id = Symbol('pageHelpSection')

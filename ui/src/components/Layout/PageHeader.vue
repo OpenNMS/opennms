@@ -37,8 +37,10 @@
                   />
                   <span
                     v-if="item.kind === 'fold'"
-                    v-onms-tooltip="item.hidden.map(c => c.label).join(' › ')"
+                    v-onms-tooltip="foldLabels(item.hidden)"
                     class="crumb crumb-fold"
+                    role="img"
+                    :aria-label="`${item.hidden.length} more: ${foldLabels(item.hidden)}`"
                   >…</span>
                   <span
                     v-else-if="item.current"
@@ -53,11 +55,16 @@
                     :to="item.crumb.to"
                   >{{ item.crumb.label }}</router-link>
                   <a
-                    v-else
+                    v-else-if="item.crumb.href"
                     v-onms-tooltip="crumbTooltip(item.crumb.label)"
                     class="crumb crumb-link"
                     :href="item.crumb.href"
                   >{{ item.crumb.label }}</a>
+                  <span
+                    v-else
+                    v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                    class="crumb crumb-text"
+                  >{{ item.crumb.label }}</span>
                 </li>
               </template>
             </ol>
@@ -72,6 +79,7 @@
             :icon="InfoIcon"
             :aria-label="helpLabel"
             :tooltip="helpLabel"
+            tooltip-position="left"
             data-test="page-help-button"
             @click="helpVisible = true"
           />
@@ -121,6 +129,7 @@
             :icon="InfoIcon"
             :aria-label="helpLabel"
             :tooltip="helpLabel"
+            tooltip-position="left"
             data-test="page-help-button"
             @click="helpVisible = true"
           />
@@ -165,6 +174,9 @@ const helpEntry = computed(() => help?.section.value ?? help?.page.value)
 const hasHelp = computed(() => !!helpEntry.value)
 const helpLabel = computed(() => `About ${helpEntry.value?.title ?? ''}`)
 const helpVisible = ref(false)
+
+// the folded crumbs, read out by the fold's tooltip and accessible name
+const foldLabels = (hidden: PageCrumb[]) => hidden.map(c => c.label).join(' › ')
 
 const trailRef = ref<HTMLElement>()
 const folded = ref(false)
@@ -263,6 +275,7 @@ watch(crumbsKey, async () => {
 }
 
 .crumb-current,
+.crumb-text,
 .crumb-fold {
   color: var(--onms-secondary-text-on-surface);
 }

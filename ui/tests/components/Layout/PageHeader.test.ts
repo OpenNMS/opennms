@@ -26,6 +26,7 @@ import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { OnmsIconButton } from '@opennms/onms-ui'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import PageHelpDialog from '@/components/Layout/PageHelpDialog.vue'
 import { providePageHelp } from '@/composables/usePageHelp'
@@ -102,6 +103,13 @@ describe('PageHeader', () => {
     expect(wrapper.get('a[href="foo.jsp"]').text()).toBe('Legacy')
   })
 
+  it('renders a non-last crumb with no target as plain text, not an anchor', () => {
+    const wrapper = mountHeader({ crumbs: [{ label: 'Admin' }, { label: 'Here' }] })
+    const first = wrapper.findAll('[data-test=page-trail] li')[0]!
+    expect(first.find('a').exists()).toBe(false)
+    expect(first.get('span.crumb').text()).toBe('Admin')
+  })
+
   it('renders only the back button when there are no crumbs', () => {
     const wrapper = mountHeader({ back: { label: 'Users', to: { name: 'Users' }}})
     expect(wrapper.find('[data-test=back-button]').exists()).toBe(true)
@@ -138,6 +146,14 @@ describe('PageHeader', () => {
     expect(wrapper.findComponent(PageHelpDialog).props('visible')).toBe(false)
     await button.trigger('click')
     expect(wrapper.findComponent(PageHelpDialog).props('visible')).toBe(true)
+  })
+
+  it('opens the help button tooltip away from the page edge, with and without the bar', () => {
+    const titleOnly = mountHeader({ provide: true, help: pageHelp })
+    expect(titleOnly.findComponent(OnmsIconButton).props('tooltipPosition')).toBe('left')
+
+    const withBar = mountHeader({ provide: true, help: pageHelp, back: { label: 'Users', to: { name: 'Users' }}})
+    expect(withBar.findComponent(OnmsIconButton).props('tooltipPosition')).toBe('left')
   })
 
   it('renders the controls slot, with a divider when help is also present', () => {
@@ -210,6 +226,19 @@ describe('PageHeader', () => {
       crumbs.value = longTrail.map(c => ({ ...c }))
       await settle()
       expect(wrapper.find('.crumb-fold').exists()).toBe(true)
+    })
+
+    it('names the fold for assistive tech and lists the hidden crumbs in its tooltip', async () => {
+      const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B' }])
+      const wrapper = mount(
+        defineComponent({ setup: () => () => h(PageHeader, { title: 'T', crumbs: crumbs.value }) }),
+        { global: { plugins: [PrimeVue, router], stubs: { RouterLink: RouterLinkStub }, directives: { 'onms-tooltip': tooltipStub }}}
+      )
+      crumbs.value = longTrail
+      await settle()
+      const fold = wrapper.get('.crumb-fold')
+      expect(fold.attributes('aria-label')).toBe('2 more: B › C')
+      expect(fold.attributes('data-tooltip')).toBe('B › C')
     })
 
     it('unfolds when different crumbs fit', async () => {

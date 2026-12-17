@@ -11,7 +11,7 @@
       :icon="ChevronLeft"
       size="1.25rem"
     />
-    <span>{{ label }}</span>
+    <span class="back-button-label">{{ label }}</span>
   </OnmsButton>
 </template>
 
@@ -54,5 +54,14 @@ const onClick = () => {
   color: var(--onms-clickable-normal);
   gap: 0.25rem;
   padding-left: 0;
+  min-width: 0;
+}
+
+// a long label (e.g. a threshold group name) truncates; the tooltip and aria-label carry the full name
+.back-button-label {
+  max-width: 20em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
