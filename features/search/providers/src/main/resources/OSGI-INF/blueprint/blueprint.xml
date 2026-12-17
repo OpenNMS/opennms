@@ -65,6 +65,12 @@
     </bean>
     <service ref="nodeIpSearchProvider" interface="org.opennms.netmgt.search.api.SearchProvider" />
 
+    <bean id="nodeIpHostNameSearchProvider" class="org.opennms.netmgt.search.providers.node.NodeIpHostNameSearchProvider">
+        <argument ref="nodeDao" />
+        <argument ref="entityScopeProvider" />
+    </bean>
+    <service ref="nodeIpHostNameSearchProvider" interface="org.opennms.netmgt.search.api.SearchProvider" />
+
     <bean id="nodeAssetSearchProvider" class="org.opennms.netmgt.search.providers.node.NodeAssetSearchProvider">
         <argument ref="nodeDao" />
         <argument ref="entityScopeProvider" />
