@@ -130,7 +130,7 @@ public class OpenConfigTestServer {
                 Gnmi.SubscribeResponse.Builder responseBuilder = Gnmi.SubscribeResponse.newBuilder();
                 Gnmi.Path.Builder pathBuilder = Gnmi.Path.newBuilder()
                         .addElem(Gnmi.PathElem.newBuilder().setName("ifInOctets"));
-                responseBuilder.setUpdate(Gnmi.Notification.newBuilder().setTimestamp(System.currentTimeMillis())
+                responseBuilder.setUpdate(Gnmi.Notification.newBuilder().setTimestamp(TimeUnit.MILLISECONDS.toNanos(System.currentTimeMillis()))
                         .addUpdate(Gnmi.Update.newBuilder().setPath(pathBuilder.build())
                                 .setVal(Gnmi.TypedValue.newBuilder().setUintVal(4000).build()).build())
                         .setPrefix(Gnmi.Path.newBuilder()
