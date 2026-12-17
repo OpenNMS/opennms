@@ -308,6 +308,20 @@ public class MinionContainer extends GenericContainer<MinionContainer> implement
 
         @Override
         protected void waitUntilReady() {
+            try {
+                waitUntilStarted();
+            } catch (RuntimeException e) {
+                // Testcontainers removes a container that fails to start, so keep its logs now.
+                try {
+                    container.retainLogsfNeeded("startup-failure-" + container.getContainerId().substring(0, 12), false);
+                } catch (RuntimeException logFailure) {
+                    e.addSuppressed(logFailure);
+                }
+                throw e;
+            }
+        }
+
+        private void waitUntilStarted() {
             LOG.info("Waiting for Minion health check...");
             RestHealthClient client = new RestHealthClient(container.getWebUrl(), Optional.of(ALIAS));
             await("waiting for good health check probe")

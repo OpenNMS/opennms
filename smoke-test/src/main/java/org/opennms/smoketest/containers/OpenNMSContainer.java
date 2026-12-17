@@ -474,6 +474,20 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
 
         @Override
         protected void waitUntilReady() {
+            try {
+                waitUntilStarted();
+            } catch (RuntimeException e) {
+                // Testcontainers removes a container that fails to start, so keep its logs now.
+                try {
+                    container.retainLogsfNeeded("startup-failure-" + container.getContainerId().substring(0, 12), false);
+                } catch (RuntimeException logFailure) {
+                    e.addSuppressed(logFailure);
+                }
+                throw e;
+            }
+        }
+
+        private void waitUntilStarted() {
             LOG.info("Waiting for startup to begin.");
             final Path managerLog = CONTAINER_LOG_DIR.resolve("manager.log");
             await("waiting for startup to begin")
