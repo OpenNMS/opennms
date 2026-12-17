@@ -31,11 +31,13 @@ const emit = defineEmits<{
   click: []
 }>()
 
-const router = useRouter()
+// in-tab editors use Back without `to`, and their tests mount them without a router,
+// so only a navigating Back looks the router up (a Back keeps or lacks `to` for its lifetime)
+const router = props.to ? useRouter() : undefined
 
 const onClick = () => {
   if (props.to) {
-    router.push(props.to)
+    router?.push(props.to)
   } else {
     emit('click')
   }

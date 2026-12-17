@@ -293,9 +293,12 @@ watch(crumbsKey, async () => {
   flex-shrink: 0;
 }
 
+// as tall as a title line: the icon button (2.625rem) overhangs it evenly, so it neither pushes
+// the title down nor makes the header taller than --onms-page-header-height
 .page-toolstrip {
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  height: 2rem;
 }
 </style>

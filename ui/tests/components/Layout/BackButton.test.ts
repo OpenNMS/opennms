@@ -27,10 +27,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import BackButton from '@/components/Layout/BackButton.vue'
 
 const push = vi.hoisted(() => vi.fn())
+const useRouter = vi.hoisted(() => vi.fn(() => ({ push })))
 
-vi.mock('vue-router', () => ({
-  useRouter: () => ({ push })
-}))
+vi.mock('vue-router', () => ({ useRouter }))
 
 enableAutoUnmount(afterEach)
 
@@ -71,5 +70,12 @@ describe('BackButton', () => {
     expect(button.text()).toContain('Nodes')
     expect(button.attributes('data-tooltip')).toBe('Back to Nodes')
     expect(button.attributes('aria-label')).toBe('Back to Nodes')
+  })
+
+  it('needs no router without `to`, so an in-tab editor can use it outside a router', async () => {
+    const wrapper = mountButton({ label: 'Users' })
+    await wrapper.find('[data-test=back-button]').trigger('click')
+    expect(useRouter).not.toHaveBeenCalled()
+    expect(wrapper.emitted('click')).toHaveLength(1)
   })
 })
