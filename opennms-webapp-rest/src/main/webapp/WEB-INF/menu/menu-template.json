@@ -437,12 +437,6 @@
           "roles": ["ROLE_ADMIN"]
         },
         {
-          "id": "jmxMetricConfigurationGenerator",
-          "name": "JMX Metric Configuration Generator",
-          "url": "admin/jmxConfigGenerator.jsp",
-          "roles": ["ROLE_ADMIN"]
-        },
-        {
           "id": "importExportNodeAssetInformation",
           "name": "Import/Export Node Asset Information",
           "url": "admin/asset/index.jsp",
