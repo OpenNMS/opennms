@@ -1,29 +1,20 @@
 <template>
   <div class="threshd-package-detail">
-    <div class="onms-row">
-      <div class="onms-col-12">
-        <BreadCrumbs :items="breadcrumbs" />
-      </div>
-    </div>
-
-    <template v-if="store.currentPackage">
-      <div class="header">
-        <div class="left">
-          <OnmsButton
-            variant="text"
-            data-test="threshd-package-back"
-            @click="router.push(PACKAGES_TAB_PATH)"
-          >
-            <OnmsIcon :icon="ArrowBack" />
-            Go Back
-          </OnmsButton>
-          <h2 data-test="threshd-package-name">{{ packageName }}</h2>
-        </div>
+    <PageHeader
+      :title="packageName"
+      :crumbs="detailCrumbs('package', packageName)"
+    >
+      <template
+        v-if="store.currentPackage"
+        #controls
+      >
         <OnmsButton data-test="threshd-package-save" :disabled="hasErrors(errors)" @click="onSave">
           Save package
         </OnmsButton>
-      </div>
+      </template>
+    </PageHeader>
 
+    <template v-if="store.currentPackage">
       <div class="sections">
         <PackageBasicsForm v-model="store.currentPackage" :errors="errors" />
         <PackageAddressEditor v-model="store.currentPackage" />
@@ -43,24 +34,20 @@
 import { computed, onMounted, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import usePageTitle from '@/composables/usePageTitle'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import PackageAddressEditor from '@/components/ThresholdConfiguration/Package/PackageAddressEditor.vue'
 import PackageBasicsForm from '@/components/ThresholdConfiguration/Package/PackageBasicsForm.vue'
 import PackageServicesTable from '@/components/ThresholdConfiguration/Package/PackageServicesTable.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
-import { PACKAGES_TAB_PATH, isServicePageOf, nameFromParam, packagePath } from '@/lib/thresholdRoutes'
+import { detailCrumbs, isServicePageOf, nameFromParam, packagePath } from '@/lib/thresholdRoutes'
 import { hasErrors, validateThreshdPackage } from '@/lib/thresholdValidator'
-import { useMenuStore } from '@/stores/menuStore'
 import { useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
-import { BreadCrumb } from '@/types'
-import { OnmsButton, OnmsIcon } from '@opennms/onms-ui'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import { OnmsButton } from '@opennms/onms-ui'
 
 const route = useRoute()
 const router = useRouter()
-const menuStore = useMenuStore()
 const store = useThreshdConfigurationStore()
 const groupStore = useThresholdGroupStore()
 const { report } = useActionFeedback()
@@ -68,13 +55,6 @@ const { report } = useActionFeedback()
 const packageName = computed(() => nameFromParam(route.params.name))
 // Only once the route's package has loaded: not for a package that doesn't exist, nor the last one shown.
 usePageTitle(() => store.currentPackage && store.loadedPackageName === packageName.value ? packageName.value : null)
-const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => ([
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-  { label: 'Threshold Configuration', to: '/threshold-config' },
-  { label: packageName.value, to: '#', position: 'last' }
-]))
 
 const errors = computed(() =>
   store.currentPackage
@@ -127,24 +107,7 @@ const onSave = async () => {
 
 <style lang="scss" scoped>
 .threshd-package-detail {
-  padding: 1.5em;
-
-  .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 1.25em;
-
-    .left {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-    }
-
-    h2 {
-      margin: 0;
-    }
-  }
+  padding: 1.25rem;
 
   .sections {
     display: flex;

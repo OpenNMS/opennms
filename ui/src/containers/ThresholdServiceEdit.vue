@@ -6,6 +6,8 @@
     :saveLabel="isCreate ? 'Create Service' : 'Save Changes'"
     :saveDisabled="hasErrors(errors) || isSaving"
     :notFoundMessage="notFoundMessage"
+    :back="header.back"
+    :crumbs="header.crumbs"
     wide
     @back="goBack"
     @cancel="goBack"
@@ -100,7 +102,7 @@ import ParameterListEditor from '@/components/ThresholdConfiguration/Common/Para
 import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { THRESHOLD_FIELD_HINTS } from '@/lib/thresholdHelpText'
-import { indexFromParam, isPackagePageOf, nameFromParam, packagePath } from '@/lib/thresholdRoutes'
+import { childEditorHeader, indexFromParam, isPackagePageOf, nameFromParam, packagePath } from '@/lib/thresholdRoutes'
 import {
   SERVICE_STATUS_OPTIONS,
   THRESHOLDING_GROUP_PARAMETER,
@@ -133,6 +135,8 @@ usePageTitle(savedName)
 const packageName = computed(() => nameFromParam(route.params.name))
 const index = computed(() => indexFromParam(route.params.index))
 const isCreate = computed(() => index.value < 0)
+// Under the package's current name, as goBack: a save can carry a pending package rename along.
+const header = computed(() => childEditorHeader('package', store.loadedPackageName ?? packageName.value, isCreate.value))
 
 const notFoundMessage = computed(() => {
   if (!store.currentPackage) {

@@ -22,19 +22,20 @@
 
 
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SnmpDataCollectionProfileDetails from '@/components/SnmpDataCollection/SnmpDataCollectionProfile/SnmpDataCollectionProfileDetails.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { pageItemName, pageTitleOverride } from '@/composables/usePageTitle'
 import { useSnmpDataCollectionStore } from '@/stores/snmpDataCollectionStore'
 import { SnmpCollectionProfile, SnmpProfileStorageFlagType } from '@/types/snmpDataCollection'
 
-const route = vi.hoisted(() => ({ params: { id: '7' } as Record<string, string> }))
+const { route, pushMock } = vi.hoisted(() => ({ route: { params: { id: '7' } as Record<string, string> }, pushMock: vi.fn() }))
 
 vi.mock('vue-router', () => ({
   useRoute: () => route,
-  useRouter: () => ({ push: vi.fn() })
+  useRouter: () => ({ push: pushMock })
 }))
 
 vi.mock('@/services/snmpDataCollectionService', () => ({
@@ -64,7 +65,7 @@ describe('SnmpDataCollectionProfileDetails.vue', () => {
     wrapper = mount(SnmpDataCollectionProfileDetails, {
       global: {
         plugins: [PrimeVue, pinia],
-        stubs: { TableCard: true, ProfileDetailsTab: true, ProfileSourcesTab: true, ProfileRrdSettingsTab: true }
+        stubs: { RouterLink: RouterLinkStub, TableCard: true, ProfileDetailsTab: true, ProfileSourcesTab: true, ProfileRrdSettingsTab: true }
       }
     })
     await flushPromises()
@@ -72,6 +73,28 @@ describe('SnmpDataCollectionProfileDetails.vue', () => {
 
   afterEach(() => {
     wrapper?.unmount()
+  })
+
+  // only reached from the SNMP Data Collection page's tables, so it has one parent: Back alone
+  it('titles the profile and goes Back to SNMP Data Collection, with no trail', async () => {
+    route.params = { id: '7' }
+    await mountDetails()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('Profile details for: default')
+    expect(header.props('back')).toEqual({ label: 'SNMP Data Collection', to: { name: 'SNMP Data Collection' }})
+    expect(header.props('crumbs')).toBeUndefined()
+    expect(wrapper.get('.page-header-controls [data-test="status-tag"]').text()).toBe('Enabled')
+
+    await wrapper.get('[data-test="back-button"]').trigger('click')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'SNMP Data Collection' })
+  })
+
+  it('titles a new profile', async () => {
+    route.params = { id: 'create' }
+    await mountDetails()
+
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Create New Profile')
   })
 
   it('puts the profile name in the page title', async () => {

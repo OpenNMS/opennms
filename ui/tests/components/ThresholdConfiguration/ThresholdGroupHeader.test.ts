@@ -1,13 +1,7 @@
 import ThresholdGroupHeader from '@/components/ThresholdConfiguration/Group/ThresholdGroupHeader.vue'
 import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }))
-
-vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: pushMock })
-}))
+import { describe, expect, it } from 'vitest'
 
 describe('ThresholdGroupHeader.vue', () => {
   const mountComponent = () =>
@@ -16,19 +10,21 @@ describe('ThresholdGroupHeader.vue', () => {
       global: { plugins: [PrimeVue], stubs: { ThresholdHelpDialog: true }}
     })
 
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  it('offers a Go Back button like the other detail pages', () => {
-    expect(mountComponent().find('[data-test="threshold-group-back"]').text()).toBe('Go Back')
-  })
-
-  it('goes back to the threshold configuration', async () => {
+  it('leaves the way back and the group name to the page header', () => {
     const wrapper = mountComponent()
 
-    await wrapper.find('[data-test="threshold-group-back"]').trigger('click')
+    expect(wrapper.find('[data-test="threshold-group-back"]').exists()).toBe(false)
+    expect(wrapper.find('h2').exists()).toBe(false)
+    expect(wrapper.get('[data-test="threshold-group-repository"]').text()).toBe('/rrd')
+  })
 
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config')
+  it('asks to edit and delete the group', async () => {
+    const wrapper = mountComponent()
+
+    await wrapper.get('[data-test="threshold-group-edit"]').trigger('click')
+    await wrapper.get('[data-test="threshold-group-delete"]').trigger('click')
+
+    expect(wrapper.emitted('edit')).toHaveLength(1)
+    expect(wrapper.emitted('delete')).toHaveLength(1)
   })
 })

@@ -22,10 +22,11 @@
 
 
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ThresholdPackageDetail from '@/containers/ThresholdPackageDetail.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { pageItemName } from '@/composables/usePageTitle'
 import { getDefaultThreshdPackage, useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
@@ -55,11 +56,31 @@ describe('ThresholdPackageDetail.vue', () => {
     wrapper = mount(ThresholdPackageDetail, {
       global: {
         plugins: [PrimeVue, pinia],
-        stubs: { BreadCrumbs: true, PackageAddressEditor: true, PackageBasicsForm: true, PackageServicesTable: true, EmptyList: true }
+        stubs: { RouterLink: RouterLinkStub, PackageAddressEditor: true, PackageBasicsForm: true, PackageServicesTable: true, EmptyList: true }
       }
     })
     await flushPromises()
   }
+
+  it('titles the page with the package name, under the Threshold Configuration trail', async () => {
+    await mountWith('example1')
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('example1')
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Threshold Configuration', to: { name: 'Threshold Configuration', query: { tab: 'packages' }}},
+      { label: 'example1' }
+    ])
+    // a browse page: the trail, no Back
+    expect(header.props('back')).toBeUndefined()
+    expect(wrapper.find('[data-test="threshd-package-back"]').exists()).toBe(false)
+  })
+
+  it('puts Save package in the header controls', async () => {
+    await mountWith('example1')
+
+    expect(wrapper.get('.page-header-controls [data-test="threshd-package-save"]').text()).toBe('Save package')
+  })
 
   it('puts the package name in the page title', async () => {
     await mountWith('example1')

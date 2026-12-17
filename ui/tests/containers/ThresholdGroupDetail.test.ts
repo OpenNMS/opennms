@@ -1,12 +1,11 @@
 import ThresholdGroupDetail from '@/containers/ThresholdGroupDetail.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ThresholdDefinitionTable from '@/components/ThresholdConfiguration/Group/ThresholdDefinitionTable.vue'
 import ThresholdGroupHeader from '@/components/ThresholdConfiguration/Group/ThresholdGroupHeader.vue'
 import { ThresholdDefinitionKind } from '@/lib/thresholdValidator'
-import { useMenuStore } from '@/stores/menuStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,7 +38,7 @@ describe('ThresholdGroupDetail.vue', () => {
       global: {
         plugins: [PrimeVue],
         stubs: {
-          BreadCrumbs: true,
+          RouterLink: RouterLinkStub,
           ThresholdGroupHeader: true,
           ThresholdDefinitionTable: true
         }
@@ -124,15 +123,18 @@ describe('ThresholdGroupDetail.vue', () => {
     expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/my%20group/edit')
   })
 
-  it('puts the group name last in the breadcrumbs', () => {
-    useMenuStore().mainMenu = { homeUrl: '/home' } as any
-
+  it('titles the page with the group name, under the Threshold Configuration trail', () => {
     const wrapper = mountComponent()
 
-    const items = wrapper.findComponent(BreadCrumbs).props('items') as any[]
-    expect(items).toHaveLength(3)
-    expect(items[1]).toMatchObject({ label: 'Threshold Configuration', to: '/threshold-config' })
-    expect(items[2]).toMatchObject({ label: 'mib2', position: 'last' })
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('mib2')
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Threshold Configuration', to: { name: 'Threshold Configuration', query: { tab: 'groups' }}},
+      { label: 'mib2' }
+    ])
+    // a browse page: the trail, no Back
+    expect(header.props('back')).toBeUndefined()
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('mib2')
   })
 
   it('puts the group name in the page title', async () => {

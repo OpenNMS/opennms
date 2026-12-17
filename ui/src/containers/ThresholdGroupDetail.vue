@@ -1,10 +1,9 @@
 <template>
   <div class="threshold-group-detail">
-    <div class="onms-row">
-      <div class="onms-col-12">
-        <BreadCrumbs :items="breadcrumbs" />
-      </div>
-    </div>
+    <PageHeader
+      :title="groupName"
+      :crumbs="detailCrumbs('group', groupName)"
+    />
 
     <template v-if="store.currentGroup">
       <ThresholdGroupHeader
@@ -51,21 +50,18 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import usePageTitle from '@/composables/usePageTitle'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ThresholdDefinitionTable from '@/components/ThresholdConfiguration/Group/ThresholdDefinitionTable.vue'
 import ThresholdGroupHeader from '@/components/ThresholdConfiguration/Group/ThresholdGroupHeader.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
-import { groupEditPath, nameFromParam } from '@/lib/thresholdRoutes'
+import { detailCrumbs, groupEditPath, nameFromParam } from '@/lib/thresholdRoutes'
 import { ThresholdDefinitionKind } from '@/lib/thresholdValidator'
-import { useMenuStore } from '@/stores/menuStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
-import { BreadCrumb } from '@/types'
 import { OnmsConfirmationDialog } from '@opennms/onms-ui'
 
 const route = useRoute()
 const router = useRouter()
-const menuStore = useMenuStore()
 const store = useThresholdGroupStore()
 const { report } = useActionFeedback()
 
@@ -74,13 +70,6 @@ const isDeleteConfirmVisible = ref(false)
 const groupName = computed(() => nameFromParam(route.params.name))
 // Only once the route's group has loaded: not for a group that doesn't exist, nor the last one shown.
 usePageTitle(() => store.currentGroup?.name === groupName.value ? groupName.value : null)
-const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => ([
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-  { label: 'Threshold Configuration', to: '/threshold-config' },
-  { label: groupName.value, to: '#', position: 'last' }
-]))
 
 const load = async () => {
   const [group] = await Promise.all([store.fetchGroup(groupName.value), store.fetchGroups()])
@@ -107,7 +96,7 @@ const onDeleteGroup = async () => {
 
 <style lang="scss" scoped>
 .threshold-group-detail {
-  padding: 1.5em;
+  padding: 1.25rem;
 
   .tables {
     display: flex;

@@ -1,9 +1,10 @@
 import ThresholdServiceEdit from '@/containers/ThresholdServiceEdit.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { getDefaultThreshdPackage, useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import type { ThreshdPackage } from '@/types/thresholdConfig'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -47,7 +48,7 @@ describe('ThresholdServiceEdit.vue', () => {
   }
 
   const mountComponent = async () => {
-    wrapper = mount(ThresholdServiceEdit, { global: { plugins: [PrimeVue], stubs: { ParameterListEditor: true }}})
+    wrapper = mount(ThresholdServiceEdit, { global: { plugins: [PrimeVue], stubs: { ParameterListEditor: true, RouterLink: RouterLinkStub }}})
     await flushPromises()
     return wrapper
   }
@@ -77,7 +78,7 @@ describe('ThresholdServiceEdit.vue', () => {
     await mountComponent()
 
     expect(store.fetchPackage).toHaveBeenCalledWith('example1')
-    expect(wrapper.find('[data-test="threshold-edit-title"]').text()).toBe('Edit Service Details')
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Edit Service Details')
     expect((wrapper.find('[data-test="package-service-name"]').element as HTMLInputElement).value).toBe('SNMP')
   })
 
@@ -176,6 +177,39 @@ describe('ThresholdServiceEdit.vue', () => {
     await mountComponent()
 
     expect(wrapper.find('[data-test="threshold-edit-not-found"]').exists()).toBe(true)
+  })
+
+  it('has Back to the package, then the trail down to this page', async () => {
+    await mountComponent()
+
+    const header = wrapper.findComponent(PageHeader)
+    const packageLocation = { name: 'Threshold Package Detail', params: { name: 'example1' }}
+    expect(header.props('back')).toEqual({ label: 'example1', to: packageLocation })
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Threshold Configuration', to: { name: 'Threshold Configuration', query: { tab: 'packages' }}},
+      { label: 'example1', to: packageLocation },
+      { label: 'Edit' }
+    ])
+  })
+
+  it('ends the trail with Create when creating', async () => {
+    route.params = { name: 'example1' }
+
+    await mountComponent()
+
+    expect(wrapper.findComponent(PageHeader).props('crumbs')?.[2]).toEqual({ label: 'Create' })
+  })
+
+  it('keeps unsaved package edits when the header Back returns to the package', async () => {
+    await mountComponent()
+    await wrapper.get('[data-test="back-button"]').trigger('click')
+
+    const to = pushMock.mock.calls[0]![0]
+    expect(to).toEqual({ name: 'Threshold Package Detail', params: { name: 'example1' }})
+
+    // the leave guard sees the location Back pushed as the package page
+    leaveGuard.value?.(to)
+    expect(store.clearCurrentPackage).not.toHaveBeenCalled()
   })
 
   it('drops unsaved package edits unless it goes back to the package', async () => {

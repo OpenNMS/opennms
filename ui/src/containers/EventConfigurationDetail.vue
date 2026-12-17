@@ -1,25 +1,13 @@
 <template>
-  <div
-    class="event-config-container"
-    v-if="store.selectedSource"
-  >
-    <div class="header">
-      <div class="title-container">
-        <div>
-          <OnmsButton
-            variant="text"
-            data-test="back-button"
-            @click="router.push({ name: 'Event Configuration' })"
-          >
-            <OnmsIcon :icon="ArrowBack" />
-            Go Back
-          </OnmsButton>
-        </div>
-        <div>
-          <h1>Manage Event Config for a Source</h1>
-        </div>
-      </div>
-      <div class="action-container">
+  <div class="event-config-detail">
+    <PageHeader
+      title="Manage Event Config for a Source"
+      :back="{ label: 'Event Configuration', to: { name: 'Event Configuration' } }"
+    >
+      <template
+        v-if="store.selectedSource"
+        #controls
+      >
         <OnmsButton
           label="Add Event Config"
           data-test="add-event-config"
@@ -37,63 +25,67 @@
           data-test="delete-source"
           v-if="store.selectedSource.vendor !== VENDOR_OPENNMS"
         />
-      </div>
-    </div>
-
+      </template>
+    </PageHeader>
     <div
-      class="config-details-box"
-      data-test="config-box"
+      class="event-config-container"
+      v-if="store.selectedSource"
     >
-      <div class="config-field">
-        <span class="field-label">Source</span>
-        <span class="field-value field-value-strong">{{ store.selectedSource.name }}</span>
+      <div
+        class="config-details-box"
+        data-test="config-box"
+      >
+        <div class="config-field">
+          <span class="field-label">Source</span>
+          <span class="field-value field-value-strong">{{ store.selectedSource.name }}</span>
+        </div>
+        <div class="config-field">
+          <span class="field-label">Vendor</span>
+          <span class="field-value">{{ store.selectedSource.vendor }}</span>
+        </div>
+        <div class="config-field">
+          <span class="field-label">Event Count</span>
+          <span class="field-value">{{ store.selectedSource.eventCount }}</span>
+        </div>
+        <div class="config-field">
+          <span class="field-label">Status</span>
+          <span class="field-value">
+            <OnmsTag
+              :class="store.selectedSource.enabled ? 'enabled-tag' : 'disabled-tag'"
+              :value="store.selectedSource.enabled ? 'Enabled' : 'Disabled'"
+              data-test="source-status-tag"
+            />
+          </span>
+        </div>
+        <div class="config-field">
+          <span class="field-label">Uploaded By</span>
+          <span class="field-value">{{ store.selectedSource.uploadedBy }}</span>
+        </div>
+        <div class="config-field">
+          <span class="field-label">Creation Date</span>
+          <span class="field-value">{{ store.selectedSource.createdTime && format(store.selectedSource.createdTime, 'MM/dd/yyyy') }}</span>
+        </div>
+        <div class="config-field">
+          <span class="field-label">Last Modified Date</span>
+          <span class="field-value">{{ store.selectedSource.lastModified && format(store.selectedSource.lastModified, 'MM/dd/yyyy') }}</span>
+        </div>
       </div>
-      <div class="config-field">
-        <span class="field-label">Vendor</span>
-        <span class="field-value">{{ store.selectedSource.vendor }}</span>
+      <div class="event-table-section">
+        <EventConfigEventTable />
       </div>
-      <div class="config-field">
-        <span class="field-label">Event Count</span>
-        <span class="field-value">{{ store.selectedSource.eventCount }}</span>
-      </div>
-      <div class="config-field">
-        <span class="field-label">Status</span>
-        <span class="field-value">
-          <OnmsTag
-            :class="store.selectedSource.enabled ? 'enabled-tag' : 'disabled-tag'"
-            :value="store.selectedSource.enabled ? 'Enabled' : 'Disabled'"
-            data-test="source-status-tag"
-          />
-        </span>
-      </div>
-      <div class="config-field">
-        <span class="field-label">Uploaded By</span>
-        <span class="field-value">{{ store.selectedSource.uploadedBy }}</span>
-      </div>
-      <div class="config-field">
-        <span class="field-label">Creation Date</span>
-        <span class="field-value">{{ store.selectedSource.createdTime && format(store.selectedSource.createdTime, 'MM/dd/yyyy') }}</span>
-      </div>
-      <div class="config-field">
-        <span class="field-label">Last Modified Date</span>
-        <span class="field-value">{{ store.selectedSource.lastModified && format(store.selectedSource.lastModified, 'MM/dd/yyyy') }}</span>
-      </div>
+      <DeleteEventConfigSourceDialog />
+      <ChangeEventConfigSourceStatusDialog />
     </div>
-    <div class="event-table-section">
-      <EventConfigEventTable />
+    <div
+      v-else
+      class="not-found-container"
+    >
+      <p>No event configuration found.</p>
+      <OnmsButton
+        label="Go Back"
+        @click="router.push({ name: 'Event Configuration' })"
+      />
     </div>
-    <DeleteEventConfigSourceDialog />
-    <ChangeEventConfigSourceStatusDialog />
-  </div>
-  <div
-    v-else
-    class="not-found-container"
-  >
-    <p>No event configuration found.</p>
-    <OnmsButton
-      label="Go Back"
-      @click="router.push({ name: 'Event Configuration' })"
-    />
   </div>
 </template>
 
@@ -102,6 +94,7 @@ import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import usePageTitle from '@/composables/usePageTitle'
 
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ChangeEventConfigSourceStatusDialog from '@/components/EventConfigurationDetail/Dialog/ChangeEventConfigSourceStatusDialog.vue'
 import DeleteEventConfigSourceDialog from '@/components/EventConfigurationDetail/Dialog/DeleteEventConfigSourceDialog.vue'
 import EventConfigEventTable from '@/components/EventConfigurationDetail/EventConfigEventTable.vue'
@@ -110,8 +103,7 @@ import { getDefaultEventConfigEvent, useEventConfigDetailStore } from '@/stores/
 import { useEventModificationStore } from '@/stores/eventModificationStore'
 import { CreateEditMode } from '@/types'
 import { EventConfigSource } from '@/types/eventConfig'
-import { OnmsButton, OnmsIcon, OnmsTag } from '@opennms/onms-ui'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import { OnmsButton, OnmsTag } from '@opennms/onms-ui'
 import { format } from 'date-fns-tz'
 
 const store = useEventConfigDetailStore()
@@ -147,33 +139,11 @@ onMounted(async () => {
 <style scoped lang="scss">
 @use '@/styles/onms-typography' as *;
 
+.event-config-detail {
+  padding: 1.25rem;
+}
+
 .event-config-container {
-  margin: 0 auto;
-  padding: 20px;
-
-  .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 20px;
-
-    .title-container {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-    }
-
-    .action-container {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-
-      button {
-        margin: 0;
-      }
-    }
-  }
-
   .config-details-box {
     border: 1px solid var(--p-content-border-color);
     border-radius: 8px;

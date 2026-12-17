@@ -6,23 +6,13 @@
     :saveLabel="isCreate ? `Create ${noun}` : 'Save Changes'"
     :saveDisabled="hasErrors(errors) || isSaving"
     :notFoundMessage="notFoundMessage"
+    :back="header.back"
+    :crumbs="header.crumbs"
     wide
     @back="goBack"
     @cancel="goBack"
     @save="onSave"
   >
-    <template #section-actions>
-      <OnmsIconButton
-        :icon="InfoIcon"
-        iconSize="1.2em"
-        class="info-icon-button"
-        title="About thresholds"
-        aria-label="About thresholds"
-        data-test="threshold-definition-info-icon"
-        @click="isHelpVisible = true"
-      />
-    </template>
-
     <ThresholdDefinitionForm
       v-model="definition"
       :kind="kind"
@@ -38,25 +28,19 @@
       @update:filterOperator="definition.filterOperator = $event"
     />
   </ThresholdEditPage>
-
-  <ThresholdHelpDialog
-    :visible="isHelpVisible"
-    title="Thresholds"
-    :text="THRESHOLD_DEFINITION_HELP"
-    @close="isHelpVisible = false"
-  />
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, markRaw, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ResourceFilterEditor from '@/components/ThresholdConfiguration/Group/ResourceFilterEditor.vue'
 import ThresholdDefinitionForm from '@/components/ThresholdConfiguration/Group/ThresholdDefinitionForm.vue'
 import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
-import ThresholdHelpDialog from '@/components/ThresholdConfiguration/Common/ThresholdHelpDialog.vue'
+import ThresholdHelpText from '@/components/ThresholdConfiguration/Common/ThresholdHelpText.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
+import { providePageHelp } from '@/composables/usePageHelp'
 import { THRESHOLD_DEFINITION_HELP } from '@/lib/thresholdHelpText'
-import { groupPath, indexFromParam, nameFromParam } from '@/lib/thresholdRoutes'
+import { childEditorHeader, groupPath, indexFromParam, nameFromParam } from '@/lib/thresholdRoutes'
 import {
   FilterOperator,
   ThresholdDefinitionKind,
@@ -66,8 +50,6 @@ import {
 import { getDefaultThreshold, useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import type { ThresholdDefinition } from '@/types/thresholdConfig'
 import { isPreconditionFailed } from '@/types/validation'
-import { OnmsIconButton } from '@opennms/onms-ui'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -76,7 +58,6 @@ const { report } = useActionFeedback()
 
 const isLoaded = ref(false)
 const isSaving = ref(false)
-const isHelpVisible = ref(false)
 const hasDefinition = ref(false)
 // A deep clone of the definition being edited, so Cancel really discards.
 const definition = ref<ThresholdDefinition>(getDefaultThreshold())
@@ -88,6 +69,9 @@ const kind = computed(() =>
 const index = computed(() => indexFromParam(route.params.index))
 const isCreate = computed(() => index.value < 0)
 const noun = computed(() => (kind.value === ThresholdDefinitionKind.Threshold ? 'Threshold' : 'Expression Threshold'))
+const header = computed(() => childEditorHeader('group', groupName.value, isCreate.value))
+
+providePageHelp({ title: 'Thresholds', component: markRaw(ThresholdHelpText), props: { text: THRESHOLD_DEFINITION_HELP }})
 
 const notFoundMessage = computed(() => {
   if (!store.currentGroup) {
@@ -136,11 +120,3 @@ const onSave = async () => {
   }
 }
 </script>
-
-<style lang="scss" scoped>
-@use '@/components/ThresholdConfiguration/Common/info-icon-button' as *;
-
-.info-icon-button {
-  @include info-icon-button;
-}
-</style>
