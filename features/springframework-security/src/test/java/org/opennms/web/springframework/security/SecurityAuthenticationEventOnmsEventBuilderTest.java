@@ -49,6 +49,7 @@ import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.event.AuthenticationFailureBadCredentialsEvent;
 import org.springframework.security.authentication.event.AuthenticationSuccessEvent;
+import org.springframework.security.authentication.event.InteractiveAuthenticationSuccessEvent;
 import org.springframework.security.authentication.event.LogoutSuccessEvent;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
@@ -63,6 +64,7 @@ public class SecurityAuthenticationEventOnmsEventBuilderTest {
 
     @After
     public void tearDown() throws Exception {
+        System.clearProperty(SecurityAuthenticationEventOnmsEventBuilder.SEND_EVENTS_PROPERTY);
         verifyNoMoreInteractions(m_eventProxy);
     }
 
@@ -155,6 +157,30 @@ public class SecurityAuthenticationEventOnmsEventBuilderTest {
         assertEquals("OpenNMS.WebUI", sent.getSource());
         assertEquals("bar", sent.getParm("user").getValue().getContent());
         assertEquals("1.2.3.4", sent.getParm("ip").getValue().getContent());
+        assertEquals(new Date(authEvent.getTimestamp()), sent.getTime());
+        MockLogAppender.assertLogMatched(Level.INFO, "LOGOUT SUCCESS user=bar ip=1.2.3.4");
+    }
+
+    @Test
+    public void testEventsDisabledStillWritesAuditLog() throws Exception {
+        System.setProperty(SecurityAuthenticationEventOnmsEventBuilder.SEND_EVENTS_PROPERTY, "false");
+        MockLogAppender.setupLogging(true, "INFO");
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getRemoteAddr()).thenReturn("1.2.3.4");
+        WebAuthenticationDetails details = new WebAuthenticationDetails(request);
+        org.springframework.security.core.Authentication authentication = new TestingDetailsAuthenticationToken("bar", "cheesiness", new GrantedAuthority[0], details);
+
+        SecurityAuthenticationEventOnmsEventBuilder builder = new SecurityAuthenticationEventOnmsEventBuilder();
+        builder.setEventProxy(m_eventProxy);
+        builder.afterPropertiesSet();
+
+        builder.onApplicationEvent(new AuthenticationSuccessEvent(authentication));
+        builder.onApplicationEvent(new InteractiveAuthenticationSuccessEvent(authentication, getClass()));
+        builder.onApplicationEvent(new AuthenticationFailureBadCredentialsEvent(authentication, new BadCredentialsException("you are bad!")));
+        builder.onApplicationEvent(new LogoutSuccessEvent(authentication));
+
+        MockLogAppender.assertLogMatched(Level.INFO, "LOGIN SUCCESS user=bar ip=1.2.3.4");
+        MockLogAppender.assertLogMatched(Level.INFO, "LOGIN FAILURE user=bar ip=1.2.3.4 reason=you are bad!");
         MockLogAppender.assertLogMatched(Level.INFO, "LOGOUT SUCCESS user=bar ip=1.2.3.4");
     }
 

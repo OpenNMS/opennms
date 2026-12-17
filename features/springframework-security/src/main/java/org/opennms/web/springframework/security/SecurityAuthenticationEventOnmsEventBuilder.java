@@ -58,6 +58,7 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
     /** Constant <code>FAILURE_UEI="uei.opennms.org/internal/authentication"{trunked}</code> */
     public static final String FAILURE_UEI = "uei.opennms.org/internal/authentication/failure";
     public static final String LOGOUT_UEI = "uei.opennms.org/internal/authentication/loggedOut";
+    public static final String SEND_EVENTS_PROPERTY = "org.opennms.security.sendAuthenticationEvents";
 
     private EventProxy m_eventProxy;
     
@@ -71,7 +72,7 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
             EventBuilder builder = createEvent(SUCCESS_UEI, authEvent);
             // Sync the timestamp
             builder.setTime(new Date(event.getTimestamp()));
-            if (!"true".equalsIgnoreCase(System.getProperty("org.opennms.security.disableLoginSuccessEvent"))) {
+            if (sendEvents() && !"true".equalsIgnoreCase(System.getProperty("org.opennms.security.disableLoginSuccessEvent"))) {
                 sendEvent(builder.getEvent());
             }
             if ("true".equalsIgnoreCase(System.getProperty("org.opennms.security.auditLog.apiAuth"))) {
@@ -88,7 +89,9 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
             builder.setTime(new Date(event.getTimestamp()));
             builder.addParam("exceptionName", authEvent.getException().getClass().getSimpleName());
             builder.addParam("exceptionMessage", authEvent.getException().getMessage());
-            sendEvent(builder.getEvent());
+            if (sendEvents()) {
+                sendEvent(builder.getEvent());
+            }
             auditLog("LOGIN", "FAILURE", authEvent, authEvent.getException().getMessage());
         }
         
@@ -98,7 +101,9 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
             // WebAuthenticationDetails on the Authentication, not the logout request's address.
             EventBuilder builder = createEvent(LOGOUT_UEI, authEvent);
             builder.setTime(new Date(event.getTimestamp()));
-            sendEvent(builder.getEvent());
+            if (sendEvents()) {
+                sendEvent(builder.getEvent());
+            }
             auditLog("LOGOUT", "SUCCESS", authEvent, null);
         }
 
@@ -121,6 +126,10 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
             LOG.info("{} requested from {} by user {}", authEvent.getRequestUrl(), authEvent.getClientAddress(), authEvent.getUserName());
         }
         
+    }
+
+    private static boolean sendEvents() {
+        return Boolean.parseBoolean(System.getProperty(SEND_EVENTS_PROPERTY, "true"));
     }
 
     private EventBuilder createEvent(String uei, AbstractAuthenticationEvent authEvent) {

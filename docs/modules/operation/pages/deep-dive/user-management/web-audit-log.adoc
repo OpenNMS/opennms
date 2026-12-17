@@ -56,6 +56,24 @@ org.opennms.security.auditLog.apiAuth=true
 
 NOTE: Enabling this can produce a high volume of log entries in environments with many API clients.
 
+=== Authentication events
+
+{page-component-title} also sends an event for each web UI login, failed login and logout:
+
+* `uei.opennms.org/internal/authentication/successfulLogin`
+* `uei.opennms.org/internal/authentication/failure`
+* `uei.opennms.org/internal/authentication/loggedOut`
+
+Each event carries the user name in the `user` parameter, the client IP address in the `ip` parameter, and the time of the login or logout as the event time.
+To stop sending these events, set the following system property in `$\{OPENNMS_HOME}/etc/opennms.properties.d/` and restart {page-component-title}:
+
+[source, properties]
+----
+org.opennms.security.sendAuthenticationEvents=false
+----
+
+This setting does not affect the audit log, which records logins and logouts either way.
+
 === Disable the audit log
 
 To disable the audit log entirely, edit `$\{OPENNMS_HOME}/etc/log4j2.xml` and change the log level to `OFF`:
