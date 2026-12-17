@@ -187,6 +187,13 @@ sed -i \
     '%{buildroot}%{minioninstprefix}/bin/fix-permissions' \
     '%{buildroot}%{minioninstprefix}/bin/update-package-permissions'
 
+# lib/, system/ and the repositories/*/ Karaf maven repositories carry many of
+# the same jars. Hardlink identical ones (same SHA-256) so they are stored once.
+( cd "%{buildroot}%{minioninstprefix}" && \
+  find lib system repositories -type f -name '*.jar' -print0 | xargs -0 sha256sum | sort | \
+  awk '$1 == hash { print first, $2; next } { hash = $1; first = $2 }' | \
+  while read -r SRC DST; do ln -f "$SRC" "$DST"; done )
+
 ### FILE LISTS FOR %files ###
 
 # minion package files

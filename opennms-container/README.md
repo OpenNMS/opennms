@@ -10,6 +10,10 @@ It is right now not possible to install _Minion_ and _Sentinel_ from tarballs.
 
 ## Build Container Images
 
+`make` builds the image from the assembly tarball in `target/`.
+To run `docker build` yourself, prepare the build context first with `make unpack-tarball`.
+This unpacks the tarball into `tarball-root/` and copies `common/hardlink-duplicates.sh` next to the `Dockerfile`.
+
 ```bash
 cd core
 docker build -t myhorizon .

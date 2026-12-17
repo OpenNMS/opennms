@@ -185,7 +185,25 @@ install: build
 	mv debian/temp/{data,deploy,system} debian/opennms-common/opt/opennms/
 	find debian/opennms-common/opt/opennms/{data,deploy,system} ! -type d -execdir chmod 644 {} \;
 	find debian/opennms-common/opt/opennms/{data,deploy,system}   -type d -execdir chmod 755 {} \;
-	
+
+	# The Karaf system/ repository carries copies of jars that libopennms-java and
+	# libopennmsdeps-java install into /usr/share/java/opennms (/opt/opennms/lib).
+	# Replace each identical copy with a symlink, as the RPM does, so the jar is
+	# downloaded and stored once. opennms-server depends on both lib packages.
+	# POSIX sh only (no read -d): recipes run under /bin/sh, which is dash on
+	# Debian/Ubuntu. Jar paths contain no newlines.
+	find debian/opennms-common/opt/opennms/system -type f -name '*.jar' | \
+		while IFS= read -r SYSFILE; do \
+			JAR="$$(basename "$$SYSFILE")"; \
+			for LIBFILE in debian/libopennms-java/usr/share/java/opennms/"$$JAR" \
+					debian/libopennmsdeps-java/usr/share/java/opennms/"$$JAR"; do \
+				if [ -f "$$LIBFILE" ] && cmp -s "$$LIBFILE" "$$SYSFILE"; then \
+					ln -sf "/usr/share/java/opennms/$$JAR" "$$SYSFILE"; \
+					break; \
+				fi; \
+			done; \
+		done
+
 	# move SNMP MIB files
 	install -d -m 755 debian/opennms-common/var/lib/opennms/mibs
 	mv debian/temp/share/mibs/* debian/opennms-common/var/lib/opennms/mibs/

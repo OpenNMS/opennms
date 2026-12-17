@@ -116,7 +116,9 @@
             "extends": [
                 "build",
                 "tarball-assembly-only",
-                "trivy-analyze"
+                "build-debian",
+                "build-rpm",
+                "smoke"
             ]
         }
     },
@@ -159,7 +161,8 @@
                         "/^merge-foundation.*/"
                     ],
                     "only": [
-                        "/^master-.*/"
+                        "/^master-.*/",
+                        "/^mem\/NMS-20668/"
                     ]
                 },
                 "user_overridable": false
@@ -179,7 +182,8 @@
                         "/^merge-foundation.*/"
                     ],
                     "only": [
-                        "/^master-.*/"
+                        "/^master-.*/",
+                        "/^mem\/NMS-20668/"
                     ]
                 },
                 "user_overridable": false

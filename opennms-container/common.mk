@@ -94,7 +94,7 @@ test: $(TARBALL)
 # the proper opennms.home path, otherwise the build can succeed but
 # people get really weird startup errors from runjava because it can't
 # find find-java.sh.
-$(README): $(TARBALL) Dockerfile $(shell find container-fs -type f)
+$(README): $(TARBALL) Dockerfile ../common/hardlink-duplicates.sh $(shell find container-fs -type f)
 	@echo "Sanity checking OPENNMS_HOME path in **/opennms script..."
 	@opennms_script_file=`tar -t -z -f $< | grep '/bin/opennms$$' || true` ; \
 	  if [ -n "$$opennms_script_file" ]; then \
@@ -112,6 +112,7 @@ $(README): $(TARBALL) Dockerfile $(shell find container-fs -type f)
 	rm -rf tarball-root
 	mkdir -p tarball-root
 	tar -x -z --strip-components $(TAR_STRIP_COMPONENTS) -C ./tarball-root -f $<
+	cp ../common/hardlink-duplicates.sh ./hardlink-duplicates.sh
 	touch $@
 
 unpack-tarball: $(README)
@@ -225,5 +226,6 @@ clean: clean-context
 	$(info Delete tarball and artifacts ...)
 	rm -rf images/*.oci
 	rm -rf tarball-root
+	rm -f hardlink-duplicates.sh
 
 clean-all: clean
