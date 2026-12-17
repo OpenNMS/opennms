@@ -48,17 +48,9 @@
           v-if="nodeLoaded"
           class="onms-row"
         >
-          <div
-            ref="summaryRow"
-            class="onms-col-12 node-summary"
-          >
-            <!-- The expander and the badges are measured as one, for the width the menus have left. -->
-            <div
-              ref="summaryHeader"
-              class="node-summary-start"
-            >
+          <DetailsSummaryRow class="onms-col-12">
+            <template #start>
               <OnmsIconButton
-                class="node-system-info-toggle"
                 :icon="systemInfoExpanded ? ExpandLess : ChevronRight"
                 :tooltip="systemInfoExpanded ? 'Hide node system info' : 'View node system info'"
                 :aria-expanded="String(systemInfoExpanded)"
@@ -67,19 +59,20 @@
                 @click="nodeStore.setNodeSystemInfoExpanded(!systemInfoExpanded)"
               />
               <NodeDetailsHeader :node="nodeStore.node" />
-            </div>
-            <NodeDetailsLinks
-              class="node-summary-links"
-              :availableWidth="linksAvailableWidth"
-              :baseHref="baseHref"
-              :node="nodeStore.node"
-              :snmpPrimaryIpAddress="snmpPrimaryIpAddress"
-              :existsInRequisition="nodeStore.existsInRequisition"
-              :services="nodeStore.linkServices"
-              :triggerNodeInfo="onNodeInfo"
-              :data-requisition-checked="requisitionChecked || undefined"
-            />
-          </div>
+            </template>
+            <template #menus="{ availableWidth }">
+              <NodeDetailsLinks
+                :availableWidth="availableWidth"
+                :baseHref="baseHref"
+                :node="nodeStore.node"
+                :snmpPrimaryIpAddress="snmpPrimaryIpAddress"
+                :existsInRequisition="nodeStore.existsInRequisition"
+                :services="nodeStore.linkServices"
+                :triggerNodeInfo="onNodeInfo"
+                :data-requisition-checked="requisitionChecked || undefined"
+              />
+            </template>
+          </DetailsSummaryRow>
         </div>
         <!--
           A row of its own under the badges, on every tab. Outside the grid above, whose row gap
@@ -118,12 +111,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
-import { useElementSize } from '@vueuse/core'
+import { computed, ref, watch } from 'vue'
 import { OnmsIconButton, OnmsSelectButton } from '@opennms/onms-ui'
 import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
 import ExpandLess from '@opennms/onms-ui/icons/navigation/ExpandLess.vue'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import DetailsSummaryRow from '@/components/Nodes/DetailsSummaryRow.vue'
 import NodeDetailsDialog from '@/components/Nodes/NodeDetailsDialog.vue'
 import NodeDetailsEventsTab from '@/components/Nodes/NodeDetails/NodeDetailsEventsTab.vue'
 import NodeDetailsHeader from '@/components/Nodes/NodeDetails/NodeDetailsHeader.vue'
@@ -184,24 +177,6 @@ const snmpPrimaryIpAddress = computed<string | undefined>(() => nodeStore.snmpPr
 // The System Information panel, opened from the expander before the badges. In the store, so it
 // stays open from one node to the next.
 const systemInfoExpanded = computed<boolean>(() => nodeStore.nodeSystemInfoExpanded)
-
-// What the summary row leaves for the link menus once the badges have their natural width. The
-// badges are not squeezed while there is room for both, so their width is the width they need;
-// when there is not, the menus collapse to the hamburger button. null until the row is measured,
-// so the menus wait for it rather than guess.
-const summaryRow = useTemplateRef<HTMLElement>('summaryRow')
-const { width: summaryRowWidth } = useElementSize(summaryRow)
-const { width: summaryHeaderWidth } = useElementSize(useTemplateRef('summaryHeader'), undefined, { box: 'border-box' })
-
-const linksAvailableWidth = computed<number | null>(() => {
-  if (!summaryRow.value || summaryRowWidth.value === 0) {
-    return null
-  }
-
-  const gap = parseFloat(getComputedStyle(summaryRow.value).columnGap) || 0
-
-  return summaryRowWidth.value - summaryHeaderWidth.value - gap
-})
 
 const fetchNode = async (id: string) => {
   nodeStore.getNodeSnmpPrimaryInterface(id)
@@ -296,32 +271,5 @@ watch(
     }
   }
 
-  // The badges on the left and the link menus on the right of one row. When the two do not fit
-  // side by side, the menus collapse to the hamburger button (see linksAvailableWidth), which wraps
-  // onto a row of its own, still on the right, only if the badges fill the row by themselves.
-  .node-summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-    margin-bottom: 1rem;
-  }
-
-  .node-summary-start {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-
-  // The icon in line with the left edge of the panels below, rather than indented by the button's
-  // padding. Its hover background reaches past that edge.
-  .node-system-info-toggle {
-    margin-left: -1rem;
-  }
-
-  .node-summary-links {
-    margin-left: auto;
-  }
 }
 </style>

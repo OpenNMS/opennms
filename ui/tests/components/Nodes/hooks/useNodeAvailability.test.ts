@@ -118,16 +118,18 @@ interface HostProps {
   nodeId?: string
   limit?: number
   offset?: number
+  ipAddress?: string
 }
 
 const Host = defineComponent({
   props: {
     nodeId: { type: String, default: undefined },
     limit: { type: Number, default: 4 },
-    offset: { type: Number, default: 0 }
+    offset: { type: Number, default: 0 },
+    ipAddress: { type: String, default: undefined }
   },
   setup(props) {
-    result = useNodeAvailability(() => props.nodeId, () => ({ limit: props.limit, offset: props.offset }))
+    result = useNodeAvailability(() => props.nodeId, () => ({ limit: props.limit, offset: props.offset }), () => props.ipAddress)
     return {}
   },
   render: () => h('div')
@@ -272,6 +274,28 @@ describe('useNodeAvailability', () => {
     expect(getTimeline).toHaveBeenCalledTimes(2)
     expect(rosterCalls()[1][0]).toBe('202')
     expect(timelineCalls()[1][0]).toBe('202')
+  })
+
+  // The IP Interface page: the roster and the timeline of one interface.
+  it('passes the interface address to both requests', async () => {
+    wrapper = mountHost({ nodeId: '101', limit: 1, offset: 0, ipAddress: 'fe80::1%5' })
+    await flushPromises()
+
+    expect(rosterCalls()[0][4]).toBe('fe80::1%5')
+    expect(timelineCalls()[0][3]).toBe('fe80::1%5')
+  })
+
+  it('address change refetches both', async () => {
+    wrapper = mountHost({ nodeId: '101', ipAddress: '10.0.0.1' })
+    await flushPromises()
+
+    await wrapper.setProps({ ipAddress: '10.0.0.2' })
+    await flushPromises()
+
+    expect(getAvailability).toHaveBeenCalledTimes(2)
+    expect(getTimeline).toHaveBeenCalledTimes(2)
+    expect(rosterCalls()[1][4]).toBe('10.0.0.2')
+    expect(timelineCalls()[1][3]).toBe('10.0.0.2')
   })
 
   it('coalesces node, range and paging changes in one tick into one full fetch', async () => {
@@ -545,7 +569,7 @@ describe('useNodeAvailability', () => {
     await wrapper.setProps({ nodeId: '202' })
     await flushPromises()
 
-    expect(timelineCalls()[2].slice(1)).toEqual([pickedStart, pickedEnd])
+    expect(timelineCalls()[2].slice(1, 3)).toEqual([pickedStart, pickedEnd])
     expect(result.rangeLabel.value).toBe('custom range')
   })
 

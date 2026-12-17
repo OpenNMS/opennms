@@ -30,6 +30,7 @@ import {
   getTableCssClasses,
   hasEgressFlow,
   hasIngressFlow,
+  ipInterfaceRouteWithId,
   ipInterfaceStatus,
   matchesSearchTerm,
   monitoredServiceStatus,
@@ -40,6 +41,7 @@ import {
   snmpInterfaceStatus,
   snmpInterfaceStatusTooltip
 } from '@/components/Nodes/utils'
+import { ipInterfaceByIdRoute, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { Node, NodeColumnSelectionItem, SnmpInterface } from '@/types'
 
 describe('Nodes utils test', () => {
@@ -435,5 +437,26 @@ describe('hasRecentFlows', () => {
     expect(hasRecentFlows(flows(), NOW)).toBe(false)
     expect(hasRecentFlows(flows(null, 0), NOW)).toBe(false)
     expect(hasRecentFlows(flows('yesterday'), NOW)).toBe(false)
+  })
+})
+
+// For rows with the interface's id but no ifIndex: the address names none of a node's 0.0.0.0
+// interfaces, so one goes to the by-id page.
+describe('ipInterfaceRouteWithId', () => {
+  test('links an address by address', () => {
+    expect(ipInterfaceRouteWithId(5, 'fe80::1%5', 9)).toEqual(ipInterfaceRoute(5, 'fe80::1%5'))
+  })
+
+  test('links a 0.0.0.0 interface by its id', () => {
+    expect(ipInterfaceRouteWithId(5, '0.0.0.0', 9)).toEqual(ipInterfaceByIdRoute(9))
+  })
+
+  test.each([
+    ['0.0.0.0', undefined],
+    ['0.0.0.0', null],
+    ['', 9],
+    [null, 9]
+  ])('links nothing for address %s with id %s', (ipAddress, id) => {
+    expect(ipInterfaceRouteWithId(5, ipAddress, id)).toBeUndefined()
   })
 })

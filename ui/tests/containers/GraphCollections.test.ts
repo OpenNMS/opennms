@@ -27,6 +27,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
 import GraphCollections from '@/containers/GraphCollections.vue'
 import GraphCollectionView from '@/containers/GraphCollectionView.vue'
+import { useGraphStore } from '@/stores/graphStore'
 
 // hoisted: the service index pulls in modules that call useSnackbar at import time, before this
 // file's own constants would otherwise exist
@@ -266,6 +267,28 @@ describe('GraphCollectionView.vue', () => {
     expect(wrapper.find('[data-test="gc-save-as"]').exists()).toBe(false)
     // the timespan list is only fetched for a collection that offers the override
     expect(getGraphCollectionTimespans).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the graph definitions afresh, as the graphs view does on each load', async () => {
+    getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: resolved(), etag: null }})
+    await mountView({ id: '1' })
+    expect(useGraphStore().forgetDefinitions).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the graph definitions afresh on each five-minute refresh', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: resolved(), etag: null }})
+      const wrapper = await mountView({ id: '1' })
+      const { forgetDefinitions } = useGraphStore()
+      expect(forgetDefinitions).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+      await flushPromises()
+      expect(forgetDefinitions).toHaveBeenCalledTimes(2)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('puts a chosen override into the route query instead of local state', async () => {

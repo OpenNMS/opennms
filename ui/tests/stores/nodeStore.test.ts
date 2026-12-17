@@ -853,3 +853,18 @@ describe('nodeStore getNodeLinkServices', () => {
     expect(store.linkServices).toEqual([])
   })
 })
+
+// The IP Interface page's Info panel stays open from one interface to the next, as the node's does.
+describe('nodeStore ipInterfaceInfoExpanded', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('starts closed and remembers being opened', () => {
+    const store = useNodeStore()
+    expect(store.ipInterfaceInfoExpanded).toBe(false)
+
+    store.setIpInterfaceInfoExpanded(true)
+    expect(store.ipInterfaceInfoExpanded).toBe(true)
+  })
+})

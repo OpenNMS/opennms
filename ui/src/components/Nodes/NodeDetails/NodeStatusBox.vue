@@ -55,9 +55,9 @@ import SeverityIcon from '@/components/Common/SeverityIcon.vue'
 import { useAlarmStore } from '@/stores/alarmStore'
 import { useMenuStore } from '@/stores/menuStore'
 import NodeBannerTagLink from './NodeBannerTagLink.vue'
-import NodeDetailsBanner from './NodeDetailsBanner.vue'
+import NodeDetailsBanner from '@/components/Nodes/NodeDetailsBanner.vue'
 import { BannerSeverity, bannerSeverity, computeNodeStatus, NodeStatus, SeverityCount } from './nodeStatus'
-import useActiveNodeId from './hooks/useActiveNodeId'
+import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 
 // How often the status is refreshed while it is on screen. The JSP worked it out once per page
 // load; the alarms behind it change without the page knowing, so this one keeps up. Each refresh

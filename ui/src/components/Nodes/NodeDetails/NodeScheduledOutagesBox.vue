@@ -30,8 +30,8 @@ import { computed, watch } from 'vue'
 import useRole from '@/composables/useRole'
 import useVisiblePolling from '@/composables/useVisiblePolling'
 import { useScheduledOutageStore } from '@/stores/scheduledOutageStore'
-import NodeDetailsBanner from './NodeDetailsBanner.vue'
-import useActiveNodeId from './hooks/useActiveNodeId'
+import NodeDetailsBanner from '@/components/Nodes/NodeDetailsBanner.vue'
+import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 
 // The legacy includes this in the node page only when something applies, and so does this: a
 // node with no scheduled outage in effect -- or one whose check failed -- shows nothing. Polled on

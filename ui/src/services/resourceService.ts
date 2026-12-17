@@ -41,7 +41,7 @@ const getResources = async (): Promise<ResourcesApiResponse | null> => {
 
 const getResourceForNode = async (name: string): Promise<Resource | null> => {
   try {
-    const resp = await rest.get(`${endpoint}/fornode/${name}`)
+    const resp = await rest.get(`${endpoint}/fornode/${encodeURIComponent(name)}`)
 
     if (resp.status === 204) {
       return null
@@ -54,15 +54,16 @@ const getResourceForNode = async (name: string): Promise<Resource | null> => {
 }
 
 /**
- * Full detail (including rrdGraphAttributes) for a single resource.
+ * Full detail (including rrdGraphAttributes) for a single resource, with its children down to
+ * `depth` levels when given; the server's default is the whole subtree.
  *
  * Resource ids embed brackets and may contain spaces or other reserved characters
  * (e.g. `node[1].hrStorageIndex[C: Label]`), so the id is percent-encoded rather
  * than interpolated raw the way the older graph endpoints do.
  */
-const getResourceById = async (id: string): Promise<Resource | null> => {
+const getResourceById = async (id: string, depth?: number): Promise<Resource | null> => {
   try {
-    const resp = await rest.get(`${endpoint}/${encodeURIComponent(id)}`)
+    const resp = await rest.get(`${endpoint}/${encodeURIComponent(id)}${depth === undefined ? '' : `?depth=${depth}`}`)
 
     if (resp.status === 204) {
       return null

@@ -170,7 +170,8 @@ public class JettyConfigMigratorOffline extends AbstractOnmsUpgrade {
             throw new OnmsUpgradeException("Can't fix Jetty configuration because " + e.getMessage(), e);
         }
         if (jettyAJP != null && !ajpWasFixed) {
-            throw new OnmsUpgradeException("Can't enable APJ, please manually edit jetty.xml and uncomment the section where org.eclipse.jetty.ajp.Ajp13SocketConnector is defined.");
+            // jetty.xml files for Jetty 12 have no AJP section: Jetty 12 has no AJP connector
+            log("WARNING: Can't enable AJP: the Jetty version of this release does not support AJP. Use HTTP or HTTPS between your proxy and OpenNMS.\n");
         }
         if (jettySSL != null && !sslWasFixed) {
             throw new OnmsUpgradeException("Can't enable SSL, please manually edit jetty.xml and uncomment the section where org.eclipse.jetty.server.ssl.SslSelectChannelConnector is defined.");

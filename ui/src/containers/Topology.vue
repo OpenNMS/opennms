@@ -344,6 +344,7 @@ import { searchFieldLabel, searchTopology, type SearchMatch } from '@/components
 import type { CanvasNode } from '@/types/topology'
 import { nodeActionLinks } from '@/components/Topology/nodeActions'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import { pickerLocation } from '@/lib/resourceGraphLinks'
 
 const store = useTopologyStore()
 const { showToast } = useOnmsToast()
@@ -497,7 +498,8 @@ const onNodeContextMenu = (payload: { event: MouseEvent; nodeId: number | null; 
   const { event, nodeId, nodeKey } = payload
   const items: OnmsMenuItem[] = []
   if (nodeId != null) {
-    for (const link of nodeActionLinks(nodeId, router.resolve(nodeDetailsRoute(nodeId)).href)) {
+    const graphsHref = router.resolve(pickerLocation(String(nodeId))).href
+    for (const link of nodeActionLinks(nodeId, router.resolve(nodeDetailsRoute(nodeId)).href, graphsHref)) {
       items.push({ label: link.label, command: () => window.open(link.url, '_blank', 'noopener') })
     }
   }

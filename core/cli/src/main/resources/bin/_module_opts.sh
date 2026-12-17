@@ -69,11 +69,6 @@ JAVA_OPENS=(
     "java.sql/java.sql=ALL-UNNAMED"
 )
 
-JAVA_PATCHES=(
-    "java.base=${KARAF_HOME}/lib/endorsed/org.apache.karaf.specs.locator-${karafVersion}.jar" \
-    "java.xml=${KARAF_HOME}/lib/endorsed/org.apache.karaf.specs.java.xml-${karafVersion}.jar"
-)
-
 # Java 9+, add required modules
 OIFS="$IFS"
 IFS=","
@@ -91,7 +86,3 @@ for OPEN in "${JAVA_OPENS[@]}"; do
 done
 # native code is called through java.lang.foreign (ICMP sockets) and JNA
 printf -- '--enable-native-access=ALL-UNNAMED '
-# this was in newer Karaf init, but I'm not convinced it works for us
-#for PATCH in "${JAVA_PATCHES[@]}"; do
-#    printf -- '--patch-module %s ' "${PATCH}"
-#done

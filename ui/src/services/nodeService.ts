@@ -235,12 +235,16 @@ const getNodeIpInterfaces = async (
  * only that page's figures are computed, each being a query of its own. `ipinterfaceCount` in the
  * answer is the node's total, for a paginator. `withServices` counts and pages only the interfaces
  * with monitored services.
+ *
+ * `ipAddress` limits the roster to the node's interface with that address (its stored form, scope
+ * included). The node-level figures stay the node's; the interface's own figure is on its row.
  */
 const getNodeAvailabilityPercentage = async (
   id: string,
   startMs?: number,
   endMs?: number,
-  page?: { limit: number, offset: number, withServices?: boolean }
+  page?: { limit: number, offset: number, withServices?: boolean },
+  ipAddress?: string
 ): Promise<NodeAvailability | false> => {
   try {
     const params: Record<string, number> = {}
@@ -255,7 +259,11 @@ const getNodeAvailabilityPercentage = async (
       params.offset = page.offset
     }
 
-    const query: Record<string, number | boolean> = page?.withServices ? { ...params, withServices: true } : params
+    const query: Record<string, number | boolean | string> = page?.withServices ? { ...params, withServices: true } : { ...params }
+
+    if (ipAddress) {
+      query.ipAddress = ipAddress
+    }
 
     const resp: { data: NodeAvailability } = await rest.get(`/availability/nodes/${id}`, Object.keys(query).length ? { params: query } : undefined)
 

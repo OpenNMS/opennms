@@ -23,7 +23,7 @@
 import NodeAvailabilityBody from '@/components/Nodes/NodeAvailabilityBody.vue'
 import { TimelineModel } from '@/components/Nodes/availabilityTimelineModel'
 import { NodeOutageTimeline } from '@/types/nodeAvailabilityTimeline'
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { describe, expect, it } from 'vitest'
 
@@ -77,7 +77,7 @@ const baseProps = {
   totalInterfaces: 1
 }
 
-const mountBody = (props: Partial<typeof baseProps> & { model?: TimelineModel } = {}) =>
+const mountBody = (props: Partial<typeof baseProps> & { model?: TimelineModel, subject?: 'node' | 'interface' } = {}) =>
   mount(NodeAvailabilityBody, {
     props: { ...baseProps, ...props },
     slots: {
@@ -85,7 +85,8 @@ const mountBody = (props: Partial<typeof baseProps> & { model?: TimelineModel } 
       footer: '<nav data-test="footer-slot">footer</nav>'
     },
     global: {
-      plugins: [PrimeVue]
+      plugins: [PrimeVue],
+      stubs: { RouterLink: RouterLinkStub }
     }
   })
 
@@ -165,5 +166,44 @@ describe('NodeAvailabilityBody.vue', () => {
     expect(spinning.findComponent({ name: 'OnmsSpinner' }).exists()).toBe(true)
     expect(exists(spinning, 'availability-timeline')).toBe(false)
     expect(exists(spinning, 'footer-slot')).toBe(true)
+  })
+
+  // The IP Interface page: one interface, whose own figure is the headline, not the node's.
+  describe('for an interface', () => {
+    const interfaceModel = (over: Partial<TimelineModel['interfaces'][0]> = {}) => {
+      const base = model({ availability: 80 })
+
+      return { ...base, interfaces: [{ ...base.interfaces[0], availability: 99.5, ...over }] }
+    }
+
+    it('shows the interface figure rather than the node\'s', () => {
+      const badge = mountBody({ subject: 'interface', model: interfaceModel() }).get('[data-test="node-availability"]')
+
+      expect(badge.text()).toBe('99.5% (warning)')
+    })
+
+    it('says an interface with nothing monitored is not monitored', () => {
+      const badge = mountBody({ subject: 'interface', model: interfaceModel({ monitored: false }) }).get('[data-test="node-availability"]')
+
+      expect(badge.text()).toBe('Not Monitored')
+    })
+
+    it('shows a placeholder when the roster has no row for the interface', () => {
+      const badge = mountBody({ subject: 'interface', model: model({ interfaces: [] }), totalInterfaces: 0 }).get('[data-test="node-availability"]')
+
+      expect(badge.text()).toBe('—')
+    })
+
+    it('names the interface when it could not load', () => {
+      const wrapper = mountBody({ subject: 'interface', model: undefined, loadFailed: true })
+
+      expect(wrapper.get('[data-test="availability-error"]').text()).toContain('Could not load availability for this interface.')
+    })
+
+    it('names the interface when it has no monitored services', () => {
+      const wrapper = mountBody({ subject: 'interface', model: model({ interfaces: [] }), totalInterfaces: 0 })
+
+      expect(wrapper.get('[data-test="availability-empty"]').text()).toContain('No monitored services on this interface.')
+    })
   })
 })

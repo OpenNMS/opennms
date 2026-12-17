@@ -24,24 +24,30 @@ package org.opennms.web.notification;
 import java.io.IOException;
 import java.util.Objects;
 
-import org.eclipse.jetty.websocket.api.Session;
-import org.eclipse.jetty.websocket.api.WebSocketAdapter;
-import org.eclipse.jetty.websocket.servlet.WebSocketServlet;
-import org.eclipse.jetty.websocket.servlet.WebSocketServletFactory;
+import org.eclipse.jetty.ee8.websocket.api.Session;
+import org.eclipse.jetty.ee8.websocket.api.WebSocketAdapter;
+import org.eclipse.jetty.ee8.websocket.server.JettyWebSocketServlet;
+import org.eclipse.jetty.ee8.websocket.server.JettyWebSocketServletFactory;
 import org.json.JSONObject;
 import org.opennms.netmgt.notifd.browser.BrowserNotificationDispatcher;
 import org.opennms.netmgt.notifd.browser.BrowserNotificationMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class NotificationStreamServlet extends WebSocketServlet {
+/**
+ * Streams browser notifications to the logged-in user over a WebSocket.
+ *
+ * <p>This is a servlet, not a JSR 356 endpoint, so that the upgrade request passes the
+ * Spring Security filter chain and {@code getRemoteUser()} is set.</p>
+ */
+public class NotificationStreamServlet extends JettyWebSocketServlet {
     private static final Logger LOG = LoggerFactory.getLogger(NotificationStreamServlet.class);
 
     public NotificationStreamServlet() {
     }
 
     @Override
-    public void configure(final WebSocketServletFactory factory) {
+    public void configure(final JettyWebSocketServletFactory factory) {
         factory.setCreator((request, response) -> {
             final String user = request.getHttpServletRequest().getRemoteUser();
 

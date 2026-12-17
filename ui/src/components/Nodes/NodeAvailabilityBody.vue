@@ -16,8 +16,8 @@
     <AvailabilityBadge
       class="availability-summary__value"
       data-test="node-availability"
-      :text="model ? nodeAvailabilityText(model) : '—'"
-      :level="model ? nodeAvailabilityClass(model) : undefined"
+      :text="headlineText"
+      :level="headlineLevel"
     />
   </div>
 
@@ -62,11 +62,23 @@ import { OnmsSpinner } from '@opennms/onms-ui'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import AvailabilityBadge from '@/components/Common/AvailabilityBadge.vue'
 import AvailabilityTimeline from './AvailabilityTimeline.vue'
-import { nodeAvailabilityClass, nodeAvailabilityText, TimelineModel } from './availabilityTimelineModel'
+import { computed } from 'vue'
+import {
+  interfaceAvailabilityClass,
+  interfaceAvailabilityText,
+  nodeAvailabilityClass,
+  nodeAvailabilityText,
+  TimelineModel
+} from './availabilityTimelineModel'
 import { TimelineTick } from './availabilityTimelineAxis'
 import { NodeOutageTimeline } from '@/types/nodeAvailabilityTimeline'
 
-defineProps<{
+const props = withDefaults(defineProps<{
+  /**
+   * What the figures are for. 'interface': the IP Interface page, whose roster is the one interface;
+   * the headline is that interface's figure, not the node's.
+   */
+  subject?: 'node' | 'interface'
   /** The rows to draw. The Node Details panel passes it cut to its row limit; the node figure is the node's either way. */
   model?: TimelineModel
   ticks: TimelineTick[]
@@ -86,18 +98,47 @@ defineProps<{
   hasLoaded: boolean
   /** The node's total of interfaces with monitored services, not only the ones fetched. */
   totalInterfaces: number
-}>()
+}>(), {
+  subject: 'node',
+  model: undefined,
+  nodeId: undefined
+})
 
 defineSlots<{
   'after-timeline'?: () => unknown
   footer?: () => unknown
 }>()
 
-const errorContent = {
+// For an interface, its row of the roster; none when it has no monitored services.
+const interfaceRow = computed(() => (props.subject === 'interface' ? props.model?.interfaces[0] : undefined))
+
+const headlineText = computed<string>(() => {
+  if (!props.model) {
+    return '—'
+  }
+  if (props.subject === 'interface') {
+    return interfaceRow.value ? interfaceAvailabilityText(interfaceRow.value) : '—'
+  }
+
+  return nodeAvailabilityText(props.model)
+})
+
+const headlineLevel = computed(() => {
+  if (!props.model) {
+    return undefined
+  }
+  if (props.subject === 'interface') {
+    return interfaceRow.value ? interfaceAvailabilityClass(interfaceRow.value, props.model.thresholds) : undefined
+  }
+
+  return nodeAvailabilityClass(props.model)
+})
+
+const errorContent = computed(() => ({
   title: 'Availability unavailable',
-  msg: 'Could not load availability for this node.'
-}
-const emptyContent = { msg: 'No monitored services on this node.' }
+  msg: `Could not load availability for this ${props.subject}.`
+}))
+const emptyContent = computed(() => ({ msg: `No monitored services on this ${props.subject}.` }))
 </script>
 
 <style lang="scss" scoped>

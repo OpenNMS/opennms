@@ -79,6 +79,10 @@ describe('useAdhocGraphStore', () => {
     it('is null when there is no node part', () => {
       expect(nodeCriteriaOf('nonsense')).toBeNull()
     })
+
+    it('reads a foreign id holding an escaped bracket', () => {
+      expect(nodeCriteriaOf('nodeSource[Demo:a\\]b].interfaceSnmp[eth0]')).toBe('Demo:a]b')
+    })
   })
 
   describe('resourceShortId', () => {
@@ -86,6 +90,10 @@ describe('useAdhocGraphStore', () => {
       expect(resourceShortId('node[1].interfaceSnmp[eth0]')).toBe('interfaceSnmp[eth0]')
       expect(resourceShortId('node[FS:A].hrStorageIndex[C: Label]')).toBe('hrStorageIndex[C: Label]')
       expect(resourceShortId('nodeSource[FS:A].responseTime[127.0.0.1]')).toBe('responseTime[127.0.0.1]')
+    })
+
+    it('strips a node segment holding an escaped bracket', () => {
+      expect(resourceShortId('nodeSource[FS:a\\]b].interfaceSnmp[eth0]')).toBe('interfaceSnmp[eth0]')
     })
   })
 

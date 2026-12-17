@@ -102,6 +102,7 @@ import { RouterLink } from 'vue-router'
 import { OnmsButton, OnmsIconButton } from '@opennms/onms-ui'
 import DownloadFile from '@opennms/onms-ui/icons/action/DownloadFile.vue'
 import Graph from '@/components/Resources/Graph.vue'
+import { singleGraphLocation } from '@/lib/resourceGraphLinks'
 import { GraphCollectionResource, ResolvedGraphCollectionGraph } from '@/types/graphCollection'
 import AdhocCollectionGraph from './AdhocCollectionGraph.vue'
 import { adhocBuilderRoute, adhocStateTitle } from './adhocCollectionState'
@@ -166,14 +167,13 @@ const prefab = computed(() => {
 const builderRoute = computed(() => (isAdhoc.value && props.graph.adhocState ? adhocBuilderRoute(props.graph.adhocState, time.value) : null))
 
 // The single-graph page: one prefabricated graph for one resource (NMS-15711), not every graph of
-// the resource. Resource labels can hold slashes, so the segments are encoded by hand.
+// the resource.
 const detailRoute = computed(() => {
   if (!prefab.value) {
     return null
   }
   const { resource, graphtype } = prefab.value
-  const segments = [resource.label, graphtype, resource.id].map(encodeURIComponent)
-  return { path: `/resource-graphs/graphs/${segments.join('/')}` }
+  return singleGraphLocation(resource.label, graphtype, resource.id)
 })
 </script>
 

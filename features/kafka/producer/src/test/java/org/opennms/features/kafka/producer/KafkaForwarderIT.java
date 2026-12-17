@@ -380,9 +380,12 @@ public class KafkaForwarderIT implements TemporaryDatabaseAware<MockDatabase> {
         // Now delete the alarm directly in the database
         alarmDao.delete(alarm);
 
-        // Wait until the synchronization process kicks off and delete the alarm
-        await().atMost(2, TimeUnit.MINUTES).until(() ->
-                kafkaConsumer.getAlarmsByReductionKey().get(alarmReductionKey) == null);
+        // The alarm synchronization deletes the alarm from the topic. Do a synchronization at each poll,
+        // because the periodic alarm snapshot occurs only every 2 minutes.
+        await().atMost(1, TimeUnit.MINUTES).pollInterval(1, TimeUnit.SECONDS).until(() -> {
+            kafkaProducer.handleAlarmSnapshot(alarmDao.findAll());
+            return kafkaConsumer.getAlarmsByReductionKey().get(alarmReductionKey) == null;
+        });
     }
 
     @Test
@@ -530,10 +533,17 @@ public class KafkaForwarderIT implements TemporaryDatabaseAware<MockDatabase> {
         // Fire up the consumer
         kafkaConsumer = startConsumer();
 
+        await().atMost(1, TimeUnit.MINUTES)
+                .ignoreExceptions()
+                .pollDelay(5, TimeUnit.SECONDS)
+                .until(() -> kafkaProducer.getDataSync().isReady());
+
+        // Do the synchronization now. The periodic alarm snapshot occurs only every 2 minutes.
+        kafkaProducer.handleAlarmSnapshot(alarmDao.findAll());
+
         // Only one alarm should have been consumed
         try {
-            // This is a bit tricky since we need to wait fairly long to verify that the sync suppressed the alarm
-            await().atMost(2, TimeUnit.MINUTES).until(() -> kafkaConsumer.getAlarms().size() > 1);
+            await().atMost(10, TimeUnit.SECONDS).until(() -> kafkaConsumer.getAlarms().size() > 1);
             fail("Alarm was not suppressed!");
         } catch (Exception e) {
         }

@@ -364,6 +364,27 @@ export interface IpInterface {
   snmpPrimary: string
   hostName: string
 }
+// One monitored service of an IP interface, from /api/v2/ifservices: its name, whether it is polled
+// (status A), and whether it has an open outage. For the IP Interface page's status banner.
+export interface IpInterfaceService {
+  name: string
+  polled: boolean
+  down: boolean
+}
+
+// GET /api/v2/nodes/{node}/ipinterfaces/{ip}/pollingPackages: a poller package that includes the
+// interface, with the interface's services it defines and enables.
+export interface PollingPackage {
+  name: string
+  services: string[]
+}
+
+// The packages, or why there are none to show: `forbidden` is a user who is not an admin.
+export type PollingPackagesResult =
+  | { kind: 'ok', packages: PollingPackage[] }
+  | { kind: 'forbidden' }
+  | { kind: 'failed', message: string }
+
 // A monitored service on a node and the address it runs on, from /api/v2/ifservices: what the
 // Node Details Services menu links to.
 export interface NodeLinkService {
@@ -401,6 +422,8 @@ export interface NodeCriticalPath {
 
 export interface MonitoredService {
   id: number
+  /** The service's IP interface's database id. */
+  ipInterfaceId?: number
   lastGood?: Date | null
   lastFail?: Date | null
   qualifier?: string
@@ -628,6 +651,18 @@ export interface Resource {
   rrdGraphAttributes: Record<string, unknown>
   stringPropertyAttributes: Record<string, unknown>
   typeLabel: string
+}
+
+/** A resource as `/graphs/fornode` gives it: with the names of the graphs that apply to it. */
+export interface GraphResource extends Omit<Resource, 'children'> {
+  graphNames: string[]
+  children?: { resource: GraphResource[] }
+}
+
+/** A node's resource tree and the prefab definitions of every graph named in it. */
+export interface NodeGraphResources {
+  resource: GraphResource
+  prefabGraphs: PreFabGraph[]
 }
 
 export interface PreFabGraph {
@@ -859,6 +894,8 @@ export interface IpInterfaceInfo {
   managed: boolean
   primaryLabel: string
   primaryType: string
+  /** The interface's ifIndex, when it has a valid one: a 0.0.0.0 interface is linked by it. */
+  ifIndex?: number
 }
 
 export enum FilterTypeEnum {

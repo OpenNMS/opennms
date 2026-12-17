@@ -28,6 +28,7 @@ import {
   getInterfaceRowsForNode,
   InterfaceListMode
 } from '@/components/Nodes/hooks/useInterfaceListing'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { normalizeMacSearch } from '@/lib/macAddress'
 import { useNodeQuery } from '@/lib/nodeQuery'
 import { IpInterface, MatchType, NodeQueryFilter, SnmpInterface } from '@/types'
@@ -212,7 +213,7 @@ describe('useInterfaceListing', () => {
       const ips = [makeIp({ id: '42', ipAddress: '192.168.1.1' })]
       const rows = getInterfaceRowsForNode('9', mode, ips, [], baseHref)
       expect(rows).toEqual([
-        { key: 'ip-42', label: '192.168.1.1', href: `${baseHref}element/interface.jsp?ipinterfaceid=42` }
+        { key: 'ip-42', label: '192.168.1.1', to: ipInterfaceRoute('9', '192.168.1.1') }
       ])
     })
   })
@@ -284,7 +285,7 @@ describe('useInterfaceListing', () => {
       expect(rows.find(r => r.key === 'snmp-4')?.label).toBe('ifIndex:4')
     })
 
-    test('href links to the ip interface when associated, otherwise to snmpinterface.jsp', () => {
+    test('links to the ip interface page when associated, otherwise to snmpinterface.jsp', () => {
       const withIp = makeSnmp({ id: 1, ifIndex: 1, physAddr: 'aabbccddeeff' })
       const withoutIp = makeSnmp({ id: 2, ifIndex: 22, physAddr: 'aabbccddeeff' })
       const ips = [makeIp({ id: '55', ipAddress: '10.1.1.1', snmpInterface: withIp })]
@@ -292,8 +293,22 @@ describe('useInterfaceListing', () => {
       const mode: InterfaceListMode = { mode: 'maclike', mac }
       const rows = getInterfaceRowsForNode('9', mode, ips, [withIp, withoutIp], baseHref)
 
-      expect(rows.find(r => r.key === 'snmp-1')?.href).toBe(`${baseHref}element/interface.jsp?ipinterfaceid=55`)
+      expect(rows.find(r => r.key === 'snmp-1')).toMatchObject({ to: ipInterfaceRoute('9', '10.1.1.1') })
+      expect(rows.find(r => r.key === 'snmp-1')?.href).toBeUndefined()
       expect(rows.find(r => r.key === 'snmp-2')?.href).toBe(`${baseHref}element/snmpinterface.jsp?node=9&ifindex=22`)
+    })
+
+    // An address URL would show the node's first 0.0.0.0 interface, whichever row was clicked.
+    test('treats an associated 0.0.0.0 interface as none: named by ifName, linked to snmpinterface.jsp', () => {
+      const snmp = makeSnmp({ id: 1, ifIndex: 9, physAddr: 'aabbccddeeff', ifName: 'eth9' })
+      const ips = [makeIp({ id: '55', ipAddress: '0.0.0.0', snmpInterface: snmp })]
+
+      const mode: InterfaceListMode = { mode: 'maclike', mac }
+      const [row] = getInterfaceRowsForNode('9', mode, ips, [snmp], baseHref)
+
+      expect(row.label).toBe('eth9')
+      expect(row.to).toBeUndefined()
+      expect(row.href).toBe(`${baseHref}element/snmpinterface.jsp?node=9&ifindex=9`)
     })
 
     test('suffix is the physAddr', () => {

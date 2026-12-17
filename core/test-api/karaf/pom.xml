@@ -95,14 +95,12 @@
                 <!-- Karaf standard features -->
                 <feature>aries-blueprint</feature>
                 <feature>aries-proxy</feature>
-                <feature>blueprint-web</feature>
                 <feature>bundle</feature>
                 <feature>config</feature>
                 <feature>deployer</feature>
                 <feature>diagnostic</feature>
                 <feature>eventadmin</feature>
                 <feature>feature</feature>
-                <feature>framework-security</feature>
                 <feature>felix-httplite</feature>
                 <feature>http</feature>
                 <feature>http-whiteboard</feature>
@@ -110,9 +108,6 @@
                 <feature>jaas-boot</feature>
                 <feature>jaas</feature>
                 <feature>jasypt-encryption</feature>
-                <!-- TODO: Should we import both versions of Jetty? -->
-                <feature>jetty/8.1.14.v20131031</feature>
-                <feature>jetty/9.3.9.v20160517</feature>
                 <feature>jolokia</feature>
                 <feature>kar</feature>
                 <feature>log</feature>

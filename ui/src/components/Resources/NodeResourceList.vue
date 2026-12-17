@@ -1,6 +1,15 @@
 <template>
   <div class="onms-row">
     <div class="onms-col-12">
+      <p v-if="notFoundNode" class="node-message" data-test="node-not-found">
+        Could not load the resources of node {{ notFoundNode }}.
+      </p>
+      <template v-else-if="resourceStore.nodeResource.id">
+        <h2 class="node-heading headline4" data-test="node-resource-heading">{{ resourceStore.nodeResource.label }}</h2>
+        <p v-if="!resources.length" class="node-message" data-test="node-no-resources">
+          This node has no resources to graph.
+        </p>
+      </template>
       <div class="action-buttons" v-if="resources.length">
         <OnmsButton @click="selectAll">Select All</OnmsButton>
         <OnmsButton @click="clearAll">Clear All</OnmsButton>
@@ -30,11 +39,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { OnmsButton, OnmsCheckbox } from '@opennms/onms-ui'
-import { useGraphStore } from '@/stores/graphStore'
+import { graphsLocation, nodeGraphsLocation } from '@/lib/resourceGraphLinks'
+import { nodeCriteriaOf } from '@/lib/resourceIds'
 import { useResourceStore } from '@/stores/resourceStore'
 import { Resource } from '@/types'
 
@@ -42,7 +52,11 @@ interface GroupedResourcesObject {
   [x: string]: Resource[]
 }
 
-const graphStore = useGraphStore()
+defineProps<{
+  // The node the URL named, when its resources could not be loaded.
+  notFoundNode?: string
+}>()
+
 const resourceStore = useResourceStore()
 const router = useRouter()
 
@@ -66,30 +80,28 @@ const selectAll = () => {
 
 const clearAll = () => selectedResourceObject.value = {}
 
-const graphSelected = async () => {
-  const selectedIds = []
+// Ticks belong to one node: don't carry them to the next.
+watch(() => resourceStore.nodeResource, clearAll)
 
-  for (const key in selectedResourceObject.value) {
-    if (selectedResourceObject.value[key]) {
-      selectedIds.push(key)
-    }
-  }
-
-  await graphStore.getGraphDefinitionsByResourceIds(selectedIds, resources.value)
-  router.push('/resource-graphs/graphs')
+// The graphs view loads what its URL names, so these only navigate.
+const graphSelected = () => {
+  const selectedIds = resources.value.map(resource => resource.id).filter(id => selectedResourceObject.value[id])
+  router.push(graphsLocation(selectedIds))
 }
 
-const graphAll = async () => {
-  const resourceIds = resources.value.map(resource => resource.id)
-  // Await the definitions before navigating: Graphs.vue snapshots
-  // graphStore.definitionsList on mount, so if this fetch is still in flight
-  // the graph list is empty and nothing renders on the first attempt.
-  await graphStore.getGraphDefinitionsByResourceIds(resourceIds, resources.value)
-  router.push('/resource-graphs/graphs')
+// By node rather than by id: the link stays short, and shows resources the node gains later. A node
+// resource's id always starts with its node segment; the id list is only a fallback.
+const graphAll = () => {
+  const node = nodeCriteriaOf(resourceStore.nodeResource.id)
+  router.push(node ? nodeGraphsLocation(node) : graphsLocation(resources.value.map(resource => resource.id)))
 }
 </script>
 
 <style lang="scss" scoped>
+.node-heading,
+.node-message {
+  margin: 0 0 0.75rem;
+}
 .action-buttons {
   display: flex;
   gap: 0.5rem;

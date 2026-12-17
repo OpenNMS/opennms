@@ -100,7 +100,7 @@ import { getFlowGraphUrl } from '@/services/flowService'
 import useSnackbar from '@/composables/useSnackbar'
 import { useDebouncedSearch } from './hooks/useDebouncedSearch'
 import { useDelayedLoading } from '@/components/Nodes/hooks/useDelayedLoading'
-import useActiveNodeId from './hooks/useActiveNodeId'
+import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 import {
   formatIfSpeed,
   matchesSearchTerm,

@@ -30,7 +30,8 @@ import {
 import { ConsolidationFunctionType } from '@/types/timeSeries'
 import { RelativeTimeRange, StartEndTime } from '@/types'
 import { RANGE_UNITS } from '@/lib/timeRangeOptions'
-import { datasourceKey, nodeCriteriaOf, splitDatasourceKey } from '@/lib/adhocIds'
+import { datasourceKey, splitDatasourceKey } from '@/lib/adhocIds'
+import { nodeCriteriaOf } from '@/lib/resourceIds'
 import { DEFAULT_RESOLUTION } from './adhocQuery'
 
 /** Field separator inside one entry. */

@@ -92,6 +92,8 @@ public class SpogExporterIT implements TemporaryDatabaseAware<MockDatabase> {
     private static final int PORT = 50051;
     private static final String TENANT_ID = "opennms-prime";
     private static final String HOST_NAME = "localhost:" + PORT;
+    /** The client tries to open its streams at this interval. The default of 30 seconds makes the tests slow. */
+    private static final long CONNECT_INTERVAL_MS = 200;
 
     private Server server;
     private SpogGrpcClient client;
@@ -159,6 +161,7 @@ public class SpogExporterIT implements TemporaryDatabaseAware<MockDatabase> {
                 false,
                 new GrpcHeaderInterceptor(TENANT_ID)
         );
+        client.setConnectIntervalMs(CONNECT_INTERVAL_MS);
         client.start();
     }
     private void initializeAndResetFutures(){
@@ -177,12 +180,12 @@ public class SpogExporterIT implements TemporaryDatabaseAware<MockDatabase> {
         eventdIpcMgr.sendNow(nodeEvent);
         this.nodeId = nodeEvent.getNodeid();
         AtomicReference<Boolean> inventoryFlag = new AtomicReference<>(false);
-        await().pollInterval(2000, TimeUnit.MILLISECONDS)
+        await().pollInterval(500, TimeUnit.MILLISECONDS)
                 .atMost(2, TimeUnit.MINUTES)
                 .until(() -> {
                     try {
                         inventoryExporter.onEvent(ImmutableMapper.fromMutableEvent(nodeEvent));
-                        inventoryFlag.set(inventoryResponseFuture.get(10, TimeUnit.SECONDS).getNodesCount() > 0);
+                        inventoryFlag.set(inventoryResponseFuture.get(1, TimeUnit.SECONDS).getNodesCount() > 0);
                         return inventoryFlag.get();
                     } catch (Exception e) {
                         LOG.error(e.getMessage());
@@ -202,12 +205,12 @@ public class SpogExporterIT implements TemporaryDatabaseAware<MockDatabase> {
         initializeAndStartServer();
         // Step 4: reset and await
         inventoryFlag.set(false);
-        await().pollInterval(2000, TimeUnit.MILLISECONDS)
+        await().pollInterval(500, TimeUnit.MILLISECONDS)
                 .atMost(2, TimeUnit.MINUTES)
                 .until(() -> {
                     try {
                         inventoryExporter.onEvent(ImmutableMapper.fromMutableEvent(nodeEvent));
-                        inventoryFlag.set(inventoryResponseFuture.get(10, TimeUnit.SECONDS).getNodesCount() > 0);
+                        inventoryFlag.set(inventoryResponseFuture.get(1, TimeUnit.SECONDS).getNodesCount() > 0);
                         return inventoryFlag.get();
                     } catch (Exception e) {
                         LOG.error(e.getMessage());
@@ -230,12 +233,12 @@ public class SpogExporterIT implements TemporaryDatabaseAware<MockDatabase> {
         this.nodeId = nodeEvent.getNodeid();
 
         AtomicReference<Boolean> inventoryFlag = new AtomicReference<>(false);
-        await().pollInterval(2000, TimeUnit.MILLISECONDS)
+        await().pollInterval(500, TimeUnit.MILLISECONDS)
                 .atMost(2, TimeUnit.MINUTES)
                 .until(() -> {
                     try {
                         inventoryExporter.onEvent(ImmutableMapper.fromMutableEvent(nodeEvent));
-                        inventoryFlag.set(inventoryResponseFuture.get(10, TimeUnit.SECONDS).getNodesCount() > 0);
+                        inventoryFlag.set(inventoryResponseFuture.get(1, TimeUnit.SECONDS).getNodesCount() > 0);
                         return inventoryFlag.get();
                     } catch (Exception e) {
                         LOG.error(e.getMessage());
@@ -261,12 +264,12 @@ public class SpogExporterIT implements TemporaryDatabaseAware<MockDatabase> {
         inventoryExporter = new InventoryExporter(eventSubscriptionService, nodeDao, spogInventoryService);
         // Step 4: reset and await
         inventoryFlag.set(false);
-        await().pollInterval(2000, TimeUnit.MILLISECONDS)
+        await().pollInterval(500, TimeUnit.MILLISECONDS)
                 .atMost(2, TimeUnit.MINUTES)
                 .until(() -> {
                     try {
                         inventoryExporter.onEvent(ImmutableMapper.fromMutableEvent(nodeEvent));
-                        inventoryFlag.set(inventoryResponseFuture.get(10, TimeUnit.SECONDS).getNodesCount() > 0);
+                        inventoryFlag.set(inventoryResponseFuture.get(1, TimeUnit.SECONDS).getNodesCount() > 0);
                         return inventoryFlag.get();
                     } catch (Exception e) {
                         LOG.error(e.getMessage());
@@ -288,12 +291,12 @@ public class SpogExporterIT implements TemporaryDatabaseAware<MockDatabase> {
         eventdIpcMgr.sendNow(nodeEvent);
         this.nodeId = nodeEvent.getNodeid();
         AtomicReference<Boolean> inventoryFlag = new AtomicReference<>(false);
-        await().pollInterval(2000, TimeUnit.MILLISECONDS)
+        await().pollInterval(500, TimeUnit.MILLISECONDS)
                 .atMost(2, TimeUnit.MINUTES)
                 .until(() -> {
                     try {
                         inventoryExporter.onEvent(ImmutableMapper.fromMutableEvent(nodeEvent));
-                        inventoryFlag.set(inventoryResponseFuture.get(10, TimeUnit.SECONDS).getNodesCount() > 0);
+                        inventoryFlag.set(inventoryResponseFuture.get(1, TimeUnit.SECONDS).getNodesCount() > 0);
                         return inventoryFlag.get();
                     } catch (Exception e) {
                         LOG.error(e.getMessage());
@@ -312,15 +315,14 @@ public class SpogExporterIT implements TemporaryDatabaseAware<MockDatabase> {
                 .orElseThrow(() -> new NoSuchElementException("No node found"));
         this.nodeId = node.getId();
         AtomicReference<Boolean> inventoryFlag = new AtomicReference<>(false);
-        await().pollInterval(2000, TimeUnit.MILLISECONDS)
+        await().pollInterval(500, TimeUnit.MILLISECONDS)
                 .atMost(2, TimeUnit.MINUTES)
                 .until(() -> {
                     try {
-                        inventoryFlag.set(inventoryResponseFuture.get(10, TimeUnit.SECONDS).getNodesCount() > 0);
+                        inventoryFlag.set(inventoryResponseFuture.get(1, TimeUnit.SECONDS).getNodesCount() > 0);
                         return inventoryFlag.get();
                     } catch (Exception e) {
                         LOG.error(e.getMessage());
-                        spogInventoryService.stop();
                         return false;
                     }
                 });
@@ -348,12 +350,12 @@ public class SpogExporterIT implements TemporaryDatabaseAware<MockDatabase> {
         final OnmsAlarm alarm = nodeDownAlarmWithRelatedAlarm();
         alarmDao.save(alarm);
         AtomicReference<Boolean> alarmFlag = new AtomicReference<>(false);
-        await().pollInterval(2000, TimeUnit.MILLISECONDS)
+        await().pollInterval(500, TimeUnit.MILLISECONDS)
                 .atMost(2, TimeUnit.MINUTES)
                 .until(() -> {
                     try {
                         alarmExporter.handleAlarmSnapshot(alarmDao.findAll());
-                        alarmFlag.set(alarmResponseFuture.get(10, TimeUnit.SECONDS).getAlarmsCount() > 0);
+                        alarmFlag.set(alarmResponseFuture.get(1, TimeUnit.SECONDS).getAlarmsCount() > 0);
                         return alarmFlag.get();
                     } catch (Exception e) {
                         LOG.error(e.getMessage());
@@ -376,12 +378,12 @@ public class SpogExporterIT implements TemporaryDatabaseAware<MockDatabase> {
         final var event = MockEventUtil.createNodeUpEventBuilder("test", databasePopulator.getNode1()).getEvent();
         eventdIpcMgr.sendNow(event);
         AtomicReference<Boolean> eventFlag = new AtomicReference<>(false);
-        await().pollInterval(2000, TimeUnit.MILLISECONDS)
+        await().pollInterval(500, TimeUnit.MILLISECONDS)
                 .atMost(2, TimeUnit.MINUTES)
                 .until(() -> {
                     try {
                         eventsExporter.onEvent(ImmutableMapper.fromMutableEvent(event));
-                        eventFlag.set(eventResponseFuture.get(10, TimeUnit.SECONDS).getEventCount() > 0);
+                        eventFlag.set(eventResponseFuture.get(1, TimeUnit.SECONDS).getEventCount() > 0);
                         return eventFlag.get();
                     } catch (Exception e) {
                         LOG.error(e.getMessage());

@@ -25,7 +25,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.ToDoubleFunction;
 
+import org.opennms.netmgt.search.api.Ipv6Terms;
 import org.opennms.netmgt.search.api.Match;
+import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.api.SearchQuery;
 import org.opennms.netmgt.search.api.SearchResultItem;
 
@@ -93,6 +95,14 @@ final class RelevanceScorer {
         if (value == null || term == null || term.isEmpty()) {
             return 0;
         }
+        if (!Ipv6Terms.isStoredNotation(value)) {
+            return occurrence(value, term);
+        }
+        // An address may contain the term in another notation
+        return QueryUtils.variants(term).stream().mapToInt(variant -> occurrence(value, variant)).max().orElse(0);
+    }
+
+    private static int occurrence(final String value, final String term) {
         final String v = value.toLowerCase(Locale.ROOT);
         final String t = term.toLowerCase(Locale.ROOT);
         if (v.equals(t)) {

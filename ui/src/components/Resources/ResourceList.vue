@@ -25,21 +25,20 @@ import { OnmsInputText } from '@opennms/onms-ui'
 import { computed, ref } from 'vue'
 
 import FormField from '@/components/Common/FormField.vue'
-import { useGraphStore } from '@/stores/graphStore'
 import { useResourceStore } from '@/stores/resourceStore'
 import { Resource } from '@/types'
 
-const graphStore = useGraphStore()
 const resourceStore = useResourceStore()
+const emit = defineEmits<{ select: [name: string] }>()
 const searchValue = ref('')
 
 const resources = computed<Resource[]>(() => resourceStore.getFilteredResourcesList())
 
 const search = (val: string) => resourceStore.setSearchValue(val || '')
 
+// Resources.vue selects it: through the URL, so a reload keeps the node.
 const selectResource = (name: string) => {
-  resourceStore.getResourcesForNode(name)
-  graphStore.getPreFabGraphs(name)
+  emit('select', name)
 }
 </script>
 

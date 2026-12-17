@@ -38,12 +38,12 @@ export const useResourceStore = defineStore('resourceStore', () => {
     }
   }
 
-  const getResourcesForNode = async (name: string) => {
-    const resp = await API.getResourceForNode(name)
+  /** The node's resource tree, or null when the node can't be loaded. The caller decides whether to show it. */
+  const getResourcesForNode = (name: string): Promise<Resource | null> => API.getResourceForNode(name)
 
-    if (resp) {
-      nodeResource.value = resp
-    }
+  /** The node the picker shows; null shows none. */
+  const setNodeResource = (resource: Resource | null) => {
+    nodeResource.value = resource ?? ({} as Resource)
   }
 
   const getFilteredResourcesList = (): Resource[] => {
@@ -61,6 +61,7 @@ export const useResourceStore = defineStore('resourceStore', () => {
     getFilteredResourcesList,
     getResources,
     getResourcesForNode,
+    setNodeResource,
     setSearchValue
   }
 })

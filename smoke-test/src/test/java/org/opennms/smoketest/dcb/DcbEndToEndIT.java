@@ -245,7 +245,8 @@ public class DcbEndToEndIT {
     public void testBouncyCastleIsNotASecurityProviderOnCore() throws Exception {
         // BouncyCastle is in lib/ for the SSH library only; as a JVM-wide provider it would change TLS everywhere
         try (final SshClient sshClient = STACK.opennms().ssh(); final PrintStream pipe = sshClient.openShell()) {
-            pipe.println("each ((($.context bundle 0) loadClass java.security.Security) getProviders) { echo PROVIDER ($it name) }");
+            // Go through java.lang.reflect.Method: Karaf 4.5's Gogo no longer invokes static methods on a Class object
+            pipe.println("each (((($.context bundle 0) loadClass java.security.Security) getMethod getProviders) invoke null) { echo PROVIDER ($it name) }");
             pipe.println("logout");
 
             await().atMost(1, MINUTES).until(sshClient.isShellClosedCallable());

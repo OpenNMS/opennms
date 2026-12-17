@@ -100,6 +100,12 @@
         <exclude>org.opennms.core:org.opennms.core.password</exclude>
         <exclude>org.opennms.features:org.opennms.features.system-report</exclude>
         <exclude>org.slf4j:slf4j-jdk14</exclude>
+        <!-- lib/ gets the Servlet API from org.eclipse.jetty.toolchain:jetty-servlet-api (see the root pom) -->
+        <exclude>javax.servlet:javax.servlet-api</exclude>
+        <!-- lib/ gets the EL API and implementation from Jetty's mortbay-apache-el. Glassfish's javax.el 3.0.0
+             sorts before it and its ImportHandler cannot see webapp classes, so EL such as
+             ${NewPasswordActionServlet.PASSWORD_REGEX} in JSPs would silently evaluate to "" -->
+        <exclude>org.glassfish:javax.el</exclude>
         <exclude>io.pyroscope:agent</exclude>
         <exclude>org.jacoco:org.jacoco.agent:jar:runtime</exclude>
         <!-- Exclude the dependency POMs -->
