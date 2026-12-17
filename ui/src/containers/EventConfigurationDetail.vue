@@ -1,8 +1,8 @@
 <template>
   <div class="event-config-detail">
     <PageHeader
-      title="Manage Event Config for a Source"
-      :back="{ label: 'Manage Event Configurations', to: { name: 'Event Configuration' } }"
+      :title="heading"
+      :crumbs="[{ label: 'Manage Event Configurations', to: { name: 'Event Configuration' } }, { label: heading }]"
     >
       <template
         v-if="store.selectedSource"
@@ -81,16 +81,12 @@
       class="not-found-container"
     >
       <p>No event configuration found.</p>
-      <OnmsButton
-        label="Go Back"
-        @click="router.push({ name: 'Event Configuration' })"
-      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import usePageTitle from '@/composables/usePageTitle'
 
@@ -111,11 +107,17 @@ const router = useRouter()
 const route = useRoute()
 
 // Only the route's own source: the store outlives the page and still holds the last one until the fetch lands.
-usePageTitle(() => {
+const loadedName = computed(() => {
   const source = store.selectedSource
 
   return source && String(source.id) === String(route.params.id) ? source.name : null
 })
+
+// The source sits under the event configuration list, with the events it holds below it, so it shows the
+// trail, as its event pages do (Manage Event Configurations › source › Edit Event).
+const heading = computed(() => loadedName.value ?? 'Event Source')
+
+usePageTitle(() => loadedName.value)
 
 const onAddEventClick = (source: EventConfigSource) => {
   const modificationStore = useEventModificationStore()
