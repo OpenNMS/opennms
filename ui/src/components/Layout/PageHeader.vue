@@ -137,8 +137,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, inject, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { routerKey } from 'vue-router'
+import { computed, getCurrentInstance, h, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import type { Router } from 'vue-router'
 import { useResizeObserver } from '@vueuse/core'
 import { OnmsIcon, OnmsIconButton, OnmsMenu } from '@opennms/onms-ui'
 import type { OnmsMenuItem } from '@opennms/onms-ui'
@@ -220,9 +220,10 @@ watch(hasHelp, (has) => {
 const foldLabels = (hidden: PageCrumb[]) => hidden.map(c => c.label).join(' › ')
 
 // The fold opens a menu of the crumbs it hides, so they stay reachable, by keyboard too. A crumb with a
-// route goes through the router (none in a bare test mount), one with an href is a link, one with
-// neither is listed but disabled, as it is plain text in the trail.
-const router = inject(routerKey, null)
+// route goes through the router, one with an href is a link, one with neither is listed but disabled,
+// as it is plain text in the trail. The router is read off the app, not injected: a mount without one
+// (or with a mocked vue-router) then simply has none.
+const router = getCurrentInstance()?.appContext.config.globalProperties.$router as Router | undefined
 const foldMenu = useTemplateRef<InstanceType<typeof OnmsMenu>>('foldMenu')
 const foldMenuItems = ref<OnmsMenuItem[]>([])
 
