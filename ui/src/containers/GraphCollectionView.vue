@@ -1,18 +1,13 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="graph-collection-view">
+    <PageHeader
+      :title="title"
+      :crumbs="crumbs"
+    />
     <TableCard>
       <div class="header">
-        <div class="title-block">
-          <div class="card-title" data-test="gc-view-title">{{ collection?.title ?? 'Graph Collection' }}</div>
-          <div v-if="collection && !collection.graphs.length" class="subtitle" data-test="gc-no-graphs">
-            There are no graphs in this collection.
-          </div>
+        <div v-if="collection && !collection.graphs.length" class="subtitle" data-test="gc-no-graphs">
+          There are no graphs in this collection.
         </div>
         <div class="header-actions">
           <OnmsIconButton
@@ -25,9 +20,6 @@
             data-test="gc-pdf-download"
             @click="downloadPdf"
           />
-          <router-link v-if="isStored" to="/graph-collections">
-            <OnmsButton variant="outlined" label="All collections" data-test="gc-back" />
-          </router-link>
           <router-link v-if="isStored && canEdit" :to="`/graph-collections/${id}/edit`">
             <OnmsButton label="Customize" data-test="gc-customize" />
           </router-link>
@@ -95,9 +87,9 @@ import usePageTitle from '@/composables/usePageTitle'
 import { OnmsButton, OnmsIconButton, OnmsSelect, useOnmsToast } from '@opennms/onms-ui'
 import PdfIcon from '@opennms/onms-ui/icons/file/Pdf.vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { exportGraphsToPdf } from '@/components/Resources/utils/graphExport'
 import GraphCollectionGrid from '@/components/GraphCollections/GraphCollectionGrid.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
@@ -108,8 +100,7 @@ import {
   getResolvedSyntheticGraphCollection
 } from '@/services/graphCollectionsService'
 import { useGraphStore } from '@/stores/graphStore'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
+import { PageCrumb } from '@/types'
 import {
   GraphCollectionTimespan,
   ResolveOptions,
@@ -134,7 +125,6 @@ const NONE = 'none'
 const route = useRoute()
 const router = useRouter()
 const graphStore = useGraphStore()
-const menuStore = useMenuStore()
 const { withSpinner } = useActionFeedback()
 const { readOnlyRole, rolesAreLoaded } = useRole()
 
@@ -174,10 +164,11 @@ const saveAsRoute = computed(() => {
   return { path: '/graph-collections/new', query: { [param]: props.source ?? '' }}
 })
 
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
-  { label: 'Graph Collections', to: '/graph-collections' },
-  { label: collection.value?.title ?? 'View', to: '#', position: 'last' }
+const title = computed(() => collection.value?.title ?? 'Graph Collection')
+
+const crumbs = computed<PageCrumb[]>(() => [
+  { label: 'Graph Collections', to: { name: 'GraphCollections' }},
+  { label: title.value }
 ])
 
 const queryValue = (name: string): string | null => {
@@ -281,7 +272,7 @@ watch(() => [props.id, props.kind, props.source, route.query.timespan, route.que
 
 <style scoped lang="scss">
 .graph-collection-view {
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
 
   :deep(.table-card) {
     padding: 1.5rem;
@@ -289,22 +280,18 @@ watch(() => [props.id, props.kind, props.source, route.query.timespan, route.que
 
   .header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 0.5rem;
   }
 
+  // the buttons stay at the right when there is no subtitle beside them
   .header-actions {
+    margin-left: auto;
     display: flex;
     align-items: center;
     gap: 0.5rem;
-  }
-
-  .card-title {
-    font-size: 1.25rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
   }
 
   .subtitle {

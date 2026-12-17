@@ -22,9 +22,10 @@
 
 
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import EditMibFile from '@/containers/EditMibFile.vue'
 import { getMibFileContent } from '@/services/mibCompilerService'
 import { pageItemName } from '@/composables/usePageTitle'
@@ -58,11 +59,29 @@ describe('EditMibFile.vue', () => {
     wrapper = mount(EditMibFile, {
       global: {
         plugins: [PrimeVue, createTestingPinia()],
-        stubs: { BreadCrumbs: true }
+        stubs: { RouterLink: RouterLinkStub }
       }
     })
     await flushPromises()
   }
+
+  it('titles the page with the file and goes back to the MIB Compiler', async () => {
+    await mountPage()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('Edit CISCO-SMI.mib')
+    expect(header.props('back')).toEqual({ label: 'MIB Compiler', to: { name: 'MIB Compiler' }})
+    expect(header.props('crumbs')).toBeUndefined()
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Edit CISCO-SMI.mib')
+  })
+
+  it('keeps Save and Cancel in the header controls', async () => {
+    await mountPage()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.find('[data-test=save-button]').exists()).toBe(true)
+    expect(header.find('[data-test=cancel-button]').exists()).toBe(true)
+  })
 
   it('puts the file name in the page title', async () => {
     await mountPage()

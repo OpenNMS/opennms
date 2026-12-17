@@ -1,17 +1,12 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="graph-collection-editor">
+    <PageHeader
+      :title="heading"
+      :back="{ label: 'Graph Collections', to: { name: 'GraphCollections' } }"
+    />
     <TableCard>
       <div class="header">
-        <div class="title-block">
-          <div class="card-title" data-test="editor-title">{{ heading }}</div>
-          <div class="subtitle">Give the collection a title, choose how it is laid out, and add the graphs it shows.</div>
-        </div>
+        <div class="subtitle">Give the collection a title, choose how it is laid out, and add the graphs it shows.</div>
         <div class="header-actions">
           <OnmsButton variant="ghost" label="Cancel" data-test="cancel" @click="goBack" />
           <OnmsButton :label="isNew ? 'Create' : 'Save'" :disabled="saving || loading || !!loadError" data-test="save" @click="save()" />
@@ -164,9 +159,9 @@ import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
 import KeyboardArrowDown from '@opennms/onms-ui/icons/hardware/KeyboardArrowDown.vue'
 import KeyboardArrowUp from '@opennms/onms-ui/icons/hardware/KeyboardArrowUp.vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import AdhocGraphDetailsDialog from '@/components/GraphCollections/AdhocGraphDetailsDialog.vue'
 import GraphPickerDialog from '@/components/GraphCollections/GraphPickerDialog.vue'
 import { adhocStateTitle } from '@/components/GraphCollections/adhocCollectionState'
@@ -181,8 +176,6 @@ import {
   isStaleResult,
   updateGraphCollection
 } from '@/services/graphCollectionsService'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { GraphCollection, GraphCollectionTimespan, SyntheticGraphCollectionKind } from '@/types/graphCollection'
 
 /**
@@ -197,7 +190,6 @@ const props = defineProps<{
 
 const route = useRoute()
 const router = useRouter()
-const menuStore = useMenuStore()
 const { withSpinner, report } = useActionFeedback()
 
 const isNew = computed(() => !props.id)
@@ -223,12 +215,6 @@ const problems = ref<string[]>([])
 const showStaleDialog = ref(false)
 
 const heading = computed(() => isNew.value ? 'New Graph Collection' : `Edit ${form.title || 'Graph Collection'}`)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
-  { label: 'Graph Collections', to: '/graph-collections' },
-  { label: isNew.value ? 'New' : 'Edit', to: '#', position: 'last' }
-])
 
 const titleError = computed(() => submitted.value && !form.title.trim() ? 'A title is required.' : '')
 
@@ -510,7 +496,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
 <style scoped lang="scss">
 .graph-collection-editor {
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
 
   :deep(.table-card) {
     padding: 1.5rem;
@@ -519,7 +505,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
   .header,
   .graphs-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1rem;

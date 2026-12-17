@@ -20,11 +20,12 @@
 /// License.
 ///
 
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import GraphCollectionEditor from '@/containers/GraphCollectionEditor.vue'
 
 const {
@@ -102,7 +103,7 @@ const mountEditor = async (props: Record<string, string> = {}) => {
     global: {
       plugins: [createTestingPinia({ stubActions: false }), PrimeVue],
       stubs: {
-        BreadCrumbs: true,
+        RouterLink: RouterLinkStub,
         GraphPickerDialog: PickerStub,
         AdhocGraphDetailsDialog: AdhocDetailsStub,
         OnmsDialog: { props: ['visible'], template: '<div v-if="visible"><slot /></div>' },
@@ -132,9 +133,21 @@ describe('GraphCollectionEditor.vue', () => {
     getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: resolved })
   })
 
+  it('goes back to the Graph Collections list from the header, through the leave guard', async () => {
+    const wrapper = await mountEditor({ id: '4' })
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('back')).toEqual({ label: 'Graph Collections', to: { name: 'GraphCollections' }})
+    expect(header.props('crumbs')).toBeUndefined()
+
+    await wrapper.get('[data-test=back-button]').trigger('click')
+    // a router navigation, so the editor's beforeEach guard asks about unsaved changes
+    expect(push).toHaveBeenCalledWith({ name: 'GraphCollections' })
+    expect(leaveGuards).toHaveLength(1)
+  })
+
   it('loads a stored collection with the resolved labels and problems beside each graph', async () => {
     const wrapper = await mountEditor({ id: '4' })
-    expect(wrapper.find('[data-test="editor-title"]').text()).toBe('Edit Core')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Edit Core')
     expect((wrapper.find('[data-test="title"]').element as HTMLInputElement).value).toBe('Core')
     expect(rows(wrapper)).toEqual(['Uplink', 'Gone'])
     expect(wrapper.findAll('[data-test="graph-resource"]')[0].text()).toBe('rtr-01 / ge-0/0/0')
@@ -220,7 +233,7 @@ describe('GraphCollectionEditor.vue', () => {
   it('creates a new collection and requires a title', async () => {
     createGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: { ...stored, id: 11, graphs: [] }, etag: '"n"' }})
     const wrapper = await mountEditor()
-    expect(wrapper.find('[data-test="editor-title"]').text()).toBe('New Graph Collection')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('New Graph Collection')
     expect(wrapper.find('[data-test="no-graphs"]').exists()).toBe(true)
     expect(getGraphCollection).not.toHaveBeenCalled()
 
@@ -366,7 +379,7 @@ describe('GraphCollectionEditor.vue', () => {
     expect(rows(wrapper)).toEqual(['Uplink', 'Gone'])
     await wrapper.setProps({ id: undefined })
     await flushPromises()
-    expect(wrapper.find('[data-test="editor-title"]').text()).toBe('New Graph Collection')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('New Graph Collection')
     expect((wrapper.find('[data-test="title"]').element as HTMLInputElement).value).toBe('')
     expect(rows(wrapper)).toEqual([])
   })

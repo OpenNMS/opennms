@@ -1,26 +1,11 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="outage-editor">
+    <PageHeader
+      :title="`${isNew ? 'New Scheduled Outage' : 'Edit Scheduled Outage'}: ${name}`"
+      :back="{ label: 'Scheduled Outages', to: { name: 'Scheduled Outages' } }"
+    />
     <OnmsCard>
       <template #content>
-      <div class="page-header">
-        <OnmsButton variant="text" class="back-button" data-test="back-button" @click="goBack">
-          <OnmsIcon :icon="ArrowBack" />
-          Go Back
-        </OnmsButton>
-        <div class="title-row">
-          <h2 class="headline3" data-test="editor-title">{{ isNew ? 'New Scheduled Outage' : 'Edit Scheduled Outage' }}: {{ name }}</h2>
-          <AboutDialogButton title="Scheduled Outage Editor">
-            <ScheduledOutageEditorAbout />
-          </AboutDialogButton>
-        </div>
-      </div>
-
       <div v-if="loading" data-test="editor-loading">Loading…</div>
 
       <template v-else>
@@ -143,16 +128,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, markRaw, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { providePageHelp } from '@/composables/usePageHelp'
 import usePageTitle from '@/composables/usePageTitle'
 
-import { OnmsButton, OnmsCard, OnmsConfirmationDialog, OnmsIcon, OnmsSelect } from '@opennms/onms-ui'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import { OnmsButton, OnmsCard, OnmsConfirmationDialog, OnmsSelect } from '@opennms/onms-ui'
 
-import AboutDialogButton from '@/components/Common/AboutDialogButton.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import FormField from '@/components/Common/FormField.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import AppliesToMatrix, { Subsystem } from '@/components/ScheduledOutages/AppliesToMatrix.vue'
 import ScheduledOutageEditorAbout from '@/components/ScheduledOutages/ScheduledOutageEditorAbout.vue'
 import NodeInterfacePicker from '@/components/ScheduledOutages/NodeInterfacePicker.vue'
@@ -178,7 +162,6 @@ import {
   PackageRef,
   ScheduledOutage
 } from '@/types/scheduledOutage'
-import { BreadCrumb } from '@/types'
 
 const OUTAGE_TYPES = [
   { label: 'Specific', value: 'specific' },
@@ -199,12 +182,7 @@ usePageTitle(loadedName)
 // cleared when the name turns out to exist, so Create cannot replace that outage
 const isNew = ref(route.query.new === 'true')
 
-const breadcrumbs: BreadCrumb[] = [
-  { label: 'Home', to: '/' },
-  { label: 'Scheduled Outages', to: '/scheduled-outages' },
-  // the shared breadcrumb bar does not wrap, so a long name is shortened here
-  { label: name.length > 60 ? `${name.slice(0, 60)}…` : name, to: route.fullPath }
-]
+providePageHelp({ title: 'Scheduled Outage Editor', component: markRaw(ScheduledOutageEditorAbout) })
 
 const loading = ref(true)
 // the outage exists but could not be read; saving would overwrite it blind
@@ -563,29 +541,7 @@ const clone = (a: OutageApplicability): OutageApplicability => ({
 
 <style scoped lang="scss">
 .outage-editor {
-  .page-header {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.25rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .back-button {
-    padding-left: 0;
-  }
-
-  .title-row {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    max-width: 100%;
-
-    h2 {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-  }
+  padding: 1.25rem;
 
   .editor-grid {
     display: grid;

@@ -1,77 +1,74 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <div class="zc-container">
-        <div class="content-container">
-          <div class="title-search">
-            <span class="title">Zenith Connect Registration Result</span>
-          </div>
-          <div class="spacer"></div>
-          <div v-if="isProcessing">
-            <div class="processing-status">{{ processingStatus }}</div>
-          </div>
-          <div v-else>
+  <div class="zenith-connect-page">
+    <PageHeader
+      title="Zenith Connect Registration Result"
+      :back="{ label: 'Zenith Connect', to: { name: 'View' } }"
+    />
+    <div class="onms-row">
+      <div class="onms-col-12">
+        <div class="zc-container">
+          <div class="content-container">
+            <div v-if="isProcessing">
+              <div class="processing-status">{{ processingStatus }}</div>
+            </div>
+            <div v-else>
+              <div>
+                <h3>Registration Results</h3>
+              </div>
+              <div class="results-container">
+                <OnmsTable :value="resultRows">
+                  <OnmsColumn header="Result">
+                    <template #body>
+                      <div
+                        v-if="zenithConnectStore.registerResponse?.success === true"
+                        class="register-success"
+                      >Success</div>
+                      <div
+                        v-else
+                        class="register-failed"
+                      >Failed</div>
+                    </template>
+                  </OnmsColumn>
+                  <OnmsColumn
+                    field="systemId"
+                    header="System ID"
+                  />
+                  <OnmsColumn
+                    field="displayName"
+                    header="Display Name"
+                  />
+                  <OnmsColumn header="Access Token">
+                    <template #body="{ data }">
+                      {{ ellipsify(data.accessToken ?? '', 30) }}
+                      <OnmsIconButton
+                        variant="filled"
+                        aria-label="Copy Access Token"
+                        :icon="icons.ContentCopy"
+                        @click.prevent="() => onCopyToken(true)"
+                      />
+                    </template>
+                  </OnmsColumn>
+                  <OnmsColumn header="Refresh Token">
+                    <template #body="{ data }">
+                      {{ ellipsify(data.refreshToken ?? '', 30) }}
+                      <OnmsIconButton
+                        variant="filled"
+                        aria-label="Copy Refresh Token"
+                        :icon="icons.ContentCopy"
+                        @click.prevent="() => onCopyToken(false)"
+                      />
+                    </template>
+                  </OnmsColumn>
+                </OnmsTable>
+              </div>
+            </div>
             <div>
-              <h3>Registration Results</h3>
+              <div class="spacer"></div>
+              <OnmsButton
+                label="View Zenith Connections"
+                @click="gotoView"
+              />
             </div>
-            <div class="results-container">
-              <OnmsTable :value="resultRows">
-                <OnmsColumn header="Result">
-                  <template #body>
-                    <div
-                      v-if="zenithConnectStore.registerResponse?.success === true"
-                      class="register-success"
-                    >Success</div>
-                    <div
-                      v-else
-                      class="register-failed"
-                    >Failed</div>
-                  </template>
-                </OnmsColumn>
-                <OnmsColumn
-                  field="systemId"
-                  header="System ID"
-                />
-                <OnmsColumn
-                  field="displayName"
-                  header="Display Name"
-                />
-                <OnmsColumn header="Access Token">
-                  <template #body="{ data }">
-                    {{ ellipsify(data.accessToken ?? '', 30) }}
-                    <OnmsIconButton
-                      variant="filled"
-                      aria-label="Copy Access Token"
-                      :icon="icons.ContentCopy"
-                      @click.prevent="() => onCopyToken(true)"
-                    />
-                  </template>
-                </OnmsColumn>
-                <OnmsColumn header="Refresh Token">
-                  <template #body="{ data }">
-                    {{ ellipsify(data.refreshToken ?? '', 30) }}
-                    <OnmsIconButton
-                      variant="filled"
-                      aria-label="Copy Refresh Token"
-                      :icon="icons.ContentCopy"
-                      @click.prevent="() => onCopyToken(false)"
-                    />
-                  </template>
-                </OnmsColumn>
-              </OnmsTable>
-            </div>
-          </div>
-          <div>
-            <div class="spacer"></div>
-            <OnmsButton
-              label="View Zenith Connections"
-              @click="gotoView"
-            />
           </div>
         </div>
       </div>
@@ -85,13 +82,12 @@ import { computed, markRaw, onMounted, ref } from 'vue'
 import { OnmsButton, OnmsColumn, OnmsIconButton, OnmsTable } from '@opennms/onms-ui'
 import ContentCopy from '@opennms/onms-ui/icons/action/ContentCopy.vue'
 import { useRoute, useRouter } from 'vue-router'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import useSnackbar from '@/composables/useSnackbar'
 import useSpinner from '@/composables/useSpinner'
 import { ellipsify } from '@/lib/utils'
 import { useMenuStore } from '@/stores/menuStore'
 import { useZenithConnectStore } from '@/stores/zenithConnectStore'
-import { BreadCrumb } from '@/types'
 import { ZenithConnectRegistration, ZenithConnectRegistrationResponse } from '@/types/zenithConnect'
 
 const menuStore = useMenuStore()
@@ -102,18 +98,9 @@ const { startSpinner, stopSpinner } = useSpinner()
 
 const isProcessing = ref(false)
 const processingStatus = ref('')
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
 const { showSnackBar } = useSnackbar()
 
 const resultRows = computed(() => [zenithConnectStore.currentRegistration ?? {} as ZenithConnectRegistration])
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Zenith Connect', to: '/zenith-connect' },
-    { label: 'Zenith Connect Registration Result', to: '#', position: 'last' }
-  ]
-})
 
 const icons = markRaw({
   ContentCopy
@@ -234,7 +221,9 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
-@import '@/styles/onms-typography';
+.zenith-connect-page {
+  padding: 1.25rem;
+}
 
 .zc-container {
   display: flex;
@@ -243,16 +232,6 @@ onMounted(async () => {
     width: 35rem;
     flex: auto;
 
-    .title-search {
-      display: flex;
-      justify-content: space-between;
-
-      .title {
-        @include onms-headline1;
-        margin: 16px 0px 16px 19px;
-        display: block;
-      }
-    }
   }
 
   .processing-status {
