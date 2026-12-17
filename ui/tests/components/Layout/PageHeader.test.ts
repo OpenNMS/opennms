@@ -17,10 +17,12 @@
 /// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
 /// either express or implied.  See the License for the specific
 /// language governing permissions and limitations under the
+/// License.
+///
 
 import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { defineComponent, h, markRaw } from 'vue'
+import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -153,5 +155,57 @@ describe('PageHeader', () => {
     const wrapper = mountHeader({ title: 'Plain', slots: { title: () => h('em', 'Rich') }})
     expect(wrapper.get('h1').find('em').text()).toBe('Rich')
     expect(wrapper.get('h1').text()).not.toContain('Plain')
+  })
+
+  describe('folding', () => {
+    const longTrail: PageCrumb[] = [
+      { label: 'A', to: { name: 'A' }},
+      { label: 'B', to: { name: 'B' }},
+      { label: 'C', to: { name: 'C' }},
+      { label: 'D', to: { name: 'D' }},
+      { label: 'E' }
+    ]
+
+    // Happy-DOM has no layout: make the trail always overflow
+    const overflow = () => {
+      Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get: () => 500 })
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 100 })
+    }
+    afterEach(() => {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollWidth
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth
+    })
+
+    const mountWithCrumbs = (crumbs: ReturnType<typeof ref<PageCrumb[]>>) => mount(
+      defineComponent({ setup: () => () => h(PageHeader, { title: 'T', crumbs: crumbs.value }) }),
+      { global: { plugins: [PrimeVue, router], stubs: { RouterLink: RouterLinkStub }}}
+    )
+
+    it('re-measures and folds when the crumbs change after mount', async () => {
+      const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B' }])
+      const wrapper = mountWithCrumbs(crumbs)
+      overflow()
+      crumbs.value = longTrail
+      await nextTick()
+      await nextTick()
+      await nextTick()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(true)
+    })
+
+    it('does not unfold when an equal-content array is passed again', async () => {
+      const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B' }])
+      const wrapper = mountWithCrumbs(crumbs)
+      overflow()
+      crumbs.value = longTrail
+      await nextTick()
+      await nextTick()
+      await nextTick()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(true)
+
+      crumbs.value = longTrail.map(c => ({ ...c }))
+      await nextTick()
+      await nextTick()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(true)
+    })
   })
 })

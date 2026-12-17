@@ -138,7 +138,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { OnmsIcon, OnmsIconButton } from '@opennms/onms-ui'
 import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
@@ -171,15 +171,23 @@ const folded = ref(false)
 const trailItems = computed(() => buildTrail(props.crumbs ?? [], folded.value))
 
 // fold the middle crumbs only when the full trail does not fit
-useResizeObserver(trailRef, () => {
+const checkFit = () => {
   const el = trailRef.value
   if (el && !folded.value && el.scrollWidth > el.clientWidth) {
     folded.value = true
   }
-})
+}
 
-watch(() => props.crumbs, () => {
+useResizeObserver(trailRef, checkFit)
+
+// compared by content: pages often pass an inline array literal, which is a new array on every render
+const crumbsKey = computed(() => JSON.stringify((props.crumbs ?? []).map(c => [c.label, c.to, c.href])))
+
+// the observed box does not change when only the crumb content does, so re-measure after rendering
+watch(crumbsKey, async () => {
   folded.value = false
+  await nextTick()
+  checkFit()
 })
 </script>
 
