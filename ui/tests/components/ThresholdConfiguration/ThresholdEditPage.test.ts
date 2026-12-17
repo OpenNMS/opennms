@@ -3,6 +3,7 @@ import PageHeader from '@/components/Layout/PageHeader.vue'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { backLinkTo } from '../../utils'
 
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }))
 
@@ -50,8 +51,7 @@ describe('ThresholdEditPage.vue', () => {
 
     expect(wrapper.find('[data-test="threshold-edit-back"]').exists()).toBe(false)
 
-    await wrapper.get('[data-test="back-button"]').trigger('click')
-    expect(pushMock).toHaveBeenCalledWith(back.to)
+    expect(backLinkTo(wrapper)).toEqual(back.to)
   })
 
   it('takes Back alone, with no trail, for a page with one parent', () => {

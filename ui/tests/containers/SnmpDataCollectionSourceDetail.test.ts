@@ -9,6 +9,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName, pageTitleOverride } from '@/composables/usePageTitle'
 import { nextTick } from 'vue'
+import { backLinkTo } from '../utils'
 
 // Hoisted so the service mock below can resolve the on-mount fetch to the same
 // source the tests assert against.
@@ -138,9 +139,8 @@ describe('SnmpDataCollectionSourceDetail.vue', () => {
       expect(header.props('crumbs')).toBeUndefined()
     })
 
-    it('navigates back when the back button is clicked', async () => {
-      await wrapper.get('[data-test="back-button"]').trigger('click')
-      expect(mockPush).toHaveBeenCalledWith({ name: 'SNMP Data Collection' })
+    it('links Back to SNMP Data Collection', () => {
+      expect(backLinkTo(wrapper)).toEqual({ name: 'SNMP Data Collection' })
     })
   })
 

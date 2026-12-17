@@ -9,6 +9,7 @@ import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
+import { backLinkTo } from '../utils'
 
 const { showSnackBarMock, pushMock, route, leaveGuard } = vi.hoisted(() => ({
   showSnackBarMock: vi.fn(),
@@ -202,12 +203,11 @@ describe('ThresholdServiceEdit.vue', () => {
 
   it('keeps unsaved package edits when the header Back returns to the package', async () => {
     await mountComponent()
-    await wrapper.get('[data-test="back-button"]').trigger('click')
 
-    const to = pushMock.mock.calls[0]![0]
+    const to = backLinkTo(wrapper)
     expect(to).toEqual({ name: 'Threshold Package Detail', params: { name: 'example1' }})
 
-    // the leave guard sees the location Back pushed as the package page
+    // the leave guard sees the location Back links to as the package page
     leaveGuard.value?.(to)
     expect(store.clearCurrentPackage).not.toHaveBeenCalled()
   })

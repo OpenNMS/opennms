@@ -13,6 +13,7 @@ import { setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
 import { useRoute } from 'vue-router'
+import { backLinkTo } from '../utils'
 
 vi.mock('@/lib/utils', () => ({
   VENDOR_OPENNMS: 'OpenNMS'
@@ -211,14 +212,11 @@ describe('EventConfigurationDetail.vue', () => {
     expect(wrapper.text()).toContain('Enable Source')
   })
 
-  it('should navigate back when the header Back button is clicked', async () => {
+  it('links the header Back to the event configuration list', async () => {
     wrapper = await createWrapper()
     await wrapper.vm.$nextTick()
 
-    const backButton = wrapper.get('[data-test="back-button"]')
-    await backButton.trigger('click')
-
-    expect(mockPush).toHaveBeenCalledWith({ name: 'Event Configuration' })
+    expect(backLinkTo(wrapper)).toEqual({ name: 'Event Configuration' })
   })
 
   it('should navigate back from not found page', async () => {

@@ -27,6 +27,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import GraphCollectionEditor from '@/containers/GraphCollectionEditor.vue'
+import { backLinkTo } from '../utils'
 
 const {
   getGraphCollection, getResolvedGraphCollection, getResolvedSyntheticGraphCollection, getGraphCollectionTimespans,
@@ -140,10 +141,9 @@ describe('GraphCollectionEditor.vue', () => {
     expect(header.props('crumbs')).toBeUndefined()
 
     await wrapper.find('[data-test="title"]').setValue('Changed')
-    await wrapper.get('[data-test=back-button]').trigger('click')
-    expect(push).toHaveBeenCalledWith({ name: 'GraphCollections' })
+    expect(backLinkTo(wrapper)).toEqual({ name: 'GraphCollections' })
 
-    // the router runs the editor's guard on that navigation (push is mocked here, so run it as the router would)
+    // the router runs the editor's guard on the link's navigation (stubbed here, so run it as the router would)
     expect(leaveGuards).toHaveLength(1)
     const pending = leaveGuards[0]() as Promise<boolean>
     await flushPromises()

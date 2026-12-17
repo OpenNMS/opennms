@@ -30,6 +30,7 @@ import PageHeader from '@/components/Layout/PageHeader.vue'
 import { pageItemName, pageTitleOverride } from '@/composables/usePageTitle'
 import { useSnmpDataCollectionStore } from '@/stores/snmpDataCollectionStore'
 import { SnmpCollectionProfile, SnmpProfileStorageFlagType } from '@/types/snmpDataCollection'
+import { backLinkTo } from '../../../utils'
 
 const { route, pushMock } = vi.hoisted(() => ({ route: { params: { id: '7' } as Record<string, string> }, pushMock: vi.fn() }))
 
@@ -86,8 +87,7 @@ describe('SnmpDataCollectionProfileDetails.vue', () => {
     expect(header.props('crumbs')).toBeUndefined()
     expect(wrapper.get('.page-header-controls [data-test="status-tag"]').text()).toBe('Enabled')
 
-    await wrapper.get('[data-test="back-button"]').trigger('click')
-    expect(pushMock).toHaveBeenCalledWith({ name: 'SNMP Data Collection' })
+    expect(backLinkTo(wrapper)).toEqual({ name: 'SNMP Data Collection' })
   })
 
   it('falls back to a plain title when the profile is not loaded', async () => {

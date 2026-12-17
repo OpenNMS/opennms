@@ -7,6 +7,7 @@ import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
+import { backLinkTo } from '../utils'
 
 const { showSnackBarMock, pushMock, route } = vi.hoisted(() => ({
   showSnackBarMock: vi.fn(),
@@ -167,8 +168,7 @@ describe('ThresholdGroupEdit.vue', () => {
       const back = wrapper.findComponent(PageHeader).props('back')
       expect(back).toEqual({ label: 'a/b c', to: { name: 'Threshold Group Detail', params: { name: 'a/b c' }}})
 
-      await wrapper.get('[data-test="back-button"]').trigger('click')
-      expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Group Detail', params: { name: 'a/b c' }})
+      expect(backLinkTo(wrapper)).toEqual({ name: 'Threshold Group Detail', params: { name: 'a/b c' }})
     })
 
     it('goes back to the group on cancel', async () => {

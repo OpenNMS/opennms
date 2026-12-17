@@ -20,16 +20,11 @@
 /// License.
 ///
 
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import BackButton from '@/components/Layout/BackButton.vue'
-
-const push = vi.hoisted(() => vi.fn())
-const useRouter = vi.hoisted(() => vi.fn(() => ({ push })))
-
-vi.mock('vue-router', () => ({ useRouter }))
 
 enableAutoUnmount(afterEach)
 
@@ -41,27 +36,30 @@ const tooltipStub = {
 
 const mountButton = (props: Record<string, unknown>) => mount(BackButton, {
   props: props as never,
-  global: { plugins: [PrimeVue], directives: { 'onms-tooltip': tooltipStub }}
+  global: { plugins: [PrimeVue], stubs: { RouterLink: RouterLinkStub }, directives: { 'onms-tooltip': tooltipStub }}
 })
 
 describe('BackButton', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  it('navigates to `to` on click', async () => {
+  it('is a link to `to`', () => {
     const to = { name: 'Nodes' }
     const wrapper = mountButton({ label: 'Nodes', to })
-    await wrapper.find('[data-test=back-button]').trigger('click')
-    expect(push).toHaveBeenCalledWith(to)
-    expect(wrapper.emitted('click')).toBeUndefined()
+    const link = wrapper.findComponent(RouterLinkStub)
+    expect(link.props('to')).toEqual(to)
+    expect(link.attributes('data-test')).toBe('back-button')
+    expect(link.attributes('aria-label')).toBe('Back to Nodes')
   })
 
-  it('emits click when there is no `to`', async () => {
+  it('is a button that emits click when there is no `to`', async () => {
     const wrapper = mountButton({ label: 'Nodes' })
+    expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
     await wrapper.find('[data-test=back-button]').trigger('click')
     expect(wrapper.emitted('click')).toHaveLength(1)
-    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('becomes a link when `to` is set after mount', async () => {
+    const wrapper = mountButton({ label: 'Nodes' })
+    await wrapper.setProps({ to: { name: 'Nodes' }})
+    expect(wrapper.findComponent(RouterLinkStub).props('to')).toEqual({ name: 'Nodes' })
   })
 
   it('shows the label and a Back to tooltip', () => {
@@ -81,10 +79,4 @@ describe('BackButton', () => {
     expect(button.attributes('aria-label')).toBe(`Back to ${long}`)
   })
 
-  it('needs no router without `to`, so an in-tab editor can use it outside a router', async () => {
-    const wrapper = mountButton({ label: 'Users' })
-    await wrapper.find('[data-test=back-button]').trigger('click')
-    expect(useRouter).not.toHaveBeenCalled()
-    expect(wrapper.emitted('click')).toHaveLength(1)
-  })
 })

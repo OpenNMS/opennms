@@ -7,6 +7,7 @@ import { createTestingPinia } from '@pinia/testing'
 import { mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { backLinkTo } from '../../utils'
 
 const mockPush = vi.fn()
 vi.mock('vue-router', () => ({
@@ -118,8 +119,7 @@ describe('EventConfigEventCreate.vue (container)', () => {
       modificationStore.eventModificationState.isEditMode = CreateEditMode.Create
       await wrapper.vm.$nextTick()
 
-      await wrapper.get('[data-test="back-button"]').trigger('click')
-      expect(mockPush).toHaveBeenCalledWith(sourceLocation)
+      expect(backLinkTo(wrapper)).toEqual(sourceLocation)
     })
 
     // the removed Go Back reset the form's state; Back is a plain navigation, so leaving the page does it

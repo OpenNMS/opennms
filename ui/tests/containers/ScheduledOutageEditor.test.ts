@@ -27,6 +27,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNodeLabels, getOutageApplicability, getScheduledOutage, saveScheduledOutage, scheduledOutageExists, setNotificationMembership, setPackageMembership } from '@/services/scheduledOutagesService'
 import { pageItemName } from '@/composables/usePageTitle'
+import { backLinkTo } from '../utils'
 
 const push = vi.fn()
 const replace = vi.fn()
@@ -506,13 +507,12 @@ describe('ScheduledOutageEditor.vue', () => {
       wrapper.findComponent({ name: 'TimeSpanEditor' }).vm.$emit('add', { begins: '03:00:00', ends: '04:00:00' })
       await flushPromises()
 
-      await wrapper.find('[data-test="back-button"]').trigger('click')
-      expect(push).toHaveBeenLastCalledWith({ name: 'Scheduled Outages' })
+      expect(backLinkTo(wrapper)).toEqual({ name: 'Scheduled Outages' })
       await wrapper.find('[data-test="cancel-bottom"]').trigger('click')
       expect(push).toHaveBeenLastCalledWith({ path: '/scheduled-outages' })
-      expect(push).toHaveBeenCalledTimes(2)
+      expect(push).toHaveBeenCalledTimes(1)
 
-      // the router runs onBeforeRouteLeave on those navigations (push is mocked here, so run it as the router
+      // the router runs onBeforeRouteLeave on those navigations (stubbed here, so run it as the router
       // would): with unsaved changes it asks first
       const stay = leaveGuard?.() as Promise<boolean>
       expect(vm.showLeaveConfirm).toBe(true)

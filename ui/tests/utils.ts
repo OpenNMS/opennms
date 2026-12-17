@@ -20,7 +20,7 @@
 /// License.
 ///
 import { OnmsDatePicker } from '@opennms/onms-ui'
-import { VueWrapper } from '@vue/test-utils'
+import { RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
 export const findByText = (wrap: any, selector: string, text: string) => {
@@ -55,4 +55,14 @@ export const setDutyTime = async (wrap: VueWrapper, dataTest: string, hhmm: stri
     value.setHours(Number.parseInt(hours, 10), Number.parseInt(minutes, 10), 0, 0)
   }
   await pickDate(wrap, dataTest, value)
+}
+
+// Where a navigating BackButton links to. It is a router-link, so with RouterLinkStub a click does
+// not navigate: read its `to` instead. Throws when there is no such link.
+export const backLinkTo = (wrap: VueWrapper) => {
+  const link = wrap.findAllComponents(RouterLinkStub).find(l => l.attributes('data-test') === 'back-button')
+  if (!link) {
+    throw new Error('no Back link')
+  }
+  return link.props('to')
 }
