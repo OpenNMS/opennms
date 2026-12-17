@@ -65,6 +65,7 @@ public class JMXDetector extends SyncAbstractDetector {
     private String m_username = "opennms";
     private String m_password = "OPENNMS";
     private String m_url;
+    private boolean m_rmiRegistrySsl = false;
 
     /**
      * <p>Constructor for JMXDetector.</p>
@@ -334,6 +335,14 @@ public class JMXDetector extends SyncAbstractDetector {
         m_url = url;
     }
 
+    public boolean isRmiRegistrySsl() {
+        return m_rmiRegistrySsl;
+    }
+
+    public void setRmiRegistrySsl(boolean rmiRegistrySsl) {
+        m_rmiRegistrySsl = rmiRegistrySsl;
+    }
+
     @Override
     protected void onInit() {
         // Do nothing by default
@@ -352,6 +361,7 @@ public class JMXDetector extends SyncAbstractDetector {
         props.put("type", getType());
         props.put("protocol", getProtocol());
         props.put("url", getUrl());
+        props.put("rmiRegistrySsl", String.valueOf(isRmiRegistrySsl()));
         // The runtime attributes contain the agent details pull from the JmxConfigDao
         props.putAll(runtimeAttributes);
 
