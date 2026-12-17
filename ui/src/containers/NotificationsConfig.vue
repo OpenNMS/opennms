@@ -3,16 +3,7 @@
     <PageHeader
       title="Configure Notifications"
       :back="{ label: 'Notifications', to: { name: 'Notifications' } }"
-    >
-      <template #controls>
-        <OnmsButton
-          variant="outlined"
-          label="View Notifications"
-          data-test="view-notifications-button"
-          @click="router.push('/notifications')"
-        />
-      </template>
-    </PageHeader>
+    />
 
     <NotificationsConfigTabs />
   </div>
@@ -20,20 +11,17 @@
 
 <script setup lang="ts">
 import { onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
-
-import { OnmsButton } from '@opennms/onms-ui'
 
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import NotificationsConfigTabs from '@/components/Notifications/NotificationsConfigTabs.vue'
+import { NOTIFICATIONS_HELP } from '@/components/Notifications/notificationsHelp'
 import { providePageHelp } from '@/composables/usePageHelp'
 import { useNotificationConfigStore } from '@/stores/notificationConfigStore'
 
-const router = useRouter()
 const notificationConfigStore = useNotificationConfigStore()
 
-// no page help: the Path Outages tab registers its own
-providePageHelp()
+// the Notifications page help; the Path Outages tab adds its own below it
+providePageHelp(NOTIFICATIONS_HELP)
 
 // The editor state lives in the store so it survives switching tabs; leaving
 // the page should land back on the tables next time.

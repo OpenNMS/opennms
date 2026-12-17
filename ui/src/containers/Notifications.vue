@@ -17,7 +17,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, markRaw, onMounted, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { OnmsButton } from '@opennms/onms-ui'
@@ -25,8 +25,8 @@ import { OnmsButton } from '@opennms/onms-ui'
 import { useEventListener, whenever } from '@vueuse/core'
 
 import NotificationsTable from '@/components/Notifications/NotificationsTable.vue'
-import NotificationsAbout from '@/components/Notifications/NotificationsAbout.vue'
 import NotificationQueriesCard from '@/components/Notifications/NotificationQueriesCard.vue'
+import { NOTIFICATIONS_HELP } from '@/components/Notifications/notificationsHelp'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { providePageHelp } from '@/composables/usePageHelp'
@@ -44,7 +44,7 @@ const notificationsStore = useNotificationsStore()
 const { adminRole } = useRole()
 const { withSpinner, report } = useActionFeedback()
 
-providePageHelp({ title: 'Notifications and Escalation', component: markRaw(NotificationsAbout) })
+providePageHelp(NOTIFICATIONS_HELP)
 
 // The default preset filters by the logged-in user; whoAmI is fetched
 // fire-and-forget at app startup, so wait for it or the first query would

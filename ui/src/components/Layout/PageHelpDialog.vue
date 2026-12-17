@@ -7,26 +7,36 @@
     data-test="page-help-dialog"
     @update:visible="(value: boolean) => emit('update:visible', value)"
   >
-    <div class="about-content">
-      <template v-if="page && section">
-        <OnmsTogglePanel
-          v-model:collapsed="pageCollapsed"
-          :header="`About ${pageTitle}`"
-          data-test="page-help-page-panel"
-        >
+    <div
+      v-if="page && section"
+      class="about-stack"
+      data-test="page-help-stack"
+    >
+      <OnmsTogglePanel
+        v-model:collapsed="pageCollapsed"
+        :header="`About ${page.title}`"
+        data-test="page-help-page-panel"
+      >
+        <div class="about-content">
           <component
             :is="page.component"
             v-bind="page.props"
           />
-        </OnmsTogglePanel>
+        </div>
+      </OnmsTogglePanel>
+      <div class="about-content">
         <component
           :is="section.component"
           v-bind="section.props"
         />
-      </template>
+      </div>
+    </div>
+    <div
+      v-else-if="section ?? page"
+      class="about-content"
+    >
       <component
         :is="(section ?? page)!.component"
-        v-else-if="section ?? page"
         v-bind="(section ?? page)!.props"
       />
     </div>
@@ -39,7 +49,9 @@ import { OnmsDialog, OnmsTogglePanel } from '@opennms/onms-ui'
 import type { PageHelpEntry } from '@/types'
 
 // The page's help dialog. When a tab supplies its own `section` help alongside
-// the page's, the page help sits in a collapsed panel on top so it stays reachable.
+// the page's, the page help sits in a collapsed panel on top so it stays reachable
+// (headed by its own title, as the page's `i` names it), and the section help goes below it. Each keeps its own help row, so a help's
+// side-by-side `.help-section` columns still work.
 const props = defineProps<{
   visible: boolean
   pageTitle: string
@@ -61,6 +73,13 @@ watch(() => props.visible, (visible) => {
 </script>
 
 <style scoped lang="scss">
+// the page panel on top, the section help under it, both full width
+.about-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
 .about-content {
   display: flex;
   gap: 2.5rem;
@@ -68,7 +87,7 @@ watch(() => props.visible, (visible) => {
 
   :deep(.help-section) {
     flex: 1;
-    min-width: 320px;
+    min-width: 20rem;
   }
 
   :deep(.section-title) {

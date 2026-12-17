@@ -69,7 +69,12 @@ describe('NotificationsConfig.vue', () => {
     expect(header.props('title')).toBe('Configure Notifications')
     expect(header.props('back')).toEqual({ label: 'Notifications', to: { name: 'Notifications' }})
     expect(header.props('crumbs')).toBeUndefined()
-    expect(wrapper.find('[data-test="view-notifications-button"]').exists()).toBe(true)
+  })
+
+  it('has no View Notifications control, since Back already goes there', async () => {
+    await mountPage()
+
+    expect(wrapper.find('[data-test="view-notifications-button"]').exists()).toBe(false)
   })
 
   it('shows the Path Outages help in the page header only while that tab is selected', async () => {
@@ -80,6 +85,20 @@ describe('NotificationsConfig.vue', () => {
     await wrapper.find('[data-test="tab-general"]').trigger('click')
     await flushPromises()
 
-    expect(helpButton().exists()).toBe(false)
+    expect(helpButton().attributes('aria-label')).toBe('About Notifications and Escalation')
+  })
+
+  it('opens the combined help on Path Outages: the page help in a panel, the tab help below it', async () => {
+    await mountPage({ tab: 'path-outages' })
+
+    await helpButton().trigger('click')
+    await flushPromises()
+
+    const stack = document.body.querySelector('[data-test="page-help-dialog"] [data-test="page-help-stack"]')
+    expect(stack).not.toBeNull()
+    const [panel, sectionHelp] = Array.from(stack!.children)
+    expect(panel?.getAttribute('data-test')).toBe('page-help-page-panel')
+    expect(panel?.textContent).toContain('About Notifications and Escalation')
+    expect(sectionHelp?.querySelector('.path-outages-help')).not.toBeNull()
   })
 })

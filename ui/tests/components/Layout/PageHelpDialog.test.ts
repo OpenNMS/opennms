@@ -71,9 +71,28 @@ describe('PageHelpDialog', () => {
   it('puts the page help in a collapsed panel above the section help', async () => {
     await mountDialog({ page, section })
     expect(panel()).not.toBeNull()
-    expect(panel()?.textContent).toContain('About Manage SNMP Configuration')
+    expect(panel()?.textContent).toContain('About Page')
     expect(expanded()).toBe('false')
     expect(body().querySelector('.section-help')).not.toBeNull()
+  })
+
+  it('stacks the section help under the page panel, not beside it in the help row', async () => {
+    await mountDialog({ page, section })
+    const stack = body().querySelector('[data-test=page-help-stack]')
+    expect(stack).not.toBeNull()
+    // the panel and the section help are the column's two children, in that order
+    const [first, second] = Array.from(stack!.children)
+    expect(first).toBe(panel())
+    expect(second?.classList.contains('about-content')).toBe(true)
+    expect(second?.querySelector('.section-help')).not.toBeNull()
+    // the page help in the panel keeps its own help row, for its multi-column sections
+    expect(panel()?.querySelector('.about-content .page-help')).not.toBeNull()
+  })
+
+  it('renders a single entry straight in the help row, without the stack', async () => {
+    await mountDialog({ page })
+    expect(body().querySelector('[data-test=page-help-stack]')).toBeNull()
+    expect(body().querySelector('.about-content > .page-help')).not.toBeNull()
   })
 
   it('collapses the page panel again when reopened', async () => {
