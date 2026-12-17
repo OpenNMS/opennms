@@ -24,6 +24,8 @@ package org.opennms.smoketest.ui;
 import static org.awaitility.Awaitility.await;
 import static org.junit.Assert.assertEquals;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -188,6 +190,19 @@ public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
         getDriver().get(getBaseUrlInternal() + "opennms/element/interface.jsp?ipinterfaceid=" + ipInterfaceId);
 
         waitForInterfacePage(IP);
+    }
+
+    /**
+     * The legacy URL carries a scoped address in its query; the redirect puts it in the Vue page's
+     * path, with the '%' as '%25'. The page must load that scope's interface, not the other one's.
+     */
+    @Test
+    public void legacyUrlRedirectsAScopedIpv6AddressToItsPage() {
+        getDriver().get(getBaseUrlInternal() + "opennms/element/interface.jsp?node=" + nodeId
+                + "&intf=" + URLEncoder.encode(SCOPED_IP, StandardCharsets.UTF_8));
+
+        waitForDataTest("ip-interface-status");
+        waitForInterfacePage(SCOPED_IP);
     }
 
     @Test
