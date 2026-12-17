@@ -1,0 +1,53 @@
+<template>
+  <OnmsButton
+    v-onms-tooltip="`Back to ${label}`"
+    variant="text"
+    class="back-button"
+    :aria-label="`Back to ${label}`"
+    data-test="back-button"
+    @click="onClick"
+  >
+    <OnmsIcon
+      :icon="ChevronLeft"
+      size="1.25rem"
+    />
+    <span>{{ label }}</span>
+  </OnmsButton>
+</template>
+
+<script setup lang="ts">
+import { useRouter, type RouteLocationRaw } from 'vue-router'
+import { OnmsButton, OnmsIcon } from '@opennms/onms-ui'
+import ChevronLeft from '@opennms/onms-ui/icons/navigation/ChevronLeft.vue'
+
+// A "Back to <label>" link. With `to` it navigates there; otherwise it emits
+// `click` so the owner (e.g. an in-tab editor) can close itself.
+const props = defineProps<{
+  label: string
+  to?: RouteLocationRaw
+}>()
+
+const emit = defineEmits<{
+  click: []
+}>()
+
+const router = useRouter()
+
+const onClick = () => {
+  if (props.to) {
+    router.push(props.to)
+  } else {
+    emit('click')
+  }
+}
+</script>
+
+<style scoped lang="scss">
+.back-button {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--onms-clickable-normal);
+  gap: 0.25rem;
+  padding-left: 0;
+}
+</style>
