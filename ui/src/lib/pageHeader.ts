@@ -23,12 +23,6 @@
 
 import type { PageCrumb } from '@/types'
 
-export const CRUMB_TOOLTIP_THRESHOLD = 24
-
-/** The full label when it is long enough to be truncated visually, else undefined. */
-export const crumbTooltip = (label: string): string | undefined =>
-  label.length > CRUMB_TOOLTIP_THRESHOLD ? label : undefined
-
 export type TrailItem =
   | { kind: 'crumb'; crumb: PageCrumb; current: boolean }
   | { kind: 'fold'; hidden: PageCrumb[] }

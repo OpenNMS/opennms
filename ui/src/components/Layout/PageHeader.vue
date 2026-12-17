@@ -46,25 +46,25 @@
                 >…</span>
                 <span
                   v-else-if="item.current"
-                  v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                  v-onms-tooltip="truncated.has(item.crumb.label) ? item.crumb.label : undefined"
                   class="crumb crumb-current"
                   aria-current="page"
                 >{{ item.crumb.label }}</span>
                 <router-link
                   v-else-if="item.crumb.to"
-                  v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                  v-onms-tooltip="truncated.has(item.crumb.label) ? item.crumb.label : undefined"
                   class="crumb crumb-link"
                   :to="item.crumb.to"
                 >{{ item.crumb.label }}</router-link>
                 <a
                   v-else-if="item.crumb.href"
-                  v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                  v-onms-tooltip="truncated.has(item.crumb.label) ? item.crumb.label : undefined"
                   class="crumb crumb-link"
                   :href="item.crumb.href"
                 >{{ item.crumb.label }}</a>
                 <span
                   v-else
-                  v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                  v-onms-tooltip="truncated.has(item.crumb.label) ? item.crumb.label : undefined"
                   class="crumb crumb-text"
                 >{{ item.crumb.label }}</span>
               </li>
@@ -126,7 +126,7 @@ import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
 import BackButton from '@/components/Layout/BackButton.vue'
 import PageHelpDialog from '@/components/Layout/PageHelpDialog.vue'
 import { injectPageHelp } from '@/composables/usePageHelp'
-import { buildTrail, crumbTooltip } from '@/lib/pageHeader'
+import { buildTrail } from '@/lib/pageHeader'
 import type { PageBack, PageCrumb } from '@/types'
 
 // The page's header: an optional slim bar (Back + breadcrumb trail + help toolstrip),
@@ -177,6 +177,22 @@ const trailItems = computed(() => buildTrail(props.crumbs ?? [], folded.value))
 // the full trail's width, measured while it was last unfolded
 let fullWidth = 0
 
+// the labels of the crumbs cut off by their width, which show their full label as a tooltip
+const truncated = ref(new Set<string>())
+
+const measureTruncation = () => {
+  const crumbs = trailRef.value?.querySelectorAll<HTMLElement>('.crumb:not(.crumb-fold)') ?? []
+  const labels = new Set<string>()
+  crumbs.forEach((el) => {
+    if (el.scrollWidth > el.clientWidth) {
+      labels.add(el.textContent ?? '')
+    }
+  })
+  if (labels.size !== truncated.value.size || [...labels].some(label => !truncated.value.has(label))) {
+    truncated.value = labels
+  }
+}
+
 // fold the middle crumbs only when the full trail does not fit, and unfold when it fits again
 const checkFit = () => {
   const el = trailRef.value
@@ -191,7 +207,14 @@ const checkFit = () => {
   } else if (el.clientWidth >= fullWidth) {
     folded.value = false
   }
+  measureTruncation()
 }
+
+// folding changes which crumbs render, so measure them again once they have
+watch(folded, async () => {
+  await nextTick()
+  measureTruncation()
+})
 
 useResizeObserver(trailRef, checkFit)
 

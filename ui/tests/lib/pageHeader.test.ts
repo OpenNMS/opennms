@@ -22,20 +22,10 @@
 
 
 import { describe, expect, it } from 'vitest'
-import { buildTrail, crumbTooltip } from '@/lib/pageHeader'
+import { buildTrail } from '@/lib/pageHeader'
 import type { PageCrumb } from '@/types'
 
 const [A, B, C, D, E] = ['A', 'B', 'C', 'D', 'E'].map((label): PageCrumb => ({ label, to: `/${label}` }))
-
-describe('crumbTooltip', () => {
-  it('returns undefined at the threshold', () => {
-    expect(crumbTooltip('a'.repeat(24))).toBeUndefined()
-  })
-
-  it('returns the label above the threshold', () => {
-    expect(crumbTooltip('a'.repeat(25))).toBe('a'.repeat(25))
-  })
-})
 
 describe('buildTrail', () => {
   it('returns every crumb when unfolded, only the last current', () => {

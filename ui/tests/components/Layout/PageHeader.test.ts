@@ -133,11 +133,24 @@ describe('PageHeader', () => {
     expect(wrapper.find('.page-header-divider').exists()).toBe(true)
   })
 
-  it('binds the full label of a long crumb as its tooltip', () => {
-    const long = 'n'.repeat(60)
+  it('shows the full label as a tooltip only on a crumb its width cuts off', async () => {
+    // Happy-DOM has no layout: the wide crumb reports more content than its box. Twenty wide letters
+    // overflow the crumb's width, though a character count would call them short.
+    const long = 'W'.repeat(20)
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+      return this.textContent === long ? 300 : 50
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'OL' ? 1000 : (this.textContent === long ? 200 : 50)
+    })
     const wrapper = mountHeader({ crumbs: [{ label: 'Nodes', to: { name: 'Nodes' }}, { label: long }], stubTooltip: true })
+    resize.callbacks.forEach(callback => callback())
+    await nextTick()
+
     const items = wrapper.findAll('[data-test=page-trail] li')
     expect(items[items.length - 1]!.find('[aria-current=page]').attributes('data-tooltip')).toBe(long)
+    expect(items[0]!.find('.crumb').attributes('data-tooltip')).toBe('undefined')
+    vi.restoreAllMocks()
   })
 
   it('shows no toolstrip without a help provider', () => {
