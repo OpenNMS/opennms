@@ -88,11 +88,6 @@ public class ReflectedXssIT extends OpenNMSSeleniumIT {
     }
 
     @Test
-    public void testNewInterface() {
-        assertNoScriptRuns("admin/newInterface.jsp?action=redo&ipAddress=" + enc(HTML));
-    }
-
-    @Test
     public void testHomePageMap() {
         assertNoScriptRuns("index.jsp?mapId=" + enc(HTML));
         assertNoScriptRuns("index.jsp?height=" + enc(NG));

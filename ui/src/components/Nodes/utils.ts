@@ -257,7 +257,7 @@ export const ipInterfaceRouteWithId = (
  * read-only legacy, written by nothing in the tree today.
  *
  * 'A' is the odd one. It is the ifservices code for Managed, and it appears in ipinterface
- * queries (GetInterfacesServlet, GetNodesServlet, AddNewInterfaceServlet) that look copy-pasted
+ * queries (GetInterfacesServlet, GetNodesServlet) that look copy-pasted
  * from the service ones, so nothing should ever write it here. It is listed rather than left to
  * the fallback below only to record that it is reachable and that we know it is wrong.
  */

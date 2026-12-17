@@ -54,7 +54,6 @@ public class AdminPageIT extends OpenNMSSeleniumIT {
 
     private final String[][] m_adminPageEntriesAll = new String[][] {
         // OpenNMS System
-        new String[] { "System Configuration", "//span[text()='OpenNMS Configuration']" },
         new String[] { "Configure Users", "//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Manage Users']" },
         new String[] { "Configure Groups", "//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Manage Groups']" },
         new String[] { "Configure On-Call Roles", "//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Manage On-Call Roles']" },
@@ -67,7 +66,6 @@ public class AdminPageIT extends OpenNMSSeleniumIT {
         new String[] { "Configure Discovery", "//span[text()='General Settings']" },
         new String[] { "Run Single Discovery Scan", "//span[text()='Exclude Ranges']" },
         new String[] { "Configure SNMP Community Names by IP Address", "//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Manage SNMP Configuration']" },
-        new String[] { "Manually Add an Interface", "//span[text()='Enter IP Address']" },
         new String[] { "Delete Nodes", "//span[text()='Delete Nodes']" },
         new String[] { "Configure External Requisitions", "//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='External Requisitions and Thread Pools']" },
         new String[] { "Configure Geocoder Service", "//div/nav/ol/li[text()='Geocoder Configuration']" },

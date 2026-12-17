@@ -42,12 +42,6 @@
 
 <script type="text/javascript" >
 
-    function addInterfacePost()
-    {
-        document.addInterface.action = "admin/newInterface.jsp?action=new";
-        document.addInterface.submit();
-    }
-
     function deletePost()
     {
         document.deleteNodes.submit();
@@ -94,10 +88,6 @@
     <input type="hidden"/>
 </form>
 
-<form method="post" name="addInterface">
-    <input type="hidden"/>
-</form>
-
 <form method="post" name="deleteNodes" action="admin/deleteNodes">
     <input type="hidden"/>
 </form>
@@ -114,7 +104,6 @@
       </div>
       <div class="card-body">
         <ul class="list-unstyled mb-0">
-            <li><a href="admin/sysconfig.jsp">System Configuration</a></li>
             <li><a href="ui/index.html#/admin/users">Configure Users</a></li>
             <li><a href="ui/index.html#/admin/groups">Configure Groups</a></li>
             <li><a href="ui/index.html#/admin/oncall-roles">Configure On-Call Roles</a></li>
@@ -139,7 +128,6 @@
             <li><a href="admin/discovery/edit-config.jsp">Configure Discovery</a></li>
             <li><a href="admin/discovery/edit-scan.jsp">Run Single Discovery Scan</a></li>
             <li><a href="ui/index.html#/snmp-config">Configure SNMP Community Names by IP Address</a></li>
-            <li><a href="javascript:addInterfacePost()">Manually Add an Interface</a></li>
             <li><a href="javascript:deletePost()">Delete Nodes</a></li>
             <li><a href="ui/index.html#/configuration">Configure External Requisitions</a></li>
             <li><a href="admin/geoservice/index.jsp">Configure Geocoder Service</a></li>
@@ -289,11 +277,6 @@
 
         <p><b>Configure Discovery</b>: Set up the IP addresses (individual addresses and/or ranges) that you want OpenNMS
             to scan periodically in order to detect new nodes.
-        </p>
-
-        <p><b>Manually Add an Interface</b>: Trigger a scan of an IPv4 or IPv6 interface. If the 
-            IP address of the interface is contained in the IP address tables of an existing node, 
-            the interface will be added into the node. Otherwise, a new node will be created.
         </p>
 
         <p><b>Delete Nodes</b>: Permanently delete nodes from the database.

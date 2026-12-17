@@ -89,6 +89,7 @@ import { OnmsIcon } from '@opennms/onms-ui'
 import Database from '@opennms/onms-ui/icons/network/Database.vue'
 import DesktopWindows from '@opennms/onms-ui/icons/hardware/DesktopWindows.vue'
 import ExitToApp from '@opennms/onms-ui/icons/action/ExitToApp.vue'
+import Configuration from '@opennms/onms-ui/icons/network/Configuration.vue'
 import Microservices from '@opennms/onms-ui/icons/network/Microservices.vue'
 import Server from '@opennms/onms-ui/icons/network/Server.vue'
 
@@ -106,6 +107,28 @@ const menuStore = useMenuStore()
 const about = ref<AboutInfo | null>(null)
 const loadError = ref<string | null>(null)
 const clientTime = new Date().toString()
+const UNSPECIFIED = 'Unspecified'
+
+// undefined while loading, null when the status is unavailable
+const runningServices = ref<string[] | null | undefined>(undefined)
+
+const runningServicesLabel = computed(() => {
+  const services = runningServices.value
+  if (services === undefined) {
+    return 'Loading...'
+  }
+  return services ? services.join(', ') || 'None' : 'Unknown'
+})
+
+// fetched apart from the rest so a slow status lookup does not hold up the page
+const loadRunningServices = async () => {
+  // /rest/info answers a failed status lookup with an empty map
+  const services = ((await API.getInfo()).services ?? {}) as Record<string, string>
+  const names = Object.keys(services)
+  runningServices.value = names.length
+    ? names.filter(name => services[name] === 'running').sort()
+    : null
+}
 
 // both are computed by the server; the menu's copy covers a failed /about load
 const copyrightDates = computed(() => about.value?.copyrightDates ?? menuStore.mainMenu?.copyrightDates)
@@ -163,6 +186,26 @@ const detailGroups = computed<DetailGroup[]>(() => {
         ]
       }
     )
+    const c = a.configuration
+    if (c) {
+      const enabled = (value: boolean) => value ? 'Enabled' : 'Disabled'
+      groups.push({
+        title: 'Configuration',
+        icon: Configuration,
+        rows: [
+          { label: 'Home Directory', value: c.homeDirectory ?? 'Unknown' },
+          { label: 'Reports Directory', value: c.reportsDirectory ?? 'Unknown' },
+          { label: 'RRD Store by Group', value: enabled(c.storeByGroup) },
+          { label: 'RRD Store by Foreign Source', value: enabled(c.storeByForeignSource) },
+          { label: 'Jetty HTTP Host', value: c.jettyHttpHost ?? UNSPECIFIED },
+          { label: 'Jetty HTTP Port', value: c.jettyHttpPort ?? UNSPECIFIED },
+          { label: 'Jetty HTTPS Host', value: c.jettyHttpsHost ?? UNSPECIFIED },
+          { label: 'Jetty HTTPS Port', value: c.jettyHttpsPort ?? UNSPECIFIED },
+          { label: 'Syslog Port', value: c.syslogPort?.toString() ?? 'Unknown' },
+          { label: 'Running Services', value: runningServicesLabel.value }
+        ]
+      })
+    }
   }
   groups.push({
     title: 'Your browser',
@@ -186,6 +229,9 @@ onMounted(async () => {
   const result = await API.getAbout()
   if (result.success && result.payload) {
     about.value = result.payload
+    if (result.payload.configuration) {
+      loadRunningServices()
+    }
   } else {
     loadError.value = result.message
   }

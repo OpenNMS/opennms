@@ -22,7 +22,9 @@
 package org.opennms.web.rest.v2;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -34,16 +36,23 @@ import java.time.LocalDate;
 
 import javax.servlet.ServletContext;
 import javax.sql.DataSource;
+import javax.ws.rs.core.SecurityContext;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.opennms.core.resource.Vault;
+import org.opennms.web.api.Authentication;
 import org.opennms.web.rest.v2.AboutRestService.AboutDTO;
+import org.opennms.web.rest.v2.AboutRestService.ConfigurationDTO;
 
 public class AboutRestServiceTest {
 
-    private static final String[] VAULT_KEYS = { "version.display" };
+    private static final String[] VAULT_KEYS = {
+            "version.display", "opennms.home", "opennms.report.dir", "org.opennms.rrd.storeByGroup",
+            "org.opennms.netmgt.jetty.host", "org.opennms.netmgt.jetty.port",
+            "org.opennms.netmgt.jetty.https-host", "org.opennms.netmgt.jetty.https-port"
+    };
 
     @Before
     public void setUp() {
@@ -74,7 +83,7 @@ public class AboutRestServiceTest {
 
         final AboutRestService service = new AboutRestService();
         service.setDataSource(() -> ds);
-        final AboutDTO about = service.getAbout(servletContext);
+        final AboutDTO about = service.getAbout(servletContext, null);
 
         assertEquals("38.0.0-SNAPSHOT", about.getDisplayVersion());
         assertEquals("2002-" + LocalDate.now().getYear(), about.getCopyrightDates());
@@ -85,6 +94,61 @@ public class AboutRestServiceTest {
         assertNotNull(about.getServerTime());
         assertNotNull(about.getTimeSeriesStrategy());
         assertTrue(about.getIpcStrategy().startsWith("Sink: "));
+        assertNull(about.getConfiguration());
+    }
+
+    @Test
+    public void reportsTheInstanceConfigurationToAdministratorsOnly() throws SQLException {
+        Vault.getProperties().setProperty("opennms.home", "/opt/opennms");
+        Vault.getProperties().setProperty("opennms.report.dir", "/opt/opennms/share/reports");
+        Vault.getProperties().setProperty("org.opennms.rrd.storeByGroup", "true");
+        Vault.getProperties().setProperty("org.opennms.netmgt.jetty.host", "127.0.0.1");
+        Vault.getProperties().setProperty("org.opennms.netmgt.jetty.port", "8981");
+        Vault.getProperties().setProperty("org.opennms.netmgt.jetty.https-host", "192.0.2.1");
+        Vault.getProperties().setProperty("org.opennms.netmgt.jetty.https-port", "8443");
+
+        final DataSource ds = mock(DataSource.class);
+        when(ds.getConnection()).thenThrow(new SQLException("connection refused"));
+        final AboutRestService service = new AboutRestService();
+        service.setDataSource(() -> ds);
+        service.setSyslogPort(() -> 10514);
+
+        final SecurityContext user = mock(SecurityContext.class);
+        assertNull(service.getAbout(null, user).getConfiguration());
+
+        final SecurityContext admin = mock(SecurityContext.class);
+        when(admin.isUserInRole(Authentication.ROLE_ADMIN)).thenReturn(true);
+        final ConfigurationDTO config = service.getAbout(null, admin).getConfiguration();
+
+        assertEquals("/opt/opennms", config.getHomeDirectory());
+        assertEquals("/opt/opennms/share/reports", config.getReportsDirectory());
+        assertTrue(config.isStoreByGroup());
+        assertFalse(config.isStoreByForeignSource());
+        assertEquals("127.0.0.1", config.getJettyHttpHost());
+        assertEquals("8981", config.getJettyHttpPort());
+        assertEquals("192.0.2.1", config.getJettyHttpsHost());
+        assertEquals("8443", config.getJettyHttpsPort());
+        assertEquals(Integer.valueOf(10514), config.getSyslogPort());
+    }
+
+    @Test
+    public void omitsConfigurationValuesThatFailToLoad() throws SQLException {
+        final DataSource ds = mock(DataSource.class);
+        when(ds.getConnection()).thenThrow(new SQLException("connection refused"));
+        final AboutRestService service = new AboutRestService();
+        service.setDataSource(() -> ds);
+        service.setSyslogPort(() -> { throw new IllegalStateException("no syslogd configuration"); });
+
+        final SecurityContext admin = mock(SecurityContext.class);
+        when(admin.isUserInRole(Authentication.ROLE_ADMIN)).thenReturn(true);
+        final ConfigurationDTO config = service.getAbout(null, admin).getConfiguration();
+
+        assertNull(config.getSyslogPort());
+        // unset properties are reported as unset, without jetty.xml's defaults
+        assertNull(config.getJettyHttpHost());
+        assertNull(config.getJettyHttpPort());
+        assertNull(config.getJettyHttpsHost());
+        assertNull(config.getJettyHttpsPort());
     }
 
     @Test
@@ -93,7 +157,7 @@ public class AboutRestServiceTest {
         when(ds.getConnection()).thenThrow(new SQLException("connection refused"));
         final AboutRestService service = new AboutRestService();
         service.setDataSource(() -> ds);
-        final AboutDTO about = service.getAbout(null);
+        final AboutDTO about = service.getAbout(null, null);
 
         assertEquals("Unknown", about.getDatabaseType());
         assertEquals("Unknown", about.getDatabaseVersion());
