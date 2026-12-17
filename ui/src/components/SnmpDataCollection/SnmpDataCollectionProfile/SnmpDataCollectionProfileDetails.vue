@@ -1,7 +1,7 @@
 <template>
   <div class="snmp-data-collection-profile-page">
     <PageHeader
-      :title="isCreateMode ? 'Create New Profile' : store.selectedProfile?.name ? `Profile details for: ${store.selectedProfile.name}` : 'Profile Details'"
+      :title="heading"
       :back="{ label: 'SNMP Data Collection', to: { name: 'SNMP Data Collection' } }"
     >
       <template
@@ -23,87 +23,84 @@
       </template>
     </PageHeader>
     <template v-if="store.selectedProfile">
-    <div
-      class="snmp-data-collection-profile-details"
-    >
-      <TableCard class="content">
-        <OnmsTabs v-model:value="activeTab" class="tabs">
-          <OnmsTabList>
-            <OnmsTab :value="0">Profile Details</OnmsTab>
-            <OnmsTab :value="1">Sources</OnmsTab>
-            <OnmsTab :value="2">RRD Settings</OnmsTab>
-          </OnmsTabList>
-          <OnmsTabPanels>
-            <OnmsTabPanel :value="0">
-              <ProfileDetailsTab
-                :configDetails="configDetailsModel"
-                @update:configDetails="onConfigDetailsUpdate"
-                :isCreateMode="isCreateMode"
-                :errors="errors"
-              />
-            </OnmsTabPanel>
-            <OnmsTabPanel :value="1">
-              <ProfileSourcesTab
-                :sources="localSourceNames"
-                @update:sources="localSourceNames = $event"
-              />
-            </OnmsTabPanel>
-            <OnmsTabPanel :value="2">
-              <ProfileRrdSettingsTab
-                :rrdSettings="rrdSettingsModel"
-                @update:rrdSettings="onRrdSettingsUpdate"
-                :errors="errors"
-              />
-            </OnmsTabPanel>
-          </OnmsTabPanels>
-        </OnmsTabs>
+      <div
+        class="snmp-data-collection-profile-details"
+      >
+        <TableCard class="content">
+          <OnmsTabs v-model:value="activeTab" class="tabs">
+            <OnmsTabList>
+              <OnmsTab :value="0">Profile Details</OnmsTab>
+              <OnmsTab :value="1">Sources</OnmsTab>
+              <OnmsTab :value="2">RRD Settings</OnmsTab>
+            </OnmsTabList>
+            <OnmsTabPanels>
+              <OnmsTabPanel :value="0">
+                <ProfileDetailsTab
+                  :configDetails="configDetailsModel"
+                  @update:configDetails="onConfigDetailsUpdate"
+                  :isCreateMode="isCreateMode"
+                  :errors="errors"
+                />
+              </OnmsTabPanel>
+              <OnmsTabPanel :value="1">
+                <ProfileSourcesTab
+                  :sources="localSourceNames"
+                  @update:sources="localSourceNames = $event"
+                />
+              </OnmsTabPanel>
+              <OnmsTabPanel :value="2">
+                <ProfileRrdSettingsTab
+                  :rrdSettings="rrdSettingsModel"
+                  @update:rrdSettings="onRrdSettingsUpdate"
+                  :errors="errors"
+                />
+              </OnmsTabPanel>
+            </OnmsTabPanels>
+          </OnmsTabs>
 
-        <div class="action-row">
-          <OnmsButton
-            variant="outlined"
-            data-test="cancel-button"
-            @click="goBack"
-          >
-            Cancel
-          </OnmsButton>
-          <OnmsButton
-            v-if="!isCreateMode"
-            variant="outlined"
-            data-test="delete-button"
-            @click="openDeleteCollectionProfileDialog"
-          >
-            Delete Profile
-          </OnmsButton>
-          <OnmsButton
-            data-test="save-button"
-            :disabled="isSaveDisabled"
-            @click="saveProfile"
-          >
-            {{ isCreateMode ? 'Create Profile' : 'Save Profile' }}
-          </OnmsButton>
-        </div>
-      </TableCard>
-    </div>
-    <OnmsConfirmationDialog
-      :visible="showDeleteConfirmation"
-      title="Delete Profile"
-      actionButtonText="Delete"
-      @ok="confirmDelete"
-      @cancel="cancelDelete"
-    >
-      <template #content>
-        <p>Are you sure you want to delete the profile <strong>{{ store.selectedProfile?.name }}</strong>? This action cannot be undone.</p>
-      </template>
-    </OnmsConfirmationDialog>
+          <div class="action-row">
+            <OnmsButton
+              variant="outlined"
+              data-test="cancel-button"
+              @click="goBack"
+            >
+              Cancel
+            </OnmsButton>
+            <OnmsButton
+              v-if="!isCreateMode"
+              variant="outlined"
+              data-test="delete-button"
+              @click="openDeleteCollectionProfileDialog"
+            >
+              Delete Profile
+            </OnmsButton>
+            <OnmsButton
+              data-test="save-button"
+              :disabled="isSaveDisabled"
+              @click="saveProfile"
+            >
+              {{ isCreateMode ? 'Create Profile' : 'Save Profile' }}
+            </OnmsButton>
+          </div>
+        </TableCard>
+      </div>
+      <OnmsConfirmationDialog
+        :visible="showDeleteConfirmation"
+        title="Delete Profile"
+        actionButtonText="Delete"
+        @ok="confirmDelete"
+        @cancel="cancelDelete"
+      >
+        <template #content>
+          <p>Are you sure you want to delete the profile <strong>{{ store.selectedProfile?.name }}</strong>? This action cannot be undone.</p>
+        </template>
+      </OnmsConfirmationDialog>
     </template>
     <div
       v-else
       class="not-found-container"
     >
       <p>No data found.</p>
-      <OnmsButton @click="goBack">
-        Go Back
-      </OnmsButton>
     </div>
   </div>
 </template>
@@ -134,6 +131,14 @@ const snackbar = useSnackbar()
 
 const mode = ref<CreateEditMode>(CreateEditMode.Edit)
 const isCreateMode = computed(() => mode.value === CreateEditMode.Create)
+
+const heading = computed(() => {
+  if (isCreateMode.value) {
+    return 'Create New Profile'
+  }
+  const name = store.selectedProfile?.name
+  return name ? `Profile details for: ${name}` : 'Profile Details'
+})
 
 // Only the route's own profile: the store outlives the page and still holds the last one.
 usePageTitle(() => {

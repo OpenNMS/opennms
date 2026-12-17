@@ -1,7 +1,7 @@
 <template>
   <div class="snmp-data-collection-source-detail">
     <PageHeader
-      :title="isCreateMode ? 'Create New Source' : store.selectedCollectionSource?.name ? `Source Details for ${store.selectedCollectionSource.name}` : 'Source Details'"
+      :title="heading"
       :back="{ label: 'SNMP Data Collection', to: { name: 'SNMP Data Collection' } }"
     >
       <template
@@ -167,10 +167,6 @@
       class="not-found-container"
     >
       <p>No data found.</p>
-      <OnmsButton
-        label="Go Back"
-        @click="router.push({ name: 'SNMP Data Collection' })"
-      />
     </div>
     <DeleteConfirmationDialog
       :visible="isDeleteDialogVisible"
@@ -232,6 +228,14 @@ const isProfilesDrawerVisible = ref(false)
 
 const mode = ref<CreateEditMode>(CreateEditMode.Edit)
 const isCreateMode = computed(() => mode.value === CreateEditMode.Create)
+
+const heading = computed(() => {
+  if (isCreateMode.value) {
+    return 'Create New Source'
+  }
+  const name = store.selectedCollectionSource?.name
+  return name ? `Source Details for ${name}` : 'Source Details'
+})
 
 // Only the route's own source: the store outlives the page and still holds the last one until the fetch lands.
 usePageTitle(() => {
