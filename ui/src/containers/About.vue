@@ -1,14 +1,10 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
+  <PageHeader title="About" />
 
   <div class="about">
     <header class="hero">
       <div class="hero-text">
-        <h1 class="product">{{ productName }}</h1>
+        <h2 class="product">{{ productName }}</h2>
         <div v-if="about" class="version" data-test="version">{{ about.displayVersion }}</div>
       </div>
       <a
@@ -94,22 +90,16 @@ import ExitToApp from '@opennms/onms-ui/icons/action/ExitToApp.vue'
 import Microservices from '@opennms/onms-ui/icons/network/Microservices.vue'
 import Server from '@opennms/onms-ui/icons/network/Server.vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { docsBaseUrl } from '@/lib/docs'
 import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { AboutInfo } from '@/types/about'
 
 // legacy webapp images, relative to /opennms/ui/; bound so Vite does not try to bundle them
 const OSI_IMAGE = '../images/osi-certified.png'
 
 const menuStore = useMenuStore()
-
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu?.homeUrl, isAbsoluteLink: true },
-  { label: 'About', to: '/about', position: 'last' }
-])
 
 const about = ref<AboutInfo | null>(null)
 const loadError = ref<string | null>(null)

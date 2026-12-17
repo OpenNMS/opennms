@@ -2,7 +2,7 @@ import SnmpDataCollection from '@/containers/SnmpDataCollection.vue'
 import { useMenuStore } from '@/stores/menuStore'
 import { useSnmpDataCollectionStore } from '@/stores/snmpDataCollectionStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, VueWrapper, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -33,7 +33,7 @@ const stubs = {
   SnmpDataCollectionSourcesTable: true,
   SnmpDataCollectionSourceImport: true,
   SnmpDataCollectionProfilesTable: true,
-  BreadCrumbs: true
+  RouterLink: RouterLinkStub
 }
 
 describe('SnmpDataCollection.vue (container)', () => {

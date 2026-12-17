@@ -63,6 +63,11 @@
   // Keyboard focus on an outage segment. Fixed and dark for the same reason as the edge: it has to
   // read against three light fills, in either theme.
   --onms-timeline-focus: #10131f;
+
+  // Rendered height of a PageHeader with no bar (title row only: 2rem title line-height plus the
+  // 1rem bottom margin). Full-height layouts subtract it from the viewport. Top-level pages never
+  // show the bar; pages with a Back/trail bar are taller and must not use this token.
+  --onms-page-header-height: 3rem;
 }
 
 .open-light {

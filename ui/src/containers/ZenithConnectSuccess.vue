@@ -1,17 +1,10 @@
 <template>
   <div class="card">
-    <div class="onms-row">
-      <div class="onms-col-12">
-        <BreadCrumbs :items="breadcrumbs" />
-      </div>
-    </div>
+    <PageHeader title="Zenith Connect Success" />
     <div class="onms-row">
       <div class="onms-col-12">
         <div class="zc-container">
           <div class="content-container">
-            <div class="title-search">
-              <span class="title">Zenith Connect Success</span>
-            </div>
             <div>
               <div>Connection response:</div>
               <div class="spacer-medium"></div>
@@ -56,14 +49,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { v2 } from '@/services/axiosInstances'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { OnmsButton, OnmsColumn, OnmsTable } from '@opennms/onms-ui'
 import { useRoute, useRouter } from 'vue-router'
 
-const menuStore = useMenuStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -75,8 +65,6 @@ const nmsDisplayName = ref('')
 const savedDisplay = ref('--')
 const savedSuccess = ref(false)
 
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
 const responseRows = computed(() => [
   { label: 'NMS Username', value: nmsUsername.value },
   { label: 'NMS System ID', value: nmsSystemId.value },
@@ -85,13 +73,6 @@ const responseRows = computed(() => [
   { label: 'Refresh Token', value: refreshToken.value },
   { label: 'Saved?', value: savedDisplay.value }
 ])
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Zenith Connect Success', to: '#', position: 'last' }
-  ]
-})
 
 const onSaveValues = async () => {
   const requestData = {
@@ -134,11 +115,9 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
-@import '@/styles/onms-typography';
-
 .card {
   background: var(--p-content-background);
-  padding: 0px 20px 20px 20px;
+  padding: 1rem 20px 20px 20px;
 
   .zc-container {
     display: flex;
@@ -146,17 +125,6 @@ onMounted(() => {
     .content-container {
       width: 35rem;
       flex: auto;
-
-      .title-search {
-        display: flex;
-        justify-content: space-between;
-
-        .title {
-          @include onms-headline1;
-          margin: 24px 0px 24px 19px;
-          display: block;
-        }
-      }
 
       .input {
         width: 50%;

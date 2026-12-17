@@ -1,9 +1,5 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
+  <PageHeader title="OpenAPI Documentation" />
   <div
     ref="docColumn"
     class="doc-tabs"
@@ -144,27 +140,15 @@ const fetchSpecs = (): Promise<Specs> => {
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 
 import 'rapidoc'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useAppStore } from '@/stores/appStore'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 
 const appStore = useAppStore()
-const menuStore = useMenuStore()
 const doc = ref()
 const docV1 = ref()
 const docColumn = ref<HTMLElement | null>(null)
 const activeTab = ref(0)
-
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'OpenAPI Documentation', to: '#', position: 'last' }
-  ]
-})
 
 // RapiDoc's colours come from the app's tokens (see the .doc rule below); it only needs to know
 // which of its light or dark defaults to start from.
@@ -326,7 +310,7 @@ const setup = async () => {
 onMounted(async () => {
   setup()
 
-  // after the breadcrumbs and tab strip have laid out, since the height depends on them
+  // after the page header and tab strip have laid out, since the height depends on them
   await nextTick()
   fitColumnToViewport()
   window.addEventListener('resize', fitColumnToViewport)

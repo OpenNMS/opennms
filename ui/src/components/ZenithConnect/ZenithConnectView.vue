@@ -1,16 +1,9 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
+  <PageHeader title="Zenith Connect" />
   <div class="onms-row">
     <div class="onms-col-12">
       <div class="zc-container">
         <div class="content-container">
-          <div class="title-search">
-            <span class="title">Zenith Connect</span>
-          </div>
           <div>
             <h3>Current Registrations</h3>
           </div>
@@ -106,30 +99,19 @@ import { useRouter } from 'vue-router'
 
 import { format as fnsFormat } from 'date-fns'
 import { OnmsButton, OnmsColumn, OnmsIconButton, OnmsTable } from '@opennms/onms-ui'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import useSnackbar from '@/composables/useSnackbar'
 import { ellipsify } from '@/lib/utils'
-import { useMenuStore } from '@/stores/menuStore'
 import { useZenithConnectStore } from '@/stores/zenithConnectStore'
-import { BreadCrumb } from '@/types'
 import { ZenithConnectRegistration } from '@/types/zenithConnect'
 import ContentCopy from '@opennms/onms-ui/icons/action/ContentCopy.vue'
 
-const menuStore = useMenuStore()
 const zenithConnectStore = useZenithConnectStore()
 const router = useRouter()
 const { showSnackBar } = useSnackbar()
 
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
 const currentRegistration = computed<ZenithConnectRegistration | undefined>(() => zenithConnectStore.currentRegistration)
 const registrationRows = computed(() => [currentRegistration.value ?? {} as ZenithConnectRegistration])
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Zenith Connect', to: '#', position: 'last' }
-  ]
-})
 
 const icons = markRaw({
   ContentCopy
@@ -180,25 +162,12 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
-@import '@/styles/onms-typography';
-
 .zc-container {
   display: flex;
 
   .content-container {
     width: 35rem;
     flex: auto;
-
-    .title-search {
-      display: flex;
-      justify-content: space-between;
-
-      .title {
-        @include onms-headline1;
-        margin: 16px 0px 16px 19px;
-        display: block;
-      }
-    }
 
     .spacer {
       margin-bottom: 1rem;

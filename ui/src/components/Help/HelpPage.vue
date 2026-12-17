@@ -1,15 +1,9 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="help-page">
-    <header class="page-header">
-      <h1 class="page-title">{{ title }}</h1>
+    <div>
+      <PageHeader :title="title" />
       <p class="page-subtitle">{{ subtitle }}</p>
-    </header>
+    </div>
 
     <slot />
 
@@ -23,26 +17,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ResourceTile from '@/components/Help/ResourceTile.vue'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { HelpSection } from '@/types/help'
 
-const props = defineProps<{
+defineProps<{
   title: string
   subtitle: string
-  route: string
   sections: HelpSection[]
 }>()
 
-const menuStore = useMenuStore()
-
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu?.homeUrl, isAbsoluteLink: true },
-  { label: props.title, to: props.route, position: 'last' }
-])
 </script>
 
 <style scoped lang="scss">
@@ -53,13 +37,8 @@ const breadcrumbs = computed<BreadCrumb[]>(() => [
   padding: 0.5rem 2px 2rem 2px;
   max-width: 72rem;
 }
-.page-title {
-  margin: 0;
-  font-size: 1.75rem;
-  font-weight: 600;
-}
 .page-subtitle {
-  margin: 0.35rem 0 0 0;
+  margin: -0.5rem 0 0 0;
   color: var(--p-text-muted-color);
   max-width: 48rem;
 }
