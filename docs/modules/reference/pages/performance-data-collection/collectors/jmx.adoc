@@ -72,6 +72,7 @@ Use `$\{ipaddr}` to substitute the IP address: `service:jmx:rmi:$\{ipaddr}:18980
 | rmiRegistrySsl
 | Set to `true` if the RMI registry of the JMX agent requires SSL (`com.sun.management.jmxremote.registry.ssl=true`).
 The default trust store of the {page-component-title} JVM must trust the registry certificate.
+The certificate must contain the registry address and the address that the agent advertises for its connector.
 | false
 
 | port
