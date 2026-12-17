@@ -33,8 +33,6 @@ import org.junit.rules.TestRule;
 import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
 import org.opennms.smoketest.containers.OpenNMSContainer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.GenericContainer;
 
 /**
@@ -43,11 +41,9 @@ import org.testcontainers.containers.GenericContainer;
  *
  * The rule from {@link #waitFor(GenericContainer)} must be before the rule of the container. It waits until the
  * background start is complete. The rule of the container then finds the container started, and stops it after the
- * tests. If the background start fails, the rule of the container starts the container again and reports the failure.
+ * tests. If the background start fails, the test fails. There is no second start.
  */
 public class EarlyStartRule implements TestRule {
-    private static final Logger LOG = LoggerFactory.getLogger(EarlyStartRule.class);
-
     /** OpenNMS logs "Beginning startup" after the database installation. Sentinel needs the database schema. */
     private static final long STARTUP_BEGUN_TIMEOUT_MINUTES = 10;
 
@@ -79,6 +75,9 @@ public class EarlyStartRule implements TestRule {
                     base.evaluate();
                 } finally {
                     executor.shutdownNow();
+                    executor.awaitTermination(1, TimeUnit.MINUTES);
+                    // If OpenNMS fails, the rules of these containers do not run and cannot stop them.
+                    containers.forEach(GenericContainer::stop);
                 }
             }
         };
@@ -105,8 +104,7 @@ public class EarlyStartRule implements TestRule {
                 try {
                     starts.get(index).get();
                 } catch (final ExecutionException e) {
-                    LOG.warn("The background start of {} failed. The container starts again.", container.getDockerImageName(), e.getCause());
-                    container.stop();
+                    throw e.getCause();
                 }
                 base.evaluate();
             }
