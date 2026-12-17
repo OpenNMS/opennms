@@ -44,7 +44,7 @@ supports `autoResize`/`fluid` props.
 OnmsTabs / OnmsTabList / OnmsTab / OnmsTabPanels / OnmsTabPanel (compose
 together to replace a PrimeVue `Tabs`), OnmsMenu (+ the `OnmsMenuItem` type),
 OnmsDrawer, OnmsChip, OnmsToggleSwitch, OnmsRadioButton, OnmsInputNumber,
-OnmsSearchInput, OnmsPopover, OnmsPanel, OnmsTogglePanel, OnmsCard, OnmsListbox,
+OnmsSearchInput, OnmsPopover, OnmsPanel, OnmsCard, OnmsListbox,
 OnmsMultiSelect, OnmsDatePicker. This tranche also absorbed the
 pre-existing `OnmsConfirmationDialog` and `OnmsMessageDialog` (built on
 `OnmsDialog`) into the package. `OnmsMessage` (an inline callout with a
@@ -201,6 +201,12 @@ Where these diverge from PrimeVue, deliberately:
   The icon gets `onms-toggle-button-icon` plus `--on` / `--off`, and the
   wrapper leaves its color to the consumer. `change` emits the new value, not
   the DOM event, matching `OnmsSelectButton`.
+- **`OnmsTogglePanel`** (added later, NMS-20368) is a collapsible `OnmsPanel`
+  driven by `v-model:collapsed`, with an optional `header` string or `#header`
+  slot. It is always toggleable, and clicking anywhere on its shaded header
+  toggles it, not just the chevron (a click on the chevron itself toggles once,
+  not twice). It takes no `unsafePt`: it is the real component for what the
+  app's old `TogglePanel` did through that escape hatch.
 
 ## Icons
 

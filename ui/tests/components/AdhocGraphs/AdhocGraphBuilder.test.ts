@@ -9,7 +9,6 @@ import AdhocGraphBuilder from '@/components/AdhocGraphs/AdhocGraphBuilder.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useAdhocGraphStore } from '@/stores/adhocGraphStore'
 import { useAuthStore } from '@/stores/authStore'
-import { useMenuStore } from '@/stores/menuStore'
 
 const getNodes = vi.fn()
 const getNodesByFilterRule = vi.fn()
@@ -121,7 +120,6 @@ const mounted: ReturnType<typeof mount>[] = []
 const mountBuilder = (props: Record<string, unknown> = {}) => {
   const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
   setActivePinia(pinia)
-  useMenuStore().mainMenu = { homeUrl: '/opennms' } as never
 
   const wrapper = mount(AdhocGraphBuilder, {
     props,

@@ -181,48 +181,4 @@ onMounted(async () => {
 .zenith-connect-page {
   padding: 1.25rem;
 }
-
-.card {
-  background: var(--p-content-background);
-  padding: 0px 20px 20px 20px;
-
-  .zc-container {
-    display: flex;
-
-    .zc-register-steps-expansion-panel {
-      width: 50%;
-    }
-
-    .content-container {
-      width: 35rem;
-      flex: auto;
-
-      .instructions {
-        width: 95%;
-      }
-
-      .form-fields {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 3em;
-        margin-top: 3em;
-      }
-
-      .input {
-        width: 50%;
-      }
-
-      .spacer {
-        margin-bottom: 1rem;
-      }
-
-      .btns {
-        display: flex;
-        flex-direction: row;
-        gap: 0.5rem;
-      }
-    }
-  }
-}
 </style>

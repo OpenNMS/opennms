@@ -500,15 +500,25 @@ describe('ScheduledOutageEditor.vue', () => {
       expect(leaveGuard?.()).toBe(true)
     })
 
-    it('goes back to the list from the header Back and Cancel, both through the leave guard', async () => {
+    it('goes back to the list from the header Back and Cancel as router navigations, which the leave guard checks', async () => {
       const wrapper = await mountPage()
+      const vm = wrapper.vm as any
+      wrapper.findComponent({ name: 'TimeSpanEditor' }).vm.$emit('add', { begins: '03:00:00', ends: '04:00:00' })
+      await flushPromises()
+
       await wrapper.find('[data-test="back-button"]').trigger('click')
       expect(push).toHaveBeenLastCalledWith({ name: 'Scheduled Outages' })
       await wrapper.find('[data-test="cancel-bottom"]').trigger('click')
       expect(push).toHaveBeenLastCalledWith({ path: '/scheduled-outages' })
       expect(push).toHaveBeenCalledTimes(2)
-      // both are router navigations, so onBeforeRouteLeave asks about unsaved changes
-      expect(leaveGuard).not.toBeNull()
+
+      // the router runs onBeforeRouteLeave on those navigations (push is mocked here, so run it as the router
+      // would): with unsaved changes it asks first
+      const stay = leaveGuard?.() as Promise<boolean>
+      expect(vm.showLeaveConfirm).toBe(true)
+      wrapper.findAllComponents({ name: 'OnmsConfirmationDialog' })
+        .find(d => d.props('title') === 'Discard Changes')!.vm.$emit('cancel')
+      expect(await stay).toBe(false)
     })
   })
 

@@ -133,16 +133,23 @@ describe('GraphCollectionEditor.vue', () => {
     getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: resolved })
   })
 
-  it('goes back to the Graph Collections list from the header, through the leave guard', async () => {
+  it('goes back to the Graph Collections list from the header as a router navigation, which the leave guard checks', async () => {
     const wrapper = await mountEditor({ id: '4' })
     const header = wrapper.findComponent(PageHeader)
     expect(header.props('back')).toEqual({ label: 'Graph Collections', to: { name: 'GraphCollections' }})
     expect(header.props('crumbs')).toBeUndefined()
 
+    await wrapper.find('[data-test="title"]').setValue('Changed')
     await wrapper.get('[data-test=back-button]').trigger('click')
-    // a router navigation, so the editor's beforeEach guard asks about unsaved changes
     expect(push).toHaveBeenCalledWith({ name: 'GraphCollections' })
+
+    // the router runs the editor's guard on that navigation (push is mocked here, so run it as the router would)
     expect(leaveGuards).toHaveLength(1)
+    const pending = leaveGuards[0]() as Promise<boolean>
+    await flushPromises()
+    expect(wrapper.find('[data-test="leave-confirm"]').exists()).toBe(true)
+    await wrapper.find('[data-test="leave-ok"]').trigger('click')
+    expect(await pending).toBe(true)
   })
 
   it('loads a stored collection with the resolved labels and problems beside each graph', async () => {

@@ -1,5 +1,4 @@
 import SnmpDataCollection from '@/containers/SnmpDataCollection.vue'
-import { useMenuStore } from '@/stores/menuStore'
 import { useSnmpDataCollectionStore } from '@/stores/snmpDataCollectionStore'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, VueWrapper, RouterLinkStub } from '@vue/test-utils'
@@ -52,8 +51,6 @@ describe('SnmpDataCollection.vue (container)', () => {
     wrapper = mountContainer()
     store = useSnmpDataCollectionStore()
     store.activeTab = 0
-    const menuStore = useMenuStore()
-    menuStore.mainMenu = { homeUrl: '/opennms' } as any
     await nextTick()
   })
 

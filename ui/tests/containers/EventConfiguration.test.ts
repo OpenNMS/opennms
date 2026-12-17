@@ -3,7 +3,6 @@ import PageHeader from '@/components/Layout/PageHeader.vue'
 import EventConfiguration from '@/containers/EventConfiguration.vue'
 import { useEventConfigStore } from '@/stores/eventConfigStore'
 import { useEventModificationStore } from '@/stores/eventModificationStore'
-import { useMenuStore } from '@/stores/menuStore'
 import { CreateEditMode } from '@/types'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, VueWrapper, RouterLinkStub } from '@vue/test-utils'
@@ -44,7 +43,6 @@ describe('EventConfiguration.vue (container)', () => {
     store = useEventConfigStore()
     store.showCreateEventConfigSourceDialog = vi.fn()
     store.startSourcesReorder = vi.fn().mockResolvedValue({ success: true, message: '' })
-    useMenuStore().mainMenu = { homeUrl: '/opennms' } as any
     modificationStore = useEventModificationStore()
     modificationStore.openCreateWithoutSource = vi.fn()
     wrapper = mountContainer()

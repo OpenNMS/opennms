@@ -115,9 +115,12 @@ a:hover {
   height: 1.25rem;
   padding: 0;
 
-  // a bare icon (not a button) is sized by the icon's own 1em height rule otherwise
+  // a bare icon (not a button) is sized by the icon's own 1em height rule otherwise; the padding
+  // keeps its glyph at 1rem inside the 1.25rem box, like the button variant's 1rem icon
   &.onms-icon {
+    box-sizing: border-box;
     height: 1.25rem;
+    padding: 0.125rem;
   }
 }
 

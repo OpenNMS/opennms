@@ -297,7 +297,7 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         // Omitting for now - need ROLE_FILESYSTEM_EDITOR
         // clickMenuItem("toolsMenu", "File Editor");
         // wait.until(ExpectedConditions.presenceOfElementLocated(By.id("app")));
-        // wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@id='app']//span[text()='File Editor']")));
+        // wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='File Editor']")));
 
         clickMenuItem("Integrations", "SNMP Agent Configuration");
         wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Manage SNMP Configuration']")));
@@ -325,7 +325,7 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         // clickMenuItem("apiDocumentationMenu", "OpenAPI Documentation");
         // final WebDriverWait longerWait = new WebDriverWait(getDriver(), Duration.ofSeconds(2));
         // longerWait.until(ExpectedConditions.presenceOfElementLocated(By.id("app")));
-        // wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@id='app']//div[@class='link']/a[text()='Endpoints']")));
+        // wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='OpenAPI Documentation']")));
         // wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='api-title' and contains(text()[normalize-space()], 'OpenNMS V2 RESTful API')]")));
 
         Unreliables.retryUntilSuccess(60, TimeUnit.SECONDS, () -> {

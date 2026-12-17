@@ -584,13 +584,4 @@ onMounted(() => {
     cursor: pointer;
   }
 }
-
-.message-dialog-content-body {
-  max-width: 60em;
-  overflow-y: auto;
-
-  p {
-    margin-top: 1rem;
-  }
-}
 </style>
