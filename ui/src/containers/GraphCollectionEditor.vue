@@ -2,7 +2,8 @@
   <div class="graph-collection-editor">
     <PageHeader
       :title="heading"
-      :back="{ label: 'Graph Collections', to: { name: 'GraphCollections' } }"
+      :back="header.back"
+      :crumbs="header.crumbs"
     />
     <TableCard>
       <div class="header">
@@ -150,7 +151,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import usePageTitle from '@/composables/usePageTitle'
 
 import { OnmsButton, OnmsCheckbox, OnmsColumn, OnmsConfirmationDialog, OnmsDialog, OnmsIconButton, OnmsInputNumber, OnmsInputText, OnmsTable } from '@opennms/onms-ui'
@@ -177,6 +178,7 @@ import {
   updateGraphCollection
 } from '@/services/graphCollectionsService'
 import { GraphCollection, GraphCollectionTimespan, SyntheticGraphCollectionKind } from '@/types/graphCollection'
+import type { PageBack, PageCrumb } from '@/types'
 
 /**
  * Create or edit a graph collection. Editing takes the collection `id`; a new collection may start
@@ -215,6 +217,22 @@ const problems = ref<string[]>([])
 const showStaleDialog = ref(false)
 
 const heading = computed(() => isNew.value ? 'New Graph Collection' : `Edit ${form.title || 'Graph Collection'}`)
+
+// A new collection, or one that could not be loaded, goes back to the list. An existing one goes back to its
+// own view page, under the list: Back and Cancel go to the same place.
+const LIST: RouteLocationRaw = { name: 'GraphCollections' }
+const header = computed<{ back: PageBack, crumbs?: PageCrumb[] }>(() => {
+  if (isNew.value || loadError.value) {
+    return { back: { label: 'Graph Collections', to: LIST }}
+  }
+  const label = savedTitle.value ?? 'Graph Collection'
+  const view: RouteLocationRaw = { name: 'GraphCollectionView', params: { id: props.id }}
+
+  return {
+    back: { label, to: view },
+    crumbs: [{ label: 'Graph Collections', to: LIST }, { label, to: view }, { label: 'Edit' }]
+  }
+})
 
 const titleError = computed(() => submitted.value && !form.title.trim() ? 'A title is required.' : '')
 
@@ -446,9 +464,8 @@ const reloadAfterStale = async () => {
   await load()
 }
 
-// a collection that could not be loaded has no view to go back to
 const goBack = () => {
-  router.push(isNew.value || loadError.value ? '/graph-collections' : `/graph-collections/${props.id}`)
+  router.push(header.value.back.to)
 }
 
 // unsaved changes

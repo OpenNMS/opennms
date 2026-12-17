@@ -134,14 +134,19 @@ describe('GraphCollectionEditor.vue', () => {
     getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: resolved })
   })
 
-  it('goes back to the Graph Collections list from the header as a router navigation, which the leave guard checks', async () => {
+  it('goes back to the collection\'s view from the header, under the list, as a router navigation, which the leave guard checks', async () => {
     const wrapper = await mountEditor({ id: '4' })
     const header = wrapper.findComponent(PageHeader)
-    expect(header.props('back')).toEqual({ label: 'Graph Collections', to: { name: 'GraphCollections' }})
-    expect(header.props('crumbs')).toBeUndefined()
+    const view = { name: 'GraphCollectionView', params: { id: '4' }}
+    expect(header.props('back')).toEqual({ label: 'Core', to: view })
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Graph Collections', to: { name: 'GraphCollections' }},
+      { label: 'Core', to: view },
+      { label: 'Edit' }
+    ])
 
     await wrapper.find('[data-test="title"]').setValue('Changed')
-    expect(backLinkTo(wrapper)).toEqual({ name: 'GraphCollections' })
+    expect(backLinkTo(wrapper)).toEqual(view)
 
     // the router runs the editor's guard on the link's navigation (stubbed here, so run it as the router would)
     expect(leaveGuards).toHaveLength(1)
@@ -298,7 +303,9 @@ describe('GraphCollectionEditor.vue', () => {
     expect(wrapper.find('[data-test="title"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="save"]').attributes('disabled')).toBeDefined()
     await wrapper.find('[data-test="cancel"]').trigger('click')
-    expect(push).toHaveBeenLastCalledWith('/graph-collections')
+    expect(push).toHaveBeenLastCalledWith({ name: 'GraphCollections' })
+    // with no view to go back to, the header Back goes to the list as well
+    expect(wrapper.findComponent(PageHeader).props('back')).toEqual({ label: 'Graph Collections', to: { name: 'GraphCollections' }})
   })
 
   it('lists every server-side problem and keeps the form', async () => {
@@ -413,10 +420,11 @@ describe('GraphCollectionEditor.vue', () => {
   it('goes back to the view when editing and to the list when creating', async () => {
     const wrapper = await mountEditor({ id: '4' })
     await wrapper.find('[data-test="cancel"]').trigger('click')
-    expect(push).toHaveBeenLastCalledWith('/graph-collections/4')
+    expect(push).toHaveBeenLastCalledWith({ name: 'GraphCollectionView', params: { id: '4' }})
     const fresh = await mountEditor()
     await fresh.find('[data-test="cancel"]').trigger('click')
-    expect(push).toHaveBeenLastCalledWith('/graph-collections')
+    expect(push).toHaveBeenLastCalledWith({ name: 'GraphCollections' })
+    expect(fresh.findComponent(PageHeader).props('crumbs')).toBeUndefined()
   })
 
   describe('page title', () => {
