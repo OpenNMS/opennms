@@ -113,10 +113,14 @@ const scrollToSelectedFile = () => {
 .sidebar-relative-container {
   position: relative;
 
+  // Sized against the viewport. Below the masthead this page stacks its header
+  // (--onms-page-header-height) and its 1.25rem padding above and below (2.5rem), which together
+  // replaced a 51px breadcrumb row; 10.0625rem (161px) is the rest of the old 212px allowance,
+  // unchanged, so the page keeps the height it had.
   .file-sidebar {
     overflow-y: scroll;
     overflow-x: hidden;
-    height: calc(100vh - 212px);
+    height: calc(100vh - var(--onms-page-header-height, 3rem) - 2.5rem - 10.0625rem);
     word-break: break-all;
     border: 1px solid var(--p-content-border-color);
 

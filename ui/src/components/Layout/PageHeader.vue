@@ -293,12 +293,16 @@ watch(crumbsKey, async () => {
   flex-shrink: 0;
 }
 
-// as tall as a title line: the icon button (2.625rem) overhangs it evenly, so it neither pushes
-// the title down nor makes the header taller than --onms-page-header-height
 .page-toolstrip {
   display: flex;
   align-items: center;
   flex-shrink: 0;
+}
+
+// no bar: the toolstrip shares the title row. As tall as a title line, the icon button (2.625rem)
+// overhangs it evenly, so it neither pushes the title down nor makes the header taller than
+// --onms-page-header-height. On the bar the toolstrip keeps its natural height and the bar grows.
+.page-header-title-row .page-toolstrip {
   height: 2rem;
 }
 </style>

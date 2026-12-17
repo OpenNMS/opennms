@@ -9,6 +9,12 @@
       />
     </FormField>
     <FormField label="External Source" class="side-input mb-m" :error="errors.type">
+      <template #label-suffix>
+        <ExternalSourceHelp
+          :type="config.type.name"
+          :subType="config.subType.name"
+        />
+      </template>
       <OnmsSelect
         data-test="external-source-select"
         optionLabel="name"
@@ -129,6 +135,7 @@ import { PropType, computed, ref, watch } from 'vue'
 import { LocalConfigurationWrapper } from './configuration.types'
 import { ConfigurationHelper } from './ConfigurationHelper'
 import ConfigurationCronSelector from './ConfigurationCronSelector.vue'
+import ExternalSourceHelp from './ExternalSourceHelp.vue'
 import { UpdateModelFunction } from '@/types'
 
 const firstInput = ref()
