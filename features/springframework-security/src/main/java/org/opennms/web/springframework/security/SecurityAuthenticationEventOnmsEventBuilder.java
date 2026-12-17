@@ -129,7 +129,7 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
     }
 
     private static boolean sendEvents() {
-        return Boolean.parseBoolean(System.getProperty(SEND_EVENTS_PROPERTY, "true"));
+        return !"false".equalsIgnoreCase(System.getProperty(SEND_EVENTS_PROPERTY, "true").trim());
     }
 
     private EventBuilder createEvent(String uei, AbstractAuthenticationEvent authEvent) {

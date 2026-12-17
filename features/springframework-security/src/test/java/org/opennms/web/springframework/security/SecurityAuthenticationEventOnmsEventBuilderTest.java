@@ -25,6 +25,7 @@ import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -182,6 +183,30 @@ public class SecurityAuthenticationEventOnmsEventBuilderTest {
         MockLogAppender.assertLogMatched(Level.INFO, "LOGIN SUCCESS user=bar ip=1.2.3.4");
         MockLogAppender.assertLogMatched(Level.INFO, "LOGIN FAILURE user=bar ip=1.2.3.4 reason=you are bad!");
         MockLogAppender.assertLogMatched(Level.INFO, "LOGOUT SUCCESS user=bar ip=1.2.3.4");
+    }
+
+    @Test
+    public void testOnlyFalseTurnsEventsOff() throws Exception {
+        assertLogoutEventSent("true ", true);
+        assertLogoutEventSent("", true);
+        assertLogoutEventSent(" False ", false);
+    }
+
+    private static void assertLogoutEventSent(final String value, final boolean sent) throws Exception {
+        System.setProperty(SecurityAuthenticationEventOnmsEventBuilder.SEND_EVENTS_PROPERTY, value);
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getRemoteAddr()).thenReturn("1.2.3.4");
+        WebAuthenticationDetails details = new WebAuthenticationDetails(request);
+        org.springframework.security.core.Authentication authentication = new TestingDetailsAuthenticationToken("bar", "cheesiness", new GrantedAuthority[0], details);
+
+        EventProxy eventProxy = mock(EventProxy.class);
+        SecurityAuthenticationEventOnmsEventBuilder builder = new SecurityAuthenticationEventOnmsEventBuilder();
+        builder.setEventProxy(eventProxy);
+        builder.afterPropertiesSet();
+        builder.onApplicationEvent(new LogoutSuccessEvent(authentication));
+
+        verify(eventProxy, times(sent ? 1 : 0)).send(any(Event.class));
+        verifyNoMoreInteractions(eventProxy);
     }
 
     /**
