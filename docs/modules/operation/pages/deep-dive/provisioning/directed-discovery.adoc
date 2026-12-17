@@ -5,8 +5,8 @@
 
 Directed discovery is the process of manually adding nodes to {page-component-title} through the requisition UI.
 
-NOTE: Two other methods of manually adding nodes (quick adding a node and manually adding an interface) are in the process of being deprecated.
-We do not recommend using these features.
+NOTE: Another method of manually adding nodes (quick adding a node) is in the process of being deprecated.
+We do not recommend using this feature.
 
 Make sure you complete the tasks in xref:quick-start/inventory.adoc[] before adding nodes.
 

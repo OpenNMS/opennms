@@ -93,13 +93,6 @@
         </roles>
     </action>
     <action>
-        <label>Manually Add an Interface</label>
-        <url>admin/newInterface.jsp?action=new</url>
-        <roles>
-            <role>ROLE_ADMIN</role>
-        </roles>
-    </action>
-    <action>
         <label>Delete Nodes</label>
         <url>admin/deleteNodes</url>
         <roles>
