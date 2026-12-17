@@ -1,8 +1,8 @@
 <template>
   <div class="edit-mib-file-container">
     <PageHeader
-      :title="`Edit ${fileName}`"
-      :back="{ label: 'MIB Compiler', to: { name: 'MIB Compiler' } }"
+      :title="fileName ? `Edit ${fileName}` : 'Edit MIB File'"
+      :back="{ label: 'SNMP MIB Compiler', to: { name: 'MIB Compiler' } }"
     >
       <template #controls>
         <OnmsButton

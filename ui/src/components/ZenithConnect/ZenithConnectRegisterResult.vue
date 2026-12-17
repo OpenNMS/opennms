@@ -2,7 +2,7 @@
   <div class="zenith-connect-page">
     <PageHeader
       title="Zenith Connect Registration Result"
-      :back="{ label: 'Zenith Connect', to: { name: 'View' } }"
+      :back="{ label: 'Zenith Connect', to: { name: 'Zenith Connect View' } }"
     />
     <div class="onms-row">
       <div class="onms-col-12">

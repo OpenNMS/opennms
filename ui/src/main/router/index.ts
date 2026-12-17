@@ -472,18 +472,18 @@ const router = createRouter({
       children: [
         {
           path: '',
-          name: 'View',
+          name: 'Zenith Connect View',
           component: ZenithConnectView
         },
         {
           path: 'register',
-          name: 'Register',
+          name: 'Zenith Connect Register',
           meta: { title: 'Zenith Connect Registration' },
           component: ZenithConnectRegister
         },
         {
           path: 'register-result',
-          name: 'Register Result',
+          name: 'Zenith Connect Register Result',
           meta: { title: 'Zenith Connect Registration Result' },
           component: ZenithConnectRegisterResult
         }

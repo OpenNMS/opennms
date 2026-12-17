@@ -30,8 +30,10 @@ import EditMibFile from '@/containers/EditMibFile.vue'
 import { getMibFileContent } from '@/services/mibCompilerService'
 import { pageItemName } from '@/composables/usePageTitle'
 
+const route = vi.hoisted(() => ({ query: {} as Record<string, string> }))
+
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ query: { name: 'CISCO-SMI.mib' }}),
+  useRoute: () => route,
   useRouter: () => ({ push: vi.fn() })
 }))
 
@@ -48,11 +50,14 @@ vi.mock('vue3-ace-editor', () => ({
   VAceEditor: { name: 'VAceEditor', template: '<div></div>' }
 }))
 
+route.query = { name: 'CISCO-SMI.mib' }
+
 describe('EditMibFile.vue', () => {
   let wrapper: VueWrapper<any>
 
   afterEach(() => {
     wrapper?.unmount()
+    route.query = { name: 'CISCO-SMI.mib' }
   })
 
   const mountPage = async () => {
@@ -70,9 +75,16 @@ describe('EditMibFile.vue', () => {
 
     const header = wrapper.findComponent(PageHeader)
     expect(header.props('title')).toBe('Edit CISCO-SMI.mib')
-    expect(header.props('back')).toEqual({ label: 'MIB Compiler', to: { name: 'MIB Compiler' }})
+    expect(header.props('back')).toEqual({ label: 'SNMP MIB Compiler', to: { name: 'MIB Compiler' }})
     expect(header.props('crumbs')).toBeUndefined()
     expect(wrapper.get('[data-test=page-title]').text()).toBe('Edit CISCO-SMI.mib')
+  })
+
+  it('titles the page without a dangling Edit when there is no file name', async () => {
+    route.query = {}
+    await mountPage()
+
+    expect(wrapper.findComponent(PageHeader).props('title')).toBe('Edit MIB File')
   })
 
   it('keeps Save and Cancel in the header controls', async () => {

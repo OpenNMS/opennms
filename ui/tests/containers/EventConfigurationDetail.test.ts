@@ -111,7 +111,7 @@ describe('EventConfigurationDetail.vue', () => {
     wrapper = await createWrapper()
 
     const header = wrapper.findComponent(PageHeader)
-    expect(header.props('back')).toEqual({ label: 'Event Configuration', to: { name: 'Event Configuration' }})
+    expect(header.props('back')).toEqual({ label: 'Manage Event Configurations', to: { name: 'Event Configuration' }})
     expect(header.props('crumbs')).toBeUndefined()
   })
 

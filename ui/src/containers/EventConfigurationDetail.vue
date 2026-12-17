@@ -2,7 +2,7 @@
   <div class="event-config-detail">
     <PageHeader
       title="Manage Event Config for a Source"
-      :back="{ label: 'Event Configuration', to: { name: 'Event Configuration' } }"
+      :back="{ label: 'Manage Event Configurations', to: { name: 'Event Configuration' } }"
     >
       <template
         v-if="store.selectedSource"

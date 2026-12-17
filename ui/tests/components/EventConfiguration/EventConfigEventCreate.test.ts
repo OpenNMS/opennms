@@ -91,7 +91,7 @@ describe('EventConfigEventCreate.vue (container)', () => {
       expect(wrapper.get('[data-test="page-title"]').text()).toBe('Create New Event Configuration')
       expect(header().props('back')).toEqual({ label: 'Test Source', to: sourceLocation })
       expect(header().props('crumbs')).toEqual([
-        { label: 'Event Configuration', to: { name: 'Event Configuration' }},
+        { label: 'Manage Event Configurations', to: { name: 'Event Configuration' }},
         { label: 'Test Source', to: sourceLocation },
         { label: 'Create Event' }
       ])
@@ -110,7 +110,7 @@ describe('EventConfigEventCreate.vue (container)', () => {
       modificationStore.eventModificationState.isEditMode = CreateEditMode.Create
       await wrapper.vm.$nextTick()
 
-      expect(header().props('back')).toEqual({ label: 'Event Configuration', to: { name: 'Event Configuration' }})
+      expect(header().props('back')).toEqual({ label: 'Manage Event Configurations', to: { name: 'Event Configuration' }})
       expect(header().props('crumbs')).toBeUndefined()
     })
 

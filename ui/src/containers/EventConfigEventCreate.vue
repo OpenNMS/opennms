@@ -61,7 +61,7 @@ const heading = computed(() => {
 // has only the Event Configuration page above it.
 const header = computed<{ back: PageBack, crumbs?: PageCrumb[] }>(() => {
   const source = store.selectedSource
-  const list = { label: 'Event Configuration', to: { name: 'Event Configuration' }}
+  const list = { label: 'Manage Event Configurations', to: { name: 'Event Configuration' }}
 
   if (!source?.id || source.id <= 0) {
     return { back: list }
