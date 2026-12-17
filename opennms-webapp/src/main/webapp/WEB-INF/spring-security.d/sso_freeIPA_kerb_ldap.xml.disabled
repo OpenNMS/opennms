@@ -45,6 +45,8 @@
     </property>
     <property name="ldapUserSearch" ref="kerberosLdapUserSearch"/>
     <property name="ldapAuthoritiesPopulator" ref="kerberosUserGroupLdapAuthoritiesPopulator"/>
+    <!-- Comma-separated Kerberos realms whose users can log in. Default: default_realm in krb5.conf -->
+    <property name="allowedRealms" value="EXAMPLE.ORG"/>
   </bean>
 
   <bean id="kerberosServiceAuthenticationProvider"
@@ -61,6 +63,8 @@
     </property>
     <property name="ldapUserSearch" ref="kerberosLdapUserSearch"/>
     <property name="ldapAuthoritiesPopulator" ref="kerberosUserGroupLdapAuthoritiesPopulator"/>
+    <!-- Comma-separated Kerberos realms whose users can log in. Default: default_realm in krb5.conf -->
+    <property name="allowedRealms" value="EXAMPLE.ORG"/>
   </bean>
 
   <bean id="spnegoEntryPoint"

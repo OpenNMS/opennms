@@ -441,22 +441,6 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
 
         @Override
         protected void waitUntilReady() {
-            try {
-                waitUntilReadyWrapped();
-            } catch (Exception e) {
-                // Log only the end of the container output. A regex on the full output can run for hours.
-                try {
-                    final String logs = container.getLogs();
-                    LOG.error("OpenNMS is not ready: {}. Last container output:\n{}", e.getMessage(),
-                            logs.substring(Math.max(0, logs.length() - 20_000)));
-                } catch (Exception logException) {
-                    LOG.warn("Cannot get the container output.", logException);
-                }
-                throw e;
-            }
-        }
-
-        protected void waitUntilReadyWrapped() {
             LOG.info("Waiting for startup to begin.");
             final Path managerLog = CONTAINER_LOG_DIR.resolve("manager.log");
             await("waiting for startup to begin")

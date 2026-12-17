@@ -1,8 +1,8 @@
 /*******************************************************************************
  * This file is part of OpenNMS(R).
  *
- * Copyright (C) 2016 The OpenNMS Group, Inc.
- * OpenNMS(R) is Copyright (C) 1999-2016 The OpenNMS Group, Inc.
+ * Copyright (C) 2026 The OpenNMS Group, Inc.
+ * OpenNMS(R) is Copyright (C) 1999-2026 The OpenNMS Group, Inc.
  *
  * OpenNMS(R) is a registered trademark of The OpenNMS Group, Inc.
  *
@@ -21,38 +21,9 @@
  *      http://www.gnu.org/licenses/
  *
  * For more information contact:
- * OpenNMS(R) Licensing <license@opennms.org>
- *      http://www.opennms.org/
- *      http://www.opennms.com/
+ *     OpenNMS(R) Licensing <license@opennms.org>
+ *     http://www.opennms.org/
+ *     http://www.opennms.com/
  *******************************************************************************/
-package org.opennms.distributed.core.api;
 
-/**
- * REST API client for OpenNMS.
- *
- * @author jwhite
- */
-public interface RestClient {
-
-    /**
-     * Retrieves the OpenNMS version.
-     *
-     * @throws Exception on failure
-     */
-    public String getVersion() throws Exception;
-
-    /**
-     * Used to verify connectivity with the REST endpoint.
-     *
-     * @throws Exception on failure
-     */
-    public void ping() throws Exception;
-    
-    /**
-     * Used to fetch snmpV3users from REST endpoint.
-     * 
-     *  @throws Exception on failure
-     */
-    public String getSnmpV3Users() throws Exception;
-
-}
+results.put("status", "OK");

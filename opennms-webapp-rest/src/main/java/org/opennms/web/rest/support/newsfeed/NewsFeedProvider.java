@@ -31,6 +31,7 @@ package org.opennms.web.rest.support.newsfeed;
 import java.io.InputStream;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -62,12 +63,19 @@ public class NewsFeedProvider {
     public NewsFeed parseXmlToNewsFeed(NewsFeedXml.RssElement xRssElem) throws Exception {
         final NewsFeed newsFeed = new NewsFeed();
 
-        var channelElem = xRssElem.getChannelElement();
+        var channelElem = xRssElem != null ? xRssElem.getChannelElement() : null;
+        if (channelElem == null) {
+            throw new IllegalArgumentException("The news feed has no <channel> element.");
+        }
         newsFeed.channelTitle = channelElem.getTitle();
 
         var items = new ArrayList<NewsFeedItem>();
+        var xItems = channelElem.getItems() != null ? channelElem.getItems() : Collections.<NewsFeedXml.ItemElement>emptyList();
 
-        for (var xItem : channelElem.getItems()) {
+        for (var xItem : xItems) {
+            if (xItem == null) {
+                continue;
+            }
             var item = new NewsFeedItem();
 
             item.title = xItem.getTitle();
@@ -89,6 +97,10 @@ public class NewsFeedProvider {
     private String getShortDescription(String description) {
         final int TRUNCATE_LENGTH = 200;
 
+        if (description == null) {
+            return "";
+        }
+
         final int pStart = description.indexOf("<p>");
         final int pEnd = description.indexOf("</p>");
         final String innerText = pStart >= 0 && pEnd > (pStart + 3) ? description.substring(pStart + 3, pEnd) : "";
@@ -98,9 +110,12 @@ public class NewsFeedProvider {
     }
 
     private List<String> parseCategories(List<String> categories) {
+        if (categories == null) {
+            return Collections.emptyList();
+        }
         final List<String> cats =
             categories.stream()
-                .filter(x -> x.length() > 0 && Character.isUpperCase(x.charAt(0)))
+                .filter(x -> x != null && x.length() > 0 && Character.isUpperCase(x.charAt(0)))
                 .sorted()
                 .collect(Collectors.toList());
 
@@ -108,9 +123,12 @@ public class NewsFeedProvider {
     }
 
     private List<String> parseTags(List<String> categories) {
+        if (categories == null) {
+            return Collections.emptyList();
+        }
         final List<String> tags =
             categories.stream()
-                .filter(x -> x.length() > 0 && Character.isLowerCase(x.charAt(0)))
+                .filter(x -> x != null && x.length() > 0 && Character.isLowerCase(x.charAt(0)))
                 .sorted()
                 .collect(Collectors.toList());
 

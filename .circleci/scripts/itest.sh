@@ -88,14 +88,14 @@ sudo add-apt-repository -y 'deb https://debian.opennms.org stable main'
 sudo add-apt-repository -y "deb https://cloud.r-project.org/bin/linux/ubuntu $(lsb_release -cs)-cran40/"
 
 retry sudo apt update && \
-            RRDTOOL_VERSION=$(apt-cache show rrdtool | grep Version: | grep -v opennms | awk '{ print $2 }') && \
+            RRDTOOL_VERSION=$(apt-cache show rrdtool | grep Version: | grep -v opennms | awk 'NR==1 { print $2 }') && \
             echo '* libraries/restart-without-asking boolean true' | sudo debconf-set-selections && \
             retry sudo env DEBIAN_FRONTEND=noninteractive apt -f --no-install-recommends install \
                 r-base \
                 "rrdtool=$RRDTOOL_VERSION" \
-                jrrd2 \
-                jicmp \
-                jicmp6 \
+                jrrd2=2.0.4 \
+                jicmp=3.0.4-1 \
+                jicmp6=3.0.4-1 \
                 openjdk-11-jdk-headless \
             || exit 1
 
