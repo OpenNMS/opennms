@@ -85,7 +85,7 @@ describe('NotificationsConfig.vue', () => {
     await wrapper.find('[data-test="tab-general"]').trigger('click')
     await flushPromises()
 
-    expect(helpButton().attributes('aria-label')).toBe('About Notifications and Escalation')
+    expect(helpButton().attributes('aria-label')).toBe('About Notification Configuration')
   })
 
   it('opens the combined help on Path Outages: the page help in a panel, the tab help below it', async () => {
@@ -98,7 +98,7 @@ describe('NotificationsConfig.vue', () => {
     expect(stack).not.toBeNull()
     const [panel, sectionHelp] = Array.from(stack!.children)
     expect(panel?.getAttribute('data-test')).toBe('page-help-page-panel')
-    expect(panel?.textContent).toContain('About Notifications and Escalation')
+    expect(panel?.textContent).toContain('About Notification Configuration')
     expect(sectionHelp?.querySelector('.path-outages-help')).not.toBeNull()
   })
 })

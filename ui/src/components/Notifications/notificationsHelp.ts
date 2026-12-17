@@ -22,7 +22,11 @@
 
 import { markRaw } from 'vue'
 import NotificationsAbout from './NotificationsAbout.vue'
+import NotificationsConfigAbout from './NotificationsConfigAbout.vue'
 import { PageHelpEntry } from '@/types'
 
-// The Notifications page help, also the page help of Configure Notifications
+// The Notifications page help, about the list of notifications sent
 export const NOTIFICATIONS_HELP: PageHelpEntry = { title: 'Notifications and Escalation', component: markRaw(NotificationsAbout) }
+
+// The Configure Notifications page help, about what each of its tabs configures
+export const NOTIFICATIONS_CONFIG_HELP: PageHelpEntry = { title: 'Notification Configuration', component: markRaw(NotificationsConfigAbout) }

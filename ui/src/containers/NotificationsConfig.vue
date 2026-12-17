@@ -14,14 +14,14 @@ import { onUnmounted } from 'vue'
 
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import NotificationsConfigTabs from '@/components/Notifications/NotificationsConfigTabs.vue'
-import { NOTIFICATIONS_HELP } from '@/components/Notifications/notificationsHelp'
+import { NOTIFICATIONS_CONFIG_HELP } from '@/components/Notifications/notificationsHelp'
 import { providePageHelp } from '@/composables/usePageHelp'
 import { useNotificationConfigStore } from '@/stores/notificationConfigStore'
 
 const notificationConfigStore = useNotificationConfigStore()
 
 // the Notifications page help; the Path Outages tab adds its own below it
-providePageHelp(NOTIFICATIONS_HELP)
+providePageHelp(NOTIFICATIONS_CONFIG_HELP)
 
 // The editor state lives in the store so it survives switching tabs; leaving
 // the page should land back on the tables next time.
