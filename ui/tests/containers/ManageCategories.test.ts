@@ -4,6 +4,7 @@ import { useCategoryAdminStore } from '@/stores/categoryAdminStore'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
+import { defineComponent } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const route = { query: {} as Record<string, string> }
@@ -13,10 +14,19 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ replace })
 }))
 
+// stands in for the table and its editor dialog, exposing what the page header's Add button calls
+const openCreate = vi.fn()
+const CategoriesTableStub = defineComponent({
+  setup(_, { expose }) {
+    expose({ openCreate })
+    return () => null
+  }
+})
+
 const mountPage = () => mount(ManageCategories, {
   global: {
     plugins: [PrimeVue, createTestingPinia({ createSpy: vi.fn, stubActions: true })],
-    stubs: { CategoriesTable: true, RouterLink: RouterLinkStub, NodeCategoriesDialog: true }
+    stubs: { CategoriesTable: CategoriesTableStub, RouterLink: RouterLinkStub, NodeCategoriesDialog: true }
   }
 })
 
@@ -24,6 +34,15 @@ describe('ManageCategories.vue (container)', () => {
   beforeEach(() => {
     route.query = {}
     replace.mockClear()
+    openCreate.mockClear()
+  })
+
+  it('puts Add New Category in the page header, opening the table editor for a new category', async () => {
+    const wrapper = mountPage()
+    const button = wrapper.findComponent(PageHeader).get('[data-test="add-category-button"]')
+    expect(button.text()).toBe('Add New Category')
+    await button.trigger('click')
+    expect(openCreate).toHaveBeenCalledOnce()
   })
 
   it('loads categories on mount and renders the page title', async () => {

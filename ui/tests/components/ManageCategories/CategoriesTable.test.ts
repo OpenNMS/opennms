@@ -45,9 +45,18 @@ describe('CategoriesTable.vue', () => {
     expect(ctx.wrapper.find('[data-test="edit-category-button"] svg').exists()).toBe(true)
   })
 
-  it('keeps only the Add button in the card header: the title and help are in the page header', () => {
-    expect(ctx.wrapper.find('.header').text()).toBe('Add New Category')
-    expect(ctx.wrapper.find('[data-test="add-category-button"]').exists()).toBe(true)
+  it('has no card header row: the title, help and Add button are in the page header', () => {
+    expect(ctx.wrapper.find('.header').exists()).toBe(false)
+    expect(ctx.wrapper.find('[data-test="add-category-button"]').exists()).toBe(false)
     expect(ctx.wrapper.find('[data-test="about-button"]').exists()).toBe(false)
+  })
+
+  it('opens the editor for a new category from the exposed openCreate', async () => {
+    const dialog = ctx.wrapper.findComponent({ name: 'CategoryEditorDialog' })
+    expect(dialog.props('visible')).toBe(false)
+    ;(ctx.wrapper.vm as unknown as { openCreate: () => void }).openCreate()
+    await ctx.wrapper.vm.$nextTick()
+    expect(dialog.props('visible')).toBe(true)
+    expect(dialog.props('category')).toBeNull()
   })
 })

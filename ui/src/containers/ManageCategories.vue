@@ -1,7 +1,16 @@
 <template>
   <div class="manage-categories-container">
-    <PageHeader title="Surveillance Categories" flush />
-    <CategoriesTable />
+    <PageHeader title="Surveillance Categories" flush>
+      <template #controls>
+        <OnmsButton
+          label="Add New Category"
+          icon="pi pi-plus"
+          data-test="add-category-button"
+          @click="table?.openCreate()"
+        />
+      </template>
+    </PageHeader>
+    <CategoriesTable ref="table" />
     <NodeCategoriesDialog
       :visible="nodeId !== null"
       :nodeId="nodeId"
@@ -11,10 +20,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, markRaw, onMounted } from 'vue'
+import { computed, markRaw, onMounted, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useOnmsToast } from '@opennms/onms-ui'
+import { OnmsButton, useOnmsToast } from '@opennms/onms-ui'
 
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import CategoriesAbout from '@/components/ManageCategories/CategoriesAbout.vue'
@@ -24,6 +33,7 @@ import { useCategoryAdminStore } from '@/stores/categoryAdminStore'
 import { providePageHelp } from '@/composables/usePageHelp'
 
 const store = useCategoryAdminStore()
+const table = useTemplateRef<InstanceType<typeof CategoriesTable>>('table')
 const route = useRoute()
 const router = useRouter()
 

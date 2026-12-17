@@ -91,12 +91,14 @@ describe('ScheduledOutages.vue', () => {
     vi.mocked(getNodeLabels).mockResolvedValue({ 5: 'core-router' })
   })
 
-  it('titles the page in the page header and keeps the subtitle in the card', async () => {
+  it('titles the page in the page header, with the subtitle and the create button', async () => {
     const wrapper = await mountPage()
 
-    expect(wrapper.findComponent(PageHeader).props('title')).toBe('Scheduled Outages')
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('Scheduled Outages')
+    expect(header.props('subtitle')).toBe('View and create scheduled outages.')
+    expect(header.find('[data-test="create-outage"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About Scheduled Outages')
-    expect(wrapper.find('.subtitle').text()).toBe('View and create scheduled outages.')
     expect(wrapper.find('.card-title').exists()).toBe(false)
   })
 

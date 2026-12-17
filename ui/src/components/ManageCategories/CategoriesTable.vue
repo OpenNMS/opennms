@@ -1,15 +1,5 @@
 <template>
   <TableCard class="categories-table">
-    <div class="header">
-      <OnmsButton
-        variant="outlined"
-        label="Add New Category"
-        icon="pi pi-plus"
-        data-test="add-category-button"
-        @click="openEditor(null)"
-      />
-    </div>
-
     <p v-if="store.loadError && store.categories.length" class="reload-error" role="alert" data-test="reload-error">
       The list could not be reloaded and may be out of date. Refresh the page.
     </p>
@@ -95,7 +85,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsTable, useOnmsToast } from '@opennms/onms-ui'
+import { OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsTable, useOnmsToast } from '@opennms/onms-ui'
 
 import EmptyList from '@/components/Common/EmptyList.vue'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
@@ -126,6 +116,9 @@ const openEditor = (category: AdminCategory | null) => {
   categoryToEdit.value = category
   showEditor.value = true
 }
+
+// the page header's Add New Category button opens the editor here, where the dialog lives
+defineExpose({ openCreate: () => openEditor(null) })
 
 const openNodes = (category: AdminCategory) => {
   actionCategoryName.value = category.name
@@ -174,13 +167,6 @@ const cancelDelete = () => {
 
 .categories-table {
   padding: 25px;
-}
-
-.header {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  margin-bottom: 1rem;
 }
 
 .action-container {

@@ -1,15 +1,5 @@
 <template>
   <TableCard class="groups-table">
-    <div class="header">
-      <OnmsButton
-        variant="outlined"
-        label="Add New Group"
-        icon="pi pi-plus"
-        data-test="add-group-button"
-        @click="openEditor(null)"
-      />
-    </div>
-
     <OnmsSearchInput
       v-if="store.groups.length"
       v-model="filter"
@@ -130,7 +120,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
+import { OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
 
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
@@ -235,12 +225,6 @@ const cancelDelete = () => {
   padding: 25px;
 }
 
-.header {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  margin-bottom: 1rem;
-}
 
 .group-name {
   font-weight: 600;
