@@ -140,7 +140,8 @@ public class GraphCollectionsIT extends OpenNMSSeleniumIT {
         wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-test='graph-title']"), "Smoke Test Graph Title I"));
 
         clickElement(By.cssSelector("[data-test='save']"));
-        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-test='page-title']"), RENAMED_TITLE));
+        // scoped to the view page: the editor's own title follows the typed name before Save
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector(".graph-collection-view [data-test='page-title']"), RENAMED_TITLE));
         // the override the edit switched on is now offered on the view page
         waitForElement(By.id("gc-timespan"));
     }
