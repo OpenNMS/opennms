@@ -563,6 +563,39 @@ endif::[]
 |opennms:show-requisition
 |Display the content of a named Provisioning Requisition
 |Enabled By Default
+|opennms:snmp-config-definition-add
+|Gives SNMP attributes to IP addresses
+|Enabled By Default
+|opennms:snmp-config-definition-list
+|Lists the definitions of the SNMP configuration
+|Enabled By Default
+|opennms:snmp-config-definition-remove
+|Removes IP addresses from the definitions
+|Enabled By Default
+|opennms:snmp-config-export
+|Prints the stored SNMP configuration as XML
+|Enabled By Default
+|opennms:snmp-config-import
+|Replaces the stored SNMP configuration with the content of an XML file
+|Enabled By Default
+|opennms:snmp-config-profile-delete
+|Removes a profile from the SNMP configuration
+|Enabled By Default
+|opennms:snmp-config-profile-list
+|Lists the profiles of the SNMP configuration
+|Enabled By Default
+|opennms:snmp-config-profile-save
+|Adds a profile to the SNMP configuration or changes a profile
+|Enabled By Default
+|opennms:snmp-config-profile-show
+|Prints one profile of the SNMP configuration
+|Enabled By Default
+|opennms:snmp-config-set
+|Changes the default values of the SNMP configuration
+|Enabled By Default
+|opennms:snmp-config-show
+|Prints the default values of the SNMP configuration
+|Enabled By Default
 |opennms:snmp-fit
 |Fit a profile for a given IP address
 |Enabled By Default

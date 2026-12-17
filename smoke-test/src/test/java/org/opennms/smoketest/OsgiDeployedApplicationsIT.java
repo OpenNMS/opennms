@@ -47,7 +47,6 @@ public class OsgiDeployedApplicationsIT extends OpenNMSSeleniumIT {
     @Test
     public void verifyOsgiUrlIsNotAccessibleDirectly() throws IOException {
         final String[] paths = new String[]{
-                "osgi/jmx-config-tool",
                 "osgi/vaadin-surveillance-views?dashboard=true",
                 "osgi/vaadin-surveillance-views?dashboard=false",
                 "osgi/vaadin-surveillance-views-config",
@@ -62,7 +61,6 @@ public class OsgiDeployedApplicationsIT extends OpenNMSSeleniumIT {
     @Test
     public void verifyOsgiUrlIsAccessibleViaBridge() throws IOException {
         final String[] paths = new String[]{
-                "admin/jmx-config-tool",
                 "vaadin-surveillance-views?dashboard=true",
                 "vaadin-surveillance-views?dashboard=false",
                 "admin/vaadin-surveillance-views-config",
