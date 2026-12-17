@@ -268,6 +268,17 @@ describe('NodeDetails.vue', () => {
       .toBe('10.0.0.44')
   })
 
+  it('does not name the previous node while the next one is fetched', async () => {
+    // the store still holds node 42 when the route moves on to node 43
+    const { wrapper } = mountComponent('43', true)
+    await flushPromises()
+
+    const crumbs = wrapper.findComponent(PageHeader).props('crumbs') as Array<{ label: string }>
+
+    expect(crumbs.at(-1)?.label).toBe('Node Details')
+    expect(wrapper.find('[data-test=page-title]').text()).toBe('Node Details for')
+  })
+
   it('points the Nodes crumb at the node list', async () => {
     const { wrapper } = mountComponent('42', true)
     await flushPromises()

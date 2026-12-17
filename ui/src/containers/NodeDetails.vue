@@ -186,26 +186,28 @@ const fetchNode = async (id: string) => {
 const { lookupValue, pageState, followRoute } = useNodeRouteResolution(() => props.id ?? '', nodeDetailsRoute, fetchNode)
 
 // Only the route's own node: on a move to another node the store still holds the last one until the fetch lands.
-usePageTitle(() => {
+// The store starts with an empty node object, so the label is what says the fetch has landed.
+const loadedNode = computed(() => {
   const node = nodeStore.node
 
-  return pageState.value === 'node' && node?.label && String(node.id) === props.id ? node.label : null
+  return pageState.value === 'node' && node?.label && String(node.id) === props.id ? node : undefined
 })
+
+usePageTitle(() => loadedNode.value?.label ?? null)
 
 const heading = computed<string>(() => {
   if (pageState.value !== 'node') {
     return 'Node Details'
   }
 
-  // The store starts with an empty node object, so the label is what says the fetch has landed.
-  const node = nodeStore.node
+  const node = loadedNode.value
 
-  return node?.label ? `Node Details for ${node.label} (ID: ${node.id})` : 'Node Details for'
+  return node ? `Node Details for ${node.label} (ID: ${node.id})` : 'Node Details for'
 })
 
 const crumbs = computed<PageCrumb[]>(() => [
   { label: 'Nodes', to: '/nodes' },
-  { label: pageState.value === 'node' && nodeStore.node?.label ? nodeStore.node.label : 'Node Details' }
+  { label: loadedNode.value?.label ?? 'Node Details' }
 ])
 
 // Whether the requisition check has answered for this node, so the links row's Edit in Requisition
