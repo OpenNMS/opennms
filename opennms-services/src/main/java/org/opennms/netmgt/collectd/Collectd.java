@@ -48,6 +48,7 @@ import org.opennms.core.mate.api.FallBackScopeProvider;
 import org.opennms.core.mate.api.FallbackScope;
 import org.opennms.core.mate.api.Scope;
 import org.opennms.core.mate.api.ScopeProvider;
+import org.opennms.core.sysprops.SystemProperties;
 import org.opennms.core.utils.ConfigFileConstants;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.core.utils.InsufficientInformationException;
@@ -84,6 +85,7 @@ import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.netmgt.model.events.EventUtils;
+import org.opennms.netmgt.scheduler.FirstRunOffset;
 import org.opennms.netmgt.scheduler.LegacyScheduler;
 import org.opennms.netmgt.scheduler.ReadyRunnable;
 import org.opennms.netmgt.scheduler.Scheduler;
@@ -110,6 +112,12 @@ public class Collectd extends AbstractServiceDaemon implements
         EventListener {
     
     private static final Logger LOG = LoggerFactory.getLogger(Collectd.class);
+
+    /**
+     * Maximum delay of the first collection of an existing service, in milliseconds.
+     * The default is the collection interval of the service. A value of 0 collects all services at once.
+     */
+    static final String FIRST_COLLECTION_MAX_OFFSET_PROPERTY = "org.opennms.netmgt.collectd.firstCollectionMaxOffset";
     
     private static CollectionInstrumentation s_instrumentation = null;
     
@@ -375,7 +383,7 @@ public class Collectd extends AbstractServiceDaemon implements
 
         Collection<OnmsIpInterface> ifsWithServices = findInterfacesWithService(svcName);
         for (OnmsIpInterface iface : ifsWithServices) {
-            scheduleInterface(iface, svcName);
+            scheduleInterface(iface, svcName, true);
         }
         } finally {
             instrumentation().endScheduleInterfacesWithService(svcName);
@@ -440,6 +448,17 @@ public class Collectd extends AbstractServiceDaemon implements
     }
 
     private void scheduleInterface(OnmsIpInterface iface, String svcName) {
+        scheduleInterface(iface, svcName, false);
+    }
+
+    /**
+     * Schedules the data collection of a service on an interface.
+     *
+     * @param spreadFirstCollection true if Collectd schedules the existing services, at startup or after a
+     *                              configuration change. The first collection then gets a delay in the collection
+     *                              interval. Otherwise the first collection runs at once.
+     */
+    private void scheduleInterface(OnmsIpInterface iface, String svcName, boolean spreadFirstCollection) {
         
         final String ipAddress = str(iface.getIpAddress());
         if (ipAddress == null) {
@@ -489,8 +508,13 @@ public class Collectd extends AbstractServiceDaemon implements
                 // Add new collectable service to the collectable service list.
                 m_collectableServices.add(cSvc);
 
-                // Schedule the collectable service for immediate collection
-                getScheduler().schedule(0, cSvc.getReadyRunnable());
+                // Schedule the first collection. Spread the first collections of the existing services over the
+                // interval, so that they do not all run at once at startup.
+                final long firstDelay = spreadFirstCollection
+                        ? FirstRunOffset.of(iface.getNode().getId() + "/" + ipAddress + "/" + spec.getServiceName() + "/" + spec.getPackageName(),
+                                spec.getInterval(), SystemProperties.getLong(FIRST_COLLECTION_MAX_OFFSET_PROPERTY, Long.MAX_VALUE))
+                        : 0;
+                getScheduler().schedule(firstDelay, cSvc.getReadyRunnable());
 
                 LOG.debug("scheduleInterface: {}/{} collection, scheduled", iface, svcName);
             } catch (CollectionInitializationException e) {

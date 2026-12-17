@@ -513,6 +513,18 @@ public class PollableService extends PollableElement implements ReadyRunnable, M
         m_schedule.schedule();
     }
 
+    /**
+     * Schedules the first poll of this service after a delay.
+     *
+     * @param initialDelay the delay of the first poll in milliseconds
+     */
+    public void scheduleAfter(final long initialDelay) {
+        if (m_schedule == null)
+            throw new IllegalStateException("Cannot schedule a service whose schedule is set to null");
+
+        m_schedule.scheduleAfter(initialDelay);
+    }
+
     public void sendDeleteEvent(final boolean ignoreUnmanaged) {
         final Event event = getContext().createEvent(EventConstants.DELETE_SERVICE_EVENT_UEI, getNodeId(), getAddress(), getSvcName(), new Date(), getStatus().getReason());
         if (ignoreUnmanaged) {
