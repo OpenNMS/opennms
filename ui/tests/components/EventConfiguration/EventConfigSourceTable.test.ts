@@ -206,6 +206,8 @@ describe('EventConfigSourceTable.vue', () => {
       expect(header.exists()).toBe(true)
       expect(header.text()).toBe('Order')
       expect(header.find('[data-test="order-info"]').exists()).toBe(true)
+      // a real button, reachable by keyboard, opening its help in a popover
+      expect(header.get('[data-test="order-info"] button').attributes('aria-label')).toBe('About Order')
       expect(wrapper.findAll('tbody tr')[0].text()).toContain(String(mockSource.evaluationOrder))
     })
 
