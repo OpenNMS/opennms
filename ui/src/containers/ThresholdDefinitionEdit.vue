@@ -40,7 +40,7 @@ import ThresholdHelpText from '@/components/ThresholdConfiguration/Common/Thresh
 import useActionFeedback from '@/composables/useActionFeedback'
 import { providePageHelp } from '@/composables/usePageHelp'
 import { THRESHOLD_DEFINITION_HELP } from '@/lib/thresholdHelpText'
-import { childEditorHeader, groupPath, indexFromParam, nameFromParam } from '@/lib/thresholdRoutes'
+import { childEditorHeader, indexFromParam, nameFromParam } from '@/lib/thresholdRoutes'
 import {
   FilterOperator,
   ThresholdDefinitionKind,
@@ -104,8 +104,9 @@ onMounted(async () => {
   isLoaded.value = true
 })
 
+// the same place as the header's Back
 const goBack = () => {
-  router.push(groupPath(groupName.value))
+  router.push(header.value.back.to)
 }
 
 const onSave = async () => {

@@ -1,8 +1,8 @@
 <template>
   <div class="threshold-group-detail">
     <PageHeader
-      :title="groupName"
-      :crumbs="detailCrumbs('group', groupName)"
+      :title="heading"
+      :crumbs="detailCrumbs('group', heading)"
     />
 
     <template v-if="store.currentGroup">
@@ -69,7 +69,10 @@ const isDeleteConfirmVisible = ref(false)
 
 const groupName = computed(() => nameFromParam(route.params.name))
 // Only once the route's group has loaded: not for a group that doesn't exist, nor the last one shown.
-usePageTitle(() => store.currentGroup?.name === groupName.value ? groupName.value : null)
+// the route's name only once its group has loaded, so not while loading or for a group that doesn't exist
+const loadedName = computed(() => store.currentGroup?.name === groupName.value ? groupName.value : null)
+const heading = computed(() => loadedName.value ?? 'Threshold Group')
+usePageTitle(() => loadedName.value)
 
 const load = async () => {
   const [group] = await Promise.all([store.fetchGroup(groupName.value), store.fetchGroups()])

@@ -134,7 +134,7 @@ describe('ThresholdDefinitionEdit.vue', () => {
     await flushPromises()
 
     expect(store.saveDefinition).toHaveBeenCalledWith(ThresholdDefinitionKind.Threshold, 0, expect.objectContaining({ dsName: 'cpu' }))
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/mib2')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Group Detail', params: { name: 'mib2' }})
   })
 
   it('stays on the page when the save fails', async () => {
@@ -157,7 +157,7 @@ describe('ThresholdDefinitionEdit.vue', () => {
     await flushPromises()
 
     expect(showSnackBarMock).toHaveBeenCalledWith({ msg: 'changed', error: true })
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/mib2')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Group Detail', params: { name: 'mib2' }})
   })
 
   it('keeps a new definition open when its save is rejected with a 412', async () => {

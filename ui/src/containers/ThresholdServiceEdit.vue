@@ -102,7 +102,7 @@ import ParameterListEditor from '@/components/ThresholdConfiguration/Common/Para
 import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { THRESHOLD_FIELD_HINTS } from '@/lib/thresholdHelpText'
-import { childEditorHeader, indexFromParam, isPackagePageOf, nameFromParam, packagePath } from '@/lib/thresholdRoutes'
+import { childEditorHeader, indexFromParam, isPackagePageOf, nameFromParam } from '@/lib/thresholdRoutes'
 import {
   SERVICE_STATUS_OPTIONS,
   THRESHOLDING_GROUP_PARAMETER,
@@ -184,9 +184,10 @@ onBeforeRouteLeave((to) => {
   }
 })
 
+// The same place as the header's Back. A service save also writes a pending package rename, after which the
+// package lives under its new name, which the header follows.
 const goBack = () => {
-  // A service save also writes a pending package rename, after which the package lives under its new name.
-  router.push(packagePath(store.loadedPackageName ?? packageName.value))
+  router.push(header.value.back.to)
 }
 
 // OnmsInputNumber emits number | null; NaN would make the validation message unhelpful.

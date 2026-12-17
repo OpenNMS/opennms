@@ -1,8 +1,8 @@
 <template>
   <div class="threshd-package-detail">
     <PageHeader
-      :title="packageName"
-      :crumbs="detailCrumbs('package', packageName)"
+      :title="heading"
+      :crumbs="detailCrumbs('package', heading)"
     >
       <template
         v-if="store.currentPackage"
@@ -40,7 +40,7 @@ import PackageAddressEditor from '@/components/ThresholdConfiguration/Package/Pa
 import PackageBasicsForm from '@/components/ThresholdConfiguration/Package/PackageBasicsForm.vue'
 import PackageServicesTable from '@/components/ThresholdConfiguration/Package/PackageServicesTable.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
-import { detailCrumbs, isServicePageOf, nameFromParam, packagePath } from '@/lib/thresholdRoutes'
+import { detailCrumbs, isServicePageOf, nameFromParam, packageLocation } from '@/lib/thresholdRoutes'
 import { hasErrors, validateThreshdPackage } from '@/lib/thresholdValidator'
 import { useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
@@ -54,7 +54,10 @@ const { report } = useActionFeedback()
 
 const packageName = computed(() => nameFromParam(route.params.name))
 // Only once the route's package has loaded: not for a package that doesn't exist, nor the last one shown.
-usePageTitle(() => store.currentPackage && store.loadedPackageName === packageName.value ? packageName.value : null)
+// the route's name only once its package has loaded, so not while loading or for a package that doesn't exist
+const loadedName = computed(() => store.currentPackage && store.loadedPackageName === packageName.value ? packageName.value : null)
+const heading = computed(() => loadedName.value ?? 'Threshold Package')
+usePageTitle(() => loadedName.value)
 
 const errors = computed(() =>
   store.currentPackage
@@ -87,7 +90,7 @@ watch(packageName, (name) => {
 // Any save can rename the package, including a service save while a name edit is pending.
 watch(() => store.loadedPackageName, (name) => {
   if (name && name !== packageName.value) {
-    router.replace(packagePath(name))
+    router.replace(packageLocation(name))
   }
 })
 

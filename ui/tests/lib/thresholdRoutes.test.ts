@@ -27,9 +27,11 @@ import {
   definitionEditPath,
   detailCrumbs,
   groupEditPath,
+  groupLocation,
   groupPath,
   indexFromParam,
   nameFromParam,
+  packageLocation,
   packagePath,
   serviceEditPath
 } from '@/lib/thresholdRoutes'
@@ -107,6 +109,18 @@ describe.each(NAMES)('the page header locations for the name %s', (name) => {
     expect(route.name).toBe('Threshold Package Detail')
     expect(nameFromParam(route.params.name)).toBe(name)
     expect(crumbs.map(crumb => crumb.label)).toEqual(['Threshold Configuration', name, 'Create'])
+  })
+})
+
+describe.each(NAMES)('the group and package locations for the name %s', (name) => {
+  // the href a link shows, or a new tab opens, reaches the same name
+  it('survive a round trip through their href', () => {
+    for (const location of [groupLocation(name), packageLocation(name)]) {
+      const href = router.resolve(location).href
+      const path = href.slice(href.indexOf('#') + 1)
+
+      expect(nameFromParam(router.resolve(path).params.name)).toBe(name)
+    }
   })
 })
 

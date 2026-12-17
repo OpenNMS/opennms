@@ -84,7 +84,7 @@ describe('ThresholdGroupEdit.vue', () => {
       await flushPromises()
 
       expect(store.createGroup).toHaveBeenCalledWith(expect.objectContaining({ name: 'new group', rrdRepository: '/rrd' }))
-      expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/new%20group')
+      expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Group Detail', params: { name: 'new group' }})
     })
 
     it('stays on the page with the input when the save fails', async () => {
@@ -116,7 +116,7 @@ describe('ThresholdGroupEdit.vue', () => {
       await mountComponent()
       await wrapper.find('[data-test="threshold-edit-cancel"]').trigger('click')
 
-      expect(pushMock).toHaveBeenCalledWith('/threshold-config?tab=groups')
+      expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Configuration', query: { tab: 'groups' }})
     })
   })
 
@@ -141,7 +141,7 @@ describe('ThresholdGroupEdit.vue', () => {
       await flushPromises()
 
       expect(store.renameGroup).toHaveBeenCalledWith('mib2', expect.objectContaining({ name: 'renamed', version: 'v1' }))
-      expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/renamed')
+      expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Group Detail', params: { name: 'renamed' }})
     })
 
     it('has Back to the group, then the trail down to this page', async () => {
@@ -175,7 +175,7 @@ describe('ThresholdGroupEdit.vue', () => {
       await mountComponent()
       await wrapper.find('[data-test="threshold-edit-cancel"]').trigger('click')
 
-      expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/mib2')
+      expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Group Detail', params: { name: 'mib2' }})
     })
 
     it('shows a not-found state for an unknown group', async () => {

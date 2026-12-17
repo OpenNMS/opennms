@@ -137,6 +137,15 @@ describe('ThresholdGroupDetail.vue', () => {
     expect(wrapper.get('[data-test="page-title"]').text()).toBe('mib2')
   })
 
+  it('titles the page generically until the route\'s group has loaded', () => {
+    store.currentGroup = null
+    mountComponent()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('Threshold Group')
+    expect((header.props('crumbs') as Array<{ label: string }>).at(-1)!.label).toBe('Threshold Group')
+  })
+
   it('puts the group name in the page title', async () => {
     routeParams.value = { name: 'CPU 90%' }
     store.currentGroup = { name: 'CPU 90%', rrdRepository: '/rrd', thresholds: [], expressions: [] }

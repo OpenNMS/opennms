@@ -50,7 +50,7 @@ import FormField from '@/components/Common/FormField.vue'
 import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { THRESHOLD_FIELD_HINTS } from '@/lib/thresholdHelpText'
-import { GROUPS_TAB_LOCATION, GROUPS_TAB_PATH, childEditorHeader, groupPath, nameFromParam } from '@/lib/thresholdRoutes'
+import { GROUPS_TAB_LOCATION, childEditorHeader, groupLocation, nameFromParam } from '@/lib/thresholdRoutes'
 import { hasErrors, validateThresholdGroup } from '@/lib/thresholdValidator'
 import { getDefaultThresholdGroup, useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import type { PageBack, PageCrumb } from '@/types'
@@ -113,8 +113,9 @@ onMounted(async () => {
   isLoaded.value = true
 })
 
+// the same place as the header's Back
 const goBack = () => {
-  router.push(isCreate.value ? GROUPS_TAB_PATH : groupPath(groupName.value))
+  router.push(header.value.back.to)
 }
 
 const onSave = async () => {
@@ -134,7 +135,7 @@ const onSave = async () => {
   isSaving.value = false
 
   if (report(result, isCreate.value ? 'Threshold group created.' : 'Threshold group saved.')) {
-    router.push(groupPath(group.name))
+    router.push(groupLocation(group.name))
   }
 }
 </script>

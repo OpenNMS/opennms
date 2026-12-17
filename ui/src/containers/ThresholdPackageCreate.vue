@@ -49,7 +49,7 @@ import FormField from '@/components/Common/FormField.vue'
 import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { THRESHOLD_FIELD_HINTS } from '@/lib/thresholdHelpText'
-import { PACKAGES_TAB_LOCATION, PACKAGES_TAB_PATH, packagePath } from '@/lib/thresholdRoutes'
+import { PACKAGES_TAB_LOCATION, packageLocation } from '@/lib/thresholdRoutes'
 import { hasErrors, validateThreshdPackage } from '@/lib/thresholdValidator'
 import { getDefaultThreshdPackage, useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
 import type { ThreshdPackage } from '@/types/thresholdConfig'
@@ -72,7 +72,7 @@ onMounted(async () => {
 })
 
 const goBack = () => {
-  router.push(PACKAGES_TAB_PATH)
+  router.push(PACKAGES_TAB_LOCATION)
 }
 
 const onSave = async () => {
@@ -83,7 +83,7 @@ const onSave = async () => {
   isSaving.value = false
 
   if (report(result, 'Threshd package created.')) {
-    router.push(packagePath(pkg.name))
+    router.push(packageLocation(pkg.name))
   }
 }
 </script>

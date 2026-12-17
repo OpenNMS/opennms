@@ -24,11 +24,12 @@ import type { ThresholdDefinitionKind } from '@/lib/thresholdValidator'
 import type { PageBack, PageCrumb } from '@/types'
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 
-/** Paths of the threshold configuration pages; names are encoded once, which Vue Router undoes when it reads the params. */
+/**
+ * Paths of the threshold configuration pages, for links and for navigation down to a child page. Names are encoded
+ * once, which Vue Router undoes when it reads the params.
+ */
 const encode = (name: string) => encodeURIComponent(name)
 
-export const GROUPS_TAB_PATH = '/threshold-config?tab=groups'
-export const PACKAGES_TAB_PATH = '/threshold-config?tab=packages'
 export const GROUP_CREATE_PATH = '/threshold-config/create-group'
 export const PACKAGE_CREATE_PATH = '/threshold-config/create-package'
 
@@ -43,8 +44,9 @@ export const serviceCreatePath = (name: string) => `${packagePath(name)}/service
 export const serviceEditPath = (name: string, index: number) => `${packagePath(name)}/service/${index}/edit`
 
 /**
- * Named-route locations for the page header's Back and trail. Vue Router encodes the name param itself, so a name
- * like 'a/b c' reaches its page; never build these from string paths.
+ * Named-route locations of the tabs and of a group or package page. The page header's Back and trail use them, and
+ * so does every navigation up to these pages (Cancel, after a save, a rename), so that Back and Cancel go the same
+ * way. Vue Router encodes the name param itself, so a name like 'a/b c' reaches its page.
  */
 export const GROUPS_TAB_LOCATION: RouteLocationRaw = { name: 'Threshold Configuration', query: { tab: 'groups' }}
 export const PACKAGES_TAB_LOCATION: RouteLocationRaw = { name: 'Threshold Configuration', query: { tab: 'packages' }}

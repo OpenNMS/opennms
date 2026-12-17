@@ -79,7 +79,7 @@ describe('ThresholdPackageCreate.vue', () => {
     await flushPromises()
 
     expect(store.createPackage).toHaveBeenCalledWith(expect.objectContaining({ name: 'example2' }))
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config/package/example2')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Package Detail', params: { name: 'example2' }})
   })
 
   it('stays on the page when the save fails', async () => {
@@ -98,6 +98,6 @@ describe('ThresholdPackageCreate.vue', () => {
     await mountComponent()
     await wrapper.find('[data-test="threshold-edit-cancel"]').trigger('click')
 
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config?tab=packages')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Configuration', query: { tab: 'packages' }})
   })
 })

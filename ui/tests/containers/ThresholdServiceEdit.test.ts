@@ -108,7 +108,7 @@ describe('ThresholdServiceEdit.vue', () => {
       name: 'ICMP',
       parameters: [{ key: 'thresholding-group', value: 'mib2' }]
     }))
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config/package/example1')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Package Detail', params: { name: 'example1' }})
   })
 
   it('does not save a new service until a threshold group is chosen', async () => {
@@ -132,7 +132,12 @@ describe('ThresholdServiceEdit.vue', () => {
     await wrapper.find('[data-test="threshold-edit-save"]').trigger('click')
     await flushPromises()
 
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config/package/renamed')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Package Detail', params: { name: 'renamed' }})
+
+    // the header's Back and trail follow the package to its new name as well
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('back')).toEqual({ label: 'renamed', to: { name: 'Threshold Package Detail', params: { name: 'renamed' }}})
+    expect((header.props('crumbs') as Array<{ label: string }>).map(crumb => crumb.label)).toEqual(['Threshold Configuration', 'renamed', 'Edit'])
   })
 
   it('stays on the page when the save fails', async () => {
@@ -155,7 +160,7 @@ describe('ThresholdServiceEdit.vue', () => {
     await flushPromises()
 
     expect(showSnackBarMock).toHaveBeenCalledWith({ msg: 'changed', error: true })
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config/package/example1')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Package Detail', params: { name: 'example1' }})
   })
 
   it('keeps a new service open when its save is rejected with a 412', async () => {
