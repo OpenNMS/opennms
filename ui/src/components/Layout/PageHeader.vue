@@ -1,0 +1,293 @@
+<template>
+  <header
+    class="page-header"
+    data-test="page-header"
+  >
+    <template v-if="hasBar">
+      <div class="page-header-bar">
+        <div class="page-header-bar-left">
+          <BackButton
+            v-if="back"
+            :label="back.label"
+            :to="back.to"
+          />
+          <span
+            v-if="back && hasCrumbs"
+            class="page-header-divider"
+            aria-hidden="true"
+          />
+          <nav
+            v-if="hasCrumbs"
+            aria-label="Breadcrumb"
+            data-test="page-trail"
+            class="page-trail"
+          >
+            <ol ref="trailRef">
+              <template
+                v-for="(item, index) in trailItems"
+                :key="index"
+              >
+                <li>
+                  <OnmsIcon
+                    v-if="index > 0"
+                    class="crumb-separator"
+                    :icon="ChevronRight"
+                    size="0.875rem"
+                    aria-hidden="true"
+                  />
+                  <span
+                    v-if="item.kind === 'fold'"
+                    v-onms-tooltip="item.hidden.map(c => c.label).join(' › ')"
+                    class="crumb crumb-fold"
+                  >…</span>
+                  <span
+                    v-else-if="item.current"
+                    v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                    class="crumb crumb-current"
+                    aria-current="page"
+                  >{{ item.crumb.label }}</span>
+                  <router-link
+                    v-else-if="item.crumb.to"
+                    v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                    class="crumb crumb-link"
+                    :to="item.crumb.to"
+                  >{{ item.crumb.label }}</router-link>
+                  <a
+                    v-else
+                    v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                    class="crumb crumb-link"
+                    :href="item.crumb.href"
+                  >{{ item.crumb.label }}</a>
+                </li>
+              </template>
+            </ol>
+          </nav>
+        </div>
+        <div
+          v-if="hasHelp"
+          class="page-toolstrip"
+          data-test="page-toolstrip"
+        >
+          <OnmsIconButton
+            :icon="InfoIcon"
+            :aria-label="helpLabel"
+            :tooltip="helpLabel"
+            data-test="page-help-button"
+            @click="helpVisible = true"
+          />
+        </div>
+      </div>
+      <div class="page-header-title-row">
+        <h1
+          class="page-header-title"
+          data-test="page-title"
+        >
+          <slot name="title">{{ title }}</slot>
+        </h1>
+        <div
+          v-if="$slots.controls"
+          class="page-header-controls"
+        >
+          <slot name="controls" />
+        </div>
+      </div>
+    </template>
+    <div
+      v-else
+      class="page-header-title-row"
+    >
+      <h1
+        class="page-header-title"
+        data-test="page-title"
+      >
+        <slot name="title">{{ title }}</slot>
+      </h1>
+      <div
+        v-if="$slots.controls || hasHelp"
+        class="page-header-controls"
+      >
+        <slot name="controls" />
+        <span
+          v-if="$slots.controls && hasHelp"
+          class="page-header-divider"
+          aria-hidden="true"
+        />
+        <div
+          v-if="hasHelp"
+          class="page-toolstrip"
+          data-test="page-toolstrip"
+        >
+          <OnmsIconButton
+            :icon="InfoIcon"
+            :aria-label="helpLabel"
+            :tooltip="helpLabel"
+            data-test="page-help-button"
+            @click="helpVisible = true"
+          />
+        </div>
+      </div>
+    </div>
+    <PageHelpDialog
+      v-if="hasHelp"
+      v-model:visible="helpVisible"
+      :page-title="title ?? ''"
+      :page="help?.page.value"
+      :section="help?.section.value"
+    />
+  </header>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import { OnmsIcon, OnmsIconButton } from '@opennms/onms-ui'
+import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
+import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
+import BackButton from '@/components/Layout/BackButton.vue'
+import PageHelpDialog from '@/components/Layout/PageHelpDialog.vue'
+import { injectPageHelp } from '@/composables/usePageHelp'
+import { buildTrail, crumbTooltip } from '@/lib/pageHeader'
+import type { PageBack, PageCrumb } from '@/types'
+
+// The page's header: an optional slim bar (Back + breadcrumb trail + help toolstrip),
+// then the page title with its controls. Help comes from the page's `providePageHelp`.
+const props = defineProps<{
+  title?: string
+  crumbs?: PageCrumb[]
+  back?: PageBack
+}>()
+
+const hasCrumbs = computed(() => (props.crumbs?.length ?? 0) > 0)
+const hasBar = computed(() => !!props.back || hasCrumbs.value)
+
+const help = injectPageHelp()
+const helpEntry = computed(() => help?.section.value ?? help?.page.value)
+const hasHelp = computed(() => !!helpEntry.value)
+const helpLabel = computed(() => `About ${helpEntry.value?.title ?? ''}`)
+const helpVisible = ref(false)
+
+const trailRef = ref<HTMLElement>()
+const folded = ref(false)
+const trailItems = computed(() => buildTrail(props.crumbs ?? [], folded.value))
+
+// fold the middle crumbs only when the full trail does not fit
+useResizeObserver(trailRef, () => {
+  const el = trailRef.value
+  if (el && !folded.value && el.scrollWidth > el.clientWidth) {
+    folded.value = true
+  }
+})
+
+watch(() => props.crumbs, () => {
+  folded.value = false
+})
+</script>
+
+<style scoped lang="scss">
+@import '@/styles/onms-typography';
+
+.page-header {
+  margin-bottom: 1rem;
+}
+
+.page-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2rem;
+}
+
+.page-header-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.page-header-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 0.25rem 0;
+  background: var(--onms-border-on-surface);
+  flex-shrink: 0;
+}
+
+.page-trail {
+  min-width: 0;
+  flex: 1;
+
+  ol {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.78rem;
+    color: var(--onms-secondary-text-on-surface);
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+}
+
+.crumb {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb-link {
+  color: var(--onms-clickable-normal);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.crumb-current,
+.crumb-fold {
+  color: var(--onms-secondary-text-on-surface);
+}
+
+.crumb-separator {
+  margin: 0 0.125rem;
+  color: var(--onms-secondary-text-on-surface);
+}
+
+.page-header-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.page-header-title {
+  @include onms-headline2;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.page-toolstrip {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+</style>
