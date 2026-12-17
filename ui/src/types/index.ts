@@ -553,13 +553,6 @@ export interface FileEditorResponseLog {
   msg: string
 }
 
-export interface BreadCrumb {
-  label: string
-  to: string
-  position?: string
-  isAbsoluteLink?: boolean
-}
-
 // A crumb in a page header trail. `to` is for SPA routes, `href` for absolute links. The last
 // crumb of a trail is the current page and is never rendered as a link.
 export interface PageCrumb {

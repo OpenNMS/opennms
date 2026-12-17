@@ -55,7 +55,7 @@ const mountPage = (mainMenu: object = { product: 'horizon', docsVersion: 'latest
   mount(About, {
     global: {
       plugins: [createTestingPinia({ stubActions: false, initialState: { menuStore: { mainMenu, mainMenuLoaded: true }}}), PrimeVue],
-      stubs: ['router-link', 'BreadCrumbs']
+      stubs: ['router-link']
     }
   })
 
