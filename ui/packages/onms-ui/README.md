@@ -44,7 +44,7 @@ supports `autoResize`/`fluid` props.
 OnmsTabs / OnmsTabList / OnmsTab / OnmsTabPanels / OnmsTabPanel (compose
 together to replace a PrimeVue `Tabs`), OnmsMenu (+ the `OnmsMenuItem` type),
 OnmsDrawer, OnmsChip, OnmsToggleSwitch, OnmsRadioButton, OnmsInputNumber,
-OnmsSearchInput, OnmsPopover, OnmsPanel, OnmsCard, OnmsListbox,
+OnmsSearchInput, OnmsPopover, OnmsPanel, OnmsTogglePanel, OnmsCard, OnmsListbox,
 OnmsMultiSelect, OnmsDatePicker. This tranche also absorbed the
 pre-existing `OnmsConfirmationDialog` and `OnmsMessageDialog` (built on
 `OnmsDialog`) into the package. `OnmsMessage` (an inline callout with a

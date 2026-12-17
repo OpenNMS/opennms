@@ -25,12 +25,12 @@ import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { describe, expect, it } from 'vitest'
 
-const TogglePanelStub = { name: 'TogglePanel', template: '<div><slot name="header" /><slot /></div>' }
+const TogglePanelStub = { name: 'OnmsTogglePanel', template: '<div><slot name="header" /><slot /></div>' }
 
 describe('WsmanHelpPanel.vue', () => {
   it('renders the help content', () => {
     const wrapper = mount(WsmanHelpPanel, {
-      global: { plugins: [PrimeVue], stubs: { TogglePanel: TogglePanelStub }}
+      global: { plugins: [PrimeVue], stubs: { OnmsTogglePanel: TogglePanelStub }}
     })
     expect(wrapper.text()).toContain('About WS-Man')
     expect(wrapper.text()).toContain('wsman-config.xml')

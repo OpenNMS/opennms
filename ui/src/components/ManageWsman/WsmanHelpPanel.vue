@@ -1,5 +1,5 @@
 <template>
-  <TogglePanel
+  <OnmsTogglePanel
     :collapsed="collapsed"
     class="wsman-help-panel"
     data-test="wsman-help-panel"
@@ -55,13 +55,13 @@
         </p>
       </div>
     </div>
-  </TogglePanel>
+  </OnmsTogglePanel>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import TogglePanel from '@/components/Common/TogglePanel.vue'
+import { OnmsTogglePanel } from '@opennms/onms-ui'
 
 const collapsed = ref(true)
 </script>

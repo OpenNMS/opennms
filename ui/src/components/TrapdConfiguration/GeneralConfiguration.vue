@@ -57,7 +57,7 @@
     <div class="spacer"></div>
     <div class="spacer"></div>
     <div class="expansion-panel">
-      <TogglePanel
+      <OnmsTogglePanel
         header="Advanced Configuration Options"
         v-model:collapsed="advancedCollapsed"
       >
@@ -143,7 +143,7 @@
           <div class="spacer"></div>
           <div class="spacer"></div>
         </div>
-      </TogglePanel>
+      </OnmsTogglePanel>
     </div>
     <div class="spacer"></div>
     <div class="spacer"></div>
@@ -174,7 +174,7 @@
 <script setup lang="ts">
 import { ref, watch, watchEffect } from 'vue'
 
-import { OnmsButton, OnmsIcon, OnmsInputNumber, OnmsInputText, OnmsMessageDialog, OnmsToggleSwitch } from '@opennms/onms-ui'
+import { OnmsButton, OnmsIcon, OnmsInputNumber, OnmsInputText, OnmsMessageDialog, OnmsToggleSwitch, OnmsTogglePanel } from '@opennms/onms-ui'
 import FormField from '../Common/FormField.vue'
 import { shallowEqual } from '@/lib/utils'
 import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
@@ -185,7 +185,6 @@ import { updateTrapdConfiguration } from '@/services/trapdConfigurationService'
 import { useTrapdConfigStore } from '@/stores/trapdConfigStore'
 import { TrapConfig, TrapdConfigurationError } from '@/types/trapConfig'
 import TableCard from '../Common/TableCard.vue'
-import TogglePanel from '../Common/TogglePanel.vue'
 
 const newSuspectOnTrap = ref(DEFAULT_TRAPD_NEW_SUSPECT_ON_TRAP)
 const port = ref<number>(DEFAULT_TRAPD_PORT)
