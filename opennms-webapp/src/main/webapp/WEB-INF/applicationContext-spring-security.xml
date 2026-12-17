@@ -101,10 +101,6 @@
       <intercept-url pattern="/rest/classifications/**" method="DELETE" access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
 
 
-      <intercept-url pattern="/rest/cm/provisiond/**" method="GET" access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
-      <intercept-url pattern="/rest/cm/provisiond/**" method="DELETE" access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
-      <intercept-url pattern="/rest/cm/provisiond/**" method="POST" access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
-      <intercept-url pattern="/rest/cm/provisiond/**" method="PUT" access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
 
     <!-- The snmp-config and trapd-config CM configurations contain SNMP communities and SNMPv3 passphrases.
          Only the provision and admin roles can read or change them, the same as /api/v2/snmp-config and /api/v2/trapd.
@@ -157,6 +153,18 @@
     <intercept-url pattern="/rest/config/**" method="PUT"    access="hasAnyRole('ROLE_ADMIN')"/>
     <intercept-url pattern="/rest/config/**" method="DELETE" access="hasAnyRole('ROLE_ADMIN')"/>
     <intercept-url pattern="/rest/config/**" method="PATCH"  access="hasAnyRole('ROLE_ADMIN')"/>
+
+    <!-- NMS-20714: Config Manager access is administrative. A CM configuration can hold credentials
+         (for example the provisiond import URLs), and the server reads it back and can run it. Reads
+         need ROLE_REST or ROLE_ADMIN and writes need ROLE_ADMIN, the same as /rest/config. HEAD runs
+         the GET without a body, so it needs the same role as GET. These rules must precede the general
+         /rest/** rules (first match wins). -->
+    <intercept-url pattern="/rest/cm/**" method="GET"    access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/cm/**" method="HEAD"   access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/cm/**" method="POST"   access="hasAnyRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/cm/**" method="PUT"    access="hasAnyRole('ROLE_ADMIN')"/>
+    <intercept-url pattern="/rest/cm/**" method="DELETE" access="hasAnyRole('ROLE_ADMIN')"/>
+
     <intercept-url pattern="/rest/info" method="GET" access="hasAnyRole('ROLE_REST','ROLE_ADMIN','ROLE_MOBILE','ROLE_USER')"/>
 
     <!-- Allow certain actions for the REPORT_DESIGNER role -->

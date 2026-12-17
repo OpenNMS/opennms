@@ -189,6 +189,10 @@ Kerberos login now accepts only users of the realms in the new `allowedRealms` p
 If the property is not set, only the default realm is allowed.
 See xref:operation:deep-dive/admin/configuration/external-auth.adoc#kerberos-realms[Kerberos realms].
 
+=== REST API Config Manager access requires ROLE_REST or ROLE_ADMIN
+Config Manager REST access now needs a role. `GET` on `/rest/cm/**` requires `ROLE_REST` or `ROLE_ADMIN`. `POST`, `PUT`, and `DELETE` require `ROLE_ADMIN`.
+Update any integration that uses a `ROLE_REST` account to write a Config Manager configuration to use a `ROLE_ADMIN` account.
+
 === BSF scripts run only from a dedicated directory
 The BSF detector and the BSF monitor now run scripts only from one directory.
 The default directory is `$\{OPENNMS_HOME}/etc/bsf-scripts`; set the `org.opennms.bsf.scriptDir` system property to use a different one.
