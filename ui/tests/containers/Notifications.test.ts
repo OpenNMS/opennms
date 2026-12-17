@@ -20,13 +20,14 @@
 /// License.
 ///
 
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import Notifications from '@/containers/Notifications.vue'
 import { SAME_PAGE_NAVIGATION_EVENT } from '@/lib/navigation'
 import { useAuthStore } from '@/stores/authStore'
 import { useNotificationsStore } from '@/stores/notificationsStore'
 import { createSuccessResponse } from '@/types/validation'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
@@ -67,7 +68,7 @@ const mountPage = (query: Record<string, string>, initial: Partial<ReturnType<ty
   const wrapper = mount(Notifications, {
     global: {
       plugins: [PrimeVue, pinia],
-      stubs: { BreadCrumbs: true, NotificationQueriesCard: true, NotificationsTable: true, NotificationsHelpDialog: true }
+      stubs: { RouterLink: RouterLinkStub, NotificationQueriesCard: true, NotificationsTable: true }
     }
   })
   mounted.push(wrapper)
@@ -255,5 +256,20 @@ describe('Notifications page URL', () => {
     await flushPromises()
 
     expect(replace).toHaveBeenLastCalledWith({ query: {}})
+  })
+})
+
+describe('Notifications page header', () => {
+  afterEach(() => {
+    mounted.splice(0).forEach(w => w.unmount())
+  })
+
+  it('titles the page and offers its help from the page header', async () => {
+    const { wrapper } = mountPage({})
+    await flushPromises()
+
+    expect(wrapper.findComponent(PageHeader).props('title')).toBe('Notifications')
+    expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About Notifications and Escalation')
+    expect(wrapper.find('[data-test="notifications-about-button"]').exists()).toBe(false)
   })
 })

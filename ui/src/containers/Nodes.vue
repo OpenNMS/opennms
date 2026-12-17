@@ -1,45 +1,27 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <div class="card">
-        <NodesTable />
-      </div>
-    </div>
+  <div class="nodes-page">
+    <PageHeader title="Nodes" />
+    <NodesTable />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { parseNodeIdQueryParam, useNodeQuery } from '@/lib/nodeQuery'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import NodesTable from '@/components/Nodes/NodeList/NodesTable.vue'
 import { loadNodePreferences, saveNodeQueryFilter } from '@/services/localStorageService'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNodeListStore } from '@/stores/nodeListStore'
-import { BreadCrumb, NodePreferences } from '@/types'
+import { NodePreferences } from '@/types'
 import { LocationQuery, useRoute, useRouter } from 'vue-router'
 
-const menuStore = useMenuStore()
 const nodeListStore = useNodeListStore()
 const { buildNodeQueryFilterFromQueryString, queryStringHasTrackedValues } = useNodeQuery()
 
 const route = useRoute()
 const router = useRouter()
-const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Nodes', to: '#', position: 'last' }
-  ]
-})
 
 // Holds query params that arrived before categories/locations had loaded.
 // Cleared once the deferred filter is applied.
@@ -143,6 +125,7 @@ watch(() => route.query, () => {
 </script>
 
 <style lang="scss" scoped>
-@import "@/styles/onms-tokens";
-
+.nodes-page {
+  padding: 1.25rem;
+}
 </style>

@@ -1,31 +1,28 @@
 <template>
   <div class="card">
     <div>
-      <div class="onms-row title-bar">
-        <span class="title onms-col-4">Nodes</span>
-        <div class="action-buttons-container onms-col-8">
-          <NodeDownloadDropdown
-            :onCsvDownload="onCsvDownload"
-            :onJsonDownload="onJsonDownload"
-          />
-          <OnmsButton
-            label="Customize Columns"
-            data-test="customize-columns-button"
-            @click="nodeListStore.openColumnsDrawerModal()"
-          />
-          <OnmsButton
-            :label="nodeListStore.showInterfaces ? 'Hide interfaces' : 'Show interfaces'"
-            variant="outlined"
-            data-test="show-interfaces-button"
-            @click="nodeListStore.setShowInterfaces(!nodeListStore.showInterfaces)"
-          />
-          <OnmsButton
-            label="Clear Filters"
-            variant="outlined"
-            data-test="clear-filters-button"
-            @click="nodeListStore.clearAllFiltersAndSelections()"
-          />
-        </div>
+      <div class="title-bar action-buttons-container">
+        <NodeDownloadDropdown
+          :onCsvDownload="onCsvDownload"
+          :onJsonDownload="onJsonDownload"
+        />
+        <OnmsButton
+          label="Customize Columns"
+          data-test="customize-columns-button"
+          @click="nodeListStore.openColumnsDrawerModal()"
+        />
+        <OnmsButton
+          :label="nodeListStore.showInterfaces ? 'Hide interfaces' : 'Show interfaces'"
+          variant="outlined"
+          data-test="show-interfaces-button"
+          @click="nodeListStore.setShowInterfaces(!nodeListStore.showInterfaces)"
+        />
+        <OnmsButton
+          label="Clear Filters"
+          variant="outlined"
+          data-test="clear-filters-button"
+          @click="nodeListStore.clearAllFiltersAndSelections()"
+        />
       </div>
       <div class="spacer-large"></div>
       <div class="spacer-large"></div>
@@ -823,7 +820,6 @@ defineExpose({ onSort, onPage, removeItem, isRowExpandable, isRowExpanded, toggl
 
 <style lang="scss" scoped>
 @use '@/styles/onms-elevation' as *;
-@use '@/styles/onms-typography' as *;
 @use "@/styles/onms-tokens" as variables;
 
 .node-table {
@@ -841,11 +837,6 @@ defineExpose({ onSort, onPage, removeItem, isRowExpandable, isRowExpanded, toggl
   @include onms-elevation(2);
   background: var(variables.$surface);
   padding: 30px;
-}
-
-.title {
-  @include onms-headline1;
-  display: block;
 }
 
 .node-list-help {

@@ -1,80 +1,50 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
   <div class="notifications-container">
-    <div class="page-header">
-      <div class="title-with-help">
-        <h1 class="page-title">Notifications</h1>
-        <OnmsIconButton
-          variant="text"
-          :icon="InfoIcon"
-          title="About Notifications and Escalation"
-          tooltip="About Notifications and Escalation"
-          aria-label="About Notifications and Escalation"
-          data-test="notifications-about-button"
-          @click="showAboutDialog = true"
+    <PageHeader title="Notifications">
+      <template v-if="adminRole" #controls>
+        <OnmsButton
+          variant="outlined"
+          label="Configure Notifications"
+          data-test="configure-notifications-button"
+          @click="router.push('/notifications-config')"
         />
-      </div>
-      <OnmsButton
-        v-if="adminRole"
-        variant="outlined"
-        label="Configure Notifications"
-        data-test="configure-notifications-button"
-        @click="router.push('/notifications-config')"
-      />
-    </div>
+      </template>
+    </PageHeader>
 
     <NotificationQueriesCard />
     <NotificationsTable />
-
-    <NotificationsHelpDialog v-model:visible="showAboutDialog" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, markRaw, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { OnmsButton, OnmsIconButton } from '@opennms/onms-ui'
+import { OnmsButton } from '@opennms/onms-ui'
 
 import { useEventListener, whenever } from '@vueuse/core'
 
 import NotificationsTable from '@/components/Notifications/NotificationsTable.vue'
-import NotificationsHelpDialog from '@/components/Notifications/NotificationsHelpDialog.vue'
+import NotificationsAbout from '@/components/Notifications/NotificationsAbout.vue'
 import NotificationQueriesCard from '@/components/Notifications/NotificationQueriesCard.vue'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
+import { providePageHelp } from '@/composables/usePageHelp'
 import useRole from '@/composables/useRole'
 import { parsePositiveIntegerId } from '@/lib/ids'
 import { SAME_PAGE_NAVIGATION_EVENT } from '@/lib/navigation'
 import { useAuthStore } from '@/stores/authStore'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNotificationsStore } from '@/stores/notificationsStore'
-import { BreadCrumb } from '@/types'
 import { NotificationQueryPreset } from '@/types/notifications'
 
 const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const menuStore = useMenuStore()
 const notificationsStore = useNotificationsStore()
 const { adminRole } = useRole()
 const { withSpinner, report } = useActionFeedback()
 
-const showAboutDialog = ref(false)
-
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Notifications', to: '#', position: 'last' }
-  ]
-})
+providePageHelp({ title: 'Notifications and Escalation', component: markRaw(NotificationsAbout) })
 
 // The default preset filters by the logged-in user; whoAmI is fetched
 // fire-and-forget at app startup, so wait for it or the first query would
@@ -179,25 +149,11 @@ useEventListener(window, SAME_PAGE_NAVIGATION_EVENT, () => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem;
 }
 
+// the container gap already spaces the header from the content
 .page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  .title-with-help {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-
-  .page-title {
-    font-size: 1.4rem;
-    font-weight: 600;
-    margin: 0;
-  }
+  margin-bottom: 0;
 }
-
 </style>

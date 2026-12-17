@@ -168,6 +168,14 @@ describe('NodesTable.vue', () => {
     vi.restoreAllMocks()
   })
 
+  it('keeps its buttons in the top row, leaving the title to the page header', () => {
+    const wrapper = mountTable()
+    const topRow = wrapper.find('.title-bar')
+    expect(topRow.find('.title').exists()).toBe(false)
+    expect(topRow.find('[data-test="customize-columns-button"]').exists()).toBe(true)
+    expect(topRow.find('[data-test="clear-filters-button"]').exists()).toBe(true)
+  })
+
   it('renders a column per selected store column plus Actions', () => {
     const wrapper = mountTable()
     const headers = wrapper.findAll('th').map(th => th.text().trim())
