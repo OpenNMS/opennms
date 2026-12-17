@@ -82,7 +82,7 @@ describe('MarkerClusterPopupContent', () => {
     expect(resolve).toHaveBeenCalledWith(expect.objectContaining({
       name: 'Topology',
       params: { source: 'all-protocols' },
-      query: { focus: ['placed-1', 'placed-2'], szl: '1' }
+      query: { nodes: '1,2', szl: '1' }
     }))
   })
 

@@ -28,15 +28,15 @@ describe('nodeFocusLink', () => {
     expect(nodeTopologyRoute(7)).toEqual({
       name: 'Topology',
       params: { source: 'all-protocols' },
-      query: { focus: ['placed-7'], szl: '1' }
+      query: { nodes: '7', szl: '1' }
     })
   })
 
   it('focuses several nodes at once', () => {
-    expect(nodeTopologyRoute(['7', 9]).query.focus).toEqual(['placed-7', 'placed-9'])
+    expect(nodeTopologyRoute(['7', 9]).query.nodes).toBe('7,9')
   })
 
   it('gives the same place as a link for code with no router', () => {
-    expect(nodeTopologyHref(7)).toBe('ui/index.html#/topology/all-protocols?focus=placed-7&szl=1')
+    expect(nodeTopologyHref(7)).toBe('ui/index.html#/topology/all-protocols?nodes=7&szl=1')
   })
 })

@@ -140,8 +140,12 @@ License.
       </template>
     </svg>
     <!-- Focus rings: an outline in the label color around each focus node, the
-         same color as its label's pill. Below the canvases, mouse-inert. -->
-    <svg v-if="store.focusNodeId !== null && store.discoveredGraph !== null" class="topology-focus-ring-layer">
+         same color as its label's pill. Under the nodes, mouse-inert. -->
+    <svg
+      v-if="store.focusNodeIds.length > 0 && store.discoveredGraph !== null"
+      class="topology-focus-ring-layer"
+      aria-hidden="true"
+    >
       <circle
         v-for="ring in focusRings(cameraVersion)"
         :key="ring.id"
@@ -161,8 +165,9 @@ License.
     <div v-show="webglAvailable" ref="canvasEl" class="topology-canvas" />
     <!-- Severity badges: the shared severity icon on the corner of each node
          with an alarm of Warning or above, so severity is not carried by
-         color alone. Above the canvases, mouse-inert. -->
-    <div class="topology-severity-badge-layer">
+         color alone. Above the canvases, mouse-inert, and hidden from assistive
+         technology like the canvas nodes they sit on. -->
+    <div class="topology-severity-badge-layer" aria-hidden="true">
       <SeverityIcon
         v-for="badge in severityBadges(cameraVersion)"
         :key="badge.id"
@@ -303,6 +308,7 @@ import {
   badgeGeometry,
   hasSeverityBadge
 } from '@/components/Topology/severityBadges'
+import { severityRank } from '@/lib/severity'
 import { readCssColor } from '@/lib/themeColors'
 import {
   DEVICE_ICON_SVG,
@@ -2155,7 +2161,7 @@ const escapeOneStep = (): boolean => {
     store.clearSelection()
     return true
   }
-  if (store.focusNodeId !== null) {
+  if (store.focusNodeIds.length > 0) {
     // The page owns the focus, URL included.
     emit('clear-focus')
     return true
@@ -2511,8 +2517,9 @@ const onmsNodeIdOf = (canvasId: string, nodeIdAttr: unknown): number | null => {
 }
 
 /**
- * A badge for each on-screen node with an alarm worth one. Nothing while nodes
- * are drawn too small or there would be too many: color alone carries then.
+ * A badge for each on-screen node with an alarm worth one, the most severe
+ * first when there are more than the cap allows. Nothing while nodes are drawn
+ * too small: color alone carries then.
  */
 const severityBadges = (
   _cameraVersion: number
@@ -2531,9 +2538,8 @@ const severityBadges = (
   const badges: { id: string, severity: string, style: Record<string, string> }[] = []
   // Deliberately reads the map up front: only alarmed nodes are projected.
   const severities = store.severities
-  let tooMany = false
   g.forEachNode((id, attrs) => {
-    if (tooMany || parkedHidden.has(id)) {
+    if (parkedHidden.has(id)) {
       return
     }
     const nodeId = onmsNodeIdOf(id, attrs.nodeId)
@@ -2543,10 +2549,6 @@ const severityBadges = (
     }
     const geometry = badgeGeometry(toViewport({ x: attrs.x, y: attrs.y }), radius * focusScale(id))
     if (!geometry || geometry.x < 0 || geometry.y < 0 || geometry.x > width || geometry.y > height) {
-      return
-    }
-    if (badges.length >= BADGE_MAX_COUNT) {
-      tooMany = true
       return
     }
     badges.push({
@@ -2559,7 +2561,12 @@ const severityBadges = (
       }
     })
   })
-  return tooMany ? [] : badges
+  if (badges.length > BADGE_MAX_COUNT) {
+    // Stable, so which nodes of the cut-off severity keep a badge does not flicker between frames.
+    badges.sort((a, b) => severityRank(b.severity) - severityRank(a.severity))
+    badges.length = BADGE_MAX_COUNT
+  }
+  return badges
 }
 
 /** How much larger than the rest a focus node is drawn. */
@@ -2865,6 +2872,20 @@ const onShapeDrawEnd = () => {
  */
 const themeColor = (token: string, fallback: string): string => readCssColor(token) || fallback
 
+/**
+ * The label drawer's theme colors, read once per theme: it runs for every label
+ * on every frame, and each read is a style lookup (as with the severity colors).
+ */
+const labelThemeColors = new Map<string, string>()
+const labelThemeColor = (token: string, fallback: string): string => {
+  let color = labelThemeColors.get(token)
+  if (color === undefined) {
+    color = themeColor(token, fallback)
+    labelThemeColors.set(token, color)
+  }
+  return color
+}
+
 const accentColor = (): string => themeColor('--onms-topology-accent', DEFAULT_NODE_COLOR)
 
 /**
@@ -2931,12 +2952,12 @@ const drawPlacedNodeLabel = (
     context.beginPath()
     context.roundRect(left + shift - PAD_X, anchor.y + lift - size * 0.85 - PAD_Y, width + 2 * PAD_X, size + 2 * PAD_Y, (size + 2 * PAD_Y) / 2)
     context.fill()
-    context.fillStyle = themeColor('--onms-background', '#ffffff')
+    context.fillStyle = labelThemeColor('--onms-background', '#ffffff')
     context.textAlign = 'left'
     context.fillText(data.label, left + shift, anchor.y + lift)
     return
   }
-  context.fillStyle = data.quietLabel ? themeColor('--onms-secondary-text-on-surface', color) : color
+  context.fillStyle = data.quietLabel ? labelThemeColor('--onms-secondary-text-on-surface', color) : color
   context.font = `${weight} ${size}px ${font}`
   context.textAlign = anchor.align
   context.fillText(data.label, anchor.x, anchor.y)
@@ -3038,6 +3059,7 @@ watch(
   () => appStore.theme,
   () => {
     severityColors.clear()
+    labelThemeColors.clear()
     applyViewStyle()
   }
 )
@@ -3302,9 +3324,8 @@ const drawSeverityBadges = async (ctx: CanvasRenderingContext2D, ratio: number) 
       image.src = url
     })
     if (loaded) {
-      // The icon is 18px in the 20px badge.
-      const side = 2 * r * 0.9
-      ctx.drawImage(image, cx - side / 2, cy - side / 2, side, side)
+      // The symbol fills the badge's circle, as SeverityIcon draws it.
+      ctx.drawImage(image, cx - r, cy - r, 2 * r, 2 * r)
     }
   }
 }

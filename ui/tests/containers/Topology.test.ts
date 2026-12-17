@@ -301,7 +301,7 @@ describe('Topology large-graph gate', () => {
 
     expect(router.currentRoute.value.query.focus).toBe('hub')
     expect(router.currentRoute.value.query.szl).toBe('2')
-    expect(store.focusNodeId).toBe('hub')
+    expect(store.focusNodeIds).toEqual(['hub'])
     // Focus dismisses the gate: the focus subgraph is cheap to lay out.
     expect(document.querySelector('.large-graph-gate')).toBeFalsy()
   })
@@ -331,14 +331,14 @@ describe('Topology discovered refresh', () => {
     const { store } = await mountPage('layer2')
     await router.replace({ path: '/topology/layer2', query: { focus: 'a', szl: '1' }})
     await flushPromises()
-    expect(store.focusNodeId).toBe('a')
+    expect(store.focusNodeIds).toEqual(['a'])
     vi.mocked(service.loadDiscoveredGraph).mockClear()
 
     await clickTitled('Refresh Graph')
 
     expect(vi.mocked(service.loadDiscoveredGraph)).toHaveBeenCalledTimes(1)
     // loadDiscoveredSource clears focus; the URL is what puts it back.
-    expect(store.focusNodeId).toBe('a')
+    expect(store.focusNodeIds).toEqual(['a'])
     expect(store.semanticZoomLevel).toBe(1)
   })
 
@@ -440,7 +440,7 @@ describe('Topology search', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.query.focus).toBe('b')
-    expect(store.focusNodeId).toBe('b')
+    expect(store.focusNodeIds).toEqual(['b'])
   })
 
   it('takes several focus nodes from the URL and edits the set from the node menu', async () => {
@@ -477,10 +477,38 @@ describe('Topology search', () => {
     vi.mocked(service.loadDiscoveredGraph).mockResolvedValue(twoNodeGraph as never)
 
     const { store } = await mountPage('layer2')
-    await router.replace({ path: '/topology/layer2', query: { nodes: '7,12,x', szl: '1' }})
+    await router.replace({ path: '/topology/layer2', query: { nodes: '2,12,x', szl: '1' }})
     await flushPromises()
 
-    expect(store.focusNodeIds).toEqual(['placed-7', 'placed-12'])
+    // Node 2 is vertex 'b' here; node 12 is not in the graph.
+    expect(store.focusNodeIds).toEqual(['b', 'placed-12'])
+  })
+
+  it('carries the focus by node id to another topology', async () => {
+    const service = await import('@/services/topologyService')
+    vi.mocked(service.loadDiscoveredGraph).mockResolvedValue(twoNodeGraph as never)
+
+    const { wrapper, store } = await mountPage('layer2')
+    await router.replace({ path: '/topology/layer2', query: { focus: 'b', szl: '1' }})
+    await flushPromises()
+
+    // The same node under another canvas id, as another graph may give it.
+    vi.mocked(service.loadDiscoveredGraph).mockResolvedValue({
+      ...twoNodeGraph,
+      nodes: [{ id: 'placed-2', label: 'dist-02', nodeId: 2, x: 0, y: 0 }],
+      links: []
+    } as never)
+    // The stubbed menu renders top-level items only; the sources sit one level down.
+    type Item = { label?: string, items?: Item[], command?: () => void }
+    const sources = (wrapper.vm as unknown as { sourceMenuModel: Item[] }).sourceMenuModel
+    const layer3 = sources.flatMap(i => i.items ?? []).find(i => i.label === 'Layer 3')
+    expect(layer3, 'no "Layer 3" source item').toBeTruthy()
+    layer3!.command!()
+    await flushPromises()
+
+    expect(router.currentRoute.value.params.source).toBe('layer3')
+    expect(router.currentRoute.value.query).toEqual({ nodes: '2', szl: '1' })
+    expect(store.focusNodeIds).toEqual(['placed-2'])
   })
 
   it('draws nothing and says why when the focused node is not in the graph', async () => {
@@ -644,7 +672,7 @@ describe('Topology search', () => {
     // Set via the URL, i.e. not through the select handler at all.
     await router.replace({ path: '/topology/layer2', query: { focus: 'b', szl: '2' }})
     await flushPromises()
-    expect(store.focusNodeId).toBe('b')
+    expect(store.focusNodeIds).toEqual(['b'])
     expect(searchBox(wrapper).props('modelValue')).toBe('dist-02')
 
     // And it empties when the focus is dropped.

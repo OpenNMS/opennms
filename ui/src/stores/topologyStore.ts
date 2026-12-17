@@ -50,7 +50,7 @@ import {
   type NodeIconsAndLocations
 } from '@/services/topologyService'
 import { buildSources, type TopologySourceOption } from '@/lib/topology/sources'
-import { focusSubgraph } from '@/lib/topology/focus'
+import { focusSubgraph, isFocusMissing } from '@/lib/topology/focus'
 import type { DeviceIconId } from '@/lib/topology/deviceIcons'
 import type { GeoPoint } from '@/lib/topology/geo'
 
@@ -289,8 +289,6 @@ export const useTopologyStore = defineStore('topologyStore', () => {
    * focus = show the whole graph. Both reset whenever a new source loads.
    */
   const focusNodeIds = ref<string[]>([])
-  /** The first focus node, or null: for callers that only ask whether there is a focus. */
-  const focusNodeId = computed<string | null>(() => focusNodeIds.value[0] ?? null)
   const semanticZoomLevel = ref<number>(2)
 
   /**
@@ -303,34 +301,21 @@ export const useTopologyStore = defineStore('topologyStore', () => {
   const renderAllAccepted = ref(false)
   const discoveredNodeCount = computed<number>(() => discoveredGraph.value?.nodes.length ?? 0)
 
-  /**
-   * A focus that names nothing in this graph: a link from Node Details for a
-   * node with no discovered links, or a focus carried over to a variant none
-   * of its nodes are in. Nothing is drawn then; falling back to the whole graph
-   * would answer "where is this node" with a network it is not part of.
-   */
-  const focusMissing = computed<boolean>(() => {
-    if (!discoveredGraph.value || focusNodeIds.value.length === 0 || discoveredGraph.value.nodes.length === 0) {
-      return false
-    }
-    const wanted = new Set(focusNodeIds.value)
-    return !discoveredGraph.value.nodes.some(n => wanted.has(n.id))
-  })
+  /** A focus that names nothing in this graph; nothing is drawn then (see focusSubgraph). */
+  const focusMissing = computed<boolean>(() =>
+    discoveredGraph.value !== null && isFocusMissing(discoveredGraph.value, focusNodeIds.value)
+  )
 
   /**
    * What the canvas would draw for the current focus and zoom level, before the
    * gate is consulted. Separate from visibleNodeIds so the gate can be decided
    * from it without the two becoming circular.
    */
-  const renderedGraph = computed<DiscoveredGraph | null>(() => {
-    if (!discoveredGraph.value) {
-      return null
-    }
-    if (focusMissing.value) {
-      return { ...discoveredGraph.value, nodes: [], links: [] }
-    }
-    return focusSubgraph(discoveredGraph.value, focusNodeIds.value, semanticZoomLevel.value)
-  })
+  const renderedGraph = computed<DiscoveredGraph | null>(() =>
+    discoveredGraph.value
+      ? focusSubgraph(discoveredGraph.value, focusNodeIds.value, semanticZoomLevel.value)
+      : null
+  )
 
   /**
    * Gate on the size of what would actually be drawn, not on whether a focus
@@ -664,7 +649,6 @@ export const useTopologyStore = defineStore('topologyStore', () => {
       focusNodeIds.value = next
     }
   }
-  const setFocusNode = (id: string | null) => setFocusNodes(id === null ? [] : [id])
 
   // Clamp to a sane range so the stepper can't go negative or absurdly high.
   const setSemanticZoomLevel = (level: number) => {
@@ -979,12 +963,10 @@ export const useTopologyStore = defineStore('topologyStore', () => {
     discoveredGraph,
     isDiscoveredLoading,
     discoveredError,
-    focusNodeId,
     focusNodeIds,
     semanticZoomLevel,
     loadDiscoveredSource,
     clearDiscovered,
-    setFocusNode,
     setFocusNodes,
     setSemanticZoomLevel,
     severities,

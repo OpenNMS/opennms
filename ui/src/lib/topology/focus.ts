@@ -21,6 +21,40 @@
 ///
 
 import type { DiscoveredGraph } from '@/types/topology'
+import { nodeIdFromPlacedId, placedIdFor } from '@/lib/topology/nodeIds'
+
+/**
+ * Whether a focus names nothing in a graph that has nodes: a link from Node
+ * Details for a node with no discovered links, or a focus carried over to a
+ * topology none of its nodes are in.
+ */
+export const isFocusMissing = (graph: DiscoveredGraph, focus: readonly string[]): boolean => {
+  if (focus.length === 0 || graph.nodes.length === 0) {
+    return false
+  }
+  const wanted = new Set(focus)
+  return !graph.nodes.some(n => wanted.has(n.id))
+}
+
+/**
+ * The canvas ids of OpenNMS nodes in a graph: every vertex on each node, since
+ * a graph can put several on one. A node the graph does not hold keeps its
+ * `placed-` id, which names nothing there, so the focus still reads as missing.
+ */
+export const focusIdsForNodes = (graph: DiscoveredGraph | null, nodeIds: readonly number[]): string[] =>
+  nodeIds.flatMap((nodeId) => {
+    const ids = graph?.nodes.filter(n => n.nodeId === nodeId).map(n => n.id) ?? []
+    return ids.length > 0 ? ids : [placedIdFor(String(nodeId))]
+  })
+
+/** The OpenNMS nodes behind a focus, for carrying it to another graph, where canvas ids differ. */
+export const nodeIdsForFocus = (graph: DiscoveredGraph | null, focus: readonly string[]): number[] => {
+  const byId = new Map(graph?.nodes.map(n => [n.id, n.nodeId]) ?? [])
+  const nodeIds = focus
+    .map(id => byId.get(id) ?? nodeIdFromPlacedId(id))
+    .filter((id): id is number => typeof id === 'number')
+  return [...new Set(nodeIds)]
+}
 
 /**
  * Reduce a discovered graph to its focus nodes plus everything within a given
@@ -28,10 +62,10 @@ import type { DiscoveredGraph } from '@/types/topology'
  * the on-screen node count bounded on large discovered topologies: pick the
  * nodes of interest, see their neighborhoods, step the radius out as needed.
  *
- * Pure and non-mutating. Focus ids the graph does not hold are ignored; with
- * none left (or none given) the same graph is returned unchanged, so callers
- * can treat "no/!invalid focus" as "show everything". hops <= 0 yields just
- * the focus nodes.
+ * Pure and non-mutating. With no focus the same graph is returned unchanged.
+ * Focus ids the graph does not hold are ignored; with none left nothing is
+ * drawn, since the whole graph would answer "where is this node" with a
+ * network it is not part of. hops <= 0 yields just the focus nodes.
  */
 export const focusSubgraph = (
   graph: DiscoveredGraph,
@@ -39,9 +73,12 @@ export const focusSubgraph = (
   hops: number
 ): DiscoveredGraph => {
   const wanted = new Set(focus === null ? [] : typeof focus === 'string' ? [focus] : focus)
+  if (wanted.size === 0) {
+    return graph
+  }
   const focusIds = graph.nodes.filter(n => wanted.has(n.id)).map(n => n.id)
   if (focusIds.length === 0) {
-    return graph
+    return { ...graph, nodes: [], links: [] }
   }
 
   // Undirected adjacency over the node set (edges to unknown nodes ignored).

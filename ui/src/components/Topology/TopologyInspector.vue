@@ -250,8 +250,8 @@ License.
               v-if="nodeSeverity"
               :severity="nodeSeverity"
               size="small"
-              :label="nodeSeverityHint"
-              :title="nodeSeverityHint"
+              :label="nodeSeverityHintFor(nodeSeverity)"
+              :title="nodeSeverityHintFor(nodeSeverity)"
             />
             <span class="ti-node-label">{{ nodeDetail.label }}</span>
           </div>
@@ -691,9 +691,6 @@ const nodeSeverity = computed<string | undefined>(() => {
   const nid = selectedNodeId.value
   return nid !== null ? store.severities[nid] : undefined
 })
-// What the header icon stands for, as its hover text and its name: the green "i" of a node
-// with no alarms says nothing by itself.
-const nodeSeverityHint = computed<string>(() => nodeSeverityHintFor(nodeSeverity.value))
 
 watch(
   selectedId,

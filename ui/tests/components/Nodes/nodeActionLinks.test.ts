@@ -157,7 +157,7 @@ describe('nodeActionLinks', () => {
   })
 
   it('opens the topology map focused on the node and its direct neighbors', () => {
-    expect(mapLink('topology', node)).toBe(`ui/index.html#/topology/all-protocols?focus=placed-${node.id}&szl=1`)
+    expect(mapLink('topology', node)).toBe(`ui/index.html#/topology/all-protocols?nodes=${node.id}&szl=1`)
   })
 
   // As the legacy node page: only for a node in its requisition, and only for admin or provision.

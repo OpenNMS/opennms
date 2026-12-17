@@ -95,8 +95,7 @@ describe('topology severity utilities', () => {
 })
 
 describe('nodeSeverityHintFor', () => {
-  it('names the severity, or says there are no alarms', () => {
+  it('names the severity', () => {
     expect(nodeSeverityHintFor('MAJOR')).toBe('Highest alarm severity: Major')
-    expect(nodeSeverityHintFor(undefined)).toBe('No active alarms')
   })
 })

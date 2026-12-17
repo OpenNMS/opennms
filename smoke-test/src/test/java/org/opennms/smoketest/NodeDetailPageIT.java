@@ -85,7 +85,7 @@ public class NodeDetailPageIT extends OpenNMSSeleniumIT {
             new NodeDetailsPage(this).open(nodeId).clickLink("Graphs", "Topology Map");
 
             // The link lands on the Vue topology map, focused on the node
-            wait.until(ExpectedConditions.urlMatches(".*#/topology/all-protocols\\?.*focus=placed-" + nodeId + "(&.*)?$"));
+            wait.until(ExpectedConditions.urlMatches(".*#/topology/all-protocols\\?.*nodes=" + nodeId + "(&.*)?$"));
             wait.until(ExpectedConditions.attributeToBe(By.cssSelector(".topology-search-field input"), "value", "TestMachine"));
         } finally {
             deleteTestRequisition();

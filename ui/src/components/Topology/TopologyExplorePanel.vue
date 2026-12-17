@@ -51,11 +51,11 @@
         <OnmsColumn header="" :style="{ width: '2rem' }">
           <template #body="{ data }">
             <SeverityIcon
-              v-if="store.severities[data.nodeId]"
+              v-if="data.severity"
               :severity="data.severity"
               size="small"
-              :label="nodeSeverityHintFor(store.severities[data.nodeId])"
-              :title="nodeSeverityHintFor(store.severities[data.nodeId])"
+              :label="nodeSeverityHintFor(data.severity)"
+              :title="nodeSeverityHintFor(data.severity)"
             />
           </template>
         </OnmsColumn>
@@ -301,8 +301,9 @@ const filteredNodeRows = computed(() => nodeRows.value
   .filter(r => matchesSelection(r.nodeId))
   // Severity is attached here rather than at fetch time: captured, it froze at
   // whatever the store held when the rows were loaded, so the column contradicted
-  // the canvas after every status poll.
-  .map(r => ({ ...r, severity: store.severities[r.nodeId] ?? 'NORMAL' })))
+  // the canvas after every status poll. A node with no alarms has none: no icon
+  // and an empty column, rather than a Normal nothing reported.
+  .map(r => ({ ...r, severity: store.severities[r.nodeId] as string | undefined })))
 const filteredAlarmRows = computed(() => alarmRows.value.filter(r => matchesSelection(r.nodeId)))
 const filteredPerspectiveRows = computed(() =>
   perspectiveRows.value.filter(r => matchesSelection(r.nodeId))

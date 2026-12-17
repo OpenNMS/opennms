@@ -97,5 +97,5 @@ export const createSeverityColors = (): SeverityColors => {
 }
 
 /** What a node's rolled-up severity icon stands for, for its hover text and accessible name. */
-export const nodeSeverityHintFor = (severity: string | null | undefined): string =>
-  severity ? `Highest alarm severity: ${severityName(severity)}` : 'No active alarms'
+export const nodeSeverityHintFor = (severity: string): string =>
+  `Highest alarm severity: ${severityName(severity)}`
