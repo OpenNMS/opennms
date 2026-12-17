@@ -37,6 +37,7 @@ public class AboutPageIT extends OpenNMSSeleniumIT {
 
     @Test
     public void hasAllPanels() throws Exception {
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and normalize-space(text())='About']")));
         for (final String title : new String[] { "System details", "License and copyright", "Built with" }) {
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h2[text()='" + title + "']")));
         }

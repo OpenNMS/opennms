@@ -61,12 +61,12 @@ public class SearchPageIT extends OpenNMSSeleniumIT {
 
     private void openSearchPage() {
         searchPage();
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-test='search-title']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-test='page-title']")));
     }
 
     @Test
     public void testAllTextIsPresent() throws Exception {
-        findElementByXpath("//h1[@data-test='search-title' and text()='Search for Nodes']");
+        findElementByXpath("//h1[@data-test='page-title' and text()='Search for Nodes']");
     }
 
     @Test
