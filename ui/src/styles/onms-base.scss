@@ -114,6 +114,11 @@ a:hover {
   min-width: 1.25rem;
   height: 1.25rem;
   padding: 0;
+
+  // a bare icon (not a button) is sized by the icon's own 1em height rule otherwise
+  &.onms-icon {
+    height: 1.25rem;
+  }
 }
 
 .onms-styles {

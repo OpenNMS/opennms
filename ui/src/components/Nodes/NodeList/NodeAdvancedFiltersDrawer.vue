@@ -13,7 +13,7 @@
         <span>Choose one or more attributes to find matching nodes.</span>
         <OnmsIcon
           :icon="InfoIcon"
-          class="info-icon"
+          class="info-icon onms-local-help"
           @click="isMessageDialogVisible = true"
           data-test="advanced-filters-info-icon"
         />
@@ -542,8 +542,6 @@ defineExpose({
 
   .info-icon {
     cursor: pointer;
-    font-size: 1.5em;
-    margin-left: 0.5em;
     color: var(variables.$primary);
 
     &:hover {

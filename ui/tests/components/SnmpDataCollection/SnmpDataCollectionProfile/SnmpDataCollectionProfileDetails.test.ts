@@ -90,6 +90,13 @@ describe('SnmpDataCollectionProfileDetails.vue', () => {
     expect(pushMock).toHaveBeenCalledWith({ name: 'SNMP Data Collection' })
   })
 
+  it('falls back to a plain title when the profile is not loaded', async () => {
+    route.params = { id: '999' }
+    await mountDetails()
+
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Profile Details')
+  })
+
   it('titles a new profile', async () => {
     route.params = { id: 'create' }
     await mountDetails()

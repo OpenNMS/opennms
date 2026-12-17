@@ -5,8 +5,8 @@
       <p class="subtitle" data-test="threshold-group-repository">{{ group.rrdRepository }}</p>
       <OnmsIconButton
         :icon="InfoIcon"
-        iconSize="1.2em"
-        class="info-icon-button"
+        iconSize="1rem"
+        class="onms-local-help"
         title="About threshold groups"
         aria-label="About threshold groups"
         data-test="threshold-group-info-icon"
@@ -65,12 +65,6 @@ const isHelpVisible = ref(false)
 </script>
 
 <style lang="scss" scoped>
-@use '@/components/ThresholdConfiguration/Common/info-icon-button' as *;
-
-.info-icon-button {
-  @include info-icon-button;
-}
-
 .group-header {
   display: flex;
   align-items: center;

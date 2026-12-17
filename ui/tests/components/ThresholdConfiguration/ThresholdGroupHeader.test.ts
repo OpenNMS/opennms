@@ -18,6 +18,12 @@ describe('ThresholdGroupHeader.vue', () => {
     expect(wrapper.get('[data-test="threshold-group-repository"]').text()).toBe('/rrd')
   })
 
+  it('keeps the help icon local, at HelpBadge size', () => {
+    const wrapper = mountComponent()
+
+    expect(wrapper.get('[data-test="threshold-group-info-icon"]').classes()).toContain('onms-local-help')
+  })
+
   it('asks to edit and delete the group', async () => {
     const wrapper = mountComponent()
 

@@ -1,7 +1,7 @@
 <template>
   <div class="snmp-data-collection-profile-page">
     <PageHeader
-      :title="isCreateMode ? 'Create New Profile' : `Profile details for: ${store.selectedProfile?.name ?? ''}`"
+      :title="isCreateMode ? 'Create New Profile' : store.selectedProfile?.name ? `Profile details for: ${store.selectedProfile.name}` : 'Profile Details'"
       :back="{ label: 'SNMP Data Collection', to: { name: 'SNMP Data Collection' } }"
     >
       <template

@@ -48,6 +48,8 @@
                 title="Node Search Help"
                 data-test="nodes-info-icon"
                 :icon="InfoIcon"
+                icon-size="1rem"
+                class="onms-local-help"
                 @click="isHelpMessageDialogVisible = true"
               />
             </div>

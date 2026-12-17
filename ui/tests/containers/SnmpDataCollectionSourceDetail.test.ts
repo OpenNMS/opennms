@@ -209,6 +209,13 @@ describe('SnmpDataCollectionSourceDetail.vue', () => {
   })
 
   describe('page title', () => {
+    it('falls back to a plain title when no source is loaded', async () => {
+      store.selectedCollectionSource = null as any
+      await nextTick()
+
+      expect(wrapper.get('[data-test="page-title"]').text()).toBe('Source Details')
+    })
+
     it('puts the source name in the page title', () => {
       expect(pageItemName.value).toBe('Test Collection')
       expect(pageTitleOverride.value).toBeNull()

@@ -1,7 +1,7 @@
 <template>
   <div class="snmp-data-collection-source-detail">
     <PageHeader
-      :title="isCreateMode ? 'Create New Source' : `Source Details for ${store.selectedCollectionSource?.name ?? ''}`"
+      :title="isCreateMode ? 'Create New Source' : store.selectedCollectionSource?.name ? `Source Details for ${store.selectedCollectionSource.name}` : 'Source Details'"
       :back="{ label: 'SNMP Data Collection', to: { name: 'SNMP Data Collection' } }"
     >
       <template

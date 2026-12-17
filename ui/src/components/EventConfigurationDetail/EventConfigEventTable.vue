@@ -109,7 +109,7 @@
             Order
             <OnmsIcon
               :icon="Info"
-              class="order-info-icon"
+              class="order-info-icon onms-local-help"
               data-test="order-info"
               aria-label="Order 1 is evaluated first within this source; the first matching definition wins."
               focusable="false"

@@ -33,11 +33,11 @@
       />
 
       <OnmsIconButton
-        class="btn info-icon"
+        class="info-icon onms-local-help"
         aria-label="Click for info."
         tooltip="Click for info."
         :icon="InfoIcon"
-        :icon-size="'2em'"
+        icon-size="1rem"
         @click="showInfo"
       />
     </div>
@@ -151,8 +151,8 @@ const scrollToSelectedFile = () => {
   }
 
   .info-icon {
-    cursor: pointer;
-    margin-left: 0.5em;
+    float: right;
+    margin: 0.75rem 0.5rem 0 0;
 
     &:hover {
       opacity: 0.8;
