@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { computed, ComputedRef, inject, InjectionKey, MaybeRefOrGetter, onScopeDispose, provide, shallowRef, toValue, watch } from 'vue'
+import { computed, ComputedRef, getCurrentInstance, inject, InjectionKey, MaybeRefOrGetter, onScopeDispose, provide, shallowRef, toValue, watch } from 'vue'
 import { PageHelpEntry } from '@/types'
 
 export interface PageHelpContext {
@@ -34,6 +34,9 @@ interface PageHelpRegistry extends PageHelpContext {
 }
 
 const PageHelpKey: InjectionKey<PageHelpRegistry> = Symbol('pageHelp')
+
+// the component instances that called providePageHelp, to catch usePageHelp in the same component
+const providers = new WeakSet<object>()
 
 /**
  * Called by a page container: provides the help registry. `page` is the
@@ -69,6 +72,10 @@ export const providePageHelp = (page?: MaybeRefOrGetter<PageHelpEntry | undefine
   }
 
   provide(PageHelpKey, registry)
+  const instance = getCurrentInstance()
+  if (instance) {
+    providers.add(instance)
+  }
   return { page: registry.page, section: registry.section }
 }
 
@@ -77,12 +84,20 @@ export const injectPageHelp = (): PageHelpContext | undefined => inject(PageHelp
 
 /**
  * Called by tabs and in-page editors to register their help entry while
- * mounted and `active`. Does nothing when no page provides a registry.
+ * mounted and `active`. Does nothing when no page provides a registry, as when a
+ * tab is mounted on its own. It must be called in a child of the component that
+ * calls providePageHelp: in that component itself it registers nothing, and warns.
  */
 const usePageHelp = (
   entry: MaybeRefOrGetter<PageHelpEntry | undefined>,
   options: { active?: MaybeRefOrGetter<boolean> } = {}
 ): void => {
+  const instance = getCurrentInstance()
+  if (import.meta.env.DEV && instance && providers.has(instance)) {
+    // inject does not see the component's own provide, so this registration would be lost
+    console.warn('usePageHelp: called in the component that calls providePageHelp, so it registers nothing. Pass the entry to providePageHelp, or call usePageHelp in a child component.')
+  }
+
   const registry = inject(PageHelpKey, undefined)
   if (!registry) {
     return

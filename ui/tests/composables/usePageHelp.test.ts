@@ -20,15 +20,20 @@
 /// License.
 ///
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import usePageHelp, { injectPageHelp, providePageHelp, PageHelpContext } from '@/composables/usePageHelp'
 import { PageHelpEntry } from '@/types'
+import { muteAppWarnings } from '../vueWarnings'
 
 const entry = (title: string): PageHelpEntry => ({ title, component: defineComponent({ render: () => h('div') }) })
 
 let ctx: PageHelpContext | undefined
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 const Child = defineComponent({
   props: { help: { type: Object, required: true }, active: { type: Boolean, default: true }},
@@ -106,6 +111,17 @@ describe('usePageHelp', () => {
   it('does nothing and does not warn without a provider', () => {
     const wrapper = mount(Child, { props: { help: entry('A') }})
     expect(wrapper.exists()).toBe(true)
+  })
+
+  it('warns when called in the component that provides the registry, which registers nothing', () => {
+    const warn = muteAppWarnings()
+    mount(defineComponent({ setup() {
+      ctx = providePageHelp()
+      usePageHelp(entry('A'))
+      return () => h('div')
+    } }))
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('usePageHelp: called in the component that calls providePageHelp'))
+    expect(ctx!.section.value).toBeUndefined()
   })
 
   it('injectPageHelp returns undefined without a provider', () => {
