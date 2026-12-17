@@ -3,31 +3,34 @@
     <PageHeader
       :title="title"
       :crumbs="crumbs"
-    />
+    >
+      <!-- the collection's own actions, once it has loaded -->
+      <template
+        v-if="collection"
+        #controls
+      >
+        <OnmsIconButton
+          v-if="collection.graphs.length"
+          variant="outlined"
+          :icon="PdfIcon"
+          iconSize="1rem"
+          tooltip="Download the graphs of this collection as a PDF"
+          tooltipPosition="bottom"
+          data-test="gc-pdf-download"
+          @click="downloadPdf"
+        />
+        <router-link v-if="isStored && canEdit" :to="`/graph-collections/${id}/edit`">
+          <OnmsButton label="Customize" data-test="gc-customize" />
+        </router-link>
+        <router-link v-if="!isStored && canEdit" :to="saveAsRoute">
+          <OnmsButton label="Save as collection" data-test="gc-save-as" />
+        </router-link>
+      </template>
+    </PageHeader>
     <TableCard>
-      <div class="header">
-        <div v-if="collection && !collection.graphs.length" class="subtitle" data-test="gc-no-graphs">
-          There are no graphs in this collection.
-        </div>
-        <div class="header-actions">
-          <OnmsIconButton
-            v-if="collection?.graphs.length"
-            variant="outlined"
-            :icon="PdfIcon"
-            iconSize="1rem"
-            tooltip="Download the graphs of this collection as a PDF"
-            tooltipPosition="bottom"
-            data-test="gc-pdf-download"
-            @click="downloadPdf"
-          />
-          <router-link v-if="isStored && canEdit" :to="`/graph-collections/${id}/edit`">
-            <OnmsButton label="Customize" data-test="gc-customize" />
-          </router-link>
-          <router-link v-if="!isStored && canEdit && collection" :to="saveAsRoute">
-            <OnmsButton label="Save as collection" data-test="gc-save-as" />
-          </router-link>
-        </div>
-      </div>
+      <p v-if="collection && !collection.graphs.length" class="subtitle" data-test="gc-no-graphs">
+        There are no graphs in this collection.
+      </p>
 
       <p v-if="loadError" class="error" data-test="load-error">
         {{ loadError }}
@@ -278,23 +281,8 @@ watch(() => [props.id, props.kind, props.source, route.query.timespan, route.que
     padding: 1.5rem;
   }
 
-  .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.5rem;
-  }
-
-  // the buttons stay at the right when there is no subtitle beside them
-  .header-actions {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
   .subtitle {
+    margin: 0 0 0.5rem 0;
     color: var(--p-text-muted-color);
   }
 
