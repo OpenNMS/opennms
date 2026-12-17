@@ -254,7 +254,6 @@
 *** xref:deep-dive/admin/automatic-cleanup.adoc[]
 *** xref:deep-dive/admin/jmx-config-generator/introduction.adoc[]
 **** xref:deep-dive/admin/jmx-config-generator/cli.adoc[]
-**** xref:deep-dive/admin/jmx-config-generator/webui.adoc[]
 *** xref:deep-dive/admin/logging/introduction.adoc[]
 **** xref:deep-dive/admin/logging/log-reader.adoc[]
 **** xref:deep-dive/admin/logging/log-file-viewer.adoc[]

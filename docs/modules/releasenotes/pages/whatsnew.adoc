@@ -270,6 +270,11 @@ Pages in the Vue UI replace them: *SNMP MIB Compiler*, *Manage Event Configurati
 Before you upgrade, remove `vaadin-snmp-events-and-metrics` from `featuresBoot` in `etc/org.apache.karaf.features.cfg` and from the files in `etc/featuresBoot.d/`.
 A stale entry in `etc/featuresBoot.d/` stops the startup; see <<boot-feature-startup-failure>>.
 
+=== Vaadin JMX Configuration Generator removed
+The web-based JMX Configuration Generator is removed, together with the `vaadin-jmxconfiggenerator` Karaf feature; use the xref:operation:deep-dive/admin/jmx-config-generator/cli.adoc[CLI-based utility] instead.
+Before you upgrade, remove `vaadin-jmxconfiggenerator` from `featuresBoot` in `etc/org.apache.karaf.features.cfg` and from the files in `etc/featuresBoot.d/`.
+A stale entry in `etc/featuresBoot.d/` stops the startup; see <<boot-feature-startup-failure>>.
+
 === Detectors removed
 These detectors are removed.
 Before you upgrade, remove them from your foreign source definitions, including a customized `default-foreign-source.xml`.
