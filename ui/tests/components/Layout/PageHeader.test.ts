@@ -23,7 +23,7 @@
 import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import PageHeader from '@/components/Layout/PageHeader.vue'
@@ -166,15 +166,24 @@ describe('PageHeader', () => {
       { label: 'E' }
     ]
 
-    // Happy-DOM has no layout: make the trail always overflow
-    const overflow = () => {
-      Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get: () => 500 })
-      Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 100 })
-    }
-    afterEach(() => {
-      delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollWidth
-      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth
+    // Happy-DOM has no layout: control the measured widths (restored after each test)
+    let scrollWidth = 500
+    let clientWidth = 100
+    beforeEach(() => {
+      scrollWidth = 500
+      clientWidth = 100
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(() => scrollWidth)
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => clientWidth)
     })
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    const settle = async () => {
+      await nextTick()
+      await nextTick()
+      await nextTick()
+    }
 
     const mountWithCrumbs = (crumbs: ReturnType<typeof ref<PageCrumb[]>>) => mount(
       defineComponent({ setup: () => () => h(PageHeader, { title: 'T', crumbs: crumbs.value }) }),
@@ -184,28 +193,36 @@ describe('PageHeader', () => {
     it('re-measures and folds when the crumbs change after mount', async () => {
       const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B' }])
       const wrapper = mountWithCrumbs(crumbs)
-      overflow()
       crumbs.value = longTrail
-      await nextTick()
-      await nextTick()
-      await nextTick()
+      await settle()
       expect(wrapper.find('.crumb-fold').exists()).toBe(true)
     })
 
     it('does not unfold when an equal-content array is passed again', async () => {
       const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B' }])
       const wrapper = mountWithCrumbs(crumbs)
-      overflow()
       crumbs.value = longTrail
-      await nextTick()
-      await nextTick()
-      await nextTick()
+      await settle()
       expect(wrapper.find('.crumb-fold').exists()).toBe(true)
 
+      // an identity-keyed watch would reset and re-measure to unfolded here
+      scrollWidth = 100
       crumbs.value = longTrail.map(c => ({ ...c }))
-      await nextTick()
-      await nextTick()
+      await settle()
       expect(wrapper.find('.crumb-fold').exists()).toBe(true)
+    })
+
+    it('unfolds when different crumbs fit', async () => {
+      const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B' }])
+      const wrapper = mountWithCrumbs(crumbs)
+      crumbs.value = longTrail
+      await settle()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(true)
+
+      scrollWidth = 100
+      crumbs.value = [...longTrail, { label: 'F' }]
+      await settle()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(false)
     })
   })
 })
