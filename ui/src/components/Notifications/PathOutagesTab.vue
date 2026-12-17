@@ -1,19 +1,9 @@
 <template>
   <div class="path-outages-tab">
-    <div class="intro-row">
-      <p class="intro">
-        Define a critical path for a group of nodes so that node-down notifications are suppressed
-        when the critical path is unreachable.
-      </p>
-      <OnmsIconButton
-        variant="text"
-        :icon="InfoIcon"
-        tooltip="About path outages"
-        aria-label="About path outages"
-        data-test="path-outages-help-button"
-        @click="showHelp = true"
-      />
-    </div>
+    <p class="intro">
+      Define a critical path for a group of nodes so that node-down notifications are suppressed
+      when the critical path is unreachable.
+    </p>
 
     <div class="form-row">
       <FormField
@@ -140,55 +130,6 @@
     </div>
   </div>
 
-  <OnmsMessageDialog
-    :visible="showHelp"
-    :relative="true"
-    maxWidth="50em"
-    maxHeight="80vh"
-    title="Path Outages"
-    data-test="path-outages-help"
-    @close="showHelp = false"
-  >
-    <template #content>
-      <div class="help-content">
-        <p>
-          Define a critical path for a group of nodes so that node-down notifications are suppressed
-          when the critical path is unreachable. The rule selects the nodes; leaving the IP address
-          blank clears the critical path for the matching nodes.
-        </p>
-        <div class="help-heading">About Critical Paths and Filter Rules</div>
-        <div class="help-section">
-          <div class="section-title">Critical Path IP Address</div>
-          <p>
-            Enter the critical path IP address in xxx.xxx.xxx.xxx or
-            xxxx:xxxx:xxxx:xxxx:xxxx:xxxx:xxxx:xxxx format. Or leave it blank to clear previously
-            set paths for the nodes matching the rule. The critical path service is typically ICMP,
-            and at this time ICMP is the only critical path service supported.
-          </p>
-        </div>
-        <div class="help-section">
-          <div class="section-title">Node Filter Rule</div>
-          <p>
-            Filtering on TCP/IP address uses a very flexible format, allowing you to separate the
-            four octets (fields) of a TCP/IP address into specific searches. An asterisk (*) in
-            place of any octet matches any value for that octet. Ranges are indicated by two
-            numbers separated by a dash (-), and commas are used for list demarcation.
-          </p>
-          <p>The following examples are all valid and yield the set of addresses from 192.168.0.0 through 192.168.3.255:</p>
-          <ul>
-            <li><code>192.168.0-3.*</code></li>
-            <li><code>192.168.0-3.0-255</code></li>
-            <li><code>192.168.0,1,2,3.*</code></li>
-          </ul>
-          <p>
-            To use a rule based on TCP/IP addresses as described above, enter
-            <code>IPADDR IPLIKE *.*.*.*</code> substituting your desired address fields for
-            <code>*.*.*.*</code>. Otherwise, you may enter any valid rule.
-          </p>
-        </div>
-      </div>
-    </template>
-  </OnmsMessageDialog>
   <OnmsConfirmationDialog
     :visible="showApplyConfirmation"
     :title="criticalIp.trim() ? 'Apply Critical Path' : 'Clear Critical Path'"
@@ -221,26 +162,33 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, markRaw, ref, watch } from 'vue'
 
-import { OnmsConfirmationDialog, OnmsButton, OnmsChip, OnmsColumn, OnmsIconButton, OnmsInputText, OnmsMessageDialog, OnmsSelect, OnmsTable } from '@opennms/onms-ui'
+import { OnmsConfirmationDialog, OnmsButton, OnmsChip, OnmsColumn, OnmsIconButton, OnmsInputText, OnmsSelect, OnmsTable } from '@opennms/onms-ui'
 
 import EmptyList from '@/components/Common/EmptyList.vue'
 import FormField from '@/components/Common/FormField.vue'
 import HelpBadge from '@/components/Common/HelpBadge.vue'
 import DeleteIcon from '@opennms/onms-ui/icons/action/Delete.vue'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
+import PathOutagesHelp from '@/components/Notifications/PathOutagesHelp.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
+import usePageHelp from '@/composables/usePageHelp'
 import { useNotificationConfigStore } from '@/stores/notificationConfigStore'
 import { PathOutage, PathOutagePreview } from '@/types/notificationConfig'
 
+const props = defineProps<{
+  // whether this is the selected tab: hidden tabs stay mounted
+  active: boolean
+}>()
+
 const store = useNotificationConfigStore()
+
+usePageHelp({ title: 'Path Outages', component: markRaw(PathOutagesHelp) }, { active: () => props.active })
 const { withSpinner, report } = useActionFeedback()
 
 // ICMP is the only supported critical path service (matches the legacy wizard).
 const serviceOptions = ['ICMP']
 
-const showHelp = ref(false)
 const criticalIp = ref('')
 const criticalSvc = ref('ICMP')
 const rule = ref('')
@@ -357,44 +305,10 @@ const cancelRemove = () => {
   padding: 1rem 0;
 }
 
-.intro-row {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin-bottom: 1rem;
-  max-width: 1200px;
-}
-
 .intro {
-  margin: 0;
+  margin: 0 0 1rem 0;
   max-width: 80ch;
   color: var(--p-text-muted-color);
-}
-
-// Help dialog body (slot content, so this component's scoped styles apply).
-// One column; OnmsMessageDialog scrolls it past maxHeight.
-.help-content {
-  .help-heading {
-    font-size: 1rem;
-    font-weight: 600;
-    margin: 1rem 0 0.75rem 0;
-  }
-
-  .help-section {
-    margin-bottom: 0.5rem;
-  }
-
-  .section-title {
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-  }
-
-  p,
-  ul {
-    margin: 0 0 0.75rem 0;
-    font-size: 0.9rem;
-    line-height: 1.5;
-  }
 }
 
 // Cap the form so its fields and action buttons stay grouped together instead

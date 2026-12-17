@@ -3,15 +3,7 @@
     <div class="main-section">
       <h3>SNMP Configuration Definitions</h3>
       <div class="info-section">
-        <div v-if="displayTable">
-          <span>SNMP definitions display how IP addresses, ranges, or patterns are currently configured.</span>
-          <OnmsIcon
-            :icon="InfoIcon"
-            class="info-icon"
-            @click="isMessageDialogVisible = true"
-            data-test="snmp-config-definitions-info-icon"
-          />
-        </div>
+        <span v-if="displayTable">SNMP definitions display how IP addresses, ranges, or patterns are currently configured.</span>
       </div>
 
       <SnmpConfigDefinitionsTable v-if="displayTable" />
@@ -23,46 +15,37 @@
         <SnmpConfigDefinitionBasicInformation
           :isCreate="store.definitionCreateEditMode === SnmpConfigEditMode.Create"
           :definition="store.currentDefinition ?? null"
+          backLabel="Definitions"
           @cancel="handleBackButtonClick"
           @save="onSave"
           @validationError="onValidationError"
         />
       </div>
     </div>
-    <OnmsMessageDialog
-      :visible="isMessageDialogVisible"
-      title="SNMP Definitions"
-      @close="isMessageDialogVisible = false"
-    >
-      <template #content>
-        <div class="message-dialog-content-body">
-          <p>SNMP definitions display how IP addresses, ranges, or patterns are currently configured.</p>
-          <p>You may add new definitions or edit existing ones to customize SNMP settings for specific devices.</p>
-          <p>You may also delete definitions, in which case the SNMP configuration for those devices will revert to the system defaults.</p>
-          <p>Note that OpenNMS also modifies and optimizes these configurations automatically.</p>
-        </div>
-      </template>
-    </OnmsMessageDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
-import { OnmsIcon, OnmsMessageDialog } from '@opennms/onms-ui'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
+import usePageHelp from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
-import { SnmpConfigEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
+import { ActiveTabs, SnmpConfigEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { SnmpConfigFormErrors, SnmpDefinition } from '@/types/snmpConfig'
 import SnmpConfigDefinitionsTable from './SnmpConfigDefinitionsTable.vue'
 import SnmpConfigDefinitionBasicInformation from './SnmpConfigDefinitionBasicInformation.vue'
+import { DEFINITION_DETAILS_HELP, DEFINITIONS_HELP } from './snmpConfigHelp'
 
 const snackbar = useSnackbar()
 const store = useSnmpConfigStore()
-const isMessageDialogVisible = ref(false)
 
 const displayTable = computed(() => {
   return store.definitionCreateEditMode === SnmpConfigEditMode.Table
+})
+
+// the open definition editor has its own help
+usePageHelp(() => displayTable.value ? DEFINITIONS_HELP : DEFINITION_DETAILS_HELP, {
+  active: () => store.activeTab === ActiveTabs.BrowseDefinitions
 })
 
 const handleBackButtonClick = () => {
@@ -127,16 +110,6 @@ const onSave = async (definition: SnmpDefinition) => {
         color: var(variables.$primary-text-on-surface);
       }
 
-      .info-icon {
-        cursor: pointer;
-        font-size: 1.5em;
-        margin-left: 0.5em;
-        color: var(variables.$primary);
-
-        &:hover {
-          opacity: 0.8;
-        }
-      }
     }
 
     .snmp-config-details {

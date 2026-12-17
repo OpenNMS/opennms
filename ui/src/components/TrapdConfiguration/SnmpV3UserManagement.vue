@@ -18,15 +18,6 @@
     </div>
     <div class="info-section">
       <span>Configure SNMPv3 user settings.</span>
-      <OnmsIcon
-        :icon="InfoIcon"
-        class="info-icon"
-        role="button"
-        tabindex="0"
-        @click="isMessageDialogVisible = true"
-        @keydown.enter.space.prevent="isMessageDialogVisible = true"
-        data-test="trap-config-snmpv3-users-info-icon"
-      />
     </div>
     <div class="table-container">
       <OnmsTable
@@ -86,42 +77,16 @@
       @close="cancelDeleteUser"
       @confirm="confirmDeleteUser"
     />
-    <OnmsMessageDialog
-      :visible="isMessageDialogVisible"
-      maxHeight="22em"
-      maxWidth="50em"
-      title="SNMPv3 User Management"
-      @close="isMessageDialogVisible = false"
-    >
-      <template #content>
-        <div>
-          <p>Configure SNMPv3 user settings.</p>
-          <p><strong>Note</strong> that the settings here apply to the OpenNMS core system as well as to any Minions or other distributed components.</p>
-          <br />
-          <p><strong>Credentials</strong></p>
-          <br />
-          <p>Credentials for SNMPv3 users have the following requirements:</p>
-          <ul>
-            <li>Authentication Passphrase: at least 8 characters</li>
-            <li>Privacy Passphrase: at least 8 characters</li>
-          </ul>
-          <br />
-          <p>Note that credentials are <em>masked</em>, displayed as a series of '*' characters, and cannot be viewed in the UI once set.</p>
-          <p>If you want to change a credential, you may enter a new one. Note that new credentials must not begin with a '*' character.</p>
-          <p>We strongly suggest that you use an SCV (Secure Credentials Vault) expression for storing credentials securely, rather than entering them directly.</p>
-        </div>
-      </template>
-    </OnmsMessageDialog>
   </TableCard>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { markRaw, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsColumn, OnmsIcon, OnmsIconButton, OnmsMessageDialog, OnmsTable } from '@opennms/onms-ui'
+import { OnmsButton, OnmsColumn, OnmsIconButton, OnmsTable } from '@opennms/onms-ui'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
 import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
+import usePageHelp from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
 import { updateTrapdConfiguration } from '@/services/trapdConfigurationService'
 import { useTrapdConfigStore } from '@/stores/trapdConfigStore'
@@ -130,6 +95,7 @@ import { SnmpV3User, TrapConfig } from '@/types/trapConfig'
 import EmptyList from '../Common/EmptyList.vue'
 import TableCard from '../Common/TableCard.vue'
 import DeleteUserConfirmationDialog from './Dialog/DeleteUserConfirmationDialog.vue'
+import SnmpV3UsersHelp from './SnmpV3UsersHelp.vue'
 import { SECURITY_LEVEL_OPTIONS } from '@/lib/trapdValidator'
 
 const store = useTrapdConfigStore()
@@ -138,7 +104,10 @@ const tableRecords = ref<SnmpV3User[]>([])
 const deleteUserIndex = ref<number | null>(null)
 const deleteDialogVisible = ref<boolean>(false)
 const isDeleting = ref(false)
-const isMessageDialogVisible = ref(false)
+
+// The root v-if only hides the table while the user editor is open: this component stays mounted,
+// so its help stays in the page header then (the editor has no help of its own)
+usePageHelp({ title: 'SNMPv3 User Management', component: markRaw(SnmpV3UsersHelp) }, { active: () => store.activeTab === 1 })
 
 // Resolve a row back to its index in the store's user list. DataTable may
 // reorder rows when sorting, so we can't rely on the rendered row index.
@@ -230,17 +199,6 @@ watch(
 
     .label {
       color: var(--p-text-color);
-    }
-
-    .info-icon {
-      cursor: pointer;
-      font-size: 1.5em;
-      margin-left: 0.5em;
-      color: var(--p-primary-color);
-
-      &:hover {
-        opacity: 0.8;
-      }
     }
   }
 

@@ -3,15 +3,7 @@
     <div class="main-section">
       <h3>SNMP Configuration Profiles</h3>
       <div v-if="displayTable" class="info-section">
-        <div>
-          <span>SNMP profiles provide sets of SNMP configuration that can be applied to devices matching specific filter criteria.</span>
-          <OnmsIcon
-            :icon="InfoIcon"
-            class="info-icon"
-            @click="isMessageDialogVisible = true"
-            data-test="snmp-config-profiles-info-icon"
-          />
-        </div>
+        <span>SNMP profiles provide sets of SNMP configuration that can be applied to devices matching specific filter criteria.</span>
       </div>
       <SnmpConfigProfilesTable
         v-if="displayTable"
@@ -31,37 +23,27 @@
         />
       </div>
     </div>
-    <OnmsMessageDialog
-      :visible="isMessageDialogVisible"
-      title="SNMP Profiles"
-      @close="isMessageDialogVisible = false"
-    >
-      <template #content>
-        <div class="message-dialog-content-body">
-          <p>SNMP Profiles are prefabricated sets of SNMP configuration that are automatically "fitted" against eligible IP addresses at provisioning time.</p>
-          <p>Each profile may have a unique label and an optional filter expression.</p>
-          <p>If the filter expression is present, it will be evaluated to check whether a given IP address or reverse-lookup hostname passes the filter.</p>
-          <p>A profile with a filter expression will be fitted to a given IP address only if the filter expression evaluates true against that IP address.</p>
-        </div>
-      </template>
-    </OnmsMessageDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
-import { OnmsIcon, OnmsMessageDialog } from '@opennms/onms-ui'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
+import usePageHelp from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
-import { SnmpConfigEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
+import { ActiveTabs, AdvancedSubtabs, SnmpConfigEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { SnmpProfile, SnmpProfileFormErrors } from '@/types/snmpConfig'
 import SnmpConfigProfilesTable from './SnmpConfigProfilesTable.vue'
 import SnmpConfigProfileBasicInformation from './SnmpConfigProfileBasicInformation.vue'
+import { PROFILES_HELP } from './snmpConfigHelp'
 
 const snackbar = useSnackbar()
 const store = useSnmpConfigStore()
-const isMessageDialogVisible = ref(false)
+
+// the profile editor has no help of its own, so this stays while it is open
+usePageHelp(PROFILES_HELP, {
+  active: () => store.activeTab === ActiveTabs.Advanced && store.activeAdvancedSubtab === AdvancedSubtabs.Profiles
+})
 
 const displayTable = computed(() => {
   return store.snmpProfileEditMode === SnmpConfigEditMode.Table
@@ -131,16 +113,6 @@ const onDeleteProfile = async (label: string) => {
         color: var(variables.$primary-text-on-surface);
       }
 
-      .info-icon {
-        cursor: pointer;
-        font-size: 1.5em;
-        margin-left: 0.5em;
-        color: var(variables.$primary);
-
-        &:hover {
-          opacity: 0.8;
-        }
-      }
     }
 
     .snmp-config-details {

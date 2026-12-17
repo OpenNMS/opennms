@@ -1,15 +1,6 @@
 <template>
   <div class="trap-configuration-container">
-    <div class="onms-row">
-      <div class="onms-col-12">
-        <BreadCrumbs :items="breadcrumbs" />
-      </div>
-    </div>
-    <div class="header">
-      <div class="heading">
-        <h2>Trap Configuration</h2>
-      </div>
-    </div>
+    <PageHeader title="Trap Configuration" />
     <div class="tab-container">
       <OnmsTabs v-model:value="store.activeTab">
         <OnmsTabList>
@@ -35,28 +26,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { onMounted } from 'vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import CreateSnmpV3User from '@/components/TrapdConfiguration/CreateSnmpV3User.vue'
 import GeneralConfiguration from '@/components/TrapdConfiguration/GeneralConfiguration.vue'
 import TrapdAdvancedConfiguration from '@/components/TrapdConfiguration/TrapdAdvancedConfiguration.vue'
 import SnmpV3UserManagement from '@/components/TrapdConfiguration/SnmpV3UserManagement.vue'
+import { providePageHelp } from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
-import { useMenuStore } from '@/stores/menuStore'
 import { useTrapdConfigStore } from '@/stores/trapdConfigStore'
-import { BreadCrumb } from '@/types'
 import { OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 
-const menuStore = useMenuStore()
 const store = useTrapdConfigStore()
 const { showSnackBar } = useSnackbar()
-const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
 
-const breadcrumbs = computed<BreadCrumb[]>(() => ([
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-  { label: 'Trap Configuration', to: '#', position: 'last' }
-]))
+// no page help: the General and SNMPv3 tabs register their own
+providePageHelp()
 
 onMounted(async () => {
   try {
@@ -70,15 +56,7 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .trap-configuration-container {
-  padding: 1.5em;
-
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.25em;
-    padding: 0;
-  }
+  padding: 1.25rem;
 
   .tab-container {
     padding: 0;

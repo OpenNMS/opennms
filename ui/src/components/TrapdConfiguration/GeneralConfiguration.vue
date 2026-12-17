@@ -7,15 +7,6 @@
     </div>
     <div class="info-section">
       <span>Configure trap listener settings.</span>
-      <OnmsIcon
-        :icon="InfoIcon"
-        class="info-icon"
-        role="button"
-        tabindex="0"
-        @click="isMessageDialogVisible = true"
-        @keydown.enter.space.prevent="isMessageDialogVisible = true"
-        data-test="trap-config-general-info-icon"
-      />
     </div>
     <div class="section">
       <FormField
@@ -155,29 +146,16 @@
         @click="updateConfig"
       />
     </div>
-    <OnmsMessageDialog
-      :visible="isMessageDialogVisible"
-      maxHeight="22em"
-      maxWidth="50em"
-      title="Trap Configuration"
-      @close="isMessageDialogVisible = false"
-    >
-      <template #content>
-        <div>
-          <p>Configure trap listener settings. <strong>Note</strong> that the settings here only apply to the OpenNMS core system, not to any Minions or other distributed components.</p>
-        </div>
-      </template>
-    </OnmsMessageDialog>
   </TableCard>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, watchEffect } from 'vue'
+import { markRaw, ref, watch, watchEffect } from 'vue'
 
-import { OnmsButton, OnmsIcon, OnmsInputNumber, OnmsInputText, OnmsMessageDialog, OnmsToggleSwitch, OnmsTogglePanel } from '@opennms/onms-ui'
+import { OnmsButton, OnmsInputNumber, OnmsInputText, OnmsToggleSwitch, OnmsTogglePanel } from '@opennms/onms-ui'
 import FormField from '../Common/FormField.vue'
 import { shallowEqual } from '@/lib/utils'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
+import usePageHelp from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
 import { DEFAULT_TRAPD_BATCH_INTERVAL, DEFAULT_TRAPD_BATCH_SIZE, DEFAULT_TRAPD_BIND_ADDRESS, DEFAULT_TRAPD_INCLUDE_RAW_MESSAGE, DEFAULT_TRAPD_NEW_SUSPECT_ON_TRAP, DEFAULT_TRAPD_PORT, DEFAULT_TRAPD_QUEUE_SIZE, DEFAULT_TRAPD_THREADS, DEFAULT_TRAPD_USE_ADDRESS_FROM_VARBIND } from '@/lib/constants'
 import { isValidIP, isValidPort, MAX_PORT, MIN_PORT } from '@/lib/trapdValidator'
@@ -185,6 +163,7 @@ import { updateTrapdConfiguration } from '@/services/trapdConfigurationService'
 import { useTrapdConfigStore } from '@/stores/trapdConfigStore'
 import { TrapConfig, TrapdConfigurationError } from '@/types/trapConfig'
 import TableCard from '../Common/TableCard.vue'
+import TrapdGeneralHelp from './TrapdGeneralHelp.vue'
 
 const newSuspectOnTrap = ref(DEFAULT_TRAPD_NEW_SUSPECT_ON_TRAP)
 const port = ref<number>(DEFAULT_TRAPD_PORT)
@@ -200,8 +179,9 @@ const isSaveDisabled = ref(true)
 const isSaving = ref(false)
 const store = useTrapdConfigStore()
 const { showSnackBar } = useSnackbar()
-const isMessageDialogVisible = ref(false)
 const advancedCollapsed = ref(true)
+
+usePageHelp({ title: 'Trap Configuration', component: markRaw(TrapdGeneralHelp) }, { active: () => store.activeTab === 0 })
 
 const validateInputs = (): TrapdConfigurationError => {
   const trapConfigError: TrapdConfigurationError = {}
@@ -347,17 +327,6 @@ watch(() => store.trapdConfig, () => {
 
     .label {
       color: var(--p-text-color);
-    }
-
-    .info-icon {
-      cursor: pointer;
-      font-size: 1.5em;
-      margin-left: 0.5em;
-      color: var(--p-primary-color);
-
-      &:hover {
-        opacity: 0.8;
-      }
     }
   }
 

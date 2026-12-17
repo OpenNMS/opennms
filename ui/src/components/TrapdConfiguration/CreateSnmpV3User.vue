@@ -5,18 +5,12 @@
     v-if="store.createUserDrawerState.visible"
   >
     <div class="header">
-      <div class="section-left">
-        <div class="title">
-          <OnmsIconButton
-            aria-label="Back"
-            data-test="text-button"
-            :icon="ChevronLeft"
-            @click="store.closeCreateUserDrawer"
-          />
-          <h3 v-if="store.createUserDrawerState.mode === CreateEditMode.Create">New SNMPv3 User</h3>
-          <h3 v-else-if="store.createUserDrawerState.mode === CreateEditMode.Edit">Edit SNMPv3 User {{ securityName }}</h3>
-        </div>
-      </div>
+      <BackButton
+        label="SNMPv3 Users"
+        @click="store.closeCreateUserDrawer"
+      />
+      <h3 v-if="store.createUserDrawerState.mode === CreateEditMode.Create">New SNMPv3 User</h3>
+      <h3 v-else-if="store.createUserDrawerState.mode === CreateEditMode.Edit">Edit SNMPv3 User {{ securityName }}</h3>
     </div>
     <div class="content">
       <div class="username-version-row">
@@ -50,7 +44,7 @@
         </div>
       </div>
       <div class="row">
-        <h1>Credential properties</h1>
+        <h4>Credential properties</h4>
       </div>
       <div class="properties-row">
         <div class="left">
@@ -198,9 +192,9 @@ import { useScvStore } from '@/stores/scvStore'
 import { useTrapdConfigStore } from '@/stores/trapdConfigStore'
 import { CreateEditMode } from '@/types'
 import type { SnmpV3UserError } from '@/types/trapConfig'
-import { OnmsButton, OnmsIconButton, OnmsInputText, OnmsPassword, OnmsSelect } from '@opennms/onms-ui'
+import { OnmsButton, OnmsInputText, OnmsPassword, OnmsSelect } from '@opennms/onms-ui'
 import FormField from '../Common/FormField.vue'
-import ChevronLeft from '@opennms/onms-ui/icons/navigation/ChevronLeft.vue'
+import BackButton from '@/components/Layout/BackButton.vue'
 import { ISelectItemType } from '@/types'
 import TableCard from '../Common/TableCard.vue'
 import ScvInputIcon from '../SCV/ScvInputIcon.vue'
@@ -401,22 +395,18 @@ onMounted(async () => {
   padding: 25px;
   border: 1px solid var(--p-content-border-color);
 
+  // Back sits right above the heading of the form it closes
   .header {
     display: flex;
-    justify-content: space-between;
-    margin-bottom: 20px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    margin-bottom: 1.25rem;
 
-    .section-left {
-      .title {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        h3 {
-          @include onms-headline3;
-          color: var(--p-text-color);
-        }
-      }
+    h3 {
+      @include onms-headline3;
+      margin: 0;
+      color: var(--p-text-color);
     }
   }
 
@@ -442,7 +432,7 @@ onMounted(async () => {
       margin-bottom: 20px;
       width: 50%;
 
-      h1 {
+      h4 {
         @include onms-headline4;
         color: var(--p-text-color);
       }
