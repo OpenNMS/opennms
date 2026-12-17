@@ -20,6 +20,9 @@
 /// License.
 ///
 
+import type { Component } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
+
 // Vendored from FeatherDS (Phase 6 de-Feather): SORT enum (was @featherds/table)
 // and the loose Select/Autocomplete item shapes (were @featherds/select /
 // @featherds/autocomplete). SORT's string values are preserved exactly — they
@@ -555,6 +558,25 @@ export interface BreadCrumb {
   to: string
   position?: string
   isAbsoluteLink?: boolean
+}
+
+// A crumb in a page header trail. `to` is for SPA routes, `href` for absolute links. The last
+// crumb of a trail is the current page and is never rendered as a link.
+export interface PageCrumb {
+  label: string
+  to?: RouteLocationRaw
+  href?: string
+}
+
+export interface PageBack {
+  label: string
+  to: RouteLocationRaw
+}
+
+export interface PageHelpEntry {
+  title: string
+  component: Component
+  props?: Record<string, unknown>
 }
 
 export interface Vertice {
