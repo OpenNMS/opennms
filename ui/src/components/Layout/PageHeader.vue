@@ -182,11 +182,22 @@ const trailRef = ref<HTMLElement>()
 const folded = ref(false)
 const trailItems = computed(() => buildTrail(props.crumbs ?? [], folded.value))
 
-// fold the middle crumbs only when the full trail does not fit
+// the full trail's width, measured while it was last unfolded
+let fullWidth = 0
+
+// fold the middle crumbs only when the full trail does not fit, and unfold when it fits again
 const checkFit = () => {
   const el = trailRef.value
-  if (el && !folded.value && el.scrollWidth > el.clientWidth) {
-    folded.value = true
+  if (!el) {
+    return
+  }
+  if (!folded.value) {
+    fullWidth = el.scrollWidth
+    if (fullWidth > el.clientWidth) {
+      folded.value = true
+    }
+  } else if (el.clientWidth >= fullWidth) {
+    folded.value = false
   }
 }
 

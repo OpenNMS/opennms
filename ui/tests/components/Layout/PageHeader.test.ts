@@ -32,6 +32,15 @@ import PageHelpDialog from '@/components/Layout/PageHelpDialog.vue'
 import { providePageHelp } from '@/composables/usePageHelp'
 import type { PageBack, PageCrumb, PageHelpEntry } from '@/types'
 
+// captures the trail's resize callback, so a test can resize the trail
+const resize = vi.hoisted(() => ({ callbacks: [] as Array<() => void> }))
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@vueuse/core')>(),
+  useResizeObserver: (_target: unknown, callback: () => void) => {
+    resize.callbacks.push(callback)
+  }
+}))
+
 enableAutoUnmount(afterEach)
 
 const Help = defineComponent({ render: () => h('p', 'help text') })
@@ -239,6 +248,26 @@ describe('PageHeader', () => {
       const fold = wrapper.get('.crumb-fold')
       expect(fold.attributes('aria-label')).toBe('2 more: B › C')
       expect(fold.attributes('data-tooltip')).toBe('B › C')
+    })
+
+    it('unfolds when the trail widens enough for the full trail', async () => {
+      const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B' }])
+      const wrapper = mountWithCrumbs(crumbs)
+      crumbs.value = longTrail
+      await settle()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(true)
+
+      // the folded trail is narrower than the full one: only the box width decides
+      scrollWidth = 200
+      clientWidth = 499
+      resize.callbacks.forEach(callback => callback())
+      await settle()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(true)
+
+      clientWidth = 500
+      resize.callbacks.forEach(callback => callback())
+      await settle()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(false)
     })
 
     it('unfolds when different crumbs fit', async () => {
