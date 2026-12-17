@@ -3,107 +3,84 @@
     class="page-header"
     data-test="page-header"
   >
-    <template v-if="hasBar">
-      <div class="page-header-bar">
-        <div class="page-header-bar-left">
-          <BackButton
-            v-if="back"
-            :label="back.label"
-            :to="back.to"
-          />
-          <span
-            v-if="back && hasCrumbs"
-            class="page-header-divider"
-            aria-hidden="true"
-          />
-          <nav
-            v-if="hasCrumbs"
-            aria-label="Breadcrumb"
-            data-test="page-trail"
-            class="page-trail"
-          >
-            <ol ref="trailRef">
-              <template
-                v-for="(item, index) in trailItems"
-                :key="index"
-              >
-                <li>
-                  <OnmsIcon
-                    v-if="index > 0"
-                    class="crumb-separator"
-                    :icon="ChevronRight"
-                    size="0.875rem"
-                    aria-hidden="true"
-                  />
-                  <span
-                    v-if="item.kind === 'fold'"
-                    v-onms-tooltip="foldLabels(item.hidden)"
-                    class="crumb crumb-fold"
-                    role="img"
-                    :aria-label="`${item.hidden.length} more: ${foldLabels(item.hidden)}`"
-                  >…</span>
-                  <span
-                    v-else-if="item.current"
-                    v-onms-tooltip="crumbTooltip(item.crumb.label)"
-                    class="crumb crumb-current"
-                    aria-current="page"
-                  >{{ item.crumb.label }}</span>
-                  <router-link
-                    v-else-if="item.crumb.to"
-                    v-onms-tooltip="crumbTooltip(item.crumb.label)"
-                    class="crumb crumb-link"
-                    :to="item.crumb.to"
-                  >{{ item.crumb.label }}</router-link>
-                  <a
-                    v-else-if="item.crumb.href"
-                    v-onms-tooltip="crumbTooltip(item.crumb.label)"
-                    class="crumb crumb-link"
-                    :href="item.crumb.href"
-                  >{{ item.crumb.label }}</a>
-                  <span
-                    v-else
-                    v-onms-tooltip="crumbTooltip(item.crumb.label)"
-                    class="crumb crumb-text"
-                  >{{ item.crumb.label }}</span>
-                </li>
-              </template>
-            </ol>
-          </nav>
-        </div>
-        <div
-          v-if="hasHelp"
-          class="page-toolstrip"
-          data-test="page-toolstrip"
-        >
-          <OnmsIconButton
-            :icon="InfoIcon"
-            :aria-label="helpLabel"
-            :tooltip="helpLabel"
-            tooltip-position="left"
-            data-test="page-help-button"
-            @click="helpVisible = true"
-          />
-        </div>
-      </div>
-      <div class="page-header-title-row">
-        <h1
-          class="page-header-title"
-          data-test="page-title"
-        >
-          <slot name="title">{{ title }}</slot>
-        </h1>
-        <div
-          v-if="$slots.controls"
-          class="page-header-controls"
-        >
-          <slot name="controls" />
-        </div>
-      </div>
-    </template>
     <div
-      v-else
-      class="page-header-title-row"
+      v-if="hasBar"
+      class="page-header-bar"
     >
+      <div class="page-header-bar-left">
+        <BackButton
+          v-if="back"
+          :label="back.label"
+          :to="back.to"
+        />
+        <span
+          v-if="back && hasCrumbs"
+          class="page-header-divider"
+          aria-hidden="true"
+        />
+        <nav
+          v-if="hasCrumbs"
+          aria-label="Breadcrumb"
+          data-test="page-trail"
+          class="page-trail"
+        >
+          <ol ref="trailRef">
+            <template
+              v-for="(item, index) in trailItems"
+              :key="index"
+            >
+              <li>
+                <OnmsIcon
+                  v-if="index > 0"
+                  class="crumb-separator"
+                  :icon="ChevronRight"
+                  size="0.875rem"
+                  aria-hidden="true"
+                />
+                <span
+                  v-if="item.kind === 'fold'"
+                  v-onms-tooltip="foldLabels(item.hidden)"
+                  class="crumb crumb-fold"
+                  role="img"
+                  :aria-label="`${item.hidden.length} more: ${foldLabels(item.hidden)}`"
+                >…</span>
+                <span
+                  v-else-if="item.current"
+                  v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                  class="crumb crumb-current"
+                  aria-current="page"
+                >{{ item.crumb.label }}</span>
+                <router-link
+                  v-else-if="item.crumb.to"
+                  v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                  class="crumb crumb-link"
+                  :to="item.crumb.to"
+                >{{ item.crumb.label }}</router-link>
+                <a
+                  v-else-if="item.crumb.href"
+                  v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                  class="crumb crumb-link"
+                  :href="item.crumb.href"
+                >{{ item.crumb.label }}</a>
+                <span
+                  v-else
+                  v-onms-tooltip="crumbTooltip(item.crumb.label)"
+                  class="crumb crumb-text"
+                >{{ item.crumb.label }}</span>
+              </li>
+            </template>
+          </ol>
+        </nav>
+      </div>
+      <div
+        v-if="hasHelp"
+        class="page-toolstrip"
+        data-test="page-toolstrip"
+      >
+        <HelpButton />
+      </div>
+    </div>
+    <div class="page-header-title-row">
       <h1
         class="page-header-title"
         data-test="page-title"
@@ -111,29 +88,23 @@
         <slot name="title">{{ title }}</slot>
       </h1>
       <div
-        v-if="$slots.controls || hasHelp"
+        v-if="$slots.controls || helpOnTitleRow"
         class="page-header-controls"
       >
         <slot name="controls" />
-        <span
-          v-if="$slots.controls && hasHelp"
-          class="page-header-divider"
-          aria-hidden="true"
-        />
-        <div
-          v-if="hasHelp"
-          class="page-toolstrip"
-          data-test="page-toolstrip"
-        >
-          <OnmsIconButton
-            :icon="InfoIcon"
-            :aria-label="helpLabel"
-            :tooltip="helpLabel"
-            tooltip-position="left"
-            data-test="page-help-button"
-            @click="helpVisible = true"
+        <template v-if="helpOnTitleRow">
+          <span
+            v-if="$slots.controls"
+            class="page-header-divider"
+            aria-hidden="true"
           />
-        </div>
+          <div
+            class="page-toolstrip"
+            data-test="page-toolstrip"
+          >
+            <HelpButton />
+          </div>
+        </template>
       </div>
     </div>
     <PageHelpDialog
@@ -147,7 +118,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, h, nextTick, ref, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { OnmsIcon, OnmsIconButton } from '@opennms/onms-ui'
 import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
@@ -174,6 +145,27 @@ const helpEntry = computed(() => help?.section.value ?? help?.page.value)
 const hasHelp = computed(() => !!helpEntry.value)
 const helpLabel = computed(() => `About ${helpEntry.value?.title ?? ''}`)
 const helpVisible = ref(false)
+// with a bar the help sits on the bar; without one it shares the title row
+const helpOnTitleRow = computed(() => hasHelp.value && !hasBar.value)
+
+// the one help button, rendered on the bar or on the title row
+const HelpButton = () => h(OnmsIconButton, {
+  icon: InfoIcon,
+  'aria-label': helpLabel.value,
+  tooltip: helpLabel.value,
+  tooltipPosition: 'left',
+  'data-test': 'page-help-button',
+  onClick: () => {
+    helpVisible.value = true
+  }
+})
+
+// a dialog left open when the help goes away must not reopen by itself when help comes back
+watch(hasHelp, (has) => {
+  if (!has) {
+    helpVisible.value = false
+  }
+})
 
 // the folded crumbs, read out by the fold's tooltip and accessible name
 const foldLabels = (hidden: PageCrumb[]) => hidden.map(c => c.label).join(' › ')

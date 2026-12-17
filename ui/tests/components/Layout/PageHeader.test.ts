@@ -34,7 +34,7 @@ import type { PageBack, PageCrumb, PageHelpEntry } from '@/types'
 
 // captures the trail's resize callback, so a test can resize the trail
 const resize = vi.hoisted(() => ({ callbacks: [] as Array<() => void> }))
-vi.mock('@vueuse/core', async (importOriginal) => ({
+vi.mock('@vueuse/core', async importOriginal => ({
   ...await importOriginal<typeof import('@vueuse/core')>(),
   useResizeObserver: (_target: unknown, callback: () => void) => {
     resize.callbacks.push(callback)
@@ -155,6 +155,24 @@ describe('PageHeader', () => {
     expect(wrapper.findComponent(PageHelpDialog).props('visible')).toBe(false)
     await button.trigger('click')
     expect(wrapper.findComponent(PageHelpDialog).props('visible')).toBe(true)
+  })
+
+  it('does not reopen the help dialog by itself when the help goes away and comes back', async () => {
+    const help = ref<PageHelpEntry | undefined>(pageHelp)
+    const wrapper = mount(defineComponent({
+      setup() {
+        providePageHelp(help)
+        return () => h(PageHeader, { title: 'Nodes' })
+      }
+    }), { global: { plugins: [PrimeVue, router], stubs: { RouterLink: RouterLinkStub }}})
+    await wrapper.get('[data-test=page-help-button]').trigger('click')
+    expect(wrapper.findComponent(PageHelpDialog).props('visible')).toBe(true)
+
+    help.value = undefined
+    await nextTick()
+    help.value = pageHelp
+    await nextTick()
+    expect(wrapper.findComponent(PageHelpDialog).props('visible')).toBe(false)
   })
 
   it('opens the help button tooltip away from the page edge, with and without the bar', () => {
