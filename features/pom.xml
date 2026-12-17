@@ -87,7 +87,6 @@
 
     <!-- JMX config generator -->
     <module>jmx-config-generator</module>
-    <module>vaadin-jmxconfiggenerator</module>
  
     <!-- SNMP MIB Parser -->
     <module>mib-compiler</module>

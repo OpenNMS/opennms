@@ -197,7 +197,7 @@ Many of the properties here are documented with much greater detail in their rel
 
 | `opennms.web.base-url`
 | `%s://%x%c/`
-| Overrides the URL used for the HTML `<base>` tag, for example when the web UI runs behind a reverse proxy; the URL must end with `/` and supports the substitutions `%s` (scheme), `%h` and `%p` (host and port from the `Host` header), `%x` (host and port from the `X-Forwarded-Host`, `X-Host`, or `Host` header), and `%c` (context path).
+| Overrides the URL used for the HTML `<base>` tag, for example when the web UI runs behind a reverse proxy; the URL must end with `/` and supports the substitutions `%s` (scheme: `http` or `https` from the `X-Forwarded-Proto` header, otherwise the scheme of the request), `%h` and `%p` (host and port from the `Host` header), `%x` (host and port from the `X-Forwarded-Host`, `X-Host`, or `Host` header), and `%c` (context path).
 
 | `org.apache.kafka.sasl.oauthbearer.allowed.urls`
 | ""
@@ -448,9 +448,13 @@ If you enable it, clients must use a host name from the certificate, not for exa
 | Whether Jetty sends the `Server` header in responses.
 
 | `org.opennms.netmgt.jetty.uriCompliance`
-| "DEFAULT,AMBIGUOUS_EMPTY_SEGMENT"
+| "DEFAULT,AMBIGUOUS_EMPTY_SEGMENT,AMBIGUOUS_PATH_ENCODING"
 | Which ambiguous URIs Jetty accepts, as a Jetty `UriCompliance` mode followed by the violations to allow.
-The default also accepts empty path segments, such as `/opennms//index.jsp`, as earlier releases did.
+The default also accepts, as earlier releases did, empty path segments, such as `/opennms//index.jsp`, and an encoded `%` (`%25`) in a path.
+Any path value that contains a `%` needs the encoded `%`.
+For example, a scoped IPv6 address such as `fe80::1%5` is sent as `fe80::1%255` in a REST API path or in the address of the IP interface page.
+Category names and requisition names can also contain a `%`.
+If you change this property, keep `AMBIGUOUS_PATH_ENCODING`, or these requests fail with `400 Ambiguous URI path encoding`.
 
 | `org.opennms.netmgt.perspectivepoller.trackerRefreshRateLimit`
 | 30000

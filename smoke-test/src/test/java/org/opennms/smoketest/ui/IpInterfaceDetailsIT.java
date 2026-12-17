@@ -25,6 +25,7 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.Assert.assertEquals;
 
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import javax.ws.rs.core.Response;
 
@@ -42,18 +43,22 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 /**
  * The Vue IP Interface page (NMS-20695): reached from Node Details, by the interface's own id,
  * directly, and through the legacy interface.jsp URL (NMS-20696); its panels; its messages; and its
- * Delete, as far as the confirmation.
+ * Delete, as far as the confirmation. Also the page of a scoped IPv6 address, whose '%' the URL path
+ * carries as '%25' (NMS-20733).
  */
 public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
     private static final String LABEL = "Test_Ip_Interface";
     private static final String CRITERIA = "test:ipintf1";
     private static final String IP = "10.10.20.11";
     private static final String OTHER_IP = "10.10.20.12";
+    // One link-local address on two links: only the scope tells them apart. Stored in full form.
+    private static final String SCOPED_IP = "fe80:0000:0000:0000:0000:0000:0000:0001%6";
+    private static final String OTHER_SCOPED_IP = "fe80:0000:0000:0000:0000:0000:0000:0001%5";
     private static int nodeId;
     private static int ipInterfaceId;
 
-    // Every test only reads the node, so it is made once for the class: two interfaces, so the
-    // Delete dialog does not also warn that the node goes with it.
+    // Every test only reads the node, so it is made once for the class: more than one interface, so
+    // the Delete dialog does not also warn that the node goes with it.
     @BeforeClass
     public static void createNode() throws Exception {
         final RestClient restClient = stack.opennms().getRestClient();
@@ -72,7 +77,7 @@ public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
         final OnmsNode created = restClient.getNode(CRITERIA);
         nodeId = created.getId();
 
-        for (final String address : new String[] { IP, OTHER_IP }) {
+        for (final String address : new String[] { IP, OTHER_IP, SCOPED_IP, OTHER_SCOPED_IP }) {
             final OnmsIpInterface ipInterface = new OnmsIpInterface();
             ipInterface.setNode(created);
             ipInterface.setIpAddress(InetAddressUtils.getInetAddress(address));
@@ -107,7 +112,7 @@ public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
     }
 
     private void waitForInterfacePage(final String address) {
-        wait.until(ExpectedConditions.urlMatches(".*#/node/" + nodeId + "/interface/" + address.replace(".", "\\.") + "$"));
+        wait.until(ExpectedConditions.urlMatches(".*#/node/" + nodeId + "/interface/" + Pattern.quote(IpInterfacePage.encode(address)) + "$"));
         wait.until(ExpectedConditions.textToBe(By.cssSelector(".onms-ip-interface-details h2"), "Interface: " + address));
     }
 
@@ -146,6 +151,29 @@ public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
         getDriver().get(getBaseUrlInternal() + "opennms/ui/index.html#/interface/" + ipInterfaceId);
 
         waitForInterfacePage(IP);
+    }
+
+    /**
+     * The page asks the REST API for the interface with the scope in the path, as '%25'. Jetty must
+     * accept it, and the server must answer with the interface of that scope, not of the other one.
+     * The page shows its panels only after the server answers, and it moves to the address that the
+     * server answers with. So the address is checked again after the panels show.
+     */
+    @Test
+    public void scopedIpv6InterfacePageLoads() {
+        new IpInterfacePage(this).open(String.valueOf(nodeId), SCOPED_IP);
+
+        waitForDataTest("ip-interface-status");
+        waitForInterfacePage(SCOPED_IP);
+    }
+
+    /** The v1 REST API finds the interface of the scope in the path, sent as '%25'. */
+    @Test
+    public void restV1FindsAScopedIpv6Interface() {
+        // WebTarget.path() sends a '%' that is not followed by two hex digits as '%25'.
+        final OnmsIpInterface ipInterface = stack.opennms().getRestClient().getInterface(CRITERIA, SCOPED_IP);
+
+        assertEquals(SCOPED_IP, InetAddressUtils.str(ipInterface.getIpAddress()));
     }
 
     @Test
