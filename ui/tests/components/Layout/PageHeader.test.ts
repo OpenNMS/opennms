@@ -42,6 +42,9 @@ vi.mock('@vueuse/core', async importOriginal => ({
 }))
 
 enableAutoUnmount(afterEach)
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 const Help = defineComponent({ render: () => h('p', 'help text') })
 const pageHelp: PageHelpEntry = { title: 'Nodes', component: markRaw(Help) }
@@ -205,6 +208,47 @@ describe('PageHeader', () => {
     const withHelp = mountHeader({ slots, provide: true, help: pageHelp })
     expect(withHelp.find('.my-control').exists()).toBe(true)
     expect(withHelp.find('.page-header-divider').exists()).toBe(true)
+  })
+
+  it('renders the subtitle prop under the title', () => {
+    const wrapper = mount(PageHeader, { props: { title: 'Nodes', subtitle: 'All monitored nodes.' }, global: { plugins: [PrimeVue, router] }})
+    expect(wrapper.get('[data-test="page-subtitle"]').text()).toBe('All monitored nodes.')
+  })
+
+  it('lets the subtitle slot replace the subtitle prop, and renders no subtitle without either', () => {
+    const withSlot = mount(PageHeader, {
+      props: { title: 'Nodes', subtitle: 'prop text' },
+      slots: { subtitle: () => h('a', { href: '#x' }, 'slot text') },
+      global: { plugins: [PrimeVue, router] }
+    })
+    expect(withSlot.get('[data-test="page-subtitle"] a').text()).toBe('slot text')
+    expect(withSlot.text()).not.toContain('prop text')
+
+    const without = mount(PageHeader, { props: { title: 'Nodes' }, global: { plugins: [PrimeVue, router] }})
+    expect(without.find('[data-test="page-subtitle"]').exists()).toBe(false)
+  })
+
+  it('drops its bottom margin only when flush', () => {
+    const flush = mount(PageHeader, { props: { title: 'Nodes', flush: true }, global: { plugins: [PrimeVue, router] }})
+    expect(flush.get('[data-test="page-header"]').classes()).toContain('page-header-flush')
+    const normal = mount(PageHeader, { props: { title: 'Nodes' }, global: { plugins: [PrimeVue, router] }})
+    expect(normal.get('[data-test="page-header"]').classes()).not.toContain('page-header-flush')
+  })
+
+  it('publishes its measured height, margin included, on its page element, and removes it on unmount', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 80 } as DOMRect)
+    const style = { marginBottom: '16px' } as CSSStyleDeclaration
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue(style)
+    const wrapper = mount(
+      defineComponent({ setup: () => () => h('div', { class: 'page' }, [h(PageHeader, { title: 'Nodes' })]) }),
+      { global: { plugins: [PrimeVue, router] }}
+    )
+    resize.callbacks.forEach(callback => callback())
+    const page = wrapper.get('.page').element as HTMLElement
+    expect(page.style.getPropertyValue('--onms-page-header-height')).toBe('96px')
+
+    wrapper.unmount()
+    expect(page.style.getPropertyValue('--onms-page-header-height')).toBe('')
   })
 
   it('lets the title slot override the title prop inside the h1', () => {

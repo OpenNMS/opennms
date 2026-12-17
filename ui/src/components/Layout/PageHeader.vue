@@ -1,6 +1,7 @@
 <template>
   <header
-    class="page-header"
+    ref="headerRef"
+    :class="['page-header', { 'page-header-flush': flush }]"
     data-test="page-header"
   >
     <div
@@ -110,6 +111,13 @@
         </template>
       </div>
     </div>
+    <div
+      v-if="subtitle || $slots.subtitle"
+      class="page-header-subtitle"
+      data-test="page-subtitle"
+    >
+      <slot name="subtitle">{{ subtitle }}</slot>
+    </div>
     <PageHelpDialog
       v-if="hasHelp"
       v-model:visible="helpVisible"
@@ -121,7 +129,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, nextTick, ref, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { OnmsIcon, OnmsIconButton } from '@opennms/onms-ui'
 import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
@@ -133,12 +141,40 @@ import { MAX_UNFOLDABLE_CRUMBS, buildTrail } from '@/lib/pageHeader'
 import type { PageBack, PageCrumb } from '@/types'
 
 // The page's header: an optional slim bar (Back + breadcrumb trail + help toolstrip),
-// then the page title with its controls. Help comes from the page's `providePageHelp`.
+// then the page title with its controls, then an optional one-line subtitle.
+// Help comes from the page's `providePageHelp`.
 const props = defineProps<{
   title?: string
   crumbs?: PageCrumb[]
   back?: PageBack
+  // a short description of the page, under the title
+  subtitle?: string
+  // no bottom margin, for a page that spaces its children with a flex gap
+  flush?: boolean
 }>()
+
+// The header's rendered height, bottom margin included, published on the page element (the
+// header's parent) as --onms-page-header-height. A full-height layout subtracts that variable
+// from the viewport, so it follows the header whatever the header holds.
+const HEIGHT_VAR = '--onms-page-header-height'
+const headerRef = ref<HTMLElement>()
+const page = ref<HTMLElement | null>(null)
+
+const publishHeight = () => {
+  const el = headerRef.value
+  page.value = el?.parentElement ?? null
+  if (!el || !page.value) {
+    return
+  }
+  const margin = parseFloat(getComputedStyle(el).marginBottom) || 0
+  page.value.style.setProperty(HEIGHT_VAR, `${el.getBoundingClientRect().height + margin}px`)
+}
+
+useResizeObserver(headerRef, publishHeight)
+
+onBeforeUnmount(() => {
+  page.value?.style.removeProperty(HEIGHT_VAR)
+})
 
 const hasCrumbs = computed(() => (props.crumbs?.length ?? 0) > 0)
 const hasBar = computed(() => !!props.back || hasCrumbs.value)
@@ -244,6 +280,10 @@ watch(crumbsKey, async () => {
   margin-bottom: 1rem;
 }
 
+.page-header-flush {
+  margin-bottom: 0;
+}
+
 .page-header-bar {
   display: flex;
   align-items: center;
@@ -343,6 +383,12 @@ watch(crumbsKey, async () => {
   align-items: center;
   gap: 0.75rem;
   flex-shrink: 0;
+}
+
+.page-header-subtitle {
+  max-width: 48rem;
+  margin-top: 0.25rem;
+  color: var(--p-text-muted-color);
 }
 
 .page-toolstrip {

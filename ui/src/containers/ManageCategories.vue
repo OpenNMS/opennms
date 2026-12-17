@@ -1,6 +1,6 @@
 <template>
   <div class="manage-categories-container">
-    <PageHeader title="Surveillance Categories" />
+    <PageHeader title="Surveillance Categories" flush />
     <CategoriesTable />
     <NodeCategoriesDialog
       :visible="nodeId !== null"
@@ -55,10 +55,5 @@ onMounted(async () => {
   flex-direction: column;
   gap: 1rem;
   padding: 1.25rem;
-}
-
-// the container gap already spaces the header from the content
-.page-header {
-  margin-bottom: 0;
 }
 </style>

@@ -1,6 +1,6 @@
 <template>
   <div class="manage-groups-container">
-    <PageHeader title="Manage Groups" />
+    <PageHeader title="Manage Groups" flush />
     <!-- hidden, not removed, while the editor is open: the table keeps its filter, page and sort.
          The wrapper carries the v-show: the table has several root nodes, and v-show does nothing on those -->
     <div
@@ -50,10 +50,5 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 1rem;
   padding: 1.25rem;
-}
-
-// the container gap already spaces the header from the content
-.page-header {
-  margin-bottom: 0;
 }
 </style>

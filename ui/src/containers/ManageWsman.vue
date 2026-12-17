@@ -1,6 +1,6 @@
 <template>
   <div class="manage-wsman-container">
-    <PageHeader title="Manage WS-Man" />
+    <PageHeader title="Manage WS-Man" flush />
     <WsmanReadinessBanner
       v-if="store.readiness"
       :readiness="store.readiness"
@@ -283,11 +283,6 @@ const moveDefinition = async (index: number, delta: number) => {
   flex-direction: column;
   gap: 1rem;
   padding: 1.25rem;
-}
-
-// the container gap already spaces the header from the content
-.page-header {
-  margin-bottom: 0;
 }
 
 .error {

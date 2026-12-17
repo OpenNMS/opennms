@@ -1,6 +1,9 @@
 <template>
   <div class="graph-collections">
-    <PageHeader title="Graph Collections">
+    <PageHeader
+      title="Graph Collections"
+      subtitle="Saved sets of performance graphs, each drawn for one resource over a named timespan."
+    >
       <template v-if="canEdit" #controls>
         <OnmsButton
           variant="outlined"
@@ -17,7 +20,6 @@
         />
       </template>
     </PageHeader>
-    <p class="subtitle">Saved sets of performance graphs, each drawn for one resource over a named timespan.</p>
 
     <TableCard>
       <p v-if="loadError" class="error" data-test="load-error">{{ loadError }}</p>
@@ -217,11 +219,6 @@ const confirmDelete = async () => {
 
   :deep(.table-card) {
     padding: 1.5rem;
-  }
-
-  .subtitle {
-    margin: 0 0 1rem 0;
-    color: var(--p-text-muted-color);
   }
 
   .wrap-cell {
