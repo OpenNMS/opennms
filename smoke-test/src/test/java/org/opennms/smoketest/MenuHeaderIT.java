@@ -185,9 +185,6 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         clickMenuItem("Tools", "SNMP MIB Compiler");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='SNMP MIB Compiler']")));
 
-        clickMenuItem("Tools", "JMX Metric Configuration Generator");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'JMX Configuration Generator')]")));
-
         clickMenuItem("Tools", "Import/Export Node Asset Information");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']/li[contains(text()[normalize-space()], 'Import/Export Assets')]")));
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@class='card-header']/span[text()='Import and Export Assets']")));

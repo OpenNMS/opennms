@@ -35,6 +35,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 
@@ -118,7 +119,7 @@ public abstract class Util extends Object {
      */
     protected static String substituteUrl(final HttpServletRequest request, final String tmpl) {
     	final String[] replacements = {
-            request.getScheme(),                        // %s
+            getSchemeHeader(request),                   // %s
             request.getServerName(),                    // %h
             Integer.toString(request.getServerPort()),  // %p
             getHostHeader(request),                     // %x
@@ -172,6 +173,26 @@ public abstract class Util extends Object {
             }
         }
         return request.getServerName() + ":" + Integer.toString(request.getServerPort());
+    }
+
+    /**
+     * Obtains the scheme used by the end user: the first value of the
+     * X-Forwarded-Proto header if it is "http" or "https", otherwise the
+     * scheme of the request itself.
+     *
+     * @param request a {@link javax.servlet.http.HttpServletRequest} object.
+     * @return a {@link java.lang.String} object.
+     */
+    public static String getSchemeHeader(final HttpServletRequest request) {
+        final String header = request.getHeader("X-Forwarded-Proto");
+        if (header != null) {
+            // Get the first value in the header (support for proxy-chaining)
+            final String scheme = header.split(",", 2)[0].trim().toLowerCase(Locale.ROOT);
+            if ("http".equals(scheme) || "https".equals(scheme)) {
+                return scheme;
+            }
+        }
+        return request.getScheme();
     }
 
     /**
