@@ -55,10 +55,6 @@
       <intercept-url pattern="/rest/classifications/**" method="DELETE" access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
 
 
-      <intercept-url pattern="/rest/cm/provisiond/**" method="GET" access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
-      <intercept-url pattern="/rest/cm/provisiond/**" method="DELETE" access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
-      <intercept-url pattern="/rest/cm/provisiond/**" method="POST" access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
-      <intercept-url pattern="/rest/cm/provisiond/**" method="PUT" access="hasAnyRole('ROLE_REST','ROLE_ADMIN')"/>
 
 
     <!-- Calls to health/overview are always accepted -->
