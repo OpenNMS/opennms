@@ -154,15 +154,25 @@ public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
 
     /**
      * The page asks the REST API for the interface with the scope in the path, as '%25'. Jetty must
-     * accept it, and the server must answer with the interface of that scope, not of the other one:
-     * the page moves to the address that the server answers with.
+     * accept it, and the server must answer with the interface of that scope, not of the other one.
+     * The page shows its panels only after the server answers, and it moves to the address that the
+     * server answers with. So the address is checked again after the panels show.
      */
     @Test
     public void scopedIpv6InterfacePageLoads() {
         new IpInterfacePage(this).open(String.valueOf(nodeId), SCOPED_IP);
 
-        waitForInterfacePage(SCOPED_IP);
         waitForDataTest("ip-interface-status");
+        waitForInterfacePage(SCOPED_IP);
+    }
+
+    /** The v1 REST API finds the interface of the scope in the path, sent as '%25'. */
+    @Test
+    public void restV1FindsAScopedIpv6Interface() {
+        // WebTarget.path() sends a '%' that is not followed by two hex digits as '%25'.
+        final OnmsIpInterface ipInterface = stack.opennms().getRestClient().getInterface(CRITERIA, SCOPED_IP);
+
+        assertEquals(SCOPED_IP, InetAddressUtils.str(ipInterface.getIpAddress()));
     }
 
     @Test

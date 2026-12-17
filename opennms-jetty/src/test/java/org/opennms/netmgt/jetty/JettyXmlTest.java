@@ -29,6 +29,7 @@ import static org.junit.Assert.assertTrue;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -47,7 +48,12 @@ import java.util.stream.Collectors;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 
+import org.eclipse.jetty.ee8.servlet.ServletContextHandler;
+import org.eclipse.jetty.ee8.servlet.ServletHolder;
 import org.eclipse.jetty.ee8.webapp.WebAppContext;
 import org.eclipse.jetty.http.HttpCompliance;
 import org.eclipse.jetty.plus.jndi.EnvEntry;
@@ -59,6 +65,7 @@ import org.eclipse.jetty.server.SecureRequestCustomizer;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.SslConnectionFactory;
+import org.eclipse.jetty.server.handler.ContextHandlerCollection;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.eclipse.jetty.xml.XmlConfiguration;
 import org.junit.After;
@@ -76,6 +83,9 @@ import org.junit.rules.TemporaryFolder;
 public class JettyXmlTest {
 
     private static final String HTTPS_START = "<!-- Add HTTPS support -->";
+
+    /** A REST path with the scoped IPv6 address fe80::1%5, whose '%' is sent as '%25'. */
+    private static final String SCOPED_IPV6_PATH = "/opennms/api/v2/nodes/1/ipinterfaces/fe80::1%255";
 
     private static final String HAWTIO_AUTHENTICATION_ENABLED = "hawtio/authenticationEnabled";
 
@@ -152,8 +162,9 @@ public class JettyXmlTest {
         jettyServer.onInit();
         jettyServer.onStart();
 
-        // no web application is deployed, so the default handler answers
-        assertEquals("HTTP/1.1 404 Not Found", requestStatusLine("/opennms/api/v2/nodes/1/ipinterfaces/fe80::1%255"));
+        // No web application is deployed, so the default handler answers 404. A 404, not a 400,
+        // means that Jetty did not refuse the URI.
+        assertEquals("HTTP/1.1 404 Not Found", requestStatusLine(SCOPED_IPV6_PATH));
     }
 
     /** Only the encoded '%' is allowed: an encoded '/' and an encoded traversal are still refused. */
@@ -167,10 +178,69 @@ public class JettyXmlTest {
         assertEquals("HTTP/1.1 400 Bad Request", requestStatusLine("/opennms/%2e%2e/WEB-INF/web.xml"));
     }
 
+    /** The system property replaces the default, as the system properties reference says. */
+    @Test
+    public void uriComplianceCanBeSetWithTheSystemProperty() throws Exception {
+        System.setProperty("org.opennms.netmgt.jetty.uriCompliance", "DEFAULT,AMBIGUOUS_EMPTY_SEGMENT");
+        jettyServer.onInit();
+        jettyServer.onStart();
+
+        assertEquals("HTTP/1.1 400 Bad Request", requestStatusLine(SCOPED_IPV6_PATH));
+        assertEquals("HTTP/1.1 404 Not Found", requestStatusLine("/opennms//login.jsp"));
+    }
+
+    /**
+     * Allowing an encoded '%' is safe only if the path is decoded one time. A servlet must get
+     * '%25' as a literal '%', so that '%252F' does not become a '/' and '%2557EB-INF' does not
+     * become 'WEB-INF'. Jetty 12's EE8 servlet layer does this. Its EE10 layer would refuse these
+     * paths unless the ServletHandler decodes ambiguous URIs.
+     */
+    @Test
+    public void servletGetsAnEncodedPercentDecodedOneTime() throws Exception {
+        jettyServer.onInit();
+        final ServletContextHandler context = new ServletContextHandler();
+        context.setContextPath("/opennms");
+        context.addServlet(new ServletHolder(new PathInfoServlet()), "/echo/*");
+        getServer().getDescendant(ContextHandlerCollection.class).addHandler(context.get());
+        jettyServer.onStart();
+
+        assertEquals("/fe80::1%5", requestBody("/opennms/echo/fe80::1%255"));
+        assertEquals("/x%2Fy", requestBody("/opennms/echo/x%252Fy"));
+        assertEquals("/%57EB-INF/web.xml", requestBody("/opennms/echo/%2557EB-INF/web.xml"));
+        assertEquals("/x/%2e%2e/y", requestBody("/opennms/echo/x/%252e%252e/y"));
+    }
+
+    /** Answers with the request's path info. */
+    private static class PathInfoServlet extends HttpServlet {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected void doGet(final HttpServletRequest request, final HttpServletResponse response) throws IOException {
+            final byte[] body = request.getPathInfo().getBytes(StandardCharsets.UTF_8);
+            response.setContentType("text/plain;charset=utf-8");
+            response.setContentLength(body.length);
+            response.getOutputStream().write(body);
+        }
+    }
+
     private String requestStatusLine(final String path) throws Exception {
         final int port = ((ServerConnector) getServer().getConnectors()[0]).getLocalPort();
         try (Socket socket = new Socket("127.0.0.1", port)) {
             return requestStatusLine(socket, path);
+        }
+    }
+
+    /** Sends a GET request, checks that the answer is 200, and returns the body. */
+    private String requestBody(final String path) throws Exception {
+        final int port = ((ServerConnector) getServer().getConnectors()[0]).getLocalPort();
+        try (Socket socket = new Socket("127.0.0.1", port)) {
+            socket.setSoTimeout(10000);
+            final OutputStream out = socket.getOutputStream();
+            out.write(("GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+            final String response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(path + ": " + response, response.startsWith("HTTP/1.1 200 OK\r\n"));
+            return response.substring(response.indexOf("\r\n\r\n") + 4);
         }
     }
 
