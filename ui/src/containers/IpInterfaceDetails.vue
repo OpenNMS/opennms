@@ -1,14 +1,10 @@
 <template>
   <div class="onms-ip-interface-details">
     <div class="ip-interface-content">
-      <div class="onms-row">
-        <div class="onms-col-12">
-          <BreadCrumbs :items="items" />
-        </div>
-      </div>
-      <div class="header">
-        <h2>{{ heading }}</h2>
-      </div>
+      <PageHeader
+        :title="heading"
+        :crumbs="crumbs"
+      />
       <p
         v-if="pageState === 'resolving'"
         data-test="ip-interface-resolving"
@@ -123,7 +119,7 @@ import { RouteLocationNamedRaw, useRouter } from 'vue-router'
 import { OnmsIconButton } from '@opennms/onms-ui'
 import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
 import ExpandLess from '@opennms/onms-ui/icons/navigation/ExpandLess.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import DetailsSummaryRow from '@/components/Nodes/DetailsSummaryRow.vue'
 import NodeLookupMessage from '@/components/Nodes/NodeLookupMessage.vue'
 import EventsTable from '@/components/Nodes/EventsTable.vue'
@@ -148,7 +144,7 @@ import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { BreadCrumb, IpInterface, Node, NodeGraphResources } from '@/types'
+import { IpInterface, Node, NodeGraphResources, PageCrumb } from '@/types'
 
 const props = defineProps({
   id: {
@@ -334,16 +330,15 @@ const heading = computed<string>(() => {
   return hostName && hostName !== address.value ? `Interface: ${address.value} (${hostName})` : `Interface: ${address.value}`
 })
 
-const items = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
+const crumbs = computed<PageCrumb[]>(() => [
   { label: 'Nodes', to: '/nodes' },
-  // BreadCrumb takes a path, so the route is resolved to one: nodeDetailsRoute owns its shape. An
-  // empty id cannot fill the route's param, and has no node to go back to.
+  // The route is resolved to a path: nodeDetailsRoute owns its shape. An empty id cannot fill the
+  // route's param, and has no node to go back to.
   {
     label: nodeLabel.value ?? 'Node Details',
     to: lookupValue.value ? router.resolve(nodeDetailsRoute(lookupValue.value)).fullPath : '/nodes'
   },
-  { label: `Interface ${address.value}`, to: '#', position: 'last' }
+  { label: address.value }
 ])
 </script>
 
@@ -351,11 +346,7 @@ const items = computed<BreadCrumb[]>(() => [
 .onms-ip-interface-details {
   .ip-interface-content {
     box-sizing: border-box;
-    padding: 1.5em;
-  }
-
-  .header {
-    margin-bottom: 1.25em;
+    padding: 1.25rem;
   }
 
   .ip-interface-info {

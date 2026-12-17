@@ -72,7 +72,6 @@ describe('NodeAvailability.vue', () => {
       global: {
         plugins: [PrimeVue, pinia],
         stubs: {
-          BreadCrumbs: true,
           NodeAvailabilityPanel: NodeAvailabilityPanelStub,
           RouterLink: RouterLinkStub
         }
@@ -99,26 +98,25 @@ describe('NodeAvailability.vue', () => {
     const { wrapper } = mountComponent('42', true)
     await flushPromises()
 
-    expect(wrapper.find('h2').text()).toBe('Availability for srv-42 (ID: 42)')
+    expect(wrapper.find('[data-test=page-title]').text()).toBe('Availability for srv-42 (ID: 42)')
   })
 
   it('leaves the heading unnamed while the node is still being fetched', async () => {
     const { wrapper } = mountComponent('42')
     await flushPromises()
 
-    expect(wrapper.find('h2').text()).toBe('Availability for')
+    expect(wrapper.find('[data-test=page-title]').text()).toBe('Availability for')
   })
 
-  it('leads from Home through Nodes and the node\'s details to Availability', async () => {
+  it('leads through Nodes and the node\'s details to Availability', async () => {
     const { wrapper } = mountComponent('42', true)
     await flushPromises()
 
-    const items = wrapper.findComponent({ name: 'BreadCrumbs' }).props('items')
-    expect(items).toEqual([
-      { label: 'Home', to: '/home', isAbsoluteLink: true },
+    const crumbs = wrapper.findComponent({ name: 'PageHeader' }).props('crumbs')
+    expect(crumbs).toEqual([
       { label: 'Nodes', to: '/nodes' },
-      { label: 'Node Details', to: '/resolved/Node Details/42' },
-      { label: 'Availability', to: '#', position: 'last' }
+      { label: 'srv-42', to: '/resolved/Node Details/42' },
+      { label: 'Availability' }
     ])
     expect(routerResolve).toHaveBeenCalledWith({ name: 'Node Details', params: { id: '42' }})
   })

@@ -1,11 +1,12 @@
 import NodeDetails from '@/containers/NodeDetails.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import API from '@/services'
 import { createResultWithPayload } from '@/types/validation'
 import { NodeDetailsTab, useNodeStore } from '@/stores/nodeStore'
 import { useMenuStore } from '@/stores/menuStore'
 import { createTestingPinia } from '@pinia/testing'
 import { pageItemName } from '@/composables/usePageTitle'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -54,7 +55,7 @@ describe('NodeDetails.vue', () => {
       global: {
         plugins: [PrimeVue, pinia],
         stubs: {
-          BreadCrumbs: true,
+          RouterLink: RouterLinkStub,
           NodeAvailabilityGraph: true,
           NodeDetailsHeader: true,
           NodeDetailsLinks: {
@@ -226,7 +227,7 @@ describe('NodeDetails.vue', () => {
       global: {
         plugins: [PrimeVue, pinia],
         stubs: {
-          BreadCrumbs: true,
+          RouterLink: RouterLinkStub,
           NodeDetailsLinks: true,
           NodeDetailsDialog: true,
           NodeLookupMessage: true,
@@ -242,14 +243,14 @@ describe('NodeDetails.vue', () => {
     const { wrapper } = mountComponent()
     await flushPromises()
 
-    expect(wrapper.find('h2').text()).toBe('Node Details for')
+    expect(wrapper.find('[data-test=page-title]').text()).toBe('Node Details for')
   })
 
   it('names the node by label and id in the title once it is loaded', async () => {
     const { wrapper } = mountComponent('42', true)
     await flushPromises()
 
-    expect(wrapper.find('h2').text()).toBe('Node Details for srv-42 (ID: 42)')
+    expect(wrapper.find('[data-test=page-title]').text()).toBe('Node Details for srv-42 (ID: 42)')
   })
 
   // The Update SNMP action needs the SNMP-primary address, which the node payload does not
@@ -267,20 +268,21 @@ describe('NodeDetails.vue', () => {
       .toBe('10.0.0.44')
   })
 
-  it('points the Nodes breadcrumb at the node list', async () => {
+  it('points the Nodes crumb at the node list', async () => {
     const { wrapper } = mountComponent('42', true)
     await flushPromises()
 
-    const items = wrapper.findComponent({ name: 'BreadCrumbs' }).props('items') as Array<{ label: string, to: string }>
+    const crumbs = wrapper.findComponent(PageHeader).props('crumbs') as Array<{ label: string, to?: string }>
 
-    expect(items.find(i => i.label === 'Nodes')?.to).toBe('/nodes')
+    expect(crumbs.find(i => i.label === 'Nodes')?.to).toBe('/nodes')
+    expect(crumbs.at(-1)?.to).toBeUndefined()
   })
 
   it('renders the node panels once the node has loaded', async () => {
     const { wrapper } = mountComponent('42', true)
     await flushPromises()
 
-    expect(wrapper.findComponent({ name: 'BreadCrumbs' }).exists()).toBe(true)
+    expect(wrapper.findComponent(PageHeader).exists()).toBe(true)
     expect(wrapper.findComponent({ name: 'NodeAvailabilityGraph' }).exists()).toBe(true)
     expect(wrapper.findComponent({ name: 'NodeDetailsHeader' }).exists()).toBe(true)
     expect(wrapper.findComponent({ name: 'NodeNotificationsBox' }).exists()).toBe(true)
@@ -387,7 +389,7 @@ describe('NodeDetails.vue', () => {
       expect(wrapper.findComponent({ name: 'OutagesTable' }).exists()).toBe(true)
       expect(wrapper.findComponent({ name: 'NodeAvailabilityGraph' }).exists()).toBe(false)
 
-      expect(wrapper.findComponent({ name: 'BreadCrumbs' }).exists()).toBe(true)
+      expect(wrapper.findComponent(PageHeader).exists()).toBe(true)
       expect(wrapper.findComponent({ name: 'NodeDetailsHeader' }).exists()).toBe(true)
       expect(wrapper.findComponent({ name: 'NodeDetailsLinks' }).exists()).toBe(true)
     })
@@ -434,7 +436,7 @@ describe('NodeDetails.vue', () => {
       const { wrapper } = mountComponent('42', true)
       await flushPromises()
 
-      expect(wrapper.find('.header').findComponent({ name: 'OnmsSelectButton' }).exists()).toBe(true)
+      expect(wrapper.find('[data-test=page-header]').findComponent({ name: 'OnmsSelectButton' }).exists()).toBe(true)
     })
   })
 
@@ -525,7 +527,7 @@ describe('NodeDetails.vue', () => {
     const { wrapper } = mountComponent('42', true)
     await flushPromises()
 
-    const header = wrapper.find('.header')
+    const header = wrapper.find('[data-test=page-header]')
     expect(header.text()).toContain('Node Details for')
     expect(header.findComponent({ name: 'NodeActionsDropdown' }).exists()).toBe(false)
     expect(header.find('[data-test="node-details-tab-select"]').exists()).toBe(true)

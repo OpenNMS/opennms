@@ -8,18 +8,13 @@
       keeps it and scrolls sideways instead.
     -->
     <div class="node-details-content">
-      <div class="onms-row">
-        <div class="onms-col-12">
-          <BreadCrumbs :items="items" />
-        </div>
-      </div>
-      <div class="header">
-        <div class="heading">
-          <h2>{{ heading }}</h2>
-        </div>
-        <div
+      <PageHeader
+        :title="heading"
+        :crumbs="crumbs"
+      >
+        <template
           v-if="pageState === 'node'"
-          class="header-controls"
+          #controls
         >
           <OnmsSelectButton
             v-model="activeTab"
@@ -29,8 +24,8 @@
             aria-label="Node details view"
             data-test="node-details-tab-select"
           />
-        </div>
-      </div>
+        </template>
+      </PageHeader>
       <p
         v-if="pageState === 'resolving'"
         data-test="node-details-resolving"
@@ -115,7 +110,7 @@ import { computed, ref, watch } from 'vue'
 import { OnmsIconButton, OnmsSelectButton } from '@opennms/onms-ui'
 import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
 import ExpandLess from '@opennms/onms-ui/icons/navigation/ExpandLess.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import DetailsSummaryRow from '@/components/Nodes/DetailsSummaryRow.vue'
 import NodeDetailsDialog from '@/components/Nodes/NodeDetailsDialog.vue'
 import NodeDetailsEventsTab from '@/components/Nodes/NodeDetails/NodeDetailsEventsTab.vue'
@@ -131,7 +126,7 @@ import useRole from '@/composables/useRole'
 import usePageTitle from '@/composables/usePageTitle'
 import { useMenuStore } from '@/stores/menuStore'
 import { NodeDetailsTab, useNodeStore } from '@/stores/nodeStore'
-import { BreadCrumb, Node } from '@/types'
+import { Node, PageCrumb } from '@/types'
 
 const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
@@ -208,12 +203,9 @@ const heading = computed<string>(() => {
   return node?.label ? `Node Details for ${node.label} (ID: ${node.id})` : 'Node Details for'
 })
 
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const items = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
+const crumbs = computed<PageCrumb[]>(() => [
   { label: 'Nodes', to: '/nodes' },
-  { label: 'Node Details', to: '#', position: 'last' }
+  { label: pageState.value === 'node' && nodeStore.node?.label ? nodeStore.node.label : 'Node Details' }
 ])
 
 // Whether the requisition check has answered for this node, so the links row's Edit in Requisition
@@ -254,22 +246,7 @@ watch(
   .node-details-content {
     box-sizing: border-box;
     min-width: 1200px;
-    padding: 1.5em;
+    padding: 1.25rem;
   }
-
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.25em;
-    padding: 0;
-
-    .header-controls {
-      display: flex;
-      align-items: center;
-      gap: 0.75em;
-    }
-  }
-
 }
 </style>

@@ -1,13 +1,9 @@
 <template>
   <div class="onms-node-availability">
-    <div class="onms-row">
-      <div class="onms-col-12">
-        <BreadCrumbs :items="items" />
-      </div>
-    </div>
-    <div class="header">
-      <h2>{{ heading }}</h2>
-    </div>
+    <PageHeader
+      :title="heading"
+      :crumbs="crumbs"
+    />
     <p
       v-if="pageState === 'resolving'"
       data-test="node-availability-resolving"
@@ -36,7 +32,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import NodeAvailabilityPanel from '@/components/Nodes/Availability/NodeAvailabilityPanel.vue'
 import NodeLookupMessage from '@/components/Nodes/NodeLookupMessage.vue'
 import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
@@ -44,7 +40,7 @@ import { nodeAvailabilityRoute, nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import usePageTitle from '@/composables/usePageTitle'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { BreadCrumb, Node } from '@/types'
+import { Node, PageCrumb } from '@/types'
 
 const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
@@ -82,22 +78,24 @@ const heading = computed<string>(() => {
   return node?.label ? `Availability for ${node.label} (ID: ${node.id})` : 'Availability for'
 })
 
-const items = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
-  { label: 'Nodes', to: '/nodes' },
-  // BreadCrumb takes a path, so the route is resolved to one: nodeDetailsRoute owns its shape. An
-  // empty id cannot fill the route's param, and has no node to go back to.
-  { label: 'Node Details', to: lookupValue.value ? router.resolve(nodeDetailsRoute(lookupValue.value)).fullPath : '/nodes' },
-  { label: 'Availability', to: '#', position: 'last' }
-])
+const crumbs = computed<PageCrumb[]>(() => {
+  const node = nodeStore.node
+
+  return [
+    { label: 'Nodes', to: '/nodes' },
+    // The route is resolved to a path: nodeDetailsRoute owns its shape. An empty id cannot fill the
+    // route's param, and has no node to go back to.
+    {
+      label: pageState.value === 'node' && node?.label && String(node.id) === props.id ? node.label : 'Node Details',
+      to: lookupValue.value ? router.resolve(nodeDetailsRoute(lookupValue.value)).fullPath : '/nodes'
+    },
+    { label: 'Availability' }
+  ]
+})
 </script>
 
 <style lang="scss" scoped>
 .onms-node-availability {
-  padding: 1.5em;
-
-  .header {
-    margin-bottom: 1.25em;
-  }
+  padding: 1.25rem;
 }
 </style>
