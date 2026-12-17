@@ -22,54 +22,35 @@
 package liquibase.ext2.cm.change;
 
 import static liquibase.ext2.cm.change.ConfigFileUtil.checkFileType;
-import static liquibase.ext2.cm.change.ConfigFileUtil.validateAndGetArchiveDir;
-import static liquibase.ext2.cm.change.ImportConfigurationUtil.importConfig;
 
-import java.nio.file.Path;
-import java.util.Collection;
+import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.TreeMap;
 
-import org.opennms.features.config.service.api.ConfigUpdateInfo;
-import org.opennms.features.config.service.api.ConfigurationManagerService;
 import org.opennms.features.config.service.util.Substring;
 import org.springframework.core.io.Resource;
 
 import liquibase.change.ChangeMetaData;
 import liquibase.change.DatabaseChange;
-import liquibase.database.Database;
 import liquibase.exception.ValidationErrors;
-import liquibase.ext2.cm.database.CmDatabase;
-import liquibase.ext2.cm.statement.GenericCmStatement;
-import liquibase.statement.SqlStatement;
 
 /**
  * Imports existing configurations for the same schema. They can either live in  {opennms.home}/etc (user defined) or in the class path (default).
+ * The configuration id is the part of the file name after the last {@code -}, e.g. {@code org.opennms.foo-bar.cfg} becomes {@code bar}.
  */
 @DatabaseChange(name = "importConfigs", description = "Imports configurations. Only osgi (.cfg) files are supported.", priority = ChangeMetaData.PRIORITY_DATABASE)
-public class ImportConfigurations extends AbstractCmChange {
+public class ImportConfigurations extends AbstractImportConfigs {
 
     private final static Set<String> ALLOWED_EXTENSIONS = Set.of("cfg");
 
-    private String schemaId;
     private String filePath;
-    private Path archivePath;
-    private Collection<Resource> configResources;
 
     @Override
-    public ValidationErrors validate(CmDatabase db, ValidationErrors validationErrors) {
-        validationErrors.checkRequiredField("schemaId", this.schemaId);
+    protected boolean validateSource(ValidationErrors validationErrors) {
         validationErrors.checkRequiredField("filePath", this.filePath);
         checkFileType(validationErrors, ALLOWED_EXTENSIONS, this.filePath);
         checkForWildcard(validationErrors);
-        configResources = ConfigFileUtil.findConfigFiles(this.filePath);
-        for(Resource resource : configResources) {
-           if(!resource.isReadable()) {
-               validationErrors.addError("Found configuration file but can not read it: " + resource.getFilename());
-           }
-        }
-        archivePath = validateAndGetArchiveDir(validationErrors);
-        return validationErrors;
+        return this.filePath != null;
     }
 
     void checkForWildcard(ValidationErrors validationErrors) {
@@ -83,41 +64,32 @@ public class ImportConfigurations extends AbstractCmChange {
     }
 
     @Override
-    public String getConfirmationMessage() {
-        if(this.configResources.isEmpty()) {
-            return String.format("No configurations files found with pattern %s for schema=%s.", this.filePath, this.schemaId);
-        } else {
-            return String.format("Imported configurations with pattern %s for schema=%s:%n%s", this.filePath, this.schemaId,
-                    this.configResources.stream()
-                            .map(Resource::getFilename)
-                            .collect(Collectors.joining("%n")));
-        }
-    }
-
-    @Override
-    public SqlStatement[] generateStatements(Database database) {
-        return new SqlStatement[] {
-                // this method is called before validate(), therefore we wrap everything in one statement.
-                new GenericCmStatement(this::importConfigs)
-        };
-    }
-
-    private void importConfigs(ConfigurationManagerService cm) {
-        for(Resource config : this.configResources) {
-            String configId = new Substring(config.getFilename())
+    protected Map<String, Resource> findConfigResources() {
+        final Map<String, Resource> resources = new TreeMap<>();
+        for (Resource config : ConfigFileUtil.findConfigFiles(this.filePath)) {
+            final String configId = new Substring(ConfigFileUtil.stripArchiveTimestamp(config.getFilename()))
                     .getAfterLast("-")
                     .getBeforeLast(".cfg")
                     .toString();
-            importConfig(cm, config, new ConfigUpdateInfo(schemaId, configId), archivePath);
+            // of several archived versions of a file, the newest wins
+            resources.merge(configId, config, (a, b) -> a.getFilename().compareTo(b.getFilename()) >= 0 ? a : b);
         }
+        return resources;
     }
 
-    public String getSchemaId() {
-        return schemaId;
+    @Override
+    protected String toEtcRelativePath(final Resource resource) {
+        return resource.getFilename();
     }
 
-    public void setSchemaId(String schemaId) {
-        this.schemaId = schemaId;
+    @Override
+    protected String describeSource() {
+        return this.filePath;
+    }
+
+    @Override
+    protected boolean skipFailedConfigs() {
+        return false;
     }
 
     public String getFilePath() {

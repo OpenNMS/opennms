@@ -142,6 +142,15 @@
             org.opennms.netmgt.rrd.RrdStrategy
    -->
   <import resource="classpath*:/META-INF/opennms/applicationContext-timeseries-${org.opennms.timeseries.strategy:rrd}.xml"/>
+  <!-- The resource types of the former etc/resource-types.d/, stored in the configuration manager. Loaded after
+       upgradeConfigService imported them. byName: the jsonStore, where Sentinel reads them, is optional (some test
+       contexts don't have one). -->
+  <bean id="resourceTypesDao" class="org.opennms.netmgt.dao.support.ResourceTypesDaoCm" autowire="byName"
+        depends-on="upgradeConfigService" init-method="init">
+    <constructor-arg ref="configurationManagerService" />
+  </bean>
+  <onmsgi:service interface="org.opennms.netmgt.config.api.ResourceTypesDao" ref="resourceTypesDao" />
+
   <bean id="resourceDao" class="org.opennms.netmgt.dao.support.DefaultResourceDao">
     <property name="nodeDao" ref="nodeDao" />
     <property name="ipInterfaceDao" ref="ipInterfaceDao" />

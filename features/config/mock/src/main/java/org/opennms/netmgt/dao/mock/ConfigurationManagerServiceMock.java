@@ -32,6 +32,8 @@ import org.opennms.features.config.service.api.ConfigUpdateInfo;
 import org.opennms.features.config.service.api.ConfigurationManagerService;
 import org.opennms.features.config.service.api.EventType;
 import org.opennms.features.config.service.api.JsonAsString;
+import org.opennms.features.config.service.util.ConfigConvertUtil;
+import org.opennms.core.xml.JaxbUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -42,6 +44,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -62,8 +67,36 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
     // It store override path for configs Map<configName, filePath>
     private Map<String, String> configFileMap;
 
+    // configName -> directory below etc/ whose files are seeded as configurations, see setConfigDirectories()
+    private Map<String, String> configDirectories = Collections.emptyMap();
+    // configName -> JAXB class of the files in configDirectories
+    private Map<String, String> configClasses = Collections.emptyMap();
+    private final Set<String> seededConfigNames = new HashSet<>();
+
     public void setConfigFileMap(Map<String, String> configFileMap) {
         this.configFileMap = configFileMap;
+    }
+
+    /**
+     * Tests run against etc/ of the assembly (or their own opennms.home) and never run the upgrade that imports a
+     * directory into the configuration manager (cm:importConfigDir). For every entry, the mock does the same on first
+     * access: every {@code *.xml} file of {@code ${opennms.home}/etc/<directory>} becomes a configuration of the schema,
+     * named after the file. The files are read with the JAXB class given by {@link #setConfigClasses(Map)} and stored
+     * as the JSON {@link ConfigConvertUtil} writes. The schema's XSD isn't used: building a configuration definition
+     * needs swagger, which isn't on the class path of every test.
+     *
+     * @param configDirectories configName -> directory below etc/, e.g. {@code resource-types -> resource-types.d}
+     */
+    public void setConfigDirectories(Map<String, String> configDirectories) {
+        this.configDirectories = configDirectories == null ? Collections.emptyMap() : configDirectories;
+    }
+
+    /**
+     * @param configClasses configName -> JAXB class of the files of {@link #setConfigDirectories(Map)},
+     *                      e.g. {@code resource-types -> org.opennms.netmgt.config.datacollection.ResourceTypes}
+     */
+    public void setConfigClasses(Map<String, String> configClasses) {
+        this.configClasses = configClasses == null ? Collections.emptyMap() : configClasses;
     }
 
     @Override
@@ -277,7 +310,61 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
 
     @Override
     public Optional<ConfigData<JSONObject>> getConfigData(String configName) {
-        return Optional.empty();
+        seedIfNeeded(configName);
+        Map<String, String> configs = this.configStore.get(configName);
+        if (configs == null) {
+            return Optional.empty();
+        }
+        Map<String, JSONObject> jsonConfigs = new HashMap<>();
+        configs.forEach((configId, json) -> jsonConfigs.put(configId, new JSONObject(json)));
+        ConfigData<JSONObject> configData = new ConfigData<>();
+        configData.setConfigs(jsonConfigs);
+        return Optional.of(configData);
+    }
+
+    private void seedIfNeeded(String configName) {
+        final String directory = configDirectories.get(configName);
+        if (directory == null) {
+            return;
+        }
+        synchronized (seededConfigNames) {
+            if (seededConfigNames.add(configName)) {
+                seedDirectory(configName, directory);
+            }
+        }
+    }
+
+    private void seedDirectory(String configName, String directory) {
+        final String home = System.getProperty("opennms.home");
+        if (home == null) {
+            return;
+        }
+        final Path dir = Path.of(home, "etc", directory);
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        final Class<?> jaxbClass;
+        try {
+            jaxbClass = Class.forName(Objects.requireNonNull(configClasses.get(configName), "no JAXB class configured"),
+                    true, Thread.currentThread().getContextClassLoader());
+        } catch (Exception | LinkageError e) {
+            LOG.warn("Can't read the files of {}, {} is not seeded: {}", configName, dir, e.getMessage());
+            return;
+        }
+        try (Stream<Path> files = Files.list(dir)) {
+            files.filter(file -> file.getFileName().toString().endsWith(XML_EXTENSION)).sorted().forEach(file -> {
+                final String fileName = file.getFileName().toString();
+                final String configId = fileName.substring(0, fileName.length() - XML_EXTENSION.length());
+                try {
+                    final Object config = JaxbUtils.unmarshal(jaxbClass, Files.readString(file, StandardCharsets.UTF_8));
+                    putConfig(configName, configId, ConfigConvertUtil.objectToJson(config));
+                } catch (Exception e) {
+                    LOG.warn("Skipping {} file {}: {}", configName, file, e.getMessage());
+                }
+            });
+        } catch (IOException e) {
+            LOG.warn("Failed to read {} from {}: {}", configName, dir, e.getMessage());
+        }
     }
 
     @Override
@@ -292,6 +379,7 @@ public class ConfigurationManagerServiceMock implements ConfigurationManagerServ
 
     @Override
     public Set<String> getConfigIds(String configName) {
+        seedIfNeeded(configName);
         Map<String, String> configs = this.configStore.get(configName);
         if (configs != null) {
             return configs.keySet();

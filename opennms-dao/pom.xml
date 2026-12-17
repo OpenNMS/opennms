@@ -90,6 +90,22 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
+      <!-- AbstractResourceTypesDao and DataCollectionConfigFactory for ResourceTypesDaoCm -->
+      <groupId>org.opennms</groupId>
+      <artifactId>opennms-config</artifactId>
+    </dependency>
+    <dependency>
+      <!-- ResourceTypesDaoCm publishes the resource types for Sentinel -->
+      <groupId>org.opennms</groupId>
+      <artifactId>org.opennms.config-dao.common-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.opennms.features.distributed</groupId>
+      <artifactId>org.opennms.features.distributed.kv-store.api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>org.opennms.features.config.service</groupId>
       <artifactId>org.opennms.features.config.service.impl</artifactId>
       <version>${project.version}</version>

@@ -70,6 +70,18 @@ class ConfigFileUtil {
         return archivePath;
     }
 
+    /**
+     * Finds the files matching {@code fileName} (which may contain wildcards), at most one per file name:
+     * <ol>
+     *     <li>the defaults in the class path ({@code /defaults/}),</li>
+     *     <li>overridden by the files in {@code etc/},</li>
+     *     <li>completed by the files that an earlier import moved to {@code etc_archive/} (e.g. before a database
+     *     reset), for every file name that neither the defaults nor {@code etc/} have. Of several archived versions
+     *     of a file, the newest is used.</li>
+     * </ol>
+     * The fallback works per file: a file left in {@code etc/} by a failed import doesn't hide the archived files
+     * that were imported.
+     */
     static Collection<Resource> findConfigFiles(String fileName) {
         Map<String, Resource> allConfigFiles = new HashMap<>();
 
@@ -82,13 +94,21 @@ class ConfigFileUtil {
         allConfigFiles.putAll(findFiles(resourcePattern));
 
         // fallback: check etc_archive for previously imported configs (e.g., after database reset)
-        if (allConfigFiles.isEmpty()) {
-            resourcePattern = String.format("file:%s/etc_archive/%s.*", getOpennmsHome(), fileName);
-            allConfigFiles.putAll(findFiles(resourcePattern));
-            if (!allConfigFiles.isEmpty()) {
-                LOG.info("Configuration file '{}' not found in etc/ or classpath defaults, using archived version from etc_archive/", fileName);
+        resourcePattern = String.format("file:%s/etc_archive/%s.*", getOpennmsHome(), fileName);
+        final Map<String, Resource> archivedConfigFiles = new HashMap<>();
+        for (Resource archived : findFiles(resourcePattern).values()) {
+            if (!archived.getFilename().equals(stripArchiveTimestamp(archived.getFilename()))) {
+                // the time stamp sorts by date, so the greater file name is the newer version
+                archivedConfigFiles.merge(stripArchiveTimestamp(archived.getFilename()), archived,
+                        (a, b) -> a.getFilename().compareTo(b.getFilename()) >= 0 ? a : b);
             }
         }
+        archivedConfigFiles.forEach((name, archived) -> {
+            if (allConfigFiles.putIfAbsent(name, archived) == null) {
+                LOG.info("Configuration file '{}' not found in etc/ or classpath defaults, using archived version {} from etc_archive/",
+                        name, archived.getFilename());
+            }
+        });
 
         return allConfigFiles.values();
     }
@@ -120,6 +140,17 @@ class ConfigFileUtil {
         if (!allowedExtension.contains(fileType)) {
             validationErrors.addError(String.format("Unknown file type: '%s'", fileType));
         }
+    }
+
+    /**
+     * @param fileName e.g. {@code mysql.xml}, or {@code mysql.xml.20260101120000} for a file moved to the archive
+     * @return the file name without the archive time stamp (format yyyyMMddHHmmss), e.g. {@code mysql.xml}
+     */
+    static String stripArchiveTimestamp(final String fileName) {
+        if (FilenameUtils.getExtension(fileName).matches("\\d{14}")) {
+            return FilenameUtils.removeExtension(fileName);
+        }
+        return fileName;
     }
 
     static String asString(Resource resource) throws IOException {

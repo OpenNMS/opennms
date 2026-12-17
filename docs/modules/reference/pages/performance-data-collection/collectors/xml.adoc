@@ -462,7 +462,7 @@ Later collections list the directory and process, in name order, every file whos
 <1> The `&` characters between query parameters are written as `+&amp;+` inside the XML attribute.
 <2> The timestamp XPath stores each value at the end time of its measurement interval.
 
-The resource type referenced by the group needs a definition, for example in `$\{OPENNMS_HOME}/etc/resource-types.d/3gpp.xml`:
+The resource type referenced by the group needs a definition in the `resource-types` configuration (see xref:operation:deep-dive/performance-data-collection/resource-types.adoc#manage-resource-types[Manage resource types]), for example:
 
 [source, xml]
 ----

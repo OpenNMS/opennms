@@ -17,9 +17,6 @@
         </cm:default-properties>
     </cm:property-placeholder>
 
-    <!-- Wrapper for Paths.get("file:///opt/sentinel") -->
-    <bean id="sentinelHome" class="org.opennms.netmgt.collection.distributed.Utils" factory-method="getSentinelHome" />
-
     <!-- Initialize DataCollectionConfigDao -->
     <bean id="configResource" class="org.springframework.core.io.FileSystemResource">
         <argument value="$[karaf.home]/etc/datacollection-config.xml" />
@@ -35,10 +32,13 @@
         <argument ref="dataCollectionConfigDao" />
     </bean>
 
-    <!-- Initialize ResourceTypesDao -->
-    <bean id="resourceTypesDao" class="org.opennms.netmgt.config.DefaultResourceTypesDao">
-        <property name="opennmsHome" ref="sentinelHome" />
-    </bean>
+    <!-- Initialize ResourceTypesDao: the resource types stored on OpenNMS are published to the JSON store -->
+    <bean id="resourceTypesDao" class="org.opennms.netmgt.collection.distributed.SentinelResourceTypesDao" depends-on="dataCollectionConfigFactory" />
+    <!-- The JSON store is optional (e.g. feature sentinel-jsonstore-postgres): without one, only the resource types of the
+         data collection configuration are known. A reference-list never blocks the caller, unlike an unsatisfied reference. -->
+    <reference-list id="jsonStores" interface="org.opennms.features.distributed.kvstore.api.JsonStore" availability="optional">
+        <reference-listener ref="resourceTypesDao" bind-method="bindJsonStore" unbind-method="unbindJsonStore" />
+    </reference-list>
     <service ref="resourceTypesDao" interface="org.opennms.netmgt.config.api.ResourceTypesDao" />
 
     <!-- Initialize ResourceTypeMapper -->

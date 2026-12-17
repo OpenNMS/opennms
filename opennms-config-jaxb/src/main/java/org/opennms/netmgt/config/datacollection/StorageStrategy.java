@@ -32,6 +32,9 @@ import javax.xml.bind.annotation.XmlAttribute;
 import javax.xml.bind.annotation.XmlElement;
 import javax.xml.bind.annotation.XmlRootElement;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.opennms.netmgt.collection.api.Parameter;
 import org.opennms.netmgt.collection.api.StrategyDefinition;
 
@@ -49,6 +52,7 @@ public class StorageStrategy implements StrategyDefinition, Serializable {
      * StorageStrategy.
      */
     @XmlAttribute(name="class", required=true)
+    @JsonProperty("class")
     private String m_clazz;
 
     /**
@@ -56,6 +60,7 @@ public class StorageStrategy implements StrategyDefinition, Serializable {
      *  for strategy-specific configuration information
      */
     @XmlElement(name="parameter", type=org.opennms.netmgt.config.datacollection.Parameter.class)
+    @JsonIgnore
     private List<Parameter> m_parameters = new ArrayList<>();
 
     public StorageStrategy() {
@@ -96,6 +101,19 @@ public class StorageStrategy implements StrategyDefinition, Serializable {
 
     public boolean removeParameter(final Parameter parameter) {
         return m_parameters.remove(parameter);
+    }
+
+    /**
+     * The parameters for the configuration manager JSON, see {@link org.opennms.netmgt.config.datacollection.Parameter#toJsonList(List)}.
+     */
+    @JsonProperty("parameter")
+    private List<org.opennms.netmgt.config.datacollection.Parameter> getJsonParameters() {
+        return org.opennms.netmgt.config.datacollection.Parameter.toJsonList(m_parameters);
+    }
+
+    @JsonProperty("parameter")
+    private void setJsonParameters(final List<org.opennms.netmgt.config.datacollection.Parameter> parameters) {
+        m_parameters = org.opennms.netmgt.config.datacollection.Parameter.fromJsonList(parameters);
     }
 
     @Override
