@@ -181,7 +181,7 @@ const store = useTrapdConfigStore()
 const { showSnackBar } = useSnackbar()
 const advancedCollapsed = ref(true)
 
-usePageHelp({ title: 'Trap Configuration', component: markRaw(TrapdGeneralHelp) }, { active: () => store.activeTab === 0 })
+usePageHelp({ title: 'Trap Listener Settings', component: markRaw(TrapdGeneralHelp) }, { active: () => store.activeTab === 0 })
 
 const validateInputs = (): TrapdConfigurationError => {
   const trapConfigError: TrapdConfigurationError = {}

@@ -21,14 +21,18 @@
 ///
 
 import { markRaw } from 'vue'
+import SnmpConfigDefaultsHelp from './SnmpConfigDefaultsHelp.vue'
 import SnmpConfigDefinitionDetailsHelp from './SnmpConfigDefinitionDetailsHelp.vue'
 import SnmpConfigDefinitionsHelp from './SnmpConfigDefinitionsHelp.vue'
+import SnmpConfigLookupHelp from './SnmpConfigLookupHelp.vue'
 import SnmpConfigProfilesHelp from './SnmpConfigProfilesHelp.vue'
 import { PageHelpEntry } from '@/types'
 
 // Help the SNMP Configuration tabs register with the page header (see usePageHelp)
-export const PROFILES_HELP: PageHelpEntry = { title: 'SNMP Profiles', component: markRaw(SnmpConfigProfilesHelp) }
+export const LOOKUP_HELP: PageHelpEntry = { title: 'SNMP Lookup', component: markRaw(SnmpConfigLookupHelp) }
 export const DEFINITIONS_HELP: PageHelpEntry = { title: 'SNMP Definitions', component: markRaw(SnmpConfigDefinitionsHelp) }
+export const DEFAULTS_HELP: PageHelpEntry = { title: 'SNMP Configuration Defaults', component: markRaw(SnmpConfigDefaultsHelp) }
+export const PROFILES_HELP: PageHelpEntry = { title: 'SNMP Profiles', component: markRaw(SnmpConfigProfilesHelp) }
 
 // the definition editor, open in the Browse Definitions or Lookup tab
 export const DEFINITION_DETAILS_HELP: PageHelpEntry = { title: 'SNMP Definition Details', component: markRaw(SnmpConfigDefinitionDetailsHelp) }

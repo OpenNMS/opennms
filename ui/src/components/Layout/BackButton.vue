@@ -45,9 +45,12 @@ const onClick = () => {
 </script>
 
 <style scoped lang="scss">
+// mixed case like the breadcrumb trail, not the global uppercase button label
 .back-button {
   font-size: 0.8125rem;
   font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
   color: var(--onms-clickable-normal);
   gap: 0.25rem;
   padding-left: 0;

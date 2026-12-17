@@ -24,13 +24,20 @@ import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-util
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useRoute, useRouter } from 'vue-router'
 
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import SnmpConfiguration from '@/containers/SnmpConfiguration.vue'
 import { useScvStore } from '@/stores/scvStore'
-import { ActiveTabs, AdvancedSubtabs, SnmpConfigEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
+import { ActiveTabs, AdvancedSubtabs, SnmpConfigEditMode, SnmpLookupEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 
 vi.mock('@/composables/useSnackbar', () => ({ default: () => ({ showSnackBar: vi.fn() }) }))
+// the Lookup tab reads ?ipAddress= and clears it; nothing here navigates
+vi.mock('vue-router', async importOriginal => ({
+  ...await importOriginal<typeof import('vue-router')>(),
+  useRoute: vi.fn(),
+  useRouter: vi.fn()
+}))
 
 describe('SnmpConfiguration.vue', () => {
   let store: ReturnType<typeof useSnmpConfigStore>
@@ -42,12 +49,13 @@ describe('SnmpConfiguration.vue', () => {
         plugins: [PrimeVue],
         stubs: {
           RouterLink: RouterLinkStub,
-          SnmpConfigLookupTab: true,
+          SnmpConfigLookupPanel: true,
           SnmpConfigDefinitionsTable: true,
           SnmpConfigDefinitionBasicInformation: true,
           SnmpConfigProfilesTable: true,
           SnmpConfigProfileBasicInformation: true,
-          SnmpConfigDefaultsPanel: true,
+          ScvInputIcon: true,
+          ScvSearchDrawer: true,
           SnmpConfigUploadDownloadTab: true
         }
       }
@@ -60,6 +68,8 @@ describe('SnmpConfiguration.vue', () => {
 
   beforeEach(() => {
     setActivePinia(createTestingPinia({ stubActions: true }))
+    vi.mocked(useRoute).mockReturnValue({ query: {}} as never)
+    vi.mocked(useRouter).mockReturnValue({ replace: vi.fn() } as never)
     store = useSnmpConfigStore()
     useScvStore().load = vi.fn().mockResolvedValue({ success: true, message: '' })
   })
@@ -91,9 +101,30 @@ describe('SnmpConfiguration.vue', () => {
     expect(helpLabel()).toBe('About SNMP Definitions')
   })
 
-  it('shows no help button on a tab without help', async () => {
+  it('shows the Lookup and Default Overrides help in the page header', async () => {
+    store.activeTab = ActiveTabs.Lookup
+    await mountPage()
+
+    expect(helpLabel()).toBe('About SNMP Lookup')
+
     store.activeTab = ActiveTabs.Advanced
     store.activeAdvancedSubtab = AdvancedSubtabs.DefaultOverrides
+    await flushPromises()
+
+    expect(helpLabel()).toBe('About SNMP Configuration Defaults')
+  })
+
+  it('shows the definition editor\'s help while a looked-up definition is open', async () => {
+    store.activeTab = ActiveTabs.Lookup
+    store.snmpLookupEditMode = SnmpLookupEditMode.Edit
+    await mountPage()
+
+    expect(helpLabel()).toBe('About SNMP Definition Details')
+  })
+
+  it('shows no help button on a tab without help', async () => {
+    store.activeTab = ActiveTabs.Advanced
+    store.activeAdvancedSubtab = AdvancedSubtabs.UploadDownload
     await mountPage()
 
     expect(wrapper.find('[data-test="page-help-button"]').exists()).toBe(false)

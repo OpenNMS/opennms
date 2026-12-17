@@ -35,15 +35,15 @@ import { ActiveTabs, getDefaultSnmpDefinition, SnmpLookupEditMode, useSnmpConfig
 import { SnmpAgentConfig, SnmpConfigFormErrors, SnmpDefinition } from '@/types/snmpConfig'
 import SnmpConfigLookupPanel from './SnmpConfigLookupPanel.vue'
 import SnmpConfigDefinitionBasicInformation from './SnmpConfigDefinitionBasicInformation.vue'
-import { DEFINITION_DETAILS_HELP } from './snmpConfigHelp'
+import { DEFINITION_DETAILS_HELP, LOOKUP_HELP } from './snmpConfigHelp'
 
 const route = useRoute()
 const router = useRouter()
 const snackbar = useSnackbar()
 const store = useSnmpConfigStore()
 
-// the lookup form's help is local to its panel; only the definition editor has tab-wide help
-usePageHelp(() => store.snmpLookupEditMode === SnmpLookupEditMode.Edit ? DEFINITION_DETAILS_HELP : undefined, {
+// the definition editor, once a lookup opens it, has its own help
+usePageHelp(() => store.snmpLookupEditMode === SnmpLookupEditMode.Edit ? DEFINITION_DETAILS_HELP : LOOKUP_HELP, {
   active: () => store.activeTab === ActiveTabs.Lookup
 })
 

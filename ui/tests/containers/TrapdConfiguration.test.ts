@@ -93,7 +93,7 @@ describe('TrapdConfiguration.vue', () => {
     trapStore.activeTab = 0
     await mountWithTabHelp()
 
-    expect(helpButton().attributes('aria-label')).toBe('About Trap Configuration')
+    expect(helpButton().attributes('aria-label')).toBe('About Trap Listener Settings')
 
     trapStore.activeTab = 1
     await flushPromises()
