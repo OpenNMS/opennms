@@ -53,7 +53,7 @@ onMounted(() => withSpinner(() => deviceStore.getDeviceConfigBackups(true)))
 
 .card {
   background: var(--p-content-background);
-  padding: 1rem 20px 20px 20px;
+  padding: 1.25rem;
 
   .dcb-search {
     width: 30rem;

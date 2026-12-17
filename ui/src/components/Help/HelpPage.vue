@@ -34,7 +34,7 @@ defineProps<{
   display: flex;
   flex-direction: column;
   gap: 2rem;
-  padding: 0.5rem 2px 2rem 2px;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
   max-width: 72rem;
 }
 .page-subtitle {

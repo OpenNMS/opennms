@@ -1,50 +1,52 @@
 <template>
-  <PageHeader title="OpenAPI Documentation" />
-  <div
-    ref="docColumn"
-    class="doc-tabs"
-  >
-    <OnmsTabs
-      :value="activeTab"
-      @update:value="onTabChange"
+  <div class="openapi-page">
+    <PageHeader title="OpenAPI Documentation" />
+    <div
+      ref="docColumn"
+      class="doc-tabs"
     >
-      <OnmsTabList>
-        <OnmsTab :value="0">V2 API</OnmsTab>
-        <OnmsTab :value="1">V1 API</OnmsTab>
-      </OnmsTabList>
-      <!-- show-info="false" so focused mode opens on the first operation rather than
-           the info section, which is also served with the document itself. -->
-      <OnmsTabPanels>
-        <OnmsTabPanel :value="0">
-          <rapi-doc
-            id="thedoc"
-            ref="doc"
-            class="doc"
-            render-style="focused"
-            :color-scheme="colorScheme"
-            fetch-credentials="include"
-            update-route="false"
-            allow-authentication="false"
-            show-header="false"
-            show-info="false"
-          />
-        </OnmsTabPanel>
-        <OnmsTabPanel :value="1">
-          <rapi-doc
-            id="thedocV1"
-            ref="docV1"
-            class="doc"
-            render-style="focused"
-            :color-scheme="colorScheme"
-            fetch-credentials="include"
-            update-route="false"
-            allow-authentication="false"
-            show-header="false"
-            show-info="false"
-          />
-        </OnmsTabPanel>
-      </OnmsTabPanels>
-    </OnmsTabs>
+      <OnmsTabs
+        :value="activeTab"
+        @update:value="onTabChange"
+      >
+        <OnmsTabList>
+          <OnmsTab :value="0">V2 API</OnmsTab>
+          <OnmsTab :value="1">V1 API</OnmsTab>
+        </OnmsTabList>
+        <!-- show-info="false" so focused mode opens on the first operation rather than
+             the info section, which is also served with the document itself. -->
+        <OnmsTabPanels>
+          <OnmsTabPanel :value="0">
+            <rapi-doc
+              id="thedoc"
+              ref="doc"
+              class="doc"
+              render-style="focused"
+              :color-scheme="colorScheme"
+              fetch-credentials="include"
+              update-route="false"
+              allow-authentication="false"
+              show-header="false"
+              show-info="false"
+            />
+          </OnmsTabPanel>
+          <OnmsTabPanel :value="1">
+            <rapi-doc
+              id="thedocV1"
+              ref="docV1"
+              class="doc"
+              render-style="focused"
+              :color-scheme="colorScheme"
+              fetch-credentials="include"
+              update-route="false"
+              allow-authentication="false"
+              show-header="false"
+              show-info="false"
+            />
+          </OnmsTabPanel>
+        </OnmsTabPanels>
+      </OnmsTabs>
+    </div>
   </div>
 </template>
 
@@ -351,6 +353,11 @@ html.openapi-no-page-scroll {
 </style>
 
 <style scoped lang="scss">
+// no bottom padding: the doc column is sized to run to the footer
+.openapi-page {
+  padding: 1.25rem 1.25rem 0;
+}
+
 // RapiDoc 15 is themed by custom properties on its host element. A rule here outranks its own
 // :host defaults, the properties inherit into its shadow DOM, and the .open-light/.open-dark class
 // is on <html>, so the docs follow a theme switch with no re-render.

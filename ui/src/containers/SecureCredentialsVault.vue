@@ -1,8 +1,10 @@
 <template>
-  <PageHeader title="Secure Credentials Vault" />
-  <div class="scv-container">
-    <div class="list"><SCVListVue /></div>
-    <div class="form"><SCVFormVue /></div>
+  <div class="scv-page">
+    <PageHeader title="Secure Credentials Vault" />
+    <div class="scv-container">
+      <div class="list"><SCVListVue /></div>
+      <div class="form"><SCVFormVue /></div>
+    </div>
   </div>
 </template>
 
@@ -24,6 +26,10 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
+.scv-page {
+  padding: 1.25rem;
+}
+
 .scv-container {
   padding: 2px;
   margin-left: 2px;

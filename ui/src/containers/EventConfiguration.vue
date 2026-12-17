@@ -94,6 +94,6 @@ const onReorderSources = async () => {
 
 <style lang="scss" scoped>
 .event-config {
-  padding: 20px;
+  padding: 1.25rem;
 }
 </style>

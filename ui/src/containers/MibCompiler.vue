@@ -250,7 +250,7 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .mib-compiler-container {
-  padding: 20px 60px;
+  padding: 1.25rem;
 
 }
 </style>

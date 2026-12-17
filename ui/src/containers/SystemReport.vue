@@ -182,7 +182,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  padding: 0.5rem 2px 2rem 2px;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
 }
 .page-subtitle {
   margin: -0.5rem 0 0 0;

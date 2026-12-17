@@ -25,10 +25,10 @@ const selectedLog = ref(logStore.selectedLog)
 // Cap the scrolling list so this column cannot outgrow the editor beside it and
 // push the app footer off the bottom of the window. Same subtraction as the
 // editor in Logs/Editor.vue — masthead (--onms-header-height), the footer band
-// (--onms-footer-height), this page's header (--onms-page-header-height) and the card's
-// 1.875rem of padding — plus what sits above the list inside this column: the 2.5rem
+// (--onms-footer-height), this page's header (--onms-page-header-height), the page's 1.25rem
+// of padding above and below (2.5rem) and the card's 1.875rem of padding — plus what sits above the list inside this column: the 2.5rem
 // "Search Logs" heading and the Listbox's 3.875rem filter box.
-const listStyle = 'max-height: calc(100vh - var(--onms-header-height, 3.75rem) - var(--onms-footer-height, 41px) - var(--onms-page-header-height) - 1.875rem - 6.375rem)'
+const listStyle = 'max-height: calc(100vh - var(--onms-header-height, 3.75rem) - var(--onms-footer-height, 41px) - var(--onms-page-header-height, 3rem) - 2.5rem - 1.875rem - 6.375rem)'
 
 // Keep the Listbox highlight in sync with the store's selected log, including
 // when it is refreshed or changed outside this component.

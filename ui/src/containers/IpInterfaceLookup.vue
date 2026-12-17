@@ -105,6 +105,6 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
 .onms-ip-interface-lookup {
-  padding: 1.5em;
+  padding: 1.25rem;
 }
 </style>

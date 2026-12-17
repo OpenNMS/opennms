@@ -117,7 +117,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .card {
   background: var(--p-content-background);
-  padding: 1rem 20px 20px 20px;
+  padding: 1.25rem;
 
   .zc-container {
     display: flex;

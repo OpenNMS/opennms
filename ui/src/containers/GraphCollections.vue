@@ -213,7 +213,7 @@ const confirmDelete = async () => {
     margin-top: 1.5rem;
   }
 
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
 
   :deep(.table-card) {
     padding: 1.5rem;

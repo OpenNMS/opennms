@@ -1,91 +1,93 @@
 <template>
-  <PageHeader title="Zenith Connect" />
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <div class="zc-container">
-        <div class="content-container">
-          <div>
-            <h3>Current Registrations</h3>
-          </div>
-          <div class="registrations-container">
-            <OnmsTable :value="registrationRows">
-              <OnmsColumn header="Registration Status">
-                <template #body="{ data }">
-                  <div
-                    v-if="data.registered"
-                    class="register-success"
-                  >Registered</div>
-                  <div
-                    v-else
-                    class="register-failed"
-                  >Unregistered</div>
-                </template>
-              </OnmsColumn>
-              <OnmsColumn header="Registered On">
-                <template #body="{ data }">{{ formatRegistrationDate(data) }}</template>
-              </OnmsColumn>
-              <OnmsColumn header="Active">
-                <template #body="{ data }">
-                  <div
-                    v-if="data.active"
-                    class="register-success"
-                  >Active</div>
-                  <div
-                    v-else
-                    class="register-failed"
-                  >Inactive</div>
-                </template>
-              </OnmsColumn>
-              <OnmsColumn
-                field="systemId"
-                header="System ID"
-              />
-              <OnmsColumn
-                field="displayName"
-                header="Display Name"
-              />
-              <OnmsColumn header="Access Token">
-                <template #body="{ data }">
-                  {{ ellipsify(data.accessToken ?? '', 30) }}
-                  <OnmsIconButton
-                    variant="filled"
-                    aria-label="Copy Access Token"
-                    :icon="icons.ContentCopy"
-                    @click.prevent="() => onCopyToken(data.accessToken ?? '')"
-                  />
-                </template>
-              </OnmsColumn>
-              <OnmsColumn header="Refresh Token">
-                <template #body="{ data }">
-                  {{ ellipsify(data.refreshToken ?? '', 30) }}
-                  <OnmsIconButton
-                    variant="filled"
-                    aria-label="Copy Refresh Token"
-                    :icon="icons.ContentCopy"
-                    @click.prevent="() => onCopyToken(data.refreshToken ?? '')"
-                  />
-                </template>
-              </OnmsColumn>
-              <OnmsColumn header="Actions">
-                <template #body="{ data }">
-                  <OnmsButton
-                    label="Send Data"
-                    :disabled="!data.registered || !data.systemId"
-                    @click.prevent="() => onSendData(data)"
-                  />
-                </template>
-              </OnmsColumn>
-            </OnmsTable>
-          </div>
-          <div class="spacer"></div>
-          <h3>Register</h3>
-          <div>
-            Register your Meridian instance with Zenith in order to send data:
+  <div class="zenith-connect-page">
+    <PageHeader title="Zenith Connect" />
+    <div class="onms-row">
+      <div class="onms-col-12">
+        <div class="zc-container">
+          <div class="content-container">
+            <div>
+              <h3>Current Registrations</h3>
+            </div>
+            <div class="registrations-container">
+              <OnmsTable :value="registrationRows">
+                <OnmsColumn header="Registration Status">
+                  <template #body="{ data }">
+                    <div
+                      v-if="data.registered"
+                      class="register-success"
+                    >Registered</div>
+                    <div
+                      v-else
+                      class="register-failed"
+                    >Unregistered</div>
+                  </template>
+                </OnmsColumn>
+                <OnmsColumn header="Registered On">
+                  <template #body="{ data }">{{ formatRegistrationDate(data) }}</template>
+                </OnmsColumn>
+                <OnmsColumn header="Active">
+                  <template #body="{ data }">
+                    <div
+                      v-if="data.active"
+                      class="register-success"
+                    >Active</div>
+                    <div
+                      v-else
+                      class="register-failed"
+                    >Inactive</div>
+                  </template>
+                </OnmsColumn>
+                <OnmsColumn
+                  field="systemId"
+                  header="System ID"
+                />
+                <OnmsColumn
+                  field="displayName"
+                  header="Display Name"
+                />
+                <OnmsColumn header="Access Token">
+                  <template #body="{ data }">
+                    {{ ellipsify(data.accessToken ?? '', 30) }}
+                    <OnmsIconButton
+                      variant="filled"
+                      aria-label="Copy Access Token"
+                      :icon="icons.ContentCopy"
+                      @click.prevent="() => onCopyToken(data.accessToken ?? '')"
+                    />
+                  </template>
+                </OnmsColumn>
+                <OnmsColumn header="Refresh Token">
+                  <template #body="{ data }">
+                    {{ ellipsify(data.refreshToken ?? '', 30) }}
+                    <OnmsIconButton
+                      variant="filled"
+                      aria-label="Copy Refresh Token"
+                      :icon="icons.ContentCopy"
+                      @click.prevent="() => onCopyToken(data.refreshToken ?? '')"
+                    />
+                  </template>
+                </OnmsColumn>
+                <OnmsColumn header="Actions">
+                  <template #body="{ data }">
+                    <OnmsButton
+                      label="Send Data"
+                      :disabled="!data.registered || !data.systemId"
+                      @click.prevent="() => onSendData(data)"
+                    />
+                  </template>
+                </OnmsColumn>
+              </OnmsTable>
+            </div>
             <div class="spacer"></div>
-            <OnmsButton
-              label="Register with Zenith"
-              @click="gotoRegister"
-            />
+            <h3>Register</h3>
+            <div>
+              Register your Meridian instance with Zenith in order to send data:
+              <div class="spacer"></div>
+              <OnmsButton
+                label="Register with Zenith"
+                @click="gotoRegister"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -162,6 +164,10 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
+.zenith-connect-page {
+  padding: 1.25rem;
+}
+
 .zc-container {
   display: flex;
 

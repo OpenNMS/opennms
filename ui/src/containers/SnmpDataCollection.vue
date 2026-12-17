@@ -103,7 +103,7 @@ const downloadConfig = async (format: 'xml' | 'json') => {
 
 <style lang="scss" scoped>
 .snmp-data-collection-container {
-  padding: 1.5rem;
+  padding: 1.25rem;
 
   .tab-container {
     padding: 0.5rem;
