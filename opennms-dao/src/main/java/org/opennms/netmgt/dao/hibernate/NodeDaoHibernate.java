@@ -49,6 +49,7 @@ import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsNode.NodeType;
 import org.opennms.netmgt.model.OnmsSnmpInterface;
+import org.opennms.netmgt.model.PrimaryType;
 import org.opennms.netmgt.model.SurveillanceStatus;
 import org.opennms.netmgt.model.monitoringLocations.OnmsMonitoringLocation;
 import org.slf4j.Logger;
@@ -96,6 +97,14 @@ public class NodeDaoHibernate extends AbstractDaoHibernate<OnmsNode, Integer> im
     public String getLocationForId(Integer id) {
         List<OnmsMonitoringLocation> list = findObjects(OnmsMonitoringLocation.class, "select n.location from OnmsNode as n where n.id = ?1", id);
         return list == null || list.isEmpty() ? null : list.get(0).getLocationName();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public List<Object[]> getActiveSnmpPrimaryNodeRows() {
+        return findObjects(Object[].class, "select n.id, n.label, i.ipAddress, n.sysObjectId, n.sysName, n.location.locationName " +
+                "from OnmsNode as n join n.ipInterfaces as i " +
+                "where n.type = '" + NodeType.ACTIVE.value() + "' and i.snmpPrimary = '" + PrimaryType.PRIMARY.getCharCode() + "' order by n.id");
     }
 
     /** {@inheritDoc} */

@@ -25,6 +25,7 @@ import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -55,23 +56,14 @@ public class NodeTopologyServiceImpl extends TopologyServiceImpl implements Node
     private NodeDao m_nodeDao;
     @Override
     public List<Node> findAllSnmpNode() {
-        final List<Node> nodes = new ArrayList<>();
-        
-        final Criteria criteria = new Criteria(OnmsNode.class);
-        criteria.setAliases(List.of(new Alias(
-                "ipInterfaces",
-                "iface",
-                JoinType.LEFT_JOIN)));
-        criteria.addRestriction(new EqRestriction("type", NodeType.ACTIVE));
-        criteria.addRestriction(new EqRestriction("iface.snmpPrimary",
-                                                  PrimaryType.PRIMARY.getCharCode()));
-        for (final OnmsNode node : m_nodeDao.findMatching(criteria)) {
-            nodes.add(new Node(node.getId(), node.getLabel(),
-                               node.getPrimaryInterface().getIpAddress(),
-                               node.getSysObjectId(), node.getSysName(),node.getLocation() == null ? null : node.getLocation().getLocationName()));
+        // Read only the columns that the Node needs. Loading the node entities also loads the assets and the IP interfaces of each node.
+        // A node can have more than one SNMP primary interface. Use the first row of each node.
+        final Map<Integer, Node> nodes = new LinkedHashMap<>();
+        for (final Object[] row : m_nodeDao.getActiveSnmpPrimaryNodeRows()) {
+            nodes.putIfAbsent((Integer) row[0], new Node((Integer) row[0], (String) row[1], (InetAddress) row[2],
+                    (String) row[3], (String) row[4], (String) row[5]));
         }
-        return nodes;
-                                                                                                       
+        return new ArrayList<>(nodes.values());
     }
 
     @Override

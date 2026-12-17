@@ -58,6 +58,15 @@ public interface NodeDao extends LegacyOnmsDao<OnmsNode, Integer> {
     Map<Integer, String> getAllLabelsById();
 
     /**
+     * Gets the active nodes that have an SNMP primary interface, without loading the node entities.
+     * Each row has the node ID, the label, the SNMP primary IP address, the sysObjectId, the sysName and the location name.
+     * The rows are sorted by node ID.
+     *
+     * @return a list of rows
+     */
+    List<Object[]> getActiveSnmpPrimaryNodeRows();
+
+    /**
      * Light weight call to simply get the node label without loading the entire node.
      * 
      * @param id
