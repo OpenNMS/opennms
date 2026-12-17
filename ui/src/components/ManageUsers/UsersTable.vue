@@ -1,19 +1,13 @@
 <template>
   <TableCard class="users-table">
     <div class="header">
-      <div class="card-title">Users</div>
-      <div class="header-actions">
-        <OnmsButton
-          variant="outlined"
-          label="Add New User"
-          icon="pi pi-plus"
-          data-test="add-user-button"
-          @click="openEditor(null)"
-        />
-        <AboutDialogButton title="Users">
-          <UsersAbout />
-        </AboutDialogButton>
-      </div>
+      <OnmsButton
+        variant="outlined"
+        label="Add New User"
+        icon="pi pi-plus"
+        data-test="add-user-button"
+        @click="openEditor(null)"
+      />
     </div>
 
     <OnmsSearchInput
@@ -172,12 +166,10 @@ import { computed, ref, watch } from 'vue'
 
 import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
 
-import AboutDialogButton from '@/components/Common/AboutDialogButton.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
 import UserPasswordDialog from '@/components/ManageUsers/UserPasswordDialog.vue'
 import UserRenameDialog from '@/components/ManageUsers/UserRenameDialog.vue'
-import UsersAbout from '@/components/ManageUsers/UsersAbout.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useAdminWriteFeedback from '@/composables/useAdminWriteFeedback'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
@@ -288,20 +280,9 @@ const cancelDelete = () => {
 
 .header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   margin-bottom: 1rem;
-}
-
-.card-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .user-id {

@@ -20,19 +20,14 @@
 /// License.
 ///
 
-import WsmanHelpPanel from '@/components/ManageWsman/WsmanHelpPanel.vue'
+import ApplicationsAbout from '@/components/ManageApplications/ApplicationsAbout.vue'
 import { mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
 import { describe, expect, it } from 'vitest'
 
-const TogglePanelStub = { name: 'OnmsTogglePanel', template: '<div><slot name="header" /><slot /></div>' }
-
-describe('WsmanHelpPanel.vue', () => {
-  it('renders the help content', () => {
-    const wrapper = mount(WsmanHelpPanel, {
-      global: { plugins: [PrimeVue], stubs: { OnmsTogglePanel: TogglePanelStub }}
-    })
-    expect(wrapper.text()).toContain('About WS-Man')
-    expect(wrapper.text()).toContain('wsman-config.xml')
+describe('ApplicationsAbout.vue', () => {
+  it('explains applications and perspective locations', () => {
+    const wrapper = mount(ApplicationsAbout)
+    expect(wrapper.find('[data-test="about-applications"]').text()).toContain('groups monitored services')
+    expect(wrapper.find('[data-test="about-perspectives"]').text()).toContain('perspective poller')
   })
 })

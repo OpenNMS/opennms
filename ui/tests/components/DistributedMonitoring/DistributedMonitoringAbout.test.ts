@@ -20,32 +20,13 @@
 /// License.
 ///
 
-import AboutDialog from '@/components/DistributedMonitoring/AboutDialog.vue'
+import DistributedMonitoringAbout from '@/components/DistributedMonitoring/DistributedMonitoringAbout.vue'
 import { mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
 import { describe, expect, it } from 'vitest'
 
-const DialogStub = {
-  name: 'Dialog',
-  props: ['visible', 'header', 'modal'],
-  template: '<div v-if="visible" data-test="dialog"><h2 data-test="dialog-header">{{ header }}</h2><slot /></div>'
-}
-
-const mountDialog = () => mount(AboutDialog, { global: { plugins: [PrimeVue], stubs: { Dialog: DialogStub }}})
-
-describe('AboutDialog.vue', () => {
-  it('shows only the Info button until it is clicked', async () => {
-    const wrapper = mountDialog()
-    const button = wrapper.find('[data-test="about-button"]')
-    expect(button.attributes('title')).toBe('About Minions and Locations')
-    expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false)
-    await button.trigger('click')
-    expect(wrapper.find('[data-test="dialog-header"]').text()).toBe('About Minions and Locations')
-  })
-
-  it('explains Minions first and monitoring locations second, in the order of the tabs', async () => {
-    const wrapper = mountDialog()
-    await wrapper.find('[data-test="about-button"]').trigger('click')
+describe('DistributedMonitoringAbout.vue', () => {
+  it('explains Minions first and monitoring locations second, in the order of the tabs', () => {
+    const wrapper = mount(DistributedMonitoringAbout)
     const sections = wrapper.findAll('.help-section').map(s => s.find('.section-heading').text())
     expect(sections).toEqual(['Minions', 'Monitoring locations'])
     const minions = wrapper.find('[data-test="about-minions"]').text()

@@ -1,28 +1,19 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
   <div class="distributed-monitoring-container">
-    <div class="page-header">
-      <div>
-        <div class="title-row">
-          <h1 class="page-title">Manage Minions and Locations</h1>
-          <AboutDialog />
-        </div>
-        <p class="page-subtitle">Monitoring locations and the Minions that poll and collect from them.</p>
-      </div>
-      <div class="refresh-controls">
-        <span class="updated-label" data-test="updated-label">{{ updatedLabel }}</span>
-        <OnmsButton
-          variant="outlined"
-          label="Refresh"
-          :loading="refreshing"
-          data-test="refresh-button"
-          @click="refresh"
-        />
-      </div>
+    <div>
+      <PageHeader title="Manage Minions and Locations">
+        <template #controls>
+          <span class="updated-label" data-test="updated-label">{{ updatedLabel }}</span>
+          <OnmsButton
+            variant="outlined"
+            label="Refresh"
+            :loading="refreshing"
+            data-test="refresh-button"
+            @click="refresh"
+          />
+        </template>
+      </PageHeader>
+      <p class="page-subtitle">Monitoring locations and the Minions that poll and collect from them.</p>
     </div>
 
     <OnmsTabs v-model:value="activeTab">
@@ -52,20 +43,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { OnmsButton, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs, useOnmsToast } from '@opennms/onms-ui'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
-import AboutDialog from '@/components/DistributedMonitoring/AboutDialog.vue'
+import DistributedMonitoringAbout from '@/components/DistributedMonitoring/DistributedMonitoringAbout.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import MinionsTable from '@/components/ManageMinions/MinionsTable.vue'
 import LocationsTable from '@/components/ManageMonitoringLocations/LocationsTable.vue'
+import { providePageHelp } from '@/composables/usePageHelp'
 import { relativeTimeSince } from '@/lib/relativeTime'
-import { useMenuStore } from '@/stores/menuStore'
 import { useMinionAdminStore } from '@/stores/minionAdminStore'
 import { useMonitoringLocationAdminStore } from '@/stores/monitoringLocationAdminStore'
-import { BreadCrumb } from '@/types'
 
 type Tab = 'minions' | 'locations'
 
@@ -73,19 +63,13 @@ const AUTO_REFRESH_MS = 30_000
 // a tab switch back to the page does not reload data this fresh
 const MIN_VISIBILITY_REFRESH_AGE_MS = 10_000
 
-const menuStore = useMenuStore()
 const minionStore = useMinionAdminStore()
 const locationStore = useMonitoringLocationAdminStore()
 const route = useRoute()
 const router = useRouter()
 const { showToast } = useOnmsToast()
 
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-  { label: 'Manage Minions and Locations', to: '#', position: 'last' }
-])
+providePageHelp({ title: 'Minions and Locations', component: markRaw(DistributedMonitoringAbout) })
 
 const tabFromQuery = (value: unknown): Tab => value === 'locations' ? 'locations' : 'minions'
 
@@ -189,47 +173,21 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-// the tabs inset their panels by 1.125rem (tabs.tabpanel.padding), so the header
-// uses the same gutter to line up with the cards below
-$page-gutter: 1.125rem;
-
 .distributed-monitoring-container {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem;
 }
 
+// the one-line description sits right under the title
 .page-header {
-  padding: 0 $page-gutter;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.page-title {
-  font-size: 1.4rem;
-  font-weight: 600;
-  margin: 0;
+  margin-bottom: 0.25rem;
 }
 
 .page-subtitle {
-  margin: 0.25rem 0 0 0;
+  margin: 0;
   color: var(--p-text-muted-color);
-}
-
-.refresh-controls {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
 }
 
 .updated-label {

@@ -11,7 +11,7 @@ const mountTable = () => {
       plugins: [PrimeVue, createTestingPinia({ createSpy: vi.fn, stubActions: true })],
       directives: { 'onms-tooltip': {}},
       stubs: {
-        CategoryEditorDialog: true, CategoryNodesDialog: true, OnmsConfirmationDialog: true, AboutDialogButton: true,
+        CategoryEditorDialog: true, CategoryNodesDialog: true, OnmsConfirmationDialog: true,
         TableCard: { template: '<div><slot /></div>' }
       }
     }
@@ -45,7 +45,9 @@ describe('CategoriesTable.vue', () => {
     expect(ctx.wrapper.find('[data-test="edit-category-button"] svg').exists()).toBe(true)
   })
 
-  it('offers the About dialog from the card header', () => {
-    expect(ctx.wrapper.findComponent({ name: 'AboutDialogButton' }).exists()).toBe(true)
+  it('keeps only the Add button in the card header: the title and help are in the page header', () => {
+    expect(ctx.wrapper.find('.header').text()).toBe('Add New Category')
+    expect(ctx.wrapper.find('[data-test="add-category-button"]').exists()).toBe(true)
+    expect(ctx.wrapper.find('[data-test="about-button"]').exists()).toBe(false)
   })
 })

@@ -1,19 +1,13 @@
 <template>
   <TableCard class="categories-table">
     <div class="header">
-      <div class="card-title">Surveillance Categories</div>
-      <div class="header-actions">
-        <OnmsButton
-          variant="outlined"
-          label="Add New Category"
-          icon="pi pi-plus"
-          data-test="add-category-button"
-          @click="openEditor(null)"
-        />
-        <AboutDialogButton title="Surveillance Categories">
-          <CategoriesAbout />
-        </AboutDialogButton>
-      </div>
+      <OnmsButton
+        variant="outlined"
+        label="Add New Category"
+        icon="pi pi-plus"
+        data-test="add-category-button"
+        @click="openEditor(null)"
+      />
     </div>
 
     <p v-if="store.loadError && store.categories.length" class="reload-error" role="alert" data-test="reload-error">
@@ -103,13 +97,11 @@ import { ref } from 'vue'
 
 import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsTable, useOnmsToast } from '@opennms/onms-ui'
 
-import AboutDialogButton from '@/components/Common/AboutDialogButton.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
 import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
 import Nodes from '@opennms/onms-ui/icons/network/Nodes.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import CategoriesAbout from '@/components/ManageCategories/CategoriesAbout.vue'
 import CategoryEditorDialog from '@/components/ManageCategories/CategoryEditorDialog.vue'
 import CategoryNodesDialog from '@/components/ManageCategories/CategoryNodesDialog.vue'
 import { isPathAddressable } from '@/lib/adminValidation'
@@ -186,20 +178,9 @@ const cancelDelete = () => {
 
 .header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   margin-bottom: 1rem;
-}
-
-.card-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .action-container {

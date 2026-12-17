@@ -1,19 +1,13 @@
 <template>
   <TableCard class="oncall-roles-table">
     <div class="header">
-      <div class="card-title">On-Call Roles</div>
-      <div class="header-actions">
-        <OnmsButton
-          variant="outlined"
-          label="Add New On-Call Role"
-          icon="pi pi-plus"
-          data-test="add-oncall-role-button"
-          @click="openEditor(null)"
-        />
-        <AboutDialogButton title="On-Call Roles">
-          <OnCallRolesAbout />
-        </AboutDialogButton>
-      </div>
+      <OnmsButton
+        variant="outlined"
+        label="Add New On-Call Role"
+        icon="pi pi-plus"
+        data-test="add-oncall-role-button"
+        @click="openEditor(null)"
+      />
     </div>
 
     <OnmsSearchInput
@@ -167,11 +161,9 @@ import { computed, ref, watch } from 'vue'
 
 import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
 
-import AboutDialogButton from '@/components/Common/AboutDialogButton.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
 import OnCallRoleRenameDialog from '@/components/OnCallRoles/OnCallRoleRenameDialog.vue'
-import OnCallRolesAbout from '@/components/OnCallRoles/OnCallRolesAbout.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useAdminWriteFeedback from '@/composables/useAdminWriteFeedback'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
@@ -272,20 +264,9 @@ const cancelDelete = () => {
 
 .header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   margin-bottom: 1rem;
-}
-
-.card-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .role-name {

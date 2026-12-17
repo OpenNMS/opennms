@@ -1,7 +1,8 @@
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ManageApplications from '@/containers/ManageApplications.vue'
 import API from '@/services'
 import { createPinia, setActivePinia } from 'pinia'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,15 +12,13 @@ vi.mock('@/services', () => ({
   }
 }))
 
-const BreadCrumbsStub = { name: 'BreadCrumbs', props: ['items'], template: '<nav data-test="breadcrumbs" />' }
-
 const mountPage = async () => {
   const pinia = createPinia()
   setActivePinia(pinia)
   const wrapper = mount(ManageApplications, {
     global: {
       plugins: [PrimeVue, pinia],
-      stubs: { BreadCrumbs: BreadCrumbsStub, AboutDialog: true, ApplicationCreateDialog: true, ApplicationEditorDialog: true, ApplicationDeleteDialog: true }
+      stubs: { RouterLink: RouterLinkStub, ApplicationCreateDialog: true, ApplicationEditorDialog: true, ApplicationDeleteDialog: true }
     }
   })
   await flushPromises()
@@ -40,8 +39,9 @@ describe('ManageApplications.vue (container)', () => {
     })
     const wrapper = await mountPage()
     expect(API.listApplicationSummaries).toHaveBeenCalledTimes(1)
-    expect(wrapper.find('h1.page-title').text()).toBe('Manage Applications')
-    expect(wrapper.findComponent(BreadCrumbsStub).props('items').at(-1)).toMatchObject({ label: 'Manage Applications', position: 'last' })
+    expect(wrapper.findComponent(PageHeader).props('title')).toBe('Manage Applications')
+    expect(wrapper.findComponent(PageHeader).props('crumbs')).toBeUndefined()
+    expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About Applications')
     expect(wrapper.findAll('[data-test="application-name"]').map(name => name.text())).toEqual(['Billing', 'Web Store'])
     expect(wrapper.findAll('[data-test="service-count"]').map(count => count.text())).toEqual(['0', '3'])
   })

@@ -4,15 +4,10 @@
     data-test="group-editor-panel"
   >
     <div class="panel-header">
-      <OnmsButton
-        variant="text"
-        class="back-button"
-        data-test="back-button"
+      <BackButton
+        label="Groups"
         @click="emit('close')"
-      >
-        <OnmsIcon :icon="ArrowBack" />
-        Back
-      </OnmsButton>
+      />
       <h2 class="card-title">{{ isEditing ? `Edit Group: ${originalName}` : 'Add New Group' }}</h2>
     </div>
     <div class="editor-body">
@@ -193,7 +188,6 @@ import { computed, ref, watch } from 'vue'
 
 import {
   OnmsButton,
-  OnmsIcon,
   OnmsIconButton,
   OnmsInputText,
   OnmsMultiSelect,
@@ -209,7 +203,7 @@ import DutyScheduleEditor from '@/components/Common/DutyScheduleEditor.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TabProblemMarker from '@/components/Common/TabProblemMarker.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import BackButton from '@/components/Layout/BackButton.vue'
 import Cancel from '@opennms/onms-ui/icons/navigation/Cancel.vue'
 import KeyboardArrowDown from '@opennms/onms-ui/icons/hardware/KeyboardArrowDown.vue'
 import KeyboardArrowUp from '@opennms/onms-ui/icons/hardware/KeyboardArrowUp.vue'
@@ -361,13 +355,10 @@ const save = async () => {
 
 .panel-header {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
   margin-bottom: 1rem;
-
-  .back-button {
-    padding-left: 0;
-  }
 
   .card-title {
     font-size: 1.1rem;

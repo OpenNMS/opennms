@@ -4,15 +4,10 @@
     data-test="oncall-role-editor-panel"
   >
     <div class="panel-header">
-      <OnmsButton
-        variant="text"
-        class="back-button"
-        data-test="back-button"
+      <BackButton
+        label="On-Call Roles"
         @click="emit('close')"
-      >
-        <OnmsIcon :icon="ArrowBack" />
-        Back
-      </OnmsButton>
+      />
       <h2 class="card-title">{{ isEditing ? `Edit On-Call Role: ${originalName}` : 'Add New On-Call Role' }}</h2>
     </div>
     <div class="editor-body">
@@ -156,7 +151,6 @@ import { computed, ref, watch } from 'vue'
 
 import {
   OnmsButton,
-  OnmsIcon,
   OnmsInputText,
   OnmsSelect,
   OnmsTab,
@@ -170,9 +164,9 @@ import {
 import FormField from '@/components/Common/FormField.vue'
 import TabProblemMarker from '@/components/Common/TabProblemMarker.vue'
 import TableCard from '@/components/Common/TableCard.vue'
+import BackButton from '@/components/Layout/BackButton.vue'
 import OnCallCalendarTab from '@/components/OnCallRoles/OnCallCalendarTab.vue'
 import OnCallSchedulesTab from '@/components/OnCallRoles/OnCallSchedulesTab.vue'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useAdminWriteFeedback from '@/composables/useAdminWriteFeedback'
 import { FREE_TEXT_LENGTH, validateOnCallRoleName } from '@/lib/adminValidation'
@@ -370,13 +364,10 @@ const save = async () => {
 
 .panel-header {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
   margin-bottom: 1rem;
-
-  .back-button {
-    padding-left: 0;
-  }
 
   .card-title {
     font-size: 1.1rem;

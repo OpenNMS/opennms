@@ -1,22 +1,9 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="scheduled-outages">
+    <PageHeader title="Scheduled Outages" />
     <TableCard>
       <div class="header">
-        <div class="title-block">
-          <div class="card-title">Scheduled Outages</div>
-          <div class="subtitle-row">
-            <span class="subtitle">View and create scheduled outages.</span>
-            <AboutDialogButton title="Scheduled Outages">
-              <ScheduledOutagesAbout />
-            </AboutDialogButton>
-          </div>
-        </div>
+        <span class="subtitle">View and create scheduled outages.</span>
         <OnmsButton
           icon="pi pi-plus"
           label="Create New Outage"
@@ -139,18 +126,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, onMounted, ref, watch } from 'vue'
+import { computed, h, markRaw, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsDialog, OnmsIconButton, OnmsInputText, OnmsTable } from '@opennms/onms-ui'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
 import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
-import AboutDialogButton from '@/components/Common/AboutDialogButton.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ScheduledOutagesAbout from '@/components/ScheduledOutages/ScheduledOutagesAbout.vue'
 import {
   deleteScheduledOutage,
@@ -161,8 +147,8 @@ import {
   scheduledOutageErrorMessage
 } from '@/services/scheduledOutagesService'
 import { describeOutageTime } from '@/components/ScheduledOutages/outageTime'
+import { providePageHelp } from '@/composables/usePageHelp'
 import { OutageType, ScheduledOutage } from '@/types/scheduledOutage'
-import { BreadCrumb } from '@/types'
 
 interface OutageRow extends ScheduledOutage {
   applies?: { notifications: boolean, polling: boolean, thresholds: boolean, collection: boolean }
@@ -180,10 +166,7 @@ const AppliedMark = (props: { on?: boolean }) =>
 
 const router = useRouter()
 
-const breadcrumbs: BreadCrumb[] = [
-  { label: 'Home', to: '/' },
-  { label: 'Scheduled Outages', to: '/scheduled-outages' }
-]
+providePageHelp({ title: 'Scheduled Outages', component: markRaw(ScheduledOutagesAbout) })
 
 const outages = ref<OutageRow[]>([])
 const nodeLabels = ref<Record<number, string>>({})
@@ -333,7 +316,7 @@ const confirmDelete = async () => {
 
 <style scoped lang="scss">
 .scheduled-outages {
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem;
 
   // the card only pads vertically; give the header and table room at the sides
   :deep(.table-card) {
@@ -342,21 +325,10 @@ const confirmDelete = async () => {
 
   .header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1rem;
-  }
-
-  .card-title {
-    font-size: 1.25rem;
-    font-weight: 600;
-  }
-
-  .subtitle-row {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
   }
 
   .subtitle {

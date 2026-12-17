@@ -1,7 +1,8 @@
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ManageCategories from '@/containers/ManageCategories.vue'
 import { useCategoryAdminStore } from '@/stores/categoryAdminStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -15,7 +16,7 @@ vi.mock('vue-router', () => ({
 const mountPage = () => mount(ManageCategories, {
   global: {
     plugins: [PrimeVue, createTestingPinia({ createSpy: vi.fn, stubActions: true })],
-    stubs: { CategoriesTable: true, BreadCrumbs: true, NodeCategoriesDialog: true }
+    stubs: { CategoriesTable: true, RouterLink: RouterLinkStub, NodeCategoriesDialog: true }
   }
 })
 
@@ -31,7 +32,13 @@ describe('ManageCategories.vue (container)', () => {
     vi.mocked(store.getCategories).mockResolvedValue(true)
     await flushPromises()
     expect(store.getCategories).toHaveBeenCalled()
-    expect(wrapper.find('.page-title').text()).toBe('Surveillance Categories')
+    expect(wrapper.findComponent(PageHeader).props('title')).toBe('Surveillance Categories')
+  })
+
+  it('offers the categories help from the page header', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About Surveillance Categories')
   })
 
   it('opens the node dialog for ?node=<id> and drops the param on close', async () => {

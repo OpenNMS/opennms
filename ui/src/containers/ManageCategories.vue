@@ -1,11 +1,6 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
   <div class="manage-categories-container">
-    <h1 class="page-title">Surveillance Categories</h1>
+    <PageHeader title="Surveillance Categories" />
     <CategoriesTable />
     <NodeCategoriesDialog
       :visible="nodeId !== null"
@@ -16,19 +11,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, markRaw, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useOnmsToast } from '@opennms/onms-ui'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import CategoriesAbout from '@/components/ManageCategories/CategoriesAbout.vue'
 import CategoriesTable from '@/components/ManageCategories/CategoriesTable.vue'
 import NodeCategoriesDialog from '@/components/ManageCategories/NodeCategoriesDialog.vue'
-import { useMenuStore } from '@/stores/menuStore'
 import { useCategoryAdminStore } from '@/stores/categoryAdminStore'
-import { BreadCrumb } from '@/types'
+import { providePageHelp } from '@/composables/usePageHelp'
 
-const menuStore = useMenuStore()
 const store = useCategoryAdminStore()
 const route = useRoute()
 const router = useRouter()
@@ -44,14 +38,7 @@ const closeNodeDialog = () => {
   router.replace({ query: rest })
 }
 
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Surveillance Categories', to: '#', position: 'last' }
-  ]
-})
+providePageHelp({ title: 'Surveillance Categories', component: markRaw(CategoriesAbout) })
 
 const { showToast } = useOnmsToast()
 
@@ -67,12 +54,11 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem;
 }
 
-.page-title {
-  font-size: 1.4rem;
-  font-weight: 600;
-  margin: 0;
+// the container gap already spaces the header from the content
+.page-header {
+  margin-bottom: 0;
 }
 </style>

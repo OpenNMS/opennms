@@ -8,26 +8,16 @@
         @update:modelValue="(val: any) => updateFormValue('name', val)"
       />
     </FormField>
-    <div class="flex-center">
-      <FormField label="External Source" class="side-input full-width mb-m" :error="errors.type">
-        <OnmsSelect
-          data-test="external-source-select"
-          optionLabel="name"
-          :options="requisitionTypeList"
-          :invalid="Boolean(errors.type)"
-          :modelValue="config.type"
-          @update:modelValue="updateExternalSource"
-        />
-      </FormField>
-      <div class="icon">
-        <OnmsIconButton
-          aria-label="Help"
-          tooltip="Help"
-          :icon="Help"
-          @click="() => props.toggleHelp()"
-        />
-      </div>
-    </div>
+    <FormField label="External Source" class="side-input mb-m" :error="errors.type">
+      <OnmsSelect
+        data-test="external-source-select"
+        optionLabel="name"
+        :options="requisitionTypeList"
+        :invalid="Boolean(errors.type)"
+        :modelValue="config.type"
+        @update:modelValue="updateExternalSource"
+      />
+    </FormField>
     <div v-if="RequsitionTypesUsingHost.includes(config.type.name)">
       <FormField label="Host" class="side-input host-update mb-m" :error="errors.host" :hint="hostHint || 'vCenter server host or IP address'">
         <OnmsInputText
@@ -134,9 +124,8 @@
 import FormField from '@/components/Common/FormField.vue'
 import { requisitionSubTypes, RequsitionTypesUsingHost, RequisitionTypes, requisitionTypeList, RequisitionHTTPTypes } from './copy/requisitionTypes'
 import { rescanItems } from './copy/rescanItems'
-import { OnmsIconButton, OnmsInputText, OnmsRadioButton, OnmsSelect } from '@opennms/onms-ui'
+import { OnmsInputText, OnmsRadioButton, OnmsSelect } from '@opennms/onms-ui'
 import { PropType, computed, ref, watch } from 'vue'
-import Help from '@opennms/onms-ui/icons/action/Help.vue'
 import { LocalConfigurationWrapper } from './configuration.types'
 import { ConfigurationHelper } from './ConfigurationHelper'
 import ConfigurationCronSelector from './ConfigurationCronSelector.vue'
@@ -146,8 +135,6 @@ const firstInput = ref()
 
 const props = defineProps({
   item: { type: Object as PropType<LocalConfigurationWrapper>, required: true },
-  helpState: { type: Boolean, required: true },
-  toggleHelp: { type: Function, required: true },
   updateFormValue: { type: Function, required: true },
   formActive: { type: Boolean, required: true }
 })
@@ -198,15 +185,6 @@ const updateCronValue = (type: string, val: string) => {
 }
 .full-width {
     width: 100%;
-}
-.icon {
-    display: flex;
-    align-items: center;
-    // Offset past the FormField label (~1.6875rem) and center within the input's
-    // height so the icon lines up with the input row, not the label or any
-    // hint/error rendered below it.
-    height: 3rem;
-    margin-top: 1.6875rem;
 }
 .side-label {
     margin-top: 1rem;
