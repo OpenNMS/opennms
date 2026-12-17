@@ -332,11 +332,10 @@ const heading = computed<string>(() => {
 
 const crumbs = computed<PageCrumb[]>(() => [
   { label: 'Nodes', to: '/nodes' },
-  // The route is resolved to a path: nodeDetailsRoute owns its shape. An empty id cannot fill the
-  // route's param, and has no node to go back to.
+  // An empty id cannot fill the route's param, and has no node to go back to: the crumb is then plain text.
   {
     label: nodeLabel.value ?? 'Node Details',
-    to: lookupValue.value ? router.resolve(nodeDetailsRoute(lookupValue.value)).fullPath : '/nodes'
+    to: lookupValue.value ? nodeDetailsRoute(lookupValue.value) : undefined
   },
   { label: address.value }
 ])

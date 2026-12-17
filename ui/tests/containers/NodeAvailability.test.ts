@@ -34,11 +34,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const routerReplace = vi.fn()
 const routerPush = vi.fn()
-// Not the real path, so a breadcrumb that builds its own path instead of resolving the route fails.
-const routerResolve = vi.fn((to: { name: string, params: { id: string }}) => ({ fullPath: `/resolved/${to.name}/${to.params.id}` }))
 vi.mock('vue-router', () => ({
   useRoute: vi.fn(() => ({ params: { id: '42' }, query: {}})),
-  useRouter: vi.fn(() => ({ push: routerPush, replace: routerReplace, resolve: routerResolve }))
+  useRouter: vi.fn(() => ({ push: routerPush, replace: routerReplace }))
 }))
 
 vi.mock('@/services', () => ({
@@ -115,10 +113,17 @@ describe('NodeAvailability.vue', () => {
     const crumbs = wrapper.findComponent({ name: 'PageHeader' }).props('crumbs')
     expect(crumbs).toEqual([
       { label: 'Nodes', to: '/nodes' },
-      { label: 'srv-42', to: '/resolved/Node Details/42' },
+      { label: 'srv-42', to: { name: 'Node Details', params: { id: '42' }}},
       { label: 'Availability' }
     ])
-    expect(routerResolve).toHaveBeenCalledWith({ name: 'Node Details', params: { id: '42' }})
+  })
+
+  it('does not link the node crumb when there is no node id to go back to', async () => {
+    const { wrapper } = mountComponent('')
+    await flushPromises()
+
+    const crumbs = wrapper.findComponent({ name: 'PageHeader' }).props('crumbs') as Array<{ label: string, to?: unknown }>
+    expect(crumbs[1]).toEqual({ label: 'Node Details', to: undefined })
   })
 
   it('hands the panel the node and the base href once the node has loaded', async () => {

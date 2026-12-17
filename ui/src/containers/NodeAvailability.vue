@@ -31,7 +31,6 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import NodeAvailabilityPanel from '@/components/Nodes/Availability/NodeAvailabilityPanel.vue'
 import NodeLookupMessage from '@/components/Nodes/NodeLookupMessage.vue'
@@ -44,7 +43,6 @@ import { Node, PageCrumb } from '@/types'
 
 const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
-const router = useRouter()
 
 const props = defineProps({
   id: {
@@ -83,11 +81,10 @@ const crumbs = computed<PageCrumb[]>(() => {
 
   return [
     { label: 'Nodes', to: '/nodes' },
-    // The route is resolved to a path: nodeDetailsRoute owns its shape. An empty id cannot fill the
-    // route's param, and has no node to go back to.
+    // An empty id cannot fill the route's param, and has no node to go back to: the crumb is then plain text.
     {
       label: pageState.value === 'node' && node?.label && String(node.id) === props.id ? node.label : 'Node Details',
-      to: lookupValue.value ? router.resolve(nodeDetailsRoute(lookupValue.value)).fullPath : '/nodes'
+      to: lookupValue.value ? nodeDetailsRoute(lookupValue.value) : undefined
     },
     { label: 'Availability' }
   ]

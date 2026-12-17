@@ -166,7 +166,7 @@ describe('IpInterfaceDetails.vue', () => {
     expect(wrapper.get('[data-test=page-title]').text()).toBe('Interface: 10.0.0.44 (web-01.example.com)')
     expect(panel(wrapper, 'PageHeader').props('crumbs')).toEqual([
       { label: 'Nodes', to: '/nodes' },
-      { label: 'web-01', to: '/node/5' },
+      { label: 'web-01', to: { name: 'Node Details', params: { id: '5' }}},
       { label: '10.0.0.44' }
     ])
     expect(pageItemName.value).toBe('10.0.0.44')
