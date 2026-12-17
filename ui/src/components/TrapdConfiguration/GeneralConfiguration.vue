@@ -181,7 +181,12 @@ const store = useTrapdConfigStore()
 const { showSnackBar } = useSnackbar()
 const advancedCollapsed = ref(true)
 
-usePageHelp({ title: 'Trap Listener Settings', component: markRaw(TrapdGeneralHelp) }, { active: () => store.activeTab === 0 })
+// whether this tab is the one shown, from the tab's owner: its help shows only then
+const props = defineProps<{
+  active: boolean
+}>()
+
+usePageHelp({ title: 'Trap Listener Settings', component: markRaw(TrapdGeneralHelp) }, { active: () => props.active })
 
 const validateInputs = (): TrapdConfigurationError => {
   const trapConfigError: TrapdConfigurationError = {}

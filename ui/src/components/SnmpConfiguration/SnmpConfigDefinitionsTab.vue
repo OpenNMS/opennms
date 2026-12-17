@@ -30,7 +30,7 @@ import { computed } from 'vue'
 
 import usePageHelp from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
-import { ActiveTabs, SnmpConfigEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
+import { SnmpConfigEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { SnmpConfigFormErrors, SnmpDefinition } from '@/types/snmpConfig'
 import SnmpConfigDefinitionsTable from './SnmpConfigDefinitionsTable.vue'
 import SnmpConfigDefinitionBasicInformation from './SnmpConfigDefinitionBasicInformation.vue'
@@ -44,8 +44,13 @@ const displayTable = computed(() => {
 })
 
 // the open definition editor has its own help
+// whether this tab is the one shown, from the tab's owner: its help shows only then
+const props = defineProps<{
+  active: boolean
+}>()
+
 usePageHelp(() => displayTable.value ? DEFINITIONS_HELP : DEFINITION_DETAILS_HELP, {
-  active: () => store.activeTab === ActiveTabs.BrowseDefinitions
+  active: () => props.active
 })
 
 const handleBackButtonClick = () => {

@@ -107,7 +107,12 @@ const isDeleting = ref(false)
 
 // The root v-if only hides the table while the user editor is open: this component stays mounted,
 // so its help stays in the page header then (the editor has no help of its own)
-usePageHelp({ title: 'SNMPv3 User Management', component: markRaw(SnmpV3UsersHelp) }, { active: () => store.activeTab === 1 })
+// whether this tab is the one shown, from the tab's owner: its help shows only then
+const props = defineProps<{
+  active: boolean
+}>()
+
+usePageHelp({ title: 'SNMPv3 User Management', component: markRaw(SnmpV3UsersHelp) }, { active: () => props.active })
 
 // Resolve a row back to its index in the store's user list. DataTable may
 // reorder rows when sorting, so we can't rely on the rendered row index.

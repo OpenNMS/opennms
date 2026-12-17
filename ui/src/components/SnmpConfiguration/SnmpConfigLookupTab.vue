@@ -43,8 +43,13 @@ const snackbar = useSnackbar()
 const store = useSnmpConfigStore()
 
 // the definition editor, once a lookup opens it, has its own help
+// whether this tab is the one shown, from the tab's owner: its help shows only then
+const props = defineProps<{
+  active: boolean
+}>()
+
 usePageHelp(() => store.snmpLookupEditMode === SnmpLookupEditMode.Edit ? DEFINITION_DETAILS_HELP : LOOKUP_HELP, {
-  active: () => store.activeTab === ActiveTabs.Lookup
+  active: () => props.active
 })
 
 const autoLookupIpAddress = computed(() => route.query.ipAddress as string | undefined)

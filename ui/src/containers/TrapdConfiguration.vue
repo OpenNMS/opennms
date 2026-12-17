@@ -10,10 +10,10 @@
         </OnmsTabList>
         <OnmsTabPanels>
           <OnmsTabPanel :value="0">
-            <GeneralConfiguration />
+            <GeneralConfiguration :active="store.activeTab === 0" />
           </OnmsTabPanel>
           <OnmsTabPanel :value="1">
-            <SnmpV3UserManagement />
+            <SnmpV3UserManagement :active="store.activeTab === 1" />
             <CreateSnmpV3User />
           </OnmsTabPanel>
           <OnmsTabPanel :value="2">

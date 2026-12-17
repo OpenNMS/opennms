@@ -31,7 +31,7 @@ import { computed } from 'vue'
 
 import usePageHelp from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
-import { ActiveTabs, AdvancedSubtabs, SnmpConfigEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
+import { SnmpConfigEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { SnmpProfile, SnmpProfileFormErrors } from '@/types/snmpConfig'
 import SnmpConfigProfilesTable from './SnmpConfigProfilesTable.vue'
 import SnmpConfigProfileBasicInformation from './SnmpConfigProfileBasicInformation.vue'
@@ -41,9 +41,12 @@ const snackbar = useSnackbar()
 const store = useSnmpConfigStore()
 
 // the profile editor has no help of its own, so this stays while it is open
-usePageHelp(PROFILES_HELP, {
-  active: () => store.activeTab === ActiveTabs.Advanced && store.activeAdvancedSubtab === AdvancedSubtabs.Profiles
-})
+// whether this tab is the one shown, from the tab's owner: its help shows only then
+const props = defineProps<{
+  active: boolean
+}>()
+
+usePageHelp(PROFILES_HELP, { active: () => props.active })
 
 const displayTable = computed(() => {
   return store.snmpProfileEditMode === SnmpConfigEditMode.Table

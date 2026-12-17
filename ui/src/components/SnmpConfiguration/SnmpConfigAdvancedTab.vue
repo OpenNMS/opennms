@@ -11,10 +11,10 @@
       </OnmsTabList>
       <OnmsTabPanels>
         <OnmsTabPanel :value="0">
-          <SnmpConfigDefaultsPanel />
+          <SnmpConfigDefaultsPanel :active="active && activeAdvancedSubtab === AdvancedSubtabs.DefaultOverrides" />
         </OnmsTabPanel>
         <OnmsTabPanel :value="1">
-          <SnmpConfigProfilesTab />
+          <SnmpConfigProfilesTab :active="active && activeAdvancedSubtab === AdvancedSubtabs.Profiles" />
         </OnmsTabPanel>
         <OnmsTabPanel :value="2">
           <SnmpConfigUploadDownloadTab />
@@ -27,11 +27,16 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 
-import { useSnmpConfigStore } from '@/stores/snmpConfigStore'
+import { AdvancedSubtabs, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 import SnmpConfigDefaultsPanel from './SnmpConfigDefaultsPanel.vue'
 import SnmpConfigProfilesTab from './SnmpConfigProfilesTab.vue'
 import SnmpConfigUploadDownloadTab from './SnmpConfigUploadDownloadTab.vue'
+
+// whether the Advanced tab is the one shown: its subtabs' help shows only then
+defineProps<{
+  active: boolean
+}>()
 
 const store = useSnmpConfigStore()
 

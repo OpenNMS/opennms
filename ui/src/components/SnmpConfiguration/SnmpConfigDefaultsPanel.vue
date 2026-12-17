@@ -160,7 +160,7 @@ import {
 } from '@/lib/constants'
 import { SecurityLevelSelectionOptions, SnmpAuthProtocols, SnmpPrivacyProtocols, validateSnmpConfiguration } from '@/lib/snmpValidator'
 import { saveSnmpConfigDefaultOverrides } from '@/services/snmpConfigService'
-import { ActiveTabs, AdvancedSubtabs, getDefaultSnmpBaseConfiguration, useSnmpConfigStore } from '@/stores/snmpConfigStore'
+import { getDefaultSnmpBaseConfiguration, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { ScvSearchItem } from '@/types/scv'
 import { SnmpConfigFormErrors, type SnmpBaseConfiguration } from '@/types/snmpConfig'
 import { DEFAULTS_HELP } from './snmpConfigHelp'
@@ -192,9 +192,12 @@ const scvSelectedProperty = ref('')
 const formConfig = ref<SnmpBaseConfiguration>({})
 const formErrors = ref<SnmpConfigFormErrors>({})
 
-usePageHelp(DEFAULTS_HELP, {
-  active: () => snmpConfigStore.activeTab === ActiveTabs.Advanced && snmpConfigStore.activeAdvancedSubtab === AdvancedSubtabs.DefaultOverrides
-})
+// whether this tab is the one shown, from the tab's owner: its help shows only then
+const props = defineProps<{
+  active: boolean
+}>()
+
+usePageHelp(DEFAULTS_HELP, { active: () => props.active })
 
 const parameters: ParameterConfig[] = [
   {
