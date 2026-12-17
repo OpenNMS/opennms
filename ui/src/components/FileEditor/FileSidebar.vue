@@ -31,15 +31,6 @@
         :icon-size="'2em'"
         @click="scrollToSelectedFile"
       />
-
-      <OnmsIconButton
-        class="info-icon onms-local-help"
-        aria-label="Click for info."
-        tooltip="Click for info."
-        :icon="InfoIcon"
-        icon-size="1rem"
-        @click="showInfo"
-      />
     </div>
     <div class="file-sidebar">
       <ul>
@@ -47,43 +38,17 @@
       </ul>
     </div>
   </div>
-  <OnmsMessageDialog
-    :visible="isMessageDialogVisible"
-    :relative="true"
-    maxHeight="22em"
-    maxWidth="50em"
-    title="File System Editor"
-    @close="isMessageDialogVisible = false"
-  >
-    <template #content>
-      <div>
-        <p>This is the file system editor. Here you can view and manage your files.</p>
-        <br />
-        <p><strong>Access</strong></p>
-        <p>You must have the <code>ROLE_FILESYSTEM_EDITOR</code> role to access the file system editor.</p>
-        <br />
-        <p><strong>Show modified files only</strong></p>
-        <p>This toggles whether modified or non-modified files are displayed.</p>
-        <p>To count as "modified", the file must exist in the OpenNMS <code>etc-pristine</code> folder (usually under <code>share</code>), and differ from the pristine version.</p>
-        <br />
-        <p><strong>Save/Reset</strong></p>
-        <p>Use the Save button to save changes to the selected file. Use the Reset button to discard changes and revert the file to its previous state.</p>
-      </div>
-    </template>
-  </OnmsMessageDialog>
 </template>
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import { OnmsIconButton, OnmsMessageDialog } from '@opennms/onms-ui'
+import { OnmsIconButton } from '@opennms/onms-ui'
 import FilterAlt from '@opennms/onms-ui/icons/action/FilterAlt.vue'
 import SupportCenter from '@opennms/onms-ui/icons/action/SupportCenter.vue'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
 import { useFileEditorStore } from '@/stores/fileEditorStore'
 import FileTreeItem from './FileTreeItem.vue'
 import Search from './Search.vue'
 
-const isMessageDialogVisible = ref(false)
 const fileEditorStore = useFileEditorStore()
 const changedFilesOnly = ref(false)
 const treeData = computed(() => fileEditorStore.filesInFolders)
@@ -94,10 +59,6 @@ const getFiles = (changedOnly: boolean) => {
   fileEditorStore.getFileNames()
 
   changedFilesOnly.value = changedOnly
-}
-
-const showInfo = () => {
-  isMessageDialogVisible.value = true
 }
 
 const scrollToSelectedFile = () => {
@@ -147,15 +108,6 @@ const scrollToSelectedFile = () => {
       &.unfiltered {
         color: var(--p-text-muted-color);
       }
-    }
-  }
-
-  .info-icon {
-    float: right;
-    margin: 0.75rem 0.5rem 0 0;
-
-    &:hover {
-      opacity: 0.8;
     }
   }
 }

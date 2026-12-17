@@ -45,17 +45,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, markRaw, onMounted } from 'vue'
 
 import { OnmsButton, OnmsConfirmationDialog } from '@opennms/onms-ui'
 import Editor from '@/components/FileEditor/Editor.vue'
+import FileEditorAbout from '@/components/FileEditor/FileEditorAbout.vue'
 import FileSidebar from '@/components/FileEditor/FileSidebar.vue'
 import Help from '@/components/FileEditor/Help.vue'
 import TopBar from '@/components/FileEditor/TopBar.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
+import { providePageHelp } from '@/composables/usePageHelp'
 import { useFileEditorStore } from '@/stores/fileEditorStore'
 
 const fileEditorStore = useFileEditorStore()
+
+providePageHelp({ title: 'File Editor', component: markRaw(FileEditorAbout) })
 
 const isHelpOpen = computed(() => fileEditorStore.isHelpOpen)
 const snippets = computed(() => fileEditorStore.snippets)
