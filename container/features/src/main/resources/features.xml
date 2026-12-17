@@ -713,6 +713,10 @@
         <feature>opennms-collection-api</feature>
         <bundle>mvn:org.opennms.features.collection/org.opennms.features.collection.thresholding.api/${project.version}</bundle>
     </feature>
+    <!-- Core only: the DAO that these commands use does not exist on Sentinel or Minion. -->
+    <feature name="opennms-trapd-config-shell" description="OpenNMS :: Features :: Events :: Trapd Config Shell" version="${project.version}">
+        <bundle>mvn:org.opennms.features.events/org.opennms.features.events.trapd-config-shell/${project.version}</bundle>
+    </feature>
     <feature name="opennms-trapd" version="${project.version}" description="OpenNMS :: Trapd">
         <feature version="[5.3,5.4)">spring</feature>
         <feature>camel-core</feature>
@@ -1177,15 +1181,6 @@
         <bundle>mvn:org.apache.velocity/velocity-engine-core/${velocityVersion}</bundle>
         <bundle>mvn:org.opennms.features/org.opennms.features.name-cutter/${project.version}</bundle>
     </feature>
-    <feature name="vaadin-jmxconfiggenerator" version="${project.version}" description="OpenNMS :: Features :: JMX Config Generator :: Web UI">
-        <details>OpenNMS is the world's first enterprise grade network management platform developed under the open source model. It consists of a community supported open-source project as well as a commercial services, training and support organization.</details>
-        <feature prerequisite="true">vaadin</feature>
-        <feature>jmxconfiggenerator</feature>
-        <bundle>mvn:org.opennms.features/vaadin-jmxconfiggenerator/${project.version}</bundle>
-        <bundle>mvn:org.opennms.features.vaadin-components/core/${project.version}</bundle>
-        <bundle>mvn:org.opennms.features.vaadin-components/widgetset/${project.version}</bundle>
-        <bundle>mvn:org.opennms.features.themes/jmxconfiggenerator-theme/${project.version}</bundle>
-    </feature>
     <feature name="org.opennms.features.enlinkd.service.api" version="${project.version}" description="OpenNMS :: Features :: Enlinkd :: Service :: API">
         <details>OpenNMS is the world's first enterprise grade network management platform developed under the open source model. It consists of a community supported open-source project as well as a commercial services, training and support organization.</details>
         <feature version="${guavaOsgiVersion}">guava</feature>
@@ -1596,6 +1591,11 @@
 
     <feature name="opennms-threshold-states-shell" description="OpenNMS :: Features :: Collection :: Thresholding :: Shell" version="${project.version}">
         <bundle>mvn:org.opennms.features.collection/org.opennms.features.collection.thresholding.shell/${project.version}</bundle>
+    </feature>
+
+    <!-- Core only: the services that these commands use do not exist on Sentinel or Minion. -->
+    <feature name="opennms-threshold-config-shell" description="OpenNMS :: Features :: Collection :: Thresholding :: Config Shell" version="${project.version}">
+        <bundle>mvn:org.opennms.features.collection/org.opennms.features.collection.thresholding.config.shell/${project.version}</bundle>
     </feature>
 
     <feature name="opennms-core-ipc-grpc-server" description="OpenNMS :: Core :: IPC :: GRPC :: Server" version="${project.version}">

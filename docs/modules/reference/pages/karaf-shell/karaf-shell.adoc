@@ -563,6 +563,39 @@ endif::[]
 |opennms:show-requisition
 |Display the content of a named Provisioning Requisition
 |Enabled By Default
+|opennms:snmp-config-definition-add
+|Gives SNMP attributes to IP addresses
+|Enabled By Default
+|opennms:snmp-config-definition-list
+|Lists the definitions of the SNMP configuration
+|Enabled By Default
+|opennms:snmp-config-definition-remove
+|Removes IP addresses from the definitions
+|Enabled By Default
+|opennms:snmp-config-export
+|Prints the stored SNMP configuration as XML
+|Enabled By Default
+|opennms:snmp-config-import
+|Replaces the stored SNMP configuration with the content of an XML file
+|Enabled By Default
+|opennms:snmp-config-profile-delete
+|Removes a profile from the SNMP configuration
+|Enabled By Default
+|opennms:snmp-config-profile-list
+|Lists the profiles of the SNMP configuration
+|Enabled By Default
+|opennms:snmp-config-profile-save
+|Adds a profile to the SNMP configuration or changes a profile
+|Enabled By Default
+|opennms:snmp-config-profile-show
+|Prints one profile of the SNMP configuration
+|Enabled By Default
+|opennms:snmp-config-set
+|Changes the default values of the SNMP configuration
+|Enabled By Default
+|opennms:snmp-config-show
+|Prints the default values of the SNMP configuration
+|Enabled By Default
 |opennms:snmp-fit
 |Fit a profile for a given IP address
 |Enabled By Default
@@ -614,11 +647,74 @@ endif::[]
 |opennms:threshold-clear-all
 |Clears all threshold states
 |Enabled By Default
+|opennms:threshold-config-export
+|Prints the stored threshold groups or threshd packages as XML
+|Enabled By Default
+|opennms:threshold-config-import
+|Replaces all stored threshold groups or all stored threshd packages with the content of an XML file
+|Enabled By Default
+|opennms:threshold-def-add
+|Adds a threshold or an expression to a threshold group
+|Enabled By Default
+|opennms:threshold-def-delete
+|Deletes a threshold or an expression from a threshold group
+|Enabled By Default
+|opennms:threshold-def-list
+|Lists the thresholds and expressions of a threshold group
+|Enabled By Default
+|opennms:threshold-def-show
+|Shows one threshold or expression of a threshold group
+|Enabled By Default
+|opennms:threshold-def-update
+|Changes a threshold or an expression of a threshold group
+|Enabled By Default
 |opennms:threshold-details
 |Prints the details of a specific threshold state
 |Enabled By Default
 |opennms:threshold-enumerate
 |Enumerates threshold states
+|Enabled By Default
+|opennms:threshold-group-create
+|Creates an empty threshold group
+|Enabled By Default
+|opennms:threshold-group-delete
+|Deletes a threshold group that no threshd package uses
+|Enabled By Default
+|opennms:threshold-group-list
+|Lists the threshold groups
+|Enabled By Default
+|opennms:threshold-group-show
+|Shows one threshold group and its thresholds and expressions
+|Enabled By Default
+|opennms:threshold-group-update
+|Changes the name or the RRD repository of a threshold group
+|Enabled By Default
+|opennms:threshold-package-create
+|Creates a threshd package without services
+|Enabled By Default
+|opennms:threshold-package-delete
+|Deletes a threshd package
+|Enabled By Default
+|opennms:threshold-package-list
+|Lists the threshd packages
+|Enabled By Default
+|opennms:threshold-package-service-add
+|Adds a service to a threshd package
+|Enabled By Default
+|opennms:threshold-package-service-delete
+|Deletes a service from a threshd package
+|Enabled By Default
+|opennms:threshold-package-service-list
+|Lists the services of a threshd package
+|Enabled By Default
+|opennms:threshold-package-service-update
+|Changes a service of a threshd package
+|Enabled By Default
+|opennms:threshold-package-show
+|Shows one threshd package and its services
+|Enabled By Default
+|opennms:threshold-package-update
+|Changes a threshd package
 |Enabled By Default
 |opennms:topo-delete-history
 |Deletes history of all users
@@ -631,6 +727,30 @@ endif::[]
 |org.opennms.features.topology.shell
 |opennms:track-service
 |Track services that match a given filter
+|Enabled By Default
+|opennms:trapd-config-export
+|Prints the stored trapd configuration as XML
+|Enabled By Default
+|opennms:trapd-config-import
+|Replaces the stored trapd configuration with the content of an XML file
+|Enabled By Default
+|opennms:trapd-config-set
+|Changes trap listener settings
+|Enabled By Default
+|opennms:trapd-config-show
+|Prints the stored trapd configuration
+|Enabled By Default
+|opennms:trapd-snmpv3-user-add
+|Adds an SNMPv3 user to the trapd configuration
+|Enabled By Default
+|opennms:trapd-snmpv3-user-delete
+|Removes an SNMPv3 user from the trapd configuration
+|Enabled By Default
+|opennms:trapd-snmpv3-user-list
+|Lists the SNMPv3 users of trapd
+|Enabled By Default
+|opennms:trapd-snmpv3-user-update
+|Changes an SNMPv3 user of the trapd configuration
 |Enabled By Default
 |opennms:ts-stats
 |Prints statistics about the timeseries integration layer

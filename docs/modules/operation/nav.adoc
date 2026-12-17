@@ -50,6 +50,7 @@
 **** xref:deep-dive/thresholds/thresh-group.adoc[]
 **** xref:deep-dive/thresholds/thresh-package.adoc[]
 *** xref:deep-dive/thresholds/thresh-service.adoc[]
+*** xref:deep-dive/thresholds/shell.adoc[]
 *** xref:deep-dive/thresholds/troubleshoot.adoc[]
 
 ** xref:deep-dive/service-assurance/introduction.adoc[]
@@ -253,7 +254,6 @@
 *** xref:deep-dive/admin/automatic-cleanup.adoc[]
 *** xref:deep-dive/admin/jmx-config-generator/introduction.adoc[]
 **** xref:deep-dive/admin/jmx-config-generator/cli.adoc[]
-**** xref:deep-dive/admin/jmx-config-generator/webui.adoc[]
 *** xref:deep-dive/admin/logging/introduction.adoc[]
 **** xref:deep-dive/admin/logging/log-reader.adoc[]
 **** xref:deep-dive/admin/logging/log-file-viewer.adoc[]
