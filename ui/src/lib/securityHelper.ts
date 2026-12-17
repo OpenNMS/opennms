@@ -25,3 +25,10 @@ export const MASKED_PASSWORD = '******'
 export const isMaskedPassword = (value: string): boolean => {
   return value === MASKED_PASSWORD
 }
+
+/**
+ * True if the value of a header or parameter with this name is a credential, so the server masks it.
+ * Mirrors SECRET_KEY in HttpCollectionSecrets.java.
+ */
+export const isSecretKey = (key?: string | null): boolean =>
+  !!key && /(password|passwd|pwd|secret|token|authorization|api[-_]?key|cookie|credential)/i.test(key)

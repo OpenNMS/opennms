@@ -131,7 +131,8 @@ public class ConfigurationManagerServiceImpl implements ConfigurationManagerServ
 
         this.eventHandlerManager.callEventHandlers(EventType.VALIDATE, new ConfigUpdateInfo(configName, configId, new JSONObject(configObject.toString())));
         configStoreDao.addConfig(configName, configId, new JSONObject(configObject.toString()));
-        LOG.info("ConfigurationManager.registeredConfiguration(configName={}, configId={}, config={});", configName, configId, configObject);
+        // not the configuration itself: it may carry credentials, e.g. passwords in URLs
+        LOG.info("ConfigurationManager.registeredConfiguration(configName={}, configId={});", configName, configId);
 
         this.eventHandlerManager.callEventHandlers(EventType.CREATE, new ConfigUpdateInfo(configName, configId));
     }
