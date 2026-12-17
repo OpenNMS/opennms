@@ -22,16 +22,22 @@
 package org.opennms.netmgt.jetty;
 
 import java.io.File;
-import java.io.InputStream;
 import java.lang.management.ManagementFactory;
+import java.net.URL;
 import java.util.Arrays;
+import java.util.Objects;
+import java.util.function.ToLongFunction;
 import java.util.stream.Stream;
 
+import org.eclipse.jetty.ee8.webapp.WebAppContext;
+import org.eclipse.jetty.io.ConnectionStatistics;
 import org.eclipse.jetty.jmx.MBeanContainer;
-import org.eclipse.jetty.server.ConnectorStatistics;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.SslConnectionFactory;
+import org.eclipse.jetty.util.component.Environment;
+import org.eclipse.jetty.util.resource.Resource;
+import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.eclipse.jetty.xml.XmlConfiguration;
 import org.opennms.netmgt.daemon.AbstractServiceDaemon;
 import org.slf4j.Logger;
@@ -39,6 +45,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Implements Web Application within OpenNMS as a Service Daemon.
+ *
+ * <p>The web applications in {@code $OPENNMS_HOME/jetty-webapps} run in Jetty's
+ * EE8 environment (Servlet 4, {@code javax.servlet} namespace).</p>
  *
  * @author <a href="mailto:brozow@opennms.org">Mathew Brozowski</a>
  * @author <a href="mailto:david@opennms.org">David Hustace</a>
@@ -48,6 +57,9 @@ public class JettyServer extends AbstractServiceDaemon {
     private static final Logger LOG = LoggerFactory.getLogger(JettyServer.class);
 
     private static final String LOG4J_CATEGORY = "jetty-server";
+
+    /** The Jetty environment the web applications are deployed to. */
+    public static final String WEBAPP_ENVIRONMENT = "ee8";
 
     int m_port = 8080;
 
@@ -64,7 +76,6 @@ public class JettyServer extends AbstractServiceDaemon {
     @Override
     protected void onInit() {
         final File jettyXml = new File(System.getProperty("opennms.home") + File.separator + "etc" + File.separator + "jetty.xml");
-        InputStream jettyXmlStream = null;
 
         try {
             m_server = new Server();
@@ -74,24 +85,25 @@ public class JettyServer extends AbstractServiceDaemon {
             m_server.addEventListener(mbeanContainer);
             m_server.addBean(mbeanContainer);
 
-            // If we were using Jetty's loggers we would need to manually add it to the MBean registry
-            //
-            // @see http://wiki.eclipse.org/Jetty/Tutorial/JMX
-            //
-            //container.addBean(Log.getLog());
+            // The deployment scanner in jetty.xml configures this environment,
+            // and it must exist before that happens.
+            Environment.ensure(WEBAPP_ENVIRONMENT, WebAppContext.class);
 
+            final URL jettyXmlUrl;
             if (jettyXml.exists()) {
-                jettyXmlStream = jettyXml.toURI().toURL().openStream();
+                jettyXmlUrl = jettyXml.toURI().toURL();
             } else {
-                jettyXmlStream = getClass().getResourceAsStream("jetty.xml");
+                jettyXmlUrl = getClass().getResource("jetty.xml");
             }
-            if (jettyXmlStream == null) {
+            if (jettyXmlUrl == null) {
                 throw new RuntimeException("Unable to locate jetty.xml in the classpath!");
             }
-            final XmlConfiguration xmlConfiguration = new XmlConfiguration(jettyXmlStream);
+            LOG.info("Configuring Jetty from {}", jettyXmlUrl);
+            final Resource jettyXmlResource = ResourceFactory.of(m_server).newResource(jettyXmlUrl.toURI());
+            final XmlConfiguration xmlConfiguration = new XmlConfiguration(jettyXmlResource);
             xmlConfiguration.configure(m_server);
-        } catch (final Exception ioe) {
-            throw new RuntimeException(ioe);
+        } catch (final Exception e) {
+            throw new RuntimeException(e);
         }
 
         m_server.setStopAtShutdown(true);
@@ -127,60 +139,57 @@ public class JettyServer extends AbstractServiceDaemon {
         return conn.getConnectionFactory(SslConnectionFactory.class) != null;
     }
 
-    private Stream<ServerConnector> getHttpsServerStream() {
+    private Stream<ServerConnector> getServerConnectorStream() {
+        if (m_server == null) {
+            return Stream.empty();
+        }
         return Arrays.stream(m_server.getConnectors())
                 .filter(conn -> conn instanceof ServerConnector)
-                .map(conn -> (ServerConnector)conn)
-                .filter(JettyServer::isSsl);
+                .map(conn -> (ServerConnector)conn);
+    }
+
+    private Stream<ServerConnector> getHttpsServerStream() {
+        return getServerConnectorStream().filter(JettyServer::isSsl);
     }
 
     private Stream<ServerConnector> getHttpServerStream() {
-        return Arrays.stream(m_server.getConnectors())
-                .filter(conn -> conn instanceof ServerConnector)
-                .map(conn -> (ServerConnector)conn)
-                .filter(conn -> !isSsl(conn));
+        return getServerConnectorStream().filter(conn -> !isSsl(conn));
+    }
+
+    /**
+     * Sums a statistic over the {@link ConnectionStatistics} beans of the given connectors.
+     * Connectors without the bean (for example from a customized jetty.xml) count as zero.
+     */
+    private static long sum(final Stream<ServerConnector> connectors, final ToLongFunction<ConnectionStatistics> statistic) {
+        return connectors
+                .map(conn -> conn.getBean(ConnectionStatistics.class))
+                .filter(Objects::nonNull)
+                .mapToLong(statistic)
+                .sum();
     }
 
     public long getHttpsConnectionsTotal() {
-        return getHttpsServerStream()
-                .map(conn -> conn.getBean(ConnectorStatistics.class))
-                .mapToLong(ConnectorStatistics::getConnections)
-                .sum();
+        return sum(getHttpsServerStream(), ConnectionStatistics::getConnectionsTotal);
     }
 
     public long getHttpsConnectionsOpen() {
-        return getHttpsServerStream()
-                .map(conn -> conn.getBean(ConnectorStatistics.class))
-                .mapToLong(ConnectorStatistics::getConnectionsOpen)
-                .sum();
+        return sum(getHttpsServerStream(), ConnectionStatistics::getConnections);
     }
 
     public long getHttpsConnectionsOpenMax() {
-        return getHttpsServerStream()
-                .map(conn -> conn.getBean(ConnectorStatistics.class))
-                .mapToLong(ConnectorStatistics::getConnectionsOpenMax)
-                .sum();
+        return sum(getHttpsServerStream(), ConnectionStatistics::getConnectionsMax);
     }
 
     public long getHttpConnectionsTotal() {
-        return getHttpServerStream()
-                .map(conn -> conn.getBean(ConnectorStatistics.class))
-                .mapToLong(ConnectorStatistics::getConnections)
-                .sum();
+        return sum(getHttpServerStream(), ConnectionStatistics::getConnectionsTotal);
     }
-    
+
     public long getHttpConnectionsOpen() {
-        return getHttpServerStream()
-                .map(conn -> conn.getBean(ConnectorStatistics.class))
-                .mapToLong(ConnectorStatistics::getConnectionsOpen)
-                .sum();
+        return sum(getHttpServerStream(), ConnectionStatistics::getConnections);
     }
-    
+
     public long getHttpConnectionsOpenMax() {
-        return getHttpServerStream()
-                .map(conn -> conn.getBean(ConnectorStatistics.class))
-                .mapToLong(ConnectorStatistics::getConnectionsOpenMax)
-                .sum();
+        return sum(getHttpServerStream(), ConnectionStatistics::getConnectionsMax);
     }
 
 }

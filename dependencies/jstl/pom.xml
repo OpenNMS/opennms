@@ -15,9 +15,14 @@
     can depend on to use JSTL servlet templates.
   </description>
   <dependencies>
+    <!-- Apache Standard Taglib 1.2.5 (what Jetty 9's apache-jstl wrapped); container-neutral JSTL 1.2 -->
     <dependency>
-      <groupId>org.eclipse.jetty</groupId>
-      <artifactId>apache-jstl</artifactId>
+      <groupId>org.apache.taglibs</groupId>
+      <artifactId>taglibs-standard-spec</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.taglibs</groupId>
+      <artifactId>taglibs-standard-impl</artifactId>
     </dependency>
     <dependency>
       <groupId>org.opennms.core</groupId>

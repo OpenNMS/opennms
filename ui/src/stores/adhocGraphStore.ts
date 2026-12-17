@@ -32,10 +32,10 @@ import {
 } from '@/types/adhocGraph'
 import {
   datasourceKey,
-  nodeCriteriaOf,
   resourceShortId,
   splitDatasourceKey
 } from '@/lib/adhocIds'
+import { nodeCriteriaOf } from '@/lib/resourceIds'
 
 export { nodeCriteriaOf, resourceShortId }
 

@@ -73,117 +73,14 @@ describe('NodeDetailsLinks.vue', () => {
     expect(wrapper.findComponent({ name: 'Menubar' }).exists()).toBe(true)
   })
 
-  describe('collapsing to the hamburger button', () => {
-    const bars = (wrapper: ReturnType<typeof mountLinks>) => wrapper.findAllComponents({ name: 'OnmsMenubar' })
+  // The page lays out the links; the smoke tests read data-* from the nav (see DetailsMenubar).
+  it('puts class and style on the wrapper, and other attributes on the nav', () => {
+    const wrapper = mountLinks({ class: 'node-summary-links', style: 'margin-left: auto', 'data-requisition-checked': 'true' })
+    const nav = wrapper.get('nav[data-test="node-details-links"]')
 
-    beforeEach(() => {
-      fullRowWidth.value = 400
-    })
-
-    it('leaves it to the viewport when the page gives no width', () => {
-      expect(bars(mountLinks())[0].props('collapsed')).toBeUndefined()
-    })
-
-    it('shows the full row while the menus fit, and collapses once they do not', async () => {
-      vi.useFakeTimers()
-      const wrapper = mountLinks({ availableWidth: 400 })
-      expect(bars(wrapper)[0].props('collapsed')).toBe(false)
-
-      await wrapper.setProps({ availableWidth: 399 })
-      await vi.advanceTimersByTimeAsync(200)
-      expect(bars(wrapper)[0].props('collapsed')).toBe(true)
-      vi.useRealTimers()
-    })
-
-    // Each change mounts the bar again and closes an open dropdown.
-    it('waits for the room to settle before it changes the bar', async () => {
-      vi.useFakeTimers()
-      const wrapper = mountLinks({ availableWidth: 400 })
-      const uid = bars(wrapper)[0].vm.$.uid
-
-      await wrapper.setProps({ availableWidth: 399 })
-      await vi.advanceTimersByTimeAsync(100)
-      expect(bars(wrapper)[0].props('collapsed')).toBe(false)
-
-      // Back across before it settled: the bar never changed.
-      await wrapper.setProps({ availableWidth: 450 })
-      await vi.advanceTimersByTimeAsync(300)
-      expect(bars(wrapper)[0].props('collapsed')).toBe(false)
-      expect(bars(wrapper)[0].vm.$.uid).toBe(uid)
-      vi.useRealTimers()
-    })
-
-    // The bar shown, not the measured copy.
-    const shownBar = (wrapper: ReturnType<typeof mountLinks>) =>
-      bars(wrapper).find(bar => !bar.element.closest?.('.node-details-links-measure'))
-
-    it('collapses when the badges leave no room at all', () => {
-      expect(shownBar(mountLinks({ availableWidth: 0 }))!.props('collapsed')).toBe(true)
-    })
-
-    // OnmsMenubar mounts again for each change of `collapsed`, so a guess shown before the
-    // measurements would mean a mount for the guess and another for the answer.
-    it('shows no bar until the page has measured its room', async () => {
-      const wrapper = mountLinks({ availableWidth: null })
-      expect(shownBar(wrapper)).toBeUndefined()
-      expect(wrapper.find('.node-details-links-measure').exists()).toBe(true)
-
-      await wrapper.setProps({ availableWidth: 300 })
-      expect(shownBar(wrapper)!.props('collapsed')).toBe(true)
-    })
-
-    it('shows no bar until the full row has been measured', async () => {
-      fullRowWidth.value = 0
-      const wrapper = mountLinks({ availableWidth: 300 })
-      expect(shownBar(wrapper)).toBeUndefined()
-
-      fullRowWidth.value = 400
-      await wrapper.vm.$nextTick()
-      expect(shownBar(wrapper)!.props('collapsed')).toBe(true)
-    })
-
-    it('keeps its answer while the page has no measurement', async () => {
-      const wrapper = mountLinks({ availableWidth: 300 })
-      const bar = shownBar(wrapper)!
-
-      await wrapper.setProps({ availableWidth: null })
-      expect(shownBar(wrapper)!.props('collapsed')).toBe(true)
-      // The same bar, not one mounted again.
-      expect(shownBar(wrapper)!.vm.$.uid).toBe(bar.vm.$.uid)
-    })
-
-    // Queries for the links (the smoke tests use //nav[@data-test='node-details-links']//...) must
-    // find each menu once, not again in the copy.
-    it('keeps the measured copy out of the nav', () => {
-      const wrapper = mountLinks({ availableWidth: 500 })
-      const nav = wrapper.get('nav[data-test="node-details-links"]')
-
-      expect(nav.find('.node-details-links-measure').exists()).toBe(false)
-      expect(nav.findAll('.p-menubar')).toHaveLength(1)
-      expect(wrapper.find('.node-details-links-measure .p-menubar').exists()).toBe(true)
-    })
-
-    // The page lays out the wrapper; the smoke tests read data-* from the nav.
-    it('puts class and style on the wrapper, and other attributes on the nav', () => {
-      const wrapper = mountLinks({ class: 'node-summary-links', style: 'margin-left: auto', 'data-requisition-checked': 'true' })
-      const nav = wrapper.get('nav')
-
-      expect(wrapper.classes()).toEqual(expect.arrayContaining(['node-details-links', 'node-summary-links']))
-      expect(wrapper.attributes('style')).toContain('margin-left: auto')
-      expect(wrapper.attributes('data-requisition-checked')).toBeUndefined()
-      expect(nav.attributes('data-requisition-checked')).toBe('true')
-      expect(nav.classes()).not.toContain('node-summary-links')
-    })
-
-    // The second bar is the one measured: it has to stay a full row, and out of reach.
-    it('measures a full row that is hidden from assistive technology and input', () => {
-      const wrapper = mountLinks({ availableWidth: 100 })
-      const measure = wrapper.find('.node-details-links-measure')
-
-      expect(bars(wrapper)[1].props('collapsed')).toBe(false)
-      expect(measure.attributes('aria-hidden')).toBe('true')
-      expect(measure.attributes()).toHaveProperty('inert')
-    })
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['node-details-links', 'node-summary-links']))
+    expect(wrapper.attributes('style')).toContain('margin-left: auto')
+    expect(nav.attributes('data-requisition-checked')).toBe('true')
   })
 
   it('groups the links under Inventory, Monitoring, Graphs and Admin', () => {

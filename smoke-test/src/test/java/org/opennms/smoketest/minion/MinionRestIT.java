@@ -74,10 +74,12 @@ public class MinionRestIT {
     }
 
     @Test
-    public void testHawtio() {
-        given().get("/hawtio/jolokia/version")
+    public void testJolokiaVersion() {
+        // hawtio is no longer shipped (no jakarta/Karaf build exists); an external hawtio can connect to /jolokia
+        given().get("/jolokia/version")
                 .then().assertThat()
-                .statusCode(200);
+                .statusCode(200)
+                .body(Matchers.containsString("agent"));
     }
 
     @Test

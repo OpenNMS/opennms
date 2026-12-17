@@ -30,6 +30,7 @@
                         <Import-Package>
                             org.opennms.netmgt.flows.api;resolution:=optional,
                             org.opennms.netmgt.flows.filter.api;resolution:=optional,
+                            ${osgiServletImport},
                             *
                         </Import-Package>
                     </instructions>

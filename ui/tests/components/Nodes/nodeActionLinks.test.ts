@@ -57,6 +57,7 @@ describe('nodeActionLinks', () => {
 
   it('links Availability to the Vue Node Availability page', () => {
     expect(mapLink('availability', node)).toBe('ui/#/node/42/availability')
+    expect(mapLink('graphs', node)).toBe('ui/#/resource-graphs?node=42')
   })
 
   it('links Surveillance Categories to the category edit page for the node', () => {

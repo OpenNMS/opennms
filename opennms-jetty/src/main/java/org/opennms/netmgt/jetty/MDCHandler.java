@@ -21,22 +21,29 @@
  */
 package org.opennms.netmgt.jetty;
 
-import java.io.IOException;
-
-import javax.servlet.ServletException;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-
+import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.Request;
-import org.eclipse.jetty.server.handler.HandlerWrapper;
+import org.eclipse.jetty.server.Response;
+import org.eclipse.jetty.util.Callback;
 import org.opennms.core.logging.Logging;
 
-public class MDCHandler extends HandlerWrapper {
+/**
+ * Sets the "web" logging prefix while a request is handled.
+ */
+public class MDCHandler extends Handler.Wrapper {
+
+    public MDCHandler() {
+        super();
+    }
+
+    public MDCHandler(final Handler handler) {
+        super(handler);
+    }
 
     @Override
-    public void handle(String target, Request baseRequest, HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
-        try(Logging.MDCCloseable closeable = Logging.withPrefixCloseable("web")) {
-            super.handle(target,baseRequest,request,response);
+    public boolean handle(final Request request, final Response response, final Callback callback) throws Exception {
+        try (Logging.MDCCloseable closeable = Logging.withPrefixCloseable("web")) {
+            return super.handle(request, response, callback);
         }
     }
 }

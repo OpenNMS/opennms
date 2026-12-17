@@ -29,7 +29,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -55,6 +57,7 @@ import org.opennms.netmgt.model.OnmsServiceType;
 import org.opennms.netmgt.model.RequisitionedCategoryAssociation;
 import org.opennms.netmgt.provision.persist.ForeignSourceRepository;
 import org.opennms.netmgt.provision.persist.OnmsNodeRequisition;
+import org.opennms.netmgt.provision.persist.foreignsource.ForeignSource;
 import org.opennms.netmgt.provision.persist.requisition.RequisitionCategory;
 import org.opennms.netmgt.provision.persist.requisition.RequisitionNode;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -160,6 +163,34 @@ public class DefaultProvisionServiceTest {
         m_provisionService.deleteService(1, InetAddressUtils.UNPINGABLE_ADDRESS, "ICMP", true);
 
         verify(m_nodeDao, times(1)).delete(node);
+    }
+
+    @Test
+    public void testGetScheduleForNodesGetsEachForeignSourceOneTime() {
+        final List<OnmsNode> nodes = new ArrayList<>();
+        for (int i = 1; i <= 5; i++) {
+            final OnmsNode node = new OnmsNode();
+            node.setId(i);
+            node.setLabel("node" + i);
+            // Nodes 1 to 3 are in a requisition. Nodes 4 and 5 are discovered nodes without a foreign source.
+            if (i <= 3) {
+                node.setForeignSource("fs1");
+                node.setForeignId("node" + i);
+            }
+            nodes.add(node);
+        }
+        when(m_nodeDao.findAll()).thenReturn(nodes);
+
+        final ForeignSourceRepository foreignSourceRepository = mock(ForeignSourceRepository.class);
+        when(foreignSourceRepository.getForeignSource("fs1")).thenReturn(new ForeignSource("fs1"));
+        when(foreignSourceRepository.getForeignSource("default")).thenReturn(new ForeignSource("default"));
+        m_provisionService.setForeignSourceRepository(foreignSourceRepository);
+
+        assertEquals(5, m_provisionService.getScheduleForNodes("test").size());
+
+        // Each foreign source is read from the repository one time for all of its nodes.
+        verify(foreignSourceRepository, times(1)).getForeignSource("fs1");
+        verify(foreignSourceRepository, times(1)).getForeignSource("default");
     }
 
     @Test

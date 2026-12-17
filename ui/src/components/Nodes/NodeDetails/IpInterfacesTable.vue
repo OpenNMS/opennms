@@ -25,8 +25,17 @@
     >
       <OnmsColumn style="min-width: 150px" field="ipAddress" header="IP Address" sortable>
         <template #body="{ data }">
-          <a v-if="data.ipAddress" :href="interfaceLink(baseHref, nodeId, data.ipAddress)" data-test="ip-address-link">{{ data.ipAddress }}</a>
-          <span v-else>N/A</span>
+          <a
+            v-if="data.snmpIfIndex !== undefined"
+            :href="snmpInterfaceLink(baseHref, nodeId, data.snmpIfIndex)"
+            data-test="ip-address-snmp-link"
+          >{{ data.ipAddress }}</a>
+          <router-link
+            v-else-if="data.ipAddress && data.ipAddress !== NO_ADDRESS"
+            :to="ipInterfaceRoute(nodeId, data.ipAddress)"
+            data-test="ip-address-link"
+          >{{ data.ipAddress }}</router-link>
+          <span v-else>{{ data.ipAddress || 'N/A' }}</span>
         </template>
       </OnmsColumn>
       <OnmsColumn style="min-width: 200px" field="hostName" header="IP Host Name" sortable>
@@ -57,11 +66,12 @@ import { OnmsColumn, OnmsSearchInput, OnmsTable, OnmsTag, type OnmsTablePageEven
 import EmptyList from '@/components/Common/EmptyList.vue'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { interfaceLink } from '@/lib/linkUtils'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
+import { snmpInterfaceLink } from '@/lib/linkUtils'
 import { useDebouncedSearch } from './hooks/useDebouncedSearch'
 import { useDelayedLoading } from '@/components/Nodes/hooks/useDelayedLoading'
-import { ipInterfaceStatus, matchesSearchTerm } from '@/components/Nodes/utils'
-import useActiveNodeId from './hooks/useActiveNodeId'
+import { ipInterfaceStatus, matchesSearchTerm, NO_ADDRESS, noAddressIfIndex } from '@/components/Nodes/utils'
+import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 
 const props = withDefaults(defineProps<{
   // Whether this table's tab is the one showing. Default true so the table still works mounted
@@ -74,6 +84,7 @@ const nodeStore = useNodeStore()
 
 const nodeId = useActiveNodeId()
 const baseHref = computed(() => menuStore.mainMenu.baseHref)
+
 
 const DEFAULT_PAGE_SIZE = 5
 
@@ -119,10 +130,15 @@ const queryParameters = { limit: 0 }
 // status is derived rather than stored, so it is decorated on here -- which is what lets the
 // column sort on the label and the filter match it. Spelling the code out is the point: 'managed'
 // now finds the managed interfaces, where the raw column only ever answered to 'M'.
+//
+// The IP Address column links each interface to its page by address, except a 0.0.0.0 one: the
+// address cannot tell it from the node's other 0.0.0.0 interfaces, so it links to its SNMP
+// interface page by snmpIfIndex, or to nothing without one.
 const decorated = computed(() =>
   nodeStore.ipInterfaces.map(ipInterface => ({
     ...ipInterface,
-    status: ipInterfaceStatus(ipInterface.isManaged)
+    status: ipInterfaceStatus(ipInterface.isManaged),
+    snmpIfIndex: noAddressIfIndex(ipInterface.ipAddress, ipInterface.ifIndex)
   })))
 
 // Filters on what the columns actually show.

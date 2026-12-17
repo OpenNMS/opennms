@@ -22,10 +22,11 @@
 
 import IpInterfacesTable from '@/components/Nodes/NodeDetails/IpInterfacesTable.vue'
 import { LOADING_DELAY_MS } from '@/components/Nodes/hooks/useDelayedLoading'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SEARCH_DEBOUNCE_MS } from '@/components/Nodes/NodeDetails/hooks/useDebouncedSearch'
@@ -57,7 +58,8 @@ describe('IpInterfacesTable.vue', () => {
 
     return mount(IpInterfacesTable, {
       global: {
-        plugins: [pinia, PrimeVue]
+        plugins: [pinia, PrimeVue],
+        stubs: { RouterLink: RouterLinkStub }
       }
     })
   }
@@ -153,34 +155,31 @@ describe('IpInterfacesTable.vue', () => {
       await nextTick()
     }
 
-    it('links the address to the legacy interface page for this node', async () => {
+    const links = () => wrapper.findAllComponents(RouterLinkStub).filter(l => l.attributes('data-test') === 'ip-address-link')
+
+    it('links the address to the interface page for this node', async () => {
       await mountRows([{ id: '1', ipAddress: '10.0.0.44' }])
 
-      const link = wrapper.find('[data-test="ip-address-link"]')
-      expect(link.text()).toBe('10.0.0.44')
-      expect(link.attributes('href'))
-        .toBe(`/opennms/element/interface.jsp?node=${mockNodeId}&intf=10.0.0.44`)
+      expect(links()[0].text()).toBe('10.0.0.44')
+      expect(links()[0].props('to')).toEqual(ipInterfaceRoute(mockNodeId, '10.0.0.44'))
     })
 
-    // The page takes the interface by address, and an IPv6 address is full of reserved
-    // characters -- a zone index especially, whose '%' would otherwise start an escape.
-    it('encodes the address', async () => {
+    // The route carries the address as stored; vue-router encodes it (see ipInterfaceRoute.test.ts),
+    // so a zone index's '%' does not start an escape.
+    it('passes a scoped IPv6 address as it is', async () => {
       await mountRows([{ id: '1', ipAddress: 'fe80::1%eth0' }])
 
-      const link = wrapper.find('[data-test="ip-address-link"]')
-      expect(link.text()).toBe('fe80::1%eth0')
-      expect(link.attributes('href'))
-        .toBe(`/opennms/element/interface.jsp?node=${mockNodeId}&intf=fe80%3A%3A1%25eth0`)
+      expect(links()[0].text()).toBe('fe80::1%eth0')
+      expect(links()[0].props('to')).toEqual(ipInterfaceRoute(mockNodeId, 'fe80::1%eth0'))
     })
 
     it('links each row to its own address', async () => {
       await mountRows([{ id: '1', ipAddress: '10.0.0.44' }, { id: '2', ipAddress: '10.0.0.45' }])
 
-      expect(wrapper.findAll('[data-test="ip-address-link"]').map(l => l.attributes('href')))
-        .toEqual([
-          `/opennms/element/interface.jsp?node=${mockNodeId}&intf=10.0.0.44`,
-          `/opennms/element/interface.jsp?node=${mockNodeId}&intf=10.0.0.45`
-        ])
+      expect(links().map(l => l.props('to'))).toEqual([
+        ipInterfaceRoute(mockNodeId, '10.0.0.44'),
+        ipInterfaceRoute(mockNodeId, '10.0.0.45')
+      ])
     })
 
     // Follows the node the user navigates to, the same way the fetch does.
@@ -189,9 +188,27 @@ describe('IpInterfacesTable.vue', () => {
       await flushPromises()
       await mountRows([{ id: '1', ipAddress: '10.0.0.44' }])
 
-      expect(wrapper.find('[data-test="ip-address-link"]').attributes('href'))
-        .toBe('/opennms/element/interface.jsp?node=99&intf=10.0.0.44')
+      const to = links()[0].props('to')
       ;(useRoute() as any).params.id = '42'
+
+      expect(to).toEqual(ipInterfaceRoute('99', '10.0.0.44'))
+    })
+
+    // The address URL would show the node's first 0.0.0.0 interface, whichever row was clicked.
+    it('links a 0.0.0.0 interface to its SNMP interface page by ifIndex', async () => {
+      await mountRows([{ id: '1', ipAddress: '0.0.0.0', ifIndex: '9' }])
+
+      expect(links()).toHaveLength(0)
+      expect(wrapper.get('[data-test="ip-address-snmp-link"]').attributes('href'))
+        .toBe('/opennms/element/snmpinterface.jsp?node=42&ifindex=9')
+    })
+
+    it('shows a 0.0.0.0 interface without an ifIndex as text', async () => {
+      await mountRows([{ id: '1', ipAddress: '0.0.0.0', ifIndex: null }])
+
+      expect(links()).toHaveLength(0)
+      expect(wrapper.find('[data-test="ip-address-snmp-link"]').exists()).toBe(false)
+      expect(wrapper.find('tbody tr').text()).toContain('0.0.0.0')
     })
 
     it('shows N/A rather than an empty link when there is no address', async () => {
@@ -427,7 +444,7 @@ describe('IpInterfacesTable.vue', () => {
 
       return mount(IpInterfacesTable, {
         props: { active: false },
-        global: { plugins: [pinia, PrimeVue] }
+        global: { plugins: [pinia, PrimeVue], stubs: { RouterLink: RouterLinkStub }}
       })
     }
 
@@ -507,7 +524,7 @@ describe('IpInterfacesTable.vue', () => {
       useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as any
 
       const w = mount(IpInterfacesTable, {
-        global: { plugins: [pinia, PrimeVue] }
+        global: { plugins: [pinia, PrimeVue], stubs: { RouterLink: RouterLinkStub }}
       })
 
       return { wrapper: w, release }

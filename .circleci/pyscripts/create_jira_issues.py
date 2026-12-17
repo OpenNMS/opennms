@@ -26,6 +26,12 @@ PRIORITY_MAP = {
 
 SECURITY_LEVEL = "TOG (migrated)"
 
+# Jira rejects descriptions longer than 32767 characters; keep a margin
+JIRA_DESCRIPTION_LIMIT = 32000
+
+# Most characters used for paths in one issue, so later CVEs still have room
+PATHS_LIMIT = 15000
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 def validate_environment():
@@ -119,7 +125,9 @@ def load_vulnerabilities_by_package(file_path):
             }
         
         entry = consolidated[pkg_name]
-        entry['Paths'].append(pkg['PkgPath'])
+        # Leave out paths where every finding is blocklisted
+        if any(v['VulnerabilityID'] not in BLOCKLIST for v in pkg.get('Vulnerabilities', [])):
+            entry['Paths'].append(pkg['PkgPath'])
         entry['InstalledVersions'].add(pkg['InstalledVersion'])
         entry['Products'].update(pkg.get('Products', []))
         
@@ -247,8 +255,103 @@ def issue_exists_for_package_and_cves(package_name, vulnerability_ids):
 
     return None
 
-def add_cves_to_existing_issue(issue_key, vulnerabilities):
-    """Add missing CVEs to an existing Jira issue. Returns True if updated, False otherwise."""
+def unique_paths(paths):
+    """Return the real file paths from paths, without duplicates, keeping their order."""
+    seen = set()
+    result = []
+    for path in paths:
+        path = (path or '').strip()
+        if path and path != 'N/A' and path not in seen:
+            seen.add(path)
+            result.append(path)
+    return result
+
+def unique_vulnerabilities(vulnerabilities):
+    """
+    Return vulnerabilities with each VulnerabilityID only once, in the original
+    order. The text report lists a CVE once per path, and those rows can differ
+    in fixed version or status, so the distinct values are joined.
+    """
+    merged = {}
+    for vulnerability in vulnerabilities:
+        entry = merged.setdefault(vulnerability['VulnerabilityID'], dict(vulnerability))
+        for field in ('FixedVersion', 'Status'):
+            if field not in vulnerability:
+                continue
+            values = f"{entry.get(field) or ''},{vulnerability[field] or ''}".split(',')
+            entry[field] = ', '.join(dict.fromkeys(v.strip() for v in values if v.strip()))
+    return list(merged.values())
+
+def listed_paths(description):
+    """Return the set of paths listed as "• path" bullet lines in an issue description."""
+    return {line.strip()[1:].strip() for line in description.splitlines() if line.strip().startswith("•")}
+
+def is_cve_listed(vuln_id, description):
+    """Check for the whole ID, so CVE-2024-12345 being listed does not hide CVE-2024-1234."""
+    return re.search(rf"(?<!\w){re.escape(vuln_id)}(?!\w)", description) is not None
+
+def fit_entries(entries, max_chars, more_line):
+    """
+    Join as many entries as fit in max_chars characters. Entries that do not
+    fit are counted in a closing line made from more_line, which has a {count}
+    placeholder. Returns the text and the number of entries it contains; the
+    text is "" when not even one entry fits.
+    """
+    # The closing line only needs room when something is left out
+    full_text = "".join(entries)
+    if len(full_text) <= max_chars:
+        return full_text, len(entries)
+
+    added = 0
+    used = 0
+    for entry in entries:
+        remaining = len(entries) - added - 1
+        more = more_line.format(count=remaining) if remaining else ""
+        if used + len(entry) + len(more) > max_chars:
+            break
+        used += len(entry)
+        added += 1
+    if not added:
+        return "", 0
+    text = "".join(entries[:added])
+    if added < len(entries):
+        text += more_line.format(count=len(entries) - added)
+    return text, added
+
+def format_new_paths(paths, max_chars, title):
+    """
+    Format paths as a bullet list under the heading title, using at most
+    max_chars characters. Returns the text and the number of paths it lists.
+    """
+    header = f"*{title}:*\n"
+    text, added = fit_entries([f"• {p}\n" for p in paths], max_chars - len(header), "• ... and {count} more paths\n")
+    return (header + text if added else ""), added
+
+def format_cves(vulnerabilities, max_chars, issue_name):
+    """
+    Format the details of vulnerabilities, using at most max_chars characters.
+    CVEs that do not fit are logged. Returns the text and the number of CVEs
+    it lists.
+    """
+    entries = [format_vulnerability_details(v) + "\n" for v in vulnerabilities]
+    text, added = fit_entries(entries, max_chars, "... and {count} more CVEs\n")
+    omitted = [v['VulnerabilityID'] for v in vulnerabilities[added:]]
+    if omitted:
+        logging.warning(f"No room in the description of {issue_name} for {len(omitted)} CVEs: {', '.join(omitted)}")
+    return text, added
+
+def remove_more_line(description, kind):
+    """Remove earlier "... and N more <kind>" lines, which a new list makes outdated."""
+    return re.sub(rf"^(?:• )?\.\.\. and \d+ more {kind}[ \t]*(?:\r?\n|\Z)", "", description, flags=re.MULTILINE)
+
+def add_cves_to_existing_issue(issue_key, vulnerabilities, paths=None):
+    """
+    Add missing CVEs and affected paths to an existing Jira issue.
+    Returns True if updated, False otherwise.
+
+    paths is the list of file paths where the package was found. When not
+    given, the PkgPath of each vulnerability is used instead.
+    """
     issue_url = f"{JIRA_URL}/rest/api/2/issue/{issue_key}"
 
     try:
@@ -272,16 +375,46 @@ def add_cves_to_existing_issue(issue_key, vulnerabilities):
     if current_description is None:
         current_description = ""
 
-    # Filter out CVEs that already exist in the description
-    missing_cves = [v for v in vulnerabilities if v['VulnerabilityID'] not in current_description]
+    # Filter out CVEs and paths that already exist in the description
+    missing_cves = [v for v in unique_vulnerabilities(vulnerabilities)
+                    if not is_cve_listed(v['VulnerabilityID'], current_description)]
+    if paths is None:
+        paths = [v.get('PkgPath') for v in vulnerabilities]
+    # Compare whole paths, so usr/bin/foobar being listed does not hide usr/bin/foo
+    already_listed = listed_paths(current_description)
+    missing_paths = [p for p in unique_paths(paths) if p not in already_listed]
 
-    if not missing_cves:
-        logging.info(f"All CVEs already exist in issue {issue_key}. Skipping update.")
+    if not missing_cves and not missing_paths:
+        logging.info(f"All CVEs and paths already exist in issue {issue_key}. Skipping update.")
         return False
 
-    logging.info(f"Adding {len(missing_cves)} missing CVEs to issue {issue_key}")
-    new_cves_text = "\n".join([format_vulnerability_details(v) for v in missing_cves])
-    updated_description = current_description + "\n" + new_cves_text
+    updated_description = current_description
+    added_cves = 0
+    if missing_cves:
+        base = remove_more_line(updated_description, "CVEs")
+        new_cves_text, added_cves = format_cves(missing_cves, JIRA_DESCRIPTION_LIMIT - len(base) - 1, issue_key)
+        if added_cves:
+            updated_description = base + "\n" + new_cves_text
+
+    new_paths_text = ""
+    added_paths = 0
+    if missing_paths:
+        base = remove_more_line(updated_description, "paths")
+        listed_chars = sum(len(f"• {p}\n") for p in already_listed)
+        space_left = min(JIRA_DESCRIPTION_LIMIT - len(base) - 1, PATHS_LIMIT - listed_chars)
+        # Issues created before paths were listed have no paths section yet
+        title = "Additional Affected Paths" if "Affected Paths:" in current_description else "Affected Paths"
+        new_paths_text, added_paths = format_new_paths(missing_paths, space_left, title)
+        if added_paths:
+            updated_description = base + "\n" + new_paths_text
+        else:
+            logging.info(f"No room left in the description of {issue_key} for {len(missing_paths)} new paths.")
+
+    if not added_cves and not added_paths:
+        logging.info(f"None of the missing CVEs and paths fit in issue {issue_key}. Skipping update.")
+        return False
+
+    logging.info(f"Adding {added_cves} of {len(missing_cves)} missing CVEs and {added_paths} of {len(missing_paths)} missing paths to issue {issue_key}")
     if "trivy" not in current_labels:
         current_labels.append("trivy")
 
@@ -293,8 +426,11 @@ def add_cves_to_existing_issue(issue_key, vulnerabilities):
     }
 
     if DRY_RUN:
-        missing_cve_ids = [v['VulnerabilityID'] for v in missing_cves]
-        logging.info(f"[DRY-RUN] Would update issue {issue_key} with {len(missing_cves)} CVEs: {', '.join(missing_cve_ids)}")
+        if added_cves:
+            added_cve_ids = [v['VulnerabilityID'] for v in missing_cves[:added_cves]]
+            logging.info(f"[DRY-RUN] Would update issue {issue_key} with {added_cves} CVEs: {', '.join(added_cve_ids)}")
+        if new_paths_text:
+            logging.info(f"[DRY-RUN] Would add paths to issue {issue_key}:\n{new_paths_text}")
         return True
 
     try:
@@ -302,7 +438,7 @@ def add_cves_to_existing_issue(issue_key, vulnerabilities):
                                headers={"Content-Type": "application/json"},
                                data=json.dumps(update_payload))
         response.raise_for_status()
-        logging.info(f"Updated issue {issue_key} with new CVEs")
+        logging.info(f"Updated issue {issue_key} with new CVEs and/or paths")
         return True
     except requests.exceptions.RequestException as e:
         logging.error(f"Failed to update issue {issue_key}: {e}")
@@ -318,22 +454,30 @@ def format_vulnerability_details(vulnerability):
         f"*Title:* {vulnerability.get('Title', 'N/A')}\n\n"
     )
 
+def build_description(package_name, intro, paths, vulnerabilities):
+    """
+    Build a new issue's description within the Jira description limit. CVEs
+    get the space first; paths use what is left, up to PATHS_LIMIT.
+    """
+    cves_header = "*List of CVEs:*\n"
+    space_left = JIRA_DESCRIPTION_LIMIT - len(intro) - len(cves_header)
+    cves_text, _ = format_cves(vulnerabilities, space_left, f"the new issue for {package_name}")
+    space_left = min(space_left - len(cves_text) - 1, PATHS_LIMIT)
+    paths_section, _ = format_new_paths(unique_paths(paths), space_left, "Affected Paths")
+    if paths_section:
+        paths_section += "\n"
+    return intro + paths_section + cves_header + cves_text
+
 def format_package_details(package):
     """Format a consolidated package entry for Jira description."""
-    vuln_list = "\n".join([format_vulnerability_details(v) for v in package['Vulnerabilities']])
-    paths_list = "\n".join([f"• {p}" for p in package['Paths'][:10]])  # Limit to 10 paths
-    if len(package['Paths']) > 10:
-        paths_list += f"\n• ... and {len(package['Paths']) - 10} more paths"
-    
-    return (
-        f"**Package Name:** {package['PkgName']}\n"
-        f"**Installed Versions:** {', '.join(package['InstalledVersions'])}\n"
-        f"**Recommended Versions:** {', '.join(package['FixedVersions']) or 'N/A'}\n"
-        f"**Affected Products:** {', '.join(package['Products'])}\n"
-        f"**Vulnerability Count:** {package['VulnerabilityCount']} ({package['CriticalCount']} Critical, {package['HighCount']} High)\n\n"
-        f"**Affected Paths:**\n{paths_list}\n\n"
-        f"**List of CVEs:**\n{vuln_list}"
+    intro = (
+        f"*Package Name:* {package['PkgName']}\n"
+        f"*Installed Versions:* {', '.join(package['InstalledVersions'])}\n"
+        f"*Recommended Versions:* {', '.join(package['FixedVersions']) or 'N/A'}\n"
+        f"*Affected Products:* {', '.join(package['Products'])}\n"
+        f"*Vulnerability Count:* {package['VulnerabilityCount']} ({package['CriticalCount']} Critical, {package['HighCount']} High)\n\n"
     )
+    return build_description(package['PkgName'], intro, package['Paths'], package['Vulnerabilities'])
 
 def extract_component_from_products(products):
     """Extract component label from products list."""
@@ -367,11 +511,13 @@ def create_issue_for_package(package_name, vulnerabilities):
     component_prefix = f"[{component}] " if component else ""
 
     summary = f"{component_prefix}Trivy Bug: Vulnerabilities in {package_name}"
-    vulnerabilities_list = "\n".join([format_vulnerability_details(v) for v in vulnerabilities])
-    description = (
-        f"**Package Name:** {package_name}\n\n"
-        f"**List of CVEs:**\n"
-        f"{vulnerabilities_list}"
+    # The same CVE is reported once per path; list each CVE only once
+    cves = unique_vulnerabilities(vulnerabilities)
+    description = build_description(
+        package_name,
+        f"*Package Name:* {package_name}\n\n",
+        [v.get('PkgPath') for v in vulnerabilities],
+        cves
     )
 
     issue_payload = {
@@ -402,7 +548,7 @@ def create_issue_for_package(package_name, vulnerabilities):
     }
 
     if DRY_RUN:
-        vuln_ids = [v['VulnerabilityID'] for v in vulnerabilities]
+        vuln_ids = [v['VulnerabilityID'] for v in cves]
         logging.info(f"[DRY-RUN] Would create issue for {package_name}")
         logging.info(f"[DRY-RUN]   Summary: {summary}")
         logging.info(f"[DRY-RUN]   Priority: {priority_name}")
@@ -440,7 +586,7 @@ def create_issues(vulnerabilities):
             logging.info(f"Package {package_name} or its vulnerabilities are in the blocklist. Skipping.")
             continue
 
-        vulnerability_ids = [v['VulnerabilityID'] for v in package_vulnerabilities]
+        vulnerability_ids = [v['VulnerabilityID'] for v in unique_vulnerabilities(package_vulnerabilities)]
         existing_issue = issue_exists_for_package_and_cves(package_name, vulnerability_ids)
 
         if existing_issue:
@@ -563,7 +709,7 @@ def create_issues_from_json(packages_dict):
             logging.info(f"Issue for {pkg_name} exists: {issue_key}")
             
             if issue_key not in processed_issues:
-                add_cves_to_existing_issue(issue_key, package['Vulnerabilities'])
+                add_cves_to_existing_issue(issue_key, package['Vulnerabilities'], package['Paths'])
                 processed_issues.add(issue_key)
             else:
                 logging.info(f"Issue {issue_key} already processed. Skipping.")

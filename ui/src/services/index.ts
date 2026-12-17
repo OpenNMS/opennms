@@ -73,7 +73,7 @@ import {
   getGraphDefinitionsByResourceId,
   getDefinitionData,
   getGraphMetrics,
-  getPreFabGraphs
+  getGraphResourcesForNode
 } from './graphService'
 
 import {
@@ -94,6 +94,14 @@ import { getAliases, getAllCredentials, getCredentialsByAlias, addCredentials, u
 import { getAlarms, modifyAlarm } from './alarmService'
 import { getEvents } from './eventService'
 import { getNodeIfServices, getNodeServicesByName } from './ifService'
+import {
+  deleteIpInterface,
+  getIpInterfaceById,
+  getIpInterfacePollingPackages,
+  getIpInterfaceServices,
+  getNodeIpInterface,
+  getNodeIpInterfaceCount
+} from './ipInterfaceDetailsService'
 import { getIpInterfaces, getNodeIpInterfaceQuery } from './ipInterfaceService'
 import { getSnmpInterfaces, getNodeSnmpInterfaceQuery } from './snmpInterfaceService'
 import { getFlowGraphUrl } from './flowService'
@@ -249,6 +257,12 @@ export default {
   nodeExistsInRequisition,
   getNodeEnlinkdElements,
   getNodeIfServices,
+  getNodeIpInterface,
+  getIpInterfaceById,
+  getIpInterfaceServices,
+  getIpInterfacePollingPackages,
+  deleteIpInterface,
+  getNodeIpInterfaceCount,
   getNodeServicesByName,
   getIpInterfaces,
   getNodeIpInterfaceQuery,
@@ -300,7 +314,7 @@ export default {
   putProvisionDService,
   getResources,
   getGraphMetrics,
-  getPreFabGraphs,
+  getGraphResourcesForNode,
   getDefinitionData,
   getResourceForNode,
   getResourceById,

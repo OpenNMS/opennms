@@ -10,9 +10,9 @@
     >
       <div class="service-label">
         <!-- Hidden from assistive technology: the link's name already says "down now". -->
-        <SeverityIcon
+        <ServiceStatusIcon
           v-if="row.down"
-          severity="critical"
+          status="down"
           size="small"
           aria-hidden="true"
           data-test="service-down-icon"
@@ -76,7 +76,7 @@
 import { computed } from 'vue'
 import { outageDetailLink, serviceLink } from '@/lib/linkUtils'
 import AvailabilityBadge from '@/components/Common/AvailabilityBadge.vue'
-import SeverityIcon from '@/components/Common/SeverityIcon.vue'
+import ServiceStatusIcon from '@/components/Common/ServiceStatusIcon.vue'
 import {
   AvailabilityThresholds,
   isServiceMonitored,
@@ -133,8 +133,9 @@ const monitored = computed(() => isServiceMonitored(props.row))
   white-space: nowrap;
 }
 
-// Down now: the red the legacy page gave the name (severity-Critical), as the critical icon before
-// it. The token is a red in both themes; --onms-error is a pink in the dark one.
+// Down now: the red the legacy page gave the name (severity-Critical), as the down icon before it
+// (ServiceStatusIcon's down color). The token is a red in both themes; --onms-error is a pink in the
+// dark one.
 .service-link--down {
   color: var(--onms-severity-critical-bg);
 }
@@ -142,7 +143,7 @@ const monitored = computed(() => isServiceMonitored(props.row))
 // The small icon is 20px. A negative block margin lets it overhang the line by 2px at top and
 // bottom rather than push the row taller than the 1rem strip, so a down service's row keeps the
 // height of the others. Its root takes this component's scope, so no :deep() is needed.
-.service-label > .severity-icon {
+.service-label > .service-status-icon {
   margin-block: -2px;
 }
 

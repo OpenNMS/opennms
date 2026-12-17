@@ -17,9 +17,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Node } from '@/types/index'
-import NodeDetailsFieldList from './NodeDetailsFieldList.vue'
+import NodeDetailsFieldList from '@/components/Nodes/NodeDetailsFieldList.vue'
 import NodeDetailsPanel from '@/components/Nodes/NodeDetailsPanel.vue'
-import { NodeDetailsField } from './nodeEnlinkdFields'
+import { NodeDetailsField } from '@/components/Nodes/nodeDetailsField'
 
 // The node's SNMP system group, as the node info dialog (NodeDetailsDialog) shows it, opened
 // from the expander beside the page's badges.

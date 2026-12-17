@@ -22,10 +22,10 @@
 package org.opennms.netmgt.jetty;
 
 import java.io.File;
-import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Path;
 
-import org.eclipse.jetty.server.handler.ContextHandler.AliasCheck;
+import org.eclipse.jetty.server.AliasCheck;
 import org.eclipse.jetty.util.resource.Resource;
 
 /**
@@ -46,31 +46,27 @@ import org.eclipse.jetty.util.resource.Resource;
 public class ApproveAbsolutePathAliases implements AliasCheck {
 
     @Override
-    public boolean check(String path, Resource resource) {
-        if (path == null || resource == null) {
+    public boolean checkAlias(final String pathInContext, final Resource resource) {
+        if (pathInContext == null || resource == null || !resource.isAlias()) {
+            return false;
+        }
+
+        // Only match file resources
+        final Path path = resource.getPath();
+        if (path == null) {
+            return false;
+        }
+
+        // The real URI is the target of the alias
+        final URI realUri = resource.getRealURI();
+        if (realUri == null) {
             return false;
         }
 
         try {
-            // Only match file resources
-            final File file = resource.getFile();
-            if (file == null) {
-                return false;
-            }
-
-            // Only match resources with aliases
-            final URI resourceAlias = resource.getAlias();
-            if (resourceAlias == null) {
-                return false;
-            }
-
-            try {
-                // Compare the absolute path of the file and the alias
-                return new File(resourceAlias).getAbsolutePath().equals(file.getAbsolutePath());
-            } catch (IllegalArgumentException e) {
-                return false;
-            }
-        } catch (IOException e) {
+            // Compare the absolute path of the file and the alias
+            return new File(realUri).getAbsolutePath().equals(new File(resource.getURI()).getAbsolutePath());
+        } catch (IllegalArgumentException e) {
             return false;
         }
     }

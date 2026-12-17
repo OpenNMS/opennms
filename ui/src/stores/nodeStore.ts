@@ -103,6 +103,13 @@ export const useNodeStore = defineStore('nodeStore', () => {
     nodeSystemInfoExpanded.value = expanded
   }
 
+  // The same for the IP Interface page's Info panel, from one interface to the next.
+  const ipInterfaceInfoExpanded = ref(false)
+
+  const setIpInterfaceInfoExpanded = (expanded: boolean) => {
+    ipInterfaceInfoExpanded.value = expanded
+  }
+
   // map of nodeId to IpInterfaces associated with that node
   const nodeToIpInterfaceMap = ref<Map<string, IpInterface[]>>(new Map<string, IpInterface[]>())
 
@@ -442,6 +449,8 @@ export const useNodeStore = defineStore('nodeStore', () => {
     nodeDetailsTab,
     setNodeDetailsTab,
     nodeSystemInfoExpanded,
+    ipInterfaceInfoExpanded,
+    setIpInterfaceInfoExpanded,
     setNodeSystemInfoExpanded,
     nodeQueryParameters,
     getIpInterfacesForNodes,

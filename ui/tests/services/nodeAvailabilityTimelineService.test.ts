@@ -56,6 +56,14 @@ describe('getNodeOutageTimeline', () => {
     expect(get).toHaveBeenCalledWith('/outages/timeline/1', { params: { start: 1000, end: 2000 }})
   })
 
+  it('limits the timeline to one interface when given its address', async () => {
+    get.mockResolvedValue({ status: 200, data: doc } as any)
+
+    await getNodeOutageTimeline(1, 1000, 2000, 'fe80::1%5')
+
+    expect(get).toHaveBeenCalledWith('/outages/timeline/1', { params: { start: 1000, end: 2000, ipAddress: 'fe80::1%5' }})
+  })
+
   it('returns the document as sent', async () => {
     get.mockResolvedValue({ status: 200, data: doc } as any)
 

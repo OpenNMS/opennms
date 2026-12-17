@@ -107,6 +107,7 @@ import {
   getResolvedGraphCollection,
   getResolvedSyntheticGraphCollection
 } from '@/services/graphCollectionsService'
+import { useGraphStore } from '@/stores/graphStore'
 import { useMenuStore } from '@/stores/menuStore'
 import { BreadCrumb } from '@/types'
 import {
@@ -132,6 +133,7 @@ const NONE = 'none'
 
 const route = useRoute()
 const router = useRouter()
+const graphStore = useGraphStore()
 const menuStore = useMenuStore()
 const { withSpinner } = useActionFeedback()
 const { readOnlyRole, rolesAreLoaded } = useRole()
@@ -217,6 +219,9 @@ const applyOverride = (name: 'timespan' | 'graphtype', value: string) => {
 let loadSeq = 0
 
 const resolve = async (background = false) => {
+  // Each resolve redraws the graphs, which share the graph definitions the Resource Graphs page
+  // asked for: ask again, so a definition edited since the last one shows.
+  graphStore.forgetDefinitions()
   const current = ++loadSeq
   const key = routeKey.value
   const result = props.id

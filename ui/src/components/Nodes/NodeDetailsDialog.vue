@@ -14,7 +14,7 @@
         </div>
         <div class="onms-col-8">
           <router-link v-if="item.to" :to="item.to" @click="onUpdateVisible(false)">{{ item.text }}</router-link>
-          <a v-else-if="item.link" :href="item.link">{{ item.text }}</a>
+          <a v-else-if="item.href" :href="item.href">{{ item.text }}</a>
           <span v-else>{{ item.text }}</span>
         </div>
       </div>
@@ -24,13 +24,15 @@
 
 <script setup lang="ts">
 import { PropType, computed } from 'vue'
+import { RouteLocationNamedRaw } from 'vue-router'
 import { OnmsDialog } from '@opennms/onms-ui'
-import { hasEgressFlow, hasIngressFlow } from './utils'
+import { hasEgressFlow, hasIngressFlow, NO_ADDRESS, noAddressIfIndex } from './utils'
 import { useIpInterfaceQuery } from '@/components/Nodes/hooks/useIpInterfaceQuery'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { interfaceLink } from '@/lib/linkUtils'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
+import { snmpInterfaceLink } from '@/lib/linkUtils'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import { useMenuStore } from '@/stores/menuStore'
 import { Node } from '@/types'
 
 const props = defineProps({
@@ -52,21 +54,41 @@ const onUpdateVisible = (value: boolean) => {
   }
 }
 
+// One row: a value, linked in the app (to) or to a legacy page (href), or neither.
+interface DetailItem {
+  label: string
+  text?: string | number
+  to?: RouteLocationNamedRaw
+  href?: string
+}
+
 const EMPTY = '--'
-const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
+const menuStore = useMenuStore()
 const { getBestIpInterfaceForNode } = useIpInterfaceQuery()
 
-const nodeItems = computed(() => {
+// Where the IP address links: its interface page, or for a 0.0.0.0 interface its SNMP interface
+// page by ifIndex, as Node Details' IP interfaces table does (the address route would show the
+// node's first 0.0.0.0 interface, which may be another); nowhere for one without an ifIndex.
+const ipAddressTarget = (nodeId: string | number, ipAddress: string, ifIndex?: number): Pick<DetailItem, 'to' | 'href'> => {
+  const snmpIfIndex = noAddressIfIndex(ipAddress, ifIndex)
+
+  if (snmpIfIndex !== undefined) {
+    return { href: snmpInterfaceLink(menuStore.mainMenu.baseHref, nodeId, snmpIfIndex) }
+  }
+
+  return ipAddress && ipAddress !== NO_ADDRESS ? { to: ipInterfaceRoute(nodeId, ipAddress) } : {}
+}
+
+const nodeItems = computed<DetailItem[]>(() => {
   const ipLabel = getBestIpInterfaceForNode(props.node?.id || '', nodeStore.nodeToIpInterfaceMap)
-  const { baseHref } = menuStore.mainMenu
   const nodeId = props.node?.id || 0
   const nodeRoute = nodeDetailsRoute(nodeId)
 
   return [
     { label: 'Node ID', text: props.node?.id, to: nodeRoute },
     { label: 'Node Label', text: props.node?.label, to: nodeRoute },
-    { label: 'IP Address', text: ipLabel.label, link: interfaceLink(baseHref, nodeId, ipLabel.label) },
+    { label: 'IP Address', text: ipLabel.label, ...ipAddressTarget(nodeId, ipLabel.label, ipLabel.ifIndex) },
     { label: 'Monitoring Location', text: props.node?.location },
     { label: 'FS:FID', text: `${props.node?.foreignSource || EMPTY}:${props.node?.foreignId || EMPTY}` },
     { label: 'Sys Contact', text: props.node?.sysContact || EMPTY },

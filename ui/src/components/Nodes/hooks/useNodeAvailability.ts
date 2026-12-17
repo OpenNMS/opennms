@@ -55,7 +55,10 @@ export interface AvailabilityPaging {
  */
 export const useNodeAvailability = (
   nodeId: MaybeRefOrGetter<number | string | undefined>,
-  paging: MaybeRefOrGetter<AvailabilityPaging>
+  paging: MaybeRefOrGetter<AvailabilityPaging>,
+  // One interface of the node, by its stored address: the IP Interface page. A change is a full
+  // fetch, as a node change is.
+  ipAddress: MaybeRefOrGetter<string | undefined> = undefined
 ) => {
   const { isFetching, showSpinner, start: startLoading, stop: stopLoading } = useDelayedLoading()
 
@@ -158,8 +161,8 @@ export const useNodeAvailability = (
 
     try {
       const [avail, outages] = await Promise.all([
-        API.getNodeAvailabilityPercentage(String(id), start, end, pageParams()),
-        API.getNodeOutageTimeline(id, start, end)
+        API.getNodeAvailabilityPercentage(String(id), start, end, pageParams(), toValue(ipAddress)),
+        API.getNodeOutageTimeline(id, start, end, toValue(ipAddress))
       ])
 
       // Superseded by a later fetch: drop the result. The stop() below still has to run, because
@@ -192,7 +195,7 @@ export const useNodeAvailability = (
     startLoading()
 
     try {
-      const avail = await API.getNodeAvailabilityPercentage(String(id), start, end, pageParams())
+      const avail = await API.getNodeAvailabilityPercentage(String(id), start, end, pageParams(), toValue(ipAddress))
 
       if (myRequest !== requestId) {
         return
@@ -222,14 +225,14 @@ export const useNodeAvailability = (
   // feeding a new id to the existing one, so the node id never changes during that instance's life
   // and a change-only watch would never fire at all.
   watch(
-    [() => toValue(nodeId), selection, () => toValue(paging).limit, () => toValue(paging).offset],
-    ([id, sel], previous) => {
+    [() => toValue(nodeId), selection, () => toValue(paging).limit, () => toValue(paging).offset, () => toValue(ipAddress)],
+    ([id, sel, , , address], previous) => {
       if (!id) {
         return
       }
 
-      const [prevId, prevSel] = previous ?? []
-      const pagingOnly = id === prevId && sel === prevSel
+      const [prevId, prevSel, , , prevAddress] = previous ?? []
+      const pagingOnly = id === prevId && sel === prevSel && address === prevAddress
 
       if (pagingOnly && outagesCached) {
         fetchRoster(id)

@@ -15,8 +15,8 @@
             @click="downloadCsv"
           />
           <router-link
-            v-if="!isSingleGraph"
-            :to="`/resource-graphs/forecast/${label}/${definition}/${resourceId}`"
+            v-if="canLink"
+            :to="forecastLocation(linkLabel, definition, resourceId)"
             target="_blank"
           >
             <OnmsButton
@@ -27,8 +27,8 @@
             />
           </router-link>
           <router-link
-            v-if="!isSingleGraph"
-            :to="`/resource-graphs/graphs/${label}/${definition}/${resourceId}`"
+            v-if="canLink"
+            :to="singleGraphLocation(linkLabel, definition, resourceId)"
             target="_blank"
           >
             <OnmsButton
@@ -99,6 +99,7 @@ import DownloadFile from '@opennms/onms-ui/icons/action/DownloadFile.vue'
 import { PropType, computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AddToGraphCollectionDialog from '@/components/GraphCollections/AddToGraphCollectionDialog.vue'
 import useRole from '@/composables/useRole'
+import { forecastLocation, singleGraphLocation } from '@/lib/resourceGraphLinks'
 
 Chart.register(...registerables)
 Chart.register(zoomPlugin)
@@ -126,9 +127,10 @@ const props = defineProps({
     required: true,
     type: Boolean
   },
-  // The canvas and legend element ids default to label and definition, which is unique on the
-  // resource graphs page. A page that draws the same graph for the same resource more than once
-  // (a graph collection with two timespans of one graph) passes its own id.
+  // The canvas and legend element ids default to resource id and definition, which is unique on the
+  // resource graphs page; a label is not, as a link may name resources on several nodes. A page that
+  // draws the same graph for the same resource more than once (a graph collection with two timespans
+  // of one graph) passes its own id.
   canvasId: {
     type: String
   },
@@ -144,7 +146,13 @@ const props = defineProps({
   }
 })
 
-const chartId = computed(() => props.canvasId || `${props.label}-${props.definition}`)
+// The single-graph and forecast routes take the label, graph and resource id as path segments, and
+// an empty segment matches no route: a resource with no label is named by its id, and a graph with
+// no name or resource gets no link.
+const canLink = computed<boolean>(() => !props.isSingleGraph && !!props.definition && !!props.resourceId)
+const linkLabel = computed<string>(() => props.label || props.resourceId)
+
+const chartId = computed(() => props.canvasId || `${props.resourceId}-${props.definition}`)
 
 const { readOnlyRole, rolesAreLoaded } = useRole()
 const canEditCollections = computed(() => rolesAreLoaded.value && !readOnlyRole.value)
