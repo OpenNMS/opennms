@@ -1832,7 +1832,7 @@
     <jacksonVersion>1.9.14-atlassian-6</jacksonVersion>
     <jackson2Version>2.23.1</jackson2Version>
     <!-- jackson-annotations dropped its patch component as of 2.20, so it needs its own property -->
-    <jackson2AnnotationsVersion>2.22</jackson2AnnotationsVersion>
+    <jackson2AnnotationsVersion>2.23</jackson2AnnotationsVersion>
     <jmsApiVersion>2.0.1</jmsApiVersion>
     <!-- jackson-dataformat-yaml 2.21+ imports org.yaml.snakeyaml;version="[2.5,3)" -->
     <snakeyamlVersion>2.5</snakeyamlVersion>
