@@ -25,6 +25,7 @@ import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +37,7 @@ import org.opennms.core.criteria.Criteria;
 import org.opennms.core.criteria.restrictions.EqRestriction;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.dao.api.SnmpPrimaryNode;
 import org.opennms.netmgt.enlinkd.model.IpInterfaceTopologyEntity;
 import org.opennms.netmgt.enlinkd.model.NodeTopologyEntity;
 import org.opennms.netmgt.enlinkd.model.SnmpInterfaceTopologyEntity;
@@ -55,23 +57,14 @@ public class NodeTopologyServiceImpl extends TopologyServiceImpl implements Node
     private NodeDao m_nodeDao;
     @Override
     public List<Node> findAllSnmpNode() {
-        final List<Node> nodes = new ArrayList<>();
-        
-        final Criteria criteria = new Criteria(OnmsNode.class);
-        criteria.setAliases(List.of(new Alias(
-                "ipInterfaces",
-                "iface",
-                JoinType.LEFT_JOIN)));
-        criteria.addRestriction(new EqRestriction("type", NodeType.ACTIVE));
-        criteria.addRestriction(new EqRestriction("iface.snmpPrimary",
-                                                  PrimaryType.PRIMARY.getCharCode()));
-        for (final OnmsNode node : m_nodeDao.findMatching(criteria)) {
-            nodes.add(new Node(node.getId(), node.getLabel(),
-                               node.getPrimaryInterface().getIpAddress(),
-                               node.getSysObjectId(), node.getSysName(),node.getLocation() == null ? null : node.getLocation().getLocationName()));
+        // Read only the columns that the Node needs. Loading the node entities also loads the assets and the IP interfaces of each node.
+        // A node can have more than one SNMP primary interface. The first entry of each node has the most
+        // recently scanned interface, the same as OnmsNode.getPrimaryInterface().
+        final Map<Integer, Node> nodes = new LinkedHashMap<>();
+        for (final SnmpPrimaryNode n : m_nodeDao.getActiveSnmpPrimaryNodes()) {
+            nodes.putIfAbsent(n.nodeId(), new Node(n.nodeId(), n.label(), n.ipAddress(), n.sysObjectId(), n.sysName(), n.location()));
         }
-        return nodes;
-                                                                                                       
+        return new ArrayList<>(nodes.values());
     }
 
     @Override

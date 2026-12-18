@@ -44,11 +44,13 @@ import org.opennms.core.criteria.Order;
 import org.opennms.core.criteria.restrictions.EqRestriction;
 import org.opennms.core.criteria.restrictions.NeRestriction;
 import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.dao.api.SnmpPrimaryNode;
 import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsNode.NodeType;
 import org.opennms.netmgt.model.OnmsSnmpInterface;
+import org.opennms.netmgt.model.PrimaryType;
 import org.opennms.netmgt.model.SurveillanceStatus;
 import org.opennms.netmgt.model.monitoringLocations.OnmsMonitoringLocation;
 import org.slf4j.Logger;
@@ -96,6 +98,16 @@ public class NodeDaoHibernate extends AbstractDaoHibernate<OnmsNode, Integer> im
     public String getLocationForId(Integer id) {
         List<OnmsMonitoringLocation> list = findObjects(OnmsMonitoringLocation.class, "select n.location from OnmsNode as n where n.id = ?1", id);
         return list == null || list.isEmpty() ? null : list.get(0).getLocationName();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public List<SnmpPrimaryNode> getActiveSnmpPrimaryNodes() {
+        return findObjects(SnmpPrimaryNode.class, "select new " + SnmpPrimaryNode.class.getName() +
+                "(n.id, n.label, i.ipAddress, n.sysObjectId, n.sysName, n.location.locationName) " +
+                "from OnmsNode as n join n.ipInterfaces as i " +
+                "where n.type = '" + NodeType.ACTIVE.value() + "' and i.snmpPrimary = '" + PrimaryType.PRIMARY.getCharCode() + "' " +
+                "order by n.id, case when i.ipLastCapsdPoll is null then 1 else 0 end, i.ipLastCapsdPoll desc");
     }
 
     /** {@inheritDoc} */

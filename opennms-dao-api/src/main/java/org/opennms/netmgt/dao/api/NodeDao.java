@@ -58,6 +58,16 @@ public interface NodeDao extends LegacyOnmsDao<OnmsNode, Integer> {
     Map<Integer, String> getAllLabelsById();
 
     /**
+     * Gets the active nodes that have an SNMP primary interface, without loading the node entities.
+     * The list is sorted by node ID. A node with more than one SNMP primary interface is in the list one time for
+     * each interface. The most recently scanned interface comes first, the same as in
+     * {@link org.opennms.netmgt.model.OnmsNode#getPrimaryInterface()}.
+     *
+     * @return the nodes with their SNMP primary interfaces
+     */
+    List<SnmpPrimaryNode> getActiveSnmpPrimaryNodes();
+
+    /**
      * Light weight call to simply get the node label without loading the entire node.
      * 
      * @param id
