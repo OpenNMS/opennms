@@ -136,7 +136,7 @@ public class DatabaseReportIT extends OpenNMSSeleniumIT {
         }
 
         // let's wait until this file appears in the download folder
-        await().atMost(2, MINUTES).pollInterval(5, TimeUnit.SECONDS).until(reportPdfFile::exists);
+        await().atMost(2, MINUTES).pollInterval(1, TimeUnit.SECONDS).until(reportPdfFile::exists);
 
         // ensure it really has been downloaded and has a file size > 0
         Assert.assertTrue("No report was generated for report '" + reportName + "'", reportPdfFile.exists());

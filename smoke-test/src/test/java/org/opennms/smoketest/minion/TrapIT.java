@@ -103,7 +103,7 @@ public class TrapIT {
                 .until(() -> {
                     sendTrap(trapAddr);
                     try {
-                        await().atMost(30, SECONDS).pollInterval(5, SECONDS)
+                        await().atMost(30, SECONDS).pollInterval(1, SECONDS)
                                 .until(DaoUtils.countMatchingCallable(eventDao, criteria), greaterThanOrEqualTo(1));
                     } catch (final Exception e) {
                         return false;
@@ -149,10 +149,10 @@ public class TrapIT {
                 }
             }, 0, 5, TimeUnit.SECONDS);
             // Check if there is at least one alarm
-            await().atMost(2, MINUTES).pollInterval(5, SECONDS)
+            await().atMost(2, MINUTES).pollInterval(1, SECONDS)
                     .until(DaoUtils.countMatchingCallable(alarmDao, criteria), greaterThanOrEqualTo(1));
             // Check if multiple traps are getting received not just the first one
-            await().atMost(2, MINUTES).pollInterval(5, SECONDS)
+            await().atMost(2, MINUTES).pollInterval(1, SECONDS)
                     .until(DaoUtils.findMatchingCallable(alarmDao, new CriteriaBuilder(OnmsAlarm.class)
                                     .eq("uei", "uei.opennms.org/generic/traps/EnterpriseDefault")
                                     .ge("counter", 5).toCriteria()),

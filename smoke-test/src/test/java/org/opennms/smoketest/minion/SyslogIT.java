@@ -77,7 +77,7 @@ public class SyslogIT {
                 .ge("eventCreateTime", startOfTest)
                 .toCriteria();
 
-        await().atMost(1, MINUTES).pollInterval(5, SECONDS)
+        await().atMost(1, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.countMatchingCallable(eventDao, criteria), greaterThan(0));
     }
 
@@ -89,7 +89,7 @@ public class SyslogIT {
         final String sender = OpenNMSContainer.DB_ALIAS;
 
         // Wait for the minion to show up
-        await().atMost(90, SECONDS).pollInterval(5, SECONDS)
+        await().atMost(90, SECONDS).pollInterval(1, SECONDS)
                .until(DaoUtils.countMatchingCallable(stack.postgres().dao(MinionDaoHibernate.class),
                                                      new CriteriaBuilder(OnmsMinion.class)
                                                              .gt("lastUpdated", startOfTest)
@@ -101,7 +101,7 @@ public class SyslogIT {
         SyslogUtils.sendMessage(stack.minion().getSyslogAddress(), sender, 1);
 
         // Wait for the syslog message
-        await().atMost(1, MINUTES).pollInterval(5, SECONDS)
+        await().atMost(1, MINUTES).pollInterval(1, SECONDS)
                .until(DaoUtils.countMatchingCallable(stack.postgres().dao(EventDaoHibernate.class),
                                                      new CriteriaBuilder(OnmsEvent.class)
                                                              .eq("eventUei", "uei.opennms.org/vendor/cisco/syslog/SEC-6-IPACCESSLOGP/aclDeniedIPTraffic")
@@ -112,7 +112,7 @@ public class SyslogIT {
         //Wait for a new suspect
         try {
             final OnmsEvent event = await()
-                    .atMost(1, MINUTES).pollInterval(5, SECONDS)
+                    .atMost(1, MINUTES).pollInterval(1, SECONDS)
                     .until(DaoUtils.findMatchingCallable(stack.postgres().dao(EventDaoHibernate.class),
                             new CriteriaBuilder(OnmsEvent.class)
                                     .eq("eventUei", "uei.opennms.org/internal/discovery/newSuspect")
@@ -126,7 +126,7 @@ public class SyslogIT {
         }
 
         // Wait for a node to be added
-        await().atMost(1, MINUTES).pollInterval(5, SECONDS)
+        await().atMost(1, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.findMatchingCallable(stack.postgres().dao(EventDaoHibernate.class),
                         new CriteriaBuilder(OnmsEvent.class)
                                 .eq("eventUei", "uei.opennms.org/nodes/nodeAdded")
@@ -138,7 +138,7 @@ public class SyslogIT {
         SyslogUtils.sendMessage(stack.minion().getSyslogAddress(), sender, 1);
 
         // Wait for the second message with the node assigned
-        final OnmsEvent eventWithNode = await().atMost(1, MINUTES).pollInterval(5, SECONDS)
+        final OnmsEvent eventWithNode = await().atMost(1, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.findMatchingCallable(stack.postgres().dao(EventDaoHibernate.class),
                         new CriteriaBuilder(OnmsEvent.class)
                                 .eq("eventUei", "uei.opennms.org/vendor/cisco/syslog/SEC-6-IPACCESSLOGP/aclDeniedIPTraffic")

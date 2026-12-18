@@ -38,6 +38,7 @@ import org.opennms.smoketest.containers.MinionContainer;
 import org.opennms.smoketest.containers.OpenNMSContainer;
 import org.opennms.smoketest.containers.PostgreSQLContainer;
 import org.opennms.smoketest.containers.SentinelContainer;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.KafkaContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.utility.DockerImageName;
@@ -176,23 +177,27 @@ public final class OpenNMSStack implements TestRule {
         }
 
         opennmsContainer = new OpenNMSContainer(model, model.getOpenNMS());
-        chain = chain.around(opennmsContainer);
 
         final List<MinionContainer> minions = new ArrayList<>(model.getMinions().size());
         for (final MinionProfile profile : model.getMinions()) {
-            final MinionContainer minion = new MinionContainer(model, profile);
-            minions.add(minion);
-            chain = chain.around(minion);
+            minions.add(new MinionContainer(model, profile));
         }
         minionContainers = Collections.unmodifiableList(minions);
 
         final List<SentinelContainer> sentinels = new ArrayList<>(model.getSentinels().size());
         for (SentinelProfile profile : model.getSentinels()) {
-            final SentinelContainer sentinel = new SentinelContainer(model, profile);
-            sentinels.add(sentinel);
-            chain = chain.around(sentinel);
+            sentinels.add(new SentinelContainer(model, profile));
         }
         sentinelContainers = Collections.unmodifiableList(sentinels);
+
+        // Start the Minion and Sentinel containers while OpenNMS starts
+        final List<GenericContainer<?>> earlyContainers = new ArrayList<>(minions);
+        earlyContainers.addAll(sentinels);
+        final EarlyStartRule earlyStart = new EarlyStartRule(opennmsContainer, earlyContainers);
+        chain = chain.around(earlyStart).around(opennmsContainer);
+        for (final GenericContainer<?> container : earlyContainers) {
+            chain = chain.around(earlyStart.waitFor(container)).around(container);
+        }
 
         delegateTestRule = chain;
     }
