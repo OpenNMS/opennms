@@ -51,6 +51,7 @@ public class SearchPageIT extends OpenNMSSeleniumIT {
         { "field", "select:field-select", "input:field-value" }
     };
 
+    private static final By SEARCH_PAGE = By.xpath("//h1[@data-test='page-title' and normalize-space(.)='Search for Nodes']");
     private static final By NODES_PAGE = By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Nodes']");
 
     @Before
@@ -61,7 +62,7 @@ public class SearchPageIT extends OpenNMSSeleniumIT {
 
     private void openSearchPage() {
         searchPage();
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-test='page-title']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(SEARCH_PAGE));
     }
 
     @Test
