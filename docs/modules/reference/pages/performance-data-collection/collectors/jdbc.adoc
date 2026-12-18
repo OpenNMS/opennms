@@ -78,7 +78,7 @@ The configuration is split into sources:
 
 * The source `default` holds what used to be `jdbc-datacollection-config.xml`.
 * Every former file `jdbc-datacollection.d/<name>.xml` became a source named `<name>`, such as `postgresql` or `mysql`.
-* A source holds JDBC collections and an RRD repository.
+* A source holds JDBC collections.
 * A collection holds the RRD step and round robin archives, and the SQL queries to run.
 * A query holds the SQL statement and the result columns to store.
 
@@ -86,7 +86,7 @@ A collectd service selects one collection through its `collection` parameter.
 The collector merges all sources into one list: `default` first, then the other sources sorted by ID.
 A collection name must therefore be unique across all sources.
 If a collection name appears in more than one source, the collector uses the first one and ignores the others; the web UI marks an ignored collection.
-The collector uses the RRD repository of the first source that sets one, normally `default`, for all collections.
+The collector writes all collections to `$\{rrd.base.dir}/snmp/`, the same directory as SNMP data collection, because graphs read RRD files only below `rrd.base.dir`, which is set in `opennms.properties`.
 
 The collector reads the configuration on every collection, so a saved change applies from the next collection on; no reload or restart is needed.
 
@@ -113,7 +113,7 @@ Upload a file to store it as a source: an XML file in the format of the former `
 The source ID is taken from the *Source id* field or, when it is empty, from the file name; a timestamp suffix of an archived file, such as `mysql.xml.20261110120000`, is removed.
 An existing source is replaced only when *Replace an existing source* is enabled.
 
-The page of a source shows its RRD repository, which you can change, and its collections.
+The page of a source shows its collections.
 Use *Download XML* or *Download JSON* to download the source as a file, and *Delete source* to delete it.
 For each collection, the *Used by* column lists the collectd services that use it, as `package/service`.
 A collection that is ignored because an earlier source defines a collection of the same name is marked `Ignored: also defined in '<source>'`.
@@ -155,6 +155,8 @@ For example, `my db.xml` becomes `my_db`.
 Of several collections with the same name, only the first is imported, as the collector only used the first one.
 The log names each collection that was left out and the reason.
 * An alias longer than 19 characters is imported as is, and the log shows a warning: RRD files store it truncated to 19 characters, as before.
+* The `rrdRepository` attribute is still read but no longer used: the collector writes to `$\{rrd.base.dir}/snmp/`.
+If a file sets a different directory, the log shows a warning; move the existing RRD files there, or set `rrd.base.dir` so that the two paths are the same.
 * A file that does not follow the schema `jdbc-datacollection.xsd` is not imported, and the upgrade continues.
 The log names the file and the error, and the file stays in `$\{OPENNMS_HOME}/etc/`.
 Correct the file and upload it on the *Import* tab of the web UI or with the REST API.

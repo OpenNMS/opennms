@@ -54,6 +54,9 @@ public class JdbcDataCollectionConfigValidator implements ConfigValidator {
     /** the JSON key of the collections, see {@link JdbcDataCollectionConfig} */
     static final String COLLECTIONS = "jdbc-collection";
 
+    /** the JSON key of the former RRD repository, see {@link JdbcDataCollectionConfig} */
+    static final String RRD_REPOSITORY = "rrdRepository";
+
     @Override
     public String getConfigName() {
         return JdbcDataCollectionConfigDaoCm.CONFIG_NAME;
@@ -92,6 +95,7 @@ public class JdbcDataCollectionConfigValidator implements ConfigValidator {
     @Override
     public JSONObject prepareImport(final ConfigUpdateInfo info) {
         final JSONObject json = info.getConfigJson();
+        warnIfCustomRrdRepository(info.getConfigId(), json == null ? null : json.optString(RRD_REPOSITORY, null));
         final JSONArray collections = json == null ? null : json.optJSONArray(COLLECTIONS);
         if (collections == null) {
             return json;
@@ -127,5 +131,19 @@ public class JdbcDataCollectionConfigValidator implements ConfigValidator {
         final JSONObject result = new JSONObject(json.toString());
         result.put(COLLECTIONS, kept);
         return result;
+    }
+
+    /**
+     * The collector now always writes to {@link JdbcDataCollectionConfig#rrdBaseDir()}. Write a warning when the
+     * former file points to a different directory, because the existing RRD files stay in that directory.
+     */
+    private static void warnIfCustomRrdRepository(final String configId, final String rrdRepository) {
+        if (JdbcDataCollectionConfig.isCustomRrdRepository(rrdRepository)) {
+            final String expected = JdbcDataCollectionConfig.rrdBaseDir();
+            LOG.warn("JDBC data collection configuration {} sets rrdRepository=\"{}\". JDBC data collection now writes to {}, "
+                    + "which comes from rrd.base.dir in opennms.properties. "
+                    + "Move the existing RRD files to {}, or set rrd.base.dir so that the two paths are the same.",
+                    configId, rrdRepository, expected, expected);
+        }
     }
 }

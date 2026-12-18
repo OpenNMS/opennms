@@ -10,7 +10,6 @@ vi.mock('@/services', () => ({
     getJdbcSource: vi.fn(),
     getJdbcDataCollectionMetadata: vi.fn(),
     createJdbcSource: vi.fn(),
-    updateJdbcSource: vi.fn(),
     deleteJdbcSource: vi.fn(),
     createJdbcCollection: vi.fn(),
     updateJdbcCollection: vi.fn(),
@@ -32,7 +31,6 @@ const collection = (name: string, queryNames: string[] = []): JdbcCollection => 
 
 const source = (overrides: Partial<JdbcSource> = {}): JdbcSource => ({
   id: 'mysql',
-  rrdRepository: '/rrd',
   collections: [collection('MySQL', ['q1', 'q2'])],
   version: 'v1',
   ...overrides
@@ -153,20 +151,21 @@ describe('jdbcDataCollectionStore', () => {
   test('creates a source without collections and refreshes the list', async () => {
     vi.mocked(API.createJdbcSource).mockResolvedValue(ok() as never)
 
-    await store.createSource({ id: ' custom ', rrdRepository: '/rrd', collections: [collection('x')] })
+    await store.createSource({ id: ' custom ', collections: [collection('x')] })
 
-    expect(API.createJdbcSource).toHaveBeenCalledWith({ id: 'custom', rrdRepository: '/rrd', collections: [] })
+    expect(API.createJdbcSource).toHaveBeenCalledWith({ id: 'custom', collections: [] })
     expect(API.getJdbcSources).toHaveBeenCalled()
   })
 
   test('reports a failed refresh after a successful write in errors', async () => {
     store.currentSource = source()
-    vi.mocked(API.updateJdbcSource).mockResolvedValue(ok() as never)
+    vi.mocked(API.createJdbcCollection).mockResolvedValue(ok() as never)
+    vi.mocked(API.getJdbcSource).mockResolvedValue(ok(source()) as never)
     vi.mocked(API.getJdbcSources).mockResolvedValue(fail('list failed') as never)
 
-    const result = await store.updateRepository('/var/rrd')
+    const result = await store.createCollection(collection('Custom'))
 
-    expect(API.updateJdbcSource).toHaveBeenCalledWith(expect.objectContaining({ id: 'mysql', rrdRepository: '/var/rrd', version: 'v1' }))
+    expect(API.createJdbcCollection).toHaveBeenCalledWith('mysql', expect.objectContaining({ name: 'Custom' }), 'v1')
     expect(result.success).toBe(true)
     expect(result.errors).toEqual(['list failed'])
   })

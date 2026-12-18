@@ -55,16 +55,12 @@ export interface JdbcCollection {
 
 export interface JdbcSourceSummary {
   id: string
-  rrdRepository?: string
   collectionCount: number
   collectionNames: string[]
 }
 
 export interface JdbcSource {
   id: string
-  rrdRepository?: string
-  /** Read only: the repository the collector actually uses for all collections. */
-  effectiveRrdRepository?: string
   collections: JdbcCollection[]
   /** The ETag of the source; sent back as If-Match. */
   version?: string
@@ -74,14 +70,12 @@ export interface JdbcDataCollectionMetadata {
   attributeTypes: string[]
   ifTypes: string[]
   resourceTypes: string[]
-  defaultRrdRepository: string
   defaultRrdStep: number
   defaultRras: string[]
 }
 
 export interface JdbcSourceErrors {
   id?: string
-  rrdRepository?: string
 }
 
 export interface JdbcCollectionErrors {

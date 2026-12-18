@@ -23,7 +23,6 @@
 /** Field hints of the JDBC data collection editor, shown by FormField :info. */
 export const JDBC_FIELD_HINTS = {
   sourceId: 'Identifies the source. The former jdbc-datacollection.d/<id>.xml files became sources of that id.',
-  rrdRepository: 'Directory the collected values are written to. The collector uses the repository of the first source that sets one, normally \'default\', for all collections.',
   collectionName: 'Selected by the \'collection\' parameter of a JdbcCollector service in collectd. Must be unique across all sources.',
   rrdStep: 'Interval in seconds the RRD files expect values at; usually the collection interval of the service.',
   rras: 'Round robin archives of new RRD files, e.g. RRA:AVERAGE:0.5:1:2016. Existing files keep their archives.',

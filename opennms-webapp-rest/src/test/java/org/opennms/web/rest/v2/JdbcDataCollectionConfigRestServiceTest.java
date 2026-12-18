@@ -116,7 +116,6 @@ public class JdbcDataCollectionConfigRestServiceTest {
             final JdbcSourceDto source = (JdbcSourceDto) response.getEntity();
             assertNotNull(source.getVersion());
             assertEquals(source.getVersion(), response.getEntityTag().getValue());
-            assertEquals("${install.share.dir}/rrd/snmp/", source.getEffectiveRrdRepository());
 
             final JdbcCollectionDto collection = source.getCollections().get(0);
             assertEquals("PostgreSQL", collection.getName());
@@ -171,13 +170,12 @@ public class JdbcDataCollectionConfigRestServiceTest {
     public void createsAnEmptySource() {
         final JdbcSourceDto source = new JdbcSourceDto();
         source.setId("custom");
-        source.setRrdRepository("/tmp/rrd");
         try (Response response = restService.createSource(source, adminContext())) {
             assertEquals(201, response.getStatus());
             assertEquals("jdbc-datacollection/sources/custom", response.getLocation().toString());
         }
         assertTrue(dao.getConfigIds().contains("custom"));
-        assertEquals("/tmp/rrd", dao.getConfig("custom").getRrdRepository());
+        assertNull(dao.getConfig("custom").getRrdRepository());
     }
 
     @Test
@@ -204,26 +202,14 @@ public class JdbcDataCollectionConfigRestServiceTest {
     }
 
     @Test
-    public void updatesTheRepositoryOfASource() {
-        final JdbcSourceDto source = new JdbcSourceDto();
-        source.setRrdRepository(" /var/rrd ");
-        assertStatus(204, restService.updateSource("mysql", source, quoted(version("mysql")), adminContext()));
-        assertEquals("/var/rrd", dao.getConfig("mysql").getRrdRepository());
-        assertEquals("the collections are kept", 1, dao.getConfig("mysql").getJdbcDataCollections().size());
-    }
-
-    @Test
     public void refusesAWriteWithAStaleVersion() {
         final String stale = version("mysql");
-        final JdbcSourceDto source = new JdbcSourceDto();
-        source.setRrdRepository("/var/rrd");
-        assertStatus(204, restService.updateSource("mysql", source, quoted(stale), adminContext()));
+        assertStatus(201, restService.createCollection("mysql", collection("Custom"), quoted(stale), adminContext()));
 
-        source.setRrdRepository("/var/other");
-        assertStatus(412, restService.updateSource("mysql", source, quoted(stale), adminContext()));
+        assertStatus(412, restService.createCollection("mysql", collection("Other"), quoted(stale), adminContext()));
         assertStatus(412, restService.deleteCollection("mysql", "MySQL-Global-Stats", quoted(stale), adminContext()));
         assertStatus(412, restService.deleteSource("mysql", quoted(stale), adminContext()));
-        assertEquals("/var/rrd", dao.getConfig("mysql").getRrdRepository());
+        assertEquals(2, dao.getConfig("mysql").getJdbcDataCollections().size());
     }
 
     @Test
@@ -333,7 +319,10 @@ public class JdbcDataCollectionConfigRestServiceTest {
             assertEquals(String.valueOf(response.getEntity()), 200, response.getStatus());
             assertEquals("oracle", ((JdbcSourceSummaryDto) response.getEntity()).getId());
         }
-        assertEquals(JaxbUtils.marshal(shipped("jdbc-datacollection.d/oracle.xml")), JaxbUtils.marshal(dao.getConfig("oracle")));
+        // the collector ignores the repository, so the upload drops it
+        final JdbcDataCollectionConfig expected = shipped("jdbc-datacollection.d/oracle.xml");
+        expected.setRrdRepository(null);
+        assertEquals(JaxbUtils.marshal(expected), JaxbUtils.marshal(dao.getConfig("oracle")));
     }
 
     @Test
@@ -357,7 +346,18 @@ public class JdbcDataCollectionConfigRestServiceTest {
             assertEquals(200, response.getStatus());
             assertEquals("the id of the body wins over the file name", "postgresql", ((JdbcSourceSummaryDto) response.getEntity()).getId());
         }
-        assertEquals(JaxbUtils.marshal(shipped("jdbc-datacollection.d/postgresql.xml")), JaxbUtils.marshal(dao.getConfig("postgresql")));
+        // the collector ignores the repository, so the download leaves it out
+        final JdbcDataCollectionConfig expected = shipped("jdbc-datacollection.d/postgresql.xml");
+        expected.setRrdRepository(null);
+        assertEquals(JaxbUtils.marshal(expected), JaxbUtils.marshal(dao.getConfig("postgresql")));
+    }
+
+    /** A JSON download of an earlier version carries the repository fields, which are now ignored. */
+    @Test
+    public void uploadsAJsonDownloadWithTheFormerRepositoryFields() {
+        final String json = "{\"id\":\"old\",\"rrdRepository\":\"/var/rrd\",\"effectiveRrdRepository\":\"/var/rrd\",\"collections\":[]}";
+        assertStatus(200, restService.uploadSource(attachment(json, "old.json"), null, false, adminContext()));
+        assertNull(dao.getConfig("old").getRrdRepository());
     }
 
     @Test

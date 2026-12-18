@@ -25,7 +25,6 @@ vi.mock('vue-router', () => ({
 
 const source = (): JdbcSource => ({
   id: 'mysql',
-  rrdRepository: '/rrd',
   version: 'v1',
   collections: [{
     name: 'MySQL',

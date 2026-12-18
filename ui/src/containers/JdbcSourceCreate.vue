@@ -19,16 +19,6 @@
         @update:modelValue="draft.id = String($event ?? '')"
       />
     </FormField>
-    <div class="spacer"></div>
-    <FormField label="RRD repository" for="jdbc-source-repository" :info="JDBC_FIELD_HINTS.rrdRepository">
-      <OnmsInputText
-        inputId="jdbc-source-repository"
-        data-test="jdbc-source-edit-repository"
-        :modelValue="draft.rrdRepository"
-        fluid
-        @update:modelValue="draft.rrdRepository = String($event ?? '')"
-      />
-    </FormField>
   </ThresholdEditPage>
 </template>
 
@@ -55,8 +45,7 @@ const draft = ref<JdbcSource>(getDefaultSource())
 const errors = computed(() => validateSource(draft.value, store.sourceIds))
 
 onMounted(async () => {
-  await Promise.all([store.fetchSources(), store.fetchMetadata()])
-  draft.value = { ...getDefaultSource(store.metadata), id: draft.value.id }
+  await store.fetchSources()
 })
 
 const goBack = () => {

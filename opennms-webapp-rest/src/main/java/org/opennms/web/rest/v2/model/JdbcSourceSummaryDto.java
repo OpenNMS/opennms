@@ -32,9 +32,6 @@ public class JdbcSourceSummaryDto {
     @Schema(description = "Id of the source. `default` is the former `jdbc-datacollection-config.xml`, every other id a former file of `jdbc-datacollection.d/`.", example = "postgresql")
     private String id;
 
-    @Schema(description = "Directory the collected data is written to.", example = "${install.share.dir}/rrd/snmp/")
-    private String rrdRepository;
-
     @Schema(description = "Number of collections in the source.", example = "1")
     private Integer collectionCount;
 
@@ -47,14 +44,6 @@ public class JdbcSourceSummaryDto {
 
     public void setId(final String id) {
         this.id = id;
-    }
-
-    public String getRrdRepository() {
-        return rrdRepository;
-    }
-
-    public void setRrdRepository(final String rrdRepository) {
-        this.rrdRepository = rrdRepository;
     }
 
     public Integer getCollectionCount() {

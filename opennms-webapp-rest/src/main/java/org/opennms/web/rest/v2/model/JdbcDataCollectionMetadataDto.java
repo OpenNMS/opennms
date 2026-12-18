@@ -38,9 +38,6 @@ public class JdbcDataCollectionMetadataDto {
     @Schema(description = "Names of the resource types defined on this system.")
     private List<String> resourceTypes = new ArrayList<>();
 
-    @Schema(description = "Repository of a new source.")
-    private String defaultRrdRepository;
-
     @Schema(description = "RRD step of a new collection.")
     private Integer defaultRrdStep;
 
@@ -69,14 +66,6 @@ public class JdbcDataCollectionMetadataDto {
 
     public void setResourceTypes(final List<String> resourceTypes) {
         this.resourceTypes = resourceTypes;
-    }
-
-    public String getDefaultRrdRepository() {
-        return defaultRrdRepository;
-    }
-
-    public void setDefaultRrdRepository(final String defaultRrdRepository) {
-        this.defaultRrdRepository = defaultRrdRepository;
     }
 
     public Integer getDefaultRrdStep() {

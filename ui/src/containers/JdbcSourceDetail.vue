@@ -30,27 +30,6 @@
         </div>
       </div>
 
-      <TableCard class="jdbc-card repository">
-        <FormField label="RRD repository" for="jdbc-source-repository" :info="JDBC_FIELD_HINTS.rrdRepository" :hint="repositoryHint">
-          <div class="repository-row">
-            <OnmsInputText
-              inputId="jdbc-source-repository"
-              data-test="jdbc-source-repository"
-              :modelValue="repository"
-              fluid
-              @update:modelValue="repository = String($event ?? '')"
-            />
-            <OnmsButton
-              data-test="jdbc-source-repository-save"
-              :disabled="repository.trim() === (source.rrdRepository ?? '') || isSaving"
-              @click="onSaveRepository"
-            >
-              Save
-            </OnmsButton>
-          </div>
-        </FormField>
-      </TableCard>
-
       <JdbcCollectionsTable :source="source" />
 
       <OnmsConfirmationDialog
@@ -83,20 +62,17 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EmptyList from '@/components/Common/EmptyList.vue'
-import FormField from '@/components/Common/FormField.vue'
-import TableCard from '@/components/Common/TableCard.vue'
 import JdbcCollectionsTable from '@/components/JdbcDataCollection/JdbcCollectionsTable.vue'
 import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useDownload from '@/composables/useDownload'
-import { JDBC_FIELD_HINTS } from '@/lib/jdbcDataCollectionHelpText'
 import { JDBC_HOME_PATH, JDBC_SOURCES_TAB_PATH, valueFromParam } from '@/lib/jdbcDataCollectionRoutes'
 import { DEFAULT_SOURCE_ID } from '@/lib/jdbcDataCollectionValidator'
 import API from '@/services'
 import { useJdbcDataCollectionStore } from '@/stores/jdbcDataCollectionStore'
 import { useMenuStore } from '@/stores/menuStore'
 import { BreadCrumb } from '@/types'
-import { OnmsButton, OnmsConfirmationDialog, OnmsIcon, OnmsInputText } from '@opennms/onms-ui'
+import { OnmsButton, OnmsConfirmationDialog, OnmsIcon } from '@opennms/onms-ui'
 import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
 
 const route = useRoute()
@@ -107,9 +83,7 @@ const { report, showError } = useActionFeedback()
 const { downloadFile } = useDownload()
 
 const isLoaded = ref(false)
-const isSaving = ref(false)
 const isDeleteConfirmVisible = ref(false)
-const repository = ref('')
 
 const sourceId = computed(() => valueFromParam(route.params.id))
 const source = computed(() => (store.currentSource?.id === sourceId.value ? store.currentSource : null))
@@ -121,18 +95,6 @@ const breadcrumbs = computed<BreadCrumb[]>(() => ([
   { label: 'JDBC Data Collection', to: JDBC_HOME_PATH },
   { label: sourceId.value, to: '#', position: 'last' }
 ]))
-
-/** The collector uses one repository for all collections; say so when it is not this one. */
-const repositoryHint = computed(() => {
-  const effective = source.value?.effectiveRrdRepository
-  return effective && effective !== (source.value?.rrdRepository ?? '')
-    ? `The collector currently uses '${effective}' for all collections.`
-    : undefined
-})
-
-watch(source, (value) => {
-  repository.value = value?.rrdRepository ?? ''
-}, { immediate: true })
 
 const load = async () => {
   isLoaded.value = false
@@ -148,14 +110,6 @@ const load = async () => {
 onMounted(load)
 
 watch(sourceId, load)
-
-const onSaveRepository = async () => {
-  isSaving.value = true
-  const result = await store.updateRepository(repository.value.trim())
-  isSaving.value = false
-
-  report(result, 'RRD repository saved.')
-}
 
 const onDownload = async (isXml: boolean) => {
   const response = await API.downloadJdbcSource(sourceId.value, isXml)
@@ -206,19 +160,6 @@ const onDelete = async () => {
       display: flex;
       gap: 0.5em;
     }
-  }
-
-  .jdbc-card {
-    padding: 25px;
-    border: 1px solid var(--p-content-border-color);
-    border-radius: 5px;
-  }
-
-  .repository-row {
-    display: flex;
-    align-items: center;
-    gap: 0.5em;
-    max-width: 50em;
   }
 }
 </style>

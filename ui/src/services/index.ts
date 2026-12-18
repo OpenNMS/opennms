@@ -141,7 +141,6 @@ import {
   getJdbcSource,
   getJdbcSources,
   updateJdbcCollection,
-  updateJdbcSource,
   uploadJdbcSource
 } from './jdbcDataCollectionService'
 import { deleteMinion, getCoreVersion, getMinion, getMinionNodeIds, listMinions } from './minionAdminService'
@@ -225,7 +224,6 @@ export default {
   getJdbcSource,
   getJdbcSources,
   updateJdbcCollection,
-  updateJdbcSource,
   uploadJdbcSource,
   createThresholdGroup,
   createThreshdPackage,

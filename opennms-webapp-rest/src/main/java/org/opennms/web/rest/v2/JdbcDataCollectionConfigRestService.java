@@ -91,7 +91,6 @@ public class JdbcDataCollectionConfigRestService implements JdbcDataCollectionCo
     static final String COLLECTION_PARAMETER = "collection";
 
     private static final String JDBC_COLLECTOR_CLASS = "JdbcCollector";
-    private static final String DEFAULT_RRD_REPOSITORY = "${install.share.dir}/rrd/snmp/";
     private static final int DEFAULT_RRD_STEP = 300;
     private static final List<String> DEFAULT_RRAS = List.of(
             "RRA:AVERAGE:0.5:1:2016",
@@ -161,7 +160,6 @@ public class JdbcDataCollectionConfigRestService implements JdbcDataCollectionCo
 
             final JdbcSourceDto dto = JdbcDataCollectionConfigMapper.toDto(sourceId, config);
             dto.setVersion(etag);
-            dto.setEffectiveRrdRepository(jdbcDataCollectionConfigDao.getConfig().getRrdRepository());
             for (final JdbcCollectionDto collection : dto.getCollections()) {
                 decorate(sourceId, collection);
             }
@@ -205,7 +203,6 @@ public class JdbcDataCollectionConfigRestService implements JdbcDataCollectionCo
         dto.setAttributeTypes(Arrays.stream(AttributeType.values()).map(AttributeType::getName).collect(Collectors.toList()));
         dto.setIfTypes(IF_TYPES);
         dto.setResourceTypes(resourceTypeNames());
-        dto.setDefaultRrdRepository(DEFAULT_RRD_REPOSITORY);
         dto.setDefaultRrdStep(DEFAULT_RRD_STEP);
         dto.setDefaultRras(DEFAULT_RRAS);
         return Response.ok(dto).build();
@@ -256,28 +253,6 @@ public class JdbcDataCollectionConfigRestService implements JdbcDataCollectionCo
             jdbcDataCollectionConfigDao.createConfig(sourceId, config);
             return Response.created(URI.create("jdbc-datacollection/sources/" + sourceId)).build();
         }, "create source " + sourceId);
-    }
-
-    @Override
-    public Response updateSource(final String sourceId, final JdbcSourceDto source, final String ifMatch,
-                                 final SecurityContext securityContext) {
-        if (source == null) {
-            return badRequest("The source is required.");
-        }
-        return locked(() -> {
-            if (!exists(sourceId)) {
-                return unknownSource(sourceId);
-            }
-            final JdbcDataCollectionConfig config = jdbcDataCollectionConfigDao.copyOfConfig(sourceId);
-            final Response stale = checkIfMatch(sourceId, config, ifMatch);
-            if (stale != null) {
-                return stale;
-            }
-            final String repository = source.getRrdRepository();
-            config.setRrdRepository(repository == null || repository.trim().isEmpty() ? null : repository.trim());
-            jdbcDataCollectionConfigDao.replaceConfig(sourceId, config);
-            return Response.noContent().build();
-        }, "update source " + sourceId);
     }
 
     @Override

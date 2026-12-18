@@ -103,15 +103,6 @@ export const createJdbcSource = async (source: JdbcSource): Promise<ValidationRe
   }
 }
 
-export const updateJdbcSource = async (source: JdbcSource): Promise<ValidationResult> => {
-  try {
-    await v2.put(sourcePath(source.id), source, ifMatchHeaders(source.version))
-    return createSuccessResponse()
-  } catch (error) {
-    return failure(error, `Failed to save JDBC data collection source '${source.id}'.`)
-  }
-}
-
 export const deleteJdbcSource = async (id: string, version?: string): Promise<ValidationResult> => {
   try {
     await v2.delete(sourcePath(id), ifMatchHeaders(version))

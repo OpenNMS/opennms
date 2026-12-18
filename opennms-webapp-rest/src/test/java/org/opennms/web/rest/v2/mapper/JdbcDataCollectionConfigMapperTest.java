@@ -75,6 +75,8 @@ public class JdbcDataCollectionConfigMapperTest {
 
         final JdbcSourceDto dto = JdbcDataCollectionConfigMapper.toDto("id", config);
         assertNull(JdbcDataCollectionConfigValidator.validateSource(dto));
+        // the collector ignores the repository, so the DTO leaves it out
+        config.setRrdRepository(null);
         assertEquals(JaxbUtils.marshal(config), JaxbUtils.marshal(JdbcDataCollectionConfigMapper.toEntity(dto)));
     }
 

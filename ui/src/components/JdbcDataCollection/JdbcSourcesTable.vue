@@ -23,11 +23,6 @@
           <span data-test="jdbc-source-collections">{{ data.collectionNames.length ? data.collectionNames.join(', ') : '--' }}</span>
         </template>
       </OnmsColumn>
-      <OnmsColumn header="RRD repository">
-        <template #body="{ data }">
-          <span>{{ data.rrdRepository || '--' }}</span>
-        </template>
-      </OnmsColumn>
       <OnmsColumn header="Actions">
         <template #body="{ data }">
           <OnmsIconButton

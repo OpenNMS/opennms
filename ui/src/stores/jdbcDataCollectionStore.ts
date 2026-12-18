@@ -40,7 +40,6 @@ const FALLBACK_METADATA: JdbcDataCollectionMetadata = {
   attributeTypes: ['gauge', 'counter', 'string'],
   ifTypes: ['ignore', 'all'],
   resourceTypes: [],
-  defaultRrdRepository: '${install.share.dir}/rrd/snmp/',
   defaultRrdStep: 300,
   defaultRras: [
     'RRA:AVERAGE:0.5:1:2016',
@@ -70,9 +69,8 @@ export const getDefaultCollection = (metadata: JdbcDataCollectionMetadata = FALL
   queries: []
 })
 
-export const getDefaultSource = (metadata: JdbcDataCollectionMetadata = FALLBACK_METADATA): JdbcSource => ({
+export const getDefaultSource = (): JdbcSource => ({
   id: '',
-  rrdRepository: metadata.defaultRrdRepository,
   collections: []
 })
 
@@ -173,16 +171,6 @@ export const useJdbcDataCollectionStore = defineStore('jdbcDataCollectionStore',
       return list.success ? result : { ...result, errors: [list.message] }
     }
     return result
-  }
-
-  const updateRepository = async (rrdRepository: string): Promise<ValidationResult> => {
-    if (!currentSource.value) {
-      return createFailureResult('No JDBC data collection source is loaded.')
-    }
-
-    const id = currentSource.value.id
-    const result = await API.updateJdbcSource({ ...cloneState(currentSource.value), rrdRepository })
-    return result.success ? refreshAfterWrite(id, result) : reloadAfterConflict(id, result)
   }
 
   const deleteSource = async (id: string, version?: string): Promise<ValidationResult> => {
@@ -306,7 +294,6 @@ export const useJdbcDataCollectionStore = defineStore('jdbcDataCollectionStore',
     fetchMetadata,
     takenCollectionNames,
     createSource,
-    updateRepository,
     deleteSource,
     createCollection,
     saveCollection,

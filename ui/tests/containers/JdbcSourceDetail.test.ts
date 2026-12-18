@@ -24,8 +24,6 @@ vi.mock('vue-router', () => ({
 
 const source = (id: string): JdbcSource => ({
   id,
-  rrdRepository: '/own',
-  effectiveRrdRepository: '/effective',
   version: 'v1',
   collections: [
     { name: 'MySQL', rrdStep: 300, rras: [], queries: [], usedBy: ['example1/MySQL'], shadowedBy: null },
@@ -57,7 +55,6 @@ describe('JdbcSourceDetail.vue', () => {
       return ok
     })
     store.fetchSources = vi.fn().mockResolvedValue(ok)
-    store.updateRepository = vi.fn().mockResolvedValue(ok)
     store.deleteSource = vi.fn().mockResolvedValue(ok)
   })
 
@@ -74,23 +71,10 @@ describe('JdbcSourceDetail.vue', () => {
     expect(wrapper.findAll('[data-test="jdbc-collection-shadowed"]')).toHaveLength(1)
   })
 
-  it('says which repository the collector really uses', async () => {
+  it('has no RRD repository to edit; the collector writes below rrd.base.dir', async () => {
     await mountComponent()
 
-    expect(wrapper.text()).toContain('The collector currently uses \'/effective\' for all collections.')
-  })
-
-  it('saves a changed repository', async () => {
-    await mountComponent()
-    const saveButton = wrapper.find('[data-test="jdbc-source-repository-save"]')
-    expect(saveButton.attributes('disabled')).toBeDefined()
-
-    await wrapper.find('[data-test="jdbc-source-repository"]').setValue(' /var/rrd ')
-    await saveButton.trigger('click')
-    await flushPromises()
-
-    expect(store.updateRepository).toHaveBeenCalledWith('/var/rrd')
-    expect(showSnackBarMock).toHaveBeenCalledWith(expect.objectContaining({ msg: 'RRD repository saved.' }))
+    expect(wrapper.find('[data-test="jdbc-source-repository"]').exists()).toBe(false)
   })
 
   it('deletes the source after confirmation', async () => {

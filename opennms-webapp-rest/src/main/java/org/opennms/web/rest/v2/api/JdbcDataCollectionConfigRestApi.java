@@ -100,7 +100,6 @@ public interface JdbcDataCollectionConfigRestApi {
     String SOURCE_JSON_EXAMPLE = """
             {
               "id": "postgresql",
-              "rrdRepository": "${install.share.dir}/rrd/snmp/",
               "collections": []
             }""";
 
@@ -164,31 +163,6 @@ public interface JdbcDataCollectionConfigRestApi {
                             examples = @ExampleObject(value = "JDBC data collection source 'postgresql' already exists.")))
     })
     Response createSource(JdbcSourceDto source, @Context SecurityContext securityContext);
-
-    @PUT
-    @Path("sources/{sourceId}")
-    @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    @Operation(summary = "Update the settings of a source",
-            description = """
-        Update the RRD repository of a source. Requires ROLE_ADMIN. The collections and the id in the body are
-        ignored: collections are written through their own resources, and a source cannot be renamed.""",
-            operationId = "updateJdbcSource")
-    @RequestBody(required = true, description = "The source; only `rrdRepository` is used.",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = JdbcSourceDto.class)))
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Source updated. No response body."),
-            @ApiResponse(responseCode = "400", description = "Missing body or a failed validation rule.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
-            @ApiResponse(responseCode = "404", description = "No source with that id exists.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
-            @ApiResponse(responseCode = "412", description = "The source changed since the `If-Match` version was read.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
-    })
-    Response updateSource(@Parameter(description = "Id of the source.", example = "postgresql") @PathParam("sourceId") String sourceId,
-                          JdbcSourceDto source,
-                          @Parameter(description = "ETag of the source as returned by a previous GET.") @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
-                          @Context SecurityContext securityContext);
 
     @DELETE
     @Path("sources/{sourceId}")

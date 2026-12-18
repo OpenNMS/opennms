@@ -24,19 +24,20 @@ package org.opennms.web.rest.v2.model;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.codehaus.jackson.annotate.JsonIgnoreProperties;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * The repository fields are ignored, so that a JSON download of an earlier version still uploads: the collector
+ * always writes to {@code ${rrd.base.dir}/snmp/}.
+ */
 @Schema(description = "A JDBC data collection source with all of its collections.")
+@JsonIgnoreProperties({"rrdRepository", "effectiveRrdRepository"})
 public class JdbcSourceDto {
 
     @Schema(description = "Id of the source; letters, digits, `.`, `_` and `-`.", example = "postgresql")
     private String id;
-
-    @Schema(description = "Directory the collected data is written to.", example = "${install.share.dir}/rrd/snmp/")
-    private String rrdRepository;
-
-    @Schema(description = "Read only: the repository the collector actually uses. The collector uses the repository of the first source that sets one, normally `default`, for all collections.", example = "${install.share.dir}/rrd/snmp/")
-    private String effectiveRrdRepository;
 
     @Schema(description = "The collections, in stored order.")
     private List<JdbcCollectionDto> collections = new ArrayList<>();
@@ -50,22 +51,6 @@ public class JdbcSourceDto {
 
     public void setId(final String id) {
         this.id = id;
-    }
-
-    public String getRrdRepository() {
-        return rrdRepository;
-    }
-
-    public void setRrdRepository(final String rrdRepository) {
-        this.rrdRepository = rrdRepository;
-    }
-
-    public String getEffectiveRrdRepository() {
-        return effectiveRrdRepository;
-    }
-
-    public void setEffectiveRrdRepository(final String effectiveRrdRepository) {
-        this.effectiveRrdRepository = effectiveRrdRepository;
     }
 
     public List<JdbcCollectionDto> getCollections() {

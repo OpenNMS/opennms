@@ -52,7 +52,6 @@ public final class JdbcDataCollectionConfigMapper {
     public static JdbcSourceSummaryDto toSummaryDto(final String id, final JdbcDataCollectionConfig config) {
         final JdbcSourceSummaryDto dto = new JdbcSourceSummaryDto();
         dto.setId(id);
-        dto.setRrdRepository(config.getRrdRepository());
         dto.setCollectionCount(config.getJdbcDataCollections().size());
         dto.setCollectionNames(config.getJdbcDataCollections().stream()
                 .map(JdbcDataCollection::getName)
@@ -61,13 +60,12 @@ public final class JdbcDataCollectionConfigMapper {
     }
 
     /**
-     * @return the source without the read-only fields ({@code version}, {@code effectiveRrdRepository},
+     * @return the source without the read-only fields ({@code version},
      *         {@code usedBy}, {@code shadowedBy}), which the caller fills in
      */
     public static JdbcSourceDto toDto(final String id, final JdbcDataCollectionConfig config) {
         final JdbcSourceDto dto = new JdbcSourceDto();
         dto.setId(id);
-        dto.setRrdRepository(config.getRrdRepository());
         dto.setCollections(config.getJdbcDataCollections().stream()
                 .map(JdbcDataCollectionConfigMapper::toDto)
                 .collect(Collectors.toList()));
@@ -113,7 +111,6 @@ public final class JdbcDataCollectionConfigMapper {
 
     public static JdbcDataCollectionConfig toEntity(final JdbcSourceDto dto) {
         final JdbcDataCollectionConfig config = new JdbcDataCollectionConfig();
-        config.setRrdRepository(blankToNull(dto.getRrdRepository()));
         final List<JdbcDataCollection> collections = new ArrayList<>();
         if (dto.getCollections() != null) {
             dto.getCollections().forEach(collection -> collections.add(toEntity(collection)));

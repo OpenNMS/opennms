@@ -25,6 +25,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.io.File;
 import java.io.Serializable;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -65,6 +67,32 @@ public class JdbcDataCollectionConfig implements Serializable, Comparable<JdbcDa
         m_jdbcDataCollections = jdbcDataCollections;
     }
     
+    /**
+     * The directory the collector writes to: {@code ${rrd.base.dir}/snmp/}, as SNMP data collection does, because
+     * graphs read RRD files only below {@code rrd.base.dir}.
+     */
+    public static String rrdBaseDir() {
+        return System.getProperty("rrd.base.dir", "/opt/opennms/share/rrd") + "/snmp/";
+    }
+
+    /**
+     * @return whether a configured repository points elsewhere than {@link #rrdBaseDir()}, so its RRD files are
+     *         not found anymore
+     */
+    public static boolean isCustomRrdRepository(final String rrdRepository) {
+        if (rrdRepository == null || rrdRepository.isBlank()) {
+            return false;
+        }
+        try {
+            return !Paths.get(rrdRepository.trim()).normalize().equals(Paths.get(rrdBaseDir()).normalize());
+        } catch (final InvalidPathException e) {
+            return true;
+        }
+    }
+
+    /**
+     * Only kept so that former XML files still parse: the collector writes to {@link #rrdBaseDir()}.
+     */
     @XmlTransient
     public String getRrdRepository() {
         return m_rrdRepository;
@@ -125,7 +153,7 @@ public class JdbcDataCollectionConfig implements Serializable, Comparable<JdbcDa
     public RrdRepository buildRrdRepository(String collectionName) {
         JdbcRrd rrd = getDataCollectionByName(collectionName).getJdbcRrd();
         RrdRepository repo = new RrdRepository();
-        repo.setRrdBaseDir(new File(getRrdRepository()));
+        repo.setRrdBaseDir(new File(rrdBaseDir()));
         repo.setRraList(rrd.getJdbcRras());
         repo.setStep(rrd.getStep());
         repo.setHeartBeat((2 * rrd.getStep()));

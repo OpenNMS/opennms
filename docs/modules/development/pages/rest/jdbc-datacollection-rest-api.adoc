@@ -13,14 +13,14 @@ The same applies to the configuration manager API at `/rest/cm/jdbc-datacollecti
 The configuration is split into sources.
 The source `default` holds what used to be `jdbc-datacollection-config.xml`, and every former file of `jdbc-datacollection.d/` became a source named after the file, such as `postgresql` or `mysql`.
 
-* A source holds collections and an RRD repository.
+* A source holds collections.
 * A collection holds the RRD step and RRAs, and the queries to run.
 * A query holds the SQL statement and the result columns to store.
 
 A collectd service that uses the `JdbcCollector` selects one collection with its `collection` parameter.
 The collector sees all sources merged: `default` first, then the others sorted by id.
 That is why a collection name must be unique across all sources; the API refuses a duplicate with `409 Conflict`.
-The collector also uses the RRD repository of the first source that sets one, normally `default`, for all collections.
+The collector writes all collections to `$\{rrd.base.dir}/snmp/`, the same directory as SNMP data collection, so graphs find the data; `rrd.base.dir` is set in `opennms.properties`.
 
 Changes take effect with the next collection; no daemon reload is needed.
 
@@ -61,11 +61,6 @@ Writes to different sources never overwrite each other, through either API.
 | `/api/v2/jdbc-datacollection/sources`
 | `application/json`
 | Create a source. Fails with `409` if the id or a collection name is taken.
-
-| `PUT`
-| `/api/v2/jdbc-datacollection/sources/{sourceId}`
-| `application/json`
-| Update the RRD repository of a source. The collections in the body are ignored.
 
 | `DELETE`
 | `/api/v2/jdbc-datacollection/sources/{sourceId}`
@@ -110,7 +105,7 @@ Writes to different sources never overwrite each other, through either API.
 
 === Read-only fields
 
-A source returned by `GET` carries `version`, its `ETag`, and `effectiveRrdRepository`, the repository the collector actually uses.
+A source returned by `GET` carries `version`, its `ETag`.
 Each collection carries `usedBy`, the collectd services that use it as `package/service`, and `shadowedBy`, the id of an earlier source that defines a collection of the same name when there is one; the collector then ignores this collection.
 These fields are ignored on writes.
 
@@ -146,8 +141,6 @@ curl -u admin:admin http://localhost:8980/opennms/api/v2/jdbc-datacollection/sou
 ----
 {
   "id": "postgresql",
-  "rrdRepository": "${install.share.dir}/rrd/snmp/",
-  "effectiveRrdRepository": "${install.share.dir}/rrd/snmp/",
   "collections": [
     {
       "name": "PostgreSQL",
