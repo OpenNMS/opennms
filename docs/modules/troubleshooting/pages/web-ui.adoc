@@ -1,0 +1,82 @@
+
+= Web UI and Login
+:description: Troubleshoot an unreachable OpenNMS {page-component-title} web UI, HTTPS and certificate problems, and login failures.
+
+This section describes what to check when the web UI cannot be reached, a certificate is not accepted, or users cannot log in.
+
+[[web-ui-unreachable]]
+== Web UI is unreachable while the service is running
+
+If `systemctl status opennms` reports that the service is active but the browser times out or shows a gateway error, check each step between the browser and Jetty:
+
+.Check that Jetty is listening and answers locally
+[source, console]
+----
+ss -tln | grep 8980
+curl -I http://localhost:8980/opennms/login.jsp
+----
+
+.Check the host firewall
+[source, console]
+firewall-cmd --list-all
+
+.Check for a full filesystem
+[source, console]
+df -h
+
+* If nothing listens on port 8980, startup may not be finished or may have failed.
+See xref:basic-checks.adoc#check-running[Check that {page-component-title} is running] and xref:startup-issues.adoc[].
+* If the local request works and the remote one does not, look at the host firewall and at any reverse proxy in front of {page-component-title} (for example, `systemctl status httpd` or `systemctl status nginx`).
+Operating system updates sometimes re-enable a firewall service that was disabled.
+* A full disk can prevent Jetty from serving pages.
+See xref:resources.adoc#resources-disk[Disk is full].
+* If every page returns HTTP 404, see xref:startup-issues.adoc#permission-errors[File ownership and permission errors].
+* If pages return HTTP 500, check `web.log` for `OutOfMemoryError` and see xref:resources.adoc#resources-memory[Out of memory].
+
+[[web-ui-https]]
+== HTTPS and certificates
+
+See xref:operation:deep-dive/admin/configuration/https/https-server.adoc[] for the supported ways to serve the web UI over HTTPS.
+
+If TLS is terminated on a reverse proxy, {page-component-title} needs to know the external URL.
+Otherwise links and redirects may point to `http://` or to port 8980.
+Set the following in a file in `$\{OPENNMS_HOME}/etc/opennms.properties.d`, and restart:
+
+[source, properties]
+opennms.web.base-url = https://%x%c/
+
+The proxy must also send the `X-Forwarded-Host` header for this setting to work.
+
+If a renewed certificate is not served, compare the certificate on disk with the one that clients receive:
+
+[source, console]
+----
+openssl x509 -in cert.pem -noout -subject -enddate
+openssl s_client -connect <hostname>:443 -showcerts </dev/null | openssl x509 -noout -subject -enddate
+----
+
+If they differ, the web server or proxy has probably not been restarted since the renewal, or it reads the certificate from a different file.
+
+A `PKIX path building failed` message in the logs means that {page-component-title} does not trust the certificate of a server that it connects to (for example, an LDAP or Elasticsearch server).
+See xref:operation:deep-dive/admin/configuration/https/https-client.adoc[] for how to add the issuing certificate authority to the trust store.
+
+[[web-ui-login]]
+== Login problems
+
+Login failures are logged in `web.log`.
+
+LDAP bind fails::
+A message that contains `error code 49` means that the directory rejected the bind.
+With Active Directory, the sub-code `data 52e` means that the credentials are not valid.
+Test the same bind DN and password with `ldapsearch` from the {page-component-title} server.
+Changes to the Spring Security configuration files need a restart to take effect.
+
+A valid user gets "Access denied"::
+The user has authenticated, but has no role that grants access to the web UI.
+`ROLE_REST` alone allows ReST API access only; add `ROLE_USER` or another UI role.
+For LDAP users, check that the user's directory group is mapped to a role.
+See xref:operation:deep-dive/user-management/security-roles.adoc[].
+
+Single sign-on::
+SAML and OpenID Connect are typically integrated by authenticating on a reverse proxy and passing the user name in a request header.
+See xref:operation:deep-dive/user-management/pre-authentication.adoc[].
