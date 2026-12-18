@@ -60,6 +60,11 @@ Use the *Administration -> Configure Thresholds* page, or the REST API under `/a
 The legacy JSP editor at `admin/thresholds/index.htm` is removed.
 See xref:development:rest/thresholds-rest-api.adoc[Thresholds REST API (v2)] for details.
 
+=== JDBC data collection config moved to DB with new UI
+The upgrade moves `jdbc-datacollection-config.xml` and the files in `jdbc-datacollection.d/` into the database and archives the files in `etc_archive/`.
+Use the *Administration -> Configure JDBC Data Collection* page, or the REST API under `/api/v2/jdbc-datacollection`, to manage JDBC collections; both require `ROLE_ADMIN`.
+See xref:reference:performance-data-collection/collectors/jdbc.adoc#jdbc-collection-upgrade[JdbcCollector] for the upgrade details and xref:development:rest/jdbc-datacollection-rest-api.adoc[JDBC Data Collection REST API (v2)] for the API.
+
 === Users, groups and roles moved to the DB
 The upgrade moves `users.xml`, `groups.xml` and `security-roles.properties` into the database and archives the files in `etc_archive/`.
 New pages replace the JSP pages for users, groups and on-call roles.

@@ -139,6 +139,18 @@ import {
   uploadThresholdingConfiguration,
   uploadThreshdConfiguration
 } from './thresholdConfigurationService'
+import {
+  createJdbcCollection,
+  createJdbcSource,
+  deleteJdbcCollection,
+  deleteJdbcSource,
+  downloadJdbcSource,
+  getJdbcDataCollectionMetadata,
+  getJdbcSource,
+  getJdbcSources,
+  updateJdbcCollection,
+  uploadJdbcSource
+} from './jdbcDataCollectionService'
 import { deleteMinion, getCoreVersion, getMinion, getMinionNodeIds, listMinions } from './minionAdminService'
 import { getSystemReportPlugins, getSystemReportFormatters, generateSystemReport } from './systemReportService'
 import { getAbout } from './aboutService'
@@ -211,6 +223,16 @@ import {
 } from './onCallRoleAdminService'
 
 export default {
+  createJdbcCollection,
+  createJdbcSource,
+  deleteJdbcCollection,
+  deleteJdbcSource,
+  downloadJdbcSource,
+  getJdbcDataCollectionMetadata,
+  getJdbcSource,
+  getJdbcSources,
+  updateJdbcCollection,
+  uploadJdbcSource,
   createThresholdGroup,
   createThreshdPackage,
   deleteThresholdGroup,

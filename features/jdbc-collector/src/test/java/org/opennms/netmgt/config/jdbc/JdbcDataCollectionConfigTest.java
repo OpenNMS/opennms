@@ -22,6 +22,7 @@
 package org.opennms.netmgt.config.jdbc;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedReader;
@@ -174,6 +175,30 @@ public class JdbcDataCollectionConfigTest {
         assertTrue("Compare JDBC Data Collection Config objects.", jdcc.equals(exampleJdcc));
     }
     
+    /** Graphs read RRD files only below rrd.base.dir, so the configured repository is ignored. */
+    @Test
+    public void writesBelowRrdBaseDir() {
+        final String previous = System.getProperty("rrd.base.dir");
+        System.setProperty("rrd.base.dir", "/data/rrd");
+        try {
+            jdcc.setRrdRepository("/somewhere/else/");
+            assertEquals(new File("/data/rrd/snmp/"), jdcc.buildRrdRepository("default").getRrdBaseDir());
+
+            assertFalse(JdbcDataCollectionConfig.isCustomRrdRepository("/data/rrd/snmp/"));
+            assertFalse(JdbcDataCollectionConfig.isCustomRrdRepository("/data/rrd/snmp"));
+            assertFalse(JdbcDataCollectionConfig.isCustomRrdRepository("/data/rrd/./snmp/"));
+            assertFalse(JdbcDataCollectionConfig.isCustomRrdRepository(null));
+            assertFalse(JdbcDataCollectionConfig.isCustomRrdRepository(" "));
+            assertTrue(JdbcDataCollectionConfig.isCustomRrdRepository("/somewhere/else/"));
+        } finally {
+            if (previous == null) {
+                System.clearProperty("rrd.base.dir");
+            } else {
+                System.setProperty("rrd.base.dir", previous);
+            }
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private DetailedDiff getDiff(StringWriter objectXML, StringBuilder exampleXML) throws SAXException, IOException {
         DetailedDiff myDiff = new DetailedDiff(XMLUnit.compareXML(exampleXML.toString(), objectXML.toString()));

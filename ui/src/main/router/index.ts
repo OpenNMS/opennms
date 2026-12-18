@@ -77,6 +77,7 @@ const zenithConnectEnabled = () => useMenuStore().mainMenu?.zenithConnectEnabled
 
 const snmpRoleMsg = 'Must have the proper SNMP role(s) to access SNMP Config.'
 const thresholdRoleMsg = 'Must have the admin role to access Threshold Configuration.'
+const jdbcRoleMsg = 'Must have the admin role to access JDBC Data Collection.'
 
 // SNMP Config auto-lookup mode. This sets the store to ensure the lookup tab is active and in lookup mode.
 // Then SnmpConfigLookupTab will get the 'ipAddress' and 'location' query params and perform the lookup.
@@ -604,6 +605,56 @@ const router = createRouter({
       meta: { title: 'Edit Threshold Service' },
       component: () => import('@/containers/ThresholdServiceEdit.vue'),
       beforeEnter: requireRole('adminRole', thresholdRoleMsg)
+    },
+    {
+      path: '/jdbc-data-collection',
+      name: 'JDBC Data Collection',
+      meta: { title: 'JDBC Data Collection' },
+      component: () => import('@/containers/JdbcDataCollection.vue'),
+      beforeEnter: requireRole('adminRole', jdbcRoleMsg)
+    },
+    {
+      // Not '/jdbc-data-collection/source/create', so a source named 'create' stays reachable.
+      path: '/jdbc-data-collection/create-source',
+      name: 'JDBC Source Create',
+      meta: { title: 'Create JDBC Source' },
+      component: () => import('@/containers/JdbcSourceCreate.vue'),
+      beforeEnter: requireRole('adminRole', jdbcRoleMsg)
+    },
+    {
+      path: '/jdbc-data-collection/source/:id',
+      name: 'JDBC Source Detail',
+      meta: { title: 'JDBC Source' },
+      component: () => import('@/containers/JdbcSourceDetail.vue'),
+      beforeEnter: requireRole('adminRole', jdbcRoleMsg)
+    },
+    {
+      path: '/jdbc-data-collection/source/:id/create-collection',
+      name: 'JDBC Collection Create',
+      meta: { title: 'Create JDBC Collection' },
+      component: () => import('@/containers/JdbcCollectionEdit.vue'),
+      beforeEnter: requireRole('adminRole', jdbcRoleMsg)
+    },
+    {
+      path: '/jdbc-data-collection/source/:id/collection/:name/edit',
+      name: 'JDBC Collection Edit',
+      meta: { title: 'Edit JDBC Collection' },
+      component: () => import('@/containers/JdbcCollectionEdit.vue'),
+      beforeEnter: requireRole('adminRole', jdbcRoleMsg)
+    },
+    {
+      path: '/jdbc-data-collection/source/:id/collection/:name/query/create',
+      name: 'JDBC Query Create',
+      meta: { title: 'Create JDBC Query' },
+      component: () => import('@/containers/JdbcQueryEdit.vue'),
+      beforeEnter: requireRole('adminRole', jdbcRoleMsg)
+    },
+    {
+      path: '/jdbc-data-collection/source/:id/collection/:name/query/:index(\\d+)/edit',
+      name: 'JDBC Query Edit',
+      meta: { title: 'Edit JDBC Query' },
+      component: () => import('@/containers/JdbcQueryEdit.vue'),
+      beforeEnter: requireRole('adminRole', jdbcRoleMsg)
     },
     {
       path: '/mib-compiler',
