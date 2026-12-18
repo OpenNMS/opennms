@@ -209,9 +209,9 @@ export const snmpInterfaceStatusTooltip = (snmpInterface: SnmpInterface) =>
  * what separates it from 'U'; 'D' a soft delete, removed later by the nightly vacuum; 'N' is
  * read-only legacy, written by nothing in the tree today.
  *
- * 'A' is the odd one. It is the ifservices code for Managed, and it appears in ipinterface
- * queries (GetInterfacesServlet, GetNodesServlet) that look copy-pasted
- * from the service ones, so nothing should ever write it here. It is listed rather than left to
+ * 'A' is the odd one. It is the ifservices code for Managed, and it appears in an ipinterface
+ * query (GetInterfacesServlet) that looks copy-pasted
+ * from the service one, so nothing should ever write it here. It is listed rather than left to
  * the fallback below only to record that it is reachable and that we know it is wrong.
  */
 export const IP_INTERFACE_STATUS_LABELS: Record<string, string> = {
