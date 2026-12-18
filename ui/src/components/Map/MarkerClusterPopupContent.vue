@@ -52,11 +52,10 @@ import { Marker, MarkerCluster as Cluster } from 'leaflet'
 import { OnmsIcon } from '@opennms/onms-ui'
 import Location from '@opennms/onms-ui/icons/action/Location.vue'
 import { useMapStore } from '@/stores/mapStore'
-import { useMenuStore } from '@/stores/menuStore'
 import { IpInterface, Node } from '@/types'
-import { MainMenu } from '@/types/mainMenu'
 import { useRouter } from 'vue-router'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import { nodeTopologyRoute } from '@/lib/topology/nodeFocusLink'
 
 interface ClusterInfo {
   description: string
@@ -76,9 +75,7 @@ const props = defineProps({
 
 const router = useRouter()
 const mapStore = useMapStore()
-const menuStore = useMenuStore()
 
-const mainMenu = computed<MainMenu>(() => menuStore.mainMenu)
 const nodes = computed<Node[]>(() => mapStore.getNodes())
 const nodeLabelAlarmSeverityMap = computed(() => mapStore.getNodeAlarmSeverityMap())
 const latitude = computed(() => props.cluster.getLatLng().lat.toFixed(6))
@@ -97,12 +94,12 @@ const nodeFromMarker = (marker: Marker<any>) => {
 
 const getTopologyLink = () => {
   const children = props.cluster.getAllChildMarkers()
-  const vertices = children
+  const nodeIds = children
     .map(m => nodeFromMarker(m)?.id || '')
     .filter(id => id.length > 0)
-    .join(',')
 
-  return `${mainMenu.value.baseHref}topology?provider=Enhanced Linkd&focus-vertices=${vertices}`
+  // Every node of the cluster is a focus, so the map opens on all their neighborhoods.
+  return router.resolve(nodeTopologyRoute(nodeIds)).href
 }
 
 const getItems = () => {

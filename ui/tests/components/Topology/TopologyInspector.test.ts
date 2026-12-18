@@ -233,11 +233,12 @@ describe('TopologyInspector node details', () => {
     expect(wrapper.text()).not.toMatch(/(?<!Highest Alarm )Severity/)
   })
 
-  it('draws the severity dot from the theme token', async () => {
+  it('shows the shared severity icon, and none for a node with no alarms', async () => {
     const { wrapper, store } = await mountWithNode({ id: 7, label: 'core-sw1' })
+    expect(wrapper.find('.ti-node-header .severity-icon').exists()).toBe(false)
     store.severities = { 7: 'MAJOR' } as never
     await flushPromises()
-    expect(wrapper.find('.ti-severity-dot').attributes('style')).toContain('var(--onms-severity-major-bg)')
+    expect(wrapper.find('.ti-node-header .severity-icon--major').exists()).toBe(true)
   })
 
   // The legacy map calls sysObjectId the Enterprise OID, and omits the row

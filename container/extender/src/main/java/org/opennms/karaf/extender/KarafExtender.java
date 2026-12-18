@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -71,6 +72,14 @@ public class KarafExtender {
     private static final String PAX_MVN_REPOSITORIES = "org.ops4j.pax.url.mvn.repositories";
 
     public static final String WAIT_FOR_KAR_ATTRIBUTE = "wait-for-kar";
+
+    /** Maximum time to wait until the feature repositories resolve. */
+    private static final long REPOSITORY_WAIT_SECONDS = 30;
+    /** Time to wait before the first check, after a change to the Maven repository list. */
+    private static final long REPOSITORY_UPDATE_DELAY_MS = 2000;
+    /** Interval between two checks of the feature repositories. */
+    private static final long REPOSITORY_POLL_MS = 1000;
+
     public static final String FEATURES_URI = "features.uri";
     public static final String FEATURES_BOOT = "features.boot";
     private static final String COMMENT_REGEX = "^\\s*(#.*)?$";
@@ -158,6 +167,7 @@ public class KarafExtender {
             final String mavenRepos = mavenReposSb.toString();
 
             LOG.info("Updating Maven repositories to include: {}", mavenRepos);
+            boolean repositoriesChanged = false;
             try {
                 final Configuration config = m_configurationAdmin.getConfiguration(PAX_MVN_PID);
                 if (config == null) {
@@ -168,6 +178,7 @@ public class KarafExtender {
                 if (!mavenRepos.equals(props.get(PAX_MVN_REPOSITORIES))) {
                     props.put(PAX_MVN_REPOSITORIES, mavenRepos);
                     config.update(props);
+                    repositoriesChanged = true;
                 }
             } catch (IOException e) {
                 m_extenderStatus.error("Failed to update the list of Maven repositories to '{}'. Aborting",
@@ -176,14 +187,18 @@ public class KarafExtender {
                 return;
             }
 
-            // The configuration update is async, we need to wait for the feature URLs to be resolvable before we use them
-            LOG.info("Waiting up-to 30 seconds for the Maven repositories to be updated...");
-            // Attempting to resolve a missing features writes an exception to the log
-            // We sleep fix a fixed amount of time before our first try in order to help minimize the logged
-            // exceptions, even if we catch them
-            Thread.sleep(2000);
-            for (int i = 28; i > 0 && !canResolveAllFeatureUris(repositories); i--) {
-                Thread.sleep(1000);
+            // The configuration update is asynchronous. Wait until the feature URLs resolve before we use them.
+            // This code runs on the framework start thread and blocks all later bundles.
+            // If the repository list is unchanged, no update is pending, and the first check usually succeeds.
+            // If the list changed, wait before the first check. A check before the update applies fails,
+            // and pax-url logs a warning with a stack trace for each failed check.
+            LOG.info("Waiting up-to {} seconds for the Maven repositories to be updated...", REPOSITORY_WAIT_SECONDS);
+            final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(REPOSITORY_WAIT_SECONDS);
+            if (repositoriesChanged) {
+                Thread.sleep(REPOSITORY_UPDATE_DELAY_MS);
+            }
+            while (!canResolveAllFeatureUris(repositories) && System.nanoTime() < deadline) {
+                Thread.sleep(REPOSITORY_POLL_MS);
             }
 
             for (Repository repository : repositories) {

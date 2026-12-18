@@ -27,6 +27,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
 import { computed, defineComponent, h, nextTick } from 'vue'
 import { createRouter, createWebHashHistory, matchedRouteKey } from 'vue-router'
+import TopologyCanvas from '@/components/Topology/TopologyCanvas.vue'
 import Topology from '@/containers/Topology.vue'
 import { useTopologyStore } from '@/stores/topologyStore'
 
@@ -106,10 +107,28 @@ const stubs = {
     template: `<div><template v-for="item in items" :key="item.label">
       <button v-if="!item.separator" :disabled="item.disabled" @click="item.command?.({ originalEvent: $event, item })">{{ item.label }}</button>
     </template></div>`
+  },
+  // Same for the node context menu, which the page opens through show().
+  OnmsContextMenu: {
+    props: ['items'],
+    methods: { show() {} },
+    template: `<div><template v-for="item in items" :key="item.label">
+      <button v-if="!item.separator" @click="item.command?.({ originalEvent: $event, item })">{{ item.label }}</button>
+    </template></div>`
   }
 }
 
 const currentView = { id: 'v1', name: 'Core switches' }
+
+const twoNodeGraph = {
+  source: { container: 'enlinkd', namespace: 'nodes:Layer2' },
+  label: 'Layer2',
+  nodes: [
+    { id: 'a', label: 'core-01', nodeId: 1, x: 0, y: 0 },
+    { id: 'b', label: 'dist-02', nodeId: 2, x: 0, y: 0 }
+  ],
+  links: [{ id: 'a-b', sourceId: 'a', targetId: 'b' }]
+}
 
 const mounted: { unmount: () => void }[] = []
 
@@ -283,7 +302,7 @@ describe('Topology large-graph gate', () => {
 
     expect(router.currentRoute.value.query.focus).toBe('hub')
     expect(router.currentRoute.value.query.szl).toBe('2')
-    expect(store.focusNodeId).toBe('hub')
+    expect(store.focusNodeIds).toEqual(['hub'])
     // Focus dismisses the gate: the focus subgraph is cheap to lay out.
     expect(document.querySelector('.large-graph-gate')).toBeFalsy()
   })
@@ -313,14 +332,14 @@ describe('Topology discovered refresh', () => {
     const { store } = await mountPage('layer2')
     await router.replace({ path: '/topology/layer2', query: { focus: 'a', szl: '1' }})
     await flushPromises()
-    expect(store.focusNodeId).toBe('a')
+    expect(store.focusNodeIds).toEqual(['a'])
     vi.mocked(service.loadDiscoveredGraph).mockClear()
 
     await clickTitled('Refresh Graph')
 
     expect(vi.mocked(service.loadDiscoveredGraph)).toHaveBeenCalledTimes(1)
     // loadDiscoveredSource clears focus; the URL is what puts it back.
-    expect(store.focusNodeId).toBe('a')
+    expect(store.focusNodeIds).toEqual(['a'])
     expect(store.semanticZoomLevel).toBe(1)
   })
 
@@ -405,6 +424,126 @@ describe('Topology search', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.query.focus).toBe('a')
+  })
+
+  it('focuses from the node context menu through the URL', async () => {
+    const service = await import('@/services/topologyService')
+    vi.mocked(service.loadDiscoveredGraph).mockResolvedValue(twoNodeGraph as never)
+
+    const { wrapper, store } = await mountPage('layer2')
+    wrapper.findComponent(TopologyCanvas).vm.$emit('node-contextmenu', {
+      event: new MouseEvent('contextmenu'),
+      nodeId: null,
+      nodeKey: 'b'
+    })
+    await nextTick()
+    await wrapper.findAll('button').find(b => b.text() === 'Set as focus point')!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.focus).toBe('b')
+    expect(store.focusNodeIds).toEqual(['b'])
+  })
+
+  it('takes several focus nodes from the URL and edits the set from the node menu', async () => {
+    const service = await import('@/services/topologyService')
+    vi.mocked(service.loadDiscoveredGraph).mockResolvedValue(twoNodeGraph as never)
+
+    const { wrapper, store } = await mountPage('layer2')
+    await router.replace({ path: '/topology/layer2', query: { focus: ['a', 'b'], szl: '0' }})
+    await flushPromises()
+    expect(store.focusNodeIds).toEqual(['a', 'b'])
+    expect(canvasApi.loadDiscoveredGraph).toHaveBeenLastCalledWith(expect.objectContaining({ links: twoNodeGraph.links }))
+
+    const menuClick = async (nodeKey: string, label: string) => {
+      wrapper.findComponent(TopologyCanvas).vm.$emit('node-contextmenu', {
+        event: new MouseEvent('contextmenu'),
+        nodeId: null,
+        nodeKey
+      })
+      await nextTick()
+      await wrapper.findAll('button').find(b => b.text() === label)!.trigger('click')
+      await flushPromises()
+    }
+
+    await menuClick('b', 'Remove from focus')
+    expect(router.currentRoute.value.query.focus).toBe('a')
+    await menuClick('b', 'Add to focus')
+    expect(router.currentRoute.value.query.focus).toEqual(['a', 'b'])
+    // The hop count travels with the set.
+    expect(router.currentRoute.value.query.szl).toBe('0')
+  })
+
+  it('takes focus as node ids, the way links from outside the SPA write it', async () => {
+    const service = await import('@/services/topologyService')
+    vi.mocked(service.loadDiscoveredGraph).mockResolvedValue(twoNodeGraph as never)
+
+    const { store } = await mountPage('layer2')
+    await router.replace({ path: '/topology/layer2', query: { nodes: '2,12,x', szl: '1' }})
+    await flushPromises()
+
+    // Node 2 is vertex 'b' here; node 12 is not in the graph.
+    expect(store.focusNodeIds).toEqual(['b', 'placed-12'])
+  })
+
+  it('carries the focus by node id to another topology', async () => {
+    const service = await import('@/services/topologyService')
+    vi.mocked(service.loadDiscoveredGraph).mockResolvedValue(twoNodeGraph as never)
+
+    const { wrapper, store } = await mountPage('layer2')
+    await router.replace({ path: '/topology/layer2', query: { focus: 'b', szl: '1' }})
+    await flushPromises()
+
+    // The same node under another canvas id, as another graph may give it.
+    vi.mocked(service.loadDiscoveredGraph).mockResolvedValue({
+      ...twoNodeGraph,
+      nodes: [{ id: 'placed-2', label: 'dist-02', nodeId: 2, x: 0, y: 0 }],
+      links: []
+    } as never)
+    // The stubbed menu renders top-level items only; the sources sit one level down.
+    type Item = { label?: string, items?: Item[], command?: () => void }
+    const sources = (wrapper.vm as unknown as { sourceMenuModel: Item[] }).sourceMenuModel
+    const layer3 = sources.flatMap(i => i.items ?? []).find(i => i.label === 'Layer 3')
+    expect(layer3, 'no "Layer 3" source item').toBeTruthy()
+    layer3!.command!()
+    await flushPromises()
+
+    expect(router.currentRoute.value.params.source).toBe('layer3')
+    expect(router.currentRoute.value.query).toEqual({ nodes: '2', szl: '1' })
+    expect(store.focusNodeIds).toEqual(['placed-2'])
+  })
+
+  it('draws nothing and says why when the focused node is not in the graph', async () => {
+    const service = await import('@/services/topologyService')
+    vi.mocked(service.loadDiscoveredGraph).mockResolvedValue(twoNodeGraph as never)
+
+    const { wrapper } = await mountPage('layer2')
+    canvasApi.loadDiscoveredGraph.mockClear()
+    await router.replace({ path: '/topology/layer2', query: { focus: 'placed-99', szl: '1' }})
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('The focused node is not part of Layer2')
+    expect(canvasApi.loadDiscoveredGraph).toHaveBeenLastCalledWith(expect.objectContaining({ nodes: [], links: [] }))
+
+    await wrapper.findAll('button').find(b => b.text() === 'Show all')!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.focus).toBeUndefined()
+    expect(canvasApi.loadDiscoveredGraph).toHaveBeenLastCalledWith(expect.objectContaining({ nodes: twoNodeGraph.nodes }))
+  })
+
+  it('offers the Focus button only until a focus is set; the node menu moves it after that', async () => {
+    const service = await import('@/services/topologyService')
+    vi.mocked(service.loadDiscoveredGraph).mockResolvedValue(twoNodeGraph as never)
+
+    const { wrapper, store } = await mountPage('layer2')
+    const focusButton = () => wrapper.findAll('button').find(b => b.text().startsWith('Focus'))
+    expect(focusButton()).toBeDefined()
+
+    await router.replace({ path: '/topology/layer2', query: { focus: 'a', szl: '1' }})
+    await flushPromises()
+    store.selectOnly('b')
+    await nextTick()
+
+    expect(focusButton()).toBeUndefined()
   })
 
   it('searches a custom view, where picking a result selects and pans instead', async () => {
@@ -502,6 +641,20 @@ describe('Topology search', () => {
   // The hop stepper says "2 hops" with no indication of from where, so the box
   // carries the focused node. Driven from the focus, not the select handler, so
   // it is right however the focus was set.
+  it('lists the focused nodes when the search box is opened on its "+ N more" summary', async () => {
+    const service = await import('@/services/topologyService')
+    vi.mocked(service.loadDiscoveredGraph).mockResolvedValue(twoNodeGraph as never)
+
+    const { wrapper } = await mountPage('layer2')
+    await router.replace({ path: '/topology/layer2', query: { focus: ['a', 'b'], szl: '0' }})
+    await flushPromises()
+
+    const summary = searchBox(wrapper).props('modelValue') as string
+    expect(summary).toMatch(/ \+ 1 more$/)
+    const box = await suggest(wrapper, summary)
+    expect((box.props('suggestions') as { node: { id: string }}[]).map(s => s.node.id)).toEqual(['a', 'b'])
+  })
+
   it('shows the focused node in the search box', async () => {
     const service = await import('@/services/topologyService')
     vi.mocked(service.loadDiscoveredGraph).mockResolvedValue({
@@ -520,7 +673,7 @@ describe('Topology search', () => {
     // Set via the URL, i.e. not through the select handler at all.
     await router.replace({ path: '/topology/layer2', query: { focus: 'b', szl: '2' }})
     await flushPromises()
-    expect(store.focusNodeId).toBe('b')
+    expect(store.focusNodeIds).toEqual(['b'])
     expect(searchBox(wrapper).props('modelValue')).toBe('dist-02')
 
     // And it empties when the focus is dropped.
