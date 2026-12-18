@@ -280,8 +280,8 @@ The following files and directories are required:
  * `$\{OPENNMS_HOME}/etc/datacollection`
  * `$\{OPENNMS_HOME}/etc/datacollection-config.xml`
 
-Sentinel reads the other resource types from the JSON store, where _{page-component-title}_ publishes them: install a JSON store feature, for example `sentinel-jsonstore-postgres`, too.
-See xref:operation:deep-dive/performance-data-collection/resource-types.adoc#manage-resource-types[Manage resource types].
+The `resource-types.d` directory is no longer needed: the adapter reads the resource types stored in the {page-component-title} database through the JSON store, so the `sentinel-jsonstore-postgres` feature must be installed and the datasource connection to the {page-component-title} database configured (see xref:operation:deep-dive/performance-data-collection/resource-types.adoc#resource-types-configuration[Manage resource types]).
+Changes to the resource types reach _Sentinel_ within 30 seconds.
 
 Afterwards the adapter can be set up:
 
@@ -312,8 +312,8 @@ The following files and directories are required:
  * `$\{OPENNMS_HOME}/etc/datacollection`
  * `$\{OPENNMS_HOME}/etc/datacollection-config.xml`
 
-Sentinel reads the other resource types from the JSON store, where _{page-component-title}_ publishes them: install a JSON store feature, for example `sentinel-jsonstore-postgres`, too.
-See xref:operation:deep-dive/performance-data-collection/resource-types.adoc#manage-resource-types[Manage resource types].
+The `resource-types.d` directory is no longer needed: the adapter reads the resource types stored in the {page-component-title} database through the JSON store, so the `sentinel-jsonstore-postgres` feature must be installed and the datasource connection to the {page-component-title} database configured (see xref:operation:deep-dive/performance-data-collection/resource-types.adoc#resource-types-configuration[Manage resource types]).
+Changes to the resource types reach _Sentinel_ within 30 seconds.
 
 Afterwards the adapter can be set up:
 
