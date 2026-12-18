@@ -38,7 +38,6 @@ import type {
 /** Used until the metadata has loaded; the same values the server hands out. */
 const FALLBACK_METADATA: JdbcDataCollectionMetadata = {
   attributeTypes: ['gauge', 'counter', 'string'],
-  ifTypes: ['ignore', 'all'],
   resourceTypes: [],
   defaultRrdStep: 300,
   defaultRras: [

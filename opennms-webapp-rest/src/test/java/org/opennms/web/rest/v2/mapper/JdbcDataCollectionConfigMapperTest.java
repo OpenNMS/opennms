@@ -89,7 +89,7 @@ public class JdbcDataCollectionConfigMapperTest {
         column.setAlias(" a ");
         final JdbcQueryDto dto = new JdbcQueryDto();
         dto.setName(" q ");
-        dto.setIfType("ignore");
+        dto.setIfType(" ");
         dto.setResourceType("");
         dto.setQueryString(" SELECT 1 ");
         dto.setColumns(List.of(column));
@@ -97,6 +97,7 @@ public class JdbcDataCollectionConfigMapperTest {
         final JdbcQuery query = JdbcDataCollectionConfigMapper.toEntity(dto);
         assertEquals("q", query.getQueryName());
         assertEquals(0, query.getRecheckInterval());
+        assertEquals("the collector has no interfaces to select", "ignore", query.getIfType());
         assertNull(query.getResourceType());
         assertNull(query.getInstanceColumn());
         assertEquals("the statement is kept as written", " SELECT 1 ", query.getJdbcStatement().getJdbcQuery());
@@ -106,5 +107,8 @@ public class JdbcDataCollectionConfigMapperTest {
         assertNull(entity.getDataSourceName());
         assertEquals("gauge", entity.getDataType().getName());
         assertEquals("a", entity.getAlias());
+
+        dto.setIfType(" all ");
+        assertEquals("an imported value is kept", "all", JdbcDataCollectionConfigMapper.toEntity(dto).getIfType());
     }
 }

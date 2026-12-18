@@ -46,6 +46,9 @@ import org.opennms.web.rest.v2.model.JdbcSourceSummaryDto;
  */
 public final class JdbcDataCollectionConfigMapper {
 
+    /** The interface type a query gets when none is given; the schema requires one. */
+    public static final String DEFAULT_IF_TYPE = "ignore";
+
     private JdbcDataCollectionConfigMapper() {
     }
 
@@ -142,7 +145,8 @@ public final class JdbcDataCollectionConfigMapper {
         final JdbcQuery query = new JdbcQuery();
         query.setQueryName(trim(dto.getName()));
         query.setRecheckInterval(dto.getRecheckInterval() == null ? 0 : dto.getRecheckInterval());
-        query.setIfType(trim(dto.getIfType()));
+        // the collector has no interfaces to select; a query without one stores the value of a node-level query
+        query.setIfType(blankToNull(dto.getIfType()) == null ? DEFAULT_IF_TYPE : dto.getIfType().trim());
         query.setResourceType(blankToNull(dto.getResourceType()));
         query.setInstanceColumn(blankToNull(dto.getInstanceColumn()));
 

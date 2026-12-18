@@ -17,9 +17,6 @@
           <router-link :to="queryEditPath(sourceId, collection.name, data.index)" data-test="jdbc-query-link">{{ data.query.name }}</router-link>
         </template>
       </OnmsColumn>
-      <OnmsColumn header="Interface type">
-        <template #body="{ data }">{{ data.query.ifType }}</template>
-      </OnmsColumn>
       <OnmsColumn header="Resource type">
         <template #body="{ data }">{{ data.query.resourceType || 'node' }}</template>
       </OnmsColumn>

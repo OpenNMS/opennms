@@ -32,9 +32,6 @@ public class JdbcDataCollectionMetadataDto {
     @Schema(description = "Selectable column types.")
     private List<String> attributeTypes = new ArrayList<>();
 
-    @Schema(description = "Suggested interface types of a query.")
-    private List<String> ifTypes = new ArrayList<>();
-
     @Schema(description = "Names of the resource types defined on this system.")
     private List<String> resourceTypes = new ArrayList<>();
 
@@ -50,14 +47,6 @@ public class JdbcDataCollectionMetadataDto {
 
     public void setAttributeTypes(final List<String> attributeTypes) {
         this.attributeTypes = attributeTypes;
-    }
-
-    public List<String> getIfTypes() {
-        return ifTypes;
-    }
-
-    public void setIfTypes(final List<String> ifTypes) {
-        this.ifTypes = ifTypes;
     }
 
     public List<String> getResourceTypes() {

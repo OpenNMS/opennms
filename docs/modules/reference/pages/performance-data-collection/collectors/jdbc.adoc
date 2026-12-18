@@ -124,12 +124,13 @@ For each query you set:
 * A name that is unique within the collection; it is also the attribute group the values are stored in.
 A collection imported with two queries of the same name keeps them, and the log shows a warning.
 * The recheck interval, in milliseconds.
-* The interface type, such as `ignore` for node-level values or `all`.
 * A resource type and an instance column, for a query that returns more than one row; each row becomes a resource of that type, identified by the value of the instance column.
 A query that returns one row stores its values on the node and needs neither.
 * The SQL statement.
 * The columns to store, each with its name, the column label in the result set if it differs from the name, its type (`gauge`, `counter` or `string`), and an alias that is unique within the query.
 RRD files store at most 19 characters of an alias; the page warns about a longer one, which is truncated there.
+
+The page does not show the interface type (`ifType`), which the collector does not use: a new query stores `ignore`, and an imported query keeps its value.
 
 These rules apply to collections:
 

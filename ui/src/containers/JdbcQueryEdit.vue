@@ -36,19 +36,6 @@
           @update:modelValue="draft.recheckInterval = $event ?? 0"
         />
       </FormField>
-      <FormField label="Interface type" for="jdbc-query-iftype" required :error="errors.ifType" :info="JDBC_FIELD_HINTS.ifType">
-        <OnmsAutoComplete
-          inputId="jdbc-query-iftype"
-          data-test="jdbc-query-edit-iftype"
-          :modelValue="draft.ifType"
-          :suggestions="ifTypeSuggestions"
-          :invalid="!!errors.ifType"
-          dropdown
-          fluid
-          @complete="ifTypeSuggestions = suggest(store.metadata.ifTypes, $event)"
-          @update:modelValue="draft.ifType = String($event ?? '')"
-        />
-      </FormField>
       <FormField label="Resource type" for="jdbc-query-resource-type" :error="errors.resourceType" :info="JDBC_FIELD_HINTS.resourceType">
         <OnmsAutoComplete
           inputId="jdbc-query-resource-type"
@@ -123,7 +110,6 @@ const isLoaded = ref(false)
 const isSaving = ref(false)
 const isMissing = ref(false)
 const draft = ref<JdbcQuery>(getDefaultQuery())
-const ifTypeSuggestions = ref<string[]>([])
 const resourceTypeSuggestions = ref<string[]>([])
 
 const isCreate = computed(() => route.name === 'JDBC Query Create')

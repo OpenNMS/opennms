@@ -86,6 +86,11 @@ public class JdbcDataCollectionConfigValidatorTest {
         final JdbcCollectionDto noColumns = valid();
         noColumns.getQueries().get(0).setColumns(new ArrayList<>());
         assertMessage(noColumns, "at least one column");
+
+        // the mapper stores 'ignore'
+        final JdbcCollectionDto noIfType = valid();
+        noIfType.getQueries().get(0).setIfType(null);
+        assertNull(JdbcDataCollectionConfigValidator.validateCollection(noIfType));
     }
 
     @Test

@@ -119,9 +119,6 @@ public final class JdbcDataCollectionConfigValidator {
         if (query.getRecheckInterval() != null && query.getRecheckInterval() < 0) {
             return "the recheck interval must not be negative.";
         }
-        if (isBlank(query.getIfType())) {
-            return "the interface type is required.";
-        }
         if (isBlank(query.getQueryString())) {
             return "the SQL statement is required.";
         }

@@ -46,11 +46,10 @@ describe('jdbcDataCollectionValidator', () => {
   })
 
   test('checks the query fields', () => {
-    const errors = validateQuery(query({ name: 'other', recheckInterval: -1, ifType: '', queryString: ' ' }), ['other'], TYPES)
+    const errors = validateQuery(query({ name: 'other', recheckInterval: -1, queryString: ' ' }), ['other'], TYPES)
 
     expect(errors.name).toContain('already has a query')
     expect(errors.recheckInterval).toBeDefined()
-    expect(errors.ifType).toBeDefined()
     expect(errors.queryString).toBeDefined()
   })
 

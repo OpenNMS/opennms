@@ -31,7 +31,7 @@ const source = (): JdbcSource => ({
     rras: ['RRA:AVERAGE:0.5:1:2016'],
     queries: [
       { ...getDefaultQuery(), name: 'q1', queryString: 'SELECT 1 AS a', columns: [{ name: 'a', type: 'gauge', alias: 'a' }] },
-      { ...getDefaultQuery(), name: 'q2', queryString: 'SELECT 2 AS b', columns: [{ name: 'b', type: 'counter', alias: 'b' }] }
+      { ...getDefaultQuery(), name: 'q2', ifType: 'all', queryString: 'SELECT 2 AS b', columns: [{ name: 'b', type: 'counter', alias: 'b' }] }
     ]
   }]
 })
@@ -98,8 +98,10 @@ describe('JdbcQueryEdit.vue', () => {
     await save().trigger('click')
     await flushPromises()
 
+    expect(wrapper.find('[data-test="jdbc-query-edit-iftype"]').exists()).toBe(false)
     expect(store.saveQuery).toHaveBeenCalledWith('MySQL', -1, expect.objectContaining({
       name: 'q3',
+      ifType: 'ignore',
       queryString: 'SELECT COUNT(*) AS c FROM t',
       columns: [expect.objectContaining({ name: 'c', alias: 'cAlias', type: 'gauge' })]
     }))
@@ -116,7 +118,7 @@ describe('JdbcQueryEdit.vue', () => {
     await save().trigger('click')
     await flushPromises()
 
-    expect(store.saveQuery).toHaveBeenCalledWith('MySQL', 1, expect.objectContaining({ name: 'q2', queryString: 'SELECT 3 AS b' }))
+    expect(store.saveQuery).toHaveBeenCalledWith('MySQL', 1, expect.objectContaining({ name: 'q2', ifType: 'all', queryString: 'SELECT 3 AS b' }))
   })
 
   it('keeps the name of an imported query that another query of the collection also uses', async () => {

@@ -35,6 +35,7 @@ export interface JdbcQuery {
   name: string
   /** Milliseconds after which the availability of the query is checked again; 0 checks every time. */
   recheckInterval: number
+  /** Not edited: the collector has no interfaces to select. New queries store 'ignore'; imported ones keep theirs. */
   ifType: string
   resourceType?: string
   instanceColumn?: string
@@ -68,7 +69,6 @@ export interface JdbcSource {
 
 export interface JdbcDataCollectionMetadata {
   attributeTypes: string[]
-  ifTypes: string[]
   resourceTypes: string[]
   defaultRrdStep: number
   defaultRras: string[]
@@ -93,7 +93,6 @@ export interface JdbcColumnErrors {
 export interface JdbcQueryErrors {
   name?: string
   recheckInterval?: string
-  ifType?: string
   queryString?: string
   resourceType?: string
   instanceColumn?: string

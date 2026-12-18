@@ -98,7 +98,6 @@ public class JdbcDataCollectionConfigRestService implements JdbcDataCollectionCo
             "RRA:AVERAGE:0.5:288:366",
             "RRA:MAX:0.5:288:366",
             "RRA:MIN:0.5:288:366");
-    private static final List<String> IF_TYPES = List.of("ignore", "all");
 
     /** File name suffixes an upload may carry, including the timestamp of a file from etc_archive. */
     private static final Pattern FILE_SUFFIX = Pattern.compile("\\.(xml|json)(\\.\\d+)?$", Pattern.CASE_INSENSITIVE);
@@ -201,7 +200,6 @@ public class JdbcDataCollectionConfigRestService implements JdbcDataCollectionCo
     public Response getMetadata(final SecurityContext securityContext) {
         final JdbcDataCollectionMetadataDto dto = new JdbcDataCollectionMetadataDto();
         dto.setAttributeTypes(Arrays.stream(AttributeType.values()).map(AttributeType::getName).collect(Collectors.toList()));
-        dto.setIfTypes(IF_TYPES);
         dto.setResourceTypes(resourceTypeNames());
         dto.setDefaultRrdStep(DEFAULT_RRD_STEP);
         dto.setDefaultRras(DEFAULT_RRAS);

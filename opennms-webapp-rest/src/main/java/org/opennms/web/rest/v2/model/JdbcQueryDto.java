@@ -35,7 +35,7 @@ public class JdbcQueryDto {
     @Schema(description = "Interval in milliseconds after which the availability of the query is checked again. 0 checks every time.", example = "0")
     private Integer recheckInterval;
 
-    @Schema(description = "Interface types the query applies to, usually `all` or `ignore`.", example = "ignore")
+    @Schema(description = "Optional and not used by the collector, which has no interfaces to select. Kept as stored; `ignore` when left out.", example = "ignore")
     private String ifType;
 
     @Schema(description = "Resource type of the rows when the query returns more than one row.", example = "pgDatabase")

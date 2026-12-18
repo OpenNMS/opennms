@@ -142,10 +142,6 @@ export const validateQuery = (query: JdbcQuery, otherQueryNames: string[], types
     errors.recheckInterval = 'Recheck interval must be 0 or a positive number of milliseconds.'
   }
 
-  if (isBlank(query.ifType)) {
-    errors.ifType = 'Interface type is required.'
-  }
-
   if (isBlank(query.queryString)) {
     errors.queryString = 'SQL statement is required.'
   }
