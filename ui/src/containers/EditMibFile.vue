@@ -113,7 +113,7 @@ onMounted(async () => {
   // (--onms-page-header-height, which PageHeader measures) and the page's 1.25rem padding above
   // and below (2.5rem)
   .editor-container {
-    height: calc(100vh - var(--onms-header-height, 3.75rem) - var(--onms-footer-height, 41px) - var(--onms-page-header-height, 5.3125rem) - 2.5rem);
+    height: calc(100vh - var(--onms-header-height, 3.75rem) - var(--onms-footer-height, 41px) - var(--onms-page-header-height, 3rem) - 2.5rem);
     border: 1px solid var(--p-content-border-color);
   }
 }
