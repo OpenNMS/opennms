@@ -23,18 +23,24 @@ By default, the following events are recorded:
 
 | Authentication failure
 | Any failed authentication attempt (web UI or REST API), including the failure reason.
+
+| Logout
+| A user logs out of the web UI.
+The client IP address is the address the session logged in from.
+A session that expires without a logout is not recorded.
 |===
 
 REST API authentication successes are not logged by default, as API clients authenticate on every request and can generate a high volume of log entries.
 
 == Log format
 
-Each line contains a timestamp, log level, outcome, username, client IP address, and an optional failure reason:
+Each line contains a timestamp, log level, action, outcome, username, client IP address, and an optional failure reason:
 
 [source]
 ----
 2026-03-25 10:15:32,000 INFO  LOGIN SUCCESS user=admin ip=192.168.1.100
 2026-03-25 10:16:01,000 INFO  LOGIN FAILURE user=bob ip=10.0.0.5 reason=Bad credentials
+2026-03-25 10:42:18,000 INFO  LOGOUT SUCCESS user=admin ip=192.168.1.100
 ----
 
 == Configuration
@@ -49,6 +55,24 @@ org.opennms.security.auditLog.apiAuth=true
 ----
 
 NOTE: Enabling this can produce a high volume of log entries in environments with many API clients.
+
+=== Authentication events
+
+{page-component-title} also sends an event for each web UI login, failed login and logout:
+
+* `uei.opennms.org/internal/authentication/successfulLogin`
+* `uei.opennms.org/internal/authentication/failure`
+* `uei.opennms.org/internal/authentication/loggedOut`
+
+Each event carries the user name in the `user` parameter, the client IP address in the `ip` parameter, and the time of the login or logout as the event time.
+To stop sending these events, set the following system property in `$\{OPENNMS_HOME}/etc/opennms.properties.d/` and restart {page-component-title}:
+
+[source, properties]
+----
+org.opennms.security.sendAuthenticationEvents=false
+----
+
+This setting does not affect the audit log, which records logins and logouts either way.
 
 === Disable the audit log
 

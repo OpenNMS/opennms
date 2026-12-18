@@ -616,6 +616,11 @@ If you change this property, keep `AMBIGUOUS_PATH_ENCODING`, or these requests f
 | false
 | Enable or disable sending successful login events on a successful login to the webui
 
+| `org.opennms.security.sendAuthenticationEvents`
+| true
+| Set to `false` to stop sending events for web UI logins, failed logins and logouts.
+  The `web-audit.log` audit log records logins and logouts regardless of this setting.
+
 | `org.opennms.security.auditLog.apiAuth`
 | false
 | When enabled, REST API authentication successes are included in the `web-audit.log` audit log file.
