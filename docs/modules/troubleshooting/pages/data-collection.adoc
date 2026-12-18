@@ -1,0 +1,170 @@
+
+= Data Collection and Graphs
+:description: Troubleshoot missing performance data, gaps in resource graphs, and unexpected threshold alarms in OpenNMS {page-component-title}.
+
+This section describes what to check when performance data is missing, graphs have gaps, or thresholds do not behave as expected.
+
+[[collection-diagnose]]
+== Narrow down the cause
+
+Run the following commands in the Karaf shell on the core server.
+Omit `-l <location>` for nodes in the default location.
+
+.Show the SNMP settings that apply to an IP address
+[source, karaf]
+opennms:snmp-show-config -l <location> <ip-address>
+
+.Walk an OID through the same path that {page-component-title} uses
+[source, karaf]
+opennms:snmp-walk -l <location> <ip-address> <oid>
+
+.Run a single collection without persisting it
+[source, karaf]
+opennms:collect -l <location> -n <node-id> org.opennms.netmgt.collectd.SnmpCollector <ip-address>
+
+.List the resources and metrics stored for a node
+[source, karaf]
+opennms:show-measurement-resources -n <node-id>
+
+.List the collections that are scheduled
+[source, karaf]
+opennms:collectd-schedule
+
+How to read the results:
+
+* If `snmp-walk` fails, the problem is SNMP access: credentials, version, a firewall, or the Minion at that location.
+* If `collect` returns the metrics you expect but `collectd-schedule` does not list the node, the node is not matched by a collection package (see <<collection-package>>).
+* If `collect` does not return a metric group, the device is not matched by the data collection definition (see <<collection-sysoid>>).
+* If the data is stored but no graph is shown, the graph definition is missing or does not match (see <<collection-graph>>).
+
+See xref:operation:deep-dive/performance-data-collection/shell/adhoc-collection.adoc[], xref:operation:deep-dive/performance-data-collection/shell/collectd-schedule.adoc[], and xref:operation:deep-dive/performance-data-collection/shell/measurements.adoc[] for details on these commands.
+
+[[collection-reload]]
+== A configuration change has no effect
+
+How a change is picked up depends on the file:
+
+`collectd-configuration.xml`::
+Run `opennms:reload-daemon collectd` in the Karaf shell.
+This reloads the collection packages and schedules all nodes again.
+
+`datacollection-config.xml`::
+The file is read again when it is modified.
+No reload is needed.
+
+Files in `datacollection/`::
+These files are read only when `datacollection-config.xml` is read.
+A change to one of them alone is not noticed.
+After you edit one, run the following command in the Karaf shell:
++
+[source, karaf]
+opennms:reload-daemon -f datacollection-config.xml collectd
+
+If a changed file cannot be parsed, the error is logged and the previous configuration stays in use until the file is modified again.
+
+See xref:reference:daemons/daemon-config-files/collectd.adoc[] for the configuration files of the other collectors, some of which need a restart.
+
+[[collection-package]]
+== No data for a node
+
+If SNMP works and nothing is collected for a node, check the collection package in `collectd-configuration.xml`:
+
+* The package `<filter>` and any IP ranges match the interface.
+* A surveillance category that the filter requires is assigned to the node.
+* The service in the package has `status="on"`.
+* The corresponding service (for example, `SNMP`) is detected on the interface that is collected.
+
+In `instrumentation.log`, a `found 0 interfaces` message for a package means that nothing matched it.
+
+[[collection-sysoid]]
+== Some metrics are missing for one type of device
+
+SNMP metric groups are assigned to devices by system object ID.
+Compare the node's `sysObjectID` with the `<systemDef>` entries in the data collection files:
+
+* The `<sysoid>` or `<sysoidMask>` value must begin with a dot (for example, `.1.3.6.1.4.1.9.`).
+* The group that contains the metric must be listed in the `<systemDef>` with `<includeGroup>`.
+* Each `<systemDef>` name must be unique across all data collection files.
+
+[[collection-interfaces]]
+== Node-level data is collected but interface data is not
+
+With `snmpStorageFlag="select"` (the default) in `datacollection-config.xml`, interface data is stored only for interfaces that are flagged for collection.
+By default this is the primary SNMP interface.
+To collect from more interfaces, add a `Matching SNMP Interface Policy` with the `ENABLE_COLLECTION` action to the requisition, and rescan the node.
+See xref:reference:provisioning/policies/snmp-interface.adoc[].
+
+[[collection-gaps]]
+== Gaps on many nodes at the same time
+
+Gaps that affect many nodes usually mean that collection does not finish within the collection interval.
+
+* Check the collectd thread pool graphs on the node that represents the {page-component-title} server itself.
+If all threads are busy, consider raising `threads` in `collectd-configuration.xml`.
+* Check that collectd is not logging at `DEBUG`.
+* Check the load on the time series storage and on the disk that holds it.
+* For nodes that are monitored through a Minion, see xref:minion.adoc[].
+
+See xref:operation:deep-dive/performance-data-collection/collectd/collect-admin.adoc[] for more information on collectd administration.
+
+[[collection-timeout]]
+== Collection times out for a device
+
+A slow agent produces messages in `collectd.log` similar to the following:
+
+[source, shell]
+----
+CollectionTimedOut: Timeout retrieving 'SnmpCollectors for <ip-address>'
+----
+
+Adjust the SNMP settings for that device or IP range instead of the global defaults:
+
+* Raise `timeout`, and lower `max-vars-per-pdu` for agents that fail on large requests.
+* Keep the total of all attempts (the timeout multiplied by the number of tries) below the collection interval.
+* For devices that are reached through a Minion, the request must also finish within the time to live (TTL) of the remote call.
+See xref:reference:configuration/ttl-rpc.adoc[].
+
+[[collection-config]]
+== Collection stops after a data collection file is changed
+
+An entry that cannot be parsed or stored can stop persistence for the whole node, not only for the new metric.
+Look for exceptions in `collectd.log` that name the file or metric, and run `config-tester -a`.
+
+Definitions that are generated from a MIB often need manual changes.
+Metric types that are not numeric (for example, `ipaddress` or `bits`) must be changed to `string` or `octetstring`.
+Metric aliases must not be longer than 19 characters.
+
+[[collection-rrd]]
+== Data stops after the storage definition is changed
+
+This applies when RRDtool stores the data.
+An RRD file is created with a fixed step and a fixed set of archives.
+With `org.opennms.rrd.storeByGroup=true`, it is also created with a fixed list of metrics.
+If you change the `step` or the `<rra>` definitions, or add a metric to an existing group when `storeByGroup` is enabled, the existing files no longer match the configuration and are not updated as expected.
+
+Either delete the affected files so that they are created again (their history is lost), or put new metrics in a new group.
+
+[[collection-graph]]
+== Data is collected but the graph is missing
+
+If `show-measurement-resources` lists the metric and the web UI reports that there is no data to graph, check the graph definition in `snmp-graph.properties` or `snmp-graph.properties.d`:
+
+* A report exists for the metric, and its name is listed in the `reports=` line of its file.
+* The `columns` value matches the metric alias exactly.
+* The `type` value matches the resource type that holds the data.
+* A continuation backslash is the last character on its line, with no trailing space.
+
+String attributes cannot be graphed.
+See xref:operation:deep-dive/performance-data-collection/graphs.adoc[].
+
+[[collection-threshold]]
+== A threshold triggers but the graph looks normal
+
+Thresholds are evaluated against each collected sample.
+Graphs show consolidated averages, so a single high sample is often not visible, especially over longer time ranges.
+
+* To ignore single spikes, raise the `trigger` value of the threshold so that several consecutive samples must exceed the value.
+* Counter metrics are evaluated as per-second rates, not as raw counter values.
+* To inspect the current state of a threshold, use `opennms:threshold-enumerate`.
+
+See xref:operation:deep-dive/thresholds/troubleshoot.adoc[].

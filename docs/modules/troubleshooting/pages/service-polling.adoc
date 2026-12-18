@@ -1,0 +1,95 @@
+= Service Polling and Outages
+:description: Troubleshoot services that are not polled, monitors that report unexpected results, and unexpected outages in OpenNMS {page-component-title}.
+
+This section describes what to check when a service is not polled, when a monitor reports a status that you do not expect, and when outages are reported for nodes that are up.
+
+[[polling-diagnose]]
+== Narrow down the cause
+
+Run the following commands in the Karaf shell on the core server.
+Omit `-l <location>` for nodes in the default location.
+
+.Show the poller statistics and the services that are scheduled
+[source, karaf]
+opennms:pollerd-schedule -s 0
+
+.Poll a service once with the monitor and parameters of a poller package
+[source, karaf]
+opennms:poll -l <location> -P <package> -S <service> <ip-address>
+
+.Poll with a monitor class and your own parameters
+[source, karaf]
+opennms:poll -l <location> -c org.opennms.netmgt.poller.monitors.IcmpMonitor <ip-address> retry=2 timeout=3000
+
+.List the monitor classes that are available
+[source, karaf]
+opennms:list-monitors
+
+.List the nodes and IP addresses that a filter rule matches
+[source, karaf]
+opennms:filter '<rule>'
+
+`opennms:poll` runs the monitor once and does not create events or outages.
+The output shows the monitor class, each parameter as configured and after metadata is resolved, the status, and the reason if the service is not available.
+The IP address must belong to a node in the given location.
+
+How to read the results:
+
+* If `pollerd-schedule` does not list the service, it is not polled (see <<polling-not-scheduled>>).
+* If `poll` reports the service as available while an outage is open, compare the parameters in the output with the ones you expect.
+Without `-P`, the command uses the first package that matches the IP address, while the poller applies the last one.
+* If `poll` fails with the reason that the outage shows, test the service from the same network location with another tool to separate a monitor setting from a real failure.
+* If `poll` with `-l <location>` ends with a timeout, the request is not answered by a Minion at that location (see xref:minion.adoc[]).
+* If the `Task Queue Pending Count` in the `pollerd-schedule` output keeps growing, the poller does not have enough threads for the number of services.
+Consider raising the `threads` attribute in `poller-configuration.xml`.
+
+See xref:operation:deep-dive/service-assurance/polling-packages.adoc[], xref:operation:deep-dive/service-assurance/shell/pollerd-schedule.adoc[], and xref:reference:configuration/filters/filter-shell-cmd.adoc[] for details on these commands.
+
+[[polling-reload]]
+== A configuration change has no effect
+
+After you edit `poller-configuration.xml`, run the following command in the Karaf shell:
+
+[source, karaf]
+opennms:reload-daemon pollerd
+
+This reads the file again and schedules the services of all nodes again.
+The result is reported as a `reloadDaemonConfigSuccessful` or `reloadDaemonConfigFailed` event, and errors are logged in `poller.log`.
+
+See xref:reference:daemons/daemon-config-files/pollerd.adoc[] for the changes that need a restart.
+
+[[polling-not-scheduled]]
+== A service is not polled
+
+If a service is shown on an interface and its status never changes, check the poller packages in `poller-configuration.xml`:
+
+* The package `<filter>` and any IP ranges match the interface.
+Use `opennms:filter` to list what a filter rule matches.
+* The service is defined in the package with `status="on"`, and a `<monitor>` entry exists for the service name.
+* The node, the interface, and the service are managed.
+* No scheduled outage for status polling covers the node.
+
+A service that no package matches stays on the interface and is not polled.
+
+[[outage-false]]
+== Nodes are reported down while they are up
+
+If many nodes go down and come back at the same time, the cause is usually on the monitoring path and not on the nodes:
+
+* For nodes that are monitored through a Minion, check the Minion and the message broker (see xref:minion.adoc[]).
+A Minion that has reached its file descriptor limit, or remote calls that time out, cause all services at that location to fail.
+* Check `poller.log` for errors that are not related to the monitored service, such as permission errors when response time data is written.
+* For short outages of single nodes over lossy or slow links, consider raising `retry` and `timeout` for the ICMP service in `poller-configuration.xml`.
+
+To test a service from the same location as the poller, see <<polling-diagnose>>.
+
+[[outage-suppression]]
+== Alarms appear during a scheduled outage or behind a path outage
+
+Scheduled outages apply only to the functions that are selected for them (notifications, status polling, threshold checking, and data collection).
+Traps and syslog messages are still processed during a scheduled outage, and their events and alarms are still created.
+See xref:operation:deep-dive/service-assurance/scheduled-outages.adoc[].
+
+Path outages suppress notifications.
+They do not suppress `nodeDown` events or alarms, and they take effect only if `pathOutageEnabled="true"` is set in `poller-configuration.xml`.
+See xref:operation:deep-dive/service-assurance/path-outages.adoc[].
