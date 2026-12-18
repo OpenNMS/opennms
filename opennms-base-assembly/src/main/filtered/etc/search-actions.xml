@@ -206,7 +206,7 @@
         </roles>
     </action>
     <action>
-        <label>Manage Applications</label>
+        <label>Manage Service Groups</label>
         <url>ui/index.html#/admin/applications</url>
         <roles>
             <role>ROLE_ADMIN</role>

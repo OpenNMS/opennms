@@ -28,9 +28,9 @@
 <%@ page import="org.opennms.web.utils.Bootstrap" %>
 <%@ page import="org.opennms.web.api.ElementConstants" %>
 <% Bootstrap.with(pageContext)
-          .headTitle("Application")
+          .headTitle("Service Group")
           .breadcrumb("Admin", "admin/index.jsp")
-          .breadcrumb("Applications", "admin/applications.htm")
+          .breadcrumb("Service Groups", "admin/applications.htm")
           .breadcrumb("Show")
           .build(request);
 %>
@@ -40,15 +40,15 @@
   <div class="col-md-8">
     <div class="card">
       <div class="card-header">
-        <span>Application: ${fn:escapeXml(model.application.name)}</span>
+        <span>Service Group: ${fn:escapeXml(model.application.name)}</span>
       </div>
       <div class="card-body">
         <p>
-        Application '${fn:escapeXml(model.application.name)}' has ${fn:length(model.memberServices)} services.
+        Service group '${fn:escapeXml(model.application.name)}' has ${fn:length(model.memberServices)} services.
         </p>
 
         <p>
-        <a href="admin/applications.htm?edit=services&applicationid=${model.application.id}">Edit application</a>
+        <a href="admin/applications.htm?edit=services&applicationid=${model.application.id}">Edit service group</a>
         </p>
 
         <p>

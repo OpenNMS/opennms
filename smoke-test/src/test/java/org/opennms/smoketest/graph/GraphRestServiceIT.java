@@ -137,11 +137,11 @@ public class GraphRestServiceIT extends OpenNMSSeleniumIT {
                 .then().statusCode(200)
                 .contentType(ContentType.JSON)
                 .body("[0].id", Matchers.is("application"))
-                .body("[0].label", Matchers.is("Application Graph"))
+                .body("[0].label", Matchers.is("Service Group Graph"))
                 .body("[0].graphs.size()", Matchers.is(1))
                 .body("[0].graphs[0].namespace", Matchers.is("application"))
-                .body("[0].graphs[0].label", Matchers.is("Application Graph"))
-                .body("[0].graphs[0].description", Matchers.is("Displays all defined applications and their calculated states."))
+                .body("[0].graphs[0].label", Matchers.is("Service Group Graph"))
+                .body("[0].graphs[0].description", Matchers.is("Displays all defined service groups and their calculated states."))
 
                 .body("[1].id", Matchers.is("bsm"))
                 .body("[1].label", Matchers.is("Business Service Graph"))
@@ -458,30 +458,30 @@ public class GraphRestServiceIT extends OpenNMSSeleniumIT {
         // Set up test data
         createRequisition();
 
-        adminPage();
-        findElementByLink("Manage Applications").click();
-
-        // create the application
-        waitForElement(By.name("newApplicationName"));
-        enterText(By.name("newApplicationName"), applicationName);
-        clickElement(By.cssSelector("form[action='admin/applications.htm'] > button"));
-
-        // browse to the application page
-        clickElement(By.linkText(applicationName));
-
-        clickElement(By.linkText("Edit application"));
-        // make sure the forms have loaded
-        waitForElement(By.id("input_toAdd"));
-
-        // add the services
-        clickElement(By.xpath("//select[@id='input_toAdd']/option[contains(text(), 'Node A / 127.0.0.1 / ICMP')]"));
-        clickElement(By.id("input_addService"));
-        clickElement(By.xpath("//select[@id='input_toAdd']/option[contains(text(), 'Node B / 127.0.0.1 / ICMP')]"));
-        clickElement(By.id("input_addService"));
-
-        // add the default location
-        clickElement(By.xpath("//select[@id='input_locationAdd']/option[@value='Default']"));
-        clickElement(By.id("input_addLocation"));
+        // create the application with both services, polled from the default location
+        final int serviceId1 = restClient.getService(REQUISITION_NAME + ":node1", "127.0.0.1", testServiceName).getId();
+        final int serviceId2 = restClient.getService(REQUISITION_NAME + ":node2", "127.0.0.1", testServiceName).getId();
+        final String applicationsPath = "/opennms/api/v2/applications";
+        final String applicationUri = given().log().ifValidationFails()
+                .basePath(applicationsPath)
+                .contentType(ContentType.JSON)
+                .body(new JSONObject().put("name", applicationName).toString())
+                .post()
+                .then()
+                .log().ifValidationFails()
+                .statusCode(201)
+                .extract().header("Location");
+        given().log().ifValidationFails()
+                .basePath(applicationsPath)
+                .contentType(ContentType.JSON)
+                .body(new JSONObject()
+                        .put("serviceIds", Lists.newArrayList(serviceId1, serviceId2))
+                        .put("perspectiveLocations", Lists.newArrayList(perspectiveName))
+                        .toString())
+                .put("{id}/members", applicationUri.substring(applicationUri.lastIndexOf('/') + 1))
+                .then()
+                .log().ifValidationFails()
+                .statusCode(204);
 
         // get the application
         final List<OnmsApplication> applications = restClient.getApplications();

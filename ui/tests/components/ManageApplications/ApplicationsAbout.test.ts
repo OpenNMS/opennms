@@ -27,7 +27,7 @@ import { describe, expect, it } from 'vitest'
 describe('ApplicationsAbout.vue', () => {
   it('explains applications and perspective locations', () => {
     const wrapper = mount(ApplicationsAbout)
-    expect(wrapper.find('[data-test="about-applications"]').text()).toContain('groups monitored services')
+    expect(wrapper.find('[data-test="about-applications"]').text()).toContain('collects monitored services')
     expect(wrapper.find('[data-test="about-perspectives"]').text()).toContain('perspective poller')
   })
 })

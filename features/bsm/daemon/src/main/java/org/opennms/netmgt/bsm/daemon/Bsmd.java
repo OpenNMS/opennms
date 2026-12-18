@@ -330,7 +330,7 @@ public class Bsmd implements SpringServiceDaemon, BusinessServiceStateChangeHand
                 } else if (v.getIpService() != null) {
                     return "IP service '" + v.getIpService().getNodeLabel() + "/" + v.getIpService().getIpAddress() + "/" + v.getIpService().getServiceName() + "'";
                 } else if (v.getApplication() != null) {
-                    return "application '" + v.getApplication().getApplicationName() + "'";
+                    return "service group '" + v.getApplication().getApplicationName() + "'";
                 } else {
                     return "reduction key '" + v.getReductionKey() + "'";
                 }

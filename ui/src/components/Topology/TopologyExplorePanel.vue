@@ -72,7 +72,7 @@
         scroll-height="flex"
         size="small"
       >
-        <OnmsColumn field="name" header="Application" sortable />
+        <OnmsColumn field="name" header="Service group" sortable />
         <OnmsColumn header="Services">
           <template #body="{ data }">{{ serviceCountFor(data.id) }}</template>
         </OnmsColumn>
@@ -130,7 +130,7 @@
         No alarms for these nodes.
       </p>
       <p v-if="!loading && tab === 'applications' && filteredApplicationRows.length === 0" class="te-empty">
-        {{ applicationRows.length === 0 ? 'No applications defined.' : 'No applications match the selection.' }}
+        {{ applicationRows.length === 0 ? 'No service groups defined.' : 'No service groups match the selection.' }}
       </p>
       <p v-if="!loading && tab === 'perspective' && filteredPerspectiveRows.length === 0" class="te-empty">
         No perspective currently reports an outage for these nodes.
@@ -198,7 +198,7 @@ const tabs = computed<TabDef[]>(() => {
   return [
     alarms,
     { key: 'perspective', label: 'Perspective Outages', count: filteredPerspectiveRows.value.length },
-    { key: 'applications', label: 'Applications', count: filteredApplicationRows.value.length },
+    { key: 'applications', label: 'Service Groups', count: filteredApplicationRows.value.length },
     nodes
   ]
 })

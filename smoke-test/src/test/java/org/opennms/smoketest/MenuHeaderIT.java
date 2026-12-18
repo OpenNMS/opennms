@@ -88,8 +88,8 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[@data-test='page-title' and normalize-space(.)='Search for Nodes']")));
 
         // Monitoring Menu
-        clickMenuItem("Monitoring", "Applications");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//li[text()='Application Status']")));
+        clickMenuItem("Monitoring", "Service Groups");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//li[text()='Service Group Status']")));
 
         clickMenuItem("Monitoring", "Alarms");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//ol[@class='breadcrumb']//li/a[contains(text()[normalize-space()], 'Alarms')]")));
@@ -130,8 +130,8 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         clickMenuItem("Distributed Monitoring", "Manage Minions and Locations");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Manage Minions and Locations']")));
 
-        clickMenuItem("Distributed Monitoring", "Manage Applications");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Manage Applications']")));
+        clickMenuItem("Distributed Monitoring", "Manage Service Groups");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Manage Service Groups']")));
 
         // Manage Inventory Menu
         clickMenuItem("Manage Inventory", "Provisioning Requisitions");

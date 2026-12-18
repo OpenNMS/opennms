@@ -2,7 +2,7 @@
   <OnmsDialog
     :visible="visible"
     modal
-    header="Add Application"
+    header="Add Service Group"
     class="application-create-dialog"
     width="min(520px, 95vw)"
     data-test="application-create-dialog"
@@ -20,8 +20,8 @@
       >
         <template #label-suffix>
           <HelpBadge
-            content="The name identifies the application on the status pages and in the events OpenNMS sends about it. Services and perspective locations are chosen in the next step."
-            ariaLabel="Application name help"
+            content="The name identifies the service group on the status pages and in the events OpenNMS sends about it. Services and perspective locations are chosen in the next step."
+            ariaLabel="Service group name help"
           />
         </template>
         <OnmsInputText
@@ -40,7 +40,7 @@
     <template #footer>
       <OnmsButton variant="ghost" label="Cancel" data-test="cancel-button" @click="emit('update:visible', false)" />
       <OnmsButton
-        label="Add Application"
+        label="Add Service Group"
         :disabled="!isValid || saving"
         :loading="saving"
         data-test="save-button"
@@ -88,7 +88,7 @@ const nameProblem = computed(() => {
     return `The name cannot be longer than ${MAX_NAME_LENGTH} characters.`
   }
   if (store.applications.some(application => application.name === trimmed)) {
-    return `An application named '${trimmed}' already exists.`
+    return `A service group named '${trimmed}' already exists.`
   }
   return null
 })
@@ -108,7 +108,7 @@ const save = async () => {
   try {
     const result = await store.createApplication(trimmed)
     if (result.success) {
-      report(result, `Application '${trimmed}' created.`)
+      report(result, `Service group '${trimmed}' created.`)
       emit('update:visible', false)
       emit('created', trimmed, result.payload)
     } else {

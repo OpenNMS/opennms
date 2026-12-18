@@ -141,11 +141,11 @@ public class ApplicationRestServiceIT extends AbstractSpringJerseyRestTestCase {
     public void createRejectsBlankLongAndDuplicateNames() throws Exception {
         createApplication("Web Store");
 
-        assertEquals("An application name is required.",
+        assertEquals("A service group name is required.",
                 sendData(POST, MediaType.APPLICATION_JSON, "/applications", "{\"name\":\"   \"}", 400).getContentAsString());
-        assertEquals("The application name cannot be longer than 32 characters.",
+        assertEquals("The service group name cannot be longer than 32 characters.",
                 sendData(POST, MediaType.APPLICATION_JSON, "/applications", "{\"name\":\"" + "x".repeat(33) + "\"}", 400).getContentAsString());
-        assertEquals("An application named Web Store already exists.",
+        assertEquals("A service group named Web Store already exists.",
                 sendData(POST, MediaType.APPLICATION_JSON, "/applications", "{\"name\":\" Web Store \"}", 400).getContentAsString());
 
         // a name is stored trimmed
@@ -283,7 +283,7 @@ public class ApplicationRestServiceIT extends AbstractSpringJerseyRestTestCase {
         final String current = new JSONObject(sendRequest(GET, "/applications/" + id + "/members", 200)).getString("revision");
         assertTrue(!opened.equals(current));
 
-        assertEquals("Application Web Store was changed by someone else after you opened it. Reopen it to see the current members.",
+        assertEquals("Service group Web Store was changed by someone else after you opened it. Reopen it to see the current members.",
                 sendData(PUT, MediaType.APPLICATION_JSON, "/applications/" + id + "/members",
                         new JSONObject().put("serviceIds", new JSONArray(List.of(services.get(1).getId()))).put("revision", opened).toString(), 409).getContentAsString());
         assertEquals(Set.of(services.get(0).getId()), memberServiceIds(id));
