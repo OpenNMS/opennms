@@ -37,7 +37,6 @@ describe('XmlCollectionConfiguration.vue', () => {
     store.fetchAll = vi.fn().mockImplementation(async () => {
       store.collections = [{ name: 'xml-es', step: 300, sourceCount: 1, groupCount: 0, importGroups: ['es'], usedBy: [] }]
       store.groupFiles = [{ id: 'es', groupCount: 3, usedBy: ['xml-es'] }, { id: 'unused', groupCount: 1, usedBy: [] }]
-      store.rrdRepository = '/rrd'
       return { success: true, message: '' }
     })
   })

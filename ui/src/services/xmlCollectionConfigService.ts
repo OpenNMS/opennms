@@ -25,7 +25,6 @@ import type { ValidationResult, ValidationResultWithPayload } from '@/types/vali
 import type {
   XmlCollection,
   XmlCollectionMetadata,
-  XmlCollectionSettings,
   XmlCollectionSummary,
   XmlGroupFile,
   XmlGroupFileSummary,
@@ -37,26 +36,6 @@ import { failure, failureWithPayload } from './configServiceSupport'
 const endpoint = '/xml-collection'
 
 const encode = (name: string) => encodeURIComponent(name)
-
-// -------------------------------------------------------------------- settings
-
-export const getXmlCollectionSettings = async (): Promise<ValidationResultWithPayload<XmlCollectionSettings>> => {
-  try {
-    const response = await v2.get(`${endpoint}/settings`)
-    return createResultWithPayload<XmlCollectionSettings>(true, '', response.data)
-  } catch (error) {
-    return failureWithPayload<XmlCollectionSettings>(error, 'Failed to retrieve the XML collector settings.')
-  }
-}
-
-export const updateXmlCollectionSettings = async (settings: XmlCollectionSettings): Promise<ValidationResult> => {
-  try {
-    await v2.put(`${endpoint}/settings`, settings)
-    return createSuccessResponse()
-  } catch (error) {
-    return failure(error, 'Failed to save the XML collector settings.')
-  }
-}
 
 // ----------------------------------------------------------------- collections
 
@@ -174,7 +153,7 @@ export const downloadXmlCollectionConfiguration = async () => {
   }
 }
 
-/** Replaces settings, collections and group files with a file produced by the download. */
+/** Replaces collections and group files with a file produced by the download. */
 export const uploadXmlCollectionConfiguration = async (file: File): Promise<ValidationResult> => {
   try {
     const formData = new FormData()

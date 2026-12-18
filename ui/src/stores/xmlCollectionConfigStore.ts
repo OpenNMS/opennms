@@ -116,7 +116,6 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
   const currentCollection = ref<XmlCollection | null>(null)
   const groupFiles = ref<XmlGroupFileSummary[]>([])
   const currentGroupFile = ref<XmlGroupFile | null>(null)
-  const rrdRepository = ref('')
   const metadata = ref<XmlCollectionMetadata>(emptyMetadata())
   const isLoading = ref(false)
 
@@ -173,15 +172,6 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
       currentGroupFile.value = result.payload ?? null
     } else if (isNotFound(result) || currentGroupFile.value?.id !== id) {
       currentGroupFile.value = null
-    }
-    return result
-  }
-
-  const fetchSettings = async (): Promise<ValidationResult> => {
-    const result = await API.getXmlCollectionSettings()
-
-    if (result.success) {
-      rrdRepository.value = result.payload?.rrdRepository ?? ''
     }
     return result
   }
@@ -324,20 +314,9 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     return reloadGroupFileAfterPreconditionFailed(id, result)
   }
 
-  // ------------------------------------------------------------- settings
-
-  const saveSettings = async (repository: string): Promise<ValidationResult> => {
-    const result = await API.updateXmlCollectionSettings({ rrdRepository: repository })
-
-    if (result.success) {
-      return withRefreshErrors(result, [await fetchSettings()])
-    }
-    return result
-  }
-
   /** Reloads everything the overview shows, e.g. after an upload. */
   const fetchAll = async (): Promise<ValidationResult> => {
-    const results = await Promise.all([fetchCollections(), fetchGroupFiles(), fetchSettings(), fetchMetadata()])
+    const results = await Promise.all([fetchCollections(), fetchGroupFiles(), fetchMetadata()])
     return results.find(result => !result.success) ?? results[0]
   }
 
@@ -346,7 +325,6 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     currentCollection.value = null
     groupFiles.value = []
     currentGroupFile.value = null
-    rrdRepository.value = ''
     metadata.value = emptyMetadata()
     isLoading.value = false
   }
@@ -356,7 +334,6 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     currentCollection,
     groupFiles,
     currentGroupFile,
-    rrdRepository,
     metadata,
     isLoading,
     collectionNames,
@@ -365,7 +342,6 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     fetchCollection,
     fetchGroupFiles,
     fetchGroupFile,
-    fetchSettings,
     fetchMetadata,
     fetchAll,
     createCollection,
@@ -377,7 +353,6 @@ export const useXmlCollectionConfigStore = defineStore('xmlCollectionConfigStore
     createGroupFile,
     updateGroupFile,
     deleteGroupFile,
-    saveSettings,
     resetState
   }
 })

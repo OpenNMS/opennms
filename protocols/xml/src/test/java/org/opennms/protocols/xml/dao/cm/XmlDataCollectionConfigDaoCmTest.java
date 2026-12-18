@@ -82,6 +82,7 @@ public class XmlDataCollectionConfigDaoCmTest {
     private ConfigurationManagerService cms;
     private XmlDataCollectionConfigDaoCm dao;
     private String opennmsHome;
+    private String rrdBaseDir;
 
     private static final class Registration {
         final EventType type;
@@ -99,6 +100,9 @@ public class XmlDataCollectionConfigDaoCmTest {
     @SuppressWarnings("unchecked")
     public void setUp() throws IOException {
         opennmsHome = System.getProperty("opennms.home");
+        rrdBaseDir = System.getProperty("rrd.base.dir");
+        // the test configuration sets rrdRepository="target/snmp/", the directory the DAO uses then
+        System.setProperty("rrd.base.dir", "target");
         cms = mock(ConfigurationManagerService.class);
         when(cms.getJSONConfiguration(anyString(), anyString())).thenAnswer(inv -> {
             reads.incrementAndGet();
@@ -145,6 +149,11 @@ public class XmlDataCollectionConfigDaoCmTest {
         } else {
             System.setProperty("opennms.home", opennmsHome);
         }
+        if (rrdBaseDir == null) {
+            System.clearProperty("rrd.base.dir");
+        } else {
+            System.setProperty("rrd.base.dir", rrdBaseDir);
+        }
     }
 
     /** Stores the file the way the upgrade's importConfig / importReferencedConfigs do. */
@@ -188,6 +197,28 @@ public class XmlDataCollectionConfigDaoCmTest {
         assertThat(dao.getDataCollectionByIndex(0).getName(), equalTo("3GPP-5min"));
         assertThat(dao.getDataCollectionByName("unknown"), nullValue());
         assertThat(dao.getConfig().getRrdRepository(), equalTo("target/snmp/"));
+    }
+
+    @Test
+    public void alwaysWritesBelowTheRrdBaseDir() {
+        System.setProperty("rrd.base.dir", "/var/lib/opennms/rrd");
+        assertThat(dao.getConfig().getRrdRepository(), equalTo("/var/lib/opennms/rrd/snmp/"));
+
+        // also without a stored configuration
+        store.remove(CONFIG_NAME + "/default");
+        dao.reload();
+        assertThat(dao.getConfig().getRrdRepository(), equalTo("/var/lib/opennms/rrd/snmp/"));
+    }
+
+    @Test
+    public void detectsACustomRrdRepository() {
+        final String expected = "/opt/opennms/share/rrd/snmp/";
+        assertThat(XmlDataCollectionConfigDaoCm.isCustomRrdRepository("/opt/opennms/share/rrd/snmp", expected), equalTo(false));
+        assertThat(XmlDataCollectionConfigDaoCm.isCustomRrdRepository("/opt/opennms/share/rrd/./snmp/", expected), equalTo(false));
+        assertThat(XmlDataCollectionConfigDaoCm.isCustomRrdRepository(null, expected), equalTo(false));
+        assertThat(XmlDataCollectionConfigDaoCm.isCustomRrdRepository(" ", expected), equalTo(false));
+        assertThat(XmlDataCollectionConfigDaoCm.isCustomRrdRepository("${install.share.dir}/rrd/snmp/", expected), equalTo(false));
+        assertThat(XmlDataCollectionConfigDaoCm.isCustomRrdRepository("/var/rrd/xml/", expected), equalTo(true));
     }
 
     @Test

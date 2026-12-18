@@ -80,7 +80,6 @@ import org.opennms.web.rest.v2.model.DsTypeDto;
 import org.opennms.web.rest.v2.model.XmlCollectionConfigDto;
 import org.opennms.web.rest.v2.model.XmlCollectionDto;
 import org.opennms.web.rest.v2.model.XmlCollectionMetadataDto;
-import org.opennms.web.rest.v2.model.XmlCollectionSettingsDto;
 import org.opennms.web.rest.v2.model.XmlCollectionSummaryDto;
 import org.opennms.web.rest.v2.model.XmlGroupFileDto;
 import org.opennms.web.rest.v2.model.XmlGroupFileSummaryDto;
@@ -126,34 +125,6 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
     private CollectdConfigFactory collectdConfigFactory;
 
     private final ReentrantLock writeLock = new ReentrantLock();
-
-    // ---------------------------------------------------------------- settings
-
-    @Override
-    public Response getSettings(final SecurityContext securityContext) {
-        try {
-            final XmlCollectionSettingsDto dto = new XmlCollectionSettingsDto();
-            dto.setRrdRepository(readConfig().getRrdRepository());
-            return Response.ok(dto).build();
-        } catch (final Exception e) {
-            LOG.error(READ_FAILED, e);
-            return serverError(READ_FAILED);
-        }
-    }
-
-    @Override
-    public Response updateSettings(final XmlCollectionSettingsDto settings, final SecurityContext securityContext) {
-        final String message = XmlCollectionConfigValidator.validateRrdRepository(settings == null ? null : settings.getRrdRepository());
-        if (message != null) {
-            return badRequest(message);
-        }
-        return write(() -> {
-            final XmlDataCollectionConfig config = readConfig();
-            config.setRrdRepository(settings.getRrdRepository().trim());
-            writeConfig(config);
-            return Response.noContent().build();
-        });
-    }
 
     // ------------------------------------------------------------- collections
 
@@ -427,7 +398,6 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
         try {
             final XmlDataCollectionConfig config = readConfig();
             final XmlCollectionConfigDto dto = new XmlCollectionConfigDto();
-            dto.setRrdRepository(config.getRrdRepository());
             dto.setCollections(config.getXmlDataCollections().stream()
                     .map(XmlCollectionConfigMapper::toDto)
                     .collect(Collectors.toList()));
@@ -460,10 +430,6 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
             return badRequest("Invalid XML collector JSON configuration.");
         }
 
-        final String rrdMessage = XmlCollectionConfigValidator.validateRrdRepository(dto.getRrdRepository());
-        if (rrdMessage != null) {
-            return badRequest(rrdMessage);
-        }
         final List<XmlGroupFileDto> groupFiles = dto.getGroupFiles() == null ? List.of() : dto.getGroupFiles();
         final List<XmlCollectionDto> collections = dto.getCollections() == null ? List.of() : dto.getCollections();
 
@@ -498,7 +464,8 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
                             XmlCollectionConfigMapper.toEntity(groupFile), existingIds.contains(id));
                 }
                 final XmlDataCollectionConfig config = new XmlDataCollectionConfig();
-                config.setRrdRepository(dto.getRrdRepository().trim());
+                // not part of the JSON document: the collector ignores it and writes below rrd.base.dir
+                config.setRrdRepository(stored.getRrdRepository());
                 config.setXmlDataCollections(collections.stream().map(XmlCollectionConfigMapper::toEntity).collect(Collectors.toCollection(ArrayList::new)));
                 writeConfig(config);
                 // Last, so that no collection ever refers to a group file that is gone.
@@ -549,10 +516,6 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
     }
 
     private Response importCollectionsXml(final XmlDataCollectionConfig uploaded) {
-        final String rrdMessage = XmlCollectionConfigValidator.validateRrdRepository(uploaded.getRrdRepository());
-        if (rrdMessage != null) {
-            return badRequest(rrdMessage);
-        }
         final List<XmlCollectionDto> collections = uploaded.getXmlDataCollections().stream()
                 .map(XmlCollectionConfigMapper::toDto)
                 .collect(Collectors.toList());
@@ -562,7 +525,8 @@ public class XmlCollectionConfigRestService implements XmlCollectionConfigRestAp
                 return badRequest(message + (message.contains("does not exist") ? " Upload the group files first." : ""));
             }
             final XmlDataCollectionConfig config = new XmlDataCollectionConfig();
-            config.setRrdRepository(uploaded.getRrdRepository().trim());
+            // kept as in the file, like the upgrade does; the collector ignores it and writes below rrd.base.dir
+            config.setRrdRepository(uploaded.getRrdRepository());
             config.setXmlDataCollections(collections.stream().map(XmlCollectionConfigMapper::toEntity).collect(Collectors.toCollection(ArrayList::new)));
             writeConfig(config);
             final Map<String, Object> result = new LinkedHashMap<>();

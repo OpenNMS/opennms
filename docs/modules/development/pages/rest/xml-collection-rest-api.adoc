@@ -5,7 +5,7 @@
 The xref:reference:performance-data-collection/collectors/xml.adoc[XmlCollector] configuration lives in the database and is managed over REST under `/api/v2/xml-collection`.
 It covers the two former configuration files:
 
-* *Collections* and *settings* -- formerly `xml-datacollection-config.xml`.
+* *Collections* -- formerly `xml-datacollection-config.xml`.
 * *Group files* -- formerly `xml-datacollection/*.xml`. A group file's id is the former file name without `.xml`.
 
 Every endpoint, reads included, requires `ROLE_ADMIN`: source URLs, request parameters and headers can carry credentials.
@@ -50,10 +50,6 @@ The `ETag` covers the stored configuration only, not `usedBy`.
 |===
 | Method | Path | Description
 
-| `GET`, `PUT`
-| `/api/v2/xml-collection/settings`
-| The settings shared by every collection: `rrdRepository`.
-
 | `GET`
 | `/api/v2/xml-collection/collections`
 | List the collections without their sources, with the group files they import and the collectd services that use them (`usedBy`).
@@ -84,7 +80,7 @@ The `ETag` covers the stored configuration only, not `usedBy`.
 
 | `GET`
 | `/api/v2/xml-collection/download`
-| Settings, collections and group files as one JSON document (`xml-collection.json`).
+| Collections and group files as one JSON document (`xml-collection.json`).
 
 | `POST`
 | `/api/v2/xml-collection/upload`
@@ -95,7 +91,7 @@ The upload applies as a whole: if any part of it cannot be stored, the configura
 | `/api/v2/xml-collection/upload/xml`
 | Multipart, part `upload` and optional part `id`: import one file of the former format.
 An `<xml-groups>` document creates or replaces the group file named by `id`, or else by the file name without `.xml`.
-An `<xml-datacollection-config>` document replaces the settings and every collection; upload the group files it imports first.
+An `<xml-datacollection-config>` document replaces every collection; upload the group files it imports first.
 Each file is a request of its own, so when one of several fails, the ones uploaded before it stay imported.
 |===
 

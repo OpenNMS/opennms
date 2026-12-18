@@ -24,27 +24,20 @@ package org.opennms.web.rest.v2.model;
 
 import java.util.List;
 
+import org.codehaus.jackson.annotate.JsonIgnoreProperties;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "The complete XML data collection configuration, as downloaded and uploaded.")
+// rrdRepository: still accepted, and ignored; the collector writes below rrd.base.dir
+@JsonIgnoreProperties({"rrdRepository"})
 public class XmlCollectionConfigDto {
-
-    @Schema(description = "Directory the collected data is written to when RRD storage is used.", example = "/opt/opennms/share/rrd/snmp/")
-    private String rrdRepository;
 
     @Schema(description = "Every XML data collection.")
     private List<XmlCollectionDto> collections;
 
     @Schema(description = "Every shared group file.")
     private List<XmlGroupFileDto> groupFiles;
-
-    public String getRrdRepository() {
-        return rrdRepository;
-    }
-
-    public void setRrdRepository(final String rrdRepository) {
-        this.rrdRepository = rrdRepository;
-    }
 
     public List<XmlCollectionDto> getCollections() {
         return collections;

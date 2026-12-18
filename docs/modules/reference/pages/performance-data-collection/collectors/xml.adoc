@@ -99,15 +99,18 @@ A JSON upload of the whole configuration, in contrast, applies completely or not
 
 A collection that a collectd service uses through its `collection` parameter cannot be deleted; renaming it leaves that service collecting nothing until its parameter is changed as well.
 
-The configuration page has four tabs:
+The XML collector writes its RRD files to `$\{rrd.base.dir}/snmp/`, as SNMP data collection does, because graphs find RRD files only below `rrd.base.dir` (set in `opennms.properties`).
+The `rrdRepository` attribute of `xml-datacollection-config.xml` is still accepted, but ignored.
+If it named another directory, {page-component-title} logs a warning at startup: move the existing RRD files to `$\{rrd.base.dir}/snmp/`, or set `rrd.base.dir` so that the two paths are the same.
+
+The configuration page has three tabs:
 
 Collections:: Create, edit, and delete collections.
 A collection's detail page edits its RRD settings and its sources: the URL, the optional request (method, headers, parameters, content), the imported group files, and the groups defined in the source itself.
 Group files:: Create, edit, and delete group files.
 The list shows which collections import each file; a group file that a source still imports cannot be deleted.
-Settings:: The `rrd-repository` shared by every collection.
 Upload / download:: Download the complete configuration as one JSON file, or replace it with such a file, for example to copy the configuration to another {page-component-title} instance.
-*Import XML files* accepts files of the former format: each `xml-datacollection/*.xml` file becomes a group file named after the file, and `xml-datacollection-config.xml` replaces the settings and all collections.
+*Import XML files* accepts files of the former format: each `xml-datacollection/*.xml` file becomes a group file named after the file, and `xml-datacollection-config.xml` replaces all collections.
 Select the group files and the `xml-datacollection-config.xml` that imports them together, or import the group files first.
 
 The examples on this page show the configuration in its XML form, which is also what the import accepts.

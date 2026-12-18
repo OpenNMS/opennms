@@ -84,10 +84,6 @@ final class XmlCollectionConfigValidator {
         return null;
     }
 
-    static String validateRrdRepository(final String rrdRepository) {
-        return isBlank(rrdRepository) ? "The RRD repository is required." : null;
-    }
-
     /**
      * @param groupFileIds ids of the group files that exist, {@code import-groups} entries must name one of them
      */

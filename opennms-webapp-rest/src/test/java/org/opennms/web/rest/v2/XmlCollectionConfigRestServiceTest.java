@@ -51,6 +51,7 @@ import javax.ws.rs.core.SecurityContext;
 import org.apache.cxf.jaxrs.ext.multipart.Attachment;
 import org.apache.cxf.jaxrs.ext.multipart.ContentDisposition;
 import org.codehaus.jackson.map.ObjectMapper;
+import org.codehaus.jackson.node.ObjectNode;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
@@ -68,7 +69,6 @@ import org.opennms.web.rest.v2.model.ParameterDto;
 import org.opennms.web.rest.v2.model.XmlCollectionConfigDto;
 import org.opennms.web.rest.v2.model.XmlCollectionDto;
 import org.opennms.web.rest.v2.model.XmlCollectionMetadataDto;
-import org.opennms.web.rest.v2.model.XmlCollectionSettingsDto;
 import org.opennms.web.rest.v2.model.XmlCollectionSummaryDto;
 import org.opennms.web.rest.v2.model.XmlGroupDto;
 import org.opennms.web.rest.v2.model.XmlGroupFileDto;
@@ -123,12 +123,6 @@ public class XmlCollectionConfigRestServiceTest {
     }
 
     // ------------------------------------------------------------------- reads
-
-    @Test
-    public void readsTheSettings() {
-        final XmlCollectionSettingsDto settings = (XmlCollectionSettingsDto) restService.getSettings(admin()).getEntity();
-        assertEquals("/opt/opennms/share/rrd/snmp/", settings.getRrdRepository());
-    }
 
     @Test
     @SuppressWarnings("unchecked")
@@ -198,32 +192,6 @@ public class XmlCollectionConfigRestServiceTest {
         assertEquals(3, ((List<?>) restService.getGroupFiles(admin()).getEntity()).size());
         verify(cm.service(), times(1)).getConfigData(GROUPS);
         verify(cm.service(), never()).getJSONConfiguration(eq(GROUPS), anyString());
-    }
-
-    // ---------------------------------------------------------------- settings
-
-    @Test
-    public void updatesTheSettings() {
-        final XmlCollectionSettingsDto settings = new XmlCollectionSettingsDto();
-        settings.setRrdRepository(" /var/rrd/ ");
-        assertEquals(204, restService.updateSettings(settings, admin()).getStatus());
-        assertEquals("/var/rrd/", cm.get(CONFIG, DEFAULT).getString("rrdRepository"));
-        // The collections are kept.
-        assertEquals(1, cm.get(CONFIG, DEFAULT).getJSONArray("xml-collection").length());
-    }
-
-    @Test
-    public void rejectsABlankRrdRepository() {
-        assertEquals(400, restService.updateSettings(new XmlCollectionSettingsDto(), admin()).getStatus());
-    }
-
-    @Test
-    public void registersTheConfigurationWhenNoneIsStored() {
-        cm.configs(CONFIG).clear();
-        final XmlCollectionSettingsDto settings = new XmlCollectionSettingsDto();
-        settings.setRrdRepository("/var/rrd/");
-        assertEquals(204, restService.updateSettings(settings, admin()).getStatus());
-        assertEquals("/var/rrd/", cm.get(CONFIG, DEFAULT).getString("rrdRepository"));
     }
 
     // ------------------------------------------------------------- collections
@@ -536,7 +504,6 @@ public class XmlCollectionConfigRestServiceTest {
         restService.createGroupFile(groupFile("obsolete"), admin());
 
         final XmlCollectionConfigDto dto = new XmlCollectionConfigDto();
-        dto.setRrdRepository("/var/rrd/");
         dto.setGroupFiles(List.of(groupFile("shared")));
         final XmlCollectionDto collection = collection("only");
         collection.getSources().get(0).setImportGroups(List.of("shared"));
@@ -546,6 +513,23 @@ public class XmlCollectionConfigRestServiceTest {
         assertEquals(200, restService.uploadConfiguration(attachment(body, "x.json"), admin()).getStatus());
         assertEquals(List.of("shared"), new ArrayList<>(cm.configs(GROUPS).keySet()));
         assertEquals("only", cm.get(CONFIG, DEFAULT).getJSONArray("xml-collection").getJSONObject(0).getString("name"));
+        // not part of the document, the stored value is kept
+        assertEquals("/opt/opennms/share/rrd/snmp/", cm.get(CONFIG, DEFAULT).getString("rrdRepository"));
+    }
+
+    @Test
+    public void uploadAcceptsAndIgnoresAnRrdRepository() throws Exception {
+        final XmlCollectionConfigDto dto = new XmlCollectionConfigDto();
+        dto.setGroupFiles(List.of(groupFile("shared")));
+        final XmlCollectionDto collection = collection("only");
+        collection.getSources().get(0).setImportGroups(List.of("shared"));
+        dto.setCollections(List.of(collection));
+        final ObjectNode json = new ObjectMapper().valueToTree(dto);
+        json.put("rrdRepository", "/var/rrd/");
+
+        final byte[] body = new ObjectMapper().writeValueAsBytes(json);
+        assertEquals(200, restService.uploadConfiguration(attachment(body, "x.json"), admin()).getStatus());
+        assertEquals("/opt/opennms/share/rrd/snmp/", cm.get(CONFIG, DEFAULT).getString("rrdRepository"));
     }
 
     @Test
@@ -554,7 +538,6 @@ public class XmlCollectionConfigRestServiceTest {
         cm.refuseWritesOf(CONFIG, DEFAULT);
 
         final XmlCollectionConfigDto dto = new XmlCollectionConfigDto();
-        dto.setRrdRepository("/var/rrd/");
         dto.setGroupFiles(List.of(groupFile("shared"), groupFile("elasticsearch-cluster-stats")));
         final XmlCollectionDto collection = collection("only");
         collection.getSources().get(0).setImportGroups(List.of("shared"));
@@ -571,7 +554,6 @@ public class XmlCollectionConfigRestServiceTest {
     @Test
     public void uploadRefusesImportsOfGroupFilesItDoesNotContain() throws Exception {
         final XmlCollectionConfigDto dto = new XmlCollectionConfigDto();
-        dto.setRrdRepository("/var/rrd/");
         dto.setCollections(List.of(collection("only")));
         final byte[] body = new ObjectMapper().writeValueAsBytes(dto);
         assertEquals(400, restService.uploadConfiguration(attachment(body, "x.json"), admin()).getStatus());
@@ -637,6 +619,22 @@ public class XmlCollectionConfigRestServiceTest {
         assertEquals(List.of("elasticsearch-cluster-stats"), dto.getSources().get(0).getImportGroups());
         assertEquals(404, restService.getCollection("xml-elasticsearch-cluster-stats", admin()).getStatus());
         assertEquals("/var/rrd/", cm.get(CONFIG, DEFAULT).getString("rrdRepository"));
+    }
+
+    @Test
+    public void importsALegacyCollectionConfigurationWithoutRrdRepository() {
+        final String xml = """
+                <xml-datacollection-config xmlns="http://xmlns.opennms.org/xsd/config/xml-datacollection">
+                    <xml-collection name="imported">
+                        <rrd step="300"><rra>RRA:AVERAGE:0.5:1:2016</rra></rrd>
+                        <xml-source url="http://{ipaddr}/stats">
+                            <import-groups>elasticsearch-cluster-stats</import-groups>
+                        </xml-source>
+                    </xml-collection>
+                </xml-datacollection-config>""";
+        final Response response = restService.uploadXml(attachment(xml.getBytes(StandardCharsets.UTF_8), "xml-datacollection-config.xml"), null, admin());
+        assertEquals(response.getEntity().toString(), 200, response.getStatus());
+        assertEquals("imported", get("imported").getName());
     }
 
     @Test

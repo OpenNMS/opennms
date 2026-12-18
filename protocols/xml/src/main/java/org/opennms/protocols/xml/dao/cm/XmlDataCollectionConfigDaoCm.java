@@ -21,9 +21,13 @@
  */
 package org.opennms.protocols.xml.dao.cm;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Paths;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 import javax.annotation.PostConstruct;
@@ -63,6 +67,10 @@ import org.springframework.beans.factory.annotation.Autowired;
  * <p>The resolved configuration is cached and dropped whenever either configuration changes, so edits take effect
  * with the next collection, without a restart. This also covers changes to a group alone, which the file based DAO
  * never noticed.</p>
+ *
+ * <p>The collected values are always written to {@code ${rrd.base.dir}/snmp/}, as SNMP data collection does, because
+ * the graphs only find RRD files below {@code rrd.base.dir}. A stored {@code rrdRepository} is kept, so that old files
+ * still import, but it is ignored; a warning names it if it points to another directory.</p>
  */
 public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao {
 
@@ -79,6 +87,9 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
     private final AtomicLong generation = new AtomicLong();
 
     private volatile XmlDataCollectionConfig config;
+
+    /** the custom repositories already warned about, so a reload does not repeat the warning */
+    private final Set<String> warnedRrdRepositories = ConcurrentHashMap.newKeySet();
 
     public XmlDataCollectionConfigDaoCm() {
     }
@@ -162,9 +173,14 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
                             + "etc/xml-datacollection-config.xml, its log names the error: fix the file and import it with \"Import XML files\" "
                             + "on the Upload / download tab of Admin > Configure XML Data Collection.",
                     CONFIG_NAME, ConfigDefinition.DEFAULT_CONFIG_ID);
-            return new XmlDataCollectionConfig();
+            final XmlDataCollectionConfig empty = new XmlDataCollectionConfig();
+            empty.setRrdRepository(rrdRepository());
+            return empty;
         }
         final XmlDataCollectionConfig loaded = json.get();
+        final String rrdRepository = rrdRepository();
+        warnIfCustomRrdRepository(loaded.getRrdRepository(), rrdRepository);
+        loaded.setRrdRepository(rrdRepository);
         // One access for all group files: the configuration manager parses the whole set on every access.
         final Map<String, JSONObject> groupFiles = loaded.getXmlDataCollections().stream()
                 .flatMap(collection -> collection.getXmlSources().stream())
@@ -179,6 +195,39 @@ public class XmlDataCollectionConfigDaoCm implements XmlDataCollectionConfigDao 
         LOG.info("Loaded XML data collection configuration with {} collections in {} ms.",
                 loaded.getXmlDataCollections().size(), System.currentTimeMillis() - start);
         return loaded;
+    }
+
+    /**
+     * @return the directory the XML collector writes to: {@code ${rrd.base.dir}/snmp/}, like SNMP data collection
+     */
+    static String rrdRepository() {
+        return System.getProperty("rrd.base.dir", "/opt/opennms/share/rrd") + "/snmp/";
+    }
+
+    private void warnIfCustomRrdRepository(final String stored, final String expected) {
+        if (isCustomRrdRepository(stored, expected) && warnedRrdRepositories.add(stored)) {
+            LOG.warn("The XML data collection configuration sets rrdRepository=\"{}\". This value is ignored: the XML collector writes to {}, "
+                            + "which comes from rrd.base.dir in opennms.properties. Move the existing RRD files to {}, or set rrd.base.dir "
+                            + "so that the two paths are the same.",
+                    stored, expected, expected);
+        }
+    }
+
+    /**
+     * Package-private for testing.
+     *
+     * @return true if {@code stored} names another directory than {@code expected}; false for a blank value and for a
+     *         value with an unresolved {@code ${...}} placeholder, e.g. the shipped {@code ${install.share.dir}/rrd/snmp/}
+     */
+    static boolean isCustomRrdRepository(final String stored, final String expected) {
+        if (stored == null || stored.isBlank() || stored.contains("${")) {
+            return false;
+        }
+        try {
+            return !Paths.get(stored.trim()).normalize().equals(Paths.get(expected).normalize());
+        } catch (final InvalidPathException e) {
+            return true;
+        }
     }
 
     private void importGroups(final XmlDataCollection collection, final XmlSource source, final Map<String, JSONObject> groupFiles) {

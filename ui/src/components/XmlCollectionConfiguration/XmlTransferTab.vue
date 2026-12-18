@@ -4,7 +4,7 @@
       <div class="section">
         <div class="section-heading">
           <h3>Complete configuration</h3>
-          <p>Settings, collections and group files as one JSON file, e.g. to copy them to another OpenNMS.</p>
+          <p>Collections and group files as one JSON file, e.g. to copy them to another OpenNMS.</p>
         </div>
         <div class="actions">
           <OnmsButton variant="outlined" data-test="xml-download-json" @click="onDownload">Download JSON</OnmsButton>
@@ -27,7 +27,7 @@
           <h3>Import XML files</h3>
           <p>
             Files of the former format: <code>xml-datacollection/*.xml</code> become group files named after the
-            file, <code>xml-datacollection-config.xml</code> replaces all collections and the settings. Select
+            file, <code>xml-datacollection-config.xml</code> replaces all collections. Select
             several files at once to import group files and the collections that use them together. The files are
             imported one after the other: if one fails, those before it stay imported.
           </p>
@@ -58,12 +58,12 @@
     >
       <template #content>
         <p v-if="pending.kind === 'json'">
-          The uploaded file replaces the settings, every collection and every group file. Group files not in the
+          The uploaded file replaces every collection and every group file. Group files not in the
           file are deleted. If any part of it cannot be stored, nothing changes.
         </p>
         <template v-else>
           <p v-if="pending.configFile">
-            '{{ pending.configFile.name }}' replaces every collection and the settings.
+            '{{ pending.configFile.name }}' replaces every collection.
             <template v-if="pending.groupFiles.length">
               {{ plural(pending.groupFiles.length, 'group file') }} will be imported first.
             </template>

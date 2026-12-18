@@ -104,10 +104,6 @@ export interface XmlGroupFileSummary {
   usedBy: string[]
 }
 
-export interface XmlCollectionSettings {
-  rrdRepository: string
-}
-
 export interface XmlResourceType {
   name: string
   label: string

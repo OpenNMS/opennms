@@ -14,9 +14,7 @@ vi.mock('@/services', () => ({
     getXmlGroupFile: vi.fn(),
     updateXmlGroupFile: vi.fn(),
     deleteXmlGroupFile: vi.fn(),
-    getXmlCollectionMetadata: vi.fn(),
-    getXmlCollectionSettings: vi.fn(),
-    updateXmlCollectionSettings: vi.fn()
+    getXmlCollectionMetadata: vi.fn()
   }
 }))
 
@@ -110,15 +108,13 @@ describe('xmlCollectionConfigStore', () => {
     expect(store.currentGroupFile?.version).toBe('v2')
   })
 
-  test('loads settings and metadata', async () => {
-    vi.mocked(API.getXmlCollectionSettings).mockResolvedValue(ok({ rrdRepository: '/rrd' }))
+  test('loads group files and metadata', async () => {
     vi.mocked(API.getXmlCollectionMetadata).mockResolvedValue(ok({ attributeTypes: ['gauge'], resourceTypes: [], configStored: true }))
     vi.mocked(API.getXmlGroupFiles).mockResolvedValue(ok([{ id: 'f', groupCount: 1, usedBy: [] }]))
 
     const result = await store.fetchAll()
 
     expect(result.success).toBe(true)
-    expect(store.rrdRepository).toBe('/rrd')
     expect(store.metadata.attributeTypes).toEqual(['gauge'])
     expect(store.groupFileIds).toEqual(['f'])
   })

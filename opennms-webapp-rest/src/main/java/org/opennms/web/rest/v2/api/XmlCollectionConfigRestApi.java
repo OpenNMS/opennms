@@ -42,7 +42,6 @@ import org.apache.cxf.jaxrs.ext.multipart.Multipart;
 import org.opennms.web.rest.v2.model.XmlCollectionConfigDto;
 import org.opennms.web.rest.v2.model.XmlCollectionDto;
 import org.opennms.web.rest.v2.model.XmlCollectionMetadataDto;
-import org.opennms.web.rest.v2.model.XmlCollectionSettingsDto;
 import org.opennms.web.rest.v2.model.XmlCollectionSummaryDto;
 import org.opennms.web.rest.v2.model.XmlGroupFileDto;
 import org.opennms.web.rest.v2.model.XmlGroupFileSummaryDto;
@@ -117,38 +116,6 @@ public interface XmlCollectionConfigRestApi {
                 }
               ]
             }""";
-
-    // ---------------------------------------------------------------- settings
-
-    @GET
-    @Path("settings")
-    @Produces(MediaType.APPLICATION_JSON)
-    @Operation(summary = "Get the XML collector settings",
-            description = "Settings shared by every collection, currently the RRD repository.",
-            operationId = "getXmlCollectionSettings")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Settings retrieved successfully.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON,
-                            schema = @Schema(implementation = XmlCollectionSettingsDto.class))),
-            @ApiResponse(responseCode = "500", description = "Failed to read the configuration.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
-    })
-    Response getSettings(@Context SecurityContext securityContext);
-
-    @PUT
-    @Path("settings")
-    @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    @Operation(summary = "Update the XML collector settings", description = "Requires ROLE_ADMIN.",
-            operationId = "updateXmlCollectionSettings")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Settings updated. No response body."),
-            @ApiResponse(responseCode = "400", description = "Missing body or RRD repository.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
-            @ApiResponse(responseCode = "500", description = "Failed to persist the configuration.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
-    })
-    Response updateSettings(XmlCollectionSettingsDto settings, @Context SecurityContext securityContext);
 
     // ------------------------------------------------------------- collections
 
@@ -390,7 +357,7 @@ public interface XmlCollectionConfigRestApi {
     @Path("download")
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(summary = "Download the XML collector configuration",
-            description = "Download the settings, every collection and every group file as one JSON document (`xml-collection.json`). Requires ROLE_ADMIN. The document is accepted back by `POST /xml-collection/upload`.",
+            description = "Download every collection and every group file as one JSON document (`xml-collection.json`). Requires ROLE_ADMIN. The document is accepted back by `POST /xml-collection/upload`.",
             operationId = "downloadXmlCollectionConfiguration")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Configuration retrieved successfully.",
@@ -407,7 +374,7 @@ public interface XmlCollectionConfigRestApi {
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(summary = "Upload the XML collector configuration in JSON format",
             description = """
-        Replace the whole configuration: settings, collections and group files. Requires ROLE_ADMIN. The single
+        Replace the whole configuration: collections and group files. Requires ROLE_ADMIN. The single
         part must be named `upload` and hold a document of the shape `GET /xml-collection/download` produces.
         Group files missing from the document are deleted. The upload is applied as a whole: if storing any part
         of it fails, the configuration is put back as it was.""",
@@ -432,8 +399,8 @@ public interface XmlCollectionConfigRestApi {
             description = """
         Import one file in the former on-disk format. Requires ROLE_ADMIN. The part must be named `upload`.
 
-        * An `<xml-datacollection-config>` document (the former `xml-datacollection-config.xml`) replaces the
-          settings and every collection. Every group file it imports must exist, so upload the group files first.
+        * An `<xml-datacollection-config>` document (the former `xml-datacollection-config.xml`) replaces every
+          collection. Every group file it imports must exist, so upload the group files first.
         * An `<xml-groups>` document (a former `xml-datacollection/*.xml`) creates or replaces the group file whose
           id is given in the optional `id` part, or else is the uploaded file name without `.xml`.""",
             operationId = "uploadXmlCollectionXml")

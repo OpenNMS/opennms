@@ -3,8 +3,7 @@
     <OnmsTabList>
       <OnmsTab :value="0">Collections</OnmsTab>
       <OnmsTab :value="1">Group files</OnmsTab>
-      <OnmsTab :value="2">Settings</OnmsTab>
-      <OnmsTab :value="3">Upload / download</OnmsTab>
+      <OnmsTab :value="2">Upload / download</OnmsTab>
     </OnmsTabList>
     <OnmsTabPanels>
       <OnmsTabPanel :value="0">
@@ -14,9 +13,6 @@
         <XmlGroupFilesTab />
       </OnmsTabPanel>
       <OnmsTabPanel :value="2">
-        <XmlSettingsTab />
-      </OnmsTabPanel>
-      <OnmsTabPanel :value="3">
         <XmlTransferTab />
       </OnmsTabPanel>
     </OnmsTabPanels>
@@ -28,12 +24,11 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import XmlCollectionsTab from '@/components/XmlCollectionConfiguration/XmlCollectionsTab.vue'
 import XmlGroupFilesTab from '@/components/XmlCollectionConfiguration/XmlGroupFilesTab.vue'
-import XmlSettingsTab from '@/components/XmlCollectionConfiguration/XmlSettingsTab.vue'
 import XmlTransferTab from '@/components/XmlCollectionConfiguration/XmlTransferTab.vue'
 import { OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 
 // Tab names live in the URL so a tab is linkable, as on the threshold configuration page.
-const TAB_NAMES = ['collections', 'group-files', 'settings', 'transfer']
+const TAB_NAMES = ['collections', 'group-files', 'transfer']
 
 const route = useRoute()
 const router = useRouter()

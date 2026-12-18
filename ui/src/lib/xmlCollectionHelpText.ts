@@ -32,7 +32,6 @@ imports in addition to its own. Group files used to live in etc/xml-datacollecti
 name without ".xml". A group file that a source still imports cannot be deleted.`
 
 export const XML_FIELD_HINTS = {
-  rrdRepository: 'Directory the collected values are written to when RRD storage is used.',
   collectionName: 'Referenced by the "collection" parameter of a collectd service. Renaming does not update collectd services that use the old name.',
   step: 'Collection interval in seconds. Should match the interval of the collectd service.',
   rras: 'Round robin archives of the RRD files, RRA:<AVERAGE|MIN|MAX|LAST>:<xff>:<steps>:<rows>.',
