@@ -1,118 +1,107 @@
 <template>
-  <template v-if="store.selectedProfile">
-  <div
-    class="snmp-data-collection-profile-details"
-  >
-    <div class="header">
-      <div class="title-container">
-        <div class="back">
-          <OnmsButton
-            variant="text"
-            class="back-button"
-            data-test="back-button"
-            @click="goBack"
-          >
-            <OnmsIcon :icon="ArrowBack" />
-            Go Back
-          </OnmsButton>
-        </div>
-        <div class="title">
-          <h1>{{ isCreateMode ? 'Create New Profile' : `Profile details for: ${store.selectedProfile.name}` }}</h1>
-        </div>
-        <div class="tag">
-          <OnmsTag
-            v-if="store.selectedProfile.enabled"
-            class="enabled-tag"
-            value="Enabled"
-            data-test="status-tag"
-          />
-          <OnmsTag
-            v-if="!store.selectedProfile.enabled"
-            class="disabled-tag"
-            value="Disabled"
-            data-test="status-tag"
-          />
-        </div>
-      </div>
-    </div>
-    <TableCard class="content">
-      <OnmsTabs v-model:value="activeTab" class="tabs">
-        <OnmsTabList>
-          <OnmsTab :value="0">Profile Details</OnmsTab>
-          <OnmsTab :value="1">Sources</OnmsTab>
-          <OnmsTab :value="2">RRD Settings</OnmsTab>
-        </OnmsTabList>
-        <OnmsTabPanels>
-          <OnmsTabPanel :value="0">
-            <ProfileDetailsTab
-              :configDetails="configDetailsModel"
-              @update:configDetails="onConfigDetailsUpdate"
-              :isCreateMode="isCreateMode"
-              :errors="errors"
-            />
-          </OnmsTabPanel>
-          <OnmsTabPanel :value="1">
-            <ProfileSourcesTab
-              :sources="localSourceNames"
-              @update:sources="localSourceNames = $event"
-            />
-          </OnmsTabPanel>
-          <OnmsTabPanel :value="2">
-            <ProfileRrdSettingsTab
-              :rrdSettings="rrdSettingsModel"
-              @update:rrdSettings="onRrdSettingsUpdate"
-              :errors="errors"
-            />
-          </OnmsTabPanel>
-        </OnmsTabPanels>
-      </OnmsTabs>
+  <div class="snmp-data-collection-profile-page">
+    <PageHeader
+      :title="heading"
+      :back="{ label: 'SNMP Data Collection', to: { name: 'SNMP Data Collection' } }"
+    >
+      <template
+        v-if="store.selectedProfile"
+        #controls
+      >
+        <OnmsTag
+          v-if="store.selectedProfile.enabled"
+          class="enabled-tag"
+          value="Enabled"
+          data-test="status-tag"
+        />
+        <OnmsTag
+          v-if="!store.selectedProfile.enabled"
+          class="disabled-tag"
+          value="Disabled"
+          data-test="status-tag"
+        />
+      </template>
+    </PageHeader>
+    <template v-if="store.selectedProfile">
+      <div
+        class="snmp-data-collection-profile-details"
+      >
+        <TableCard class="content">
+          <OnmsTabs v-model:value="activeTab" class="tabs">
+            <OnmsTabList>
+              <OnmsTab :value="0">Profile Details</OnmsTab>
+              <OnmsTab :value="1">Sources</OnmsTab>
+              <OnmsTab :value="2">RRD Settings</OnmsTab>
+            </OnmsTabList>
+            <OnmsTabPanels>
+              <OnmsTabPanel :value="0">
+                <ProfileDetailsTab
+                  :configDetails="configDetailsModel"
+                  @update:configDetails="onConfigDetailsUpdate"
+                  :isCreateMode="isCreateMode"
+                  :errors="errors"
+                />
+              </OnmsTabPanel>
+              <OnmsTabPanel :value="1">
+                <ProfileSourcesTab
+                  :sources="localSourceNames"
+                  @update:sources="localSourceNames = $event"
+                />
+              </OnmsTabPanel>
+              <OnmsTabPanel :value="2">
+                <ProfileRrdSettingsTab
+                  :rrdSettings="rrdSettingsModel"
+                  @update:rrdSettings="onRrdSettingsUpdate"
+                  :errors="errors"
+                />
+              </OnmsTabPanel>
+            </OnmsTabPanels>
+          </OnmsTabs>
 
-      <div class="action-row">
-        <OnmsButton
-          variant="outlined"
-          data-test="cancel-button"
-          @click="goBack"
-        >
-          Cancel
-        </OnmsButton>
-        <OnmsButton
-          v-if="!isCreateMode"
-          variant="outlined"
-          data-test="delete-button"
-          @click="openDeleteCollectionProfileDialog"
-        >
-          Delete Profile
-        </OnmsButton>
-        <OnmsButton
-          data-test="save-button"
-          :disabled="isSaveDisabled"
-          @click="saveProfile"
-        >
-          {{ isCreateMode ? 'Create Profile' : 'Save Profile' }}
-        </OnmsButton>
+          <div class="action-row">
+            <OnmsButton
+              variant="outlined"
+              data-test="cancel-button"
+              @click="goBack"
+            >
+              Cancel
+            </OnmsButton>
+            <OnmsButton
+              v-if="!isCreateMode"
+              variant="outlined"
+              data-test="delete-button"
+              @click="openDeleteCollectionProfileDialog"
+            >
+              Delete Profile
+            </OnmsButton>
+            <OnmsButton
+              data-test="save-button"
+              :disabled="isSaveDisabled"
+              @click="saveProfile"
+            >
+              {{ isCreateMode ? 'Create Profile' : 'Save Profile' }}
+            </OnmsButton>
+          </div>
+        </TableCard>
       </div>
-    </TableCard>
-  </div>
-  <OnmsConfirmationDialog
-    :visible="showDeleteConfirmation"
-    title="Delete Profile"
-    actionButtonText="Delete"
-    @ok="confirmDelete"
-    @cancel="cancelDelete"
-  >
-    <template #content>
-      <p>Are you sure you want to delete the profile <strong>{{ store.selectedProfile?.name }}</strong>? This action cannot be undone.</p>
+      <OnmsConfirmationDialog
+        :visible="showDeleteConfirmation"
+        title="Delete Profile"
+        actionButtonText="Delete"
+        @ok="confirmDelete"
+        @cancel="cancelDelete"
+      >
+        <template #content>
+          <p>Are you sure you want to delete the profile <strong>{{ store.selectedProfile?.name }}</strong>? This action cannot be undone.</p>
+        </template>
+      </OnmsConfirmationDialog>
     </template>
-  </OnmsConfirmationDialog>
-  </template>
-  <div
-    v-else
-    class="not-found-container"
-  >
-    <p>No data found.</p>
-    <OnmsButton @click="goBack">
-      Go Back
-    </OnmsButton>
+    <div
+      v-else
+      class="not-found-container"
+    >
+      <p>No data found.</p>
+    </div>
   </div>
 </template>
 
@@ -122,6 +111,7 @@ import { useRoute, useRouter } from 'vue-router'
 import usePageTitle from '@/composables/usePageTitle'
 
 import TableCard from '@/components/Common/TableCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ProfileDetailsTab from './ProfileDetailsTab.vue'
 import ProfileSourcesTab from './ProfileSourcesTab.vue'
 import ProfileRrdSettingsTab from './ProfileRrdSettingsTab.vue'
@@ -132,8 +122,7 @@ import { useSnmpDataCollectionStore } from '@/stores/snmpDataCollectionStore'
 import { SnmpProfileStorageFlagType } from '@/types/snmpDataCollection'
 import type { ConfigDetailsModel, EditableRRA, ProfileFormErrors, RrdSettingsModel } from '@/types/snmpDataCollection'
 import { CreateEditMode } from '@/types'
-import { OnmsButton, OnmsConfirmationDialog, OnmsIcon, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs, OnmsTag } from '@opennms/onms-ui'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import { OnmsButton, OnmsConfirmationDialog, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs, OnmsTag } from '@opennms/onms-ui'
 
 const router = useRouter()
 const route = useRoute()
@@ -142,6 +131,14 @@ const snackbar = useSnackbar()
 
 const mode = ref<CreateEditMode>(CreateEditMode.Edit)
 const isCreateMode = computed(() => mode.value === CreateEditMode.Create)
+
+const heading = computed(() => {
+  if (isCreateMode.value) {
+    return 'Create New Profile'
+  }
+  const name = store.selectedProfile?.name
+  return name ? `Profile details for: ${name}` : 'Profile Details'
+})
 
 // Only the route's own profile: the store outlives the page and still holds the last one.
 usePageTitle(() => {
@@ -355,54 +352,34 @@ onMounted(async () => {
 @import '@/styles/onms-typography';
 @import "@/styles/onms-tokens";
 
+// the status tag sits in the page header's controls, in this page's scope
+.enabled-tag {
+  margin: 0 !important;
+  border-radius: 1em;
+  background-color: #0B720C1F;
+  border: 2px solid #0B720C;
+
+  :deep(.p-tag-label) {
+    color: #0B720C !important;
+  }
+}
+
+.disabled-tag {
+  margin: 0 !important;
+  border-radius: 1em;
+  background-color: #7575751F;
+  border: 2px solid #757575;
+
+  :deep(.p-tag-label) {
+    color: #757575 !important;
+  }
+}
+
+.snmp-data-collection-profile-page {
+  padding: 1.25rem;
+}
+
 .snmp-data-collection-profile-details {
-  margin: 0 auto;
-  padding: 0.5rem;
-
-  .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 1.25rem 0;
-
-    .title-container {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-
-      .title {
-        h1 {
-          @include onms-headline1;
-          margin: 0;
-        }
-      }
-    }
-  }
-
-  .tag {
-    .enabled-tag {
-      margin: 0 !important;
-      border-radius: 1em;
-      background-color: #0B720C1F;
-      border: 2px solid #0B720C;
-
-      :deep(.p-tag-label) {
-        color: #0B720C !important;
-      }
-    }
-
-    .disabled-tag {
-      margin: 0 !important;
-      border-radius: 1em;
-      background-color: #7575751F;
-      border: 2px solid #757575;
-
-      :deep(.p-tag-label) {
-        color: #757575 !important;
-      }
-    }
-  }
-
   .content {
     margin-top: 10px;
     padding: 25px;

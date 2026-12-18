@@ -34,11 +34,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const routerReplace = vi.fn()
 const routerPush = vi.fn()
-// Not the real path, so a breadcrumb that builds its own path instead of resolving the route fails.
-const routerResolve = vi.fn((to: { name: string, params: { id: string }}) => ({ fullPath: `/resolved/${to.name}/${to.params.id}` }))
 vi.mock('vue-router', () => ({
   useRoute: vi.fn(() => ({ params: { id: '42' }, query: {}})),
-  useRouter: vi.fn(() => ({ push: routerPush, replace: routerReplace, resolve: routerResolve }))
+  useRouter: vi.fn(() => ({ push: routerPush, replace: routerReplace }))
 }))
 
 vi.mock('@/services', () => ({
@@ -72,7 +70,6 @@ describe('NodeAvailability.vue', () => {
       global: {
         plugins: [PrimeVue, pinia],
         stubs: {
-          BreadCrumbs: true,
           NodeAvailabilityPanel: NodeAvailabilityPanelStub,
           RouterLink: RouterLinkStub
         }
@@ -99,28 +96,44 @@ describe('NodeAvailability.vue', () => {
     const { wrapper } = mountComponent('42', true)
     await flushPromises()
 
-    expect(wrapper.find('h2').text()).toBe('Availability for srv-42 (ID: 42)')
+    expect(wrapper.find('[data-test=page-title]').text()).toBe('Availability for srv-42 (ID: 42)')
   })
 
-  it('leaves the heading unnamed while the node is still being fetched', async () => {
+  it('shows a plain heading while the node is still being fetched', async () => {
     const { wrapper } = mountComponent('42')
     await flushPromises()
 
-    expect(wrapper.find('h2').text()).toBe('Availability for')
+    expect(wrapper.find('[data-test=page-title]').text()).toBe('Availability')
   })
 
-  it('leads from Home through Nodes and the node\'s details to Availability', async () => {
+  it('does not name the last node while the route\'s own node loads', async () => {
+    const { wrapper, nodeStore } = mountComponent('42')
+    nodeStore.node = { id: '7', label: 'srv-7' } as any
+    await flushPromises()
+
+    expect(wrapper.find('[data-test=page-title]').text()).toBe('Availability')
+    const crumbs = wrapper.findComponent({ name: 'PageHeader' }).props('crumbs') as Array<{ label: string }>
+    expect(crumbs[1]!.label).toBe('Node Details')
+  })
+
+  it('leads through Nodes and the node\'s details to Availability', async () => {
     const { wrapper } = mountComponent('42', true)
     await flushPromises()
 
-    const items = wrapper.findComponent({ name: 'BreadCrumbs' }).props('items')
-    expect(items).toEqual([
-      { label: 'Home', to: '/home', isAbsoluteLink: true },
+    const crumbs = wrapper.findComponent({ name: 'PageHeader' }).props('crumbs')
+    expect(crumbs).toEqual([
       { label: 'Nodes', to: '/nodes' },
-      { label: 'Node Details', to: '/resolved/Node Details/42' },
-      { label: 'Availability', to: '#', position: 'last' }
+      { label: 'srv-42', to: { name: 'Node Details', params: { id: '42' }}},
+      { label: 'Availability' }
     ])
-    expect(routerResolve).toHaveBeenCalledWith({ name: 'Node Details', params: { id: '42' }})
+  })
+
+  it('does not link the node crumb when there is no node id to go back to', async () => {
+    const { wrapper } = mountComponent('')
+    await flushPromises()
+
+    const crumbs = wrapper.findComponent({ name: 'PageHeader' }).props('crumbs') as Array<{ label: string, to?: unknown }>
+    expect(crumbs[1]).toEqual({ label: 'Node Details', to: undefined })
   })
 
   it('hands the panel the node and the base href once the node has loaded', async () => {

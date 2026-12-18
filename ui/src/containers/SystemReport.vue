@@ -1,17 +1,11 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="system-report">
-    <header class="page-header">
-      <h1 class="page-title">Generate System Report</h1>
+    <div>
+      <PageHeader title="Generate System Report" />
       <p class="page-subtitle">
         Collect information about this OpenNMS instance and its environment, for example to attach to a support ticket.
       </p>
-    </header>
+    </div>
 
     <div v-if="loadError" class="sr-error" data-test="load-error">{{ loadError }}</div>
 
@@ -76,22 +70,15 @@ import { computed, onMounted, ref } from 'vue'
 
 import { OnmsButton, OnmsCheckbox, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import API from '@/services'
 import useRole from '@/composables/useRole'
 import useSnackbar from '@/composables/useSnackbar'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb, MessageSeverity } from '@/types'
+import { MessageSeverity } from '@/types'
 import { SystemReportFormatter, SystemReportPlugin } from '@/types/systemReport'
 
 const { showSnackBar } = useSnackbar()
 const { adminRole } = useRole()
-const menuStore = useMenuStore()
-
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu?.homeUrl, isAbsoluteLink: true },
-  { label: 'Generate System Report', to: '/system-report', position: 'last' }
-])
 
 // Plugin names can contain spaces (e.g. "Hard Drive Stats"); an HTML id may not,
 // so derive a safe, stable id for the checkbox/label association.
@@ -195,15 +182,10 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  padding: 0.5rem 2px 2rem 2px;
-}
-.page-title {
-  margin: 0;
-  font-size: 1.75rem;
-  font-weight: 600;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
 }
 .page-subtitle {
-  margin: 0.35rem 0 0 0;
+  margin: -0.5rem 0 0 0;
   color: var(--p-text-muted-color);
 }
 .sr-card {

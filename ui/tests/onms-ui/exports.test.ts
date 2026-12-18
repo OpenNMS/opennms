@@ -74,6 +74,7 @@ const EXPECTED_RUNTIME_EXPORTS = [
   'OnmsTieredMenu',
   'OnmsToastHost',
   'OnmsToggleButton',
+  'OnmsTogglePanel',
   'OnmsToggleSwitch',
   'OnmsTooltip',
   'OnmsVirtualScroller',

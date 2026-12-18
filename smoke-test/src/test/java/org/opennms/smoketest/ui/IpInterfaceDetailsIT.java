@@ -115,7 +115,7 @@ public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
 
     private void waitForInterfacePage(final String address) {
         wait.until(ExpectedConditions.urlMatches(".*#/node/" + nodeId + "/interface/" + Pattern.quote(IpInterfacePage.encode(address)) + "$"));
-        wait.until(ExpectedConditions.textToBe(By.cssSelector(".onms-ip-interface-details h2"), "Interface: " + address));
+        wait.until(ExpectedConditions.textToBe(By.cssSelector(".onms-ip-interface-details [data-test=page-title]"), "Interface: " + address));
     }
 
     private void waitForDataTest(final String dataTest) {

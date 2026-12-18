@@ -1,7 +1,7 @@
 import InventorySearch from '@/containers/InventorySearch.vue'
 import API from '@/services'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -27,7 +27,7 @@ const mountPage = async () => {
   const wrapper = mount(InventorySearch, {
     global: {
       plugins: [PrimeVue, createTestingPinia({ createSpy: vi.fn })],
-      stubs: { BreadCrumbs: true, RouterLink: true }
+      stubs: { RouterLink: RouterLinkStub }
     }
   })
   await flushPromises()
@@ -41,9 +41,9 @@ describe('InventorySearch.vue', () => {
 
   it('renders the search form and the help affordance', async () => {
     const wrapper = await mountPage()
-    expect(wrapper.find('[data-test="search-title"]').text()).toContain('Search for Nodes')
-    // help copy lives behind the Info-dialog button, matching the other admin pages
-    expect(wrapper.find('[data-test="about-button"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="page-title"]').text()).toBe('Search for Nodes')
+    // help copy lives behind the page header's Info button, matching the other admin pages
+    expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About Search Inventory')
     expect(wrapper.find('[data-test="criterion-name"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="criterion-field"]').exists()).toBe(true)
   })

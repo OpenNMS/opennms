@@ -40,7 +40,6 @@
       :deleteAdvancedOption="deleteAdvancedOption"
       :saveCurrentState="saveCurrentState"
       :advancedKeyUpdate="advancedKeyUpdate"
-      :helpState="helpState"
     />
     <OnmsConfirmationDialog
       :visible="doubleCheck.active"
@@ -83,7 +82,6 @@ const configurationStore = useConfigurationStore()
 const sidePanelState = reactive({ isActive: false })
 
 const currentPage = reactive({ page: 1 })
-const helpState = reactive({ open: false })
 let advancedActive = reactive({ active: false })
 const requisitionDCount = computed(() =>
   provisionDList?.value?.length > 0 ? `(${provisionDList?.value?.length})` : ''
@@ -171,7 +169,6 @@ const enableMainScroll = () => {
 const closeConfigurationDrawer = () => {
   sidePanelState.isActive = false
   advancedActive.active = false
-  helpState.open = false
   selectedProvisionDItem.errors = ConfigurationHelper.createBlankErrors()
   enableMainScroll()
 }

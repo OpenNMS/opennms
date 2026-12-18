@@ -1,11 +1,13 @@
 import ThresholdGroupEdit from '@/containers/ThresholdGroupEdit.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
+import { backLinkTo } from '../utils'
 
 const { showSnackBarMock, pushMock, route } = vi.hoisted(() => ({
   showSnackBarMock: vi.fn(),
@@ -29,7 +31,7 @@ describe('ThresholdGroupEdit.vue', () => {
   const ok = { success: true, message: '' }
 
   const mountComponent = async () => {
-    wrapper = mount(ThresholdGroupEdit, { global: { plugins: [PrimeVue] }})
+    wrapper = mount(ThresholdGroupEdit, { global: { plugins: [PrimeVue], stubs: { RouterLink: RouterLinkStub }}})
     await flushPromises()
     return wrapper
   }
@@ -62,7 +64,7 @@ describe('ThresholdGroupEdit.vue', () => {
     it('reads as a create page', async () => {
       await mountComponent()
 
-      expect(wrapper.find('[data-test="threshold-edit-title"]').text()).toBe('Create New Threshold Group')
+      expect(wrapper.get('[data-test="page-title"]').text()).toBe('Create New Threshold Group')
       expect(wrapper.find('[data-test="threshold-edit-save"]').text()).toBe('Create Threshold Group')
     })
 
@@ -82,7 +84,7 @@ describe('ThresholdGroupEdit.vue', () => {
       await flushPromises()
 
       expect(store.createGroup).toHaveBeenCalledWith(expect.objectContaining({ name: 'new group', rrdRepository: '/rrd' }))
-      expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/new%20group')
+      expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Group Detail', params: { name: 'new group' }})
     })
 
     it('stays on the page with the input when the save fails', async () => {
@@ -99,11 +101,22 @@ describe('ThresholdGroupEdit.vue', () => {
       expect((wrapper.find('[data-test="threshold-group-edit-name"]').element as HTMLInputElement).value).toBe('other')
     })
 
+    it('has Back to Threshold Configuration and no trail: the page has one parent', async () => {
+      await mountComponent()
+
+      const header = wrapper.findComponent(PageHeader)
+      expect(header.props('back')).toEqual({
+        label: 'Threshold Configuration',
+        to: { name: 'Threshold Configuration', query: { tab: 'groups' }}
+      })
+      expect(header.props('crumbs')).toBeUndefined()
+    })
+
     it('goes back to the group list on cancel', async () => {
       await mountComponent()
       await wrapper.find('[data-test="threshold-edit-cancel"]').trigger('click')
 
-      expect(pushMock).toHaveBeenCalledWith('/threshold-config?tab=groups')
+      expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Configuration', query: { tab: 'groups' }})
     })
   })
 
@@ -117,7 +130,7 @@ describe('ThresholdGroupEdit.vue', () => {
       await mountComponent()
 
       expect(store.fetchGroup).toHaveBeenCalledWith('mib2')
-      expect(wrapper.find('[data-test="threshold-edit-title"]').text()).toBe('Edit Threshold Group Details')
+      expect(wrapper.get('[data-test="page-title"]').text()).toBe('Edit Threshold Group Details')
       expect((wrapper.find('[data-test="threshold-group-edit-name"]').element as HTMLInputElement).value).toBe('mib2')
     })
 
@@ -128,14 +141,41 @@ describe('ThresholdGroupEdit.vue', () => {
       await flushPromises()
 
       expect(store.renameGroup).toHaveBeenCalledWith('mib2', expect.objectContaining({ name: 'renamed', version: 'v1' }))
-      expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/renamed')
+      expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Group Detail', params: { name: 'renamed' }})
+    })
+
+    it('has Back to the group, then the trail down to this page', async () => {
+      await mountComponent()
+
+      const header = wrapper.findComponent(PageHeader)
+      const groupLocation = { name: 'Threshold Group Detail', params: { name: 'mib2' }}
+      expect(header.props('back')).toEqual({ label: 'mib2', to: groupLocation })
+      expect(header.props('crumbs')).toEqual([
+        { label: 'Threshold Configuration', to: { name: 'Threshold Configuration', query: { tab: 'groups' }}},
+        { label: 'mib2', to: groupLocation },
+        { label: 'Edit' }
+      ])
+    })
+
+    it('takes Back to a group named a/b c through a named route with params, not a string path', async () => {
+      route.params = { name: 'a/b c' }
+      store.fetchGroup = vi.fn().mockImplementation(async () => {
+        store.currentGroup = { name: 'a/b c', rrdRepository: '/rrd', thresholds: [], expressions: [], version: 'v1' }
+        return ok
+      })
+      await mountComponent()
+
+      const back = wrapper.findComponent(PageHeader).props('back')
+      expect(back).toEqual({ label: 'a/b c', to: { name: 'Threshold Group Detail', params: { name: 'a/b c' }}})
+
+      expect(backLinkTo(wrapper)).toEqual({ name: 'Threshold Group Detail', params: { name: 'a/b c' }})
     })
 
     it('goes back to the group on cancel', async () => {
       await mountComponent()
       await wrapper.find('[data-test="threshold-edit-cancel"]').trigger('click')
 
-      expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/mib2')
+      expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Group Detail', params: { name: 'mib2' }})
     })
 
     it('shows a not-found state for an unknown group', async () => {

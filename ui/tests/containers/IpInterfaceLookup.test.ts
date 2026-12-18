@@ -48,7 +48,7 @@ const mountLookup = async (ipInterfaceId: string) => {
   menuStore = useMenuStore(pinia)
   const wrapper = mount(IpInterfaceLookup, {
     props: { ipInterfaceId },
-    global: { plugins: [pinia, PrimeVue], stubs: { BreadCrumbs: true, RouterLink: RouterLinkStub }}
+    global: { plugins: [pinia, PrimeVue], stubs: { RouterLink: RouterLinkStub }}
   })
   await flushPromises()
 

@@ -8,8 +8,8 @@
 </script>
 
 <style scoped lang="scss">
+// each child page pads itself (1.25rem), so the title sits at the standard page inset
 .card {
   background: var(--p-content-background);
-  padding: 0px 20px 20px 20px;
 }
 </style>

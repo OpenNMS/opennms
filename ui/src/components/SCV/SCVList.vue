@@ -23,7 +23,8 @@ const { withSpinner, report } = useActionFeedback()
 const selectedAlias = ref<string | null>(null)
 const aliases = computed<string[]>(() => scvStore.aliases)
 const isEditing = computed<boolean>(() => scvStore.isEditing)
-const listStyle = 'max-height: calc(100vh - 210px)'
+// the list fills the column below its heading (see .alias-listbox), not a fixed 14rem
+const listStyle = 'max-height: none'
 
 // PrimeVue Listbox single-select treats a click on the already-selected option
 // as a toggle: it emits update:modelValue with null (clearing selectedAlias)
@@ -58,13 +59,25 @@ watch(isEditing, (editing) => {
 @import '@/styles/onms-typography';
 
 .scv-list {
+  // the same height as the form beside it, set on .scv-container; a long list scrolls inside it
+  display: flex;
+  flex-direction: column;
+  max-height: var(--scv-content-height);
+
   .title {
     @include onms-headline3;
     margin: 0 0 0.5rem 0;
   }
 
   .alias-listbox {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     width: 100%;
+
+    :deep(.p-listbox-list-container) {
+      min-height: 0;
+    }
 
     :deep(.p-listbox-option) {
       white-space: nowrap;

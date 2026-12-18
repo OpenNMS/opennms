@@ -1,9 +1,8 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
+  <PageHeader
+    title="Graphs"
+    :crumbs="crumbs"
+  />
   <div class="onms-row">
     <div class="onms-col-11" ref="graphsContainerRef">
       <div class="controls">
@@ -73,18 +72,16 @@ import useSpinner from '@/composables/useSpinner'
 import { pickerLocation, readGraphsRequest } from '@/lib/resourceGraphLinks'
 import { nodeCriteriaOf } from '@/lib/resourceIds'
 import { UpdateModelFunction } from '@/types'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { GraphDefinition, LoadedGraphs, useGraphStore } from '@/stores/graphStore'
 import { createResultWithPayload } from '@/types/validation'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
+import { PageCrumb } from '@/types'
 
 const el = document.getElementById('card')
 const { arrivedState } = useScroll(el, { offset: { bottom: 100 }})
 const definitionsToDisplay = ref<string[]>([])
 
 const graphStore = useGraphStore()
-const menuStore = useMenuStore()
 const route = useRoute()
 const router = useRouter()
 const { startSpinner, stopSpinner } = useSpinner()
@@ -131,8 +128,6 @@ const props = defineProps({
   }
 })
 
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
 // What the URL asks for; the resources with their graphs, as the latest load gave them; and the
 // requested ids that could not be loaded.
 const request = computed(() => readGraphsRequest(route.query))
@@ -163,13 +158,10 @@ const pickerTarget = computed<string>(() => {
   return nodes.size === 1 && node ? router.resolve(pickerLocation(node)).fullPath : '/resource-graphs'
 })
 
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Resource Graphs', to: pickerTarget.value },
-    { label: 'Graphs', to: '#', position: 'last' }
-  ]
-})
+const crumbs = computed<PageCrumb[]>(() => [
+  { label: 'Resource Graphs', to: pickerTarget.value },
+  { label: 'Graphs' }
+])
 
 const resources = props.singleGraphResourceId ?
   ref([{ id: props.singleGraphResourceId, definitions: [props.singleGraphDefinition as string], label: props.label as string } as GraphDefinition]) :

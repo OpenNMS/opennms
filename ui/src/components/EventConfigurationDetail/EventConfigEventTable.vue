@@ -109,7 +109,7 @@
             Order
             <OnmsIcon
               :icon="Info"
-              class="order-info-icon"
+              class="order-info-icon onms-local-help"
               data-test="order-info"
               aria-label="Order 1 is evaluated first within this source; the first matching definition wins."
               focusable="false"
@@ -250,7 +250,7 @@ const emptyListContent = {
 
 const expandedRows = ref<Record<string | number, boolean>>({})
 
-// Leaving the page (Go Back, breadcrumbs, menu) with unsaved reorder edits asks first,
+// Leaving the page (Back, trail links, menu) with unsaved reorder edits asks first,
 // the same way the Cancel button does. An allowed leave also ends the reorder mode:
 // the store outlives the page, so the mode must not still be on when the page is reopened.
 const reorderList = ref<{ confirmLeave: () => Promise<boolean> } | null>(null)

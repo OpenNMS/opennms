@@ -47,6 +47,7 @@ export { default as OnmsMessageDialog } from './components/OnmsMessageDialog.vue
 export { default as OnmsMultiSelect } from './components/OnmsMultiSelect.vue'
 export { default as OnmsPaginator } from './components/OnmsPaginator.vue'
 export { default as OnmsPanel } from './components/OnmsPanel.vue'
+export { default as OnmsTogglePanel } from './components/OnmsTogglePanel.vue'
 export { default as OnmsPassword } from './components/OnmsPassword.vue'
 export { default as OnmsPopover } from './components/OnmsPopover.vue'
 export { default as OnmsRadioButton } from './components/OnmsRadioButton.vue'

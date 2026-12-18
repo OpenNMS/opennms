@@ -1,19 +1,11 @@
 <template>
   <div class="snmp-data-collection-container">
-    <div class="onms-row">
-      <div class="onms-col-12">
-        <BreadCrumbs :items="breadcrumbs" />
-      </div>
-    </div>
-    <div class="header">
-      <div class="heading">
-        <h1>Manage SNMP Data Collection Sources</h1>
-      </div>
-      <!-- Page-level export of the assembled <datacollection-config>. The
-           per-source export lives in the table row dropdown — paired with
-           this, an operator can grab the full pre-edit state on disk and
-           push it back via the Import tab. -->
-      <div class="header-actions">
+    <PageHeader title="Manage SNMP Data Collection Sources">
+      <template #controls>
+        <!-- Page-level export of the assembled <datacollection-config>. The
+             per-source export lives in the table row dropdown — paired with
+             this, an operator can grab the full pre-edit state on disk and
+             push it back via the Import tab. -->
         <OnmsButton
           variant="outlined"
           aria-haspopup="true"
@@ -28,8 +20,8 @@
           ref="downloadMenu"
           :items="downloadMenuItems"
         />
-      </div>
-    </div>
+      </template>
+    </PageHeader>
     <div class="tab-container">
       <OnmsTabs
         class="tabs"
@@ -64,28 +56,19 @@
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import SnmpDataCollectionDefinitionSearch from '@/components/SnmpDataCollection/SnmpDataCollectionDefinitionSearch.vue'
 import SnmpDataCollectionProfilesTable from '@/components/SnmpDataCollection/SnmpDataCollectionProfilesTable.vue'
 import SnmpDataCollectionSourceImport from '@/components/SnmpDataCollection/SnmpDataCollectionSourceImport.vue'
 import SnmpDataCollectionSourcesTable from '@/components/SnmpDataCollection/SnmpDataCollectionSourcesTable.vue'
 import useSnackbar from '@/composables/useSnackbar'
 import { downloadDatacollectionConfig } from '@/services/snmpDataCollectionService'
-import { useMenuStore } from '@/stores/menuStore'
 import { useSnmpDataCollectionStore } from '@/stores/snmpDataCollectionStore'
-import { BreadCrumb } from '@/types'
 import { OnmsButton, OnmsIcon, OnmsMenu, OnmsMenuItem, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 import DownloadIcon from '@opennms/onms-ui/icons/action/DownloadFile.vue'
 
-const menuStore = useMenuStore()
 const store = useSnmpDataCollectionStore()
 const snackbar = useSnackbar()
-const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => ([
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-  { label: 'SNMP Data Collection', to: '#', position: 'last' }
-]))
 
 const onTabChange = (value: string | number) => {
   store.activeTab = Number(value)
@@ -120,21 +103,7 @@ const downloadConfig = async (format: 'xml' | 'json') => {
 
 <style lang="scss" scoped>
 .snmp-data-collection-container {
-  padding: 1.5rem;
-
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.25rem;
-    padding: 0.5rem 0;
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-  }
+  padding: 1.25rem;
 
   .tab-container {
     padding: 0.5rem;

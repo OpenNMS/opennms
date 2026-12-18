@@ -1,13 +1,10 @@
 <template>
   <div class="edit-mib-file-container">
-    <div class="row">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-    <div class="header">
-      <div class="heading">
-        <p data-test="edit-title">Edit {{ fileName }}</p>
-      </div>
-      <div class="actions">
+    <PageHeader
+      :title="fileName ? `Edit ${fileName}` : 'Edit MIB File'"
+      :back="{ label: 'SNMP MIB Compiler', to: { name: 'MIB Compiler' } }"
+    >
+      <template #controls>
         <OnmsButton
           label="Save"
           :disabled="isLoading || !isModified"
@@ -20,8 +17,8 @@
           data-test="cancel-button"
           @click="goBack"
         />
-      </div>
-    </div>
+      </template>
+    </PageHeader>
     <div class="editor-container">
       <VAceEditor
         v-model:value="content"
@@ -44,18 +41,15 @@ import { VAceEditor } from 'vue3-ace-editor'
 import 'ace-builds/src-noconflict/mode-text'
 import 'ace-builds/src-noconflict/theme-xcode'
 import 'ace-builds/src-noconflict/theme-dracula'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import useSnackbar from '@/composables/useSnackbar'
 import { getGeneralErrorMessage } from '@/components/MibCompiler/mibFilesValidator'
 import { getMibFileContent, updatePendingMibFile } from '@/services/mibCompilerService'
 import { useAppStore } from '@/stores/appStore'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
 const appStore = useAppStore()
-const menuStore = useMenuStore()
 const snackbar = useSnackbar()
 
 const fileName = computed(() => String(route.query.name ?? ''))
@@ -69,19 +63,12 @@ const isLoading = ref(false)
 const isModified = computed(() => content.value !== originalContent.value)
 const theme = computed(() => (appStore.theme === 'open-dark' ? 'dracula' : 'xcode'))
 
-const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
-const breadcrumbs = computed<BreadCrumb[]>(() => ([
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: false },
-  { label: 'MIB Compiler', to: '/mib-compiler', isAbsoluteLink: false },
-  { label: fileName.value, to: '#', position: 'last' }
-]))
-
 const onEditorInit = (editor: { setFontSize: (size: number) => void }) => {
   editor.setFontSize(14)
 }
 
 const goBack = () => {
-  router.push('/mib-compiler')
+  router.push({ name: 'MIB Compiler' })
 }
 
 const save = async () => {
@@ -120,32 +107,13 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .edit-mib-file-container {
-  padding: 20px;
+  padding: 1.25rem;
 
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    padding: 30px 40px 15px 40px;
-
-    .heading {
-      p {
-        font-size: 24px;
-        font-weight: 600;
-        margin: 0;
-      }
-    }
-
-    .actions {
-      display: flex;
-      gap: 10px;
-    }
-  }
-
+  // fills the rest of the screen: the app header and footer, the page header with its Back bar
+  // (--onms-page-header-bar-height, plus 0.25rem because the Save/Cancel buttons are 2.25rem, taller
+  // than the 2rem title line) and the page's 1.25rem padding above and below (2.5rem)
   .editor-container {
-    margin: 0 40px;
-    height: calc(100vh - 260px);
+    height: calc(100vh - var(--onms-header-height, 3.75rem) - var(--onms-footer-height, 41px) - var(--onms-page-header-bar-height, 5.0625rem) - 0.25rem - 2.5rem);
     border: 1px solid var(--p-content-border-color);
   }
 }

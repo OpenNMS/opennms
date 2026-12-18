@@ -104,6 +104,26 @@ a:hover {
   white-space: nowrap;
 }
 
+// Local help: an icon button for help about one field, column or section, sized like HelpBadge so
+// it reads as local help next to its control, not as the page's help in the PageHeader toolstrip.
+// Unlayered, so it wins over PrimeVue's `@layer primevue` button padding and size.
+.onms-local-help {
+  margin-left: 0.25rem;
+  vertical-align: middle;
+  width: 1.25rem;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+
+  // a bare icon (not a button) is sized by the icon's own 1em height rule otherwise; the padding
+  // keeps its glyph at 1rem inside the 1.25rem box, like the button variant's 1rem icon
+  &.onms-icon {
+    box-sizing: border-box;
+    height: 1.25rem;
+    padding: 0.125rem;
+  }
+}
+
 .onms-styles {
   @include onms-body-small;
 }

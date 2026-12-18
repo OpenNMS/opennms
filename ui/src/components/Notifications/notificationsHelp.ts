@@ -20,19 +20,13 @@
 /// License.
 ///
 
-import WsmanHelpPanel from '@/components/ManageWsman/WsmanHelpPanel.vue'
-import { mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import { describe, expect, it } from 'vitest'
+import { markRaw } from 'vue'
+import NotificationsAbout from './NotificationsAbout.vue'
+import NotificationsConfigAbout from './NotificationsConfigAbout.vue'
+import { PageHelpEntry } from '@/types'
 
-const TogglePanelStub = { name: 'TogglePanel', template: '<div><slot name="header" /><slot /></div>' }
+// The Notifications page help, about the list of notifications sent
+export const NOTIFICATIONS_HELP: PageHelpEntry = { title: 'Notifications and Escalation', component: markRaw(NotificationsAbout) }
 
-describe('WsmanHelpPanel.vue', () => {
-  it('renders the help content', () => {
-    const wrapper = mount(WsmanHelpPanel, {
-      global: { plugins: [PrimeVue], stubs: { TogglePanel: TogglePanelStub }}
-    })
-    expect(wrapper.text()).toContain('About WS-Man')
-    expect(wrapper.text()).toContain('wsman-config.xml')
-  })
-})
+// The Configure Notifications page help, about what each of its tabs configures
+export const NOTIFICATIONS_CONFIG_HELP: PageHelpEntry = { title: 'Notification Configuration', component: markRaw(NotificationsConfigAbout) }

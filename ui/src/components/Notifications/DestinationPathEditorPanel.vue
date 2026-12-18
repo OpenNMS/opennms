@@ -4,15 +4,10 @@
     data-test="destination-path-editor-panel"
   >
     <div class="panel-header">
-      <OnmsButton
-        variant="text"
-        class="back-button"
-        data-test="back-button"
+      <BackButton
+        label="Destination Paths"
         @click="emit('close')"
-      >
-        <OnmsIcon :icon="ArrowBack" />
-        Back
-      </OnmsButton>
+      />
       <h2 class="card-title">{{ isEditing ? `Edit Destination Path: ${originalName}` : 'New Destination Path' }}</h2>
     </div>
     <div class="editor-body">
@@ -167,12 +162,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsIcon, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
+import { OnmsButton, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
 
 import TargetRowEditor, { MethodOption, TargetRow } from '@/components/Notifications/TargetRowEditor.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import BackButton from '@/components/Layout/BackButton.vue'
 import HelpBadge from '@/components/Common/HelpBadge.vue'
 import { NOTIFD_DURATION_HINT, UNADDRESSABLE_NAME_HINT, isPathAddressable, isValidNotifdDuration } from '@/lib/adminValidation'
 import useActionFeedback from '@/composables/useActionFeedback'
@@ -435,13 +430,10 @@ const save = async () => {
 
 .panel-header {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
   margin-bottom: 1rem;
-
-  .back-button {
-    padding-left: 0;
-  }
 
   .card-title {
     font-size: 1.1rem;

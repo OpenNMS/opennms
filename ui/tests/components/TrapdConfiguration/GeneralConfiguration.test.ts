@@ -44,6 +44,7 @@ describe('GeneralConfiguration.vue', () => {
 
   const mountComponent = () => {
     return mount(GeneralConfiguration, {
+      props: { active: true },
       global: {
         plugins: [PrimeVue],
         stubs: {

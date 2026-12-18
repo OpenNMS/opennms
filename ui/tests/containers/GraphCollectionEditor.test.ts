@@ -20,12 +20,14 @@
 /// License.
 ///
 
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import GraphCollectionEditor from '@/containers/GraphCollectionEditor.vue'
+import { backLinkTo } from '../utils'
 
 const {
   getGraphCollection, getResolvedGraphCollection, getResolvedSyntheticGraphCollection, getGraphCollectionTimespans,
@@ -102,7 +104,7 @@ const mountEditor = async (props: Record<string, string> = {}) => {
     global: {
       plugins: [createTestingPinia({ stubActions: false }), PrimeVue],
       stubs: {
-        BreadCrumbs: true,
+        RouterLink: RouterLinkStub,
         GraphPickerDialog: PickerStub,
         AdhocGraphDetailsDialog: AdhocDetailsStub,
         OnmsDialog: { props: ['visible'], template: '<div v-if="visible"><slot /></div>' },
@@ -132,9 +134,32 @@ describe('GraphCollectionEditor.vue', () => {
     getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: resolved })
   })
 
+  it('goes back to the collection\'s view from the header, under the list, as a router navigation, which the leave guard checks', async () => {
+    const wrapper = await mountEditor({ id: '4' })
+    const header = wrapper.findComponent(PageHeader)
+    const view = { name: 'GraphCollectionView', params: { id: '4' }}
+    expect(header.props('back')).toEqual({ label: 'Core', to: view })
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Graph Collections', to: { name: 'GraphCollections' }},
+      { label: 'Core', to: view },
+      { label: 'Edit' }
+    ])
+
+    await wrapper.find('[data-test="title"]').setValue('Changed')
+    expect(backLinkTo(wrapper)).toEqual(view)
+
+    // the router runs the editor's guard on the link's navigation (stubbed here, so run it as the router would)
+    expect(leaveGuards).toHaveLength(1)
+    const pending = leaveGuards[0]() as Promise<boolean>
+    await flushPromises()
+    expect(wrapper.find('[data-test="leave-confirm"]').exists()).toBe(true)
+    await wrapper.find('[data-test="leave-ok"]').trigger('click')
+    expect(await pending).toBe(true)
+  })
+
   it('loads a stored collection with the resolved labels and problems beside each graph', async () => {
     const wrapper = await mountEditor({ id: '4' })
-    expect(wrapper.find('[data-test="editor-title"]').text()).toBe('Edit Core')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Edit Core')
     expect((wrapper.find('[data-test="title"]').element as HTMLInputElement).value).toBe('Core')
     expect(rows(wrapper)).toEqual(['Uplink', 'Gone'])
     expect(wrapper.findAll('[data-test="graph-resource"]')[0].text()).toBe('rtr-01 / ge-0/0/0')
@@ -170,7 +195,7 @@ describe('GraphCollectionEditor.vue', () => {
       ]
     }, '"v1"')
     expect(showSnackBar).toHaveBeenCalledWith({ msg: 'Saved "Core (edited)".' })
-    expect(push).toHaveBeenCalledWith('/graph-collections/4')
+    expect(push).toHaveBeenCalledWith({ name: 'GraphCollectionView', params: { id: 4 }})
   })
 
   it('edits one graph in place through the picker', async () => {
@@ -220,7 +245,7 @@ describe('GraphCollectionEditor.vue', () => {
   it('creates a new collection and requires a title', async () => {
     createGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: { ...stored, id: 11, graphs: [] }, etag: '"n"' }})
     const wrapper = await mountEditor()
-    expect(wrapper.find('[data-test="editor-title"]').text()).toBe('New Graph Collection')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('New Graph Collection')
     expect(wrapper.find('[data-test="no-graphs"]').exists()).toBe(true)
     expect(getGraphCollection).not.toHaveBeenCalled()
 
@@ -233,7 +258,7 @@ describe('GraphCollectionEditor.vue', () => {
     await wrapper.find('[data-test="save"]').trigger('click')
     await flushPromises()
     expect(createGraphCollection).toHaveBeenCalledWith({ title: 'Fresh', showTimespanButton: false, showGraphtypeButton: false, graphsPerLine: 0, graphs: [] })
-    expect(push).toHaveBeenCalledWith('/graph-collections/11')
+    expect(push).toHaveBeenCalledWith({ name: 'GraphCollectionView', params: { id: 11 }})
   })
 
   it('starts a copy from a stored collection without its id or ETag', async () => {
@@ -278,7 +303,9 @@ describe('GraphCollectionEditor.vue', () => {
     expect(wrapper.find('[data-test="title"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="save"]').attributes('disabled')).toBeDefined()
     await wrapper.find('[data-test="cancel"]').trigger('click')
-    expect(push).toHaveBeenLastCalledWith('/graph-collections')
+    expect(push).toHaveBeenLastCalledWith({ name: 'GraphCollections' })
+    // with no view to go back to, the header Back goes to the list as well
+    expect(wrapper.findComponent(PageHeader).props('back')).toEqual({ label: 'Graph Collections', to: { name: 'GraphCollections' }})
   })
 
   it('lists every server-side problem and keeps the form', async () => {
@@ -308,7 +335,7 @@ describe('GraphCollectionEditor.vue', () => {
     await wrapper.find('[data-test="stale-overwrite"]').trigger('click')
     await flushPromises()
     expect(updateGraphCollection).toHaveBeenLastCalledWith(4, expect.objectContaining({ title: 'Mine' }), null)
-    expect(push).toHaveBeenCalledWith('/graph-collections/4')
+    expect(push).toHaveBeenCalledWith({ name: 'GraphCollectionView', params: { id: 4 }})
   })
 
   it('reloads the server version on request and drops the local edits', async () => {
@@ -357,7 +384,7 @@ describe('GraphCollectionEditor.vue', () => {
     await wrapper.find('[data-test="title"]').setValue('Changed')
     await wrapper.find('[data-test="save"]').trigger('click')
     await flushPromises()
-    expect(push).toHaveBeenCalledWith('/graph-collections/4')
+    expect(push).toHaveBeenCalledWith({ name: 'GraphCollectionView', params: { id: 4 }})
     expect(leaveGuards[0]()).toBe(true)
   })
 
@@ -366,7 +393,7 @@ describe('GraphCollectionEditor.vue', () => {
     expect(rows(wrapper)).toEqual(['Uplink', 'Gone'])
     await wrapper.setProps({ id: undefined })
     await flushPromises()
-    expect(wrapper.find('[data-test="editor-title"]').text()).toBe('New Graph Collection')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('New Graph Collection')
     expect((wrapper.find('[data-test="title"]').element as HTMLInputElement).value).toBe('')
     expect(rows(wrapper)).toEqual([])
   })
@@ -393,10 +420,11 @@ describe('GraphCollectionEditor.vue', () => {
   it('goes back to the view when editing and to the list when creating', async () => {
     const wrapper = await mountEditor({ id: '4' })
     await wrapper.find('[data-test="cancel"]').trigger('click')
-    expect(push).toHaveBeenLastCalledWith('/graph-collections/4')
+    expect(push).toHaveBeenLastCalledWith({ name: 'GraphCollectionView', params: { id: '4' }})
     const fresh = await mountEditor()
     await fresh.find('[data-test="cancel"]').trigger('click')
-    expect(push).toHaveBeenLastCalledWith('/graph-collections')
+    expect(push).toHaveBeenLastCalledWith({ name: 'GraphCollections' })
+    expect(fresh.findComponent(PageHeader).props('crumbs')).toBeUndefined()
   })
 
   describe('page title', () => {

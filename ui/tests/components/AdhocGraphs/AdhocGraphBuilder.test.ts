@@ -1,14 +1,14 @@
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AdhocGraphBuilder from '@/components/AdhocGraphs/AdhocGraphBuilder.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useAdhocGraphStore } from '@/stores/adhocGraphStore'
 import { useAuthStore } from '@/stores/authStore'
-import { useMenuStore } from '@/stores/menuStore'
 
 const getNodes = vi.fn()
 const getNodesByFilterRule = vi.fn()
@@ -120,13 +120,12 @@ const mounted: ReturnType<typeof mount>[] = []
 const mountBuilder = (props: Record<string, unknown> = {}) => {
   const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
   setActivePinia(pinia)
-  useMenuStore().mainMenu = { homeUrl: '/opennms' } as never
 
   const wrapper = mount(AdhocGraphBuilder, {
     props,
     global: {
       plugins: [PrimeVue, pinia],
-      stubs: { BreadCrumbs: true, RouterLink: true }
+      stubs: { RouterLink: RouterLinkStub }
     }
   })
 
@@ -926,16 +925,24 @@ describe('AdhocGraphBuilder', () => {
       expect(wrapper.find('[data-test="toolbar-add-to-collection"]').exists()).toBe(false)
     })
 
-    // MenuHeaderIT locates this page by //div[@id='app']//h2[text()='Custom
-    // Performance Graphs']; if the tag or the text changes, that smoke test breaks
-    // in CI rather than here, so pin it.
-    it('renders the page title as an h2 with the exact text the smoke test matches', async () => {
+    // MenuHeaderIT locates this page by its title text; if the text changes, that
+    // smoke test breaks in CI rather than here, so pin it.
+    it('renders the page title with the exact text the smoke test matches', async () => {
       const { wrapper } = mountBuilder()
       await flushPromises()
 
-      const headings = wrapper.findAll('h2').map(h => h.text())
-      expect(headings).toContain('Custom Performance Graphs')
-      expect(wrapper.find('.header .heading h2').exists()).toBe(true)
+      expect(wrapper.get('[data-test=page-title]').text()).toBe('Custom Performance Graphs')
+      // the builder is a top-level page: no Back, no trail
+      expect(wrapper.findComponent(PageHeader).props('back')).toBeUndefined()
+      expect(wrapper.findComponent(PageHeader).props('crumbs')).toBeUndefined()
+    })
+
+    it('offers the builder help as page help in the header toolstrip', async () => {
+      const { wrapper } = mountBuilder()
+      await flushPromises()
+
+      expect(wrapper.get('[data-test=page-help-button]').attributes('aria-label')).toBe('About Custom Performance Graphs')
+      expect(wrapper.find('[data-test="adhoc-info-icon"]').exists()).toBe(false)
     })
 
     it('labels the time range control, which otherwise only shows its value', async () => {
@@ -1361,20 +1368,21 @@ describe('AdhocGraphBuilder', () => {
       expect(wrapper.findComponent({ name: 'AdhocChart' }).props('expanded')).toBe(true)
       expect(wrapper.find('[data-test="toolbar-refresh"]').exists()).toBe(true)
       // The page heading names the page; the graph's own title is drawn on the plot.
-      expect(wrapper.text()).toContain('Custom Performance Graphs')
+      expect(wrapper.get('[data-test=page-title]').text()).toBe('Custom Performance Graph')
       expect(wrapper.findComponent({ name: 'AdhocChart' }).props('config'))
         .toEqual(expect.objectContaining({ title: 'WAN traffic' }))
       expect(getGraphMetrics).toHaveBeenCalled()
     })
 
-    it('offers a way back to the builder', async () => {
+    it('offers a way back to the builder, and no builder help', async () => {
       routeQuery = { s: `${RESOURCE_ID}~ifHCInOctets~AVERAGE~in_octets~line~#2a78d6~0`, start: '1704067200', end: '1704070800' }
 
       const { wrapper } = mountBuilder({ viewOnly: true })
       await flushPromises()
 
-      expect(wrapper.find('[data-test="adhoc-open-builder"]').exists()).toBe(true)
-      expect(wrapper.find('[data-test="adhoc-info-icon"]').exists()).toBe(false)
+      expect(wrapper.findComponent(PageHeader).props('back')).toEqual({ label: 'Custom Performance Graphs', to: { name: 'AdhocGraphs' }})
+      expect(wrapper.find('[data-test="back-button"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="page-help-button"]').exists()).toBe(false)
     })
   })
 

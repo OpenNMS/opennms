@@ -1,22 +1,13 @@
 <template>
   <div class="main-content">
     <div class="header">
-      <div>
-        <OnmsButton
-          variant="text"
-          class="back-button"
-          data-test="back-button"
-          @click="onDetailsCancel"
-        >
-          <OnmsIcon :icon="ArrowBack" />
-          Go Back
-        </OnmsButton>
-      </div>
-      <div>
-        <h3>
-          {{ isCreate ? 'Create New SNMP Profile' : 'Edit SNMP Profile Details' }}
-        </h3>
-      </div>
+      <BackButton
+        label="Profiles"
+        @click="onDetailsCancel"
+      />
+      <h3>
+        {{ isCreate ? 'Create New SNMP Profile' : 'Edit SNMP Profile Details' }}
+      </h3>
     </div>
     <div class="spacer"></div>
     <div class="basic-info">
@@ -76,8 +67,8 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsIcon, OnmsInputText } from '@opennms/onms-ui'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import { OnmsInputText } from '@opennms/onms-ui'
+import BackButton from '@/components/Layout/BackButton.vue'
 import useSnackbar from '@/composables/useSnackbar'
 import { useSnmpConfigStore, getDefaultSnmpProfile } from '@/stores/snmpConfigStore'
 import { SnmpAgentConfig, SnmpConfigFormErrors, SnmpProfile, SnmpProfileFormErrors } from '@/types/snmpConfig'
@@ -219,13 +210,15 @@ onMounted(() => {
   border-radius: 8px;
   background-color: var(--p-content-background);
 
+  // Back sits right above the heading of the form it closes
   .header {
     display: flex;
-    align-items: center;
-    gap: 20px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
 
-    .back-button {
-      gap: 0.4em;
+    h3 {
+      margin: 0;
     }
   }
 

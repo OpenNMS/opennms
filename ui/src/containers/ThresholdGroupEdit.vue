@@ -6,6 +6,8 @@
     :saveLabel="isCreate ? 'Create Threshold Group' : 'Save Changes'"
     :saveDisabled="hasErrors(errors) || isSaving"
     :notFoundMessage="notFoundMessage"
+    :back="header.back"
+    :crumbs="header.crumbs"
     @back="goBack"
     @cancel="goBack"
     @save="onSave"
@@ -48,9 +50,10 @@ import FormField from '@/components/Common/FormField.vue'
 import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { THRESHOLD_FIELD_HINTS } from '@/lib/thresholdHelpText'
-import { GROUPS_TAB_PATH, groupPath, nameFromParam } from '@/lib/thresholdRoutes'
+import { GROUPS_TAB_LOCATION, childEditorHeader, groupLocation, nameFromParam } from '@/lib/thresholdRoutes'
 import { hasErrors, validateThresholdGroup } from '@/lib/thresholdValidator'
 import { getDefaultThresholdGroup, useThresholdGroupStore } from '@/stores/thresholdGroupStore'
+import type { PageBack, PageCrumb } from '@/types'
 import type { ThresholdGroup } from '@/types/thresholdConfig'
 import { OnmsInputText } from '@opennms/onms-ui'
 
@@ -67,6 +70,13 @@ const isCreate = computed(() => route.name === 'Threshold Group Create')
 const groupName = computed(() => nameFromParam(route.params.name))
 // Only once the route's group has loaded, so not for a group that doesn't exist.
 usePageTitle(() => !isCreate.value && store.currentGroup?.name === groupName.value ? groupName.value : null)
+
+// A new group's only parent is the groups tab; editing a group goes back to that group.
+const header = computed<{ back: PageBack, crumbs?: PageCrumb[] }>(() =>
+  isCreate.value
+    ? { back: { label: 'Threshold Configuration', to: GROUPS_TAB_LOCATION }}
+    : childEditorHeader('group', groupName.value, false)
+)
 
 const notFoundMessage = computed(() => {
   if (isCreate.value) {
@@ -103,8 +113,9 @@ onMounted(async () => {
   isLoaded.value = true
 })
 
+// the same place as the header's Back
 const goBack = () => {
-  router.push(isCreate.value ? GROUPS_TAB_PATH : groupPath(groupName.value))
+  router.push(header.value.back.to)
 }
 
 const onSave = async () => {
@@ -124,7 +135,7 @@ const onSave = async () => {
   isSaving.value = false
 
   if (report(result, isCreate.value ? 'Threshold group created.' : 'Threshold group saved.')) {
-    router.push(groupPath(group.name))
+    router.push(groupLocation(group.name))
   }
 }
 </script>

@@ -18,7 +18,7 @@
         <DestinationPathsTab />
       </OnmsTabPanel>
       <OnmsTabPanel value="path-outages">
-        <PathOutagesTab />
+        <PathOutagesTab :active="activeTab === 'path-outages'" />
       </OnmsTabPanel>
       <OnmsTabPanel value="general">
         <div class="general-tab">

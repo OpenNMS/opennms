@@ -4,13 +4,6 @@
       class="click-close"
       @click="props.closePanel"
     ></div>
-    <ConfigurationHelpPanel
-      :item="props.item.config"
-      :active="helpState.open"
-      :onClose="() => {
-        helpState.open = false
-      }"
-    />
     <div
       class="sideshared"
       :class="wrapperClass()"
@@ -40,8 +33,6 @@
           <ProvisionDForm
             :updateFormValue="updateFormValue"
             :item="props.item"
-            :helpState="helpState.open"
-            :toggleHelp="toggleHelp"
             :formActive="props.configurationDrawerActive"
           />
         </div>
@@ -49,7 +40,6 @@
           v-if="props.item.config.type.name !== 'File'"
           :active="props.advancedActive"
           :activeUpdate="props.activeUpdate"
-          :helpState="props.helpState"
           :items="props.item.config.advancedOptions"
           :type="props.item.config.type.name"
           :subType="props.item.config.subType.name"
@@ -83,7 +73,6 @@ import Cancel from '@opennms/onms-ui/icons/navigation/Cancel.vue'
 
 import ConfigurationAdvancedPanel from './ConfigurationAdvancedPanel.vue'
 import ConfigurationGeneratedUrl from './ConfigurationGeneratedUrl.vue'
-import ConfigurationHelpPanel from './ConfigurationHelpPanel.vue'
 import ProvisionDForm from './ProvisionDForm.vue'
 import { LocalConfigurationWrapper } from './configuration.types'
 
@@ -101,7 +90,6 @@ const props = defineProps({
   deleteAdvancedOption: { type: Function, required: true },
   saveCurrentState: { type: Function as PropType<(payload: MouseEvent) => void>, required: true },
   edit: Boolean,
-  helpState: { type: Object, required: true },
   updateFormValue: { type: Function, required: true },
   loading: { type: Boolean, required: true }
 })
@@ -116,7 +104,6 @@ const initialWatchTimeout = ref(-1)
 
 const configurationDrawerActive = computed(() => props?.configurationDrawerActive)
 const cancelIcon = computed(() => Cancel)
-const helpState = computed(() => props.helpState)
 const editing = computed(() => props.edit)
 const errors = computed(() => props?.item?.errors)
 
@@ -162,14 +149,7 @@ const wrapperClass = () => {
   if (props.configurationDrawerActive) {
     classes = 'sidepanel '
   }
-  if (helpState?.value?.open) {
-    classes += 'help-open'
-  }
   return classes
-}
-
-const toggleHelp = () => {
-  helpState.value.open = !helpState.value.open
 }
 </script>
 
@@ -286,10 +266,6 @@ const toggleHelp = () => {
 }
 .sidepanelclosed {
   transform: translateX(45vw);
-  transition: all ease-in-out 0.3s;
-}
-.help-open {
-  right: 20vw;
   transition: all ease-in-out 0.3s;
 }
 </style>

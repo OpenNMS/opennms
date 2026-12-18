@@ -18,7 +18,7 @@
 #card {
   @include onms-elevation(2);
   background: var(--p-content-background);
-  padding: 15px;
+  padding: 1.25rem;
   height: calc(100vh - 110px);
   overflow-y: scroll;
 }

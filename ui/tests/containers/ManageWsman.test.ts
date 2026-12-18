@@ -23,7 +23,7 @@
 import ManageWsman from '@/containers/ManageWsman.vue'
 import { useWsmanAdminStore } from '@/stores/wsmanAdminStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -49,7 +49,7 @@ const mountPage = async (state: Record<string, unknown>, loads = { config: true,
   const wrapper = mount(ManageWsman, {
     global: {
       plugins: [PrimeVue, pinia],
-      stubs: { WsmanHelpPanel: true, WsmanReadinessBanner: true, WsmanDefaultsCard: true, WsmanDefinitionsTable: true, WsmanDataCollectionPanel: true, WsmanDefaultsDialog: true, WsmanDefinitionDialog: true, WsmanCollectionDialog: true, WsmanSystemDefinitionDialog: true, WsmanGroupDialog: true, OnmsConfirmationDialog: true, BreadCrumbs: true }
+      stubs: { WsmanReadinessBanner: true, WsmanDefaultsCard: true, WsmanDefinitionsTable: true, WsmanDataCollectionPanel: true, WsmanDefaultsDialog: true, WsmanDefinitionDialog: true, WsmanCollectionDialog: true, WsmanSystemDefinitionDialog: true, WsmanGroupDialog: true, OnmsConfirmationDialog: true, RouterLink: RouterLinkStub }
     }
   })
   await flushPromises()
@@ -75,7 +75,10 @@ describe('ManageWsman.vue (container)', () => {
     const store = useWsmanAdminStore()
     expect(store.getConfig).toHaveBeenCalled()
     expect(store.getDataCollection).toHaveBeenCalled()
-    expect(wrapper.find('.page-title').text()).toBe('Manage WS-Man')
+    expect(wrapper.find('[data-test="page-title"]').text()).toBe('Manage WS-Man')
+    // the help that used to sit inline above the tabs is the page help now
+    expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About WS-Man')
+    expect(wrapper.find('[data-test="wsman-help-panel"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="tab-definitions"]').text()).toContain('Server Definitions (0)')
     expect(wrapper.find('[data-test="load-error"]').exists()).toBe(false)
   })

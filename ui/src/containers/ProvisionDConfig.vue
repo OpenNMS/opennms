@@ -1,20 +1,13 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <div class="wrapper onms-container center">
-        <ConfigurationHeader
-          title="Configuration"
-          headline="External Requisitions and Thread Pools"
-        />
-        <ConfigurationTableWrapper />
-        <div class="spacer"></div>
-        <ThreadPools />
-      </div>
+  <div class="provisiond-page">
+    <PageHeader title="External Requisitions and Thread Pools" />
+    <div class="provisiond-body">
+      <p class="page-description">
+        An external requisition imports the nodes, interfaces, and services from outside inventory sources.
+        Thread pool sizes impact the performance of the provisioning subsystem.
+      </p>
+      <ConfigurationTableWrapper />
+      <ThreadPools />
     </div>
   </div>
 </template>
@@ -23,27 +16,18 @@
   setup
   lang="ts"
 >
-import { computed } from 'vue'
+import { markRaw } from 'vue'
 
-import ConfigurationHeader from '@/components/Configuration/ConfigurationHeader.vue'
 import ConfigurationTableWrapper from '@/components/Configuration/ConfigurationTableWrapper.vue'
 import ThreadPools from '@/components/Configuration/ConfigurationThreadPools.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import ExternalRequisitionsHelp from '@/components/Configuration/ExternalRequisitionsHelp.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import { providePageHelp } from '@/composables/usePageHelp'
 import { useConfigurationStore } from '@/stores/configurationStore'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 
 const configurationStore = useConfigurationStore()
-const menuStore = useMenuStore()
 
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'External Requisitions and Thread Pools', to: '#', position: 'last' }
-  ]
-})
+providePageHelp({ title: 'External Requisitions', component: markRaw(ExternalRequisitionsHelp) })
 
 configurationStore.getProvisionDService()
 </script>
@@ -53,8 +37,17 @@ configurationStore.getProvisionDService()
 >
 @import '@/styles/onms-typography';
 
-.wrapper {
-  margin-top: 20px;
-  margin-left: 20px;
+.provisiond-page {
+  padding: 1.25rem;
+}
+
+.provisiond-body {
+  max-width: 75rem;
+}
+
+.page-description {
+  @include onms-body-small();
+  max-width: 47.5rem;
+  margin: 0 0 2rem 0;
 }
 </style>

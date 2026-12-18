@@ -20,25 +20,13 @@
 /// License.
 ///
 
-import AboutDialog from '@/components/ManageApplications/AboutDialog.vue'
+import ApplicationsAbout from '@/components/ManageApplications/ApplicationsAbout.vue'
 import { mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
 import { describe, expect, it } from 'vitest'
 
-const DialogStub = {
-  name: 'Dialog',
-  props: ['visible', 'header', 'modal'],
-  template: '<div v-if="visible" data-test="dialog"><h2 data-test="dialog-header">{{ header }}</h2><slot /></div>'
-}
-
-describe('AboutDialog.vue', () => {
-  it('opens the help for applications and perspective locations from the Info button', async () => {
-    const wrapper = mount(AboutDialog, { global: { plugins: [PrimeVue], stubs: { Dialog: DialogStub }}})
-    expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false)
-    const button = wrapper.find('[data-test="about-button"]')
-    expect(button.attributes('title')).toBe('About Applications')
-    await button.trigger('click')
-    expect(wrapper.find('[data-test="dialog-header"]').text()).toBe('About Applications')
+describe('ApplicationsAbout.vue', () => {
+  it('explains applications and perspective locations', () => {
+    const wrapper = mount(ApplicationsAbout)
     expect(wrapper.find('[data-test="about-applications"]').text()).toContain('groups monitored services')
     expect(wrapper.find('[data-test="about-perspectives"]').text()).toContain('perspective poller')
   })

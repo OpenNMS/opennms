@@ -28,8 +28,8 @@ import { defineComponent, h, PropType } from 'vue'
 import { createMemoryHistory, createRouter, Router } from 'vue-router'
 import Graphs from '@/components/Resources/Graphs.vue'
 import { useGraphStore } from '@/stores/graphStore'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
-import { BreadCrumb } from '@/types'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import { PageCrumb } from '@/types'
 import useSpinner from '@/composables/useSpinner'
 
 const getResourceById = vi.fn()
@@ -110,7 +110,7 @@ const containers = (wrapper: Awaited<ReturnType<typeof mountAt>>['wrapper']) =>
   wrapper.findAll('[data-test="container"]').map(c => c.text())
 
 const breadcrumbTarget = (wrapper: Awaited<ReturnType<typeof mountAt>>['wrapper']) =>
-  (wrapper.findComponent(BreadCrumbs).props('items') as BreadCrumb[]).find(item => item.label === 'Resource Graphs')?.to
+  (wrapper.findComponent(PageHeader).props('crumbs') as PageCrumb[]).find(item => item.label === 'Resource Graphs')?.to
 
 describe('Graphs.vue', () => {
   beforeEach(() => {
@@ -377,6 +377,17 @@ describe('Graphs.vue', () => {
       expect(empty.text()).toContain('Could not load the resources of node 99.')
       expect(empty.get('[data-test="graphs-picker-link"]').attributes('href')).toBe('/resource-graphs?node=99')
     })
+  })
+
+  it('shows the Resource Graphs > Graphs trail and a Graphs title', async () => {
+    const { wrapper } = await mountAt(graphsUrl(RT1, RT2))
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Resource Graphs', to: '/resource-graphs?node=1' },
+      { label: 'Graphs' }
+    ])
+    expect(header.props('back')).toBeUndefined()
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Graphs')
   })
 
   it('breadcrumb goes to the picker at the node when all resources share one', async () => {

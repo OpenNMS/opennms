@@ -1,34 +1,25 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="graph-collections">
-    <TableCard>
-      <div class="header">
-        <div class="title-block">
-          <div class="card-title">Graph Collections</div>
-          <div class="subtitle">Saved sets of performance graphs, each drawn for one resource over a named timespan.</div>
-        </div>
-        <div v-if="canEdit" class="header-actions">
-          <OnmsButton
-            variant="outlined"
-            icon="pi pi-refresh"
-            label="Reload from file"
-            data-test="reload-collections"
-            @click="reloadFromFile"
-          />
-          <OnmsButton
-            icon="pi pi-plus"
-            label="Create collection"
-            data-test="create-collection"
-            @click="router.push('/graph-collections/new')"
-          />
-        </div>
-      </div>
+    <PageHeader title="Graph Collections">
+      <template v-if="canEdit" #controls>
+        <OnmsButton
+          variant="outlined"
+          icon="pi pi-refresh"
+          label="Reload from file"
+          data-test="reload-collections"
+          @click="reloadFromFile"
+        />
+        <OnmsButton
+          icon="pi pi-plus"
+          label="Create collection"
+          data-test="create-collection"
+          @click="router.push('/graph-collections/new')"
+        />
+      </template>
+    </PageHeader>
+    <p class="subtitle">Saved sets of performance graphs, each drawn for one resource over a named timespan.</p>
 
+    <TableCard>
       <p v-if="loadError" class="error" data-test="load-error">{{ loadError }}</p>
 
       <OnmsTable
@@ -131,26 +122,18 @@ import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
 import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
 import View from '@opennms/onms-ui/icons/action/View.vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import TableCard from '@/components/Common/TableCard.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import NodeCollectionPicker from '@/components/GraphCollections/NodeCollectionPicker.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useRole from '@/composables/useRole'
 import { deleteGraphCollection, getGraphCollections, reloadGraphCollections } from '@/services/graphCollectionsService'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { GraphCollection } from '@/types/graphCollection'
 
 const router = useRouter()
-const menuStore = useMenuStore()
 const { readOnlyRole, rolesAreLoaded } = useRole()
 const { withSpinner, report } = useActionFeedback()
-
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
-  { label: 'Graph Collections', to: '/graph-collections', position: 'last' }
-])
 
 // Any logged-in user may change collections except a read-only one, as on the legacy pages;
 // the server enforces the same rule.
@@ -230,32 +213,14 @@ const confirmDelete = async () => {
     margin-top: 1.5rem;
   }
 
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
 
   :deep(.table-card) {
     padding: 1.5rem;
   }
 
-  .header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-
-  .header-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .card-title {
-    font-size: 1.25rem;
-    font-weight: 600;
-  }
-
   .subtitle {
+    margin: 0 0 1rem 0;
     color: var(--p-text-muted-color);
   }
 

@@ -1,19 +1,13 @@
 <template>
   <TableCard class="groups-table">
     <div class="header">
-      <div class="card-title">Groups</div>
-      <div class="header-actions">
-        <OnmsButton
-          variant="outlined"
-          label="Add New Group"
-          icon="pi pi-plus"
-          data-test="add-group-button"
-          @click="openEditor(null)"
-        />
-        <AboutDialogButton title="Groups">
-          <GroupsAbout />
-        </AboutDialogButton>
-      </div>
+      <OnmsButton
+        variant="outlined"
+        label="Add New Group"
+        icon="pi pi-plus"
+        data-test="add-group-button"
+        @click="openEditor(null)"
+      />
     </div>
 
     <OnmsSearchInput
@@ -138,11 +132,9 @@ import { computed, ref, watch } from 'vue'
 
 import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
 
-import AboutDialogButton from '@/components/Common/AboutDialogButton.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
 import GroupRenameDialog from '@/components/ManageGroups/GroupRenameDialog.vue'
-import GroupsAbout from '@/components/ManageGroups/GroupsAbout.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useAdminWriteFeedback from '@/composables/useAdminWriteFeedback'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
@@ -245,20 +237,9 @@ const cancelDelete = () => {
 
 .header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   margin-bottom: 1rem;
-}
-
-.card-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .group-name {

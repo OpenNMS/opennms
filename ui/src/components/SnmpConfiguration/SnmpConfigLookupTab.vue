@@ -14,6 +14,7 @@
           <SnmpConfigDefinitionBasicInformation
             :isCreate="false"
             :definition="currentDefinition"
+            backLabel="Lookup"
             @cancel="handleBackButtonClick"
             @save="onSaveDefinition"
             @validationError="onDetailsValidationError"
@@ -28,16 +29,28 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { useRoute, useRouter } from 'vue-router'
+import usePageHelp from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
 import { ActiveTabs, getDefaultSnmpDefinition, SnmpLookupEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { SnmpAgentConfig, SnmpConfigFormErrors, SnmpDefinition } from '@/types/snmpConfig'
 import SnmpConfigLookupPanel from './SnmpConfigLookupPanel.vue'
 import SnmpConfigDefinitionBasicInformation from './SnmpConfigDefinitionBasicInformation.vue'
+import { DEFINITION_DETAILS_HELP, LOOKUP_HELP } from './snmpConfigHelp'
 
 const route = useRoute()
 const router = useRouter()
 const snackbar = useSnackbar()
 const store = useSnmpConfigStore()
+
+// the definition editor, once a lookup opens it, has its own help
+// whether this tab is the one shown, from the tab's owner: its help shows only then
+const props = defineProps<{
+  active: boolean
+}>()
+
+usePageHelp(() => store.snmpLookupEditMode === SnmpLookupEditMode.Edit ? DEFINITION_DETAILS_HELP : LOOKUP_HELP, {
+  active: () => props.active
+})
 
 const autoLookupIpAddress = computed(() => route.query.ipAddress as string | undefined)
 const autoLookupLocation = computed(() => route.query.location as string | undefined)

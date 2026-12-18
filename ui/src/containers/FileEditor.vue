@@ -1,39 +1,33 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <div class="card">
-        <TopBar v-if="isHelpOpen" />
+  <div class="file-editor-page">
+    <PageHeader title="File Editor" />
+    <div class="card">
+      <TopBar v-if="isHelpOpen" />
 
-        <div class="onms-row">
-          <transition name="fade">
-            <div class="onms-col-3" v-if="!isHelpOpen">
-              <FileSidebar />
-            </div>
-          </transition>
-
-          <div :class="`onms-col-${isHelpOpen ? 8 : 9}`">
-            <Editor />
+      <div class="onms-row">
+        <transition name="fade">
+          <div class="onms-col-3" v-if="!isHelpOpen">
+            <FileSidebar />
           </div>
+        </transition>
 
-          <transition name="fade">
-            <div class="onms-col-4" v-if="isHelpOpen">
-              <Help />
-            </div>
-          </transition>
-
-          <OnmsButton
-            v-if="!isHelpOpen && snippets"
-            class="help-btn"
-            variant="text"
-            @click="triggerHelp">
-            Help
-          </OnmsButton>
+        <div :class="`onms-col-${isHelpOpen ? 8 : 9}`">
+          <Editor />
         </div>
+
+        <transition name="fade">
+          <div class="onms-col-4" v-if="isHelpOpen">
+            <Help />
+          </div>
+        </transition>
+
+        <OnmsButton
+          v-if="!isHelpOpen && snippets"
+          class="help-btn"
+          variant="text"
+          @click="triggerHelp">
+          Help
+        </OnmsButton>
       </div>
     </div>
   </div>
@@ -51,33 +45,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, markRaw, onMounted } from 'vue'
 
 import { OnmsButton, OnmsConfirmationDialog } from '@opennms/onms-ui'
 import Editor from '@/components/FileEditor/Editor.vue'
+import FileEditorAbout from '@/components/FileEditor/FileEditorAbout.vue'
 import FileSidebar from '@/components/FileEditor/FileSidebar.vue'
 import Help from '@/components/FileEditor/Help.vue'
 import TopBar from '@/components/FileEditor/TopBar.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import { providePageHelp } from '@/composables/usePageHelp'
 import { useFileEditorStore } from '@/stores/fileEditorStore'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 
 const fileEditorStore = useFileEditorStore()
-const menuStore = useMenuStore()
+
+providePageHelp({ title: 'File Editor', component: markRaw(FileEditorAbout) })
 
 const isHelpOpen = computed(() => fileEditorStore.isHelpOpen)
 const snippets = computed(() => fileEditorStore.snippets)
 const triggerHelp = () => fileEditorStore.setIsHelpOpen(true)
-
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'File Editor', to: '#', position: 'last' }
-  ]
-})
 
 onMounted(() => {
   fileEditorStore.getFileNames()
@@ -88,6 +74,10 @@ onMounted(() => {
 <style scoped lang="scss">
 @import '@/styles/onms-typography';
 @import '@/styles/onms-elevation';
+
+.file-editor-page {
+  padding: 1.25rem;
+}
 
 .card {
   @include onms-elevation(2);

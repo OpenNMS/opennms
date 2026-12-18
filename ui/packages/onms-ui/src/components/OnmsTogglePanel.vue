@@ -1,10 +1,10 @@
 <template>
-  <OnmsPanel
+  <Panel
     :header="header"
     toggleable
     :collapsed="collapsed"
-    :unsafe-pt="{ header: { onClick: onHeaderClick, style: { cursor: 'pointer' } } }"
-    class="toggle-panel"
+    :pt="headerPt as never"
+    class="onms-toggle-panel"
     @update:collapsed="emit('update:collapsed', $event)"
   >
     <template
@@ -14,23 +14,24 @@
       <slot name="header" />
     </template>
     <slot />
-  </OnmsPanel>
+  </Panel>
 </template>
 
 <script setup lang="ts">
-import { OnmsPanel } from '@opennms/onms-ui'
+import Panel from 'primevue/panel'
 
+// Seam component (NMS-20368): promotes the TogglePanel unsafePt workaround to a real component.
+// A Panel that toggles when clicking anywhere in the header, not just the chevron.
 const props = defineProps<{
   header?: string
   collapsed: boolean
 }>()
 
 const emit = defineEmits<{
-  (e: 'update:collapsed', value: boolean): void
+  'update:collapsed': [value: boolean]
 }>()
 
-// Toggle when clicking anywhere in the header, not just the chevron. The
-// built-in toggle button manages its own click, so ignore clicks that
+// The built-in toggle button manages its own click, so ignore clicks that
 // originate from it to avoid double-toggling.
 //
 // Use composedPath() rather than event.target.closest(): the toggle button's
@@ -49,10 +50,12 @@ const onHeaderClick = (event: MouseEvent) => {
   }
   emit('update:collapsed', !props.collapsed)
 }
+
+const headerPt = { header: { onClick: onHeaderClick, style: { cursor: 'pointer' }}}
 </script>
 
 <style lang="scss" scoped>
-.toggle-panel {
+.onms-toggle-panel {
   // shade the header to match the DataTable header (auto-switches in dark mode)
   :deep(.p-panel-header) {
     background: var(--p-datatable-header-cell-background);

@@ -1,7 +1,8 @@
 import ThresholdPackageCreate from '@/containers/ThresholdPackageCreate.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,7 +24,7 @@ describe('ThresholdPackageCreate.vue', () => {
   const ok = { success: true, message: '' }
 
   const mountComponent = async () => {
-    wrapper = mount(ThresholdPackageCreate, { global: { plugins: [PrimeVue] }})
+    wrapper = mount(ThresholdPackageCreate, { global: { plugins: [PrimeVue], stubs: { RouterLink: RouterLinkStub }}})
     await flushPromises()
     return wrapper
   }
@@ -49,8 +50,19 @@ describe('ThresholdPackageCreate.vue', () => {
   it('reads as a create page', async () => {
     await mountComponent()
 
-    expect(wrapper.find('[data-test="threshold-edit-title"]').text()).toBe('Create New Threshd Package')
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Create New Threshd Package')
     expect(wrapper.find('[data-test="threshold-edit-save"]').text()).toBe('Create Threshd Package')
+  })
+
+  it('has Back to Threshold Configuration and no trail: the page has one parent', async () => {
+    await mountComponent()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('back')).toEqual({
+      label: 'Threshold Configuration',
+      to: { name: 'Threshold Configuration', query: { tab: 'packages' }}
+    })
+    expect(header.props('crumbs')).toBeUndefined()
   })
 
   it('refuses a name that is already taken', async () => {
@@ -67,7 +79,7 @@ describe('ThresholdPackageCreate.vue', () => {
     await flushPromises()
 
     expect(store.createPackage).toHaveBeenCalledWith(expect.objectContaining({ name: 'example2' }))
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config/package/example2')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Package Detail', params: { name: 'example2' }})
   })
 
   it('stays on the page when the save fails', async () => {
@@ -86,6 +98,6 @@ describe('ThresholdPackageCreate.vue', () => {
     await mountComponent()
     await wrapper.find('[data-test="threshold-edit-cancel"]').trigger('click')
 
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config?tab=packages')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Configuration', query: { tab: 'packages' }})
   })
 })
