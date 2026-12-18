@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import org.apache.commons.beanutils.BeanUtils;
 import org.junit.After;
@@ -54,6 +55,7 @@ import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.api.DistPollerDao;
 import org.opennms.netmgt.dao.api.MonitoringLocationDao;
 import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.dao.api.SnmpPrimaryNode;
 import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsMonitoredService;
@@ -61,6 +63,7 @@ import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsMetaData;
 import org.opennms.netmgt.model.OnmsSnmpInterface;
 import org.opennms.netmgt.model.PathElement;
+import org.opennms.netmgt.model.PrimaryType;
 import org.opennms.netmgt.model.monitoringLocations.OnmsMonitoringLocation;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.springframework.beans.factory.InitializingBean;
@@ -151,6 +154,35 @@ public class NodeDaoIT implements InitializingBean {
      * The category queries left-join-fetch ipInterfaces and monitoredServices; a node whose
      * interfaces carry no monitored services must still be returned.
      */
+    @Test
+    @Transactional
+    public void testActiveSnmpPrimaryNodesPutTheMostRecentlyScannedPrimaryFirst() {
+        final OnmsNode node = new OnmsNode(m_locationDao.getDefaultLocation(), "two-primaries-node");
+        node.setType(OnmsNode.NodeType.ACTIVE);
+        addPrimaryInterface(node, "192.0.2.10", null);
+        addPrimaryInterface(node, "192.0.2.11", new Date(1_000_000L));
+        addPrimaryInterface(node, "192.0.2.12", new Date(2_000_000L));
+        getNodeDao().save(node);
+        getNodeDao().flush();
+
+        final List<SnmpPrimaryNode> rows = getNodeDao().getActiveSnmpPrimaryNodes().stream()
+                .filter(n -> node.getId().equals(n.nodeId()))
+                .collect(Collectors.toList());
+
+        assertEquals(3, rows.size());
+        // The same interface as OnmsNode.getPrimaryInterface(): the most recently scanned, an interface without a scan last.
+        assertEquals(InetAddressUtils.addr("192.0.2.12"), rows.get(0).ipAddress());
+        assertEquals(InetAddressUtils.addr("192.0.2.11"), rows.get(1).ipAddress());
+        assertEquals(InetAddressUtils.addr("192.0.2.10"), rows.get(2).ipAddress());
+    }
+
+    private static void addPrimaryInterface(final OnmsNode node, final String ipAddress, final Date lastScan) {
+        final OnmsIpInterface ipInterface = new OnmsIpInterface(InetAddressUtils.addr(ipAddress), node);
+        ipInterface.setIsManaged("M");
+        ipInterface.setIsSnmpPrimary(PrimaryType.PRIMARY);
+        ipInterface.setIpLastCapsdPoll(lastScan);
+    }
+
     @Test
     @Transactional
     public void testFindAllByCategoryListIncludesNodesWithoutMonitoredServices() {

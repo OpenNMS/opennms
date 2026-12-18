@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.dao.api.SnmpPrimaryNode;
 import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsNode;
@@ -443,16 +444,16 @@ public class MockNodeDao extends AbstractMockDao<OnmsNode, Integer> implements N
     }
 
     @Override
-    public List<Object[]> getActiveSnmpPrimaryNodeRows() {
-        final List<Object[]> rows = new ArrayList<>();
+    public List<SnmpPrimaryNode> getActiveSnmpPrimaryNodes() {
+        final List<SnmpPrimaryNode> rows = new ArrayList<>();
         for (final OnmsNode node : findAll()) {
             final OnmsIpInterface primary = node.getPrimaryInterface();
             if (node.getType() == OnmsNode.NodeType.ACTIVE && primary != null) {
-                rows.add(new Object[] { node.getId(), node.getLabel(), primary.getIpAddress(), node.getSysObjectId(), node.getSysName(),
-                        node.getLocation() == null ? null : node.getLocation().getLocationName() });
+                rows.add(new SnmpPrimaryNode(node.getId(), node.getLabel(), primary.getIpAddress(), node.getSysObjectId(), node.getSysName(),
+                        node.getLocation() == null ? null : node.getLocation().getLocationName()));
             }
         }
-        rows.sort(Comparator.comparing(row -> (Integer) row[0]));
+        rows.sort(Comparator.comparing(SnmpPrimaryNode::nodeId));
         return rows;
     }
 
