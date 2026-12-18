@@ -182,12 +182,8 @@ const addAttribute = () => scvStore.addAttribute()
 .form-container {
   @include onms-elevation(1);
   background: var(--p-content-background);
-  // Fit the height the app shell leaves for page content, or the page pushes the
-  // footer past the bottom of the window and clips it: the masthead
-  // (--onms-header-height) off the top, the footer band (--onms-footer-height) off
-  // the bottom, then this page's header (--onms-page-header-height), the page's 1.25rem of
-  // padding above and below (2.5rem) and .scv-container's 0.25rem of padding.
-  height: calc(100vh - var(--onms-header-height, 3.75rem) - var(--onms-footer-height, 41px) - var(--onms-page-header-height, 3rem) - 2.5rem - 0.25rem);
+  // the page's content height, set on .scv-container
+  height: var(--scv-content-height);
   display: flex;
   flex-direction: column;
   padding: 0px 15px 15px 15px;
