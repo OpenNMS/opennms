@@ -11,11 +11,14 @@
       </section>
       <div class="info-section">
         <span>Choose one or more attributes to find matching nodes.</span>
-        <OnmsIcon
+        <OnmsIconButton
           :icon="InfoIcon"
-          class="info-icon onms-local-help"
-          @click="isMessageDialogVisible = true"
+          iconSize="1rem"
+          class="onms-local-help"
+          tooltip="About Advanced Filters"
+          aria-label="About Advanced Filters"
           data-test="advanced-filters-info-icon"
+          @click="isHelpVisible = true"
         />
       </div>
       <h4 class="title">Categories</h4>
@@ -200,72 +203,11 @@
         <div class="spacer-medium"></div>
         <ExtendedSearchPanel ref="extendedSearchPanelRef" />
       </div>
-      <OnmsMessageDialog
-        :visible="isMessageDialogVisible"
-        :relative="true"
-        maxHeight="22em"
-        maxWidth="50em"
-        title="Advanced Filters"
-        @close="isMessageDialogVisible = false"
-      >
-        <template #content>
-          <div>
-            <p>Use the advanced filters to find nodes that match specific criteria.</p>
-            <p>You can filter by categories, monitoring locations, monitored services, IP address, MAC address, topology, flow type, down status, asset fields, current outages and multiple extended search parameters.</p>
-            <br />
-            <p><strong>Categories</strong></p>
-            <p>You may select up to two category groups to filter nodes by. Each category group can contain multiple categories "unioned" together.</p>
-            <p>Category groups are then "intersected" with each other to refine the search results.</p>
-            <br />
-            <p><strong>Monitoring Location / Monitored Service</strong></p>
-            <p>To search by Monitoring Location or Monitored Service, click the down arrow and select the location or service you would like to search for.</p>
-            <br />
-            <p><strong>IP Address / IPLIKE</strong></p>
-            <p>Searching by TCP/IP address uses a very flexible search format, allowing you to separate the four or eight (in case of IPv6) fields of a TCP/IP address into specific searches.</p>
-            <p>An asterisk (*) in place of any octet matches any value for that octet.</p>
-            <p>Ranges are indicated by two numbers separated by a dash (-), and commas (,) are used for list demarcation.</p>
-            <br />
-            <p>For example, the following search fields are all valid:</p>
-            <ul>
-              <li><code>10.0.*.*</code> (multiple wildcards)</li>
-              <li><code>10.0.0.1-255</code> (range in last octet)</li>
-              <li><code>10.0.0-255.1-255</code> (range in third and fourth octets)</li>
-              <li><code>10.9.1-3.*</code> (range in third octet with wildcard in last octet)</li>
-              <li><code>192.168.0,1.*</code> (comma list in third octet, wildcard in last octet)</li>
-              <li><code>192.168.1,2,3-255.*</code> (comma + range combination, with wildcard in last octet)</li>
-              <li><code>2001:0-ffff:*:*:*:*:*:*</code> (IPv6 range and wildcards)</li>
-              <li><code>fc00,fe80:*:*:*:*:*:*:*</code> (IPv6 comma and wildcards)</li>
-            </ul>
-            <br />
-            <p><strong>MAC Address</strong></p>
-            <p>Searching by MAC Address allows you to find interfaces with hardware (MAC) addresses matching the search string. This is a case-insensitive partial string match. For example, you can find all interfaces with a specified manufacturer's code by entering the first 6 characters of the mac address. Octet separators (dash or colon) are optional.</p>
-            <br />
-            <p><strong>Topology</strong></p>
-            <p>Searching by Topology allows you to find nodes which have CDP or LLDP neighbors matching the search string. This is a case-insensitive partial string match against the neighbor's system name, system description, and interface name.</p>
-            <br />
-            <p><strong>Flows</strong></p>
-            <p>Filtering by Flows allows you to find nodes by the flow data they have. Ingress finds nodes with ingress flows, and Egress finds nodes with egress flows. Turn on both to find nodes with either kind. Ingress + Egress finds nodes with both kinds, and No Flow Data finds nodes with neither. With none of them on, flows do not filter the list.</p>
-            <br />
-            <p><strong>Down nodes only</strong></p>
-            <p>Limits results to nodes with a down aggregate status, i.e. nodes that have at least one active monitored service currently in outage.</p>
-            <br />
-            <p><strong>Nodes with current outages</strong></p>
-            <p>Limits results to nodes that have one or more services currently in outage.</p>
-            <br />
-            <p><strong>Nodes with asset info only</strong></p>
-            <p>Limits results to nodes that have at least one non-empty asset-record field.</p>
-            <br />
-            <p><strong>Asset Fields</strong></p>
-            <p>Filter by one or more node asset-record fields (such as Building, Region, or Rack). Choose an asset field, enter a value, and click Add. Each added field is an exact match, and multiple asset fields are intersected (a node must match all of them).</p>
-            <p>Enable "Featured Fields Only" to display a short list of featured asset fields. Disable it to choose from all possible fields.</p>
-            <br />
-            <p><strong>Extended Search</strong></p>
-            <p>Extended search allows you to perform more complex queries across multiple fields and criteria, including requisition, asset, and SNMP fields.</p>
-            <p>Choose a search type, then a search term, and click Add to add it as a filter. You may add multiple filters.</p>
-            <p>This is a case-insensitive partial string match against the selected field.</p>
-          </div>
-        </template>
-      </OnmsMessageDialog>
+      <PageHelpDialog
+        v-model:visible="isHelpVisible"
+        page-title="Advanced Filters"
+        :page="filtersHelp"
+      />
     </div>
     <template #footer>
       <div class="footer">
@@ -293,18 +235,20 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, reactive, ref, watch, watchEffect } from 'vue'
+import { computed, markRaw, reactive, ref, watch, watchEffect } from 'vue'
 import { isIP } from 'is-ip'
 import { isIplikePattern } from '@/lib/nodeQueryStringParser'
-import { IAutocompleteItemType } from '@/types/index'
-import { OnmsButton, OnmsDrawer, OnmsIcon, OnmsIconButton, OnmsInputText, OnmsMessageDialog, OnmsMultiSelect, OnmsToggleButton, OnmsToggleSwitch } from '@opennms/onms-ui'
+import { IAutocompleteItemType, PageHelpEntry } from '@/types/index'
+import { OnmsButton, OnmsDrawer, OnmsIconButton, OnmsInputText, OnmsMultiSelect, OnmsToggleButton, OnmsToggleSwitch } from '@opennms/onms-ui'
 import AddIcon from '@opennms/onms-ui/icons/action/Add.vue'
 import CheckCircleIcon from '@opennms/onms-ui/icons/action/CheckCircle.vue'
 import DeleteIcon from '@opennms/onms-ui/icons/action/Delete.vue'
 import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
 import RemoveIcon from '@opennms/onms-ui/icons/action/Remove.vue'
 import FormField from '@/components/Common/FormField.vue'
+import PageHelpDialog from '@/components/Layout/PageHelpDialog.vue'
 import ExtendedSearchPanel from './ExtendedSearchPanel.vue'
+import NodeAdvancedFiltersHelp from './NodeAdvancedFiltersHelp.vue'
 import AssetFilterPanel from './AssetFilterPanel.vue'
 import { FLOW_FILTERS, FlowFilter, normalizeFlowFilters, toggleFlowFilter } from '@/lib/nodeFlowFilter'
 import { useNodeListStore } from '@/stores/nodeListStore'
@@ -316,7 +260,10 @@ interface DrawerErrors {
 type ExtendedSearchPanelInstance = InstanceType<typeof ExtendedSearchPanel>
 type AssetFilterPanelInstance = InstanceType<typeof AssetFilterPanel>
 
-const isMessageDialogVisible = ref(false)
+const isHelpVisible = ref(false)
+
+// shown in the page help dialog, so it looks like the page's own help
+const filtersHelp: PageHelpEntry = { title: 'Advanced Filters', component: markRaw(NodeAdvancedFiltersHelp) }
 const errors = ref<DrawerErrors>({})
 const isApplyDisabled = ref(false)
 
@@ -540,13 +487,5 @@ defineExpose({
     color: var(variables.$primary-text-on-surface);
   }
 
-  .info-icon {
-    cursor: pointer;
-    color: var(variables.$primary);
-
-    &:hover {
-      opacity: 0.8;
-    }
-  }
 }
 </style>
