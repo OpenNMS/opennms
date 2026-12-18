@@ -1,0 +1,97 @@
+
+= Minion and Message Broker
+:description: Troubleshoot Minions that do not start, appear down, or time out, and message broker problems between Minion and OpenNMS {page-component-title}.
+
+This section describes what to check when a Minion does not start, is shown as down, or when requests to a location time out.
+
+[[minion-diagnose]]
+== Narrow down the cause
+
+.On the Minion: check the service and the log
+[source, console]
+----
+systemctl status minion
+tail -f ${MINION_HOME}/data/log/karaf.log
+----
+
+.On the Minion: run the health check in the Karaf shell (`ssh -p 8201 admin@localhost`)
+[source, karaf]
+opennms:health-check
+
+.On the core server: send test requests to the location in the Karaf shell (`ssh -p 8101 admin@localhost`)
+[source, karaf]
+opennms:stress-rpc -l <location> -c 100
+
+Add `-s <system-id>` to `stress-rpc` to test one specific Minion.
+
+How to read the results:
+
+* If the health check fails on the connection to the broker, the problem is between the Minion and the broker (see <<minion-broker>>).
+* If the health check passes and `stress-rpc` fails or times out, the problem is between the core server and the broker, or the two sides do not use the same topics (see <<minion-rpc>>).
+* If both pass and single requests still time out, the device or the request is slow.
+See xref:reference:configuration/ttl-rpc.adoc[].
+
+On the core server, communication with Minions is logged in `ipc.log`.
+
+[[minion-start]]
+== Minion does not start
+
+File ownership::
+The Minion runs as the `minion` user.
+If it was started once as `root`, files under `$\{MINION_HOME}` may no longer be writable for the service, and `karaf.log` or the journal shows `AccessDeniedException` or `Permission denied`.
+Stop the Minion and restore the ownership, for example with `chown -R minion:minion /opt/minion`.
+
+Java::
+Check that a supported Java version is installed and is the one that the service uses.
+See xref:deployment:core/system-requirements.adoc[].
+
+Version::
+Keep the Minion on the same version as the core server.
+See xref:deployment:upgrade/minion-sentinel.adoc[] if the Minion stopped working after an upgrade.
+
+[[minion-broker]]
+== Minion cannot connect to the broker
+
+Messages such as `No resolvable bootstrap urls` or bundles that wait for dependencies indefinitely usually point to the broker configuration on the Minion.
+
+* Configuration files in `$\{MINION_HOME}/etc` must have the `.cfg` extension, and the file names must match the documented names exactly.
+* The broker address must be resolvable and reachable from the Minion.
+Test it with `nc -vz <broker-host> <port>`.
+* With Kafka, the Minion connects to the addresses that the brokers advertise (`advertised.listeners`), not only to the bootstrap address.
+Those addresses must also be resolvable and reachable from the Minion.
+
+See xref:deployment:minion/install.adoc[] for the connection settings.
+
+[[minion-rpc]]
+== Minion is shown as down, or requests time out
+
+Typical symptoms are a failed `Echo RPC` entry in the health check, outages for all nodes at a location, and timed out requests in `ipc.log`.
+
+* The instance ID (`org.opennms.instance.id`) must be the same on the core server and on every Minion.
+It is part of the topic and queue names.
+* With Kafka, the `single-topic` setting for RPC must be the same on both sides, and the number of partitions of the RPC topics must be at least the number of Minions at a location.
+See xref:reference:configuration/tuning-kafka.adoc[].
+* The clocks of the core server, the Minions, and the brokers must be synchronized, because requests carry an expiration time.
+See xref:deployment:time-sync.adoc[].
+* If the Minion has reached its file descriptor limit, `karaf.log` contains `Too many open files`, and the Karaf shell may not accept connections.
+See xref:deployment:minion/tuning.adoc#minion-nofile[Tuning file descriptor limits].
+
+[[minion-kafka-consumer]]
+== Kafka consumer stops processing
+
+If messages from Minions stop being processed until a restart, and the logs contain a message similar to `consumer poll timeout has expired`, the consumer needed more time to process a batch than Kafka allows.
+Kafka then removes the consumer from its group.
+
+Check the consumer lag with the Kafka command line tools:
+
+[source, console]
+kafka-consumer-groups.sh --bootstrap-server <broker>:9092 --describe --group <group>
+
+If the lag keeps growing, find out why processing is slow (see xref:resources.adoc[]).
+Lowering `max.poll.records` or raising `max.poll.interval.ms` in the Kafka consumer properties gives each batch more time.
+
+[[minion-icmp]]
+== Minion cannot send ICMP requests
+
+If the ICMP monitor fails for every node at a location and the Minion log reports a permission error when it opens an ICMP socket, the `minion` user is not allowed to send ICMP requests.
+Check that the group ID of the `minion` user is within the range of the `net.ipv4.ping_group_range` kernel setting.

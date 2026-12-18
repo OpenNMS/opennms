@@ -122,7 +122,7 @@ public class MinionServerCertsIT {
         // the entrypoint imports the certificate before it starts Karaf; wait
         // for both lines of the env file to be imported
         await().atMost(5, MINUTES)
-                .pollInterval(5, SECONDS)
+                .pollInterval(2, SECONDS)
                 .until(() -> countMatches(IMPORTED, minionLogs()) == 2);
 
         assertThat("The repeated alias should replace the first entry",

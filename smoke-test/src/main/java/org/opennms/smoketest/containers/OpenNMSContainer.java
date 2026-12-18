@@ -48,7 +48,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.opennms.smoketest.stacks.InternetProtocol;
@@ -134,6 +136,9 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
             .put(NetworkProtocol.TFTP, OPENNMS_TFTP_PORT)
             .put(NetworkProtocol.GRAFANA,GRAFANA_PORT)
             .build();
+
+    /** Counts down when OpenNMS logs "Beginning startup", after the database installation. A new latch is set at each stop. */
+    private volatile CountDownLatch startupBegun = new CountDownLatch(1);
 
     private final StackModel model;
     private final OpenNMSProfile profile;
@@ -516,6 +521,20 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
 
         @Override
         protected void waitUntilReady() {
+            try {
+                waitUntilStarted();
+            } catch (RuntimeException e) {
+                // Testcontainers removes a container that fails to start, so keep its logs now.
+                try {
+                    container.retainLogsfNeeded("startup-failure-" + container.getContainerId().substring(0, 12), false);
+                } catch (RuntimeException logFailure) {
+                    e.addSuppressed(logFailure);
+                }
+                throw e;
+            }
+        }
+
+        private void waitUntilStarted() {
             LOG.info("Waiting for startup to begin.");
             final Path managerLog = CONTAINER_LOG_DIR.resolve("manager.log");
             await("waiting for startup to begin")
@@ -525,6 +544,7 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
                     .until(() -> TestContainerUtils.getFileFromContainerAsString(container, managerLog),
                     containsString("Starter: Beginning startup"));
             LOG.info("OpenNMS has begun starting up.");
+            container.startupBegun.countDown();
 
             LOG.info("Waiting for OpenNMS REST API...");
             final long timeoutMins = 5;
@@ -532,7 +552,7 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
 
             await("waiting for OpenNMS REST API")
                     .atMost(timeoutMins, MINUTES)
-                    .pollInterval(10, SECONDS)
+                    .pollInterval(1, SECONDS)
                     .failFast("container is no longer running", () -> !container.isRunning())
                     .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
                     .until(restClient::getDisplayVersion, notNullValue());
@@ -555,7 +575,7 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
             RestHealthClient client = new RestHealthClient(container.getWebUrl(), Optional.of(ALIAS));
             await("waiting for good health check probe")
                     .atMost(5, MINUTES)
-                    .pollInterval(10, SECONDS)
+                    .pollInterval(1, SECONDS)
                     .failFast("container is no longer running", () -> !container.isRunning())
                     .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
                     .until(client::getProbeHealthResponse, containsString(client.getProbeSuccessMessage()));
@@ -564,6 +584,37 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
             container.assertNoKarafDestroy(Paths.get("/opt", ALIAS, "logs", "karaf.log"));
         }
 
+    }
+
+    @Override
+    protected void containerIsStopped(final InspectContainerResponse containerInfo) {
+        super.containerIsStopped(containerInfo);
+        startupBegun = new CountDownLatch(1);
+    }
+
+    /**
+     * Waits until OpenNMS logs "Beginning startup". The database schema exists at this time.
+     *
+     * @return true if OpenNMS logged "Beginning startup" before the timeout
+     */
+    public boolean awaitStartupBegun(final long timeout, final TimeUnit unit) throws InterruptedException {
+        return startupBegun.await(timeout, unit);
+    }
+
+    public RestHealthClient getHealthClient() {
+        return new RestHealthClient(getWebUrl(), Optional.of(ALIAS));
+    }
+
+    /**
+     * Waits until the health probe of the REST API reports success.
+     */
+    public void awaitHealthy() {
+        final RestHealthClient client = getHealthClient();
+        await("waiting for good health check probe")
+                .atMost(3, MINUTES)
+                .pollInterval(1, SECONDS)
+                .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
+                .until(client::isProbeSuccess);
     }
 
     public int getGeneratedUserId() {
