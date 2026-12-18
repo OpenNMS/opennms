@@ -31,7 +31,7 @@ A `null` field in a write also means the default; a field that holds its default
 
 == Concurrent edits
 
-`GET` on a collection or on the settings returns an `ETag`, also included as `version` in the body.
+`GET` on a collection returns an `ETag`, also included as `version` in the body.
 Send it back as `If-Match` on a later write and the write fails with `412 Precondition Failed` if the stored configuration changed in the meantime, instead of silently overwriting the other change.
 Omitting `If-Match` keeps the last writer.
 
@@ -48,16 +48,6 @@ The download and the upload of the whole configuration are not masked.
 [options="header"]
 |===
 | Method | Path | Content type | Description
-
-| `GET`
-| `/api/v2/httpcollection/config`
-| `application/json`
-| Get the settings that apply to every collection (`rrdRepository`). Returns an `ETag`.
-
-| `PUT`
-| `/api/v2/httpcollection/config`
-| `application/json`
-| Replace the settings. The collections are left as they are.
 
 | `GET`
 | `/api/v2/httpcollection/collections`
@@ -196,7 +186,7 @@ curl -u admin:admin -X POST -F upload=@http-datacollection-config.xml \
 | `204` | Write succeeded. No response body.
 | `400` | A failed validation rule, an unparseable upload, or a missing body. The response body carries the reason.
 | `403` | Admin role required.
-| `404` | No such collection. While no configuration is stored, the API shows no collections and the default settings, and the first write stores one.
+| `404` | No such collection. While no configuration is stored, the API shows no collections, and the first write stores one.
 | `409` | The name is already taken, or a collectd package uses the collection that is deleted, renamed or dropped by an upload.
 | `412` | `If-Match` no longer matches; the resource changed since it was read.
 | `503` | The collectd configuration could not be read, so a delete, a rename or an upload that could remove a collection in use is refused. Nothing was changed.

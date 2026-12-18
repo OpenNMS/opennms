@@ -129,7 +129,7 @@ You need the `ROLE_ADMIN` role, because a URL can carry credentials.
 . Click menu:Administration[Configure HTTP Data Collection] in the side menu.
 . Or, click menu:Administration[Configure OpenNMS] in the side menu, then click menu:Performance Measurement[Configure HTTP Data Collection].
 
-The page has three tabs:
+The page has two tabs:
 
 Collections::
 Lists the HTTP collections.
@@ -137,12 +137,13 @@ Create a collection, or open one to edit its name, its RRD step and round robin 
 For each URI you set the URL to request (method, HTTP version, scheme, host, port, path, query, fragment, user info, virtual host and user agent), the request headers and the form parameters sent with a `POST` request, the regular expression the response must match together with its flags, the accepted response code range, and the attributes.
 Each attribute maps a match group of the regular expression to an alias and a type (for example `gauge` or `counter`).
 
-Settings::
-Settings that apply to every HTTP collection: the RRD repository directory the collector writes to.
-
 Upload / download::
 Download the whole configuration, as JSON or in the XML format of the former `http-datacollection-config.xml`.
 Upload a JSON or XML file to replace the stored configuration; you have to confirm the replacement.
+
+The collector writes its RRD files to `$\{rrd.base.dir}/snmp/`, as SNMP data collection does, because graphs find RRD files only below `rrd.base.dir`.
+Set `rrd.base.dir` in `opennms.properties` to change the directory.
+The `rrdRepository` attribute of the XML format is still accepted, but its value is ignored.
 
 These rules apply to collections:
 

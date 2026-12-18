@@ -34,6 +34,7 @@ import org.opennms.netmgt.config.httpdatacollection.HttpCollection;
 import org.opennms.netmgt.config.httpdatacollection.HttpDatacollectionConfig;
 import org.opennms.netmgt.config.httpdatacollection.Parameter;
 import org.opennms.netmgt.config.httpdatacollection.Rrd;
+import org.opennms.netmgt.dao.api.HttpCollectionConfigDao;
 import org.opennms.netmgt.config.httpdatacollection.Uri;
 import org.opennms.netmgt.config.httpdatacollection.Url;
 import org.opennms.web.rest.v2.model.HttpAttribDto;
@@ -72,7 +73,6 @@ public abstract class HttpCollectionConfigMapper {
 
     public static HttpCollectionConfigDto toDto(final HttpDatacollectionConfig config) {
         final HttpCollectionConfigDto dto = new HttpCollectionConfigDto();
-        dto.setRrdRepository(config.getRrdRepository());
         dto.setCollections(map(config.getHttpCollection(), HttpCollectionConfigMapper::toDto));
         return dto;
     }
@@ -159,7 +159,8 @@ public abstract class HttpCollectionConfigMapper {
 
     public static HttpDatacollectionConfig toEntity(final HttpCollectionConfigDto dto) {
         final HttpDatacollectionConfig config = new HttpDatacollectionConfig();
-        config.setRrdRepository(dto.getRrdRepository().trim());
+        // required by the schema, but not used: the HTTP collector always writes below rrd.base.dir
+        config.setRrdRepository(HttpCollectionConfigDao.rrdRepository());
         config.getHttpCollection().addAll(map(dto.getCollections(), HttpCollectionConfigMapper::toEntity));
         return config;
     }

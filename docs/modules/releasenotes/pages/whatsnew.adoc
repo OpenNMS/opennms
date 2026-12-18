@@ -35,6 +35,8 @@ and the HTTP collector collects nothing until the fixed file is uploaded on the 
 After upgrade, manage HTTP collections through the *Administration -> Configure HTTP Data Collection* page
 (or the REST v2 API under `/api/v2/httpcollection`). Direct edits to the archived XML file no longer take effect.
 Changes apply from the next collection on, without a reload.
+The HTTP collector now always writes its RRD files to `$\{rrd.base.dir}/snmp/`, as SNMP data collection does.
+If `rrdRepository` pointed to another directory, a warning is logged: move the existing RRD files there, or set `rrd.base.dir` so that the two paths are the same.
 
 Reading and writing the configuration requires `ROLE_ADMIN`, because a URL can carry credentials.
 The page can download the configuration as JSON or in the former XML format, and an upload of either replaces the stored configuration.

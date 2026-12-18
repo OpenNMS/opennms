@@ -53,10 +53,12 @@ import org.opennms.features.config.service.api.EventType;
 import org.opennms.features.config.service.api.JsonAsString;
 import org.opennms.features.config.service.util.ConfigConvertUtil;
 import org.opennms.netmgt.config.httpdatacollection.HttpDatacollectionConfig;
+import org.opennms.netmgt.dao.api.HttpCollectionConfigDao;
 import org.springframework.test.util.ReflectionTestUtils;
 
 public class DefaultHttpCollectionConfigDaoTest {
     private static final String CONFIG_NAME = "http-datacollection-config";
+    private static final String RRD = HttpCollectionConfigDao.rrdRepository();
 
     private ConfigurationManagerService cm;
     private DefaultHttpCollectionConfigDao dao;
@@ -71,39 +73,56 @@ public class DefaultHttpCollectionConfigDaoTest {
 
     @Test
     public void readsTheConfigFromConfigManagement() {
-        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/rrd/", "first"))));
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config(RRD, "first"))));
 
         assertThat(dao.getConfigName(), equalTo(CONFIG_NAME));
-        assertThat(dao.getConfig(), equalTo(config("/rrd/", "first")));
+        assertThat(dao.getConfig(), equalTo(config(RRD, "first")));
         // cached after the first read
         assertThat(dao.getConfig(), sameInstance(dao.getConfig()));
+    }
+
+    @Test
+    public void aStoredRrdRepositoryIsReplacedByTheOneBelowRrdBaseDir() {
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/var/custom/rrd/", "first"))));
+
+        assertThat(dao.getConfig().getRrdRepository(), equalTo(RRD));
+        assertThat(dao.getConfig(), equalTo(config(RRD, "first")));
+    }
+
+    @Test
+    public void onlyADifferentPathIsCustom() {
+        assertThat(DefaultHttpCollectionConfigDao.isCustomRrdRepository(null, "/opt/opennms/share/rrd/snmp/"), equalTo(false));
+        assertThat(DefaultHttpCollectionConfigDao.isCustomRrdRepository(" ", "/opt/opennms/share/rrd/snmp/"), equalTo(false));
+        assertThat(DefaultHttpCollectionConfigDao.isCustomRrdRepository("/opt/opennms/share/rrd/snmp", "/opt/opennms/share/rrd/snmp/"), equalTo(false));
+        assertThat(DefaultHttpCollectionConfigDao.isCustomRrdRepository("/opt/opennms/share/rrd/./snmp/", "/opt/opennms/share/rrd/snmp/"), equalTo(false));
+        assertThat(DefaultHttpCollectionConfigDao.isCustomRrdRepository("/var/rrd/http/", "/opt/opennms/share/rrd/snmp/"), equalTo(true));
     }
 
     @SuppressWarnings("unchecked")
     @Test
     public void configManagementUpdatesRefreshTheCachedConfig() {
-        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/rrd/", "first"))));
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config(RRD, "first"))));
         dao.postConstruct();
         final HttpDatacollectionConfig before = dao.getConfig();
 
         final ArgumentCaptor<Consumer<ConfigUpdateInfo>> callback = ArgumentCaptor.forClass(Consumer.class);
         verify(cm).registerEventHandler(eq(EventType.UPDATE), eq(new ConfigUpdateInfo(CONFIG_NAME, DEFAULT_CONFIG_ID)), callback.capture());
 
-        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/other/", "second"))));
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config(RRD, "second"))));
         callback.getValue().accept(new ConfigUpdateInfo(CONFIG_NAME, DEFAULT_CONFIG_ID));
 
-        assertThat(dao.getConfig(), equalTo(config("/other/", "second")));
-        assertThat("existing references see the update", before, equalTo(config("/other/", "second")));
+        assertThat(dao.getConfig(), equalTo(config(RRD, "second")));
+        assertThat("existing references see the update", before, equalTo(config(RRD, "second")));
     }
 
     @Test
     public void replaceConfigReplacesTheStoredConfig() {
-        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/rrd/", "old"))));
-        dao.replaceConfig(config("/rrd/", "first"));
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config(RRD, "old"))));
+        dao.replaceConfig(config(RRD, "first"));
 
         final ArgumentCaptor<JsonAsString> stored = ArgumentCaptor.forClass(JsonAsString.class);
         verify(cm).updateConfiguration(eq(CONFIG_NAME), eq(DEFAULT_CONFIG_ID), stored.capture(), eq(true));
-        assertThat(ConfigConvertUtil.jsonToObject(stored.getValue().toString(), HttpDatacollectionConfig.class), equalTo(config("/rrd/", "first")));
+        assertThat(ConfigConvertUtil.jsonToObject(stored.getValue().toString(), HttpDatacollectionConfig.class), equalTo(config(RRD, "first")));
     }
 
     @Test
@@ -112,22 +131,23 @@ public class DefaultHttpCollectionConfigDaoTest {
 
         final HttpDatacollectionConfig config = dao.getConfig();
         assertThat(config.getHttpCollection(), empty());
+        assertThat(config.getRrdRepository(), equalTo(RRD));
         assertThat(config.getRrdRepository(), endsWith("/rrd/snmp/"));
 
         // not cached: a config stored later is read on the next call
-        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/rrd/", "first"))));
-        assertThat(dao.getConfig(), equalTo(config("/rrd/", "first")));
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config(RRD, "first"))));
+        assertThat(dao.getConfig(), equalTo(config(RRD, "first")));
     }
 
     @Test
     public void replaceConfigRegistersTheConfigWhenNoneIsStored() {
         when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.empty());
-        dao.replaceConfig(config("/rrd/", "first"));
+        dao.replaceConfig(config(RRD, "first"));
 
         final ArgumentCaptor<JsonAsString> stored = ArgumentCaptor.forClass(JsonAsString.class);
         verify(cm).registerConfiguration(eq(CONFIG_NAME), eq(DEFAULT_CONFIG_ID), stored.capture());
         verify(cm, never()).updateConfiguration(any(), any(), any(), anyBoolean());
-        assertThat(ConfigConvertUtil.jsonToObject(stored.getValue().toString(), HttpDatacollectionConfig.class), equalTo(config("/rrd/", "first")));
+        assertThat(ConfigConvertUtil.jsonToObject(stored.getValue().toString(), HttpDatacollectionConfig.class), equalTo(config(RRD, "first")));
     }
 
     @SuppressWarnings("unchecked")
@@ -139,17 +159,17 @@ public class DefaultHttpCollectionConfigDaoTest {
         final ArgumentCaptor<Consumer<ConfigUpdateInfo>> callback = ArgumentCaptor.forClass(Consumer.class);
         verify(cm).registerEventHandler(eq(EventType.UPDATE), eq(new ConfigUpdateInfo(CONFIG_NAME, DEFAULT_CONFIG_ID)), callback.capture());
 
-        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/rrd/", "first"))));
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config(RRD, "first"))));
         final HttpDatacollectionConfig before = dao.getConfig();
-        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config("/rrd/", "second"))));
+        when(cm.getJSONStrConfiguration(CONFIG_NAME, DEFAULT_CONFIG_ID)).thenReturn(Optional.of(json(config(RRD, "second"))));
         callback.getValue().accept(new ConfigUpdateInfo(CONFIG_NAME, DEFAULT_CONFIG_ID));
 
-        assertThat(before, equalTo(config("/rrd/", "second")));
+        assertThat(before, equalTo(config(RRD, "second")));
     }
 
     @Test
     public void updateConfigMergesIntoTheStoredConfig() {
-        dao.updateConfig(config("/rrd/", "first"));
+        dao.updateConfig(config(RRD, "first"));
 
         verify(cm).updateConfiguration(eq(CONFIG_NAME), eq(DEFAULT_CONFIG_ID), any(JsonAsString.class), eq(false));
     }
@@ -162,10 +182,10 @@ public class DefaultHttpCollectionConfigDaoTest {
         verify(cm).registerEventHandler(eq(EventType.VALIDATE), eq(new ConfigUpdateInfo(CONFIG_NAME)), callback.capture());
 
         // a valid config passes
-        callback.getValue().accept(new ConfigUpdateInfo(CONFIG_NAME, DEFAULT_CONFIG_ID, new JSONObject(json(config("/rrd/", "first")))));
+        callback.getValue().accept(new ConfigUpdateInfo(CONFIG_NAME, DEFAULT_CONFIG_ID, new JSONObject(json(config(RRD, "first")))));
 
         // the schema allows timeticks, but the collector doesn't support it
-        final JSONObject invalid = new JSONObject(json(config("/rrd/", "first")).replace("\"type\":\"gauge\"", "\"type\":\"timeticks\""));
+        final JSONObject invalid = new JSONObject(json(config(RRD, "first")).replace("\"type\":\"gauge\"", "\"type\":\"timeticks\""));
         final ValidationException e = assertThrows(ValidationException.class,
                 () -> callback.getValue().accept(new ConfigUpdateInfo(CONFIG_NAME, DEFAULT_CONFIG_ID, invalid)));
         assertThat(e.getMessage(), containsString("Unsupported attribute type 'timeticks'"));

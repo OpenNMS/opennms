@@ -26,7 +26,6 @@ import type { ValidationResult, ValidationResultWithPayload } from '@/types/vali
 import type {
   HttpCollection,
   HttpCollectionMetadata,
-  HttpCollectionSettings,
   HttpCollectionSummary
 } from '@/types/httpCollectionConfig'
 import { v2 } from './axiosInstances'
@@ -79,24 +78,6 @@ const failureWithPayload = <T>(error: unknown, fallbackMessage: string): Validat
 const ifMatchHeaders = (version?: string) => (version ? { headers: { 'If-Match': `"${version}"` }} : undefined)
 
 const encodeName = (name: string) => encodeURIComponent(name)
-
-export const getHttpCollectionSettings = async (): Promise<ValidationResultWithPayload<HttpCollectionSettings>> => {
-  try {
-    const response = await v2.get(`${endpoint}/config`)
-    return createResultWithPayload<HttpCollectionSettings>(true, '', response.data)
-  } catch (error) {
-    return failureWithPayload<HttpCollectionSettings>(error, 'Failed to retrieve the HTTP collector settings.')
-  }
-}
-
-export const updateHttpCollectionSettings = async (settings: HttpCollectionSettings): Promise<ValidationResult> => {
-  try {
-    await v2.put(`${endpoint}/config`, { rrdRepository: settings.rrdRepository }, ifMatchHeaders(settings.version))
-    return createSuccessResponse()
-  } catch (error) {
-    return failure(error, 'Failed to save the HTTP collector settings.')
-  }
-}
 
 export const getHttpCollections = async (): Promise<ValidationResultWithPayload<HttpCollectionSummary[]>> => {
   try {

@@ -21,7 +21,11 @@
  */
 package org.opennms.netmgt.dao.jaxb;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Paths;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import org.json.JSONObject;
@@ -47,6 +51,10 @@ import org.slf4j.LoggerFactory;
  * import etc/http-datacollection-config.xml. Then {@link #getConfig()} returns an empty configuration with the default
  * RRD repository: the HTTP collector collects nothing and the REST API shows no collections. The first write stores
  * a configuration.</p>
+ *
+ * <p>The HTTP collector writes its RRD files to {@code ${rrd.base.dir}/snmp/}, as SNMP data collection does: graphs
+ * find RRD files only below {@code rrd.base.dir}. The schema keeps the {@code rrdRepository} attribute, so that old
+ * files still import, but a stored value is replaced by that directory when the configuration is read.</p>
  */
 public class DefaultHttpCollectionConfigDao extends AbstractCmJaxbConfigDao<HttpDatacollectionConfig> implements HttpCollectionConfigDao {
 
@@ -54,6 +62,9 @@ public class DefaultHttpCollectionConfigDao extends AbstractCmJaxbConfigDao<Http
 
     /** true while no configuration is stored and that has been logged, so that it is logged once and not on every collection */
     private final AtomicBoolean missingLogged = new AtomicBoolean(false);
+
+    /** the last stored rrdRepository that differed from {@link HttpCollectionConfigDao#rrdRepository()} and was logged, so that it is logged once */
+    private final AtomicReference<String> loggedRrdRepository = new AtomicReference<>();
 
     public DefaultHttpCollectionConfigDao() {
         super(HttpDatacollectionConfig.class, "HTTP Data Collection Config");
@@ -114,6 +125,28 @@ public class DefaultHttpCollectionConfigDao extends AbstractCmJaxbConfigDao<Http
         return config;
     }
 
+    /**
+     * Replaces the stored RRD repository with {@link HttpCollectionConfigDao#rrdRepository()}, and logs a warning once if they differ.
+     */
+    @Override
+    public HttpDatacollectionConfig loadConfig(final String configId) {
+        final HttpDatacollectionConfig config = super.loadConfig(configId);
+        final String stored = config.getRrdRepository();
+        final String rrdRepository = HttpCollectionConfigDao.rrdRepository();
+        if (isCustomRrdRepository(stored, rrdRepository)) {
+            if (!Objects.equals(loggedRrdRepository.getAndSet(stored), stored)) {
+                LOG.warn("The HTTP collector configuration sets rrdRepository=\"{}\". This value is ignored: the HTTP collector writes to {}, "
+                                + "which comes from rrd.base.dir in opennms.properties. Move the existing RRD files to {}, "
+                                + "or set rrd.base.dir so that the two paths are the same.",
+                        stored, rrdRepository, rrdRepository);
+            }
+        } else {
+            loggedRrdRepository.set(null);
+        }
+        config.setRrdRepository(rrdRepository);
+        return config;
+    }
+
     @Override
     public void replaceConfig(final HttpDatacollectionConfig config) {
         if (config == null) {
@@ -133,7 +166,18 @@ public class DefaultHttpCollectionConfigDao extends AbstractCmJaxbConfigDao<Http
      */
     static HttpDatacollectionConfig emptyConfig() {
         final HttpDatacollectionConfig config = new HttpDatacollectionConfig();
-        config.setRrdRepository(System.getProperty("rrd.base.dir", "/opt/opennms/share/rrd") + "/snmp/");
+        config.setRrdRepository(HttpCollectionConfigDao.rrdRepository());
         return config;
+    }
+
+    static boolean isCustomRrdRepository(final String rrdRepository, final String expected) {
+        if (rrdRepository == null || rrdRepository.isBlank()) {
+            return false;
+        }
+        try {
+            return !Paths.get(rrdRepository.trim()).normalize().equals(Paths.get(expected).normalize());
+        } catch (final InvalidPathException e) {
+            return true;
+        }
     }
 }

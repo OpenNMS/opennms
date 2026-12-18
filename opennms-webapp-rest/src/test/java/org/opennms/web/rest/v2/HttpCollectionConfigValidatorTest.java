@@ -185,7 +185,6 @@ public class HttpCollectionConfigValidatorTest {
     @Test
     public void anUploadAcceptsWhatTheSchemaAndTheCollectorAccept() {
         final HttpCollectionConfigDto config = new HttpCollectionConfigDto();
-        config.setRrdRepository("/tmp/");
         final HttpCollectionDto lenient = collection();
         lenient.setName("with/slash");
         final HttpUrlDto url = lenient.getUris().get(0).getUrl();
@@ -208,10 +207,6 @@ public class HttpCollectionConfigValidatorTest {
     @Test
     public void anUploadStillNeedsWhatTheModelRequires() {
         final HttpCollectionConfigDto config = new HttpCollectionConfigDto();
-        config.setCollections(List.of(collection()));
-        assertEquals("rrdRepository is required.", HttpCollectionConfigValidator.validateConfig(config));
-        config.setRrdRepository("/tmp/");
-
         final HttpCollectionDto collection = collection();
         collection.getUris().get(0).getUrl().setPath(" ");
         config.setCollections(List.of(collection));

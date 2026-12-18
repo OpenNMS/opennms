@@ -91,11 +91,6 @@ export interface HttpCollectionSummary {
   attributeCount?: number
 }
 
-export interface HttpCollectionSettings {
-  rrdRepository: string
-  version?: string
-}
-
 export interface HttpCollectionMetadata {
   attributeTypes: string[]
   methods: string[]
@@ -121,6 +116,3 @@ export interface HttpUriErrors {
   attributes?: string
 }
 
-export interface HttpSettingsErrors {
-  rrdRepository?: string
-}

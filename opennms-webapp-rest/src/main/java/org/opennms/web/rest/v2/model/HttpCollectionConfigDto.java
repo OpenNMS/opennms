@@ -28,19 +28,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(description = "The whole HTTP collector configuration, as downloaded and uploaded.")
 public class HttpCollectionConfigDto {
 
-    @Schema(description = "Directory the HTTP collector writes its RRD files to.", example = "/opt/opennms/share/rrd/snmp/", required = true)
-    private String rrdRepository;
-
     @Schema(description = "The HTTP collections.")
     private List<HttpCollectionDto> collections;
-
-    public String getRrdRepository() {
-        return rrdRepository;
-    }
-
-    public void setRrdRepository(final String rrdRepository) {
-        this.rrdRepository = rrdRepository;
-    }
 
     public List<HttpCollectionDto> getCollections() {
         return collections;

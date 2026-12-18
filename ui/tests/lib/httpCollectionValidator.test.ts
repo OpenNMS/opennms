@@ -4,7 +4,6 @@ import {
   hasErrors,
   sameCollectionName,
   validateCollection,
-  validateSettings,
   validateUri
 } from '@/lib/httpCollectionValidator'
 import { getDefaultCollection, getDefaultUri } from '@/stores/httpCollectionStore'
@@ -29,11 +28,6 @@ describe('httpCollectionValidator', () => {
   test('accepts the defaults once named', () => {
     expect(hasErrors(validateCollection(collection()))).toBe(false)
     expect(hasErrors(validateUri(uri()))).toBe(false)
-  })
-
-  test('requires the rrd repository setting', () => {
-    expect(validateSettings({ rrdRepository: ' ' }).rrdRepository).toBeTruthy()
-    expect(hasErrors(validateSettings({ rrdRepository: '/rrd' }))).toBe(false)
   })
 
   test('refuses a name another collection has, ignoring case', () => {

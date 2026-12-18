@@ -2,8 +2,7 @@
   <OnmsTabs :value="activeTab" data-test="http-collection-tabs" @update:value="onTabChange">
     <OnmsTabList>
       <OnmsTab :value="0">Collections</OnmsTab>
-      <OnmsTab :value="1">Settings</OnmsTab>
-      <OnmsTab :value="2">Upload / download</OnmsTab>
+      <OnmsTab :value="1">Upload / download</OnmsTab>
     </OnmsTabList>
     <OnmsTabPanels>
       <OnmsTabPanel :value="0">
@@ -17,9 +16,6 @@
         <HttpCollectionsTable />
       </OnmsTabPanel>
       <OnmsTabPanel :value="1">
-        <HttpCollectionSettingsTab />
-      </OnmsTabPanel>
-      <OnmsTabPanel :value="2">
         <HttpCollectionTransferTab />
       </OnmsTabPanel>
     </OnmsTabPanels>
@@ -29,13 +25,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import HttpCollectionSettingsTab from '@/components/HttpCollection/HttpCollectionSettingsTab.vue'
 import HttpCollectionsTable from '@/components/HttpCollection/HttpCollectionsTable.vue'
 import HttpCollectionTransferTab from '@/components/HttpCollection/HttpCollectionTransferTab.vue'
 import { OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 
 // Tab names live in the URL so a tab is linkable.
-const TAB_NAMES = ['collections', 'settings', 'transfer']
+const TAB_NAMES = ['collections', 'transfer']
 
 const route = useRoute()
 const router = useRouter()

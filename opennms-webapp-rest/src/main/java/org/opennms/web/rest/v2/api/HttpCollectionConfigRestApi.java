@@ -41,7 +41,6 @@ import org.apache.cxf.jaxrs.ext.multipart.Attachment;
 import org.apache.cxf.jaxrs.ext.multipart.Multipart;
 import org.opennms.web.rest.v2.model.HttpCollectionDto;
 import org.opennms.web.rest.v2.model.HttpCollectionMetadataDto;
-import org.opennms.web.rest.v2.model.HttpCollectionSettingsDto;
 import org.opennms.web.rest.v2.model.HttpCollectionSummaryDto;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -65,7 +64,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
         An HTTP collection is the unit of transfer: `GET`, `POST` and `PUT` carry the whole collection,
         including its URIs and their attributes. A URI left out of a `PUT` body is deleted.
 
-        `GET` on a collection or on the settings returns an `ETag`. Sending it back as `If-Match` on a write
+        `GET` on a collection returns an `ETag`. Sending it back as `If-Match` on a write
         makes the write fail with a 412 rather than overwrite a change someone else made in the meantime.
         Omitting `If-Match` keeps the last writer.
 
@@ -103,43 +102,6 @@ public interface HttpCollectionConfigRestApi {
                 }
               ]
             }""";
-
-    // ---------------------------------------------------------------- settings
-
-    @GET
-    @Path("config")
-    @Produces(MediaType.APPLICATION_JSON)
-    @Operation(summary = "Get the HTTP collector settings",
-            description = "The settings that apply to every collection. The response carries an `ETag`.",
-            operationId = "getHttpCollectionSettings")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Settings retrieved successfully.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON,
-                            schema = @Schema(implementation = HttpCollectionSettingsDto.class)))
-    })
-    Response getSettings(@Context SecurityContext securityContext);
-
-    @PUT
-    @Path("config")
-    @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    @Operation(summary = "Update the HTTP collector settings",
-            description = "Replace the settings that apply to every collection. The collections are left as they are.",
-            operationId = "updateHttpCollectionSettings")
-    @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON,
-            schema = @Schema(implementation = HttpCollectionSettingsDto.class),
-            examples = @ExampleObject(value = "{ \"rrdRepository\": \"/opt/opennms/share/rrd/snmp/\" }")))
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Settings updated. No response body."),
-            @ApiResponse(responseCode = "400", description = "Missing body or a failed validation rule.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string"))),
-            @ApiResponse(responseCode = "412", description = "`If-Match` does not match the stored settings.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "string")))
-    })
-    Response updateSettings(HttpCollectionSettingsDto settings,
-            @Parameter(description = "Version as returned by the `ETag` of a previous GET. Omit to force the write.")
-            @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
-            @Context SecurityContext securityContext);
 
     // ------------------------------------------------------------- collections
 

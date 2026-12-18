@@ -24,8 +24,6 @@ import type {
   HttpAttrib,
   HttpCollection,
   HttpCollectionErrors,
-  HttpCollectionSettings,
-  HttpSettingsErrors,
   HttpUri,
   HttpUriErrors,
   HttpUrl
@@ -58,15 +56,6 @@ export const hasErrors = (errors: object): boolean => Object.values(errors).some
 /** The collector looks collections up ignoring case, so names that differ only in case clash. */
 export const sameCollectionName = (a?: string | null, b?: string | null): boolean =>
   (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase()
-
-export const validateSettings = (settings: HttpCollectionSettings): HttpSettingsErrors => {
-  const errors: HttpSettingsErrors = {}
-
-  if (isBlank(settings.rrdRepository)) {
-    errors.rrdRepository = 'RRD repository is required.'
-  }
-  return errors
-}
 
 /**
  * @param existingNames names of the other collections; the collection's own original name must not be among

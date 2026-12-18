@@ -55,7 +55,6 @@ import org.opennms.web.api.Authentication;
 import org.opennms.web.rest.v2.model.HttpAttribDto;
 import org.opennms.web.rest.v2.model.HttpCollectionDto;
 import org.opennms.web.rest.v2.model.HttpCollectionMetadataDto;
-import org.opennms.web.rest.v2.model.HttpCollectionSettingsDto;
 import org.opennms.web.rest.v2.model.HttpCollectionSummaryDto;
 import org.opennms.web.rest.v2.model.HttpUriDto;
 
@@ -141,15 +140,6 @@ public class HttpCollectionConfigRestServiceTest {
     }
 
     @Test
-    public void showsTheDefaultSettingsWhenNoConfigurationIsStored() {
-        storeNothing();
-        try (Response response = restService.getSettings(adminContext())) {
-            assertEquals(200, response.getStatus());
-            assertEquals("/opt/opennms/share/rrd/snmp/", ((HttpCollectionSettingsDto) response.getEntity()).getRrdRepository());
-        }
-    }
-
-    @Test
     public void findsNoCollectionWhenNoConfigurationIsStored() {
         storeNothing();
         try (Response response = restService.getCollection("doc-count", adminContext())) {
@@ -211,37 +201,6 @@ public class HttpCollectionConfigRestServiceTest {
             assertEquals(List.of("GET", "POST"), dto.getMethods());
             assertEquals(Integer.valueOf(300), dto.getDefaultRrd().getStep());
         }
-    }
-
-    // ---------------------------------------------------------------- settings
-
-    @Test
-    public void updatesTheSettingsAndKeepsTheCollections() {
-        final HttpCollectionSettingsDto settings;
-        try (Response response = restService.getSettings(adminContext())) {
-            settings = (HttpCollectionSettingsDto) response.getEntity();
-        }
-        final String version = settings.getVersion();
-        settings.setRrdRepository("/var/lib/rrd/");
-
-        try (Response response = restService.updateSettings(settings, "\"" + version + "\"", adminContext())) {
-            assertEquals(204, response.getStatus());
-        }
-        assertEquals("/var/lib/rrd/", dao.config.getRrdRepository());
-        assertEquals(2, dao.config.getHttpCollection().size());
-
-        // The old version is stale now.
-        try (Response response = restService.updateSettings(settings, version, adminContext())) {
-            assertEquals(412, response.getStatus());
-        }
-    }
-
-    @Test
-    public void rejectsSettingsWithoutRrdRepository() {
-        try (Response response = restService.updateSettings(new HttpCollectionSettingsDto(), null, adminContext())) {
-            assertEquals(400, response.getStatus());
-        }
-        assertEquals(0, dao.writes);
     }
 
     // ------------------------------------------------------------------ writes
@@ -468,7 +427,7 @@ public class HttpCollectionConfigRestServiceTest {
     }
 
     @Test
-    public void createDeleteAndSettingsLeaveTheOtherCollectionsAsStored() {
+    public void createAndDeleteLeaveTheOtherCollectionsAsStored() {
         final String untouched = JaxbUtils.marshal(dao.config.getHttpCollection().get(0));
 
         try (Response response = restService.createCollection(collection("new-one"), adminContext())) {
@@ -482,15 +441,6 @@ public class HttpCollectionConfigRestServiceTest {
         }
         assertEquals(untouched, JaxbUtils.marshal(dao.config.getHttpCollection().get(0)));
         assertNoDefaultsStored(dao.config.getHttpCollection().get(1).getUris().get(0).getUrl());
-
-        final HttpCollectionSettingsDto settings = new HttpCollectionSettingsDto();
-        settings.setRrdRepository("/tmp/rrd/");
-        try (Response response = restService.updateSettings(settings, null, adminContext())) {
-            assertEquals(204, response.getStatus());
-        }
-        assertEquals("/tmp/rrd/", dao.config.getRrdRepository());
-        assertEquals(untouched, JaxbUtils.marshal(dao.config.getHttpCollection().get(0)));
-        assertNoDefaultsStored(dao.config.getHttpCollection().get(1).getUris().get(0).getUrl());
     }
 
     @Test
@@ -500,6 +450,16 @@ public class HttpCollectionConfigRestServiceTest {
         }
         assertNoDefaultsStored(dao.config.getHttpCollection().get(0).getUris().get(0).getUrl());
         assertNoDefaultsStored(dao.config.getHttpCollection().get(1).getUris().get(0).getUrl());
+    }
+
+    @Test
+    public void anUploadStoresTheRrdRepositoryBelowRrdBaseDir() throws Exception {
+        final String xml = CONFIG_XML.replace("rrdRepository=\"/opt/opennms/share/rrd/snmp/\"", "rrdRepository=\"/var/custom/rrd/\"");
+        assertTrue(xml.contains("/var/custom/rrd/"));
+        try (Response response = restService.uploadConfigurationXml(attachment(xml), adminContext())) {
+            assertEquals(200, response.getStatus());
+        }
+        assertEquals(HttpCollectionConfigDao.rrdRepository(), dao.config.getRrdRepository());
     }
 
     private static void assertNoDefaultsStored(final Url url) {

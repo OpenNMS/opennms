@@ -137,10 +137,8 @@ import {
   downloadHttpCollectionConfiguration,
   getHttpCollection,
   getHttpCollectionMetadata,
-  getHttpCollectionSettings,
   getHttpCollections,
   updateHttpCollection,
-  updateHttpCollectionSettings,
   uploadHttpCollectionConfiguration
 } from './httpCollectionConfigService'
 import { deleteMinion, getCoreVersion, getMinion, getMinionNodeIds, listMinions } from './minionAdminService'
@@ -237,10 +235,8 @@ export default {
   downloadHttpCollectionConfiguration,
   getHttpCollection,
   getHttpCollectionMetadata,
-  getHttpCollectionSettings,
   getHttpCollections,
   updateHttpCollection,
-  updateHttpCollectionSettings,
   uploadHttpCollectionConfiguration,
   getMinionNodeIds,
   getCoreVersion,

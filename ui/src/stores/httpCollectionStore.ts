@@ -30,7 +30,6 @@ import type {
   HttpAttrib,
   HttpCollection,
   HttpCollectionMetadata,
-  HttpCollectionSettings,
   HttpCollectionSummary,
   HttpRrd,
   HttpUri
@@ -98,7 +97,6 @@ const RELOADED = 'The current version has been loaded; please make your change a
 export const useHttpCollectionStore = defineStore('httpCollectionStore', () => {
   const collections = ref<HttpCollectionSummary[]>([])
   const currentCollection = ref<HttpCollection | null>(null)
-  const settings = ref<HttpCollectionSettings | null>(null)
   const metadata = ref<HttpCollectionMetadata | null>(null)
   const isLoading = ref(false)
 
@@ -130,27 +128,11 @@ export const useHttpCollectionStore = defineStore('httpCollectionStore', () => {
     return result
   }
 
-  const fetchSettings = async (): Promise<ValidationResult> => {
-    const result = await API.getHttpCollectionSettings()
-    settings.value = result.success ? (result.payload ?? null) : null
-    return result
-  }
-
   const fetchMetadata = async (): Promise<ValidationResult> => {
     const result = await API.getHttpCollectionMetadata()
 
     if (result.success && result.payload) {
       metadata.value = result.payload
-    }
-    return result
-  }
-
-  const saveSettings = async (changed: HttpCollectionSettings): Promise<ValidationResult> => {
-    const result = await API.updateHttpCollectionSettings(changed)
-    await fetchSettings()
-
-    if (result.status === PRECONDITION_FAILED) {
-      return { ...result, message: `${result.message} ${RELOADED}` }
     }
     return result
   }
@@ -245,7 +227,6 @@ export const useHttpCollectionStore = defineStore('httpCollectionStore', () => {
   const resetState = (): void => {
     collections.value = []
     currentCollection.value = null
-    settings.value = null
     metadata.value = null
     isLoading.value = false
   }
@@ -253,7 +234,6 @@ export const useHttpCollectionStore = defineStore('httpCollectionStore', () => {
   return {
     collections,
     currentCollection,
-    settings,
     metadata,
     isLoading,
     collectionNames,
@@ -265,9 +245,7 @@ export const useHttpCollectionStore = defineStore('httpCollectionStore', () => {
     defaultRrd,
     fetchCollections,
     fetchCollection,
-    fetchSettings,
     fetchMetadata,
-    saveSettings,
     createCollection,
     saveCollection,
     saveUri,

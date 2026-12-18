@@ -33,6 +33,7 @@ import org.opennms.core.xml.JaxbUtils;
 import org.opennms.netmgt.collection.api.AttributeType;
 import org.opennms.netmgt.config.httpdatacollection.HttpDatacollectionConfig;
 import org.opennms.netmgt.config.httpdatacollection.Url;
+import org.opennms.netmgt.dao.api.HttpCollectionConfigDao;
 import org.opennms.web.rest.v2.model.HttpCollectionConfigDto;
 import org.opennms.web.rest.v2.model.HttpUrlDto;
 
@@ -73,7 +74,8 @@ public class HttpCollectionConfigMapperTest {
         assertEquals(config.getHttpCollection().get(0).getUris().get(0).getAttributes(),
                 back.getHttpCollection().get(0).getUris().get(0).getAttributes());
         assertEquals(config.getHttpCollection().get(0).getRrd(), back.getHttpCollection().get(0).getRrd());
-        assertEquals(config.getRrdRepository(), back.getRrdRepository());
+        // required by the schema; the collector always writes below rrd.base.dir
+        assertEquals(HttpCollectionConfigDao.rrdRepository(), back.getRrdRepository());
         assertEquals(AttributeType.STRING, back.getHttpCollection().get(0).getUris().get(0).getAttributes().get(1).getType());
 
         // Mapping the result again gives the same DTO, so ETags are stable across a save.

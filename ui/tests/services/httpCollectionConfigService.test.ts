@@ -5,7 +5,6 @@ import {
   deleteHttpCollection,
   getHttpCollection,
   updateHttpCollection,
-  updateHttpCollectionSettings,
   uploadHttpCollectionConfiguration
 } from '@/services/httpCollectionConfigService'
 import { v2 } from '@/services/axiosInstances'
@@ -49,15 +48,12 @@ describe('httpCollectionConfigService', () => {
   test('sends no If-Match without a version', async () => {
     vi.mocked(v2.delete).mockResolvedValue({})
     vi.mocked(v2.post).mockResolvedValue({})
-    vi.mocked(v2.put).mockResolvedValue({})
 
     await deleteHttpCollection('doc')
     await createHttpCollection({ name: 'doc', rrd: { step: 300, rras: [] }, uris: [], version: 'x' })
-    await updateHttpCollectionSettings({ rrdRepository: '/rrd' })
 
     expect(v2.delete).toHaveBeenCalledWith('/httpcollection/collections/doc', undefined)
     expect(v2.post).toHaveBeenCalledWith('/httpcollection/collections', { name: 'doc', rrd: { step: 300, rras: [] }, uris: [] })
-    expect(v2.put).toHaveBeenCalledWith('/httpcollection/config', { rrdRepository: '/rrd' }, undefined)
   })
 
   test('passes the server message and status of a failure through', async () => {

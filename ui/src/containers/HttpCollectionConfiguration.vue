@@ -37,17 +37,12 @@ const breadcrumbs = computed<BreadCrumb[]>(() => ([
 ]))
 
 onMounted(async () => {
-  const [collections, settings] = await Promise.all([
-    store.fetchCollections(),
-    store.fetchSettings()
-  ])
+  const collections = await store.fetchCollections()
 
   store.fetchMetadata()
 
-  const failure = [collections, settings].find(result => !result.success)
-
-  if (failure) {
-    report(failure)
+  if (!collections.success) {
+    report(collections)
   }
 })
 </script>

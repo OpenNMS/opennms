@@ -1,5 +1,4 @@
 import HttpCollectionsTable from '@/components/HttpCollection/HttpCollectionsTable.vue'
-import HttpCollectionSettingsTab from '@/components/HttpCollection/HttpCollectionSettingsTab.vue'
 import { useHttpCollectionStore } from '@/stores/httpCollectionStore'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
@@ -34,9 +33,7 @@ describe('HTTP collection overview', () => {
       { name: 'doc-count', rrdStep: 300, uriCount: 1, attributeCount: 2 },
       { name: 'apache', rrdStep: 60, uriCount: 2, attributeCount: 9 }
     ]
-    store.settings = { rrdRepository: '/rrd/', version: 'v1' }
     store.deleteCollection = vi.fn().mockResolvedValue(ok)
-    store.saveSettings = vi.fn().mockResolvedValue(ok)
   })
 
   afterEach(() => {
@@ -73,22 +70,6 @@ describe('HTTP collection overview', () => {
       await wrapper.find('[data-test="http-collection-create"]').trigger('click')
 
       expect(pushMock).toHaveBeenCalledWith('/http-collection-config/create-collection')
-    })
-  })
-
-  describe('HttpCollectionSettingsTab', () => {
-    it('saves a changed rrd repository with the loaded version', async () => {
-      wrapper = mount(HttpCollectionSettingsTab, { global: { plugins: [PrimeVue] }})
-      await flushPromises()
-
-      const save = wrapper.find('[data-test="http-settings-save"]')
-      expect(save.attributes('disabled')).toBeDefined()
-
-      await wrapper.find('[data-test="http-settings-rrd-repository"]').setValue(' /var/rrd/ ')
-      await save.trigger('click')
-      await flushPromises()
-
-      expect(store.saveSettings).toHaveBeenCalledWith({ rrdRepository: '/var/rrd/', version: 'v1' })
     })
   })
 })

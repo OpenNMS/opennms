@@ -56,7 +56,6 @@ import org.opennms.web.rest.v2.mapper.HttpCollectionSecrets.MaskedCredentialExce
 import org.opennms.web.rest.v2.model.HttpCollectionConfigDto;
 import org.opennms.web.rest.v2.model.HttpCollectionDto;
 import org.opennms.web.rest.v2.model.HttpCollectionMetadataDto;
-import org.opennms.web.rest.v2.model.HttpCollectionSettingsDto;
 import org.opennms.web.rest.v2.model.HttpCollectionSummaryDto;
 import org.opennms.web.rest.v2.model.HttpRrdDto;
 import org.slf4j.Logger;
@@ -108,52 +107,6 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
 
     @Autowired(required = false)
     private CollectdConfigFactory collectdConfigFactory;
-
-    // ---------------------------------------------------------------- settings
-
-    @Override
-    public Response getSettings(final SecurityContext securityContext) {
-        try {
-            final HttpDatacollectionConfig config = httpCollectionConfigDao.getConfig();
-            final HttpCollectionSettingsDto dto = settingsOf(config);
-            final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
-            dto.setVersion(etag);
-            return Response.ok(dto).tag(etag).build();
-        } catch (final Exception e) {
-            LOG.error("Failed to retrieve the HTTP collector configuration.", e);
-            return serverError("Failed to retrieve the HTTP collector configuration.");
-        }
-    }
-
-    @Override
-    public Response updateSettings(final HttpCollectionSettingsDto settings, final String ifMatch,
-                                   final SecurityContext securityContext) {
-        final String message = HttpCollectionConfigValidator.validateSettings(settings);
-        if (message != null) {
-            return badRequest(message);
-        }
-
-        try {
-            synchronized (WRITE_LOCK) {
-                final HttpDatacollectionConfig current = httpCollectionConfigDao.getConfig();
-                final String etag = ThresholdRestSupport.etagOf(objectMapper, settingsOf(current));
-                if (!ThresholdRestSupport.matchesIfMatch(ifMatch, etag)) {
-                    return preconditionFailed("The HTTP collector settings have changed since they were read.");
-                }
-
-                final HttpDatacollectionConfig updated = copyOf(current);
-                updated.setRrdRepository(settings.getRrdRepository().trim());
-                httpCollectionConfigDao.replaceConfig(updated);
-            }
-        } catch (final ValidationException e) {
-            LOG.warn("The HTTP collector settings failed schema validation.", e);
-            return badRequest(e.getMessage());
-        } catch (final Exception e) {
-            LOG.error("Failed to update the HTTP collector settings.", e);
-            return serverError(PERSIST_FAILED_MESSAGE);
-        }
-        return Response.noContent().build();
-    }
 
     // ------------------------------------------------------------------- reads
 
@@ -452,12 +405,6 @@ public class HttpCollectionConfigRestService implements HttpCollectionConfigRest
     }
 
     // ------------------------------------------------------------------ helpers
-
-    private static HttpCollectionSettingsDto settingsOf(final HttpDatacollectionConfig config) {
-        final HttpCollectionSettingsDto dto = new HttpCollectionSettingsDto();
-        dto.setRrdRepository(config.getRrdRepository());
-        return dto;
-    }
 
     /**
      * A copy of the stored model to apply a change to. Writes splice the changed collection into this copy instead of

@@ -32,7 +32,6 @@ import org.opennms.netmgt.collection.api.AttributeType;
 import org.opennms.web.rest.v2.model.HttpAttribDto;
 import org.opennms.web.rest.v2.model.HttpCollectionConfigDto;
 import org.opennms.web.rest.v2.model.HttpCollectionDto;
-import org.opennms.web.rest.v2.model.HttpCollectionSettingsDto;
 import org.opennms.web.rest.v2.model.HttpHeaderDto;
 import org.opennms.web.rest.v2.model.HttpRrdDto;
 import org.opennms.web.rest.v2.model.HttpUriDto;
@@ -69,16 +68,6 @@ public abstract class HttpCollectionConfigValidator {
     private HttpCollectionConfigValidator() {
     }
 
-    public static String validateSettings(final HttpCollectionSettingsDto settings) {
-        if (settings == null) {
-            return "Missing settings in request body.";
-        }
-        if (isBlank(settings.getRrdRepository())) {
-            return "rrdRepository is required.";
-        }
-        return null;
-    }
-
     /**
      * Validates a whole configuration, as uploaded, leniently: see the class comment. Collections with the same name
      * are accepted as the schema accepts them; the collector and this API use the first.
@@ -86,9 +75,6 @@ public abstract class HttpCollectionConfigValidator {
     public static String validateConfig(final HttpCollectionConfigDto config) {
         if (config == null) {
             return "Missing HTTP collection configuration.";
-        }
-        if (isBlank(config.getRrdRepository())) {
-            return "rrdRepository is required.";
         }
         if (config.getCollections() == null) {
             return null;

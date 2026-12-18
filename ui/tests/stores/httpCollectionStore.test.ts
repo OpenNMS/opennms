@@ -8,9 +8,7 @@ vi.mock('@/services', () => ({
   default: {
     getHttpCollections: vi.fn(),
     getHttpCollection: vi.fn(),
-    getHttpCollectionSettings: vi.fn(),
     getHttpCollectionMetadata: vi.fn(),
-    updateHttpCollectionSettings: vi.fn(),
     createHttpCollection: vi.fn(),
     updateHttpCollection: vi.fn(),
     deleteHttpCollection: vi.fn()

@@ -4,7 +4,7 @@
       <div class="section-heading">
         <h3>HTTP collector configuration</h3>
         <p>
-          The settings and every collection, in the JSON form of this API or as the former
+          Every collection, in the JSON form of this API or as the former
           http-datacollection-config.xml.
         </p>
       </div>
@@ -107,7 +107,7 @@ const onConfirmUpload = async () => {
   const result = await API.uploadHttpCollectionConfiguration(upload.file, upload.isXml)
 
   if (report(result, 'HTTP collector configuration replaced.')) {
-    await Promise.all([store.fetchCollections(), store.fetchSettings()])
+    await store.fetchCollections()
   }
 }
 </script>

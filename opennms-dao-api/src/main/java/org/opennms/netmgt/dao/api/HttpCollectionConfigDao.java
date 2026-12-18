@@ -31,4 +31,13 @@ public interface HttpCollectionConfigDao {
     HttpDatacollectionConfig getConfig();
     void updateConfig(HttpDatacollectionConfig config);
     void replaceConfig(HttpDatacollectionConfig config);
+
+    /**
+     * @return the directory the HTTP collector writes its RRD files to: {@code ${rrd.base.dir}/snmp/}, as SNMP data
+     *         collection does, because graphs find RRD files only below {@code rrd.base.dir}. The configuration's
+     *         {@code rrdRepository} is required by the schema, but replaced by this directory when it is read.
+     */
+    static String rrdRepository() {
+        return System.getProperty("rrd.base.dir", "/opt/opennms/share/rrd") + "/snmp/";
+    }
 }
