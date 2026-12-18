@@ -92,7 +92,7 @@ public class AdminPageIT extends OpenNMSSeleniumIT {
         // Distributed Monitoring
         // both links open the same /ui (Vue) page on different tabs; the xpath requires the title and the selected tab
         new String[] { "Manage Monitoring Locations", "//div[@id='app'][.//h1[@data-test='page-title' and normalize-space(.)='Manage Minions and Locations']]//*[@data-test='tab-locations' and @aria-selected='true']" },
-        new String[] { "Manage Applications", "//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Manage Applications']" },
+        new String[] { "Manage Service Groups", "//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Manage Service Groups']" },
         new String[] { "Manage Minions", "//div[@id='app'][.//h1[@data-test='page-title' and normalize-space(.)='Manage Minions and Locations']]//*[@data-test='tab-minions' and @aria-selected='true']" },
 
         // Additional Tools
@@ -206,7 +206,7 @@ public class AdminPageIT extends OpenNMSSeleniumIT {
             }
         });
 
-        // create an application on Manage Applications; saving it opens its editor
+        // create a service group on Manage Service Groups; saving it opens its editor
         getDriver().get(getBaseUrlInternal() + "opennms/ui/index.html#/admin/applications");
         wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-test='add-application-button']"))).click();
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-test='application-name-input']"))).sendKeys("foobar");

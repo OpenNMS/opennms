@@ -99,7 +99,7 @@ These pages are new in the Vue UI:
 * *Administration -> Scheduled Outages*
 * *Administration -> Surveillance Categories*
 * *Distributed Monitoring -> Manage Minions and Locations*
-* *Distributed Monitoring -> Manage Applications*
+* *Distributed Monitoring -> Manage Service Groups* (previously Manage Applications)
 * *Inventory -> Search Inventory*
 * *Manage Inventory -> Manage WS-Man*
 

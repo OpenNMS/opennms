@@ -81,7 +81,7 @@ export const panelRegistry: Record<string, PanelDefinition> = {
   },
   applications: {
     type: 'applications',
-    title: 'Applications with Pending Alarms',
+    title: 'Service Groups with Pending Alarms',
     titleHref: '/opennms/application/index.jsp',
     category: 'status',
     component: defineAsyncComponent(() => import('./panels/ApplicationsPanel.vue')),

@@ -2,7 +2,7 @@
   <OnmsDialog
     :visible="visible"
     modal
-    :header="`Edit Application: ${application?.name ?? ''}`"
+    :header="`Edit Service Group: ${application?.name ?? ''}`"
     class="application-editor-dialog"
     width="min(960px, 95vw)"
     data-test="application-editor-dialog"
@@ -13,7 +13,7 @@
 
       <OnmsMessage v-if="confirmingDiscard" severity="warn" data-test="discard-prompt">
         <div class="discard-prompt">
-          <span>Discard the unsaved changes to this application?</span>
+          <span>Discard the unsaved changes to this service group?</span>
           <OnmsButton variant="text" size="small" label="Keep editing" data-test="keep-editing-button" @click="confirmingDiscard = false" />
           <OnmsButton severity="danger" size="small" label="Discard changes" data-test="discard-button" @click="emit('update:visible', false)" />
         </div>
@@ -21,17 +21,17 @@
 
       <div v-if="loading" class="loading" data-test="loading">
         <OnmsSpinner size="1.5rem" strokeWidth="6" />
-        <span>Loading the application…</span>
+        <span>Loading the service group…</span>
       </div>
       <OnmsMessage v-else-if="loadFailed" severity="error" data-test="load-error">
-        The application could not be loaded. Close this dialog and try again.
+        The service group could not be loaded. Close this dialog and try again.
       </OnmsMessage>
 
       <template v-else>
         <FormField label="Perspective locations" for="perspective-locations">
           <template #label-suffix>
             <HelpBadge
-              content="The perspective poller checks this application's services from each selected monitoring location, so you see outages as users there would. Default is the core server itself. With none selected, the application only groups its services."
+              content="The perspective poller checks this service group's services from each selected monitoring location, so you see outages as users there would. Default is the core server itself. With none selected, the service group is only a grouping."
               ariaLabel="Perspective locations help"
             />
           </template>
@@ -66,7 +66,7 @@
             data-test="members-table"
           >
             <template #empty>
-              <span class="muted" data-test="no-members">No services yet. Search below to add the services this application depends on.</span>
+              <span class="muted" data-test="no-members">No services yet. Search below to add the services this service group contains.</span>
             </template>
             <OnmsColumn field="nodeLabel" header="Node" sortable>
               <template #body="{ data }">
@@ -168,7 +168,7 @@
       <span v-if="dirty" class="unsaved" data-test="unsaved-note">Unsaved changes</span>
       <OnmsButton variant="ghost" label="Cancel" data-test="cancel-button" @click="requestClose" />
       <OnmsButton
-        label="Save Application"
+        label="Save Service Group"
         :disabled="!dirty || saving || loading || loadFailed"
         :loading="saving"
         data-test="save-button"
@@ -389,7 +389,7 @@ const save = async () => {
       revision: revision.value
     })
     if (result.success) {
-      report(result, `Application '${application.name}' saved.`)
+      report(result, `Service group '${application.name}' saved.`)
       emit('update:visible', false)
     } else {
       missingIds.value = new Set(result.payload ?? [])

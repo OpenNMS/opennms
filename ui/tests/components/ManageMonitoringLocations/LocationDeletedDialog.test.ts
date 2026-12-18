@@ -33,7 +33,7 @@ describe('LocationDeletedDialog.vue', () => {
 
   it('stays honest when the lookups were unavailable', () => {
     const wrapper = mountDialog({ name: 'Raleigh', applications: null, outageCount: null })
-    expect(line(wrapper, 'perspective')).toBe('Removed as a perspective from any application that used it.')
+    expect(line(wrapper, 'perspective')).toBe('Removed as a perspective from any service group that used it.')
     expect(line(wrapper, 'outages')).toBe('Any perspective outage history was deleted.')
   })
 

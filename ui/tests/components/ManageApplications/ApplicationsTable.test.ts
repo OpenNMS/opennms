@@ -69,8 +69,8 @@ describe('ApplicationsTable.vue', () => {
 
   it('renders the column headers with no applications, and says how to start', async () => {
     const { wrapper } = await mountTable()
-    expect(headers(wrapper)).toEqual(['Application', 'Services', 'Perspective locations', 'Actions'])
-    expect(wrapper.find('[data-test="empty-list"]').text()).toContain('No applications yet')
+    expect(headers(wrapper)).toEqual(['Service group', 'Services', 'Perspective locations', 'Actions'])
+    expect(wrapper.find('[data-test="empty-list"]').text()).toContain('No service groups yet')
     // nothing to search yet
     expect(wrapper.find('[data-test="application-search"]').exists()).toBe(false)
   })
@@ -82,7 +82,7 @@ describe('ApplicationsTable.vue', () => {
 
   it('tells a load failure apart from an empty list', async () => {
     const { wrapper } = await mountTable([], { loadError: true })
-    expect(wrapper.find('[data-test="empty-list"]').text()).toContain('Could not load applications')
+    expect(wrapper.find('[data-test="empty-list"]').text()).toContain('Could not load service groups')
   })
 
   it('warns that a failed reload left the rows out of date', async () => {
@@ -114,7 +114,7 @@ describe('ApplicationsTable.vue', () => {
     expect(rows(wrapper).map(row => row.find('[data-test="application-name"]').text())).toEqual(['Billing'])
     await wrapper.find('[data-test="application-search"]').setValue('zzz')
     await flushPromises()
-    expect(wrapper.find('[data-test="empty-list"]').text()).toContain('No applications match')
+    expect(wrapper.find('[data-test="empty-list"]').text()).toContain('No service groups match')
   })
 
   it('opens the editor from the name or the edit button, and the delete dialog from delete', async () => {

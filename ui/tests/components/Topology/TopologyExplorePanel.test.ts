@@ -200,7 +200,7 @@ describe('TopologyExplorePanel selection filtering', () => {
     const { wrapper, store } = await mountPanel()
     store.discoveredGraph = {
       source: { container: 'application', namespace: 'application' },
-      label: 'Application Graph',
+      label: 'Service Group Graph',
       nodes: [{ id: 'disc-Service:1', label: 'HTTP-8080', nodeId: 7, x: 0, y: 0 }],
       links: []
     } as never
@@ -220,7 +220,7 @@ describe('TopologyExplorePanel application tabs', () => {
     const mounted = await mountPanel()
     mounted.store.discoveredGraph = {
       source: { container: 'application', namespace: 'application' },
-      label: 'Application Graph',
+      label: 'Service Group Graph',
       nodes: [
         { id: 'disc-Application:1', label: 'Review Billing', x: 0, y: 0, properties: { applicationId: '1' }},
         { id: 'disc-Service:1', label: 'HTTP-8080', nodeId: 7, x: 0, y: 0 }
@@ -238,12 +238,12 @@ describe('TopologyExplorePanel application tabs', () => {
 
   it('leads with alarms then perspective outages for the application graph', async () => {
     const { wrapper } = await withApplicationGraph()
-    expect(tabLabels(wrapper)).toEqual(['Alarms', 'Perspective Outages', 'Applications', 'Nodes'])
+    expect(tabLabels(wrapper)).toEqual(['Alarms', 'Perspective Outages', 'Service Groups', 'Nodes'])
   })
 
   it('lists applications with their perspectives and service count', async () => {
     const { wrapper } = await withApplicationGraph()
-    const appTab = wrapper.findAll('.te-tabs button').find(b => b.text().includes('Applications'))!
+    const appTab = wrapper.findAll('.te-tabs button').find(b => b.text().includes('Service Groups'))!
     await appTab.trigger('click')
 
     const rows = rowTexts(wrapper)
@@ -296,7 +296,7 @@ describe('TopologyExplorePanel application tabs', () => {
     // narrow to it, and the Applications tab narrows to the application itself.
     expect(counts).toEqual([1, 1, 1, 1])
 
-    const appTab = wrapper.findAll('.te-tabs button').find(b => b.text().includes('Applications'))!
+    const appTab = wrapper.findAll('.te-tabs button').find(b => b.text().includes('Service Groups'))!
     await appTab.trigger('click')
     const rows = rowTexts(wrapper)
     expect(rows).toHaveLength(1)
@@ -305,7 +305,7 @@ describe('TopologyExplorePanel application tabs', () => {
 
   it('falls back to Alarms when the application graph goes away', async () => {
     const { wrapper, store } = await withApplicationGraph()
-    const appTab = wrapper.findAll('.te-tabs button').find(b => b.text().includes('Applications'))!
+    const appTab = wrapper.findAll('.te-tabs button').find(b => b.text().includes('Service Groups'))!
     await appTab.trigger('click')
 
     store.discoveredGraph = null as never

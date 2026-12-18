@@ -217,7 +217,7 @@
       <div class="card-body">
         <ul class="list-unstyled mb-0">
             <li><a href="ui/index.html#/distributed-monitoring?tab=locations">Manage Monitoring Locations</a></li>
-            <li><a href="ui/index.html#/admin/applications">Manage Applications</a></li>
+            <li><a href="ui/index.html#/admin/applications">Manage Service Groups</a></li>
             <li><a href="ui/index.html#/distributed-monitoring?tab=minions">Manage Minions</a></li>
         </ul>
       </div> <!-- card-body -->
@@ -339,7 +339,7 @@
         <p><b>Configure thresholds</b>: Allows you to add, remove, or modify threshold groups,
         thresholds, and the threshd packages that apply them.</p>
 
-        <p><b>Manage Applications</b>: Configure and administer 
+        <p><b>Manage Service Groups</b>: Group monitored services, and configure and administer 
         the operation of perspective pollers that report back to this OpenNMS server to provide distributed
         status information.
         </p>
