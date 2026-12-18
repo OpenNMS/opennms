@@ -81,6 +81,10 @@
       class="not-found-container"
     >
       <p>No event configuration found.</p>
+      <OnmsButton
+        label="Go Back"
+        @click="router.push({ name: 'Event Configuration' })"
+      />
     </div>
   </div>
 </template>

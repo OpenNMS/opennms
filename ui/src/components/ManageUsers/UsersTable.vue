@@ -268,7 +268,6 @@ const cancelDelete = () => {
   padding: 25px;
 }
 
-
 .user-id {
   font-weight: 600;
 }

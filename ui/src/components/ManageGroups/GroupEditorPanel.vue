@@ -385,7 +385,6 @@ const save = async () => {
   }
 }
 
-
 .members-section {
   .members-header {
     display: flex;

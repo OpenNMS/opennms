@@ -220,12 +220,13 @@ describe('EventConfigurationDetail.vue', () => {
     expect(wrapper.text()).toContain('Enable Source')
   })
 
-  it('leaves the way back on the not found page to the trail', async () => {
+  it('offers a way back on the not found page, beside the trail', async () => {
     wrapper = await createWrapper(null)
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.find('.not-found-container button').exists()).toBe(false)
     expect(wrapper.find('[data-test="page-trail"]').exists()).toBe(true)
+    await wrapper.get('.not-found-container button').trigger('click')
+    expect(mockPush).toHaveBeenCalledWith({ name: 'Event Configuration' })
   })
 
   it('should open event modification drawer when Add Event Config is clicked', async () => {

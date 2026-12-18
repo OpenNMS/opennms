@@ -175,7 +175,7 @@ import { MAX_UNFOLDABLE_CRUMBS, buildTrail } from '@/lib/pageHeader'
 import type { PageBack, PageCrumb } from '@/types'
 
 // The page's header: an optional slim bar (Back + breadcrumb trail + help toolstrip),
-// then the page title with its controls, then an optional one-line subtitle.
+// then the page title with its controls, then an optional short subtitle.
 // Help comes from the page's `providePageHelp`.
 const props = defineProps<{
   title?: string

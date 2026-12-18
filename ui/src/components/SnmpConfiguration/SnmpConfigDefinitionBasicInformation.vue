@@ -372,7 +372,6 @@ onMounted(() => {
   border-radius: 8px;
   background-color: var(--p-content-background);
 
-
   .basic-info {
     border-width: 1px;
     border-style: solid;

@@ -4,9 +4,9 @@
       :title="title"
       :crumbs="crumbs"
     >
-      <!-- the collection's own actions, once it has loaded -->
+      <!-- the collection's own actions, once it has loaded and has one to show -->
       <template
-        v-if="collection"
+        v-if="collection && (collection.graphs.length || canEdit)"
         #controls
       >
         <OnmsIconButton

@@ -252,7 +252,6 @@ const cancelDelete = () => {
   padding: 25px;
 }
 
-
 .role-name {
   font-weight: 600;
 }

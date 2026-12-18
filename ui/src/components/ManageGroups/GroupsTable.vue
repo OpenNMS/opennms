@@ -225,7 +225,6 @@ const cancelDelete = () => {
   padding: 25px;
 }
 
-
 .group-name {
   font-weight: 600;
 }
