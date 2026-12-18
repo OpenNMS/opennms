@@ -70,9 +70,10 @@ public class JdbcDataCollectionConfigValidatorTest {
 
     @Test
     public void checksTheQueries() {
+        // only a warning: the collector runs both queries
         final JdbcCollectionDto duplicate = valid();
         duplicate.getQueries().add(duplicate.getQueries().get(0));
-        assertMessage(duplicate, "query 'nodes' is defined more than once");
+        assertNull(JdbcDataCollectionConfigValidator.validateCollection(duplicate));
 
         final JdbcCollectionDto noSql = valid();
         noSql.getQueries().get(0).setQueryString(" ");

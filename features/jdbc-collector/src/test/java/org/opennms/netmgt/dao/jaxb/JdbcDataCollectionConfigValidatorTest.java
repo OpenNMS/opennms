@@ -76,6 +76,18 @@ public class JdbcDataCollectionConfigValidatorTest {
         validator.validate(info("default", prepared));
     }
 
+    /** The collector runs every query of a collection, also two of the same name. */
+    @Test
+    public void importKeepsACollectionWithTwoQueriesOfTheSameName() throws Exception {
+        final JSONObject json = shipped("jdbc-datacollection.d/postgresql.xml");
+        final JSONArray queries = json.getJSONArray(JdbcDataCollectionConfigValidator.COLLECTIONS).getJSONObject(0)
+                .getJSONObject("queries").getJSONArray("query");
+        queries.put(new JSONObject(queries.getJSONObject(0).toString()));
+
+        assertSame(json, validator.prepareImport(info("postgresql", json)));
+        validator.validate(info("postgresql", json));
+    }
+
     @Test
     public void validationAcceptsWhatTheCollectorCopesWith() throws Exception {
         final JSONObject json = shipped("jdbc-datacollection.d/postgresql.xml");

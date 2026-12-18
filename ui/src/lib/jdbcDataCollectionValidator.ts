@@ -121,7 +121,10 @@ export const aliasWarning = (alias?: string | null): string | undefined =>
     : undefined
 
 /**
- * @param otherQueryNames names of the other queries of the collection
+ * Stricter than the server, which only warns about a query name used twice: a collection imported with one stays
+ * editable because the editor leaves out the names of the other queries while the loaded name is kept.
+ *
+ * @param otherQueryNames names of the other queries of the collection that the name must not match
  * @param types the column types the server accepts; empty skips that check
  */
 export const validateQuery = (query: JdbcQuery, otherQueryNames: string[], types: string[]): JdbcQueryErrors => {

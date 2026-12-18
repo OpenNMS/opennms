@@ -27,7 +27,7 @@ export const JDBC_FIELD_HINTS = {
   collectionName: 'Selected by the \'collection\' parameter of a JdbcCollector service in collectd. Must be unique across all sources.',
   rrdStep: 'Interval in seconds the RRD files expect values at; usually the collection interval of the service.',
   rras: 'Round robin archives of new RRD files, e.g. RRA:AVERAGE:0.5:1:2016. Existing files keep their archives.',
-  queryName: 'Unique within the collection; also the attribute group the values are stored in.',
+  queryName: 'Unique within the collection; also the attribute group the values are stored in. An imported query may keep a name that another query also uses.',
   recheckInterval: 'Milliseconds between checks whether the query can run; in between, the result of the last check is reused. 0 checks before every collection.',
   ifType: 'Interface types the query applies to; \'ignore\' for node-level values, \'all\' otherwise.',
   resourceType: 'When the query returns more than one row, each row becomes a resource of this type, identified by the instance column. A query returning one row stores its values on the node.',

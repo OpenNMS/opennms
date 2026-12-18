@@ -31,7 +31,8 @@ import java.util.regex.Pattern;
  * The checks a JDBC data collection configuration must pass before it is stored, beyond what the schema of the
  * configuration manager checks: values the collector cannot work without, value ranges and uniqueness. Nothing the
  * collector copes with is rejected, as the upgrade imports the former files through these rules: an alias longer
- * than RRDtool allows only gets a {@link #warnings warning}, because the RRD persister truncates it.
+ * than RRDtool allows and a query name used twice in a collection only get a {@link #warnings warning}, because the
+ * RRD persister truncates the alias and the collector runs both queries.
  *
  * <p>The configuration manager runs them on every write, including the import of the configuration upgrade (see
  * {@link org.opennms.netmgt.dao.jaxb.JdbcDataCollectionConfigValidator}). The v2 REST API checks the same rules on its
@@ -101,7 +102,12 @@ public final class JdbcDataCollectionConfigRules {
             return warnings;
         }
         for (final JdbcDataCollection collection : orEmpty(config.getJdbcDataCollections())) {
+            final Set<String> queryNames = new HashSet<>();
             for (final JdbcQuery query : orEmpty(collection == null ? null : collection.getQueries())) {
+                final String queryName = query == null || query.getQueryName() == null ? null : query.getQueryName().trim();
+                if (queryName != null && !queryNames.add(queryName)) {
+                    warnings.add("Collection '" + collection.getName() + "': " + duplicateQueryWarning(queryName));
+                }
                 for (final JdbcColumn column : orEmpty(query == null ? null : query.getJdbcColumns())) {
                     final String warning = column == null ? null : aliasWarning(column.getAlias());
                     if (warning != null) {
@@ -111,6 +117,14 @@ public final class JdbcDataCollectionConfigRules {
             }
         }
         return warnings;
+    }
+
+    /**
+     * The collector runs every query, also one whose name another query of the collection already uses; both store
+     * their values in the attribute group of that name and share its availability check.
+     */
+    public static String duplicateQueryWarning(final String queryName) {
+        return "query '" + queryName + "' is defined more than once; the collector runs each of them, and they share one attribute group.";
     }
 
     /**
@@ -148,16 +162,12 @@ public final class JdbcDataCollectionConfigRules {
                 return "Collection '" + name + "': RRA '" + rra + "' is not of the form RRA:<AVERAGE|MIN|MAX|LAST>:<xff>:<steps>:<rows>.";
             }
         }
-        final Set<String> queryNames = new HashSet<>();
         final List<JdbcQuery> queries = orEmpty(collection.getQueries());
         for (int i = 0; i < queries.size(); i++) {
             final JdbcQuery query = queries.get(i);
             final String message = validateQuery(query);
             if (message != null) {
                 return "Collection '" + name + "', query " + describeQuery(query, i) + ": " + message;
-            }
-            if (!queryNames.add(query.getQueryName().trim())) {
-                return "Collection '" + name + "': query '" + query.getQueryName().trim() + "' is defined more than once.";
             }
         }
         return null;

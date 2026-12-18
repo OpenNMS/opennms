@@ -134,10 +134,15 @@ const index = computed(() => (isCreate.value ? -1 : indexFromParam(route.params.
 const notFoundMessage = computed(() =>
   isMissing.value ? `Collection '${collectionName.value}' of source '${sourceId.value}' has no such query.` : undefined)
 
+/** The name the query had when it was loaded; another query may share it, which the server only warns about. */
+const loadedName = ref('')
+
 const otherQueryNames = computed(() =>
-  (store.currentSource?.collections.find(collection => collection.name === collectionName.value)?.queries ?? [])
-    .filter((_query, position) => position !== index.value)
-    .map(query => query.name))
+  draft.value.name.trim() !== '' && draft.value.name.trim() === loadedName.value
+    ? []
+    : (store.currentSource?.collections.find(collection => collection.name === collectionName.value)?.queries ?? [])
+      .filter((_query, position) => position !== index.value)
+      .map(query => query.name))
 
 const errors = computed(() => validateQuery(draft.value, otherQueryNames.value, store.metadata.attributeTypes))
 
@@ -153,6 +158,7 @@ onMounted(async () => {
   const query = store.queryAt(collectionName.value, index.value)
   isMissing.value = query === null
   draft.value = query ?? getDefaultQuery()
+  loadedName.value = query?.name.trim() ?? ''
   isLoaded.value = true
 })
 

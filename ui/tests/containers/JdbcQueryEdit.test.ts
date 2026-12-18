@@ -119,6 +119,28 @@ describe('JdbcQueryEdit.vue', () => {
     expect(store.saveQuery).toHaveBeenCalledWith('MySQL', 1, expect.objectContaining({ name: 'q2', queryString: 'SELECT 3 AS b' }))
   })
 
+  it('keeps the name of an imported query that another query of the collection also uses', async () => {
+    store.fetchSource = vi.fn().mockImplementation(async () => {
+      const shared = source()
+      shared.collections[0].queries[1].name = 'q1'
+      store.currentSource = shared
+      return ok
+    })
+    route.name = 'JDBC Query Edit'
+    route.params = { id: 'mysql', name: 'MySQL', index: '1' }
+    await mountComponent()
+    await type('jdbc-query-edit-sql', 'SELECT 3 AS b')
+
+    expect(wrapper.text()).not.toContain('already has a query')
+    await save().trigger('click')
+    await flushPromises()
+    expect(store.saveQuery).toHaveBeenCalledWith('MySQL', 1, expect.objectContaining({ name: 'q1', queryString: 'SELECT 3 AS b' }))
+
+    await type('jdbc-query-edit-name', 'q2')
+    await type('jdbc-query-edit-name', 'q1')
+    expect(wrapper.text()).not.toContain('already has a query')
+  })
+
   it('stays on the page when the save fails', async () => {
     route.name = 'JDBC Query Edit'
     route.params = { id: 'mysql', name: 'MySQL', index: '0' }

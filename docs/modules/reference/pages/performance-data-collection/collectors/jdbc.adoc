@@ -121,7 +121,8 @@ A collection that is ignored because an earlier source defines a collection of t
 Open a collection to edit its name, its RRD step and round robin archives (for example, `RRA:AVERAGE:0.5:1:2016`), and its queries.
 For each query you set:
 
-* A name that is unique within the collection.
+* A name that is unique within the collection; it is also the attribute group the values are stored in.
+A collection imported with two queries of the same name keeps them, and the log shows a warning.
 * The recheck interval, in milliseconds.
 * The interface type, such as `ignore` for node-level values or `all`.
 * A resource type and an instance column, for a query that returns more than one row; each row becomes a resource of that type, identified by the value of the instance column.

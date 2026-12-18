@@ -120,10 +120,11 @@ Besides the schema, a write is checked for:
 
 * a source id of letters, digits, `.`, `_` and `-`, starting with a letter, digit or `_`
 * a positive RRD step and at least one RRA of the form `RRA:<AVERAGE|MIN|MAX|LAST>:<xff>:<steps>:<rows>`
-* query names unique within their collection, a non-empty SQL statement, and an interface type
+* a name and a non-empty SQL statement for each query, and an interface type
 * at least one column per query, of type `gauge`, `counter` or `string`, with an alias unique within the query
 
 An alias longer than 19 characters is accepted: RRD files store it truncated to 19 characters, and the log shows a warning.
+A query name used twice in a collection is accepted with a warning too: the collector runs both queries, and they store their values in the same attribute group.
 
 === Uploads
 

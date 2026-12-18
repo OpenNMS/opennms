@@ -97,15 +97,12 @@ public final class JdbcDataCollectionConfigValidator {
         if (collection.getQueries() == null) {
             return null;
         }
-        final Set<String> queryNames = new HashSet<>();
+        // a query name used twice is only a warning, see JdbcDataCollectionConfigRules#warnings
         for (int i = 0; i < collection.getQueries().size(); i++) {
             final JdbcQueryDto query = collection.getQueries().get(i);
             final String message = validateQuery(query);
             if (message != null) {
                 return "Collection '" + name + "', query " + describeQuery(query, i) + ": " + message;
-            }
-            if (!queryNames.add(query.getName().trim())) {
-                return "Collection '" + name + "': query '" + query.getName().trim() + "' is defined more than once.";
             }
         }
         return null;

@@ -105,6 +105,17 @@ public class JdbcDataCollectionConfigRulesTest {
         assertThat(JdbcDataCollectionConfigRules.validate(config), containsString("is defined more than once"));
     }
 
+    /** The collector runs both queries, so the upgrade must import the collection. */
+    @Test
+    public void duplicateQueryIsOnlyAWarning() throws Exception {
+        final JdbcDataCollectionConfig config = load("jdbc-datacollection.d/postgresql.xml");
+        final JdbcDataCollection collection = config.getJdbcDataCollections().get(0);
+        collection.getQueries().add(collection.getQueries().get(0));
+        assertNull(JdbcDataCollectionConfigRules.validate(config));
+        assertEquals(1, JdbcDataCollectionConfigRules.warnings(config).size());
+        assertThat(JdbcDataCollectionConfigRules.warnings(config).get(0), containsString("is defined more than once"));
+    }
+
     @Test
     public void badRraIsRejected() throws Exception {
         final JdbcDataCollectionConfig config = load("jdbc-datacollection.d/postgresql.xml");
