@@ -62,6 +62,9 @@ TIP: See `$\{OPENNMS_HOME}/share/xsds/event.xsd` for the reference schema.
 == Version 2 (/api/v2/events)
 
 The v2 Events API supports FIQL search expressions on `GET /api/v2/events`.
+`ipAddr` compares a literal address exactly, IPv6 scope included, and treats any other value as an IPLIKE pattern, such as `+192.168.*.*+`.
+Send a scope's `%` double percent-escaped: `/api/v2/events?_s=ipAddr==fe80::1%25255`.
+An address without a scope matches only events stored without one; `+fe80:*:*:*:*:*:*:1+` matches every scope.
 
 [caption=]
 .Events API V2 GET functions

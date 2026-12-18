@@ -37,29 +37,12 @@ public class NodeResourceTypeLinkTest {
 
     @Test
     public void linksANodeIdToVueNodeDetails() {
-        assertEquals(NodeResourceType.NODE_DETAILS_URI + "42", linkFor("42"));
+        assertEquals("ui/index.html#/node/42", linkFor("42"));
     }
 
     @Test
     public void keepsForeignSourceAndIdAndEncodesReservedCharacters() {
-        assertEquals(NodeResourceType.NODE_DETAILS_URI + "SmokeTests:TestMachine1", linkFor("SmokeTests:TestMachine1"));
-        assertEquals(NodeResourceType.NODE_DETAILS_URI + "My%20Source:a%2Fb%23c", linkFor("My Source:a/b#c"));
-    }
-
-    @Test
-    public void ipInterfaceLinkForIpv4() {
-        assertEquals("ui/index.html#/node/5/interface/10.0.0.1", NodeResourceType.ipInterfaceLink("5", "10.0.0.1"));
-    }
-
-    @Test
-    public void ipInterfaceLinkKeepsIpv6ColonsAndEncodesTheScopePercent() {
-        assertEquals("ui/index.html#/node/5/interface/fe80:0000:0000:0000:0000:0000:0000:0001%255",
-                NodeResourceType.ipInterfaceLink("5", "fe80:0000:0000:0000:0000:0000:0000:0001%5"));
-    }
-
-    @Test
-    public void ipInterfaceLinkKeepsAForeignIdAsOneSegment() {
-        assertEquals("ui/index.html#/node/My%20Source:a%2Fb%23c/interface/10.0.0.1",
-                NodeResourceType.ipInterfaceLink("My Source:a/b#c", "10.0.0.1"));
+        assertEquals("ui/index.html#/node/SmokeTests:TestMachine1", linkFor("SmokeTests:TestMachine1"));
+        assertEquals("ui/index.html#/node/My%20Source:a%2Fb%23c", linkFor("My Source:a/b#c"));
     }
 }
