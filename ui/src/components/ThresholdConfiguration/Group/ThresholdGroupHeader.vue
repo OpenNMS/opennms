@@ -47,7 +47,7 @@
       </OnmsButton>
     </div>
 
-    <ThresholdHelpDialog
+    <ConfigHelpDialog
       :visible="isHelpVisible"
       title="Threshold groups"
       :text="GROUP_HELP"
@@ -59,7 +59,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import ThresholdHelpDialog from '@/components/ThresholdConfiguration/Common/ThresholdHelpDialog.vue'
+import ConfigHelpDialog from '@/components/Common/ConfigHelpDialog.vue'
 import { GROUP_HELP } from '@/lib/thresholdHelpText'
 import type { ThresholdGroup } from '@/types/thresholdConfig'
 import { OnmsButton, OnmsIcon, OnmsIconButton, OnmsTag } from '@opennms/onms-ui'
@@ -80,7 +80,7 @@ const isHelpVisible = ref(false)
 </script>
 
 <style lang="scss" scoped>
-@use '@/components/ThresholdConfiguration/Common/info-icon-button' as *;
+@use '@/components/Common/info-icon-button' as *;
 
 .info-icon-button {
   @include info-icon-button;

@@ -1,5 +1,5 @@
 <template>
-  <ThresholdEditPage
+  <ConfigEditPage
     v-if="isLoaded"
     title="Create New Threshd Package"
     sectionTitle="Basic Information"
@@ -38,14 +38,14 @@
     </FormField>
     <div class="spacer"></div>
     <p class="hint">Services, address ranges and outage calendars are configured after the package exists.</p>
-  </ThresholdEditPage>
+  </ConfigEditPage>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import FormField from '@/components/Common/FormField.vue'
-import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
+import ConfigEditPage from '@/components/Common/ConfigEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { THRESHOLD_FIELD_HINTS } from '@/lib/thresholdHelpText'
 import { PACKAGES_TAB_PATH, packagePath } from '@/lib/thresholdRoutes'

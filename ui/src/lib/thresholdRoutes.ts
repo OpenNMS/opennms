@@ -20,6 +20,7 @@
 /// License.
 ///
 
+import { indexFromParam, nameFromParam } from './routeParams'
 import type { ThresholdDefinitionKind } from '@/lib/thresholdValidator'
 import type { RouteLocationNormalized } from 'vue-router'
 
@@ -41,14 +42,7 @@ export const packagePath = (name: string) => `/threshold-config/package/${encode
 export const serviceCreatePath = (name: string) => `${packagePath(name)}/service/create`
 export const serviceEditPath = (name: string, index: number) => `${packagePath(name)}/service/${index}/edit`
 
-/**
- * Reads a group or package name from a route param. Vue Router has already decoded it; decoding it again would
- * throw on a name like 'CPU 90%' and turn the name 'CPU%20load' into another one.
- */
-export const nameFromParam = (param: unknown) => String(param ?? '')
-
-/** Reads an index from a route param; -1 for a create route. */
-export const indexFromParam = (param: unknown) => (param === undefined || param === '' ? -1 : Number(param))
+export { indexFromParam, nameFromParam }
 
 const SERVICE_ROUTE_NAMES = ['Threshold Service Create', 'Threshold Service Edit']
 

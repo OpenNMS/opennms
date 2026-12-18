@@ -20,9 +20,9 @@
 /// License.
 ///
 
-import axios from 'axios'
-import { createFailureResult, createResultWithPayload, createSuccessResponse } from '@/types/validation'
+import { createResultWithPayload, createSuccessResponse } from '@/types/validation'
 import type { ValidationResult, ValidationResultWithPayload } from '@/types/validation'
+import { failure, failureWithPayload } from './configServiceSupport'
 import type {
   ThreshdConfiguration,
   ThreshdPackage,
@@ -31,62 +31,10 @@ import type {
   ThresholdGroupSummary,
   ThresholdingMetadata
 } from '@/types/thresholdConfig'
-import { v2 } from './axiosInstances'
+import { ifMatch, v2 } from './axiosInstances'
 
 const thresholdingEndpoint = '/thresholding'
 const threshdEndpoint = '/threshd'
-
-/**
- * Pulls the server's own message out of an axios error so validation failures reach the user verbatim
- * ("ds-name ... is longer than 19 characters") instead of a generic "request failed".
- */
-const getErrorMessage = (error: unknown, fallbackMessage: string): string => {
-  if (axios.isAxiosError(error)) {
-    const responseData = error.response?.data
-
-    if (typeof responseData === 'string' && responseData.trim().length > 0) {
-      return responseData
-    }
-
-    if (
-      responseData &&
-      typeof responseData === 'object' &&
-      'message' in responseData &&
-      typeof responseData.message === 'string' &&
-      responseData.message.trim().length > 0
-    ) {
-      return responseData.message
-    }
-
-    if (typeof error.message === 'string' && error.message.trim().length > 0) {
-      return error.message
-    }
-  }
-
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message
-  }
-
-  return fallbackMessage
-}
-
-const failure = (error: unknown, fallbackMessage: string): ValidationResult => {
-  console.error(fallbackMessage, error)
-  const result = createFailureResult(getErrorMessage(error, fallbackMessage))
-  // The stores tell a 412 apart: it means the copy they hold is stale, not that the change was invalid.
-  if (axios.isAxiosError(error) && error.response) {
-    result.status = error.response.status
-  }
-  return result
-}
-
-const failureWithPayload = <T>(error: unknown, fallbackMessage: string): ValidationResultWithPayload<T> => {
-  console.error(fallbackMessage, error)
-  return createResultWithPayload<T>(false, getErrorMessage(error, fallbackMessage))
-}
-
-/** The ETag a GET returned, ready to be sent back as If-Match. */
-const ifMatchHeaders = (version?: string) => (version ? { headers: { 'If-Match': `"${version}"` }} : undefined)
 
 const encodeName = (name: string) => encodeURIComponent(name)
 
@@ -121,7 +69,7 @@ export const createThresholdGroup = async (group: ThresholdGroup): Promise<Valid
 
 export const updateThresholdGroup = async (name: string, group: ThresholdGroup): Promise<ValidationResult> => {
   try {
-    await v2.put(`${thresholdingEndpoint}/groups/${encodeName(name)}`, group, ifMatchHeaders(group.version))
+    await v2.put(`${thresholdingEndpoint}/groups/${encodeName(name)}`, group, ifMatch(group.version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to save threshold group '${name}'.`)
@@ -130,7 +78,7 @@ export const updateThresholdGroup = async (name: string, group: ThresholdGroup):
 
 export const deleteThresholdGroup = async (name: string, version?: string): Promise<ValidationResult> => {
   try {
-    await v2.delete(`${thresholdingEndpoint}/groups/${encodeName(name)}`, ifMatchHeaders(version))
+    await v2.delete(`${thresholdingEndpoint}/groups/${encodeName(name)}`, ifMatch(version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to delete threshold group '${name}'.`)
@@ -182,7 +130,7 @@ export const getThreshdConfiguration = async (): Promise<ValidationResultWithPay
 
 export const updateThreshdConfiguration = async (config: ThreshdConfiguration): Promise<ValidationResult> => {
   try {
-    await v2.put(`${threshdEndpoint}/config`, config, ifMatchHeaders(config.version))
+    await v2.put(`${threshdEndpoint}/config`, config, ifMatch(config.version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, 'Failed to save the threshd configuration.')
@@ -218,7 +166,7 @@ export const createThreshdPackage = async (pkg: ThreshdPackage): Promise<Validat
 
 export const updateThreshdPackage = async (name: string, pkg: ThreshdPackage): Promise<ValidationResult> => {
   try {
-    await v2.put(`${threshdEndpoint}/packages/${encodeName(name)}`, pkg, ifMatchHeaders(pkg.version))
+    await v2.put(`${threshdEndpoint}/packages/${encodeName(name)}`, pkg, ifMatch(pkg.version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to save threshd package '${name}'.`)
@@ -227,7 +175,7 @@ export const updateThreshdPackage = async (name: string, pkg: ThreshdPackage): P
 
 export const deleteThreshdPackage = async (name: string, version?: string): Promise<ValidationResult> => {
   try {
-    await v2.delete(`${threshdEndpoint}/packages/${encodeName(name)}`, ifMatchHeaders(version))
+    await v2.delete(`${threshdEndpoint}/packages/${encodeName(name)}`, ifMatch(version))
     return createSuccessResponse()
   } catch (error) {
     return failure(error, `Failed to delete threshd package '${name}'.`)

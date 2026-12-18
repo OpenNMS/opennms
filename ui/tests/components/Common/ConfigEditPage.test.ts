@@ -1,11 +1,11 @@
-import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
+import ConfigEditPage from '@/components/Common/ConfigEditPage.vue'
 import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { describe, expect, it } from 'vitest'
 
-describe('ThresholdEditPage.vue', () => {
+describe('ConfigEditPage.vue', () => {
   const mountComponent = (props: Record<string, unknown> = {}) =>
-    mount(ThresholdEditPage, {
+    mount(ConfigEditPage, {
       props: { title: 'Create New Threshold Group', sectionTitle: 'Basic Information', saveLabel: 'Create Threshold Group', ...props },
       slots: { default: '<div data-test="slot-content">fields</div>' },
       global: { plugins: [PrimeVue] }

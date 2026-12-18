@@ -74,7 +74,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
     public Response getThreshdConfiguration(final SecurityContext securityContext) {
         try {
             final ThreshdConfigDto dto = ThreshdConfigMapper.toDto(threshdPackageService.getStoredConfig());
-            final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
+            final String etag = ConfigEtags.etagOf(objectMapper, dto);
             dto.setVersion(etag);
 
             return Response.ok(dto).tag(etag).build();
@@ -110,7 +110,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             }
 
             final ThreshdPackageDto dto = ThreshdConfigMapper.toDto(pkg.get());
-            final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
+            final String etag = ConfigEtags.etagOf(objectMapper, dto);
             dto.setVersion(etag);
 
             return Response.ok(dto).tag(etag).build();
@@ -132,8 +132,8 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
 
         try {
             threshdPackageService.replacePackages(ThresholdRestSupport.ORIGIN, ThreshdConfigMapper.toEntity(configDto).getPackages(),
-                    config -> ThresholdRestSupport.matchesIfMatch(ifMatch,
-                            ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(config))));
+                    config -> ConfigEtags.matchesIfMatch(ifMatch,
+                            ConfigEtags.etagOf(objectMapper, ThreshdConfigMapper.toDto(config))));
         } catch (final ThresholdConfigException e) {
             return ThresholdRestSupport.toResponse(e);
         } catch (final ValidationException e) {
@@ -314,7 +314,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
      * entity tag is derived from the REST representation, so it is computed here and not in the service.
      */
     private static Predicate<Package> matches(final String ifMatch) {
-        return existing -> ThresholdRestSupport.matchesIfMatch(ifMatch,
-                ThresholdRestSupport.etagOf(objectMapper, ThreshdConfigMapper.toDto(existing)));
+        return existing -> ConfigEtags.matchesIfMatch(ifMatch,
+                ConfigEtags.etagOf(objectMapper, ThreshdConfigMapper.toDto(existing)));
     }
 }

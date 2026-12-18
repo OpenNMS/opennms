@@ -35,6 +35,7 @@ import liquibase.executor.ExecutorService;
 import liquibase.ext2.cm.change.ImportConfiguration;
 import liquibase.ext2.cm.change.ChangeSchema;
 import liquibase.ext2.cm.change.ImportConfigurations;
+import liquibase.ext2.cm.change.ImportReferencedConfigs;
 import liquibase.ext2.cm.change.RegisterSchema;
 import liquibase.ext2.cm.change.UpgradeSchema;
 import liquibase.ext2.cm.database.CmDatabase;
@@ -67,6 +68,7 @@ public class LiquibaseUpgrader {
         ChangeFactory.getInstance().register(UpgradeSchema.class);
         ChangeFactory.getInstance().register(ImportConfiguration.class);
         ChangeFactory.getInstance().register(ImportConfigurations.class);
+        ChangeFactory.getInstance().register(ImportReferencedConfigs.class);
         ChangeFactory.getInstance().register(ChangeSchema.class);
         // Liqui 4.4.3: Scope.getCurrentScope().getSingleton(liquibase.change.ChangeFactory.class).register(new RegisterSchema());
         ExecutorService.getInstance().clearExecutor(db);

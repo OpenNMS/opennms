@@ -208,6 +208,12 @@
           "roles": ["ROLE_ADMIN"]
         },
         {
+          "id": "configureXmlDataCollection",
+          "name": "Configure XML Data Collection",
+          "url": "ui/index.html#/xml-collection-config",
+          "roles": ["ROLE_ADMIN"]
+        },
+        {
           "id": "flowClassification",
           "name": "Flow Classification",
           "url": "admin/classification/index.jsp",

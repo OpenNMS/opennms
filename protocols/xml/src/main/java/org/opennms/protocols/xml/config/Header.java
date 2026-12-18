@@ -26,6 +26,8 @@ import javax.xml.bind.annotation.XmlAccessorType;
 import javax.xml.bind.annotation.XmlAttribute;
 import javax.xml.bind.annotation.XmlRootElement;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 /**
  * The Class Header.
  * 
@@ -39,8 +41,9 @@ public class Header implements Cloneable {
     @XmlAttribute(required=true)
     private String name;
 
-    /** The value. */
+    /** The value. Written when empty too, the schema requires it. */
     @XmlAttribute(required=true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private String value;
 
     /**

@@ -142,7 +142,7 @@
       </OnmsButton>
     </div>
 
-    <ThresholdHelpDialog
+    <ConfigHelpDialog
       :visible="isHelpVisible"
       title="Resource filters"
       :text="RESOURCE_FILTER_HELP"
@@ -154,7 +154,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import FormField from '@/components/Common/FormField.vue'
-import ThresholdHelpDialog from '@/components/ThresholdConfiguration/Common/ThresholdHelpDialog.vue'
+import ConfigHelpDialog from '@/components/Common/ConfigHelpDialog.vue'
 import { RESOURCE_FILTER_HELP, THRESHOLD_FIELD_HINTS } from '@/lib/thresholdHelpText'
 import { FILTER_OPERATOR_OPTIONS, FilterOperator, validateResourceFilter } from '@/lib/thresholdValidator'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
@@ -223,7 +223,7 @@ const onAdd = () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/components/ThresholdConfiguration/Common/info-icon-button' as *;
+@use '@/components/Common/info-icon-button' as *;
 
 .info-icon-button {
   @include info-icon-button;

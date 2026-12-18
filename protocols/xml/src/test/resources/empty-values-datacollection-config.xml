@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!-- Request parameters and headers with an empty value: valid, and kept when the configuration is written back. -->
+<xml-datacollection-config rrdRepository="target/snmp/" xmlns="http://xmlns.opennms.org/xsd/config/xml-datacollection">
+    <xml-collection name="empty-values">
+        <rrd step="300">
+            <rra>RRA:AVERAGE:0.5:1:2016</rra>
+        </rrd>
+        <xml-source url="http://{ipaddr}/stats">
+            <request method="GET">
+                <parameter name="timeout" value="3000"/>
+                <parameter name="pre-parse-html" value=""/>
+                <header name="X-Empty" value=""/>
+            </request>
+            <xml-group name="stats" resource-type="node" resource-xpath="/stats">
+                <xml-object name="count" type="GAUGE" xpath="count"/>
+            </xml-group>
+        </xml-source>
+    </xml-collection>
+</xml-datacollection-config>

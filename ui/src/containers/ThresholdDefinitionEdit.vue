@@ -1,5 +1,5 @@
 <template>
-  <ThresholdEditPage
+  <ConfigEditPage
     v-if="isLoaded"
     :title="isCreate ? `Create New ${noun}` : `Edit ${noun} Details`"
     sectionTitle="Basic Information"
@@ -37,9 +37,9 @@
       @update:modelValue="definition.resourceFilters = $event"
       @update:filterOperator="definition.filterOperator = $event"
     />
-  </ThresholdEditPage>
+  </ConfigEditPage>
 
-  <ThresholdHelpDialog
+  <ConfigHelpDialog
     :visible="isHelpVisible"
     title="Thresholds"
     :text="THRESHOLD_DEFINITION_HELP"
@@ -52,8 +52,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ResourceFilterEditor from '@/components/ThresholdConfiguration/Group/ResourceFilterEditor.vue'
 import ThresholdDefinitionForm from '@/components/ThresholdConfiguration/Group/ThresholdDefinitionForm.vue'
-import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
-import ThresholdHelpDialog from '@/components/ThresholdConfiguration/Common/ThresholdHelpDialog.vue'
+import ConfigEditPage from '@/components/Common/ConfigEditPage.vue'
+import ConfigHelpDialog from '@/components/Common/ConfigHelpDialog.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { THRESHOLD_DEFINITION_HELP } from '@/lib/thresholdHelpText'
 import { groupPath, indexFromParam, nameFromParam } from '@/lib/thresholdRoutes'
@@ -138,7 +138,7 @@ const onSave = async () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/components/ThresholdConfiguration/Common/info-icon-button' as *;
+@use '@/components/Common/info-icon-button' as *;
 
 .info-icon-button {
   @include info-icon-button;

@@ -118,7 +118,7 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
             }
 
             final ThresholdGroupDto dto = ThresholdingConfigMapper.toDto(group.get().getGroup(), group.get().isReadOnly());
-            final String etag = ThresholdRestSupport.etagOf(objectMapper, dto);
+            final String etag = ConfigEtags.etagOf(objectMapper, dto);
             dto.setVersion(etag);
 
             return Response.ok(dto).tag(etag).build();
@@ -353,7 +353,7 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
      * tag is derived from the REST representation, so it is computed here and not in the service.
      */
     private static Predicate<Group> matches(final String ifMatch) {
-        return existing -> ThresholdRestSupport.matchesIfMatch(ifMatch,
-                ThresholdRestSupport.etagOf(objectMapper, ThresholdingConfigMapper.toDto(existing, false)));
+        return existing -> ConfigEtags.matchesIfMatch(ifMatch,
+                ConfigEtags.etagOf(objectMapper, ThresholdingConfigMapper.toDto(existing, false)));
     }
 }

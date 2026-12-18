@@ -51,7 +51,8 @@ describe('route titles', () => {
     ['/resource-graphs/graphs', 'Resource Graphs'],
     ['/threshold-config/group/web/threshold/2/edit', 'Edit Threshold Definition'],
     ['/graph-collections/node/5', 'Graph Collection'],
-    ['/event-config/create', 'Event Configuration']
+    ['/event-config/create', 'Event Configuration'],
+    ['/xml-collection-config/collection/x/source/0/edit', 'Edit XML Source']
   ])('resolves %s to %s', (path, title) => {
     expect(routeTitle(router.resolve(path))).toBe(title)
   })
