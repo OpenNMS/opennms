@@ -82,12 +82,13 @@ public class Poller extends AbstractServiceDaemon {
 
     /**
      * Maximum delay of the first poll of an existing service at startup, in milliseconds.
-     * The default is the poll interval of the service. A value of 0 polls all services at once.
+     * The delay is also less than the poll interval of the service.
+     * The default is {@link FirstRunOffset#DEFAULT_MAX_OFFSET}. A value of 0 polls all services at once.
      */
     static final String FIRST_POLL_MAX_OFFSET_PROPERTY = "org.opennms.netmgt.poller.firstPollMaxOffset";
 
     /** The value of {@link #FIRST_POLL_MAX_OFFSET_PROPERTY}, read when Pollerd schedules the existing services. */
-    private long m_firstPollMaxOffset = Long.MAX_VALUE;
+    private long m_firstPollMaxOffset = FirstRunOffset.DEFAULT_MAX_OFFSET;
 
     private static final String LOG4J_CATEGORY = "poller";
 
@@ -493,7 +494,7 @@ public class Poller extends AbstractServiceDaemon {
     private int scheduleServices() {
         final List<OnmsMonitoredService> services = m_monitoredServiceDao.findAllServicesForScheduling();
         final Map<Integer, Set<OnmsOutage>> outagesByServiceId = m_outageDao.currentOutagesByServiceId();
-        m_firstPollMaxOffset = SystemProperties.getLong(FIRST_POLL_MAX_OFFSET_PROPERTY, Long.MAX_VALUE);
+        m_firstPollMaxOffset = SystemProperties.getLong(FIRST_POLL_MAX_OFFSET_PROPERTY, FirstRunOffset.DEFAULT_MAX_OFFSET);
         for (OnmsMonitoredService service : services) {
             scheduleService(service, outagesByServiceId.getOrDefault(service.getId(), Collections.emptySet()), true);
         }
@@ -565,7 +566,7 @@ public class Poller extends AbstractServiceDaemon {
 
         }
 
-        if (atStartup && svcLostEventId == null) {
+        if (atStartup && outage == null) {
             svc.scheduleAfter(FirstRunOffset.of(service.getNodeId() + "/" + ipAddr + "/" + serviceName,
                     pollConfig.getInterval(), m_firstPollMaxOffset));
         } else {

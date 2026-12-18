@@ -42,6 +42,7 @@ public class FirstRunOffsetTest {
             final String key = i + "/10.0.0.1/ICMP";
             final long offset = FirstRunOffset.of(key, INTERVAL, Long.MAX_VALUE);
             assertTrue(offset + " is not in the interval", offset >= 0 && offset < INTERVAL);
+            assertEquals(offset + " is not a multiple of one second", 0, offset % 1000);
             final long limited = FirstRunOffset.of(key, INTERVAL, 60_000);
             assertTrue(limited + " is not below the maximum", limited >= 0 && limited < 60_000);
         }
