@@ -50,7 +50,13 @@
       >
         <OnmsColumn header="" :style="{ width: '2rem' }">
           <template #body="{ data }">
-            <span class="te-dot" :style="{ background: severityDotBackground(data.severity) }" />
+            <SeverityIcon
+              v-if="data.severity"
+              :severity="data.severity"
+              size="small"
+              :label="nodeSeverityHintFor(data.severity)"
+              :title="nodeSeverityHintFor(data.severity)"
+            />
           </template>
         </OnmsColumn>
         <OnmsColumn field="label" header="Node" sortable />
@@ -107,7 +113,7 @@
       >
         <OnmsColumn header="" :style="{ width: '2rem' }">
           <template #body="{ data }">
-            <span class="te-dot" :style="{ background: severityDotBackground(data.severity) }" />
+            <SeverityIcon :severity="data.severity" size="small" :title="`${severityName(data.severity)} alarm`" />
           </template>
         </OnmsColumn>
         <OnmsColumn field="nodeLabel" header="Node" sortable />
@@ -137,7 +143,9 @@
 import { computed, ref, watch } from 'vue'
 import { OnmsColumn, OnmsTable } from '@opennms/onms-ui'
 import { useTopologyStore } from '@/stores/topologyStore'
-import { severityDotBackground } from '@/components/Topology/severity'
+import SeverityIcon from '@/components/Common/SeverityIcon.vue'
+import { nodeSeverityHintFor } from '@/components/Topology/severity'
+import { severityName } from '@/lib/severity'
 import { nodeIdFromPlacedId } from '@/lib/topology/nodeIds'
 import { getNodes } from '@/services/nodeService'
 import { getAlarms } from '@/services/alarmService'
@@ -293,8 +301,9 @@ const filteredNodeRows = computed(() => nodeRows.value
   .filter(r => matchesSelection(r.nodeId))
   // Severity is attached here rather than at fetch time: captured, it froze at
   // whatever the store held when the rows were loaded, so the column contradicted
-  // the canvas after every status poll.
-  .map(r => ({ ...r, severity: store.severities[r.nodeId] ?? 'NORMAL' })))
+  // the canvas after every status poll. A node with no alarms has none: no icon
+  // and an empty column, rather than a Normal nothing reported.
+  .map(r => ({ ...r, severity: store.severities[r.nodeId] as string | undefined })))
 const filteredAlarmRows = computed(() => alarmRows.value.filter(r => matchesSelection(r.nodeId)))
 const filteredPerspectiveRows = computed(() =>
   perspectiveRows.value.filter(r => matchesSelection(r.nodeId))
@@ -486,12 +495,6 @@ watch(tabs, (available) => {
   padding: 0.75rem;
   color: var(--onms-secondary-text-on-surface);
   font-size: 0.85rem;
-}
-.te-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
 }
 .te-msg {
   display: inline-block;

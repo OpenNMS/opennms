@@ -165,4 +165,15 @@ describe('deviceIconImage', () => {
   it('returns the same url for the same request', () => {
     expect(deviceIconImage('server', 'standby')).toBe(deviceIconImage('server', 'standby'))
   })
+
+  it('redraws the glyph in a given color, leaving the badge ring white', () => {
+    const svg = atob(deviceIconImage('virtualMachine', 'on', '#0A0C1B').split(',')[1])
+    expect(svg).toContain('stroke="#0a0c1b"')
+    expect(svg.match(/#ffffff/g)).toHaveLength(1)
+    expect(deviceIconImage('server', null, '#ffffff')).toBe(DEVICE_ICON_SVG.server)
+  })
+
+  it('ignores a color that is not a plain hex value', () => {
+    expect(deviceIconImage('server', null, 'red"/><script>')).toBe(DEVICE_ICON_SVG.server)
+  })
 })

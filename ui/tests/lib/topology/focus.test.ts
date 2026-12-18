@@ -21,7 +21,13 @@
 ///
 
 import { describe, it, expect } from 'vitest'
-import { focusSubgraph, highestDegreeVertexId } from '@/lib/topology/focus'
+import {
+  focusIdsForNodes,
+  focusSubgraph,
+  highestDegreeVertexId,
+  isFocusMissing,
+  nodeIdsForFocus
+} from '@/lib/topology/focus'
 import type { CanvasLink, CanvasNode, DiscoveredGraph } from '@/types/topology'
 
 // core -- d1, d2 ; d1 -- a1 ; d2 -- a2 (a small two-tier tree)
@@ -41,8 +47,18 @@ describe('focusSubgraph', () => {
     expect(focusSubgraph(graph, null, 2)).toBe(graph)
   })
 
-  it('returns the whole graph when the focus id is not present', () => {
-    expect(focusSubgraph(graph, 'ghost', 2)).toBe(graph)
+  it('draws nothing when no focus id is present, as isFocusMissing reports', () => {
+    expect(focusSubgraph(graph, 'ghost', 2)).toEqual({ ...graph, nodes: [], links: [] })
+    expect(isFocusMissing(graph, ['ghost'])).toBe(true)
+    expect(isFocusMissing(graph, ['ghost', 'a1'])).toBe(false)
+    expect(isFocusMissing(graph, [])).toBe(false)
+    expect(isFocusMissing({ ...graph, nodes: [], links: [] }, ['ghost'])).toBe(false)
+  })
+
+  it('grows from every focus node, ignoring ids the graph does not hold', () => {
+    expect(ids(focusSubgraph(graph, ['a1', 'a2', 'ghost'], 0))).toEqual(['a1', 'a2'])
+    expect(ids(focusSubgraph(graph, ['a1', 'a2'], 1))).toEqual(['a1', 'a2', 'd1', 'd2'])
+    expect(focusSubgraph(graph, [], 1)).toBe(graph)
   })
 
   it('hops=0 yields just the focus node and no edges', () => {
@@ -109,5 +125,35 @@ describe('highestDegreeVertexId', () => {
 
   it('returns null for an empty graph', () => {
     expect(highestDegreeVertexId({ ...graph, nodes: [], links: [] })).toBeNull()
+  })
+})
+
+describe('focus by node id', () => {
+  // Node 7 has two vertices, as an application graph gives a node with two services.
+  const byNode: DiscoveredGraph = {
+    ...graph,
+    nodes: [
+      { ...node('disc-svc:1'), nodeId: 7 },
+      { ...node('disc-svc:2'), nodeId: 7 },
+      { ...node('placed-8'), nodeId: 8 },
+      node('disc-app:1')
+    ],
+    links: []
+  }
+
+  it('resolves a node to every vertex on it', () => {
+    expect(focusIdsForNodes(byNode, [7, 8])).toEqual(['disc-svc:1', 'disc-svc:2', 'placed-8'])
+  })
+
+  it('keeps a node the graph does not hold as an id that names nothing in it', () => {
+    expect(focusIdsForNodes(byNode, [99])).toEqual(['placed-99'])
+    expect(focusIdsForNodes(null, [7])).toEqual(['placed-7'])
+    expect(isFocusMissing(byNode, focusIdsForNodes(byNode, [99]))).toBe(true)
+  })
+
+  it('gives the nodes behind a focus, once each, without the vertices that have none', () => {
+    expect(nodeIdsForFocus(byNode, ['disc-svc:1', 'disc-svc:2', 'placed-8', 'disc-app:1'])).toEqual([7, 8])
+    // A focus missing from the graph still carries by its id.
+    expect(nodeIdsForFocus(byNode, ['placed-99'])).toEqual([99])
   })
 })
