@@ -201,6 +201,17 @@ describe('EventConfigSourceTable.vue', () => {
       expect(wrapper.text()).toContain('5')
     })
 
+    it('keeps the help button\'s Enter and Space from sorting, but lets Escape reach its popover', async () => {
+      const header = wrapper.get('[data-test="order-header"]')
+      const keys: string[] = []
+      header.element.addEventListener('keydown', e => keys.push((e as KeyboardEvent).key))
+      const button = header.get('[data-test="order-info"] button')
+      await button.trigger('keydown', { key: 'Enter' })
+      await button.trigger('keydown', { key: ' ' })
+      await button.trigger('keydown', { key: 'Escape' })
+      expect(keys).toEqual(['Escape'])
+    })
+
     it('renders a sortable Order column showing evaluationOrder', () => {
       const header = wrapper.find('[data-test="order-header"]')
       expect(header.exists()).toBe(true)

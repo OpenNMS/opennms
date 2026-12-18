@@ -106,11 +106,12 @@
             data-test="order-header"
           >
             Order
-            <!-- the column sorts on a click or Enter anywhere in its header: keep the help's own out of it -->
+            <!-- the header sorts on Enter or Space: keep the help button's own keys out of it. A click on a
+                 button does not sort, and Escape must still reach the popover. -->
             <span
               data-test="order-info"
-              @click.stop
-              @keydown.stop
+              @keydown.enter.stop
+              @keydown.space.stop
             >
               <HelpBadge
                 content="Order 1 is evaluated first within this source; the first matching definition wins."
