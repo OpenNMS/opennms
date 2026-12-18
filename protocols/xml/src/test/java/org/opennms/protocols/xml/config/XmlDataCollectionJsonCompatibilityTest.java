@@ -71,6 +71,7 @@ public class XmlDataCollectionJsonCompatibilityTest {
                 {"src/test/resources/NMS-15222-xml-datacollection-config.xml", XmlDataCollectionConfig.class},
                 {"src/test/resources/rpc-reply-datacollection-config.xml", XmlDataCollectionConfig.class},
                 {"src/test/resources/solaris-zones-datacollection-config.xml", XmlDataCollectionConfig.class},
+                {"src/test/resources/empty-values-datacollection-config.xml", XmlDataCollectionConfig.class},
                 {"src/main/etc/xml-datacollection/elasticsearch-cluster-stats.xml", XmlGroups.class},
                 {"src/main/etc/examples/3gpp-juniper/xml-datacollection/3gpp.full.xml", XmlGroups.class},
                 {"src/test/resources/etc/xml-datacollection/3gpp.core.xml", XmlGroups.class},

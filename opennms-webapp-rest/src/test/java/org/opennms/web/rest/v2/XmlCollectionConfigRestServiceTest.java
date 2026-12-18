@@ -52,6 +52,7 @@ import org.apache.cxf.jaxrs.ext.multipart.Attachment;
 import org.apache.cxf.jaxrs.ext.multipart.ContentDisposition;
 import org.codehaus.jackson.map.ObjectMapper;
 import org.codehaus.jackson.node.ObjectNode;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
@@ -195,6 +196,29 @@ public class XmlCollectionConfigRestServiceTest {
     }
 
     // ------------------------------------------------------------- collections
+
+    @Test
+    public void keepsEmptyParameterAndHeaderValues() {
+        final XmlCollectionDto dto = collection("new");
+        final ParameterDto empty = new ParameterDto();
+        empty.setKey("pre-parse-html");
+        empty.setValue("");
+        final ParameterDto emptyHeader = new ParameterDto();
+        emptyHeader.setKey("X-Empty");
+        emptyHeader.setValue("");
+        dto.getSources().get(0).getRequest().setParameters(List.of(empty));
+        dto.getSources().get(0).getRequest().setHeaders(List.of(emptyHeader));
+        assertEquals(201, restService.createCollection(dto, admin()).getStatus());
+
+        // the schema requires the value, so it must be stored even when empty
+        final JSONObject request = storedCollection("new").getJSONArray("xml-source").getJSONObject(0).getJSONObject("request");
+        assertEquals("", request.getJSONArray("parameter").getJSONObject(0).getString("value"));
+        assertEquals("", request.getJSONArray("header").getJSONObject(0).getString("value"));
+
+        final XmlRequestDto read = get("new").getSources().get(0).getRequest();
+        assertEquals("", read.getParameters().get(0).getValue());
+        assertEquals("", read.getHeaders().get(0).getValue());
+    }
 
     @Test
     public void createsACollection() {
@@ -668,6 +692,16 @@ public class XmlCollectionConfigRestServiceTest {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private JSONObject storedCollection(final String name) {
+        final JSONArray collections = cm.get(CONFIG, DEFAULT).getJSONArray("xml-collection");
+        for (int i = 0; i < collections.length(); i++) {
+            if (name.equals(collections.getJSONObject(i).getString("name"))) {
+                return collections.getJSONObject(i);
+            }
+        }
+        throw new AssertionError("collection " + name + " not stored");
+    }
 
     private XmlCollectionDto get(final String name) {
         return (XmlCollectionDto) restService.getCollection(name, admin()).getEntity();
