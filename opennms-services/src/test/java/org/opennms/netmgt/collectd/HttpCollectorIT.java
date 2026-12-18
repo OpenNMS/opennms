@@ -161,6 +161,9 @@ public class HttpCollectorIT implements TestContextAware, InitializingBean {
     public void setUp() throws Exception {
         MockLogAppender.setupLogging();
 
+        // The tests expect the first collection right after Collectd starts.
+        System.setProperty(Collectd.FIRST_COLLECTION_MAX_OFFSET_PROPERTY, "0");
+
         if (m_nodeDao.findByLabel("testnode").size() == 0) {
             NetworkBuilder builder = new NetworkBuilder();
             builder.addNode("testnode");
@@ -199,6 +202,7 @@ public class HttpCollectorIT implements TestContextAware, InitializingBean {
 
     @After
     public void tearDown() {
+        System.clearProperty(Collectd.FIRST_COLLECTION_MAX_OFFSET_PROPERTY);
         MockLogAppender.noWarningsOrHigherLogged();
     }
 

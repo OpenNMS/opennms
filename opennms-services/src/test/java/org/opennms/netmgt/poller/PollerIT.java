@@ -174,6 +174,9 @@ public class PollerIT implements TemporaryDatabaseAware<MockDatabase> {
         MockUtil.println("------------ Begin Test  --------------------------");
         MockLogAppender.setupLogging();
 
+        // The tests expect the first poll of each service right after the poller starts.
+        System.setProperty(Poller.FIRST_POLL_MAX_OFFSET_PROPERTY, "0");
+
         m_network.setCriticalService("ICMP");
         m_network.addNode(1, "Router");
         m_network.addInterface("192.168.1.1");
@@ -262,6 +265,7 @@ public class PollerIT implements TemporaryDatabaseAware<MockDatabase> {
         stopDaemons();
         sleep(200);
         m_db.drop();
+        System.clearProperty(Poller.FIRST_POLL_MAX_OFFSET_PROPERTY);
         MockUtil.println("------------ End Test  --------------------------");
     }
 

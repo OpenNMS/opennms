@@ -48,6 +48,7 @@ import org.opennms.core.mate.api.FallBackScopeProvider;
 import org.opennms.core.mate.api.FallbackScope;
 import org.opennms.core.mate.api.Scope;
 import org.opennms.core.mate.api.ScopeProvider;
+import org.opennms.core.sysprops.SystemProperties;
 import org.opennms.core.utils.ConfigFileConstants;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.core.utils.InsufficientInformationException;
@@ -84,6 +85,7 @@ import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.netmgt.model.events.EventUtils;
+import org.opennms.netmgt.scheduler.FirstRunOffset;
 import org.opennms.netmgt.scheduler.LegacyScheduler;
 import org.opennms.netmgt.scheduler.ReadyRunnable;
 import org.opennms.netmgt.scheduler.Scheduler;
@@ -110,6 +112,13 @@ public class Collectd extends AbstractServiceDaemon implements
         EventListener {
     
     private static final Logger LOG = LoggerFactory.getLogger(Collectd.class);
+
+    /**
+     * Maximum delay of the first collection of an existing service, in milliseconds.
+     * The delay is also less than the collection interval of the service.
+     * The default is {@link FirstRunOffset#DEFAULT_MAX_OFFSET}. A value of 0 collects all services at once.
+     */
+    static final String FIRST_COLLECTION_MAX_OFFSET_PROPERTY = "org.opennms.netmgt.collectd.firstCollectionMaxOffset";
     
     private static CollectionInstrumentation s_instrumentation = null;
     
@@ -239,7 +248,7 @@ public class Collectd extends AbstractServiceDaemon implements
         // make sure the instrumentation gets initialized
         instrumentation();
         //initialize and schedule collectors
-        instantiateCollectors();
+        instantiateCollectors(true);
         //listen to the events
         installMessageSelectors();
     }
@@ -368,14 +377,14 @@ public class Collectd extends AbstractServiceDaemon implements
         getScheduler().resume();
     }
 
-    private void scheduleInterfacesWithService(String svcName) {
+    private void scheduleInterfacesWithService(String svcName, boolean spreadFirstCollection) {
         instrumentation().beginScheduleInterfacesWithService(svcName);
         try {
         LOG.info("scheduleInterfacesWithService: svcName = {}", svcName);
 
         Collection<OnmsIpInterface> ifsWithServices = findInterfacesWithService(svcName);
         for (OnmsIpInterface iface : ifsWithServices) {
-            scheduleInterface(iface, svcName);
+            scheduleInterface(iface, svcName, spreadFirstCollection);
         }
         } finally {
             instrumentation().endScheduleInterfacesWithService(svcName);
@@ -440,6 +449,17 @@ public class Collectd extends AbstractServiceDaemon implements
     }
 
     private void scheduleInterface(OnmsIpInterface iface, String svcName) {
+        scheduleInterface(iface, svcName, false);
+    }
+
+    /**
+     * Schedules the data collection of a service on an interface.
+     *
+     * @param spreadFirstCollection true if Collectd schedules the existing services at startup. The first
+     *                              collection then gets a delay in the collection interval. Otherwise the first
+     *                              collection runs at once.
+     */
+    private void scheduleInterface(OnmsIpInterface iface, String svcName, boolean spreadFirstCollection) {
         
         final String ipAddress = str(iface.getIpAddress());
         if (ipAddress == null) {
@@ -489,8 +509,13 @@ public class Collectd extends AbstractServiceDaemon implements
                 // Add new collectable service to the collectable service list.
                 m_collectableServices.add(cSvc);
 
-                // Schedule the collectable service for immediate collection
-                getScheduler().schedule(0, cSvc.getReadyRunnable());
+                // Schedule the first collection. Spread the first collections of the existing services over the
+                // interval, so that they do not all run at once at startup.
+                final long firstDelay = spreadFirstCollection
+                        ? FirstRunOffset.of(iface.getNode().getId() + "/" + ipAddress + "/" + spec.getServiceName() + "/" + spec.getPackageName(),
+                                spec.getInterval(), SystemProperties.getLong(FIRST_COLLECTION_MAX_OFFSET_PROPERTY, FirstRunOffset.DEFAULT_MAX_OFFSET))
+                        : 0;
+                getScheduler().schedule(firstDelay, cSvc.getReadyRunnable());
 
                 LOG.debug("scheduleInterface: {}/{} collection, scheduled", iface, svcName);
             } catch (CollectionInitializationException e) {
@@ -991,7 +1016,7 @@ public class Collectd extends AbstractServiceDaemon implements
         }
 
         //Re-instantiate collectors
-        instantiateCollectors();
+        instantiateCollectors(false);
     }
 
     private void unscheduleNodeAndMarkForDeletion(Long nodeId) {
@@ -1496,7 +1521,7 @@ public class Collectd extends AbstractServiceDaemon implements
         return m_collectors.keySet();
     }
 
-    private void instantiateCollectors() {
+    private void instantiateCollectors(boolean spreadFirstCollection) {
         LOG.debug("instantiateCollectors: Loading collectors");
         /*
          * Load up an instance of each collector from the config
@@ -1523,7 +1548,7 @@ public class Collectd extends AbstractServiceDaemon implements
                 if(currentSessionID != sessionID.get()) { //prevent schedule the same collector twice
                     return;
                 }
-                getScheduler().schedule(0, scheduleCollector(svcName));
+                getScheduler().schedule(0, scheduleCollector(svcName, spreadFirstCollection));
             });
             if(!collectorFuture.isDone()) {
                 LOG.warn("The collector {} with class {} is not available yet. Services that use it will not be collected until it is available. Remove it from collectd-configuration.xml if it is no longer installed.", svcName, collector.getClassName());
@@ -1534,7 +1559,7 @@ public class Collectd extends AbstractServiceDaemon implements
         setSchedulingCompleted(true);
     }
 
-    private ReadyRunnable scheduleCollector(String svcName) {
+    private ReadyRunnable scheduleCollector(String svcName, boolean spreadFirstCollection) {
         ReadyRunnable runnable= new ReadyRunnable() {
 
             @Override
@@ -1543,7 +1568,7 @@ public class Collectd extends AbstractServiceDaemon implements
                     m_transTemplate.execute(new TransactionCallbackWithoutResult() {
                         @Override
                         protected void doInTransactionWithoutResult(TransactionStatus transactionStatus) {
-                            scheduleInterfacesWithService(svcName);
+                            scheduleInterfacesWithService(svcName, spreadFirstCollection);
                         }
                     });
                 });

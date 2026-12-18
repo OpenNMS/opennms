@@ -142,6 +142,16 @@ public class Schedule {
         schedule(0);
     }
 
+    /**
+     * Schedules the first run after a delay.
+     *
+     * @param initialDelay the delay of the first run in milliseconds
+     */
+    public void scheduleAfter(final long initialDelay) {
+        m_scheduled = true;
+        schedule(initialDelay);
+    }
+
     private void schedule(long interval) {
         if (interval >= 0 && m_scheduled)
             m_timer.schedule(interval, new ScheduleEntry(++m_currentExpirationCode));
