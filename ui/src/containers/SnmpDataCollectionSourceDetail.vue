@@ -229,20 +229,21 @@ const isProfilesDrawerVisible = ref(false)
 const mode = ref<CreateEditMode>(CreateEditMode.Edit)
 const isCreateMode = computed(() => mode.value === CreateEditMode.Create)
 
+// Only the route's own source: the store outlives the page and still holds the last one until the fetch lands.
+const loadedName = computed(() => {
+  const source = store.selectedCollectionSource
+
+  return !isCreateMode.value && source && String(source.id) === String(route.params.id) ? source.name : null
+})
+
 const heading = computed(() => {
   if (isCreateMode.value) {
     return 'Create New Source'
   }
-  const name = store.selectedCollectionSource?.name
-  return name ? `Source Details for ${name}` : 'Source Details'
+  return loadedName.value ? `Source Details for ${loadedName.value}` : 'Source Details'
 })
 
-// Only the route's own source: the store outlives the page and still holds the last one until the fetch lands.
-usePageTitle(() => {
-  const source = store.selectedCollectionSource
-
-  return !isCreateMode.value && source && String(source.id) === String(route.params.id) ? source.name : null
-}, () => isCreateMode.value ? 'Create SNMP Data Collection Source' : null)
+usePageTitle(() => loadedName.value, () => isCreateMode.value ? 'Create SNMP Data Collection Source' : null)
 const localSourceName = ref('')
 const sourceNameError = ref('')
 const profilesError = ref('')

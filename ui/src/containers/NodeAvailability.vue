@@ -59,36 +59,30 @@ const loadNode = (id: string) => nodeStore.getNodeById({ id } as Node)
 const { lookupValue, pageState, followRoute } = useNodeRouteResolution(() => props.id ?? '', nodeAvailabilityRoute, loadNode)
 
 // Only the route's own node: on a move to another node the store still holds the last one until the fetch lands.
-usePageTitle(() => {
+// The store starts with an empty node object, so the label is what says the fetch has landed.
+const loadedNode = computed(() => {
   const node = nodeStore.node
 
-  return pageState.value === 'node' && node?.label && String(node.id) === props.id ? node.label : null
+  return pageState.value === 'node' && node?.label && String(node.id) === props.id ? node : null
 })
+
+usePageTitle(() => loadedNode.value?.label ?? null)
 
 const heading = computed<string>(() => {
-  if (pageState.value !== 'node') {
-    return 'Availability'
-  }
+  const node = loadedNode.value
 
-  // The store starts with an empty node object, so the label is what says the fetch has landed.
-  const node = nodeStore.node
-
-  return node?.label ? `Availability for ${node.label} (ID: ${node.id})` : 'Availability for'
+  return node ? `Availability for ${node.label} (ID: ${node.id})` : 'Availability'
 })
 
-const crumbs = computed<PageCrumb[]>(() => {
-  const node = nodeStore.node
-
-  return [
-    { label: 'Nodes', to: '/nodes' },
-    // An empty id cannot fill the route's param, and has no node to go back to: the crumb is then plain text.
-    {
-      label: pageState.value === 'node' && node?.label && String(node.id) === props.id ? node.label : 'Node Details',
-      to: lookupValue.value ? nodeDetailsRoute(lookupValue.value) : undefined
-    },
-    { label: 'Availability' }
-  ]
-})
+const crumbs = computed<PageCrumb[]>(() => [
+  { label: 'Nodes', to: '/nodes' },
+  // An empty id cannot fill the route's param, and has no node to go back to: the crumb is then plain text.
+  {
+    label: loadedNode.value?.label ?? 'Node Details',
+    to: lookupValue.value ? nodeDetailsRoute(lookupValue.value) : undefined
+  },
+  { label: 'Availability' }
+])
 </script>
 
 <style lang="scss" scoped>

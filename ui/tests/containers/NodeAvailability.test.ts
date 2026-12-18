@@ -99,11 +99,21 @@ describe('NodeAvailability.vue', () => {
     expect(wrapper.find('[data-test=page-title]').text()).toBe('Availability for srv-42 (ID: 42)')
   })
 
-  it('leaves the heading unnamed while the node is still being fetched', async () => {
+  it('shows a plain heading while the node is still being fetched', async () => {
     const { wrapper } = mountComponent('42')
     await flushPromises()
 
-    expect(wrapper.find('[data-test=page-title]').text()).toBe('Availability for')
+    expect(wrapper.find('[data-test=page-title]').text()).toBe('Availability')
+  })
+
+  it('does not name the last node while the route\'s own node loads', async () => {
+    const { wrapper, nodeStore } = mountComponent('42')
+    nodeStore.node = { id: '7', label: 'srv-7' } as any
+    await flushPromises()
+
+    expect(wrapper.find('[data-test=page-title]').text()).toBe('Availability')
+    const crumbs = wrapper.findComponent({ name: 'PageHeader' }).props('crumbs') as Array<{ label: string }>
+    expect(crumbs[1]!.label).toBe('Node Details')
   })
 
   it('leads through Nodes and the node\'s details to Availability', async () => {

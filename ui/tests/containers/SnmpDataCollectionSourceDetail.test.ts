@@ -216,6 +216,14 @@ describe('SnmpDataCollectionSourceDetail.vue', () => {
       expect(wrapper.get('[data-test="page-title"]').text()).toBe('Source Details')
     })
 
+    it('does not name the last source while the route\'s own source loads', async () => {
+      store.selectedCollectionSource = { ...mockCollectionSource, id: 2, name: 'Other Collection' }
+      await nextTick()
+
+      expect(wrapper.get('[data-test="page-title"]').text()).toBe('Source Details')
+      expect(pageItemName.value).toBeNull()
+    })
+
     it('puts the source name in the page title', () => {
       expect(pageItemName.value).toBe('Test Collection')
       expect(pageTitleOverride.value).toBeNull()
