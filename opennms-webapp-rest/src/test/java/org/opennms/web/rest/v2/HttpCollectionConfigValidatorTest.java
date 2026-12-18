@@ -130,6 +130,17 @@ public class HttpCollectionConfigValidatorTest {
         assertMessage(collection, "every header needs a name and a value.");
         url.setHeaders(null);
 
+        // an empty value is valid: the schema accepts it, and imported configurations have them
+        parameter.setValue("");
+        url.setParameters(List.of(parameter));
+        final HttpHeaderDto header = new HttpHeaderDto();
+        header.setName("Accept");
+        header.setValue("");
+        url.setHeaders(List.of(header));
+        assertNull(HttpCollectionConfigValidator.validateCollection(collection));
+        url.setParameters(null);
+        url.setHeaders(null);
+
         assertNull(HttpCollectionConfigValidator.validateCollection(collection));
     }
 

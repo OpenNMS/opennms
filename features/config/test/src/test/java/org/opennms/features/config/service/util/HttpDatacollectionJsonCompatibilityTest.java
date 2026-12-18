@@ -123,6 +123,32 @@ public class HttpDatacollectionJsonCompatibilityTest {
     }
 
     /**
+     * The schema requires the value of a parameter or header, but accepts an empty one. A configuration imported with
+     * one must still be written back, as every change through the REST API does.
+     */
+    @Test
+    public void emptyParameterAndHeaderValuesSurviveAWrite() throws IOException {
+        final String xml = "<http-datacollection-config xmlns=\"http://xmlns.opennms.org/xsd/config/http-datacollection\" rrdRepository=\"/rrd/\">"
+                + "<http-collection name=\"c\"><rrd step=\"300\"><rra>RRA:AVERAGE:0.5:1:10</rra></rrd>"
+                + "<uris><uri name=\"u\"><url path=\"/\">"
+                + "<parameters><parameter key=\"q\" value=\"\"/></parameters>"
+                + "<headers><header name=\"X-Empty\" value=\"\"/></headers>"
+                + "</url><attributes><attrib alias=\"a\" match-group=\"1\" type=\"gauge\"/></attributes></uri></uris>"
+                + "</http-collection></http-datacollection-config>";
+        final String importedJson = XsdHelper.getConverter(DEFINITION).xmlToJson(xml);
+        DEFINITION.validate(importedJson);
+        final HttpDatacollectionConfig config = ConfigConvertUtil.jsonToObject(importedJson, HttpDatacollectionConfig.class);
+
+        final String written = ConfigConvertUtil.objectToJson(config);
+        DEFINITION.validate(written);
+
+        final HttpDatacollectionConfig back = ConfigConvertUtil.jsonToObject(written, HttpDatacollectionConfig.class);
+        assertThat(back, equalTo(config));
+        assertThat(back.getHttpCollection().get(0).getUris().get(0).getUrl().getParameters().get(0).getValue(), equalTo(""));
+        assertThat(back.getHttpCollection().get(0).getUris().get(0).getUrl().getHeaders().get(0).getValue(), equalTo(""));
+    }
+
+    /**
      * The schema allows type names (e.g. timeticks) that {@link AttributeType} doesn't know. Reading them
      * must fail like the XML adapter does instead of leaving the type null for the collector to trip over.
      */

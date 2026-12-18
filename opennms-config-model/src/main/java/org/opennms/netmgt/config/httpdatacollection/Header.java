@@ -33,6 +33,7 @@ import javax.xml.bind.annotation.XmlType;
 import org.opennms.core.xml.ValidateUsing;
 import org.opennms.netmgt.config.utils.ConfigUtils;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
@@ -52,6 +53,8 @@ public class Header implements Serializable {
     @JsonProperty("name")
     @XmlAttribute(name = "name", required = true)
     protected String m_name;
+    // also when empty: the schema requires the attribute, and Config Management drops empty strings by default
+    @JsonInclude(JsonInclude.Include.ALWAYS)
     @JsonProperty("value")
     @XmlAttribute(name = "value", required = true)
     protected String m_value;
@@ -76,7 +79,7 @@ public class Header implements Serializable {
     }
 
     public void setValue(final String value) {
-        m_value = ConfigUtils.assertNotEmpty(value, "value");
+        m_value = ConfigUtils.assertNotNull(value, "value");
     }
 
     @Override

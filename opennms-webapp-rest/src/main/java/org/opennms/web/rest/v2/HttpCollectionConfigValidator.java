@@ -220,14 +220,14 @@ public abstract class HttpCollectionConfigValidator {
         }
         if (url.getParameters() != null) {
             for (final ParameterDto parameter : url.getParameters()) {
-                if (parameter == null || isBlank(parameter.getKey()) || isBlank(parameter.getValue())) {
+                if (parameter == null || isBlank(parameter.getKey()) || parameter.getValue() == null) {
                     return "every parameter needs a key and a value.";
                 }
             }
         }
         if (url.getHeaders() != null) {
             for (final HttpHeaderDto header : url.getHeaders()) {
-                if (header == null || isBlank(header.getName()) || isBlank(header.getValue())) {
+                if (header == null || isBlank(header.getName()) || header.getValue() == null) {
                     return "every header needs a name and a value.";
                 }
             }

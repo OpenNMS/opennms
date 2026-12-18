@@ -174,11 +174,12 @@ export const validateUri = (uri: HttpUri, otherUriNames: string[] = []): HttpUri
     }
   }
 
-  if ((url.parameters ?? []).some(parameter => isBlank(parameter.key) || isBlank(parameter.value))) {
+  // an empty value is valid: the schema accepts it, and imported configurations have them
+  if ((url.parameters ?? []).some(parameter => isBlank(parameter.key) || parameter.value == null)) {
     errors.parameters = 'Every parameter needs a key and a value.'
   }
 
-  if ((url.headers ?? []).some(header => isBlank(header.name) || isBlank(header.value))) {
+  if ((url.headers ?? []).some(header => isBlank(header.name) || header.value == null)) {
     errors.headers = 'Every header needs a name and a value.'
   }
 

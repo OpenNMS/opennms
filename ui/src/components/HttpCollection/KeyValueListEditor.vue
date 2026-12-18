@@ -22,7 +22,6 @@
           :modelValue="entry.value"
           :inputId="`${idPrefix}-value-${index}`"
           :data-test="`${idPrefix}-value-${index}`"
-          :invalid="!entry.value?.trim()"
           toggleMask
           fluid
           @update:modelValue="onUpdate(index, 'value', $event)"
@@ -32,7 +31,6 @@
           :modelValue="entry.value"
           :inputId="`${idPrefix}-value-${index}`"
           :data-test="`${idPrefix}-value-${index}`"
-          :invalid="!entry.value?.trim()"
           fluid
           @update:modelValue="onUpdate(index, 'value', $event)"
         />

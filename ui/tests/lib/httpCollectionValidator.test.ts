@@ -51,7 +51,7 @@ describe('httpCollectionValidator', () => {
     invalid.url.path = ''
     invalid.url.port = 70000
     invalid.url.responseRange = '399-100'
-    invalid.url.headers = [{ name: 'Accept', value: '' }]
+    invalid.url.headers = [{ name: ' ', value: 'text/plain' }]
     invalid.url.parameters = [{ key: '', value: 'x' }]
 
     const errors = validateUri(invalid)
@@ -60,6 +60,16 @@ describe('httpCollectionValidator', () => {
     expect(errors.responseRange).toBeTruthy()
     expect(errors.headers).toBeTruthy()
     expect(errors.parameters).toBeTruthy()
+  })
+
+  test('accepts an empty parameter or header value', () => {
+    const valid = uri()
+    valid.url.headers = [{ name: 'Accept', value: '' }]
+    valid.url.parameters = [{ key: 'q', value: '' }]
+
+    const errors = validateUri(valid)
+    expect(errors.headers).toBeUndefined()
+    expect(errors.parameters).toBeUndefined()
   })
 
   test('refuses a uri name used twice in the collection', () => {
