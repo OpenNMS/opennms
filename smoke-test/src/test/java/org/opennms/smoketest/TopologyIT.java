@@ -244,7 +244,7 @@ public class TopologyIT extends OpenNMSSeleniumIT {
                     new WebDriverWait(testCase.getDriver(), Duration.ofSeconds(10))
                             .until(ExpectedConditions.visibilityOfElementLocated(By.xpath(CONTEXT_MENU_POPUP_XPATH)));
                     return new ContextMenu(testCase);
-                } catch (TimeoutException | StaleElementReferenceException e) {
+                } catch (TimeoutException | StaleElementReferenceException | NoSuchElementException e) {
                     if (attempt >= DEFAULT_MENU_RETRIES) {
                         throw e;
                     }

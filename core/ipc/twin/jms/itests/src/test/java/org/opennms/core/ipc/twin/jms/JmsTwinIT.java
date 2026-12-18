@@ -194,6 +194,7 @@ public class JmsTwinIT extends CamelBlueprintTest {
 
         final var session = this.publisher.register("test", String.class);
         session.publish("Test1");
+        await().until(tracker::getLog, hasItems("Test1"));
         session.publish("Test2");
 
         await().until(tracker::getLog, hasItems("Test1", "Test2"));
