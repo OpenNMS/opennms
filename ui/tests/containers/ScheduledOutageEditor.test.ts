@@ -156,7 +156,7 @@ describe('ScheduledOutageEditor.vue', () => {
     expect(saveScheduledOutage).toHaveBeenCalledWith({
       name: 'nightly', type: 'daily', time: [{ begins: '01:00:00', ends: '02:00:00' }], node: [{ id: 5 }], interface: []
     })
-    expect(push).toHaveBeenCalledWith({ path: '/scheduled-outages' })
+    expect(push).toHaveBeenCalledWith({ name: 'Scheduled Outages' })
   })
 
   it('refuses to save without a selection or a time span', async () => {
@@ -254,7 +254,7 @@ describe('ScheduledOutageEditor.vue', () => {
   it('redirects to the list when no name is given', async () => {
     query = {}
     await mountPage()
-    expect(replace).toHaveBeenCalledWith({ path: '/scheduled-outages' })
+    expect(replace).toHaveBeenCalledWith({ name: 'Scheduled Outages' })
   })
 
   describe('editing actions', () => {
@@ -372,7 +372,7 @@ describe('ScheduledOutageEditor.vue', () => {
         ['threshd', 'nightly', 'mib2', true]
       ])
       expect(setNotificationMembership).toHaveBeenCalledWith('nightly', true)
-      expect(push).toHaveBeenCalledWith({ path: '/scheduled-outages' })
+      expect(push).toHaveBeenCalledWith({ name: 'Scheduled Outages' })
     })
 
     it('keeps the form open with an error when the save fails', async () => {
@@ -497,7 +497,7 @@ describe('ScheduledOutageEditor.vue', () => {
       await flushPromises()
       await wrapper.find('[data-test="save"]').trigger('click')
       await flushPromises()
-      expect(push).toHaveBeenCalledWith({ path: '/scheduled-outages' })
+      expect(push).toHaveBeenCalledWith({ name: 'Scheduled Outages' })
       expect(leaveGuard?.()).toBe(true)
     })
 
@@ -509,7 +509,7 @@ describe('ScheduledOutageEditor.vue', () => {
 
       expect(backLinkTo(wrapper)).toEqual({ name: 'Scheduled Outages' })
       await wrapper.find('[data-test="cancel-bottom"]').trigger('click')
-      expect(push).toHaveBeenLastCalledWith({ path: '/scheduled-outages' })
+      expect(push).toHaveBeenLastCalledWith({ name: 'Scheduled Outages' })
       expect(push).toHaveBeenCalledTimes(1)
 
       // the router runs onBeforeRouteLeave on those navigations (stubbed here, so run it as the router

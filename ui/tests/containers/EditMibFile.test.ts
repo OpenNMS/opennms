@@ -30,11 +30,11 @@ import EditMibFile from '@/containers/EditMibFile.vue'
 import { getMibFileContent } from '@/services/mibCompilerService'
 import { pageItemName } from '@/composables/usePageTitle'
 
-const route = vi.hoisted(() => ({ query: {} as Record<string, string> }))
+const { route, push } = vi.hoisted(() => ({ route: { query: {} as Record<string, string> }, push: vi.fn() }))
 
 vi.mock('vue-router', () => ({
   useRoute: () => route,
-  useRouter: () => ({ push: vi.fn() })
+  useRouter: () => ({ push })
 }))
 
 vi.mock('@/services/mibCompilerService', () => ({
@@ -78,6 +78,14 @@ describe('EditMibFile.vue', () => {
     expect(header.props('back')).toEqual({ label: 'SNMP MIB Compiler', to: { name: 'MIB Compiler' }})
     expect(header.props('crumbs')).toBeUndefined()
     expect(wrapper.get('[data-test=page-title]').text()).toBe('Edit CISCO-SMI.mib')
+  })
+
+  it('goes back to the MIB Compiler by its route name on Cancel', async () => {
+    await mountPage()
+
+    await wrapper.get('[data-test=cancel-button]').trigger('click')
+
+    expect(push).toHaveBeenCalledWith({ name: 'MIB Compiler' })
   })
 
   it('titles the page without a dangling Edit when there is no file name', async () => {

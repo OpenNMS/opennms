@@ -195,7 +195,7 @@ describe('GraphCollectionEditor.vue', () => {
       ]
     }, '"v1"')
     expect(showSnackBar).toHaveBeenCalledWith({ msg: 'Saved "Core (edited)".' })
-    expect(push).toHaveBeenCalledWith('/graph-collections/4')
+    expect(push).toHaveBeenCalledWith({ name: 'GraphCollectionView', params: { id: 4 }})
   })
 
   it('edits one graph in place through the picker', async () => {
@@ -258,7 +258,7 @@ describe('GraphCollectionEditor.vue', () => {
     await wrapper.find('[data-test="save"]').trigger('click')
     await flushPromises()
     expect(createGraphCollection).toHaveBeenCalledWith({ title: 'Fresh', showTimespanButton: false, showGraphtypeButton: false, graphsPerLine: 0, graphs: [] })
-    expect(push).toHaveBeenCalledWith('/graph-collections/11')
+    expect(push).toHaveBeenCalledWith({ name: 'GraphCollectionView', params: { id: 11 }})
   })
 
   it('starts a copy from a stored collection without its id or ETag', async () => {
@@ -335,7 +335,7 @@ describe('GraphCollectionEditor.vue', () => {
     await wrapper.find('[data-test="stale-overwrite"]').trigger('click')
     await flushPromises()
     expect(updateGraphCollection).toHaveBeenLastCalledWith(4, expect.objectContaining({ title: 'Mine' }), null)
-    expect(push).toHaveBeenCalledWith('/graph-collections/4')
+    expect(push).toHaveBeenCalledWith({ name: 'GraphCollectionView', params: { id: 4 }})
   })
 
   it('reloads the server version on request and drops the local edits', async () => {
@@ -384,7 +384,7 @@ describe('GraphCollectionEditor.vue', () => {
     await wrapper.find('[data-test="title"]').setValue('Changed')
     await wrapper.find('[data-test="save"]').trigger('click')
     await flushPromises()
-    expect(push).toHaveBeenCalledWith('/graph-collections/4')
+    expect(push).toHaveBeenCalledWith({ name: 'GraphCollectionView', params: { id: 4 }})
     expect(leaveGuards[0]()).toBe(true)
   })
 

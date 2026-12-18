@@ -123,6 +123,18 @@ describe('ThresholdGroupDetail.vue', () => {
     expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/my%20group/edit')
   })
 
+  it('returns to the Threshold Groups tab after a delete', async () => {
+    store.deleteGroup = vi.fn().mockResolvedValue(ok)
+
+    const wrapper = mountComponent()
+    await wrapper.findComponent(ThresholdGroupHeader).vm.$emit('delete')
+    await wrapper.findComponent({ name: 'OnmsConfirmationDialog' }).vm.$emit('ok')
+    await flushPromises()
+
+    expect(store.deleteGroup).toHaveBeenCalledWith('mib2', undefined)
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Configuration', query: { tab: 'groups' }})
+  })
+
   it('titles the page with the group name, under the Threshold Configuration trail', () => {
     const wrapper = mountComponent()
 

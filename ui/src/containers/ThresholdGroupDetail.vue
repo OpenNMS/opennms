@@ -55,7 +55,7 @@ import PageHeader from '@/components/Layout/PageHeader.vue'
 import ThresholdDefinitionTable from '@/components/ThresholdConfiguration/Group/ThresholdDefinitionTable.vue'
 import ThresholdGroupHeader from '@/components/ThresholdConfiguration/Group/ThresholdGroupHeader.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
-import { detailCrumbs, groupEditPath, nameFromParam } from '@/lib/thresholdRoutes'
+import { GROUPS_TAB_LOCATION, detailCrumbs, groupEditPath, nameFromParam } from '@/lib/thresholdRoutes'
 import { ThresholdDefinitionKind } from '@/lib/thresholdValidator'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import { OnmsConfirmationDialog } from '@opennms/onms-ui'
@@ -92,7 +92,7 @@ const onDeleteGroup = async () => {
   const result = await store.deleteGroup(groupName.value, store.currentGroup?.version)
 
   if (report(result, 'Threshold group deleted.')) {
-    router.push('/threshold-config')
+    router.push(GROUPS_TAB_LOCATION)
   }
 }
 </script>

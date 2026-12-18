@@ -238,7 +238,7 @@ const showTimeError = computed(() => submitted.value && !hasTimes.value)
 
 onMounted(async () => {
   if (!name) {
-    router.replace({ path: '/scheduled-outages' })
+    router.replace({ name: 'Scheduled Outages' })
     return
   }
   const nameProblem = outageNameProblem(name)
@@ -527,7 +527,7 @@ const applyMembershipChanges = async () => {
 }
 
 const goBack = () => {
-  router.push({ path: '/scheduled-outages' })
+  router.push({ name: 'Scheduled Outages' })
 }
 
 const clone = (a: OutageApplicability): OutageApplicability => ({

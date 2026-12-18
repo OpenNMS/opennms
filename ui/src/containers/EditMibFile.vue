@@ -68,7 +68,7 @@ const onEditorInit = (editor: { setFontSize: (size: number) => void }) => {
 }
 
 const goBack = () => {
-  router.push('/mib-compiler')
+  router.push({ name: 'MIB Compiler' })
 }
 
 const save = async () => {

@@ -453,7 +453,7 @@ const save = async (overwrite = false) => {
     // the leave guard refuses to leave mid-save, so the save is over before the navigation
     saving.value = false
     const savedId = result.payload?.collection.id ?? Number(props.id)
-    router.push(`/graph-collections/${savedId}`)
+    router.push({ name: 'GraphCollectionView', params: { id: savedId }})
   })
   saving.value = false
 }
