@@ -24,6 +24,7 @@ package org.opennms.smoketest.rest;
 import io.restassured.RestAssured;
 import io.restassured.filter.log.RequestLoggingFilter;
 import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Before;
@@ -119,16 +120,16 @@ public class SituationRestServicesIT {
                 .then()
                 .statusCode(200);
 
-        situationId = given()
-                .accept(ContentType.JSON)
-                .queryParam("limit", 2)
-                .queryParam("offset", 0)
-                .when()
-                .get("/situations")
-                .then()
-                .statusCode(200)
-                .body("alarm.size()", equalTo(1))
-                .extract().path("alarm[0].id");
+        // The situation alarm is created asynchronously from the event that the create request sends.
+        final Response situations = await().atMost(2, TimeUnit.MINUTES).pollInterval(1, TimeUnit.SECONDS)
+                .until(() -> given()
+                                .accept(ContentType.JSON)
+                                .queryParam("limit", 2)
+                                .queryParam("offset", 0)
+                                .when()
+                                .get("/situations"),
+                        response -> response.statusCode() == 200 && Integer.valueOf(1).equals(response.path("alarm.size()")));
+        situationId = situations.path("alarm[0].id");
 
         assertNotNull("Situation ID must be set", situationId);
     }
@@ -165,8 +166,8 @@ public class SituationRestServicesIT {
                 .then()
                 .statusCode(200);
 
-        await().atMost(2, TimeUnit.MINUTES).until(() -> fetchRelatedCount() == beforeCount + 1);
-        assertEquals("Should add exactly one alarm", beforeCount + 1, fetchRelatedCount());
+        await("Should add exactly one alarm").atMost(2, TimeUnit.MINUTES)
+                .until(this::fetchRelatedCount, equalTo(beforeCount + 1));
     }
 
     @Test
@@ -197,8 +198,8 @@ public class SituationRestServicesIT {
                 .then()
                 .statusCode(200);
 
-        await().atMost(2, TimeUnit.MINUTES).until(() -> fetchRelatedCount() == beforeCount - 1);
-        assertEquals("Should remove exactly one alarm", beforeCount - 1, fetchRelatedCount());
+        await("Should remove exactly one alarm").atMost(2, TimeUnit.MINUTES)
+                .until(this::fetchRelatedCount, equalTo(beforeCount - 1));
     }
 
     @Test
