@@ -122,7 +122,7 @@ public interface NodeLinkRestApi {
                           "ospfRemRouterId": "loopback-004(router id:10.255.0.1)",
                           "ospfRemRouterUrl": "element/linkednode.jsp?node=1",
                           "ospfRemPort": "(10.10.1.1)",
-                          "ospfRemPortUrl": "element/interface.jsp?node=1&intf=10.10.1.1",
+                          "ospfRemPortUrl": "ui/index.html#/node/1/interface/10.10.1.1",
                           "ospfLinkInfo": "(mask:255.255.255.252)",
                           "ospfLinkCreateTime": "8/17/26, 5:20:39 PM",
                           "ospfLinkLastPollTime": "8/17/26, 5:20:39 PM"
@@ -248,7 +248,7 @@ public interface NodeLinkRestApi {
                         "ospfRemRouterId": "loopback-004(router id:10.255.0.1)",
                         "ospfRemRouterUrl": "element/linkednode.jsp?node=1",
                         "ospfRemPort": "(10.10.1.1)",
-                        "ospfRemPortUrl": "element/interface.jsp?node=1&intf=10.10.1.1",
+                        "ospfRemPortUrl": "ui/index.html#/node/1/interface/10.10.1.1",
                         "ospfLinkInfo": "(mask:255.255.255.252)",
                         "ospfLinkCreateTime": "8/17/26, 5:20:39 PM",
                         "ospfLinkLastPollTime": "8/17/26, 5:20:39 PM"

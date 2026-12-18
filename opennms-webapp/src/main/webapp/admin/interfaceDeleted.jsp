@@ -71,15 +71,13 @@
 %>
 
 <c:url var="nodeLink" value='<%= ElementConstants.NODE_DETAILS_URI + nodeId %>'/>
-<c:url var="interfaceLink" value="element/interface.jsp">
-  <c:param name="node" value="<%=String.valueOf(nodeId)%>"/>
-  <c:param name="intf" value="<%=WebSecurityUtils.sanitizeString(ipAddr)%>"/>
-</c:url>
+<%-- Deleted by ifIndex alone, there is no address to name the interface page by: link the node. --%>
+<c:set var="interfaceLink" value="<%= ipAddr == null ? ElementConstants.NODE_DETAILS_URI + nodeId : ElementConstants.ipInterfaceUri(String.valueOf(nodeId), ipAddr) %>"/>
 
 <%@ page import="org.opennms.web.utils.Bootstrap" %>
 <%@ page import="org.opennms.web.api.ElementConstants" %>
 <% Bootstrap.with(pageContext)
-          .headTitleText(ipAddr)
+          .headTitleText(ipAddr == null ? "ifIndex " + ifIndex : ipAddr)
           .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", "${nodeLink}")
           .breadcrumb("Interface", "${interfaceLink}")

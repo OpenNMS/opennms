@@ -244,7 +244,8 @@ const deleteView = async (id: string): Promise<boolean> => {
  * one normalized DiscoveredNeighbor[].
  *
  * The remote node id is not a first-class field on the wire; it is embedded
- * in the `...Url` fields (e.g. "element/linkednode.jsp?node=123"), so it is
+ * in the `...Url` fields (e.g. "element/linkednode.jsp?node=123" or
+ * "ui/index.html#/node/123/interface/10.0.0.1"), so it is
  * parsed out of whichever Url field carries it. Links whose remote node can't
  * be resolved to an id -- or that point back at the node itself -- are
  * dropped (they can't be placed or matched on the canvas), and a neighbor
@@ -260,7 +261,10 @@ const PROTOCOL_LINK_FIELDS: Array<{ field: string; type: DiscoveredLinkType }> =
   { field: 'bridgeLinkNodes', type: 'bridge' }
 ]
 
-const NODE_URL_RE = /node=(\d+)/
+// A legacy JSP URL names the node in its query ("element/linkednode.jsp?node=123"), a Vue URL in its
+// hash route ("ui/index.html#/node/123/interface/10.0.0.1"). Only a whole numeric id counts, so a
+// foreign id such as "23:abc" in a Vue route is not read as node 23.
+const NODE_URL_RE = /(?:[?&]node=|#\/node\/)(\d+)(?=$|[/&#])/
 // Field-name fragments (lowercased) that tend to carry a human-readable
 // remote node name across the various protocol DTOs.
 const REMOTE_LABEL_HINTS = ['reminfo', 'remsysname', 'cachedeviceid', 'remrouterid', 'neighsysid']

@@ -146,10 +146,7 @@
           <td ${acknowledgeEvent ? '' : 'colspan="3"'} class="${acknowledgeEvent ? 'col-3' : 'col-7'}">
             <% if( event.getIpAddress() != null ) { %>
               <% if( event.getNodeId() > 0 ) { %>
-                <c:url var="interfaceLink" value="element/interface.jsp">
-                  <c:param name="node" value="<%=String.valueOf(event.getNodeId())%>"/>
-                  <c:param name="intf" value="<%=event.getIpAddress()%>"/>
-                </c:url>
+                <c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(event.getNodeId()), event.getIpAddress()) %>"/>
                 <a href="${interfaceLink}"><%=event.getIpAddress()%></a>
               <% } else { %>
                 <%=event.getIpAddress()%>

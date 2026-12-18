@@ -187,10 +187,7 @@
           <td class="noWrap">
             <% if(outages[i].getIpAddress() != null ) { %>
               <% if( outages[i].getNodeId() != 0 ) { %>
-                <c:url var="interfaceLink" value="element/interface.jsp">
-                  <c:param name="node" value="<%=String.valueOf(outages[i].getNodeId())%>"/>
-                  <c:param name="intf" value="<%=outages[i].getIpAddress()%>"/>
-                </c:url>
+                <c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(outages[i].getNodeId()), outages[i].getIpAddress()) %>"/>
                 <a href="${interfaceLink}" title="More info on this interface"><%=outages[i].getIpAddress()%></a>
               <% } else { %>
                  <%=outages[i].getIpAddress()%>

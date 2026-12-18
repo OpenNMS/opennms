@@ -325,7 +325,7 @@ public class NodeIpInterfacePollingPackagesIT extends AbstractSpringJerseyRestTe
     }
 
     // The request reads the map Pollerd built: it runs no filter, and neither rebuilds the map nor
-    // flushes the filter cache, as element/interface.jsp did on every view.
+    // flushes the filter cache, as the legacy IP interface page did on every view.
     @Test
     public void testPollingPackagesRealConfigRunsNoFilter() throws Exception {
         useRealPollerConfig();

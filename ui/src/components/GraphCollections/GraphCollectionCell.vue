@@ -114,8 +114,8 @@ const props = defineProps<{
   canvasId: string
 }>()
 
-// The resource's label, linked the way the legacy view did it: to the node page when the
-// resource is a node, to the legacy page the server names otherwise, or not at all.
+// The resource's label, linked to the page the server names: through the router when that page is
+// in this app (a node, an IP interface), as a plain link to a legacy page otherwise, or not at all.
 const ResourceLink = (p: { resource: GraphCollectionResource }, { attrs }: { attrs: Record<string, unknown> }) => {
   const link = p.resource.link
   if (!link) {

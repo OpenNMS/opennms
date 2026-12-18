@@ -24,6 +24,8 @@ package org.opennms.smoketest.ui;
 import static org.awaitility.Awaitility.await;
 import static org.junit.Assert.assertEquals;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -41,9 +43,10 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
 /**
- * The Vue IP Interface page (NMS-20695): reached from Node Details, by the interface's own id, and
- * directly; its panels; its messages; and its Delete, as far as the confirmation. Also the page of a
- * scoped IPv6 address, whose '%' the URL path carries as '%25' (NMS-20733).
+ * The Vue IP Interface page (NMS-20695): reached from Node Details, by the interface's own id,
+ * directly, and through the legacy interface.jsp URL (NMS-20696); its panels; its messages; and its
+ * Delete, as far as the confirmation. Also the page of a scoped IPv6 address, whose '%' the URL path
+ * carries as '%25' (NMS-20733).
  */
 public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
     private static final String LABEL = "Test_Ip_Interface";
@@ -173,6 +176,33 @@ public class IpInterfaceDetailsIT extends OpenNMSSeleniumIT {
         final OnmsIpInterface ipInterface = stack.opennms().getRestClient().getInterface(CRITERIA, SCOPED_IP);
 
         assertEquals(SCOPED_IP, InetAddressUtils.str(ipInterface.getIpAddress()));
+    }
+
+    @Test
+    public void legacyUrlRedirectsToThePage() {
+        getDriver().get(getBaseUrlInternal() + "opennms/element/interface.jsp?node=" + nodeId + "&intf=" + IP);
+
+        waitForInterfacePage(IP);
+    }
+
+    @Test
+    public void legacyIdUrlRedirectsToThePage() {
+        getDriver().get(getBaseUrlInternal() + "opennms/element/interface.jsp?ipinterfaceid=" + ipInterfaceId);
+
+        waitForInterfacePage(IP);
+    }
+
+    /**
+     * The legacy URL carries a scoped address in its query; the redirect puts it in the Vue page's
+     * path, with the '%' as '%25'. The page must load that scope's interface, not the other one's.
+     */
+    @Test
+    public void legacyUrlRedirectsAScopedIpv6AddressToItsPage() {
+        getDriver().get(getBaseUrlInternal() + "opennms/element/interface.jsp?node=" + nodeId
+                + "&intf=" + URLEncoder.encode(SCOPED_IP, StandardCharsets.UTF_8));
+
+        waitForDataTest("ip-interface-status");
+        waitForInterfacePage(SCOPED_IP);
     }
 
     @Test

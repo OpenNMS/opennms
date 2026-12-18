@@ -55,16 +55,6 @@ public interface IfLabel {
     String getIfLabel(final int nodeId, final InetAddress ipAddr);
 
     /**
-     * <p>getIfLabelfromIfIndex</p>
-     *
-     * @param nodeId a int.
-     * @param ipAddr a {@link java.lang.String} object.
-     * @param ifIndex a int.
-     * @return a {@link java.lang.String} object.
-     */
-    String getIfLabelfromIfIndex(final int nodeId, final InetAddress ipAddr, final int ifIndex);
-
-    /**
      * Return the ifLabel as a string for the given node and ifIndex. Intended for
      * use with non-ip interfaces.
      *

@@ -54,12 +54,12 @@ import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsOutage;
 import org.opennms.netmgt.model.OnmsOutageCollection;
+import org.opennms.web.api.InterfaceAddresses;
 import org.opennms.web.rest.v2.model.NodeOutageTimelineDto;
 import org.opennms.web.rest.v2.model.NodeOutageTimelineEntryDto;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
-import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -309,7 +309,7 @@ public class OutageRestService extends AbstractDaoRestService<OnmsOutage,SearchB
         InetAddress interfaceAddress = null;
         if (ipAddress != null) {
             try {
-                interfaceAddress = IpAddressParam.parseLiteral(ipAddress);
+                interfaceAddress = InterfaceAddresses.parseLiteral(ipAddress);
             } catch (final IllegalArgumentException e) {
                 return Response.status(Status.BAD_REQUEST)
                         .type(MediaType.TEXT_PLAIN)
@@ -323,9 +323,9 @@ public class OutageRestService extends AbstractDaoRestService<OnmsOutage,SearchB
         }
         // Matched here, scope id included, and filtered below by the interface's id, so the 404 check
         // and the filter cannot disagree about which interface is meant.
-        final OnmsIpInterface iface = interfaceAddress == null ? null : IpAddressParam.findInterface(node, interfaceAddress);
+        final OnmsIpInterface iface = interfaceAddress == null ? null : InterfaceAddresses.findInterface(node, interfaceAddress);
         if (interfaceAddress != null && iface == null) {
-            final String ambiguity = IpAddressParam.ambiguity(node, interfaceAddress, ipAddress, Integer.toString(nodeId));
+            final String ambiguity = InterfaceAddresses.ambiguity(node, interfaceAddress, ipAddress, Integer.toString(nodeId));
             return ambiguity == null
                     ? Response.status(Status.NOT_FOUND).build()
                     : Response.status(Status.NOT_FOUND).type(MediaType.TEXT_PLAIN).entity(ambiguity).build();

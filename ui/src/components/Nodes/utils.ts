@@ -246,9 +246,9 @@ export const ipInterfaceRouteWithId = (
 }
 
 /**
- * The ipinterface.isManaged codes, spelled out. Labels are ElementUtil's m_interfaceStatusMap
- * (opennms-webapp/.../web/element/ElementUtil.java), which is the only place in the product that
- * turns these codes into words -- the column is an unconstrained char(1) with no enum behind it,
+ * The ipinterface.isManaged codes, spelled out. This is now the only place in the product that
+ * turns these codes into words (the labels came from ElementUtil's map for the legacy interface
+ * page, removed with that page) -- the column is an unconstrained char(1) with no enum behind it,
  * and OnmsIpInterface.isManaged() treats everything that is not 'M' as unmanaged.
  *
  * Who writes what: 'M' provisiond and the admin Manage action; 'U' a scan that found the

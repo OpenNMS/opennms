@@ -21,8 +21,10 @@
  */
 package org.opennms.web.api;
 
+import com.google.common.net.UrlEscapers;
+
 /**
- * Shared constants for links to network element pages.
+ * Shared constants and builders for links to network element pages.
  */
 public final class ElementConstants {
 
@@ -42,6 +44,51 @@ public final class ElementConstants {
      * as {@link #NODE_DETAILS_URI} is.
      */
     public static final String NODE_LIST_URI = "ui/index.html#/nodes";
+
+    /**
+     * The Vue page that finds an IP interface by its database id and replaces itself with the
+     * interface's page. Callers append the id, or use {@link #ipInterfaceByIdUri}. Relative to the webapp context root, as
+     * {@link #NODE_DETAILS_URI} is. {@code NodeResourceType} in opennms-dao keeps its own copy.
+     */
+    public static final String IP_INTERFACE_BY_ID_URI = "ui/index.html#/interface/";
+
+    /**
+     * The Vue IP interface page: {@code ui/index.html#/node/<node>/interface/<address>}, relative to
+     * the webapp context root. Each part is one path segment of the hash route, so reserved
+     * characters are escaped: a scoped IPv6 address's {@code %} becomes {@code %25}, which the Vue
+     * router decodes back. {@code :} is legal in a segment and stays.
+     * {@code NodeResourceType.ipInterfaceLink} in opennms-dao builds the same link.
+     *
+     * @param node the node id or {@code foreignSource:foreignId}; not null
+     * @param ipAddress the interface's address as stored, with an IPv6 scope if it has one; not null
+     */
+    public static String ipInterfaceUri(final String node, final String ipAddress) {
+        return nodeDetailsUri(node) + "/interface/" + segment(ipAddress);
+    }
+
+    /**
+     * The Vue node page for a node id or {@code foreignSource:foreignId}, escaped as one path segment
+     * as {@link #ipInterfaceUri} escapes it.
+     *
+     * @param node not null
+     */
+    public static String nodeDetailsUri(final String node) {
+        return NODE_DETAILS_URI + segment(node);
+    }
+
+    /**
+     * {@link #IP_INTERFACE_BY_ID_URI} for an id as a caller sent it, escaped as one path segment. An id
+     * that is not a number reaches the Vue page, which says it is invalid.
+     *
+     * @param ipInterfaceId not null
+     */
+    public static String ipInterfaceByIdUri(final String ipInterfaceId) {
+        return IP_INTERFACE_BY_ID_URI + segment(ipInterfaceId);
+    }
+
+    private static String segment(final String value) {
+        return UrlEscapers.urlPathSegmentEscaper().escape(value);
+    }
 
     private ElementConstants() {
     }

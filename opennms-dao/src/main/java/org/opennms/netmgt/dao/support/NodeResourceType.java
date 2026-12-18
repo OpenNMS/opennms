@@ -61,6 +61,22 @@ public final class NodeResourceType extends AbstractTopLevelResourceType {
      */
     public static final String NODE_DETAILS_URI = "ui/index.html#/node/";
 
+    /**
+     * The Vue page that finds an IP interface by its database id. Must match
+     * {@code org.opennms.web.api.ElementConstants.IP_INTERFACE_BY_ID_URI} (NodeDetailsUriTest).
+     */
+    public static final String IP_INTERFACE_BY_ID_URI = "ui/index.html#/interface/";
+
+    /**
+     * The Vue IP interface page for a node (id or foreignSource:foreignId) and an address as stored.
+     * Must build what {@code org.opennms.web.api.ElementConstants.ipInterfaceUri} builds
+     * (NodeDetailsUriTest): each part is one escaped path segment, so an IPv6 scope's '%' becomes %25.
+     */
+    public static String ipInterfaceLink(final String node, final String ipAddress) {
+        return NODE_DETAILS_URI + UrlEscapers.urlPathSegmentEscaper().escape(node)
+                + "/interface/" + UrlEscapers.urlPathSegmentEscaper().escape(ipAddress);
+    }
+
     /** Constant <code>s_emptyAttributeSet</code> */
     private static final Set<OnmsAttribute> s_emptyAttributeSet = Collections.unmodifiableSet(new HashSet<OnmsAttribute>());
 

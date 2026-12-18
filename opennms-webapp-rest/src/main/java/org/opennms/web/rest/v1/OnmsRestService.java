@@ -53,8 +53,8 @@ import org.opennms.netmgt.model.PrimaryTypeEditor;
 import org.opennms.netmgt.provision.persist.StringXmlCalendarPropertyEditor;
 import org.opennms.web.api.Authentication;
 import org.opennms.web.api.ISO8601DateEditor;
+import org.opennms.web.api.InterfaceAddresses;
 import org.opennms.web.api.RestUtils;
-import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.WriteOnlyPropertyGuard;
@@ -261,7 +261,7 @@ public class OnmsRestService {
     /**
      * The node's interface named by an {@code {ipAddress}} path value, looked up in the order every v1
      * interface endpoint uses: the address is checked before anything is read, then the node is looked up,
-     * then the interface with exactly that address and IPv6 scope ({@link IpAddressParam#findInterface}).
+     * then the interface with exactly that address and IPv6 scope ({@link org.opennms.web.api.InterfaceAddresses#findInterface}).
      *
      * @param ambiguousStatus the caller's status for a missing interface, used to answer an unscoped IPv6
      *     address that several of the node's interfaces share, with a message naming their scopes
@@ -273,7 +273,7 @@ public class OnmsRestService {
     protected static OnmsIpInterface findIpInterface(final NodeDao nodeDao, final String nodeCriteria, final String ipAddress, final Status ambiguousStatus) {
         final InetAddress address;
         try {
-            address = IpAddressParam.parseLiteral(ipAddress);
+            address = InterfaceAddresses.parseLiteral(ipAddress);
         } catch (final IllegalArgumentException e) {
             throw getException(Status.BAD_REQUEST, e.getMessage());
         }
@@ -281,9 +281,9 @@ public class OnmsRestService {
         if (node == null) {
             throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
         }
-        final OnmsIpInterface iface = IpAddressParam.findInterface(node, address);
+        final OnmsIpInterface iface = InterfaceAddresses.findInterface(node, address);
         if (iface == null) {
-            final String ambiguity = IpAddressParam.ambiguity(node, address, ipAddress, nodeCriteria);
+            final String ambiguity = InterfaceAddresses.ambiguity(node, address, ipAddress, nodeCriteria);
             if (ambiguity != null) {
                 throw getException(ambiguousStatus, ambiguity);
             }

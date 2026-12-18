@@ -585,8 +585,8 @@ describe('IpInterfacesTable.vue', () => {
     })
   })
 
-  // isManaged is an unconstrained char(1) with no enum behind it; the labels are ElementUtil's
-  // m_interfaceStatusMap, the only place in the product that turns these codes into words.
+  // isManaged is an unconstrained char(1) with no enum behind it; the labels are the ones the
+  // legacy interface page used, and the Vue map is now the only place that turns these codes into words.
   describe('Status column', () => {
     const mountRows = async (codes: Array<string | null>) => {
       nodeStore.ipInterfaces = codes.map((isManaged, i) => ({

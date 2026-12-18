@@ -49,7 +49,7 @@
       <div class="card-body">
         <p>
         Service <a href="<c:url value='element/service.jsp?ifserviceid=${model.service.id}'/>">${fn:escapeXml(model.service.serviceName)}</a>
-        on interface <a href="<c:url value='element/interface.jsp?ipinterfaceid=${model.service.ipInterface.id}'/>">${model.service.ipAddressAsString}</a>
+        on interface <a href="<c:url value='${ElementConstants.IP_INTERFACE_BY_ID_URI}${model.service.ipInterface.id}'/>">${model.service.ipAddressAsString}</a>
         of node <a href="<c:url value='${ElementConstants.NODE_DETAILS_URI}${model.service.ipInterface.node.id}'/>">${fn:escapeXml(model.service.ipInterface.node.label)}</a>
         (node ID: ${model.service.ipInterface.node.id}) has ${fn:length(model.service.applications)} applications.
         </p>

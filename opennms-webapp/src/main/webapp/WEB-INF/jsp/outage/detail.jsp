@@ -90,10 +90,7 @@
           <td class="col-2">
             <% if( outage.getIpAddress() != null ) { %>
               <% if( outage.getNodeId() > 0 ) { %>
-                <c:url var="interfaceLink" value="element/interface.jsp">
-                  <c:param name="node" value="<%=String.valueOf(outage.getNodeId())%>"/>
-                  <c:param name="intf" value="<%=outage.getIpAddress()%>"/>
-                </c:url>
+                <c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(outage.getNodeId()), outage.getIpAddress()) %>"/>
                 <a href="${interfaceLink}"><%=outage.getIpAddress()%></a>
               <% } else { %>
                 <%=outage.getIpAddress()%>

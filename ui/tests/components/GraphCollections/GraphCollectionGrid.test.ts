@@ -31,7 +31,7 @@ const HOUR = 3600 * 1000
 const DAY = 24 * HOUR
 const END = Date.UTC(2026, 9, 16, 12, 0, 0)
 
-const node = { id: 'node[1]', label: 'rtr-01', typeName: 'node', typeLabel: 'Node', link: 'element/node.jsp?node=1' }
+const node = { id: 'node[1]', label: 'rtr-01', typeName: 'node', typeLabel: 'Node', link: 'ui/index.html#/node/1' }
 
 const graph = (index: number, over: Partial<ResolvedGraphCollectionGraph> = {}): ResolvedGraphCollectionGraph => ({
   index,
@@ -201,9 +201,15 @@ describe('graphCollectionTime', () => {
     expect(graphTimeFor(END - HOUR, END)).toMatchObject({ startTime: (END - HOUR) / 1000, endTime: END / 1000 })
   })
 
-  it('maps only the node page onto an SPA route', () => {
-    expect(spaRouteForLegacyLink('element/node.jsp?node=42')).toBe('/node/42')
+  it('maps links into the Vue app onto its routes, and leaves legacy pages alone', () => {
+    expect(spaRouteForLegacyLink('ui/index.html#/node/42')).toBe('/node/42')
+    expect(spaRouteForLegacyLink('ui/index.html#/node/42/interface/fe80::1%255')).toBe('/node/42/interface/fe80::1%255')
+    expect(spaRouteForLegacyLink('ui/index.html#/interface/7')).toBe('/interface/7')
+    expect(spaRouteForLegacyLink('/ui/index.html#/node/42')).toBe('/node/42')
+    expect(spaRouteForLegacyLink('ui/#/nodes?snmpifalias=eth%200&snmpMatchType=contains')).toBe('/nodes?snmpifalias=eth%200&snmpMatchType=contains')
     expect(spaRouteForLegacyLink('element/snmpinterface.jsp?node=1&ifindex=2')).toBeNull()
+    expect(spaRouteForLegacyLink('element/node.jsp?node=42')).toBeNull()
+    expect(spaRouteForLegacyLink('other/ui/index.html#/node/42')).toBeNull()
   })
 
   it('puts the CSV download in the cell header, driving the graph it draws', async () => {
