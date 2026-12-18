@@ -11,7 +11,7 @@ const mountTable = () => {
       plugins: [PrimeVue, createTestingPinia({ createSpy: vi.fn, stubActions: true })],
       directives: { 'onms-tooltip': {}},
       stubs: {
-        CategoryEditorDialog: true, CategoryNodesDialog: true, OnmsConfirmationDialog: true,
+        CategoryNodesDialog: true, OnmsConfirmationDialog: true,
         TableCard: { template: '<div><slot /></div>' }
       }
     }
@@ -51,12 +51,11 @@ describe('CategoriesTable.vue', () => {
     expect(ctx.wrapper.find('[data-test="about-button"]').exists()).toBe(false)
   })
 
-  it('opens the editor for a new category from the exposed openCreate', async () => {
-    const dialog = ctx.wrapper.findComponent({ name: 'CategoryEditorDialog' })
-    expect(dialog.props('visible')).toBe(false)
-    ;(ctx.wrapper.vm as unknown as { openCreate: () => void }).openCreate()
+  it('asks the page to edit a row\'s category', async () => {
+    const category = { name: 'Routers', description: 'core' }
+    ctx.store.categories = [category] as any
     await ctx.wrapper.vm.$nextTick()
-    expect(dialog.props('visible')).toBe(true)
-    expect(dialog.props('category')).toBeNull()
+    await ctx.wrapper.get('[data-test="edit-category-button"]').trigger('click')
+    expect(ctx.wrapper.emitted('edit')).toEqual([[category]])
   })
 })

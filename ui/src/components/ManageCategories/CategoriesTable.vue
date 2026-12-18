@@ -46,7 +46,7 @@
               :title="`Edit ${data.name}`"
               :aria-label="`Edit ${data.name}`"
               data-test="edit-category-button"
-              @click="openEditor(data)"
+              @click="emit('edit', data)"
             />
             <OnmsIconButton
               :icon="Delete"
@@ -62,7 +62,6 @@
     </OnmsTable>
   </TableCard>
 
-  <CategoryEditorDialog v-model:visible="showEditor" :category="categoryToEdit" />
   <CategoryNodesDialog v-model:visible="showNodes" :categoryId="actionCategoryId" :categoryName="actionCategoryName" />
   <OnmsConfirmationDialog
     :visible="showDeleteConfirmation"
@@ -92,17 +91,19 @@ import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
 import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
 import Nodes from '@opennms/onms-ui/icons/network/Nodes.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import CategoryEditorDialog from '@/components/ManageCategories/CategoryEditorDialog.vue'
 import CategoryNodesDialog from '@/components/ManageCategories/CategoryNodesDialog.vue'
 import { isPathAddressable } from '@/lib/adminValidation'
 import { useCategoryAdminStore } from '@/stores/categoryAdminStore'
 import { AdminCategory } from '@/types/categoryAdmin'
 
+// a row's Edit opens the page's editor dialog, which the page header's Add New Category also opens
+const emit = defineEmits<{
+  edit: [category: AdminCategory]
+}>()
+
 const store = useCategoryAdminStore()
 const { showToast } = useOnmsToast()
 
-const showEditor = ref(false)
-const categoryToEdit = ref<AdminCategory | null>(null)
 const showNodes = ref(false)
 const actionCategoryName = ref('')
 const actionCategoryId = ref<number | null>(null)
@@ -111,14 +112,6 @@ const categoryToDelete = ref<AdminCategory | null>(null)
 
 const emptyListContent = { msg: 'No surveillance categories found.' }
 const errorListContent = { msg: 'Could not load surveillance categories. Please retry.' }
-
-const openEditor = (category: AdminCategory | null) => {
-  categoryToEdit.value = category
-  showEditor.value = true
-}
-
-// the page header's Add New Category button opens the editor here, where the dialog lives
-defineExpose({ openCreate: () => openEditor(null) })
 
 const openNodes = (category: AdminCategory) => {
   actionCategoryName.value = category.name
