@@ -82,7 +82,7 @@ public class SyslogKafkaElasticsearchIT {
         final String sender = TestContainerUtils.getInternalIpAddress(stack.postgres());
 
         // Wait for the minion to show up
-        await().atMost(90, SECONDS).pollInterval(5, SECONDS)
+        await().atMost(90, SECONDS).pollInterval(1, SECONDS)
             .until(DaoUtils.countMatchingCallable(
                  stack.postgres().getDaoFactory().getDao(MinionDaoHibernate.class),
                  new CriteriaBuilder(OnmsMinion.class)
@@ -141,7 +141,7 @@ public class SyslogKafkaElasticsearchIT {
                 "}";
 
         try (JestClient client = factory.getObject()) {
-            with().pollInterval(15, SECONDS).await().atMost(5, MINUTES).until(() -> {
+            with().pollInterval(1, SECONDS).await().atMost(5, MINUTES).until(() -> {
                     LOG.debug("SEARCH QUERY: {}", queryString);
                     SearchResult response = client.execute(
                             new Search.Builder(queryString)

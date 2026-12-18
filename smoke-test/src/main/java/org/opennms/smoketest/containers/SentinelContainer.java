@@ -286,11 +286,25 @@ public class SentinelContainer extends GenericContainer<SentinelContainer> imple
 
         @Override
         protected void waitUntilReady() {
+            try {
+                waitUntilStarted();
+            } catch (RuntimeException e) {
+                // Testcontainers removes a container that fails to start, so keep its logs now.
+                try {
+                    container.retainLogsfNeeded("startup-failure-" + container.getContainerId().substring(0, 12), false);
+                } catch (RuntimeException logFailure) {
+                    e.addSuppressed(logFailure);
+                }
+                throw e;
+            }
+        }
+
+        private void waitUntilStarted() {
             LOG.info("Waiting for Sentinel health check...");
             RestHealthClient client = new RestHealthClient(container.getWebUrl(), Optional.of(ALIAS));
             await("waiting for good health check probe")
                     .atMost(5, MINUTES)
-                    .pollInterval(10, SECONDS)
+                    .pollInterval(1, SECONDS)
                     .failFast("container is no longer running", () -> !container.isRunning())
                     .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
                     .until(client::getProbeHealthResponse, containsString(client.getProbeSuccessMessage()));

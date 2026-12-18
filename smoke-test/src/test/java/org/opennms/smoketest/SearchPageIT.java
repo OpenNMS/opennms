@@ -52,7 +52,7 @@ public class SearchPageIT extends OpenNMSSeleniumIT {
 
     @Test
     public void testAllFormsArePresent() throws Exception {
-        await().atMost(20, SECONDS).pollInterval(5, SECONDS).until(() -> countElementsMatchingCss("form") == 12);
+        await().atMost(20, SECONDS).pollInterval(1, SECONDS).until(() -> countElementsMatchingCss("form") == 12);
 
         for (final String matchingElement : new String[] {
                 "input[@id='byname_nodename']",

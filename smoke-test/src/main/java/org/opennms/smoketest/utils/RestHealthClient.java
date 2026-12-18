@@ -25,6 +25,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -36,6 +38,9 @@ import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 
 import org.apache.commons.io.IOUtils;
+import org.opennms.smoketest.containers.OpenNMSContainer;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * Rest Health client used to verify HealCheck implementations statuses
@@ -49,6 +54,7 @@ public class RestHealthClient {
     private Client client;
 
     private final static String PROBE = "/rest/health/probe";
+    private final static String HEALTH = "/rest/health";
     private final static String SUCCESS_PROBE = "Everything is awesome";
     private final static String HEALTH_KEY = "Health";
 
@@ -99,4 +105,28 @@ public class RestHealthClient {
     }
 
     public String getProbeSuccessMessage(){return SUCCESS_PROBE;}
+
+    /**
+     * Returns true if the health probe reports success.
+     */
+    public boolean isProbeSuccess() {
+        return getProbeHealthResponse().contains(SUCCESS_PROBE);
+    }
+
+    /**
+     * Returns the status of the first health check whose description contains the given text, for example "Success".
+     * Returns an empty value if no health check matches. This call uses the credentials of the admin user.
+     */
+    public Optional<String> getStatus(final String description) throws IOException {
+        final String credentials = OpenNMSContainer.ADMIN_USER + ":" + OpenNMSContainer.ADMIN_PASSWORD;
+        final String json = getTargetFor(HEALTH).request(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8)))
+                .get(String.class);
+        for (final JsonNode response : OverlayUtils.jsonMapper.readTree(json).path("responses")) {
+            if (response.path("description").asText().contains(description)) {
+                return Optional.of(response.path("status").asText());
+            }
+        }
+        return Optional.empty();
+    }
 }
