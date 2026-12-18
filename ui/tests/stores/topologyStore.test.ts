@@ -339,7 +339,7 @@ describe('useTopologyStore - what is on screen', () => {
 
   it('narrows to the focus subgraph, which is what the canvas draws', () => {
     store.discoveredGraph = graph() as never
-    store.setFocusNode('placed-1')
+    store.setFocusNodes(['placed-1'])
     store.setSemanticZoomLevel(1)
     // Node 4 is two hops out, so it is off screen.
     expect(store.visibleNodeIds.sort((a, b) => a - b)).toEqual([1, 2, 3])
@@ -366,7 +366,7 @@ describe('useTopologyStore - what is on screen', () => {
       ]
     }
     store.discoveredGraph = wide as never
-    store.setFocusNode('placed-1')
+    store.setFocusNodes(['placed-1'])
     store.setSemanticZoomLevel(1)
 
     expect(store.isLargeGraphGated).toBe(true)
@@ -378,7 +378,7 @@ describe('useTopologyStore - what is on screen', () => {
 
   it('drops once the focus actually narrows the graph', () => {
     store.discoveredGraph = graph(3000) as never
-    store.setFocusNode('placed-1')
+    store.setFocusNodes(['placed-1'])
     store.setSemanticZoomLevel(1)
 
     expect(store.isLargeGraphGated).toBe(false)
@@ -394,7 +394,7 @@ describe('useTopologyStore - what is on screen', () => {
 
   it('a focus dismisses the gate too, and only the focus is polled', () => {
     store.discoveredGraph = graph(3000) as never
-    store.setFocusNode('placed-1')
+    store.setFocusNodes(['placed-1'])
     store.setSemanticZoomLevel(1)
     expect(store.isLargeGraphGated).toBe(false)
     expect(store.visibleNodeIds.sort((a, b) => a - b)).toEqual([1, 2, 3])
@@ -409,7 +409,7 @@ describe('useTopologyStore - what is on screen', () => {
     await flushPromises()
     vi.mocked(getNodeSeverities).mockClear()
 
-    store.setFocusNode('placed-1')
+    store.setFocusNodes(['placed-1'])
     store.setSemanticZoomLevel(1)
     await flushPromises()
 
@@ -419,7 +419,7 @@ describe('useTopologyStore - what is on screen', () => {
   it('polls status for what is on screen, not the whole graph', async () => {
     vi.mocked(getNodeSeverities).mockResolvedValue({})
     store.discoveredGraph = graph() as never
-    store.setFocusNode('placed-1')
+    store.setFocusNodes(['placed-1'])
     store.setSemanticZoomLevel(1)
 
     await store.refreshStatus()

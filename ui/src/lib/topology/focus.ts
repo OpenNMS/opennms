@@ -21,25 +21,64 @@
 ///
 
 import type { DiscoveredGraph } from '@/types/topology'
+import { nodeIdFromPlacedId, placedIdFor } from '@/lib/topology/nodeIds'
 
 /**
- * Reduce a discovered graph to a focus node plus everything within a given
- * number of hops (the legacy "Semantic Zoom Level"). This keeps the on-screen
- * node count bounded on large discovered topologies: pick a node of interest,
- * see its neighborhood, step the radius out as needed.
+ * Whether a focus names nothing in a graph that has nodes: a link from Node
+ * Details for a node with no discovered links, or a focus carried over to a
+ * topology none of its nodes are in.
+ */
+export const isFocusMissing = (graph: DiscoveredGraph, focus: readonly string[]): boolean => {
+  if (focus.length === 0 || graph.nodes.length === 0) {
+    return false
+  }
+  const wanted = new Set(focus)
+  return !graph.nodes.some(n => wanted.has(n.id))
+}
+
+/**
+ * The canvas ids of OpenNMS nodes in a graph: every vertex on each node, since
+ * a graph can put several on one. A node the graph does not hold keeps its
+ * `placed-` id, which names nothing there, so the focus still reads as missing.
+ */
+export const focusIdsForNodes = (graph: DiscoveredGraph | null, nodeIds: readonly number[]): string[] =>
+  nodeIds.flatMap((nodeId) => {
+    const ids = graph?.nodes.filter(n => n.nodeId === nodeId).map(n => n.id) ?? []
+    return ids.length > 0 ? ids : [placedIdFor(String(nodeId))]
+  })
+
+/** The OpenNMS nodes behind a focus, for carrying it to another graph, where canvas ids differ. */
+export const nodeIdsForFocus = (graph: DiscoveredGraph | null, focus: readonly string[]): number[] => {
+  const byId = new Map(graph?.nodes.map(n => [n.id, n.nodeId]) ?? [])
+  const nodeIds = focus
+    .map(id => byId.get(id) ?? nodeIdFromPlacedId(id))
+    .filter((id): id is number => typeof id === 'number')
+  return [...new Set(nodeIds)]
+}
+
+/**
+ * Reduce a discovered graph to its focus nodes plus everything within a given
+ * number of hops of any of them (the legacy "Semantic Zoom Level"). This keeps
+ * the on-screen node count bounded on large discovered topologies: pick the
+ * nodes of interest, see their neighborhoods, step the radius out as needed.
  *
- * Pure and non-mutating. Returns the same graph unchanged if the focus id
- * isn't present (e.g. it was filtered out by a prior focus) so callers can
- * treat "no/!invalid focus" as "show everything". hops <= 0 yields just the
- * focus node.
+ * Pure and non-mutating. With no focus the same graph is returned unchanged.
+ * Focus ids the graph does not hold are ignored; with none left nothing is
+ * drawn, since the whole graph would answer "where is this node" with a
+ * network it is not part of. hops <= 0 yields just the focus nodes.
  */
 export const focusSubgraph = (
   graph: DiscoveredGraph,
-  focusId: string | null,
+  focus: string | readonly string[] | null,
   hops: number
 ): DiscoveredGraph => {
-  if (focusId === null || !graph.nodes.some(n => n.id === focusId)) {
+  const wanted = new Set(focus === null ? [] : typeof focus === 'string' ? [focus] : focus)
+  if (wanted.size === 0) {
     return graph
+  }
+  const focusIds = graph.nodes.filter(n => wanted.has(n.id)).map(n => n.id)
+  if (focusIds.length === 0) {
+    return { ...graph, nodes: [], links: [] }
   }
 
   // Undirected adjacency over the node set (edges to unknown nodes ignored).
@@ -55,8 +94,8 @@ export const focusSubgraph = (
   }
 
   // BFS out to `hops` rings.
-  const reached = new Set<string>([focusId])
-  let frontier = [focusId]
+  const reached = new Set<string>(focusIds)
+  let frontier = focusIds
   for (let ring = 0; ring < Math.max(0, hops); ring++) {
     const next: string[] = []
     for (const u of frontier) {

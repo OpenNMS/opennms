@@ -50,7 +50,7 @@ import {
   type NodeIconsAndLocations
 } from '@/services/topologyService'
 import { buildSources, type TopologySourceOption } from '@/lib/topology/sources'
-import { focusSubgraph } from '@/lib/topology/focus'
+import { focusSubgraph, isFocusMissing } from '@/lib/topology/focus'
 import type { DeviceIconId } from '@/lib/topology/deviceIcons'
 import type { GeoPoint } from '@/lib/topology/geo'
 
@@ -283,12 +283,12 @@ export const useTopologyStore = defineStore('topologyStore', () => {
   const isDiscoveredLoading = ref<boolean>(false)
   const discoveredError = ref<boolean>(false)
   /**
-   * Focus + Semantic Zoom Level for discovered topologies: when a focus node
-   * is set, the canvas renders only that node plus everything within
-   * `semanticZoomLevel` hops, keeping large graphs legible. Null focus = show
-   * the whole graph. Both reset whenever a new source loads.
+   * Focus + Semantic Zoom Level for discovered topologies: with focus nodes
+   * set, the canvas renders only those nodes plus everything within
+   * `semanticZoomLevel` hops of any of them, keeping large graphs legible. No
+   * focus = show the whole graph. Both reset whenever a new source loads.
    */
-  const focusNodeId = ref<string | null>(null)
+  const focusNodeIds = ref<string[]>([])
   const semanticZoomLevel = ref<number>(2)
 
   /**
@@ -301,6 +301,11 @@ export const useTopologyStore = defineStore('topologyStore', () => {
   const renderAllAccepted = ref(false)
   const discoveredNodeCount = computed<number>(() => discoveredGraph.value?.nodes.length ?? 0)
 
+  /** A focus that names nothing in this graph; nothing is drawn then (see focusSubgraph). */
+  const focusMissing = computed<boolean>(() =>
+    discoveredGraph.value !== null && isFocusMissing(discoveredGraph.value, focusNodeIds.value)
+  )
+
   /**
    * What the canvas would draw for the current focus and zoom level, before the
    * gate is consulted. Separate from visibleNodeIds so the gate can be decided
@@ -308,7 +313,7 @@ export const useTopologyStore = defineStore('topologyStore', () => {
    */
   const renderedGraph = computed<DiscoveredGraph | null>(() =>
     discoveredGraph.value
-      ? focusSubgraph(discoveredGraph.value, focusNodeId.value, semanticZoomLevel.value)
+      ? focusSubgraph(discoveredGraph.value, focusNodeIds.value, semanticZoomLevel.value)
       : null
   )
 
@@ -604,7 +609,7 @@ export const useTopologyStore = defineStore('topologyStore', () => {
   ): Promise<DiscoveredGraph | false> => {
     isDiscoveredLoading.value = true
     discoveredError.value = false
-    focusNodeId.value = null
+    focusNodeIds.value = []
     renderAllAccepted.value = false // each load re-arms the large-graph gate
     try {
       const graph = await loadDiscoveredGraph(source)
@@ -634,11 +639,15 @@ export const useTopologyStore = defineStore('topologyStore', () => {
     placedNodeIds.value = new Set()
     discoveredGraph.value = null
     discoveredError.value = false
-    focusNodeId.value = null
+    focusNodeIds.value = []
   }
 
-  const setFocusNode = (id: string | null) => {
-    focusNodeId.value = id
+  /** Replace the focus. Duplicates are dropped; an unchanged list is left alone so watchers stay quiet. */
+  const setFocusNodes = (ids: readonly string[]) => {
+    const next = [...new Set(ids)]
+    if (next.length !== focusNodeIds.value.length || next.some((id, i) => id !== focusNodeIds.value[i])) {
+      focusNodeIds.value = next
+    }
   }
 
   // Clamp to a sane range so the stepper can't go negative or absurdly high.
@@ -954,11 +963,11 @@ export const useTopologyStore = defineStore('topologyStore', () => {
     discoveredGraph,
     isDiscoveredLoading,
     discoveredError,
-    focusNodeId,
+    focusNodeIds,
     semanticZoomLevel,
     loadDiscoveredSource,
     clearDiscovered,
-    setFocusNode,
+    setFocusNodes,
     setSemanticZoomLevel,
     severities,
     selectedIds,
@@ -1030,6 +1039,8 @@ export const useTopologyStore = defineStore('topologyStore', () => {
     loadNodeCategories,
     visibleNodeIds,
     discoveredNodeCount,
+    focusMissing,
+    renderedGraph,
     isLargeGraphGated,
     acceptRenderAll,
     toggleSelection,
