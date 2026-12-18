@@ -246,6 +246,29 @@ describe('PageHeader', () => {
       { global: { plugins: [PrimeVue, router], stubs: { RouterLink: RouterLinkStub }}}
     )
 
+    it('lets a trail too short to fold shrink its crumbs instead', async () => {
+      const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B', to: { name: 'B' }}, { label: 'C' }])
+      const wrapper = mountWithCrumbs(crumbs)
+      await settle()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(false)
+      expect(wrapper.get('[data-test="page-trail"] ol').classes()).toContain('trail-shrink')
+    })
+
+    it('keeps a foldable trail\'s crumbs whole until it folds, then lets them shrink', async () => {
+      scrollWidth = 100
+      const crumbs = ref<PageCrumb[]>(longTrail)
+      const wrapper = mountWithCrumbs(crumbs)
+      await settle()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(false)
+      expect(wrapper.get('[data-test="page-trail"] ol').classes()).not.toContain('trail-shrink')
+
+      scrollWidth = 500
+      crumbs.value = [...longTrail, { label: 'F' }]
+      await settle()
+      expect(wrapper.find('.crumb-fold').exists()).toBe(true)
+      expect(wrapper.get('[data-test="page-trail"] ol').classes()).toContain('trail-shrink')
+    })
+
     it('re-measures and folds when the crumbs change after mount', async () => {
       const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B' }])
       const wrapper = mountWithCrumbs(crumbs)

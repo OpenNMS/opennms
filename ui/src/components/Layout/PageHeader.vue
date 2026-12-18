@@ -24,7 +24,10 @@
           data-test="page-trail"
           class="page-trail"
         >
-          <ol ref="trailRef">
+          <ol
+            ref="trailRef"
+            :class="{ 'trail-shrink': shrinkable }"
+          >
             <template
               v-for="(item, index) in trailItems"
               :key="index"
@@ -126,7 +129,7 @@ import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
 import BackButton from '@/components/Layout/BackButton.vue'
 import PageHelpDialog from '@/components/Layout/PageHelpDialog.vue'
 import { injectPageHelp } from '@/composables/usePageHelp'
-import { buildTrail } from '@/lib/pageHeader'
+import { MAX_UNFOLDABLE_CRUMBS, buildTrail } from '@/lib/pageHeader'
 import type { PageBack, PageCrumb } from '@/types'
 
 // The page's header: an optional slim bar (Back + breadcrumb trail + help toolstrip),
@@ -173,6 +176,11 @@ const foldLabels = (hidden: PageCrumb[]) => hidden.map(c => c.label).join(' › 
 const trailRef = ref<HTMLElement>()
 const folded = ref(false)
 const trailItems = computed(() => buildTrail(props.crumbs ?? [], folded.value))
+
+// Once the trail cannot fold any further (too few crumbs to fold, or already folded), its crumbs
+// shrink to share the width, each cut off with an ellipsis and its full label as a tooltip.
+// An unfolded trail that can still fold keeps its crumbs whole, so its overflow can be measured.
+const shrinkable = computed(() => folded.value || (props.crumbs?.length ?? 0) <= MAX_UNFOLDABLE_CRUMBS)
 
 // the full trail's width, measured while it was last unfolded
 let fullWidth = 0
@@ -282,6 +290,10 @@ watch(crumbsKey, async () => {
     flex-shrink: 0;
     min-width: 0;
   }
+
+  .trail-shrink li {
+    flex-shrink: 1;
+  }
 }
 
 .crumb {
@@ -307,6 +319,7 @@ watch(crumbsKey, async () => {
 }
 
 .crumb-separator {
+  flex-shrink: 0;
   margin: 0 0.125rem;
   color: var(--onms-secondary-text-on-surface);
 }

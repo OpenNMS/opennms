@@ -27,15 +27,18 @@ export type TrailItem =
   | { kind: 'crumb'; crumb: PageCrumb; current: boolean }
   | { kind: 'fold'; hidden: PageCrumb[] }
 
+// a trail of this many crumbs or fewer cannot fold: folding keeps the first crumb and the last two
+export const MAX_UNFOLDABLE_CRUMBS = 3
+
 /**
- * Builds the trail items to render. When folded and there are more than 3 crumbs, the middle
- * crumbs collapse into one fold item, leaving the first crumb and the last two.
+ * Builds the trail items to render. When folded and there are more than MAX_UNFOLDABLE_CRUMBS crumbs,
+ * the middle crumbs collapse into one fold item, leaving the first crumb and the last two.
  */
 export const buildTrail = (crumbs: PageCrumb[], folded: boolean): TrailItem[] => {
   const last = crumbs.length - 1
   const crumbItem = (crumb: PageCrumb, index: number): TrailItem => ({ kind: 'crumb', crumb, current: index === last })
 
-  if (!folded || crumbs.length <= 3) {
+  if (!folded || crumbs.length <= MAX_UNFOLDABLE_CRUMBS) {
     return crumbs.map(crumbItem)
   }
 
