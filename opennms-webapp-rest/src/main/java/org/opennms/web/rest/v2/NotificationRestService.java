@@ -41,7 +41,7 @@ import org.opennms.netmgt.model.OnmsNotificationCollection;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
-import org.opennms.web.rest.support.IpLikeCriteriaBehavior;
+import org.opennms.web.rest.support.IpAddressFilterCriteriaBehavior;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -131,11 +131,11 @@ public class NotificationRestService extends AbstractDaoRestService<OnmsNotifica
         // Root alias
         map.putAll(CriteriaBehaviors.NOTIFICATION_BEHAVIORS);
         // Allow iplike queries on ipAddress
-        map.put("ipAddress", new IpLikeCriteriaBehavior("interfaceId"));
+        map.put("ipAddress", new IpAddressFilterCriteriaBehavior("ipAddress", "interfaceId"));
 
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.notification, CriteriaBehaviors.NOTIFICATION_BEHAVIORS));
         // Allow iplike queries on notification.ipAddress
-        map.put(Aliases.notification.prop("ipAddress"), new IpLikeCriteriaBehavior("interfaceId"));
+        map.put(Aliases.notification.prop("ipAddress"), new IpAddressFilterCriteriaBehavior("ipAddress", "interfaceId"));
 
         // 1st level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.event, CriteriaBehaviors.EVENT_BEHAVIORS));

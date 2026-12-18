@@ -29,8 +29,10 @@ import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.test.rest.AbstractSpringJerseyRestTestCase;
+import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.DatabasePopulator;
 import org.opennms.netmgt.model.OnmsCategory;
+import org.opennms.netmgt.model.OnmsNotification;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -121,6 +123,27 @@ public class NotificationRestServiceIT extends AbstractSpringJerseyRestTestCase 
         executeQueryAndVerify("_s=notification.ipAddress==127.0.0.1", 0);
         executeQueryAndVerify("_s=notification.ipAddress!=127.0.0.1", 1);
 }
+
+    /**
+     * A literal address is compared exactly, IPv6 scope included; a pattern still goes through IPLIKE.
+     * The scope's '%' is FIQL-encoded (%25) and the query string encodes it again (%2525).
+     */
+    @Test
+    public void testScopedIpv6Filters() throws Exception {
+        final OnmsNotification notification = m_databasePopulator.getNotificationDao().findAll().get(0);
+        notification.setIpAddress(InetAddressUtils.addr("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5"));
+        m_databasePopulator.getNotificationDao().saveOrUpdate(notification);
+        m_databasePopulator.getNotificationDao().flush();
+
+        executeQueryAndVerify("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd%25255", 1);
+        executeQueryAndVerify("_s=notification.ipAddress==fe80::aaaa:bbbb:cccc:dddd%25255", 1);
+        executeQueryAndVerify("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd%25256", 0);
+        executeQueryAndVerify("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd", 0);
+        executeQueryAndVerify("_s=ipAddress!=fe80::aaaa:bbbb:cccc:dddd%25255", 0);
+        executeQueryAndVerify("_s=ipAddress!=fe80::aaaa:bbbb:cccc:dddd%25256", 1);
+        executeQueryAndVerify("_s=ipAddress==fe80:*:*:*:*:*:*:dddd%25255", 1);
+        executeQueryAndVerify("_s=ipAddress==fe80:*:*:*:*:*:*:dddd%25256", 0);
+    }
 
     /**
      * Test filtering for properties of {@link OnmsCategory}. The implementation

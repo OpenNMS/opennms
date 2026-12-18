@@ -163,6 +163,92 @@ public class EventRestServiceIT extends AbstractSpringJerseyRestTestCase {
         Assert.assertEquals("10.0.0.9", object.getJSONArray("event").getJSONObject(0).getString("ipAddress"));
     }
 
+    // FIQL values are URL-encoded inside the expression (CXF search.decode.values=true), as the UI's
+    // lib/fiql does, and the query string is encoded again: the scope's '%' is sent as %2525.
+    @Test
+    @JUnitTemporaryDatabase
+    public void testEventsFilteredByNodeAndScopedIpv6() throws Exception {
+        createInterfaceEvent(m_node1, "fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", 3);
+        createInterfaceEvent(m_node1, "192.168.1.1", 1);
+
+        final JSONObject object = new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==fe80::aaaa:bbbb:cccc:dddd%25255"), 200));
+        Assert.assertEquals(1, object.getInt("totalCount"));
+        Assert.assertEquals("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5",
+                object.getJSONArray("event").getJSONObject(0).getString("ipAddress"));
+
+        sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==fe80::aaaa:bbbb:cccc:dddd%25256"), 204);
+    }
+
+    /** A literal is compared exactly: the compressed form matches, and an unscoped literal matches no scoped address. */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testEventsFilteredByCompressedUnscopedIpv6() throws Exception {
+        createInterfaceEvent(m_node1, "fe80:0000:0000:0000:0000:0000:0000:0001", 4);
+        createInterfaceEvent(m_node1, "fe80:0000:0000:0000:0000:0000:0000:0001%5", 5);
+
+        final JSONObject object = new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==fe80::1"), 200));
+        Assert.assertEquals(1, object.getInt("totalCount"));
+        Assert.assertEquals("fe80:0000:0000:0000:0000:0000:0000:0001",
+                object.getJSONArray("event").getJSONObject(0).getString("ipAddress"));
+    }
+
+    /** != with a literal excludes exactly that address; the IPv6 pattern before it keeps both scopes. */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testEventsExcludingAScopedIpv6() throws Exception {
+        createInterfaceEvent(m_node1, "fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", 5);
+        createInterfaceEvent(m_node1, "fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%6", 6);
+
+        final JSONObject object = new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==fe80:*:*:*:*:*:*:*;ipAddr!=fe80::aaaa:bbbb:cccc:dddd%25255"), 200));
+        Assert.assertEquals(1, object.getInt("totalCount"));
+        Assert.assertEquals("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%6",
+                object.getJSONArray("event").getJSONObject(0).getString("ipAddress"));
+    }
+
+    /**
+     * != keeps the events that have no address, as the IPLIKE filter did and as != does on other
+     * properties; a literal and a pattern that name the same address give the same events.
+     */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testEventsExcludingAnAddressKeepEventsWithNoAddress() throws Exception {
+        // node1 already has three events on 192.168.1.1
+        createInterfaceEvent(m_node1, "10.0.0.9", 2);
+        createInterfaceEvent(m_node1, null, 3);
+
+        Assert.assertEquals(2, new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr!=192.168.1.1"), 200)).getInt("totalCount"));
+        Assert.assertEquals(2, new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr!=192.168.1.*"), 200)).getInt("totalCount"));
+    }
+
+    /** IPLIKE patterns work as before: a wildcard, a range with no wildcard, and a pattern with a scope. */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testEventsFilteredByIplikePatterns() throws Exception {
+        // node1 already has three events on 192.168.1.1
+        createInterfaceEvent(m_node1, "10.0.0.9", 2);
+        createInterfaceEvent(m_node1, "fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", 5);
+        createInterfaceEvent(m_node1, "fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%6", 6);
+
+        Assert.assertEquals(3, new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==192.168.*.*"), 200)).getInt("totalCount"));
+        Assert.assertEquals(3, new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==192.168.1.1-5"), 200)).getInt("totalCount"));
+        Assert.assertEquals(5, new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr!=10.*.*.*"), 200)).getInt("totalCount"));
+
+        final JSONObject scoped = new JSONObject(sendRequest(GET, "/events",
+                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==fe80:*:*:*:*:*:*:dddd%25255"), 200));
+        Assert.assertEquals(1, scoped.getInt("totalCount"));
+        Assert.assertEquals("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5",
+                scoped.getJSONArray("event").getJSONObject(0).getString("ipAddress"));
+    }
+
     private void createInterfaceEvent(final OnmsNode node, final String ipAddr, final int ifIndex) {
         final OnmsEvent event = new OnmsEvent();
         event.setDistPoller(m_databasePopulator.getDistPollerDao().whoami());
@@ -173,7 +259,7 @@ public class EventRestServiceIT extends AbstractSpringJerseyRestTestCase {
         event.setEventSource("JUnit");
         event.setEventTime(new Date());
         event.setEventUei("uei.opennms.org/test/interfaceEvent");
-        event.setIpAddr(InetAddressUtils.addr(ipAddr));
+        event.setIpAddr(ipAddr == null ? null : InetAddressUtils.addr(ipAddr));
         event.setIfIndex(ifIndex);
         event.setNode(node);
         event.setEventSeverity(OnmsSeverity.MINOR.getId());
