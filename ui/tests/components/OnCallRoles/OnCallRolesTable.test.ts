@@ -100,12 +100,11 @@ describe('OnCallRolesTable', () => {
     expect(wrapper.find('tbody b').exists()).toBe(false)
   })
 
-  it('opens the editor for Edit and for Add', async () => {
+  it('opens the editor for Edit; Add is in the page header', async () => {
     const wrapper = mountTable()
     await rowOf(wrapper, 'Idle').find('[data-test="edit-oncall-role-button"]').trigger('click')
     expect(store.openRoleEditor).toHaveBeenLastCalledWith(roles[2])
-    await wrapper.find('[data-test="add-oncall-role-button"]').trigger('click')
-    expect(store.openRoleEditor).toHaveBeenLastCalledWith(null)
+    expect(wrapper.find('[data-test="add-oncall-role-button"]').exists()).toBe(false)
   })
 
   describe('filter', () => {

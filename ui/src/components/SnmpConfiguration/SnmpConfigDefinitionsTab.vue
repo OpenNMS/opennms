@@ -1,10 +1,13 @@
 <template>
   <div class="snmp-config-definitions-tab">
     <div class="main-section">
-      <h3>SNMP Configuration Definitions</h3>
-      <div class="info-section">
-        <span v-if="displayTable">SNMP definitions display how IP addresses, ranges, or patterns are currently configured.</span>
-      </div>
+      <!-- the editor brings its own Back and heading, at the top of the tab -->
+      <template v-if="displayTable">
+        <h3>SNMP Configuration Definitions</h3>
+        <div class="info-section">
+          <span>SNMP definitions display how IP addresses, ranges, or patterns are currently configured.</span>
+        </div>
+      </template>
 
       <SnmpConfigDefinitionsTable v-if="displayTable" />
 

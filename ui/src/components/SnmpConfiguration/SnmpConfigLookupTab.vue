@@ -7,9 +7,8 @@
         :autoLookupLocation="autoLookupLocation"
         @lookup-complete="onLookupComplete"
       />
+      <!-- the editor brings its own Back and heading, at the top of the tab; a snackbar says the lookup found it -->
       <div class="snmp-config-details" v-if="store.snmpLookupEditMode === SnmpLookupEditMode.Edit">
-        <h3>SNMP Configuration Found</h3>
-        <div class="large-spacer"></div>
         <div class="section-content">
           <SnmpConfigDefinitionBasicInformation
             :isCreate="false"
@@ -172,7 +171,7 @@ onMounted(() => {
 
     .snmp-config-details {
       border-radius: 5px;
-      padding: 20px;
+      padding: 1.5em;
       width: 80%;
 
       .section-content {
@@ -180,10 +179,6 @@ onMounted(() => {
         flex-direction: column;
         gap: 20px;
       }
-    }
-
-    .large-spacer {
-      min-height: 1em;
     }
   }
 }

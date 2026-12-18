@@ -1,11 +1,10 @@
 <template>
   <div class="provisiond-page">
-    <PageHeader title="External Requisitions and Thread Pools" />
+    <PageHeader
+      title="External Requisitions and Thread Pools"
+      subtitle="An external requisition imports the nodes, interfaces, and services from outside inventory sources. Thread pool sizes impact the performance of the provisioning subsystem."
+    />
     <div class="provisiond-body">
-      <p class="page-description">
-        An external requisition imports the nodes, interfaces, and services from outside inventory sources.
-        Thread pool sizes impact the performance of the provisioning subsystem.
-      </p>
       <ConfigurationTableWrapper />
       <ThreadPools />
     </div>
@@ -35,19 +34,11 @@ configurationStore.getProvisionDService()
   lang="scss"
   scoped
 >
-@import '@/styles/onms-typography';
-
 .provisiond-page {
   padding: 1.25rem;
 }
 
 .provisiond-body {
   max-width: 75rem;
-}
-
-.page-description {
-  @include onms-body-small();
-  max-width: 47.5rem;
-  margin: 0 0 2rem 0;
 }
 </style>

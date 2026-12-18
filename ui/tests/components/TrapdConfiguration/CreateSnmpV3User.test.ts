@@ -160,7 +160,7 @@ describe('CreateSnmpV3User.vue', () => {
   it('renders create mode with heading and action buttons', () => {
     const wrapper = mountComponent()
 
-    expect(wrapper.find('h3').text()).toBe('New SNMPv3 User')
+    expect(wrapper.get('[data-test="editor-title"]').text()).toBe('New SNMPv3 User')
     expect(wrapper.find('[data-test="create-user-button"]').text()).toContain('Create User')
     expect(wrapper.find('[data-test="cancel-button"]').exists()).toBe(true)
   })

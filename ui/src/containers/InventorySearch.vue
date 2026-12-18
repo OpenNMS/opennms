@@ -1,9 +1,10 @@
 <template>
   <div class="inventory-search">
-    <div>
-      <PageHeader title="Search for Nodes" />
-      <p class="page-subtitle">Search the inventory and open the matching nodes in the node list.</p>
-    </div>
+    <PageHeader
+      title="Search for Nodes"
+      subtitle="Search the inventory and open the matching nodes in the node list."
+      flush
+    />
 
     <div class="card search-panel">
       <div class="criteria-grid">
@@ -307,11 +308,6 @@ onMounted(async () => {
   gap: 1rem;
   padding: 1.25rem;
 
-  // the one-line description sits right under the title
-  .page-header {
-    margin-bottom: 0.25rem;
-  }
-
   .card {
     padding: 1.5rem;
   }
@@ -321,11 +317,6 @@ onMounted(async () => {
   // doesn't sprawl on ultrawide displays.
   .search-panel {
     max-width: 90rem;
-  }
-
-  .page-subtitle {
-    margin: 0;
-    color: var(--p-text-muted-color);
   }
 
   .criteria-grid {

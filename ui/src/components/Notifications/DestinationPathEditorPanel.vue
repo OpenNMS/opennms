@@ -3,13 +3,11 @@
     class="destination-path-editor-panel"
     data-test="destination-path-editor-panel"
   >
-    <div class="panel-header">
-      <BackButton
-        label="Destination Paths"
-        @click="emit('close')"
-      />
-      <h2 class="card-title">{{ isEditing ? `Edit Destination Path: ${originalName}` : 'New Destination Path' }}</h2>
-    </div>
+    <EditorHeader
+      backLabel="Destination Paths"
+      :title="isEditing ? `Edit Destination Path: ${originalName}` : 'New Destination Path'"
+      @back="emit('close')"
+    />
     <div class="editor-body">
       <div class="form-row">
         <FormField
@@ -167,7 +165,7 @@ import { OnmsButton, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
 import TargetRowEditor, { MethodOption, TargetRow } from '@/components/Notifications/TargetRowEditor.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import BackButton from '@/components/Layout/BackButton.vue'
+import EditorHeader from '@/components/Layout/EditorHeader.vue'
 import HelpBadge from '@/components/Common/HelpBadge.vue'
 import { NOTIFD_DURATION_HINT, UNADDRESSABLE_NAME_HINT, isPathAddressable, isValidNotifdDuration } from '@/lib/adminValidation'
 import useActionFeedback from '@/composables/useActionFeedback'
@@ -426,20 +424,6 @@ const save = async () => {
 <style lang="scss" scoped>
 .destination-path-editor-panel {
   padding: 25px;
-}
-
-.panel-header {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-  margin-bottom: 1rem;
-
-  .card-title {
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin: 0;
-  }
 }
 
 .editor-body {

@@ -1,9 +1,10 @@
 <template>
   <div class="manage-applications-container">
-    <div>
-      <PageHeader title="Manage Applications" />
-      <p class="page-subtitle">Group monitored services into applications and choose where the perspective poller checks them from.</p>
-    </div>
+    <PageHeader
+      title="Manage Applications"
+      subtitle="Group monitored services into applications and choose where the perspective poller checks them from."
+      flush
+    />
     <ApplicationsTable />
   </div>
 </template>
@@ -32,15 +33,5 @@ onMounted(() => {
   flex-direction: column;
   gap: 1rem;
   padding: 1.25rem;
-}
-
-// the one-line description sits right under the title
-.page-header {
-  margin-bottom: 0.25rem;
-}
-
-.page-subtitle {
-  margin: 0;
-  color: var(--p-text-muted-color);
 }
 </style>

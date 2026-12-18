@@ -4,6 +4,7 @@ import { useCategoryAdminStore } from '@/stores/categoryAdminStore'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
+import { defineComponent } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const route = { query: {} as Record<string, string> }
@@ -13,10 +14,17 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ replace })
 }))
 
+// stands in for the table, which asks the page to edit a row's category
+const CategoriesTableStub = defineComponent({
+  name: 'CategoriesTable',
+  emits: ['edit'],
+  setup: () => () => null
+})
+
 const mountPage = () => mount(ManageCategories, {
   global: {
     plugins: [PrimeVue, createTestingPinia({ createSpy: vi.fn, stubActions: true })],
-    stubs: { CategoriesTable: true, RouterLink: RouterLinkStub, NodeCategoriesDialog: true }
+    stubs: { CategoriesTable: CategoriesTableStub, CategoryEditorDialog: true, RouterLink: RouterLinkStub, NodeCategoriesDialog: true }
   }
 })
 
@@ -24,6 +32,27 @@ describe('ManageCategories.vue (container)', () => {
   beforeEach(() => {
     route.query = {}
     replace.mockClear()
+  })
+
+  it('puts Add New Category in the page header, opening the editor for a new category', async () => {
+    const wrapper = mountPage()
+    const dialog = wrapper.findComponent({ name: 'CategoryEditorDialog' })
+    expect(dialog.props('visible')).toBe(false)
+    const button = wrapper.findComponent(PageHeader).get('[data-test="add-category-button"]')
+    expect(button.text()).toBe('Add New Category')
+    await button.trigger('click')
+    expect(dialog.props('visible')).toBe(true)
+    expect(dialog.props('category')).toBeNull()
+  })
+
+  it('opens the editor on the category a table row asks to edit', async () => {
+    const wrapper = mountPage()
+    const category = { name: 'Routers', description: 'core' }
+    wrapper.findComponent(CategoriesTableStub).vm.$emit('edit', category)
+    await wrapper.vm.$nextTick()
+    const dialog = wrapper.findComponent({ name: 'CategoryEditorDialog' })
+    expect(dialog.props('visible')).toBe(true)
+    expect(dialog.props('category')).toEqual(category)
   })
 
   it('loads categories on mount and renders the page title', async () => {

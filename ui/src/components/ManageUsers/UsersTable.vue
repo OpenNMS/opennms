@@ -1,15 +1,5 @@
 <template>
   <TableCard class="users-table">
-    <div class="header">
-      <OnmsButton
-        variant="outlined"
-        label="Add New User"
-        icon="pi pi-plus"
-        data-test="add-user-button"
-        @click="openEditor(null)"
-      />
-    </div>
-
     <OnmsSearchInput
       v-if="store.users.length"
       v-model="filter"
@@ -164,7 +154,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
+import { OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
 
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
@@ -276,13 +266,6 @@ const cancelDelete = () => {
 <style lang="scss" scoped>
 .users-table {
   padding: 25px;
-}
-
-.header {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  margin-bottom: 1rem;
 }
 
 .user-id {

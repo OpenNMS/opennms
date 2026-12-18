@@ -13,7 +13,6 @@ import { setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
 import { useRoute } from 'vue-router'
-import { backLinkTo } from '../utils'
 
 vi.mock('@/lib/utils', () => ({
   VENDOR_OPENNMS: 'OpenNMS'
@@ -104,15 +103,24 @@ describe('EventConfigurationDetail.vue', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.event-config-container').exists()).toBe(true)
-    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Manage Event Config for a Source')
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Test Config')
   })
 
-  it('goes Back to Event Configuration, its only parent, with no trail', async () => {
+  it('shows the trail from Event Configuration to the source, with no Back', async () => {
     wrapper = await createWrapper()
 
     const header = wrapper.findComponent(PageHeader)
-    expect(header.props('back')).toEqual({ label: 'Manage Event Configurations', to: { name: 'Event Configuration' }})
-    expect(header.props('crumbs')).toBeUndefined()
+    expect(header.props('back')).toBeUndefined()
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Manage Event Configurations', to: { name: 'Event Configuration' }},
+      { label: 'Test Config' }
+    ])
+  })
+
+  it('titles the page generically while no source of its own is loaded', async () => {
+    wrapper = await createWrapper(null)
+
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Event Source')
   })
 
   it('puts the source actions in the header controls', async () => {
@@ -212,20 +220,12 @@ describe('EventConfigurationDetail.vue', () => {
     expect(wrapper.text()).toContain('Enable Source')
   })
 
-  it('links the header Back to the event configuration list', async () => {
-    wrapper = await createWrapper()
-    await wrapper.vm.$nextTick()
-
-    expect(backLinkTo(wrapper)).toEqual({ name: 'Event Configuration' })
-  })
-
-  it('should navigate back from not found page', async () => {
+  it('offers a way back on the not found page, beside the trail', async () => {
     wrapper = await createWrapper(null)
     await wrapper.vm.$nextTick()
 
-    const goBackButton = wrapper.find('.not-found-container button')
-    await goBackButton.trigger('click')
-
+    expect(wrapper.find('[data-test="page-trail"]').exists()).toBe(true)
+    await wrapper.get('.not-found-container button').trigger('click')
     expect(mockPush).toHaveBeenCalledWith({ name: 'Event Configuration' })
   })
 

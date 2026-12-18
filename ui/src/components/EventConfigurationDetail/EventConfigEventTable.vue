@@ -104,16 +104,20 @@
           <span
             class="order-header"
             data-test="order-header"
-            v-onms-tooltip="'Order 1 is evaluated first within this source; the first matching definition wins.'"
           >
             Order
-            <OnmsIcon
-              :icon="Info"
-              class="order-info-icon onms-local-help"
+            <!-- the header sorts on Enter or Space: keep the help button's own keys out of it. A click on a
+                 button does not sort, and Escape must still reach the popover. -->
+            <span
               data-test="order-info"
-              aria-label="Order 1 is evaluated first within this source; the first matching definition wins."
-              focusable="false"
-            />
+              @keydown.enter.stop
+              @keydown.space.stop
+            >
+              <HelpBadge
+                content="Order 1 is evaluated first within this source; the first matching definition wins."
+                ariaLabel="About Order"
+              />
+            </span>
           </span>
         </template>
       </OnmsColumn>
@@ -213,7 +217,6 @@ import { EventConfigEvent, EventConfigEventSummary } from '@/types/eventConfig'
 import {
   OnmsButton,
   OnmsColumn,
-  OnmsIcon,
   OnmsIconButton,
   OnmsMenu,
   OnmsMenuItem,
@@ -224,7 +227,7 @@ import {
   type OnmsTableSortEvent
 } from '@opennms/onms-ui'
 import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
-import Info from '@opennms/onms-ui/icons/action/Info.vue'
+import HelpBadge from '@/components/Common/HelpBadge.vue'
 import MenuIcon from '@opennms/onms-ui/icons/navigation/MoreHoriz.vue'
 import Refresh from '@opennms/onms-ui/icons/navigation/Refresh.vue'
 import { useDebounceFn } from '@vueuse/core'
@@ -387,12 +390,6 @@ const onChangeSearchTerm = (value: string | undefined) => {
   .order-header {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    cursor: help;
-  }
-
-  .order-info-icon {
-    color: var(--p-text-muted-color);
   }
 
   .reorder-item-info {
