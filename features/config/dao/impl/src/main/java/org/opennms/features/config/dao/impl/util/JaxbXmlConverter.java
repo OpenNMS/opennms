@@ -138,7 +138,8 @@ public class JaxbXmlConverter implements ConfigConverter {
                 return jsonStr;
             }
         } catch (JAXBException | SAXException e) {
-            throw new SchemaConversionException(sourceXml, e);
+            // Not the document itself: it may hold passwords, and the message ends up in logs. The cause names the error.
+            throw new SchemaConversionException("The XML document can not be converted with schema " + this.xsdName + ".", e);
         }
     }
 

@@ -32,6 +32,7 @@ import org.junit.Test;
 import org.opennms.core.xml.JaxbUtils;
 import org.opennms.features.config.dao.impl.util.JaxbXmlConverter;
 import org.opennms.features.config.dao.impl.util.XmlSchema;
+import org.opennms.features.config.exception.SchemaConversionException;
 import org.opennms.features.config.service.config.FakeXsdForTest;
 import org.opennms.netmgt.config.provisiond.ProvisiondConfiguration;
 import org.opennms.netmgt.config.provisiond.RequisitionDef;
@@ -90,6 +91,24 @@ public class JaxbXmlConverterTest {
         def.setImportUrlResource(importUrlResource);
         def.setCronSchedule("0 0 0 * * ? *");
         return def;
+    }
+
+    @Test
+    public void conversionErrorsDoNotContainTheDocument() throws IOException {
+        final JaxbXmlConverter converter = new JaxbXmlConverter("provisiond-configuration.xsd", "provisiond-configuration", null);
+        // not well-formed: the element is not closed
+        final String xml = "<provisiond-configuration requistion-dir=\"s3cr3t-password\"><requisition-def>";
+        try {
+            converter.xmlToJson(xml);
+            Assert.fail("expected a SchemaConversionException");
+        } catch (final SchemaConversionException e) {
+            Throwable t = e;
+            while (t != null) {
+                Assert.assertFalse(String.valueOf(t.getMessage()), String.valueOf(t.getMessage()).contains("s3cr3t-password"));
+                t = t.getCause();
+            }
+            Assert.assertTrue(e.getMessage(), e.getMessage().contains("provisiond-configuration.xsd"));
+        }
     }
 
     @Test
