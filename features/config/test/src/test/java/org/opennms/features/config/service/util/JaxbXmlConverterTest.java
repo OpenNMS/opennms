@@ -32,6 +32,7 @@ import org.junit.Test;
 import org.opennms.core.xml.JaxbUtils;
 import org.opennms.features.config.dao.impl.util.JaxbXmlConverter;
 import org.opennms.features.config.dao.impl.util.XmlSchema;
+import org.opennms.features.config.exception.SchemaConversionException;
 import org.opennms.features.config.service.config.FakeXsdForTest;
 import org.opennms.netmgt.config.provisiond.ProvisiondConfiguration;
 import org.opennms.netmgt.config.provisiond.RequisitionDef;
@@ -90,6 +91,21 @@ public class JaxbXmlConverterTest {
         def.setImportUrlResource(importUrlResource);
         def.setCronSchedule("0 0 0 * * ? *");
         return def;
+    }
+
+    @Test
+    public void anInvalidXmlIsNotPartOfTheError() throws IOException {
+        final JaxbXmlConverter converter = new JaxbXmlConverter("http-datacollection-config.xsd", "http-datacollection-config", null);
+        final String invalidXml = "<http-datacollection-config xmlns=\"http://xmlns.opennms.org/xsd/config/http-datacollection\" rrdRepository=\"/rrd/\">"
+                + "<http-collection name=\"c\"><uris><uri name=\"u\"><url path=\"/\" user-info=\"admin:s3cr3t\">"
+                + "</uri></uris></http-collection></http-datacollection-config>";
+
+        final SchemaConversionException e = Assert.assertThrows(SchemaConversionException.class, () -> converter.xmlToJson(invalidXml));
+
+        assertThat(e.getMessage().startsWith("Failed to convert the XML configuration to JSON: "), equalTo(true));
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            assertThat(String.valueOf(t.getMessage()).contains("s3cr3t"), equalTo(false));
+        }
     }
 
     @Test

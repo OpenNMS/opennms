@@ -137,7 +137,8 @@ public class JaxbXmlConverter implements ConfigConverter {
                 return jsonStr;
             }
         } catch (JAXBException | SAXException e) {
-            throw new SchemaConversionException(sourceXml, e);
+            // Not the XML itself: it may carry credentials, and the upgrade logs this exception when an import fails.
+            throw new SchemaConversionException("Failed to convert the XML configuration to JSON: " + rootCauseMessage(e), e);
         }
     }
 
@@ -222,8 +223,19 @@ public class JaxbXmlConverter implements ConfigConverter {
         try (InputStream is = new ByteArrayInputStream(xsd.getBytes(StandardCharsets.UTF_8))) {
             return DynamicJAXBContextFactory.createContextFromXSD(is, null, null, null);
         } catch (JAXBException | IOException e) {
-            throw new SchemaConversionException(xsd, e);
+            throw new SchemaConversionException("Failed to create the JAXB context for " + xsdName + ": " + rootCauseMessage(e), e);
         }
+    }
+
+    /**
+     * @return the message of the innermost cause, which names what is wrong, or {@code t.toString()} if it has none
+     */
+    private static String rootCauseMessage(final Throwable t) {
+        Throwable cause = t;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        return cause.getMessage() != null ? cause.getMessage() : t.toString();
     }
 
     public XmlSchema getXmlSchema() {
