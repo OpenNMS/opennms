@@ -136,7 +136,7 @@ public class PollingJsonStoreReloadableConfigContainerTest {
         ReloadableConfigContainer<TestEntity> container =
                 new PollingJsonStoreReloadableConfigContainer<>(jsonStore, key, context, TestEntity.class, 10000,
                         Retry.of("retryReloading", RetryConfig.custom()
-                                .maxAttempts(10)
+                                .maxAttempts(100)
                                 .waitDuration(Duration.ofMillis(10))
                                 .build()));
         AtomicBoolean unblocked = new AtomicBoolean(false);

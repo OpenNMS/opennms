@@ -98,6 +98,7 @@ import org.openqa.selenium.Point;
 import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.TimeoutException;
+import org.openqa.selenium.UnhandledAlertException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
@@ -211,7 +212,29 @@ public abstract class AbstractOpenNMSSeleniumHelper {
         protected void finished(final Description description) {
             final String testName = description.getMethodName();
             LOG.debug("Test {} finished.", testName);
+            leavePage();
             cleanUp();
+        }
+
+        /**
+         * Deleting the test user logs out its session. A page of that session that stays open
+         * gets a Basic auth challenge on its next request that is not an XHR, such as the timeline
+         * image that reloads on a window resize, and the sign-in prompt fails the next test.
+         */
+        private void leavePage() {
+            for (int attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    getDriver().manage().deleteAllCookies();
+                    getDriver().get("about:blank");
+                    return;
+                } catch (final UnhandledAlertException e) {
+                    // the driver dismissed the dialog: try again
+                    LOG.debug("Dismissed a dialog while leaving the page.", e);
+                } catch (final WebDriverException e) {
+                    LOG.warn("Failed to leave the page before the cleanup.", e);
+                    return;
+                }
+            }
         }
 
         protected void cleanUp() {
@@ -283,21 +306,41 @@ public abstract class AbstractOpenNMSSeleniumHelper {
     }
 
     public void login(final String username, final String password) {
-        // Start with a clean slate
+        // Start with a clean slate. Park on about:blank afterwards so background
+        // requests from the previous page (e.g. Vaadin heartbeats) cannot race the
+        // login page load and swap the session cookie after the form is rendered,
+        // which would invalidate the CSRF token embedded in the form.
         getDriver().manage().deleteAllCookies();
+        getDriver().get("about:blank");
 
         getDriver().get(getBaseUrlInternal() + "opennms/login.jsp");
 
-        waitForLogin();
+        for (int attempt = 1; ; attempt++) {
+            waitForLogin();
 
-        enterText(By.name("j_username"), username);
-        enterText(By.name("j_password"), password);
-        clickElement(By.name("Login"));
+            enterText(By.name("j_username"), username);
+            enterText(By.name("j_password"), password);
+            clickElement(By.name("Login"));
 
-        wait.until((WebDriver driver) -> {
-            return ! driver.getCurrentUrl().contains("login.jsp");
-        });
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='content']")));
+            wait.until((WebDriver driver) -> {
+                return ! driver.getCurrentUrl().contains("login.jsp");
+            });
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='content']")));
+
+            // A rejected login POST (e.g. a stale CSRF token after a session cookie swap)
+            // forwards to the access-denied page instead of failing on login.jsp, so it
+            // passes the waits above. Retry with a freshly rendered form in that case.
+            final String landedOn = getDriver().getCurrentUrl();
+            if (!landedOn.contains("accessDenied.jsp") && !landedOn.contains("j_spring_security_check")) {
+                break;
+            }
+            if (attempt >= 3) {
+                fail("Login POST was rejected " + attempt + " times; last landed on: " + landedOn);
+            }
+            LOG.warn("Login POST was rejected (landed on {}), retrying with a fresh login form.", landedOn);
+            getDriver().get(getBaseUrlInternal() + "opennms/login.jsp");
+        }
+
         invokeWithImplicitWait(0, () -> {
             try {
                 // Make sure that the 'login-attempt-failed' element is not present
