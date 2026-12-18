@@ -51,7 +51,7 @@ public class SearchPageIT extends OpenNMSSeleniumIT {
         { "field", "select:field-select", "input:field-value" }
     };
 
-    private static final By NODES_PAGE = By.xpath("//div[contains(@class, 'card')]//span[contains(@class, 'title') and text()='Nodes']");
+    private static final By NODES_PAGE = By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Nodes']");
 
     @Before
     public void setUp() throws Exception {
