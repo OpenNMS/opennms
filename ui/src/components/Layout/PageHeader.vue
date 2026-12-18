@@ -47,6 +47,7 @@
                   type="button"
                   class="crumb crumb-fold"
                   aria-haspopup="menu"
+                  :aria-expanded="foldMenuOpen"
                   :aria-label="`${item.hidden.length} more: ${foldLabels(item.hidden)}`"
                   data-test="page-trail-fold"
                   @click="openFoldMenu($event, item.hidden)"
@@ -79,10 +80,34 @@
           </ol>
         </nav>
         <OnmsMenu
+          v-if="hasCrumbs"
           ref="foldMenu"
           :items="foldMenuItems"
           data-test="page-trail-fold-menu"
-        />
+          @show="foldMenuOpen = true"
+          @hide="foldMenuOpen = false"
+        >
+          <!-- real links, as in the trail, so a hidden crumb opens in a new tab too -->
+          <template #item="{ item, props: itemProps }">
+            <router-link
+              v-if="item.to"
+              v-slot="{ href, navigate }"
+              :to="item.to"
+              custom
+            >
+              <a
+                :href="href"
+                v-bind="itemProps.action"
+                @click="navigate"
+              ><span v-bind="itemProps.label">{{ item.label }}</span></a>
+            </router-link>
+            <a
+              v-else
+              :href="item.url"
+              v-bind="itemProps.action"
+            ><span v-bind="itemProps.label">{{ item.label }}</span></a>
+          </template>
+        </OnmsMenu>
       </div>
       <div
         v-if="hasHelp"
@@ -137,8 +162,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, h, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import type { Router } from 'vue-router'
+import { computed, h, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { OnmsIcon, OnmsIconButton, OnmsMenu } from '@opennms/onms-ui'
 import type { OnmsMenuItem } from '@opennms/onms-ui'
@@ -168,22 +192,22 @@ const props = defineProps<{
 // from the viewport, so it follows the header whatever the header holds.
 const HEIGHT_VAR = '--onms-page-header-height'
 const headerRef = ref<HTMLElement>()
-const page = ref<HTMLElement | null>(null)
+let page: HTMLElement | null = null
 
 const publishHeight = () => {
   const el = headerRef.value
-  page.value = el?.parentElement ?? null
-  if (!el || !page.value) {
+  page = el?.parentElement ?? null
+  if (!el || !page) {
     return
   }
   const margin = parseFloat(getComputedStyle(el).marginBottom) || 0
-  page.value.style.setProperty(HEIGHT_VAR, `${el.getBoundingClientRect().height + margin}px`)
+  page.style.setProperty(HEIGHT_VAR, `${el.getBoundingClientRect().height + margin}px`)
 }
 
 useResizeObserver(headerRef, publishHeight)
 
 onBeforeUnmount(() => {
-  page.value?.style.removeProperty(HEIGHT_VAR)
+  page?.style.removeProperty(HEIGHT_VAR)
 })
 
 const hasCrumbs = computed(() => (props.crumbs?.length ?? 0) > 0)
@@ -219,19 +243,17 @@ watch(hasHelp, (has) => {
 // the folded crumbs, read out by the fold's tooltip and accessible name
 const foldLabels = (hidden: PageCrumb[]) => hidden.map(c => c.label).join(' › ')
 
-// The fold opens a menu of the crumbs it hides, so they stay reachable, by keyboard too. A crumb with a
-// route goes through the router, one with an href is a link, one with neither is listed but disabled,
-// as it is plain text in the trail. The router is read off the app, not injected: a mount without one
-// (or with a mocked vue-router) then simply has none.
-const router = getCurrentInstance()?.appContext.config.globalProperties.$router as Router | undefined
+// The fold opens a menu of the crumbs it hides, so they stay reachable, by keyboard too. Each crumb
+// with a route or an href is a link, as in the trail; one with neither is listed but disabled, as it
+// is plain text in the trail.
 const foldMenu = useTemplateRef<InstanceType<typeof OnmsMenu>>('foldMenu')
 const foldMenuItems = ref<OnmsMenuItem[]>([])
+const foldMenuOpen = ref(false)
 
 const openFoldMenu = (event: Event, hidden: PageCrumb[]) => {
   foldMenuItems.value = hidden.map((crumb): OnmsMenuItem => {
-    const to = crumb.to
-    if (to) {
-      return { label: crumb.label, command: () => router?.push(to) }
+    if (crumb.to) {
+      return { label: crumb.label, to: crumb.to }
     }
     return crumb.href ? { label: crumb.label, url: crumb.href } : { label: crumb.label, disabled: true }
   })

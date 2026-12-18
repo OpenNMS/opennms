@@ -27,7 +27,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { OnmsIconButton, OnmsMenu } from '@opennms/onms-ui'
-import type { OnmsMenuItem } from '@opennms/onms-ui'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import PageHelpDialog from '@/components/Layout/PageHelpDialog.vue'
 import { providePageHelp } from '@/composables/usePageHelp'
@@ -349,31 +348,45 @@ describe('PageHeader', () => {
       expect(fold.attributes('data-tooltip')).toBe('B › C')
     })
 
-    it('makes the fold a button opening a menu of the hidden crumbs, which go through the router', async () => {
-      const crumbs = ref<PageCrumb[]>([{ label: 'A', to: { name: 'A' }}, { label: 'B' }])
-      const wrapper = mountWithCrumbs(crumbs)
+    it('makes the fold a button opening a menu of the hidden crumbs, each a real link', async () => {
+      const crumbs = ref<PageCrumb[]>([{ label: 'A', to: '/a' }, { label: 'B' }])
+      // the real RouterLink, so the menu's links get their router hrefs, and the real transition,
+      // whose hooks open and close the menu
+      const wrapper = mount(
+        defineComponent({ setup: () => () => h(PageHeader, { title: 'T', crumbs: crumbs.value }) }),
+        { attachTo: document.body, global: { plugins: [PrimeVue, router], stubs: { transition: false }}}
+      )
       crumbs.value = [
-        { label: 'A', to: { name: 'A' }},
-        { label: 'B', to: { name: 'B' }},
+        { label: 'A', to: '/a' },
+        { label: 'B', to: '/b' },
         { label: 'C', href: '/opennms/c.jsp' },
         { label: 'D' },
-        { label: 'E', to: { name: 'E' }},
+        { label: 'E', to: '/e' },
         { label: 'F' }
       ]
       await settle()
       const fold = wrapper.get('[data-test="page-trail-fold"]')
       expect(fold.element.tagName).toBe('BUTTON')
       expect(fold.attributes('aria-haspopup')).toBe('menu')
+      expect(fold.attributes('aria-expanded')).toBe('false')
 
       await fold.trigger('click')
-      const items = wrapper.findComponent(OnmsMenu).props('items') as OnmsMenuItem[]
-      expect(items.map(i => i.label)).toEqual(['B', 'C', 'D'])
-      expect(items[1].url).toBe('/opennms/c.jsp')
-      expect(items[2].disabled).toBe(true)
+      await settle()
+      expect(fold.attributes('aria-expanded')).toBe('true')
+      const items = Array.from(document.body.querySelectorAll<HTMLElement>('.p-menu-item'))
+      expect(items.map(i => i.textContent?.trim())).toEqual(['B', 'C', 'D'])
+      expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/b')
+      expect(items[1].querySelector('a')?.getAttribute('href')).toBe('/opennms/c.jsp')
+      expect(items[2].getAttribute('data-p-disabled')).toBe('true')
 
       const push = vi.spyOn(router, 'push').mockResolvedValue(undefined)
-      items[0].command?.({ originalEvent: new Event('click'), item: items[0] })
-      expect(push).toHaveBeenCalledWith({ name: 'B' })
+      items[0].querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+      expect(push).toHaveBeenCalledWith('/b')
+
+      wrapper.findComponent(OnmsMenu).vm.hide()
+      await settle()
+      expect(fold.attributes('aria-expanded')).toBe('false')
+      wrapper.unmount()
     })
 
     it('unfolds when the trail widens enough for the full trail', async () => {
