@@ -45,6 +45,7 @@ import org.opennms.features.scv.api.SecureCredentialsVault;
 import org.opennms.netmgt.dao.DatabasePopulator;
 import org.opennms.netmgt.dao.api.SessionUtils;
 import org.opennms.netmgt.model.OnmsGeolocation;
+import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsMetaData;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.test.JUnitConfigurationEnvironment;
@@ -213,5 +214,44 @@ public class EntityScopeProviderIT {
 
         // the provider will again retrieve the current meta-data
         assertThat(scope.getScope().get(new ContextKey("context", "key")), Matchers.is(Optional.of(new Scope.ScopeValue(Scope.ScopeName.NODE, "value2"))));
+    }
+
+    @Test
+    public final void testKeys() {
+        final OnmsNode node = this.populator.getNode1();
+        node.getMetaData().add(new OnmsMetaData("ctx", "key", "node"));
+        node.getMetaData().add(new OnmsMetaData("ctx", "nodeOnly", "node"));
+        node.getMetaData().add(new OnmsMetaData("ctx", "nested", "${scv:alias:username}"));
+        final OnmsIpInterface iface = node.getIpInterfaceByIpAddress("192.168.1.1");
+        iface.getMetaData().add(new OnmsMetaData("ctx", "key", "interface"));
+        iface.getMetaData().add(new OnmsMetaData("ctx", "interfaceOnly", "interface"));
+        iface.getMonitoredServiceByServiceType("ICMP").getMetaData().add(new OnmsMetaData("ctx", "key", "service"));
+        this.populator.getNodeDao().saveOrUpdate(node);
+        this.secureCredentialsVault.setCredentials("alias", new Credentials("horizon", "OpenNMS@30"));
+
+        final Map<String, Object> attributes = new HashMap<>();
+        attributes.put("key", "${ctx:key}");
+        attributes.put("nodeOnly", "${ctx:missing|ctx:nodeOnly}");
+        attributes.put("nested", "${ctx:nested}");
+        attributes.put("default", "${ctx:missing|42}");
+        attributes.put("label", "${node:label}");
+
+        // With the service
+        Scope scope = this.provider.getScopeForKeys(node.getId(), InetAddressUtils.getInetAddress("192.168.1.1"), "ICMP", Interpolator.keysOf(attributes));
+        Map<String, Object> interpolated = Interpolator.interpolateObjects(attributes, scope);
+        Assert.assertEquals("service", interpolated.get("key"));
+        Assert.assertEquals("node", interpolated.get("nodeOnly"));
+        Assert.assertEquals("horizon", interpolated.get("nested"));
+        Assert.assertEquals("42", interpolated.get("default"));
+        Assert.assertEquals("node1", interpolated.get("label"));
+        assertThat(scope.get(new ContextKey("ctx", "key")), Matchers.is(Optional.of(new Scope.ScopeValue(Scope.ScopeName.SERVICE, "service"))));
+        // A key that the caller did not announce
+        assertThat(scope.get(new ContextKey("ctx", "interfaceOnly")), Matchers.is(Optional.of(new Scope.ScopeValue(Scope.ScopeName.INTERFACE, "interface"))));
+        assertThat(scope.get(new ContextKey("service", "name")), Matchers.is(Optional.of(new Scope.ScopeValue(Scope.ScopeName.SERVICE, "ICMP"))));
+
+        // Without the service
+        scope = this.provider.getScopeForKeys(node.getId(), InetAddressUtils.getInetAddress("192.168.1.1"), null, Interpolator.keysOf(attributes));
+        Assert.assertEquals("interface", Interpolator.interpolateObjects(attributes, scope).get("key"));
+        assertThat(scope.get(new ContextKey("service", "name")), Matchers.is(Optional.empty()));
     }
 }

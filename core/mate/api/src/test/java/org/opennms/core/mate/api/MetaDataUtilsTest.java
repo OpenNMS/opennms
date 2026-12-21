@@ -28,6 +28,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import org.junit.Before;
@@ -186,5 +187,27 @@ public class MetaDataUtilsTest {
     private void assertResultOutput(final String expression, final String expected) {
         final Interpolator.Result result = Interpolator.interpolate(expression, new MapScope(Scope.ScopeName.NODE, this.metaData));
         assertEquals(expected, result.output);
+    }
+
+    @Test
+    public void testKeysOf() {
+        final Map<String, Object> attributes = new HashMap<>();
+        attributes.put("plain", "value");
+        attributes.put("number", 42);
+        attributes.put("fallback", "aaa${ctx1:key1|ctx2:key2|default}bbb${ctx3:key3}");
+        attributes.put("wrapped", Interpolator.pleaseInterpolate("${scv:alias:password}"));
+        attributes.put("page-sequence", JaxbUtils.unmarshal(PageSequence.class, getClass().getClassLoader().getResourceAsStream("page-sequence.xml")));
+
+        assertEquals(Set.of(
+                new ContextKey("ctx1", "key1"),
+                new ContextKey("ctx2", "key2"),
+                new ContextKey("ctx3", "key3"),
+                new ContextKey("ctx1", "port"),
+                new ContextKey("ctx2", "port"),
+                new ContextKey("ctx3", "port"),
+                new ContextKey("ctx1", "user"),
+                new ContextKey("ctx2", "user"),
+                new ContextKey("ctx3", "user"),
+                new ContextKey("scv", "alias:password")), Interpolator.keysOf(attributes));
     }
 }

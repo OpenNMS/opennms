@@ -29,7 +29,6 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
-import org.opennms.core.mate.api.FallbackScope;
 import org.opennms.core.mate.api.Interpolator;
 import org.opennms.core.mate.api.MetadataConstants;
 import org.opennms.core.mate.api.Scope;
@@ -132,10 +131,7 @@ public class CollectorRequestBuilderImpl implements CollectorRequestBuilder {
             throw new IllegalArgumentException("Agent is required.");
         }
 
-        final Scope scope = new FallbackScope(
-                this.client.getEntityScopeProvider().getScopeForNode(agent.getNodeId()),
-                this.client.getEntityScopeProvider().getScopeForInterface(agent.getNodeId(), InetAddressUtils.toIpAddrString(agent.getAddress()))
-        );
+        final Scope scope = this.client.getEntityScopeProvider().getScopeForKeys(agent.getNodeId(), agent.getAddress(), null, Interpolator.keysOf(attributes));
 
         final Map<String, Object> interpolatedAttributes = Interpolator.interpolateObjects(attributes, scope);
 

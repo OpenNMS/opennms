@@ -43,8 +43,8 @@ import javax.swing.text.html.parser.Entity;
 
 import org.apache.commons.lang.StringUtils;
 import org.opennms.core.logging.Logging;
+import org.opennms.core.mate.api.ContextKey;
 import org.opennms.core.mate.api.EntityScopeProvider;
-import org.opennms.core.mate.api.FallBackScopeProvider;
 import org.opennms.core.mate.api.FallbackScope;
 import org.opennms.core.mate.api.Scope;
 import org.opennms.core.mate.api.ScopeProvider;
@@ -564,10 +564,19 @@ public class Collectd extends AbstractServiceDaemon implements
                 // Configured but not registered; it is scheduled through instantiateCollectors() once it binds
                 LOG.debug("getSpecificationsForInterface: address/service: {}/{} not scheduled, collector {} is not available.", iface, svcName, className);
             } else if(className != null) {
-                final ScopeProvider scopeProvider = new FallBackScopeProvider(
-                    entityScopeProvider.getScopeProviderForNode(iface.getNodeId()),
-                    entityScopeProvider.getScopeProviderForInterface(iface.getNodeId(), InetAddressUtils.toIpAddrString(iface.getIpAddress()))
-                );
+                final Integer nodeId = iface.getNodeId();
+                final InetAddress ipAddress = iface.getIpAddress();
+                final ScopeProvider scopeProvider = new ScopeProvider() {
+                    @Override
+                    public Scope getScope() {
+                        return getScope(Set.of());
+                    }
+
+                    @Override
+                    public Scope getScope(final Set<ContextKey> keys) {
+                        return entityScopeProvider.getScopeForKeys(nodeId, ipAddress, null, keys);
+                    }
+                };
                 matchingPkgs.add(new CollectionSpecification(wpkg, svcName, getServiceCollector(svcName), instrumentation(), m_locationAwareCollectorClient, pollOutagesDao, className, scopeProvider, m_collectorAdaptors));
             } else {
                 LOG.warn("The class for collector {} is not available yet.", svcName);

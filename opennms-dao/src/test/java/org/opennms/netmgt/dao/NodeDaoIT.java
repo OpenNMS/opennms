@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import org.apache.commons.beanutils.BeanUtils;
 import org.junit.After;
@@ -724,5 +725,36 @@ public class NodeDaoIT implements InitializingBean {
             assertEquals("bar", node.getMetaData().iterator().next().getValue());
             return null;
         });
+    }
+
+    @Test
+    public void testFindMetaData() {
+        final int nodeId = m_transTemplate.execute((ts) -> {
+            final OnmsNode node = getNodeDao().get(getNode1().getId());
+            node.addMetaData("ctx", "key", "node");
+            node.addMetaData("ctx", "nodeOnly", "node");
+            node.addMetaData("ctx", "unused", "node");
+            final OnmsIpInterface iface = node.getIpInterfaceByIpAddress("192.168.1.1");
+            iface.addMetaData("ctx", "key", "interface");
+            iface.getMonitoredServiceByServiceType("ICMP").addMetaData("ctx", "key", "service");
+            node.getIpInterfaceByIpAddress("192.168.1.2").addMetaData("ctx", "key", "other");
+            getNodeDao().update(node);
+            getNodeDao().flush();
+            return node.getId();
+        });
+
+        final List<Map.Entry<String, String>> keys = List.of(Map.entry("ctx", "key"), Map.entry("ctx", "nodeOnly"), Map.entry("ctx", "missing"));
+
+        List<List<OnmsMetaData>> metaData = m_transTemplate.execute((ts) ->
+                getNodeDao().findMetaData(nodeId, InetAddressUtils.addr("192.168.1.1"), "ICMP", keys));
+        assertEquals(Set.of("node"), metaData.get(0).stream().map(OnmsMetaData::getValue).collect(Collectors.toSet()));
+        assertEquals(2, metaData.get(0).size());
+        assertEquals(List.of("interface"), metaData.get(1).stream().map(OnmsMetaData::getValue).collect(Collectors.toList()));
+        assertEquals(List.of("service"), metaData.get(2).stream().map(OnmsMetaData::getValue).collect(Collectors.toList()));
+
+        metaData = m_transTemplate.execute((ts) -> getNodeDao().findMetaData(nodeId, null, null, keys));
+        assertEquals(2, metaData.get(0).size());
+        assertTrue(metaData.get(1).isEmpty());
+        assertTrue(metaData.get(2).isEmpty());
     }
 }

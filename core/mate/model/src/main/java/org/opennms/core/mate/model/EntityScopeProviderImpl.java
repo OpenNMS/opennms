@@ -34,6 +34,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -42,6 +44,7 @@ import org.opennms.core.mate.api.EmptyScope;
 import org.opennms.core.mate.api.EntityScopeProvider;
 import org.opennms.core.mate.api.EnvironmentScope;
 import org.opennms.core.mate.api.FallbackScope;
+import org.opennms.core.mate.api.LazyScope;
 import org.opennms.core.mate.api.MapScope;
 import org.opennms.core.mate.api.ObjectScope;
 import org.opennms.core.mate.api.Scope;
@@ -67,6 +70,10 @@ import com.google.common.base.Strings;
 import ch.hsr.geohash.GeoHash;
 
 public class EntityScopeProviderImpl implements EntityScopeProvider {
+
+    private static final Set<String> ENTITY_CONTEXTS = Set.of(NODE, ASSET, INTERFACE, SERVICE);
+    private static final Set<String> GLOBAL_CONTEXTS = Set.of(SecureCredentialsVaultScope.CONTEXT, EnvironmentScope.CONTEXT);
+    private static final List<Scope.ScopeName> SCOPE_NAMES = List.of(Scope.ScopeName.NODE, Scope.ScopeName.INTERFACE, Scope.ScopeName.SERVICE);
 
     @Autowired
     private NodeDao nodeDao;
@@ -342,6 +349,76 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
                     new EnvironmentScope()
             );
         });
+    }
+
+    @Override
+    public Scope getScopeForKeys(final Integer nodeId, final InetAddress ipAddress, final String serviceName, final Set<ContextKey> keys) {
+        if (nodeId == null) {
+            return EmptyScope.EMPTY;
+        }
+        return new FallbackScope(
+                new KeyedScope(nodeId, ipAddress, serviceName, keys),
+                new SecureCredentialsVaultScope(this.scv),
+                new EnvironmentScope());
+    }
+
+    private Scope getScopeForEntities(final Integer nodeId, final InetAddress ipAddress, final String serviceName) {
+        return EntityScopeProvider.super.getScopeForKeys(nodeId, ipAddress, serviceName, Set.of());
+    }
+
+    /**
+     * Reads meta-data values by key and does not load the entities.
+     * It loads the entities only for a key in one of the built-in entity contexts.
+     */
+    private class KeyedScope implements Scope {
+        private final int nodeId;
+        private final InetAddress ipAddress;
+        private final String serviceName;
+        private final Scope entityScope;
+        private final Map<ContextKey, Optional<ScopeValue>> values = new ConcurrentHashMap<>();
+
+        private KeyedScope(final int nodeId, final InetAddress ipAddress, final String serviceName, final Set<ContextKey> keys) {
+            this.nodeId = nodeId;
+            this.ipAddress = ipAddress;
+            this.serviceName = serviceName;
+            this.entityScope = new LazyScope(() -> getScopeForEntities(nodeId, ipAddress, serviceName));
+            load(keys.stream()
+                    .filter(key -> !ENTITY_CONTEXTS.contains(key.context) && !GLOBAL_CONTEXTS.contains(key.context))
+                    .collect(Collectors.toSet()));
+        }
+
+        @Override
+        public Optional<ScopeValue> get(final ContextKey contextKey) {
+            if (ENTITY_CONTEXTS.contains(contextKey.context)) {
+                return this.entityScope.get(contextKey);
+            }
+            if (!this.values.containsKey(contextKey)) {
+                load(Set.of(contextKey));
+            }
+            return this.values.get(contextKey);
+        }
+
+        @Override
+        public Set<ContextKey> keys() {
+            return this.entityScope.keys();
+        }
+
+        private void load(final Set<ContextKey> keys) {
+            if (keys.isEmpty()) {
+                return;
+            }
+            final List<List<OnmsMetaData>> metaData = sessionUtils.withReadOnlyTransaction(() -> nodeDao.findMetaData(
+                    this.nodeId, this.ipAddress, this.serviceName,
+                    keys.stream().map(key -> Map.entry(key.context, key.key)).collect(Collectors.toList())));
+
+            keys.forEach(key -> this.values.put(key, Optional.empty()));
+            // A later list has priority over an earlier one
+            for (int i = 0; i < SCOPE_NAMES.size(); i++) {
+                for (final OnmsMetaData m : metaData.get(i)) {
+                    this.values.put(new ContextKey(m.getContext(), m.getKey()), Optional.of(new ScopeValue(SCOPE_NAMES.get(i), m.getValue())));
+                }
+            }
+        }
     }
 
     private static MapScope transform(final Scope.ScopeName scopeName, final Collection<OnmsMetaData> metaData) {
