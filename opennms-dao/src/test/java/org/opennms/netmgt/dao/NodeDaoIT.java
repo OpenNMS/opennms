@@ -150,10 +150,6 @@ public class NodeDaoIT implements InitializingBean {
         getNodeDao().flush();
     }
 
-    /**
-     * The category queries left-join-fetch ipInterfaces and monitoredServices; a node whose
-     * interfaces carry no monitored services must still be returned.
-     */
     @Test
     @Transactional
     public void testActiveSnmpPrimaryNodesPutTheMostRecentlyScannedPrimaryFirst() {
@@ -183,6 +179,10 @@ public class NodeDaoIT implements InitializingBean {
         ipInterface.setIpLastCapsdPoll(lastScan);
     }
 
+    /**
+     * The category queries left-join-fetch ipInterfaces and monitoredServices; a node whose
+     * interfaces carry no monitored services must still be returned.
+     */
     @Test
     @Transactional
     public void testFindAllByCategoryListIncludesNodesWithoutMonitoredServices() {

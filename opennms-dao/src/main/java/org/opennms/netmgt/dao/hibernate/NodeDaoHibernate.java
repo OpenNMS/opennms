@@ -107,7 +107,7 @@ public class NodeDaoHibernate extends AbstractDaoHibernate<OnmsNode, Integer> im
                 "(n.id, n.label, i.ipAddress, n.sysObjectId, n.sysName, n.location.locationName) " +
                 "from OnmsNode as n join n.ipInterfaces as i " +
                 "where n.type = '" + NodeType.ACTIVE.value() + "' and i.snmpPrimary = '" + PrimaryType.PRIMARY.getCharCode() + "' " +
-                "order by n.id, case when i.ipLastCapsdPoll is null then 1 else 0 end, i.ipLastCapsdPoll desc");
+                "order by n.id, case when i.ipLastCapsdPoll is null then 1 else 0 end, i.ipLastCapsdPoll desc, i.id");
     }
 
     /** {@inheritDoc} */
