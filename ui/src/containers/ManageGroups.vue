@@ -1,6 +1,15 @@
 <template>
   <div class="manage-groups-container">
-    <PageHeader title="Manage Groups" />
+    <PageHeader title="Manage Groups" flush>
+      <template v-if="store.editMode === AdminEditMode.Table" #controls>
+        <OnmsButton
+          label="Add New Group"
+          icon="pi pi-plus"
+          data-test="add-group-button"
+          @click="store.openGroupEditor(null)"
+        />
+      </template>
+    </PageHeader>
     <!-- hidden, not removed, while the editor is open: the table keeps its filter, page and sort.
          The wrapper carries the v-show: the table has several root nodes, and v-show does nothing on those -->
     <div
@@ -19,6 +28,7 @@
 
 <script setup lang="ts">
 import { markRaw, onMounted, onUnmounted } from 'vue'
+import { OnmsButton } from '@opennms/onms-ui'
 
 import GroupEditorPanel from '@/components/ManageGroups/GroupEditorPanel.vue'
 import GroupsTable from '@/components/ManageGroups/GroupsTable.vue'
@@ -50,10 +60,5 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 1rem;
   padding: 1.25rem;
-}
-
-// the container gap already spaces the header from the content
-.page-header {
-  margin-bottom: 0;
 }
 </style>

@@ -41,7 +41,7 @@ describe('ProvisionDConfig.vue', () => {
 
     expect(wrapper.findComponent(PageHeader).props('title')).toBe('External Requisitions and Thread Pools')
     expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About External Requisitions')
-    expect(wrapper.find('.page-description').text()).toContain('An external requisition imports the nodes')
+    expect(wrapper.get('[data-test="page-subtitle"]').text()).toContain('An external requisition imports the nodes')
     expect(wrapper.findAll('h1')).toHaveLength(1)
   })
 })

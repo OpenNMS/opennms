@@ -64,15 +64,11 @@
   // read against three light fills, in either theme.
   --onms-timeline-focus: #10131f;
 
-  // Rendered heights of a PageHeader, for full-height layouts that subtract the header from the
-  // viewport. Title-only pages (no Back or trail, so every top-level page) use
-  // --onms-page-header-height: the 2rem title line plus the 1rem bottom margin.
+  // The rendered height of a PageHeader, bottom margin included, for full-height layouts that
+  // subtract the header from the viewport. PageHeader measures itself and sets this variable on
+  // its page element, so the value here is only the first frame's fallback: a title-only header,
+  // the 2rem title line plus the 1rem bottom margin.
   --onms-page-header-height: 3rem;
-  // Pages with a Back/trail bar use --onms-page-header-bar-height: the bar (2.0625rem, the Back
-  // button's height, over the bar's 2rem min-height), no gap, the 2rem title line and the 1rem bottom
-  // margin. A help button on the bar (2.625rem) makes the bar 0.5625rem taller, and controls taller
-  // than the title line (2.25rem buttons) add their difference; such a page adds those itself.
-  --onms-page-header-bar-height: 5.0625rem;
 }
 
 .open-light {

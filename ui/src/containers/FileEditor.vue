@@ -77,6 +77,13 @@ onMounted(() => {
 
 .file-editor-page {
   padding: 1.25rem;
+  // The height the app shell leaves for the card's content, which the editor, the file list and the
+  // help size themselves from, or the page pushes the footer past the bottom of the window: the
+  // masthead (--onms-header-height) off the top, the footer band (--onms-footer-height) off the
+  // bottom, then this page's header (--onms-page-header-height, which PageHeader measures and sets
+  // on this element), the page's 1.25rem of padding above and below (2.5rem) and the card's 15px of
+  // padding above and below (1.875rem).
+  --file-editor-height: calc(100vh - var(--onms-header-height, 3.75rem) - var(--onms-footer-height, 41px) - var(--onms-page-header-height, 3rem) - 2.5rem - 1.875rem);
 }
 
 .card {

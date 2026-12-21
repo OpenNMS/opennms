@@ -1,0 +1,124 @@
+
+= Database, Disk, Memory, and CPU
+:description: Troubleshoot a growing database, full disks, out of memory errors, and high CPU usage or hangs in OpenNMS {page-component-title}.
+
+This section describes what to check when {page-component-title} runs out of a system resource, or stops responding.
+
+[[resources-events]]
+== The database keeps growing
+
+The `events` table is usually the largest table in the database.
+To see which tables use the most space, and which events were stored most often during the last day, run the following queries in `psql` against the `opennms` database:
+
+[source, sql]
+----
+SELECT relname, pg_size_pretty(pg_total_relation_size(relid)) AS size, n_live_tup
+FROM pg_stat_user_tables
+ORDER BY pg_total_relation_size(relid) DESC
+LIMIT 10;
+
+SELECT eventuei, count(*) AS total
+FROM events
+WHERE eventcreatetime > now() - interval '1 day'
+GROUP BY eventuei
+ORDER BY total DESC
+LIMIT 10;
+----
+
+Reduce the source first::
+A few event types usually account for most of the rows, often syslog messages or traps that nobody acts on.
+Stop the device from sending them, or discard them in the syslog or event configuration.
+
+Check the retention::
+Event retention is defined by a `DELETE` statement in `$\{OPENNMS_HOME}/etc/vacuumd-configuration.xml`.
+By default, it removes events that are older than six weeks, except events that outages or notifications refer to.
+To keep events for a shorter time, change the interval in that statement.
+Restart {page-component-title} after you change the file.
+
+Remove a large backlog manually::
+The cleanup runs once a day as a single statement.
+If the table has grown very large, that statement may not finish, and `vacuumd.log` shows errors or timeouts.
+In that case, stop {page-component-title}, back up the database, and delete the old events with `psql` in several smaller steps (for example, one month at a time).
+
+NOTE: PostgreSQL does not return the space of deleted rows to the operating system on its own.
+The space is reused for new rows.
+To shrink the files, run `VACUUM FULL` on the table while {page-component-title} is stopped; this needs enough free disk space for a copy of the table.
+
+See xref:reference:daemons/daemon-config-files/vacuumd.adoc[].
+
+[[resources-disk]]
+== Disk is full
+
+[source, console]
+----
+df -h
+du -sh ${OPENNMS_HOME}/logs ${OPENNMS_HOME}/share/rrd
+du -sh <postgresql-data-directory>
+----
+
+* PostgreSQL does not start when its disk is full, and {page-component-title} then fails with a database connection error.
+Extend the filesystem or free space first, start PostgreSQL, clean up as described in <<resources-events>>, and then start {page-component-title}.
+* If the log directory is large, check for a component that is left at `DEBUG`, and consider lowering the size and number of rolled log files in `$\{OPENNMS_HOME}/etc/log4j2.xml`.
+* A full `/tmp` or `$\{OPENNMS_HOME}/data/tmp` can also stop the web UI from working.
+
+[[resources-memory]]
+== Out of memory
+
+`java.lang.OutOfMemoryError: Java heap space`::
+The JVM heap is too small for the workload.
+Set `JAVA_HEAP_SIZE` (in megabytes) in `$\{OPENNMS_HOME}/etc/opennms.conf`, and restart.
+Create the file if it does not exist.
+To confirm the value in use, look for `-Xmx` in the output of `ps -ef | grep java`.
+
+`java.lang.OutOfMemoryError: Metaspace`::
+This often shows up as HTTP 500 errors in the web UI.
+Raise the limit by adding the following to `$\{OPENNMS_HOME}/etc/opennms.conf` (the value is an example), and restart:
++
+[source, shell]
+ADDITIONAL_MANAGER_OPTIONS="-XX:MaxMetaspaceSize=768m"
+
+The heap must fit into physical memory together with PostgreSQL and any other services on the host.
+
+High memory usage that the operating system reports is not a problem by itself.
+Linux uses free memory for its file cache, and the JVM tends to keep the heap that it has allocated.
+Use the JVM heap graphs on the node that represents the {page-component-title} server to judge whether the heap is sized correctly.
+
+For a Minion, see xref:deployment:minion/tuning.adoc#minion-heap[Tuning Java heap memory].
+
+[[resources-cpu]]
+== High CPU or an unresponsive system
+
+Collect the following while the problem is happening, and before you restart.
+Without thread dumps, the cause usually cannot be determined afterward.
+
+.Find the busiest threads
+[source, console]
+top -H -p "$(systemctl show -p MainPID --value opennms)"
+
+.Take three thread dumps, about one minute apart
+[source, console]
+----
+for i in 1 2 3; do
+  sudo -u opennms jstack -l "$(systemctl show -p MainPID --value opennms)" > /tmp/opennms-threads.$i.txt
+  sleep 60
+done
+----
+
+`jstack` is part of the JDK, and must come from the same Java installation that runs {page-component-title}.
+
+Common causes include the following:
+
+* Several large requisition imports that run at the same time, or that are scheduled more often than they take to finish.
+* A flood of syslog messages or traps (see xref:events-alarms.adoc#trap-load[Traps or syslog messages are lost under load]).
+* An exhausted database connection pool (see xref:other-issues.adoc[] for deadlock detection).
+* Long garbage collection pauses because the heap is too small (see <<resources-memory>>).
+
+[[resources-postgresql]]
+== PostgreSQL connections and tuning
+
+{page-component-title} opens up to its configured maximum pool size of connections for each data source in `opennms-datasources.xml`.
+The `max_connections` setting in PostgreSQL must be high enough for all of them, plus any other clients.
+If it is too low, the logs contain `FATAL: sorry, too many clients already`.
+
+The PostgreSQL default settings are conservative.
+On a dedicated database host, settings such as `shared_buffers` and `work_mem` usually need to be raised to match the available memory.

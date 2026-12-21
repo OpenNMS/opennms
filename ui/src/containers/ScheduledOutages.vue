@@ -1,17 +1,19 @@
 <template>
   <div class="scheduled-outages">
-    <PageHeader title="Scheduled Outages" />
-    <TableCard>
-      <div class="header">
-        <span class="subtitle">View and create scheduled outages.</span>
+    <PageHeader
+      title="Scheduled Outages"
+      subtitle="View and create scheduled outages."
+    >
+      <template #controls>
         <OnmsButton
           icon="pi pi-plus"
           label="Create New Outage"
           data-test="create-outage"
           @click="openCreateDialog"
         />
-      </div>
-
+      </template>
+    </PageHeader>
+    <TableCard>
       <p v-if="loadError" class="error" data-test="load-error">{{ loadError }}</p>
       <p v-if="actionError" class="error" data-test="action-error">{{ actionError }}</p>
       <p v-if="appliesError" class="error" data-test="applies-error">{{ appliesError }}</p>
@@ -321,18 +323,6 @@ const confirmDelete = async () => {
   // the card only pads vertically; give the header and table room at the sides
   :deep(.table-card) {
     padding: 1.5rem;
-  }
-
-  .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-
-  .subtitle {
-    color: var(--p-text-muted-color);
   }
 
   // an unbroken name or label would otherwise widen the table past the page

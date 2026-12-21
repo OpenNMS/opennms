@@ -3,13 +3,11 @@
     class="user-editor-panel"
     data-test="user-editor-panel"
   >
-    <div class="panel-header">
-      <BackButton
-        label="Users"
-        @click="emit('close')"
-      />
-      <h2 class="card-title">{{ isEditing ? `Edit User: ${originalUserId}` : 'Add New User' }}</h2>
-    </div>
+    <EditorHeader
+      backLabel="Users"
+      :title="isEditing ? `Edit User: ${originalUserId}` : 'Add New User'"
+      @back="emit('close')"
+    />
     <div class="editor-body">
       <div
         v-if="errorText"
@@ -242,7 +240,7 @@ import DutyScheduleEditor from '@/components/Common/DutyScheduleEditor.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TabProblemMarker from '@/components/Common/TabProblemMarker.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import BackButton from '@/components/Layout/BackButton.vue'
+import EditorHeader from '@/components/Layout/EditorHeader.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useAdminWriteFeedback from '@/composables/useAdminWriteFeedback'
 import { RESERVED_USER_IDS, validateAdminComments, validateAdminName, validateEmailShape, validatePasswordConfirmation, validateReservedName, validateTuiPin } from '@/lib/adminValidation'
@@ -428,20 +426,6 @@ const save = async () => {
 <style lang="scss" scoped>
 .user-editor-panel {
   padding: 25px;
-}
-
-.panel-header {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-  margin-bottom: 1rem;
-
-  .card-title {
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin: 0;
-  }
 }
 
 .editor-body,

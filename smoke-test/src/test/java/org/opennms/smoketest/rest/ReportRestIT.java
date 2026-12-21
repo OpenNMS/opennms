@@ -156,7 +156,7 @@ public class ReportRestIT extends AbstractRestIT {
             // Verify list already persisted reports work (one)
             LOG.debug("validating report for {} is persisted", user[0]);
             final AtomicReference<Integer> persistedId = new AtomicReference<>(-1);
-            await().atMost(5, MINUTES).pollInterval(5, SECONDS).untilAsserted(() -> {
+            await().atMost(5, MINUTES).pollInterval(1, SECONDS).untilAsserted(() -> {
                         final String response = given().get("persisted")
                                 .then().log().status()
                                 .assertThat()

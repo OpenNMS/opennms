@@ -78,7 +78,9 @@ Other tranche-2 notes:
   (`{ item, props }`); `props.action` is a render-binding object owned by
   PrimeVue, not OpenNMS vocabulary. This is accepted seam leakage (documented
   here rather than wrapped) because re-shaping it would mean re-implementing
-  PrimeVue's internal item-binding logic for no behavioral gain.
+  PrimeVue's internal item-binding logic for no behavioral gain. It emits
+  `show` and `hide` (added later, NMS-20740) as a popup opens and closes, so
+  the button that opens it can keep its `aria-expanded` in step.
 - **`OnmsInputNumber`**'s `inputProps` (plain DOM attrs for the inner
   `<input>`, e.g. `data-test`/`aria-label`) has no matching prop on PrimeVue
   4.5.5's `InputNumber` — it doesn't exist there. Internally it's routed

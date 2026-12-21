@@ -27,8 +27,6 @@ import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
@@ -52,8 +50,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * A servlet that handles managing or unmanaging interfaces and services on a
- * node
+ * A servlet that handles managing or unmanaging services on a node
  *
  * @author <A HREF="mailto:jason@opennms.org">Jason Johns </A>
  * @author <A HREF="http://www.opennms.org/">OpenNMS </A>
@@ -92,17 +89,10 @@ public class ManageNodeServlet extends HttpServlet {
         HttpSession userSession = request.getSession(false);
         List<ManagedInterface> allNodes = getManagedInterfacesFromSession(userSession);
 
-        // the list of all interfaces marked as managed
-        String[] parameters = request.getParameterValues("interfaceCheck");
-        List<String> interfaceList = (parameters == null ? Collections.<String>emptyList() : Arrays.asList(parameters));
-
         // the list of all services marked as managed
-        parameters = request.getParameterValues("serviceCheck");
+        String[] parameters = request.getParameterValues("serviceCheck");
         List<String> serviceList = (parameters == null ? Collections.<String>emptyList() : Arrays.asList(parameters));
 
-        List<String> unmanageInterfacesList = new ArrayList<>();
-        List<String> manageInterfacesList = new ArrayList<>();
-        
         Date curDate = new Date();
 
         final DBUtils d = new DBUtils(getClass());
@@ -118,31 +108,6 @@ public class ManageNodeServlet extends HttpServlet {
 
                 for (ManagedInterface curInterface : allNodes) {
                     String intKey = curInterface.getNodeid() + "-" + curInterface.getAddress();
-
-                    // determine what is managed and unmanaged
-                    if (interfaceList.contains(intKey) && curInterface.getStatus().equals("unmanaged")) {
-                        // Event newEvent = new Event();
-                        // newEvent.setUei("uei.opennms.org/internal/interfaceManaged");
-                        // newEvent.setSource("web ui");
-                        // newEvent.setNodeid(curNode.getNodeID());
-                        // newEvent.setInterface(curInterface.getAddress());
-                        // newEvent.setTime(curDate);
-
-                        // updateInterface(curInterface.getNodeid(),
-                        // curInterface.getAddress(), new Event(), "M");
-                        manageInterfacesList.add(curInterface.getAddress());
-                    } else if (!interfaceList.contains(intKey) && curInterface.getStatus().equals("managed")) {
-                        // Event newEvent = new Event();
-                        // newEvent.setUei("uei.opennms.org/internal/interfaceUnmanaged");
-                        // newEvent.setSource("web ui");
-                        // newEvent.setNodeid(curNode.getNodeID());
-                        // newEvent.setInterface(curInterface.getAddress());
-                        // newEvent.setTime(curDate);
-
-                        // updateInterface(curInterface.getNodeid(),
-                        // curInterface.getAddress(), new Event(), "F");
-                        unmanageInterfacesList.add(curInterface.getAddress());
-                    }
 
                     List<ManagedService> interfaceServices = curInterface.getServices();
 
@@ -197,11 +162,6 @@ public class ManageNodeServlet extends HttpServlet {
                     } // end k loop
                 } // end j loop
 
-                if (manageInterfacesList.size() > 0)
-                    manageInterfaces(manageInterfacesList, connection);
-                if (unmanageInterfacesList.size() > 0)
-                    unmanageInterfaces(unmanageInterfacesList, connection);
-
                 connection.commit();
             } finally { // close off the db connection
                 connection.setAutoCommit(true);
@@ -224,46 +184,6 @@ public class ManageNodeServlet extends HttpServlet {
         } else {
             return (List<ManagedInterface>) userSession.getAttribute("interfaces.nodemanagement");
         }
-    }
-
-    /**
-     */
-    private static void manageInterfaces(List<String> interfaces, Connection connection) throws SQLException {
-        final StringBuilder query = new StringBuilder("UPDATE ipinterface SET isManaged = ");
-        query.append("'M'").append(" WHERE ipaddr IN (");
-
-        for (int i = 0; i < interfaces.size(); i++) {
-            query.append("'").append(interfaces.get(i)).append("'");
-
-            if (i < interfaces.size() - 1)
-                query.append(",");
-        }
-        query.append(")");
-
-        LOG.debug("manageInterfaces: query string: {}", query);
-        Statement update = connection.createStatement();
-        update.executeUpdate(query.toString());
-        update.close();
-    }
-
-    /**
-     */
-    private static void unmanageInterfaces(List<String> interfaces, Connection connection) throws SQLException {
-        final StringBuilder query = new StringBuilder("UPDATE ipinterface SET isManaged = ");
-        query.append("'F'").append(" WHERE ipaddr IN (");
-
-        for (int i = 0; i < interfaces.size(); i++) {
-            query.append("'").append(interfaces.get(i)).append("'");
-
-            if (i < interfaces.size() - 1)
-                query.append(",");
-        }
-        query.append(")");
-
-        LOG.debug("unmanageInterfaces: query: {}", query);
-        Statement update = connection.createStatement();
-        update.executeUpdate(query.toString());
-        update.close();
     }
 
     /**

@@ -1,15 +1,5 @@
 <template>
   <TableCard class="categories-table">
-    <div class="header">
-      <OnmsButton
-        variant="outlined"
-        label="Add New Category"
-        icon="pi pi-plus"
-        data-test="add-category-button"
-        @click="openEditor(null)"
-      />
-    </div>
-
     <p v-if="store.loadError && store.categories.length" class="reload-error" role="alert" data-test="reload-error">
       The list could not be reloaded and may be out of date. Refresh the page.
     </p>
@@ -56,7 +46,7 @@
               :title="`Edit ${data.name}`"
               :aria-label="`Edit ${data.name}`"
               data-test="edit-category-button"
-              @click="openEditor(data)"
+              @click="emit('edit', data)"
             />
             <OnmsIconButton
               :icon="Delete"
@@ -72,7 +62,6 @@
     </OnmsTable>
   </TableCard>
 
-  <CategoryEditorDialog v-model:visible="showEditor" :category="categoryToEdit" />
   <CategoryNodesDialog v-model:visible="showNodes" :categoryId="actionCategoryId" :categoryName="actionCategoryName" />
   <OnmsConfirmationDialog
     :visible="showDeleteConfirmation"
@@ -95,24 +84,26 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsTable, useOnmsToast } from '@opennms/onms-ui'
+import { OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsTable, useOnmsToast } from '@opennms/onms-ui'
 
 import EmptyList from '@/components/Common/EmptyList.vue'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
 import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
 import Nodes from '@opennms/onms-ui/icons/network/Nodes.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import CategoryEditorDialog from '@/components/ManageCategories/CategoryEditorDialog.vue'
 import CategoryNodesDialog from '@/components/ManageCategories/CategoryNodesDialog.vue'
 import { isPathAddressable } from '@/lib/adminValidation'
 import { useCategoryAdminStore } from '@/stores/categoryAdminStore'
 import { AdminCategory } from '@/types/categoryAdmin'
 
+// a row's Edit opens the page's editor dialog, which the page header's Add New Category also opens
+const emit = defineEmits<{
+  edit: [category: AdminCategory]
+}>()
+
 const store = useCategoryAdminStore()
 const { showToast } = useOnmsToast()
 
-const showEditor = ref(false)
-const categoryToEdit = ref<AdminCategory | null>(null)
 const showNodes = ref(false)
 const actionCategoryName = ref('')
 const actionCategoryId = ref<number | null>(null)
@@ -121,11 +112,6 @@ const categoryToDelete = ref<AdminCategory | null>(null)
 
 const emptyListContent = { msg: 'No surveillance categories found.' }
 const errorListContent = { msg: 'Could not load surveillance categories. Please retry.' }
-
-const openEditor = (category: AdminCategory | null) => {
-  categoryToEdit.value = category
-  showEditor.value = true
-}
 
 const openNodes = (category: AdminCategory) => {
   actionCategoryName.value = category.name
@@ -174,13 +160,6 @@ const cancelDelete = () => {
 
 .categories-table {
   padding: 25px;
-}
-
-.header {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  margin-bottom: 1rem;
 }
 
 .action-container {

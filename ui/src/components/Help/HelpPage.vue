@@ -1,9 +1,10 @@
 <template>
   <div class="help-page">
-    <div>
-      <PageHeader :title="title" />
-      <p class="page-subtitle">{{ subtitle }}</p>
-    </div>
+    <PageHeader
+      :title="title"
+      :subtitle="subtitle"
+      flush
+    />
 
     <slot />
 
@@ -36,11 +37,6 @@ defineProps<{
   gap: 2rem;
   padding: 1.25rem 1.25rem 2rem 1.25rem;
   max-width: 72rem;
-}
-.page-subtitle {
-  margin: -0.5rem 0 0 0;
-  color: var(--p-text-muted-color);
-  max-width: 48rem;
 }
 .section-title {
   margin: 0 0 0.75rem 0;

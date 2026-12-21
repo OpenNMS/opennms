@@ -30,6 +30,12 @@ const groups = [
   { name: 'Night', comments: 'Overnight cover', users: ['bob', 'Carol'], version: 3 }
 ]
 
+// records the tooltip text on the element, so that a test can read it
+const tooltipStub = {
+  mounted: (el: HTMLElement, binding: { value: string }) => el.setAttribute('data-tooltip', String(binding.value)),
+  updated: (el: HTMLElement, binding: { value: string }) => el.setAttribute('data-tooltip', String(binding.value))
+}
+
 const mountTable = () => mount(GroupsTable, {
   global: { plugins: [PrimeVue] }
 })
@@ -40,6 +46,18 @@ describe('GroupsTable', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     store.groups = groups
+  })
+
+  it('cuts a long comment short, with the full text as the tooltip, and shows nothing for none', () => {
+    const long = 'x'.repeat(300)
+    store.groups = [{ name: 'long', comments: long, users: [], version: 1 }, { name: 'bare', users: [], version: 2 }]
+    const wrapper = mount(GroupsTable, { global: { plugins: [PrimeVue], directives: { 'onms-tooltip': tooltipStub }}})
+
+    const cells = wrapper.findAll('[data-test="group-comments"]')
+    expect(cells).toHaveLength(1)
+    expect(cells[0].text()).toBe(long)
+    expect(cells[0].classes()).toContain('comments')
+    expect(cells[0].attributes('data-tooltip')).toBe(long)
   })
 
   it('offers Edit, Delete and the menu on a group name with a slash, without a file-managed note', () => {

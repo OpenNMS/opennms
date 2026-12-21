@@ -87,7 +87,7 @@ public class NodeRestIT {
         assertEquals(202, response.getStatus());
         // Verify that interface2 (192.168.1.2) was deleted
         // Since delete is asynchronous call, wait till Interface is deleted
-        await().atMost(30, TimeUnit.SECONDS).pollInterval(5, TimeUnit.SECONDS)
+        await().atMost(30, TimeUnit.SECONDS).pollInterval(1, TimeUnit.SECONDS)
                 .until(() -> restClient.getResponseForInterface("test:node1", "192.168.1.2").getStatus(), is(404));
         // Add services on interface (192.168.1.1)
         OnmsMonitoredService service = new OnmsMonitoredService();
@@ -113,7 +113,7 @@ public class NodeRestIT {
         assertEquals(202, response.getStatus());
         // Verify that interface (192.168.1.1) was deleted since all services are deleted
         // Since node also doesn't exist, responde code will be 400
-        await().atMost(30, TimeUnit.SECONDS).pollInterval(5, TimeUnit.SECONDS)
+        await().atMost(30, TimeUnit.SECONDS).pollInterval(1, TimeUnit.SECONDS)
                 .until(() -> restClient.getResponseForInterface("test:node1", "192.168.1.1").getStatus(), is(400));
         // Verify that node is also deleted
         response = restClient.getResponseForNode("test:node1");

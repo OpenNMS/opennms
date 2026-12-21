@@ -1,6 +1,7 @@
 <template>
   <header
-    class="page-header"
+    ref="headerRef"
+    :class="['page-header', { 'page-header-flush': flush }]"
     data-test="page-header"
   >
     <div
@@ -40,13 +41,17 @@
                   size="0.875rem"
                   aria-hidden="true"
                 />
-                <span
+                <button
                   v-if="item.kind === 'fold'"
                   v-onms-tooltip="foldLabels(item.hidden)"
+                  type="button"
                   class="crumb crumb-fold"
-                  role="img"
+                  aria-haspopup="menu"
+                  :aria-expanded="foldMenuOpen"
                   :aria-label="`${item.hidden.length} more: ${foldLabels(item.hidden)}`"
-                >…</span>
+                  data-test="page-trail-fold"
+                  @click="openFoldMenu($event, item.hidden)"
+                >…</button>
                 <span
                   v-else-if="item.current"
                   v-onms-tooltip="truncated.has(item.crumb.label) ? item.crumb.label : undefined"
@@ -74,6 +79,35 @@
             </template>
           </ol>
         </nav>
+        <OnmsMenu
+          v-if="hasCrumbs"
+          ref="foldMenu"
+          :items="foldMenuItems"
+          data-test="page-trail-fold-menu"
+          @show="foldMenuOpen = true"
+          @hide="foldMenuOpen = false"
+        >
+          <!-- real links, as in the trail, so a hidden crumb opens in a new tab too -->
+          <template #item="{ item, props: itemProps }">
+            <router-link
+              v-if="item.to"
+              v-slot="{ href, navigate }"
+              :to="item.to"
+              custom
+            >
+              <a
+                :href="href"
+                v-bind="itemProps.action"
+                @click="navigate"
+              ><span v-bind="itemProps.label">{{ item.label }}</span></a>
+            </router-link>
+            <a
+              v-else
+              :href="item.url"
+              v-bind="itemProps.action"
+            ><span v-bind="itemProps.label">{{ item.label }}</span></a>
+          </template>
+        </OnmsMenu>
       </div>
       <div
         v-if="hasHelp"
@@ -110,6 +144,13 @@
         </template>
       </div>
     </div>
+    <div
+      v-if="subtitle || $slots.subtitle"
+      class="page-header-subtitle"
+      data-test="page-subtitle"
+    >
+      <slot name="subtitle">{{ subtitle }}</slot>
+    </div>
     <PageHelpDialog
       v-if="hasHelp"
       v-model:visible="helpVisible"
@@ -121,9 +162,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, nextTick, ref, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
-import { OnmsIcon, OnmsIconButton } from '@opennms/onms-ui'
+import { OnmsIcon, OnmsIconButton, OnmsMenu } from '@opennms/onms-ui'
+import type { OnmsMenuItem } from '@opennms/onms-ui'
 import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
 import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
 import BackButton from '@/components/Layout/BackButton.vue'
@@ -133,12 +175,40 @@ import { MAX_UNFOLDABLE_CRUMBS, buildTrail } from '@/lib/pageHeader'
 import type { PageBack, PageCrumb } from '@/types'
 
 // The page's header: an optional slim bar (Back + breadcrumb trail + help toolstrip),
-// then the page title with its controls. Help comes from the page's `providePageHelp`.
+// then the page title with its controls, then an optional short subtitle.
+// Help comes from the page's `providePageHelp`.
 const props = defineProps<{
   title?: string
   crumbs?: PageCrumb[]
   back?: PageBack
+  // a short description of the page, under the title
+  subtitle?: string
+  // no bottom margin, for a page that spaces its children with a flex gap
+  flush?: boolean
 }>()
+
+// The header's rendered height, bottom margin included, published on the page element (the
+// header's parent) as --onms-page-header-height. A full-height layout subtracts that variable
+// from the viewport, so it follows the header whatever the header holds.
+const HEIGHT_VAR = '--onms-page-header-height'
+const headerRef = ref<HTMLElement>()
+let page: HTMLElement | null = null
+
+const publishHeight = () => {
+  const el = headerRef.value
+  page = el?.parentElement ?? null
+  if (!el || !page) {
+    return
+  }
+  const margin = parseFloat(getComputedStyle(el).marginBottom) || 0
+  page.style.setProperty(HEIGHT_VAR, `${el.getBoundingClientRect().height + margin}px`)
+}
+
+useResizeObserver(headerRef, publishHeight)
+
+onBeforeUnmount(() => {
+  page?.style.removeProperty(HEIGHT_VAR)
+})
 
 const hasCrumbs = computed(() => (props.crumbs?.length ?? 0) > 0)
 const hasBar = computed(() => !!props.back || hasCrumbs.value)
@@ -172,6 +242,23 @@ watch(hasHelp, (has) => {
 
 // the folded crumbs, read out by the fold's tooltip and accessible name
 const foldLabels = (hidden: PageCrumb[]) => hidden.map(c => c.label).join(' › ')
+
+// The fold opens a menu of the crumbs it hides, so they stay reachable, by keyboard too. Each crumb
+// with a route or an href is a link, as in the trail; one with neither is listed but disabled, as it
+// is plain text in the trail.
+const foldMenu = useTemplateRef<InstanceType<typeof OnmsMenu>>('foldMenu')
+const foldMenuItems = ref<OnmsMenuItem[]>([])
+const foldMenuOpen = ref(false)
+
+const openFoldMenu = (event: Event, hidden: PageCrumb[]) => {
+  foldMenuItems.value = hidden.map((crumb): OnmsMenuItem => {
+    if (crumb.to) {
+      return { label: crumb.label, to: crumb.to }
+    }
+    return crumb.href ? { label: crumb.label, url: crumb.href } : { label: crumb.label, disabled: true }
+  })
+  foldMenu.value?.toggle(event)
+}
 
 const trailRef = ref<HTMLElement>()
 const folded = ref(false)
@@ -244,6 +331,10 @@ watch(crumbsKey, async () => {
   margin-bottom: 1rem;
 }
 
+.page-header-flush {
+  margin-bottom: 0;
+}
+
 .page-header-bar {
   display: flex;
   align-items: center;
@@ -313,9 +404,27 @@ watch(crumbsKey, async () => {
 }
 
 .crumb-current,
-.crumb-text,
-.crumb-fold {
+.crumb-text {
   color: var(--onms-secondary-text-on-surface);
+}
+
+.crumb-fold {
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: var(--p-button-border-radius, 6px);
+  background: none;
+  font: inherit;
+  color: var(--onms-clickable-normal);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--p-button-text-primary-hover-background);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--onms-clickable-normal);
+    outline-offset: 1px;
+  }
 }
 
 .crumb-separator {
@@ -343,6 +452,12 @@ watch(crumbsKey, async () => {
   align-items: center;
   gap: 0.75rem;
   flex-shrink: 0;
+}
+
+.page-header-subtitle {
+  max-width: 48rem;
+  margin-top: 0.25rem;
+  color: var(--p-text-muted-color);
 }
 
 .page-toolstrip {

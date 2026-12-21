@@ -1,15 +1,5 @@
 <template>
   <TableCard class="groups-table">
-    <div class="header">
-      <OnmsButton
-        variant="outlined"
-        label="Add New Group"
-        icon="pi pi-plus"
-        data-test="add-group-button"
-        @click="openEditor(null)"
-      />
-    </div>
-
     <OnmsSearchInput
       v-if="store.groups.length"
       v-model="filter"
@@ -36,33 +26,47 @@
         sortable
       >
         <template #body="{ data }">
-          <span class="group-name">{{ data.name }}</span>
-          <OnmsTag
-            v-if="isProtected(data.name)"
-            value="system"
-            severity="secondary"
-            class="system-tag"
-            v-onms-tooltip.top="'System group: cannot be deleted or renamed'"
-          />
+          <div class="group-name-cell">
+            <span class="group-name">{{ data.name }}</span>
+            <OnmsTag
+              v-if="isProtected(data.name)"
+              value="system"
+              severity="secondary"
+              v-onms-tooltip.top="'System group: cannot be deleted or renamed'"
+            />
+          </div>
         </template>
       </OnmsColumn>
       <OnmsColumn
         field="comments"
         header="Comments"
         sortable
-      />
+      >
+        <template #body="{ data }">
+          <span
+            v-if="data.comments"
+            class="comments"
+            v-onms-tooltip.top="data.comments"
+            data-test="group-comments"
+          >{{ data.comments }}</span>
+        </template>
+      </OnmsColumn>
       <OnmsColumn header="Members">
         <template #body="{ data }">
           <span class="members">{{ (data.users ?? []).join(', ') || '--' }}</span>
         </template>
       </OnmsColumn>
-      <OnmsColumn header="Actions">
+      <OnmsColumn
+        header="Actions"
+        class="actions-column"
+      >
         <template #body="{ data }">
           <div class="action-container">
             <OnmsIconButton
               :icon="Edit"
               :title="`Edit ${data.name}`"
               :aria-label="`Edit ${data.name}`"
+              class="row-action"
               data-test="edit-group-button"
               @click="openEditor(data)"
             />
@@ -72,6 +76,7 @@
               :disabled="isProtected(data.name)"
               :title="`Delete ${data.name}`"
               :aria-label="`Delete ${data.name}`"
+              class="row-action"
               data-test="delete-group-button"
               @click="askDelete(data)"
             />
@@ -79,6 +84,7 @@
               :icon="MoreVert"
               title="More actions"
               :aria-label="`More actions for ${data.name}`"
+              class="row-action"
               data-test="group-actions-menu-button"
               @click="toggleRowMenu($event, data)"
             />
@@ -130,7 +136,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
+import { OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
 
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
@@ -235,24 +241,36 @@ const cancelDelete = () => {
   padding: 25px;
 }
 
-.header {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
 .group-name {
   font-weight: 600;
 }
 
-.system-tag {
-  margin-left: 0.5rem;
+// headers stay on one line
+.groups-table :deep(thead th) {
+  white-space: nowrap;
+}
+
+// the name and its tag stay on one line
+.group-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
 }
 
 .members {
   font-size: 0.875rem;
   color: var(--p-text-muted-color);
+}
+
+// a long comment is cut off at about 30 characters; the tooltip has all of it
+.comments {
+  display: inline-block;
+  max-width: 30ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .groups-filter {
@@ -261,9 +279,18 @@ const cancelDelete = () => {
   max-width: 24rem;
 }
 
+// the three row actions stay on one line, in a column no wider than they need
+.groups-table :deep(.actions-column) {
+  width: 1%;
+}
+
 .action-container {
   display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
+}
+
+.row-action {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
 }
 </style>

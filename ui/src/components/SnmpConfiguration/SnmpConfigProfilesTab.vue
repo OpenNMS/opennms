@@ -1,7 +1,8 @@
 <template>
   <div class="snmp-config-profiles-tab">
     <div class="main-section">
-      <h3>SNMP Configuration Profiles</h3>
+      <!-- the editor brings its own Back and heading, at the top of the tab -->
+      <h3 v-if="displayTable">SNMP Configuration Profiles</h3>
       <div v-if="displayTable" class="info-section">
         <span>SNMP profiles provide sets of SNMP configuration that can be applied to devices matching specific filter criteria.</span>
       </div>
