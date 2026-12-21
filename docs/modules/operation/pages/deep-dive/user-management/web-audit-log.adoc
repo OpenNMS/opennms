@@ -65,13 +65,14 @@ NOTE: Enabling this can produce a high volume of log entries in environments wit
 * `uei.opennms.org/internal/authentication/loggedOut`
 
 Each event carries the user name in the `user` parameter, the client IP address in the `ip` parameter, and the time of the login or logout as the event time.
-To stop sending these events, set the following system property in `$\{OPENNMS_HOME}/etc/opennms.properties.d/` and restart {page-component-title}:
+To stop sending the successful login and logout events, set the following system property in `$\{OPENNMS_HOME}/etc/opennms.properties.d/` and restart {page-component-title}:
 
 [source, properties]
 ----
 org.opennms.security.sendAuthenticationEvents=false
 ----
 
+Failed login events are always sent.
 This setting does not affect the audit log, which records logins and logouts either way.
 
 === Disable the audit log

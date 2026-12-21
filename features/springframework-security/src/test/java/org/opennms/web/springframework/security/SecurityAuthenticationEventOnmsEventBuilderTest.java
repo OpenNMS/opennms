@@ -163,7 +163,7 @@ public class SecurityAuthenticationEventOnmsEventBuilderTest {
     }
 
     @Test
-    public void testEventsDisabledStillWritesAuditLog() throws Exception {
+    public void testEventsDisabledStillSendsFailureAndWritesAuditLog() throws Exception {
         System.setProperty(SecurityAuthenticationEventOnmsEventBuilder.SEND_EVENTS_PROPERTY, "false");
         MockLogAppender.setupLogging(true, "INFO");
         HttpServletRequest request = mock(HttpServletRequest.class);
@@ -179,6 +179,10 @@ public class SecurityAuthenticationEventOnmsEventBuilderTest {
         builder.onApplicationEvent(new InteractiveAuthenticationSuccessEvent(authentication, getClass()));
         builder.onApplicationEvent(new AuthenticationFailureBadCredentialsEvent(authentication, new BadCredentialsException("you are bad!")));
         builder.onApplicationEvent(new LogoutSuccessEvent(authentication));
+
+        ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
+        verify(m_eventProxy).send(captor.capture());
+        assertEquals(SecurityAuthenticationEventOnmsEventBuilder.FAILURE_UEI, captor.getValue().getUei());
 
         MockLogAppender.assertLogMatched(Level.INFO, "LOGIN SUCCESS user=bar ip=1.2.3.4");
         MockLogAppender.assertLogMatched(Level.INFO, "LOGIN FAILURE user=bar ip=1.2.3.4 reason=you are bad!");

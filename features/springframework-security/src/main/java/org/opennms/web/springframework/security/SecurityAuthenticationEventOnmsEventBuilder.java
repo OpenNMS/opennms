@@ -89,9 +89,7 @@ public class SecurityAuthenticationEventOnmsEventBuilder implements ApplicationL
             builder.setTime(new Date(event.getTimestamp()));
             builder.addParam("exceptionName", authEvent.getException().getClass().getSimpleName());
             builder.addParam("exceptionMessage", authEvent.getException().getMessage());
-            if (sendEvents()) {
-                sendEvent(builder.getEvent());
-            }
+            sendEvent(builder.getEvent());
             auditLog("LOGIN", "FAILURE", authEvent, authEvent.getException().getMessage());
         }
         

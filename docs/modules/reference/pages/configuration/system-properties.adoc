@@ -614,8 +614,8 @@ The default also accepts empty path segments, such as `/opennms//index.jsp`, as 
 
 | `org.opennms.security.sendAuthenticationEvents`
 | true
-| Set to `false` to stop sending events for web UI logins, failed logins and logouts.
-  The `web-audit.log` audit log records logins and logouts regardless of this setting.
+| Set to `false` to stop sending events for web UI logins and logouts.
+  Failed login events are always sent, and the `web-audit.log` audit log records logins and logouts regardless of this setting.
 
 | `org.opennms.security.auditLog.apiAuth`
 | false
