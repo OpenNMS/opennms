@@ -127,7 +127,6 @@ public class KarafExtender {
                     .map(r -> r.toMavenUri().toString())
                     .collect(Collectors.joining(","));
 
-            LOG.info("Updating Maven repositories to include: {}", mavenRepos);
             try {
                 final Configuration config = m_configurationAdmin.getConfiguration(PAX_MVN_PID);
                 if (config == null) {
@@ -135,7 +134,8 @@ public class KarafExtender {
                             ", but a configuration could not be located/generated.  This shouldn't happen.");
                 }
                 final Dictionary<String, Object> props = config.getProperties();
-                if (!mavenRepos.isEmpty() && !mavenRepos.equals(props.get(PAX_MVN_REPOSITORIES))) {
+                if (!mavenRepos.equals(props.get(PAX_MVN_REPOSITORIES))) {
+                    LOG.info("Updating Maven repositories to: {}", mavenRepos);
                     props.put(PAX_MVN_REPOSITORIES, mavenRepos);
                     config.update(props);
                 }
