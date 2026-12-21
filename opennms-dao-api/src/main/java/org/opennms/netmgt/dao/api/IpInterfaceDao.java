@@ -119,4 +119,13 @@ public interface IpInterfaceDao extends LegacyOnmsDao<OnmsIpInterface, Integer> 
 
     List<OnmsIpInterface> findByIpAddressAndLocation(String address, String location);
 
+    /**
+     * Returns the IP addresses of all nodes that are not deleted.
+     * Interfaces that are marked as deleted are not included.
+     * Loads only these values, not the node and interface entities.
+     *
+     * @return one entry for each IP interface
+     */
+    List<NodeIpAddress> findNodeIpAddresses();
+
 }

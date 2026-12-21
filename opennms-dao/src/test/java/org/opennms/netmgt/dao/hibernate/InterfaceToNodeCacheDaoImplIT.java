@@ -39,7 +39,9 @@ import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.DatabasePopulator;
 import org.opennms.netmgt.dao.api.InterfaceToNodeCache;
+import org.opennms.netmgt.dao.api.IpInterfaceDao;
 import org.opennms.netmgt.dao.api.MonitoringLocationDao;
+import org.opennms.netmgt.dao.api.NodeIpAddress;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsSnmpInterface;
@@ -80,6 +82,9 @@ public class InterfaceToNodeCacheDaoImplIT implements InitializingBean {
 
     @Autowired
     MonitoringLocationDao m_monitoringLocationDao;
+
+    @Autowired
+    IpInterfaceDao m_ipInterfaceDao;
 
     @Override
     public void afterPropertiesSet() throws Exception {
@@ -253,6 +258,51 @@ public class InterfaceToNodeCacheDaoImplIT implements InitializingBean {
         Assert.assertThat(m_cache.size(), Matchers.greaterThan(0));
         m_cache.removeInterfacesForNode(nodeId);
         Assert.assertEquals(0, m_cache.size());
+    }
+
+    @Test
+    @Transactional
+    public void testSyncSkipsDeletedNodesAndDeletedInterfaces() throws Exception {
+        final OnmsMonitoringLocation defaultLocation = m_monitoringLocationDao.getDefaultLocation();
+        final OnmsMonitoringLocation lab = new OnmsMonitoringLocation("Lab", "Lab");
+        m_monitoringLocationDao.save(lab);
+
+        final OnmsNode active = new OnmsNode(defaultLocation, "active");
+        active.setType(OnmsNode.NodeType.ACTIVE);
+        final OnmsIpInterface managed = addInterface(active, "10.99.0.1", "M", PrimaryType.PRIMARY);
+        addInterface(active, "10.99.0.2", "D", PrimaryType.NOT_ELIGIBLE);
+        final int activeId = m_databasePopulator.getNodeDao().save(active);
+
+        final OnmsNode deleted = new OnmsNode(defaultLocation, "deleted");
+        deleted.setType(OnmsNode.NodeType.DELETED);
+        addInterface(deleted, "10.99.0.3", "M", PrimaryType.PRIMARY);
+        m_databasePopulator.getNodeDao().save(deleted);
+
+        final OnmsNode remote = new OnmsNode(lab, "remote");
+        remote.setType(OnmsNode.NodeType.ACTIVE);
+        final OnmsIpInterface remoteIface = addInterface(remote, "10.99.0.4", null, PrimaryType.SECONDARY);
+        final int remoteId = m_databasePopulator.getNodeDao().save(remote);
+        m_databasePopulator.getNodeDao().flush();
+
+        m_cache.dataSourceSync();
+
+        Assert.assertEquals(Optional.of(new InterfaceToNodeCache.Entry(activeId, managed.getId())), m_cache.getFirst(defaultLocation.getLocationName(), addr("10.99.0.1")));
+        Assert.assertEquals(Optional.empty(), m_cache.getFirst(defaultLocation.getLocationName(), addr("10.99.0.2")));
+        Assert.assertEquals(Optional.empty(), m_cache.getFirst(defaultLocation.getLocationName(), addr("10.99.0.3")));
+        Assert.assertEquals(Optional.of(new InterfaceToNodeCache.Entry(remoteId, remoteIface.getId())), m_cache.getFirst("Lab", addr("10.99.0.4")));
+        Assert.assertEquals(Optional.empty(), m_cache.getFirst(defaultLocation.getLocationName(), addr("10.99.0.4")));
+
+        final NodeIpAddress address = m_ipInterfaceDao.findNodeIpAddresses().stream()
+                .filter(a -> addr("10.99.0.1").equals(a.getIpAddress()))
+                .findFirst().orElseThrow();
+        Assert.assertEquals(new NodeIpAddress(activeId, managed.getId(), defaultLocation.getLocationName(), addr("10.99.0.1"), "P"), address);
+    }
+
+    private OnmsIpInterface addInterface(final OnmsNode node, final String ipAddress, final String isManaged, final PrimaryType snmpPrimary) {
+        final OnmsIpInterface iface = new OnmsIpInterface(addr(ipAddress), node);
+        iface.setIsManaged(isManaged);
+        iface.setIsSnmpPrimary(snmpPrimary);
+        return iface;
     }
 
     private void addInterface(OnmsNode node, InetAddress inetAddress, String location) {
