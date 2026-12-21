@@ -151,6 +151,11 @@ OnmsMultiSelect, `showButtons` + `buttonLayout` on OnmsInputNumber,
 and `completeOnFocus` on OnmsAutoComplete. Each keeps PrimeVue's own default
 when unset.
 
+`filter` on OnmsSelect was added later (NMS-20754, 0.7.0) for the node selector
+of the Flow Graphs page: a text box in the list that narrows the options. The
+filter text is cleared each time the list closes, so the selected option is
+always in the list when the value changes from outside the control.
+
 Where these diverge from PrimeVue, deliberately:
 
 - **`OnmsSelectButton`** defaults `allowEmpty` to `false`, since a segmented

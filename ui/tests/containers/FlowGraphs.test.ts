@@ -33,7 +33,7 @@ import { createResultWithPayload } from '@/types/validation'
 
 // hoisted: vi.mock factories run before the constants of this file exist
 const {
-  getFlowExporters, getFlowExporter, getFlowSeries, getFlowSummary, getFlowDscpValues, getNodeById, push, replace, route
+  getFlowExporters, getFlowExporter, getFlowSeries, getFlowSummary, getFlowDscpValues, getNodeById, push, replace, routeHolder
 } = vi.hoisted(() => ({
   getFlowExporters: vi.fn(),
   getFlowExporter: vi.fn(),
@@ -43,7 +43,8 @@ const {
   getNodeById: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
-  route: { query: {} as Record<string, string> }
+  // the route of the page: a reactive object, made again for each test
+  routeHolder: { current: { query: {} as Record<string, string> }}
 }))
 
 // partial: the service index exports every function of the module again
@@ -63,7 +64,7 @@ vi.mock(import('@/services/nodeService'), async importOriginal => ({
 
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal<typeof import('vue-router')>(),
-  useRoute: () => route,
+  useRoute: () => routeHolder.current,
   useRouter: () => ({ push, replace })
 }))
 
@@ -104,12 +105,17 @@ const mountPage = (id?: string) => mount(FlowGraphs, {
   }
 })
 
+// A navigation gives the route a new query object.
+const setQuery = (query: Record<string, string>) => {
+  routeHolder.current.query = query
+}
+
 const nodeSelect = (wrapper: ReturnType<typeof mountPage>) => wrapper.findComponent('[data-test="flow-node"]') as any
 
 describe('FlowGraphs', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    route.query = reactive({})
+    routeHolder.current = reactive({ query: {}})
     getFlowExporters.mockResolvedValue(ok(exporters))
     getFlowExporter.mockResolvedValue(ok({ interface: [{ index: 4, name: 'eth0' }] }))
     getFlowSeries.mockResolvedValue(ok(series))
@@ -119,7 +125,7 @@ describe('FlowGraphs', () => {
   })
 
   it('selects the node of the route and loads its flows', async () => {
-    route.query = reactive({ ifIndex: '4' })
+    setQuery({ ifIndex: '4' })
     const wrapper = mountPage('3')
     await flushPromises()
 
@@ -162,13 +168,46 @@ describe('FlowGraphs', () => {
   })
 
   it('opens the selected node with the same view and all interfaces', async () => {
-    route.query = reactive({ ifIndex: '4', view: 'hosts' })
+    setQuery({ ifIndex: '4', view: 'hosts' })
     const wrapper = mountPage('3')
     await flushPromises()
 
     nodeSelect(wrapper).vm.$emit('update:modelValue', 1)
 
     expect(push).toHaveBeenCalledWith({ path: '/flowgraphs/1', query: { view: 'hosts' }})
+  })
+
+  it('loads one time when the node and the interface filter change together', async () => {
+    setQuery({ ifIndex: '4' })
+    const wrapper = mountPage('3')
+    await flushPromises()
+    getFlowSeries.mockClear()
+    getFlowSummary.mockClear()
+    getFlowDscpValues.mockClear()
+
+    setQuery({})
+    await wrapper.setProps({ id: '1' })
+    await flushPromises()
+
+    expect(getFlowSeries).toHaveBeenCalledTimes(1)
+    expect(getFlowDscpValues).toHaveBeenCalledTimes(1)
+    expect(getFlowSummary).toHaveBeenCalledTimes(1)
+    expect(getFlowSummary).toHaveBeenCalledWith(
+      'applications',
+      expect.objectContaining({ exporterNode: '1', ifIndex: undefined })
+    )
+  })
+
+  it('loads one time when only the node changes', async () => {
+    const wrapper = mountPage('3')
+    await flushPromises()
+    getFlowSummary.mockClear()
+
+    await wrapper.setProps({ id: '1' })
+    await flushPromises()
+
+    expect(getFlowSummary).toHaveBeenCalledTimes(1)
+    expect(getFlowSummary).toHaveBeenCalledWith('applications', expect.objectContaining({ exporterNode: '1' }))
   })
 
   it('does not navigate when the selected node is chosen again', async () => {
@@ -209,7 +248,7 @@ describe('FlowGraphs', () => {
   })
 
   it('makes the paths view from the summary, with the "Other" row asked for', async () => {
-    route.query = reactive({ view: 'paths' })
+    setQuery({ view: 'paths' })
     const wrapper = mountPage('3')
     await flushPromises()
 

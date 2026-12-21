@@ -582,9 +582,10 @@ const onTimeUpdate = (time: StartEndTime) => {
 // an edited address), and the state is read from it.
 let writtenQuery = JSON.stringify(encodeFlowGraphsState(state))
 
-// What a load depends on: everything but the side choice of the diagram.
-const loadKey = () => JSON.stringify({ ...encodeFlowGraphsState(state), swap: undefined, time: state.time })
-let loadedKey = loadKey()
+// What a load depends on: the node, and all of the selection but the side choice of the diagram.
+const loadKey = () => {
+  return JSON.stringify({ ...encodeFlowGraphsState(state), swap: undefined, time: state.time, id: props.id })
+}
 
 watch(state, () => {
   const query = encodeFlowGraphsState(state)
@@ -594,14 +595,14 @@ watch(state, () => {
     writtenQuery = text
     router.replace({ query })
   }
-
-  const key = loadKey()
-
-  if (key !== loadedKey) {
-    loadedKey = key
-    load()
-  }
 })
+
+// One load for one change. A new node can come with a new query (the interface filter is not
+// kept for the new node), and the node and the query do not change at the same moment. This
+// watcher runs after the two are in, so the requests are sent one time, for the new node.
+watch(loadKey, () => {
+  load()
+}, { flush: 'post' })
 
 watch(() => route.query, (query) => {
   const decoded = decodeFlowGraphsState(query as FlowRouteQuery)
@@ -617,7 +618,6 @@ watch(() => route.query, (query) => {
 watch(() => props.id, () => {
   loadNode()
   loadExporter()
-  load()
 })
 
 onMounted(() => {
