@@ -106,14 +106,14 @@ public class DetectorsCommandIT {
     @Test
     public void canLoadDetectorsOnMinion() throws Exception {
         final InetSocketAddress sshAddr = stack.minion().getSshAddress();
-        await().atMost(3, MINUTES).pollInterval(15, SECONDS).pollDelay(0, SECONDS)
+        await().atMost(3, MINUTES).pollInterval(2, SECONDS).pollDelay(0, SECONDS)
             .until(() -> listAndVerifyDetectors("Minion", sshAddr), hasSize(0));
     }
 
     @Test
     public void canLoadDetectorsOnOpenNMS() throws Exception {
         final InetSocketAddress sshAddr = stack.opennms().getSshAddress();
-        await().atMost(3, MINUTES).pollInterval(15, SECONDS).pollDelay(0, SECONDS)
+        await().atMost(3, MINUTES).pollInterval(2, SECONDS).pollDelay(0, SECONDS)
             .until(() -> listAndVerifyDetectors("OpenNMS", sshAddr), hasSize(0));
     }
 
