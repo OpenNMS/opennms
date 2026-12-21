@@ -125,14 +125,12 @@ const init = (editor: any) => {
   flex-direction: column;
   border: 1px solid var(--p-content-border-color);
 }
-// Sized against the viewport. Below the masthead this page stacks its header
-// (--onms-page-header-height) and its 1.25rem padding above and below (2.5rem), which together
-// replaced a 51px breadcrumb row. The last term is the rest of the old allowance, unchanged
-// (180px and 120px less those 51px), so the page keeps the height it had.
+// The card's content height (--file-editor-height, set on the page). With the help open, the top
+// bar and its divider (3.625rem) sit above the editor.
 .help-open {
-  height: calc(100vh - var(--onms-page-header-height, 3rem) - 2.5rem - 8.0625rem);
+  height: calc(var(--file-editor-height) - 3.625rem);
 }
 .help-closed {
-  height: calc(100vh - var(--onms-page-header-height, 3rem) - 2.5rem - 4.3125rem);
+  height: var(--file-editor-height);
 }
 </style>

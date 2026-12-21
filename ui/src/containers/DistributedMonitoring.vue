@@ -1,20 +1,21 @@
 <template>
   <div class="distributed-monitoring-container">
-    <div>
-      <PageHeader title="Manage Minions and Locations">
-        <template #controls>
-          <span class="updated-label" data-test="updated-label">{{ updatedLabel }}</span>
-          <OnmsButton
-            variant="outlined"
-            label="Refresh"
-            :loading="refreshing"
-            data-test="refresh-button"
-            @click="refresh"
-          />
-        </template>
-      </PageHeader>
-      <p class="page-subtitle">Monitoring locations and the Minions that poll and collect from them.</p>
-    </div>
+    <PageHeader
+      title="Manage Minions and Locations"
+      subtitle="Monitoring locations and the Minions that poll and collect from them."
+      flush
+    >
+      <template #controls>
+        <span class="updated-label" data-test="updated-label">{{ updatedLabel }}</span>
+        <OnmsButton
+          variant="outlined"
+          label="Refresh"
+          :loading="refreshing"
+          data-test="refresh-button"
+          @click="refresh"
+        />
+      </template>
+    </PageHeader>
 
     <OnmsTabs v-model:value="activeTab">
       <OnmsTabList>
@@ -178,16 +179,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 1rem;
   padding: 1.25rem;
-}
-
-// the one-line description sits right under the title
-.page-header {
-  margin-bottom: 0.25rem;
-}
-
-.page-subtitle {
-  margin: 0;
-  color: var(--p-text-muted-color);
 }
 
 .updated-label {

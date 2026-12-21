@@ -1,15 +1,5 @@
 <template>
   <TableCard class="oncall-roles-table">
-    <div class="header">
-      <OnmsButton
-        variant="outlined"
-        label="Add New On-Call Role"
-        icon="pi pi-plus"
-        data-test="add-oncall-role-button"
-        @click="openEditor(null)"
-      />
-    </div>
-
     <OnmsSearchInput
       v-if="store.roles.length"
       v-model="filter"
@@ -85,13 +75,17 @@
           >{{ data.description }}</span>
         </template>
       </OnmsColumn>
-      <OnmsColumn header="Actions">
+      <OnmsColumn
+        header="Actions"
+        class="actions-column"
+      >
         <template #body="{ data }">
           <div class="action-container">
             <OnmsIconButton
               :icon="Edit"
               :title="`Edit ${data.name}`"
               :aria-label="`Edit ${data.name}`"
+              class="row-action"
               data-test="edit-oncall-role-button"
               @click="openEditor(data)"
             />
@@ -100,6 +94,7 @@
               severity="danger"
               :title="`Delete ${data.name}`"
               :aria-label="`Delete ${data.name}`"
+              class="row-action"
               data-test="delete-oncall-role-button"
               @click="askDelete(data)"
             />
@@ -107,6 +102,7 @@
               :icon="MoreVert"
               title="More actions"
               :aria-label="`More actions for ${data.name}`"
+              class="row-action"
               data-test="oncall-role-actions-menu-button"
               @click="toggleRowMenu($event, data)"
             />
@@ -159,7 +155,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
+import { OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
 
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
@@ -262,15 +258,13 @@ const cancelDelete = () => {
   padding: 25px;
 }
 
-.header {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
 .role-name {
   font-weight: 600;
+}
+
+// headers stay on one line
+.oncall-roles-table :deep(thead th) {
+  white-space: nowrap;
 }
 
 .fallback-tag {
@@ -281,9 +275,10 @@ const cancelDelete = () => {
   font-size: 0.875rem;
 }
 
+// a long description is cut off at about 30 characters; the tooltip has all of it
 .description {
   display: inline-block;
-  max-width: 20rem;
+  max-width: 30ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -297,9 +292,18 @@ const cancelDelete = () => {
   max-width: 24rem;
 }
 
+// the three row actions stay on one line, in a column no wider than they need
+.oncall-roles-table :deep(.actions-column) {
+  width: 1%;
+}
+
 .action-container {
   display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
+}
+
+.row-action {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
 }
 </style>

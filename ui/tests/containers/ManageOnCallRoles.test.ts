@@ -34,6 +34,7 @@ const store = vi.hoisted(() => ({
   currentRole: null,
   populate: vi.fn(),
   closeRoleEditor: vi.fn(),
+  openRoleEditor: vi.fn(),
   roles: [],
   fullName: vi.fn()
 }))
@@ -54,6 +55,22 @@ describe('ManageOnCallRoles.vue (container)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     store.editMode = AdminEditMode.Table
+  })
+
+  it('puts Add New On-Call Role in the page header, opening an empty editor', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    const wrapper = await mountPage()
+    const button = wrapper.findComponent(PageHeader).get('[data-test="add-oncall-role-button"]')
+    expect(button.text()).toBe('Add New On-Call Role')
+    await button.trigger('click')
+    expect(store.openRoleEditor).toHaveBeenCalledWith(null)
+  })
+
+  it('hides Add New On-Call Role while the editor is open', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    store.editMode = AdminEditMode.Create
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-test="add-oncall-role-button"]').exists()).toBe(false)
   })
 
   it('loads the page under the spinner and says nothing when the load succeeds', async () => {

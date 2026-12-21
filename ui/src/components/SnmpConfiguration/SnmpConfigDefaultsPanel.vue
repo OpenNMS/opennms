@@ -113,7 +113,7 @@
             label="Reset to System Defaults"
             @click="onReset"
           />
-           <OnmsButton
+          <OnmsButton
             label="Save"
             @click="onSave"
           />
@@ -567,7 +567,6 @@ onMounted(() => {
 
     &.button-row {
       button.p-button {
-        font-size: 1rem;
         margin-right: 0.5rem;
         min-width: 8rem;
       }

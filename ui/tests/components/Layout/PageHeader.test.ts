@@ -26,7 +26,7 @@ import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { OnmsIconButton } from '@opennms/onms-ui'
+import { OnmsIconButton, OnmsMenu } from '@opennms/onms-ui'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import PageHelpDialog from '@/components/Layout/PageHelpDialog.vue'
 import { providePageHelp } from '@/composables/usePageHelp'
@@ -42,6 +42,9 @@ vi.mock('@vueuse/core', async importOriginal => ({
 }))
 
 enableAutoUnmount(afterEach)
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 const Help = defineComponent({ render: () => h('p', 'help text') })
 const pageHelp: PageHelpEntry = { title: 'Nodes', component: markRaw(Help) }
@@ -207,6 +210,47 @@ describe('PageHeader', () => {
     expect(withHelp.find('.page-header-divider').exists()).toBe(true)
   })
 
+  it('renders the subtitle prop under the title', () => {
+    const wrapper = mount(PageHeader, { props: { title: 'Nodes', subtitle: 'All monitored nodes.' }, global: { plugins: [PrimeVue, router] }})
+    expect(wrapper.get('[data-test="page-subtitle"]').text()).toBe('All monitored nodes.')
+  })
+
+  it('lets the subtitle slot replace the subtitle prop, and renders no subtitle without either', () => {
+    const withSlot = mount(PageHeader, {
+      props: { title: 'Nodes', subtitle: 'prop text' },
+      slots: { subtitle: () => h('a', { href: '#x' }, 'slot text') },
+      global: { plugins: [PrimeVue, router] }
+    })
+    expect(withSlot.get('[data-test="page-subtitle"] a').text()).toBe('slot text')
+    expect(withSlot.text()).not.toContain('prop text')
+
+    const without = mount(PageHeader, { props: { title: 'Nodes' }, global: { plugins: [PrimeVue, router] }})
+    expect(without.find('[data-test="page-subtitle"]').exists()).toBe(false)
+  })
+
+  it('drops its bottom margin only when flush', () => {
+    const flush = mount(PageHeader, { props: { title: 'Nodes', flush: true }, global: { plugins: [PrimeVue, router] }})
+    expect(flush.get('[data-test="page-header"]').classes()).toContain('page-header-flush')
+    const normal = mount(PageHeader, { props: { title: 'Nodes' }, global: { plugins: [PrimeVue, router] }})
+    expect(normal.get('[data-test="page-header"]').classes()).not.toContain('page-header-flush')
+  })
+
+  it('publishes its measured height, margin included, on its page element, and removes it on unmount', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 80 } as DOMRect)
+    const style = { marginBottom: '16px' } as CSSStyleDeclaration
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue(style)
+    const wrapper = mount(
+      defineComponent({ setup: () => () => h('div', { class: 'page' }, [h(PageHeader, { title: 'Nodes' })]) }),
+      { global: { plugins: [PrimeVue, router] }}
+    )
+    resize.callbacks.forEach(callback => callback())
+    const page = wrapper.get('.page').element as HTMLElement
+    expect(page.style.getPropertyValue('--onms-page-header-height')).toBe('96px')
+
+    wrapper.unmount()
+    expect(page.style.getPropertyValue('--onms-page-header-height')).toBe('')
+  })
+
   it('lets the title slot override the title prop inside the h1', () => {
     const wrapper = mountHeader({ title: 'Plain', slots: { title: () => h('em', 'Rich') }})
     expect(wrapper.get('h1').find('em').text()).toBe('Rich')
@@ -302,6 +346,47 @@ describe('PageHeader', () => {
       const fold = wrapper.get('.crumb-fold')
       expect(fold.attributes('aria-label')).toBe('2 more: B › C')
       expect(fold.attributes('data-tooltip')).toBe('B › C')
+    })
+
+    it('makes the fold a button opening a menu of the hidden crumbs, each a real link', async () => {
+      const crumbs = ref<PageCrumb[]>([{ label: 'A', to: '/a' }, { label: 'B' }])
+      // the real RouterLink, so the menu's links get their router hrefs, and the real transition,
+      // whose hooks open and close the menu
+      const wrapper = mount(
+        defineComponent({ setup: () => () => h(PageHeader, { title: 'T', crumbs: crumbs.value }) }),
+        { attachTo: document.body, global: { plugins: [PrimeVue, router], stubs: { transition: false }}}
+      )
+      crumbs.value = [
+        { label: 'A', to: '/a' },
+        { label: 'B', to: '/b' },
+        { label: 'C', href: '/opennms/c.jsp' },
+        { label: 'D' },
+        { label: 'E', to: '/e' },
+        { label: 'F' }
+      ]
+      await settle()
+      const fold = wrapper.get('[data-test="page-trail-fold"]')
+      expect(fold.element.tagName).toBe('BUTTON')
+      expect(fold.attributes('aria-haspopup')).toBe('menu')
+      expect(fold.attributes('aria-expanded')).toBe('false')
+
+      await fold.trigger('click')
+      await settle()
+      expect(fold.attributes('aria-expanded')).toBe('true')
+      const items = Array.from(document.body.querySelectorAll<HTMLElement>('.p-menu-item'))
+      expect(items.map(i => i.textContent?.trim())).toEqual(['B', 'C', 'D'])
+      expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/b')
+      expect(items[1].querySelector('a')?.getAttribute('href')).toBe('/opennms/c.jsp')
+      expect(items[2].getAttribute('data-p-disabled')).toBe('true')
+
+      const push = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+      items[0].querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+      expect(push).toHaveBeenCalledWith('/b')
+
+      wrapper.findComponent(OnmsMenu).vm.hide()
+      await settle()
+      expect(fold.attributes('aria-expanded')).toBe('false')
+      wrapper.unmount()
     })
 
     it('unfolds when the trail widens enough for the full trail', async () => {

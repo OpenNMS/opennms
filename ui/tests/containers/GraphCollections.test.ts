@@ -253,6 +253,19 @@ describe('GraphCollectionView.vue', () => {
     getGraphCollectionTimespans.mockResolvedValue({ success: true, message: '', payload: [{ id: '1_day', label: '1 day' }, { id: '7_day', label: '7 day' }] })
   })
 
+  it('puts the collection actions in the page header once it loads, and shows no empty row before', async () => {
+    getResolvedGraphCollection.mockReturnValue(new Promise(() => {}))
+    const loading = await mountView({ id: '1' })
+    expect(loading.findComponent(PageHeader).find('.page-header-controls').exists()).toBe(false)
+    expect(loading.find('.header').exists()).toBe(false)
+
+    getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: resolved(), etag: '"e"' }})
+    const loaded = await mountView({ id: '1' })
+    const controls = loaded.findComponent(PageHeader).get('.page-header-controls')
+    expect(controls.find('[data-test="gc-pdf-download"]').exists()).toBe(true)
+    expect(controls.find('[data-test="gc-customize"]').exists()).toBe(true)
+  })
+
   it('resolves a stored collection with the overrides from the route query', async () => {
     query.timespan = '1_day'
     getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: resolved({ timespan: '1_day' }), etag: '"e"' }})
