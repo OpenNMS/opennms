@@ -774,16 +774,6 @@
     <servlet-class>org.opennms.web.admin.nodeManagement.SnmpGetNodesServlet</servlet-class>
   </servlet>
   <servlet>
-    <!-- servlet for grabbing node, interface and service information -->
-    <servlet-name>getNodes</servlet-name>
-    <servlet-class>org.opennms.web.admin.nodeManagement.GetNodesServlet</servlet-class>
-  </servlet>
-  <servlet>
-    <!-- servlet for managing and unmanaging interfaces and services -->
-    <servlet-name>manageNodes</servlet-name>
-    <servlet-class>org.opennms.web.admin.nodeManagement.ManageNodesServlet</servlet-class>
-  </servlet>
-  <servlet>
      <!-- servlet for managing/unmanaging interfaces and services for a single node -->
      <servlet-name>manageNode</servlet-name>
      <servlet-class>org.opennms.web.admin.nodeManagement.ManageNodeServlet</servlet-class>
@@ -943,14 +933,6 @@
   <servlet-mapping>
     <servlet-name>snmpGetNodes</servlet-name>
     <url-pattern>/admin/snmpGetNodes</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>getNodes</servlet-name>
-    <url-pattern>/admin/getNodes</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>manageNodes</servlet-name>
-    <url-pattern>/admin/manageNodes</url-pattern>
   </servlet-mapping>
   <servlet-mapping>
      <servlet-name>manageNode</servlet-name>
