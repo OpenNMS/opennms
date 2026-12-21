@@ -47,7 +47,6 @@ import org.opennms.core.utils.LocationUtils;
 import org.opennms.netmgt.dao.api.AbstractInterfaceToNodeCache;
 import org.opennms.netmgt.dao.api.InterfaceToNodeCache;
 import org.opennms.netmgt.dao.api.IpInterfaceDao;
-import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.dao.api.NodeIpAddress;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.PrimaryType;
@@ -192,9 +191,6 @@ public class InterfaceToNodeCacheDaoImpl extends AbstractInterfaceToNodeCache im
     }
 
     @Autowired
-    private NodeDao m_nodeDao;
-
-    @Autowired
     private IpInterfaceDao m_ipInterfaceDao;
 
     @Autowired
@@ -240,14 +236,6 @@ public class InterfaceToNodeCacheDaoImpl extends AbstractInterfaceToNodeCache im
     public void destroy() {
         initialNodeSyncDone.countDown();
         executorService.shutdownNow();
-    }
-
-    public NodeDao getNodeDao() {
-        return m_nodeDao;
-    }
-
-    public void setNodeDao(NodeDao nodeDao) {
-        m_nodeDao = nodeDao;
     }
 
     public IpInterfaceDao getIpInterfaceDao() {

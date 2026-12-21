@@ -39,7 +39,7 @@ public final class NodeIpAddress {
      * @param interfaceId the IP interface ID
      * @param location the monitoring location of the node
      * @param ipAddress the IP address of the interface
-     * @param snmpPrimary the SNMP primary code of the interface: P, S, C or N
+     * @param snmpPrimary the SNMP primary code of the interface: P, S or N
      */
     public NodeIpAddress(final Integer nodeId, final Integer interfaceId, final String location, final InetAddress ipAddress, final String snmpPrimary) {
         this.nodeId = nodeId;
