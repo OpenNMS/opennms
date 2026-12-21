@@ -296,6 +296,12 @@ The *Manually Add an Interface* admin page is removed.
 To scan a single IP address, send a `newSuspect` event; see xref:operation:deep-dive/provisioning/directed-discovery.adoc#requisition-new-suspect[Add nodes via newSuspect events].
 If you customized `etc/search-actions.xml`, remove the *Manually Add an Interface* action from it; the search entry otherwise leads to a 404 page.
 
+=== Manage and Unmanage Interfaces and Services page removed
+The all-nodes *Manage and Unmanage Interfaces and Services* admin page is removed.
+To manage or unmanage the services of one node, use *Manage and Unmanage Interfaces and Services* on the node's *Admin* page.
+To manage or unmanage interfaces, set `isManaged` through the `/rest/nodes/\{id}/ipinterfaces/\{ipaddress}` ReST endpoint, or use the `UNMANAGE` action of a `MatchingIpInterfacePolicy` in the foreign source definition.
+If you customized `etc/search-actions.xml`, remove the *Manage and Unmanage Interfaces and Services* action from it; the search entry otherwise leads to a 404 page.
+
 === Detectors removed
 These detectors are removed.
 Before you upgrade, remove them from your foreign source definitions, including a customized `default-foreign-source.xml`.
