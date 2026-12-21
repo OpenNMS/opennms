@@ -134,7 +134,7 @@ public interface EventConfRestApi {
 
     @GET
     @Path("filter")
-    @Produces({MediaType.APPLICATION_JSON, MediaType.APPLICATION_XML})
+    @Produces(MediaType.APPLICATION_JSON)
     @Operation(
             summary = "Filter EventConf Records",
             description = """
@@ -232,7 +232,7 @@ public interface EventConfRestApi {
 
     @GET
     @Path("filter/{sourceId}/events")
-    @Produces({MediaType.APPLICATION_JSON, MediaType.APPLICATION_XML})
+    @Produces(MediaType.APPLICATION_JSON)
     @Operation(
             summary = "Get EventConfEvents by Source ID with filtering and sorting",
             description = """

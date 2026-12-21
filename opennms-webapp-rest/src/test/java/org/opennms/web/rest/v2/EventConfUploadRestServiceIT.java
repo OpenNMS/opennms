@@ -77,6 +77,8 @@ public class EventConfUploadRestServiceIT extends AbstractSpringJerseyRestTestCa
 
     private static final String BOUNDARY = "----nms19813boundary";
 
+    private static final String PREFERS_XML = "application/xml, application/json;q=0.5";
+
     private static final String EVENT_FILE = "<events xmlns=\"http://xmlns.opennms.org/xsd/eventconf\">\n"
             + "  <event>\n"
             + "    <uei>uei.opennms.org/test/upload/nms19813</uei>\n"
@@ -147,10 +149,40 @@ public class EventConfUploadRestServiceIT extends AbstractSpringJerseyRestTestCa
         assertNotNull(eventConfSourceDao.findByName("nms19813.events"));
     }
 
+    private MockHttpServletResponse get(final String path, final String param, final String value, final String accept) throws Exception {
+        final MockHttpServletRequest request = createRequest(GET, path);
+        if (param != null) {
+            request.addParameter(param, value);
+            request.setQueryString(param + "=" + value);
+        }
+        request.addHeader("Accept", accept);
+        final MockHttpServletResponse response = createResponse();
+        dispatch(request, response);
+        return response;
+    }
+
+    private static void assertJson(final String what, final int status, final MockHttpServletResponse response) {
+        assertEquals(what, status, response.getStatus());
+        assertTrue(what + " content type was " + response.getContentType(),
+                response.getContentType() != null && response.getContentType().startsWith(MediaType.APPLICATION_JSON));
+    }
+
     @Test
     @Transactional
-    public void testFilterBadRequests_AreJsonEvenWhenXmlIsAccepted() throws Exception {
-        // /filter and /filter/{sourceId}/events also produce XML, which has no writer for the error map
+    public void testFilterResponses_AreJsonWhenXmlIsPreferred() throws Exception {
+        assertEquals(200, upload("upload", "nms19812.events.xml", EVENT_FILE).getStatus());
+        final String sourceEvents = "/eventconf/filter/" + eventConfSourceDao.findByName("nms19812.events").getId() + "/events";
+
+        assertJson("/filter", 200, get("/eventconf/filter", "sourceName", "nms19812.events", PREFERS_XML));
+        assertJson(sourceEvents, 200, get(sourceEvents, null, null, PREFERS_XML));
+
+        assertEquals(406, get("/eventconf/filter", "sourceName", "nms19812.events", MediaType.APPLICATION_XML).getStatus());
+        assertEquals(406, get(sourceEvents, null, null, MediaType.APPLICATION_XML).getStatus());
+    }
+
+    @Test
+    @Transactional
+    public void testFilterBadRequests_AreJsonWhenXmlIsPreferred() throws Exception {
         final String[][] requests = {
                 {"/eventconf/filter", "limit", "-1"},
                 {"/eventconf/filter", "offset", "-1"},
@@ -159,19 +191,10 @@ public class EventConfUploadRestServiceIT extends AbstractSpringJerseyRestTestCa
                 {"/eventconf/filter/0/events", null, null},
         };
         for (final String[] r : requests) {
-            final MockHttpServletRequest request = createRequest(GET, r[0]);
-            if (r[1] != null) {
-                request.addParameter(r[1], r[2]);
-                request.setQueryString(r[1] + "=" + r[2]);
-            }
-            request.addHeader("Accept", MediaType.APPLICATION_XML);
-            final MockHttpServletResponse response = createResponse();
-            dispatch(request, response);
+            final MockHttpServletResponse response = get(r[0], r[1], r[2], PREFERS_XML);
 
             final String what = r[0] + (r[1] == null ? "" : "?" + r[1] + "=" + r[2]);
-            assertEquals(what, 400, response.getStatus());
-            assertTrue(what + " content type was " + response.getContentType(),
-                    response.getContentType() != null && response.getContentType().startsWith(MediaType.APPLICATION_JSON));
+            assertJson(what, 400, response);
             @SuppressWarnings("unchecked") final Map<String, Object> error = mapper.readValue(response.getContentAsString(), Map.class);
             assertNotNull(what, error.get("error"));
         }
