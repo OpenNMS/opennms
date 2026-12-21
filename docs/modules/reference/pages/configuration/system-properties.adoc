@@ -235,6 +235,12 @@ Many of the properties here are documented with much greater detail in their rel
 | false
 | If true, collectd no longer records the completion time of each data collection in the `collectlastgood` and `collectlastfail` columns of the `ifservices` table, and the service page hides the corresponding rows
 
+| `org.opennms.netmgt.collectd.firstCollectionMaxOffset`
+| 300000
+| The maximum delay, in milliseconds, of the first data collection of an existing service when Collectd starts.
+Collectd gives each service a delay that is less than this value and less than the collection interval of the service.
+A value of 0 collects all services at once.
+
 | `org.opennms.netmgt.collectd.SnmpCollector.forceRescan`
 | false
 | Enable or disable the SNMP Collector's ability to force rescans when the interface count changes
@@ -254,6 +260,12 @@ Many of the properties here are documented with much greater detail in their rel
 | `org.opennms.netmgt.icmp.requireV6`
 | "detect"
 | Used to force IPv6 ICMP support explicitly
+
+| `org.opennms.netmgt.poller.firstPollMaxOffset`
+| 300000
+| The maximum delay, in milliseconds, of the first poll of an existing service when Pollerd starts.
+Pollerd gives each service without an open outage a delay that is less than this value and less than the poll interval of the service.
+A value of 0 polls all services at once.
 
 | `org.opennms.netmgt.search.info`
 | `null`

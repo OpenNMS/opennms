@@ -259,6 +259,7 @@ public class CollectdIT {
         Service svc = new Service();
         pkg.addService(svc);
         svc.setName(svcName);
+        svc.setInterval(300000L);
         svc.setStatus("on");
         Parameter parm = new Parameter();
         parm.setKey("collection");
@@ -395,6 +396,7 @@ public class CollectdIT {
         m_scheduler.next();
 
         assertEquals("scheduler entry count", 1, m_scheduler.getEntryCount());
+        assertTrue("the first collection at startup must have a delay", m_scheduler.getNextTime() > m_scheduler.getCurrentTime());
 
         m_scheduler.next();
 
@@ -613,6 +615,7 @@ public class CollectdIT {
         m_collectd.onEvent(ImmutableMapper.fromMutableEvent(reinit));
 
         assertEquals("scheduled by the rescan's reinitialize event", 1, m_collectd.getCollectableServices().size());
+        assertEquals("a service scheduled at runtime must collect at once", m_scheduler.getCurrentTime(), m_scheduler.getNextTime());
 
         // a second rescan updates the existing service instead of adding another
         m_collectd.onEvent(ImmutableMapper.fromMutableEvent(reinit));

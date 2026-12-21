@@ -32,9 +32,11 @@ public class ScheduleTest {
 
     private static class RecordingTimer implements ScheduleTimer {
         final List<ReadyRunnable> scheduled = new ArrayList<>();
+        final List<Long> delays = new ArrayList<>();
 
         @Override
         public void schedule(long interval, ReadyRunnable schedule) {
+            delays.add(interval);
             scheduled.add(schedule);
         }
 
@@ -82,5 +84,27 @@ public class ScheduleTest {
         timer.scheduled.get(1).run();
         timer.scheduled.get(2).run();
         assertEquals(4, timer.scheduled.size());
+    }
+
+    @Test
+    public void scheduleAfterDelaysOnlyTheFirstRun() {
+        final RecordingTimer timer = new RecordingTimer();
+        final ReadyRunnable task = new ReadyRunnable() {
+            @Override
+            public boolean isReady() {
+                return true;
+            }
+
+            @Override
+            public void run() {
+            }
+        };
+
+        final Schedule schedule = new Schedule(task, EVERY_SECOND, timer);
+        schedule.scheduleAfter(5000);
+        assertEquals(List.of(5000L), timer.delays);
+
+        timer.scheduled.get(0).run();
+        assertEquals("the next run must use the interval", List.of(5000L, 1000L), timer.delays);
     }
 }

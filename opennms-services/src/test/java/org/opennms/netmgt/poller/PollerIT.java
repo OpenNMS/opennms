@@ -1031,6 +1031,57 @@ public class PollerIT implements TemporaryDatabaseAware<MockDatabase> {
         sendNodeGainedServices(99, "TestNode", "fe80:0000:0000:0000:0231:f982:0123:4567", new String[] { "SMTP", "HTTP" });
     }
 
+    @Test
+    public void testFirstPollAtStartupIsDelayedOnlyWithoutOpenOutage() {
+        delayFirstPolls();
+
+        final MockService svcWithOutage = m_network.getService(3, "192.168.1.4", "SMTP");
+        final Event svcLostEvent = MockEventUtil.createNodeLostServiceEvent("Test", svcWithOutage);
+        m_db.writeEvent(svcLostEvent);
+        createOutages(svcWithOutage, svcLostEvent);
+
+        startDaemons();
+
+        await().atMost(10, TimeUnit.SECONDS).until(() -> svcWithOutage.getPollCount() > 0);
+
+        final List<MockService> notPolled = new ArrayList<>();
+        m_network.visit(new MockVisitorAdapter() {
+            @Override
+            public void visitService(MockService svc) {
+                if (svc.getPollCount() == 0 && !"NotMonitored".equals(svc.getSvcName())) {
+                    notPolled.add(svc);
+                }
+            }
+        });
+        assertFalse("Services without an open outage must wait for their delay", notPolled.isEmpty());
+    }
+
+    @Test
+    public void testServiceAddedAtRuntimeIsPolledAtOnce() {
+        delayFirstPolls();
+
+        startDaemons();
+
+        final MockNode node = m_network.addNode(99, "TestNode");
+        m_db.writeNode(node);
+        m_db.writeInterface(m_network.addInterface(99, "10.1.1.1"));
+        final MockService svc = m_network.addService(99, "10.1.1.1", "SMTP");
+        m_db.writeService(svc);
+        m_pollerConfig.addService(svc);
+        m_eventMgr.sendEventToListeners(MockEventUtil.createNodeGainedServiceEvent("Test", svc));
+
+        await().atMost(5, TimeUnit.SECONDS).until(() -> svc.getPollCount() > 0);
+    }
+
+    /** Gives all services a poll interval of 60 seconds, so that the first poll delay is 0 to 59 seconds. */
+    private void delayFirstPolls() {
+        System.setProperty(Poller.FIRST_POLL_MAX_OFFSET_PROPERTY, "60000");
+        for (final String svcName : new String[] { "ICMP", "SMTP", "SNMP", "HTTP" }) {
+            m_pollerConfig.setPollInterval(m_pollerConfig.getPackage("TestPackage"), svcName, 60000L);
+        }
+        m_pollerConfig.setDefaultPollInterval(60000L);
+    }
+
     public void sendNodeGainedService(String... svcNames) {
         sendNodeGainedServices(99, "TestNode", "10.1.1.1", svcNames);
     }

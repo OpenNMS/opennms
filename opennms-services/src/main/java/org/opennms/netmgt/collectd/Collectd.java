@@ -119,6 +119,9 @@ public class Collectd extends AbstractServiceDaemon implements
      * The default is {@link FirstRunOffset#DEFAULT_MAX_OFFSET}. A value of 0 collects all services at once.
      */
     static final String FIRST_COLLECTION_MAX_OFFSET_PROPERTY = "org.opennms.netmgt.collectd.firstCollectionMaxOffset";
+
+    /** The value of {@link #FIRST_COLLECTION_MAX_OFFSET_PROPERTY}, read when Collectd starts. */
+    private long m_firstCollectionMaxOffset = FirstRunOffset.DEFAULT_MAX_OFFSET;
     
     private static CollectionInstrumentation s_instrumentation = null;
     
@@ -247,6 +250,7 @@ public class Collectd extends AbstractServiceDaemon implements
         
         // make sure the instrumentation gets initialized
         instrumentation();
+        m_firstCollectionMaxOffset = SystemProperties.getLong(FIRST_COLLECTION_MAX_OFFSET_PROPERTY, FirstRunOffset.DEFAULT_MAX_OFFSET);
         //initialize and schedule collectors
         instantiateCollectors(true);
         //listen to the events
@@ -513,7 +517,7 @@ public class Collectd extends AbstractServiceDaemon implements
                 // interval, so that they do not all run at once at startup.
                 final long firstDelay = spreadFirstCollection
                         ? FirstRunOffset.of(iface.getNode().getId() + "/" + ipAddress + "/" + spec.getServiceName() + "/" + spec.getPackageName(),
-                                spec.getInterval(), SystemProperties.getLong(FIRST_COLLECTION_MAX_OFFSET_PROPERTY, FirstRunOffset.DEFAULT_MAX_OFFSET))
+                                spec.getInterval(), m_firstCollectionMaxOffset)
                         : 0;
                 getScheduler().schedule(firstDelay, cSvc.getReadyRunnable());
 
