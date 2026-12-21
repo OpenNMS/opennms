@@ -196,7 +196,7 @@ public class ConnectorManager {
         for (ConnectorConfig connectorConfig : config.getConnectors()) {
             if (!connectorConfig.isEnabled()) {
                 // Do not watch the services of a disabled connector. The filter query reads all services that match.
-                LOG.debug("Skipping disabled connector: {}", connectorConfig.getName());
+                LOG.info("Connector {} is disabled and does not start. Set enabled=\"true\" on the connector in telemetryd-configuration.xml to start it.", connectorConfig.getName());
                 continue;
             }
             if (connectorConfig.getPackages().isEmpty()) {
