@@ -681,6 +681,11 @@
           <beans:constructor-arg name="httpMethod" value="POST"/>
         </beans:bean>
 
+        <beans:bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
+          <beans:constructor-arg name="pattern" value="/admin/manageNode"/>
+          <beans:constructor-arg name="httpMethod" value="POST"/>
+        </beans:bean>
+
         <!-- see NMS-16369 -->
         <beans:bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
           <beans:constructor-arg name="pattern" value="/j_spring_security_check"/>
