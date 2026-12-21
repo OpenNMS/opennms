@@ -56,6 +56,12 @@ const roles = [
   { name: 'Loose', description: '', membershipGroup: 'Day', supervisor: null, schedules: [], onCallNow: [], onCallNowIsSupervisor: false, version: 4 }
 ]
 
+// records the tooltip text on the element, so that a test can read it
+const tooltipStub = {
+  mounted: (el: HTMLElement, binding: { value: string }) => el.setAttribute('data-tooltip', String(binding.value)),
+  updated: (el: HTMLElement, binding: { value: string }) => el.setAttribute('data-tooltip', String(binding.value))
+}
+
 const mountTable = () => mount(OnCallRolesTable, {
   global: { plugins: [PrimeVue] }
 })
@@ -92,6 +98,16 @@ describe('OnCallRolesTable', () => {
     const wrapper = mountTable()
     expect(rowOf(wrapper, 'Loose').find('[data-test="no-supervisor"]').text()).toBe('--')
     expect(rowOf(wrapper, 'Ops').find('[data-test="no-supervisor"]').exists()).toBe(false)
+  })
+
+  it('cuts a long description short, with the full text as the tooltip', () => {
+    const long = 'x'.repeat(300)
+    store.roles = [{ ...roles[0], description: long }]
+    const wrapper = mount(OnCallRolesTable, { global: { plugins: [PrimeVue], directives: { 'onms-tooltip': tooltipStub }}})
+
+    const cell = wrapper.find('.description')
+    expect(cell.text()).toBe(long)
+    expect(cell.attributes('data-tooltip')).toBe(long)
   })
 
   it('renders markup in a description as text', () => {
