@@ -99,7 +99,7 @@
         "bootbox": "^6.0.0",
         "bootstrap": "~4.6.2",
         "c3": "^0.4.24",
-        "cron-parser": "^4.2.1",
+        "cron-parser": "^5.10.1",
         "cross-env": "^10.1.0",
         "d3": "^3.5.17",
         "flot": "https://github.com/flot/flot.git#v0.8.3",
