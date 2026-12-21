@@ -246,7 +246,9 @@ export default defineConfig(({ mode }) => {
           // prevents this issue. Note deps.inline is deprecated, but unclear what the new configuration would be
           // https://github.com/vitest-dev/vitest/issues/3862
           inline: [
-            /primevue/
+            /primevue/,
+            // imports 'chart.js/helpers' as a directory, which Node cannot resolve
+            /chartjs-chart-sankey/
           ]
         }
       }

@@ -41,4 +41,13 @@ describe('OnmsSelect', () => {
     expect(inner.props('showClear')).toBe(true)
     expect(inner.props('fluid')).toBe(true)
   })
+
+  it('forwards filter to the inner select, off by default', () => {
+    const mountInner = (props: Record<string, unknown>) =>
+      mount(OnmsSelect, { props: { options, optionLabel: 'name', ...props }, global: globalPlugins }).findComponent({ name: 'Select' })
+
+    expect(mountInner({}).props('filter')).toBe(false)
+    expect(mountInner({ filter: true }).props('filter')).toBe(true)
+    expect(mountInner({ filter: true }).props('resetFilterOnHide')).toBe(true)
+  })
 })

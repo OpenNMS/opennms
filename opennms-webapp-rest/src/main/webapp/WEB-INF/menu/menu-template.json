@@ -171,6 +171,12 @@
           "roles": null
         },
         {
+          "id": "flowGraphs",
+          "name": "Flow Graphs (Preview)",
+          "url": "ui/index.html#/flowgraphs",
+          "roles": null
+        },
+        {
           "id": "adhocGraphs",
           "name": "Custom Performance Graphs (Preview)",
           "url": "ui/index.html#/adhoc-graphs",

@@ -72,6 +72,9 @@ importers:
       chart.js:
         specifier: ^3.9.1
         version: 3.9.1
+      chartjs-chart-sankey:
+        specifier: ^0.25.2
+        version: 0.25.2(chart.js@3.9.1)
       chartjs-plugin-zoom:
         specifier: ^2.0.1
         version: 2.2.0(chart.js@3.9.1)
@@ -1334,6 +1337,11 @@ packages:
 
   chart.js@3.9.1:
     resolution: {integrity: sha512-Ro2JbLmvg83gXF5F4sniaQ+lTbSv18E+TIf2cOeiH1Iqd2PGFOtem+DUufMZsCJwFE7ywPOpfXFBwRTGq7dh6w==}
+
+  chartjs-chart-sankey@0.25.2:
+    resolution: {integrity: sha512-7QUnsjs7hqi30YFWgNwzXCVufN2T7JD7rbK7jP3laRbpom6IE3H8RVYcuWBqpOksRCDYX+i+WTC7wOnV9V8y+A==}
+    peerDependencies:
+      chart.js: '>=3.3.0'
 
   chartjs-plugin-zoom@2.2.0:
     resolution: {integrity: sha512-in6kcdiTlP6npIVLMd4zXZ08PDUXC52gZ4FAy5oyjk1zX3gKarXMAof7B9eFiisf9WOC3bh2saHg+J5WtLXZeA==}
@@ -3548,6 +3556,10 @@ snapshots:
       supports-color: 7.2.0
 
   chart.js@3.9.1: {}
+
+  chartjs-chart-sankey@0.25.2(chart.js@3.9.1):
+    dependencies:
+      chart.js: 3.9.1
 
   chartjs-plugin-zoom@2.2.0(chart.js@3.9.1):
     dependencies:

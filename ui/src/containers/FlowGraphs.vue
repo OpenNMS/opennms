@@ -1,0 +1,706 @@
+<template>
+  <div class="flow-graphs">
+    <PageHeader
+      :title="title"
+      :crumbs="crumbs"
+    />
+    <TableCard>
+      <div class="content">
+        <div class="toolbar">
+          <TimeControls
+            :key="timeControlsKey"
+            label="Time Range:"
+            :initialLabel="timeLabel(state.time)"
+            class="time-controls"
+            @updateTime="onTimeUpdate"
+          />
+          <FormField
+            label="Node"
+            for="flow-node"
+            class="field field-node"
+          >
+            <OnmsSelect
+              inputId="flow-node"
+              :modelValue="selectedNode"
+              :options="nodeOptions"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="Select a node"
+              filter
+              fluid
+              data-test="flow-node"
+              @update:modelValue="onNodeUpdate"
+            />
+          </FormField>
+          <FormField
+            label="Interface"
+            for="flow-interface"
+            class="field field-interface"
+          >
+            <OnmsSelect
+              inputId="flow-interface"
+              :modelValue="state.ifIndex"
+              :options="interfaceOptions"
+              optionLabel="label"
+              optionValue="value"
+              fluid
+              data-test="flow-interface"
+              @update:modelValue="(value) => state.ifIndex = value as number"
+            />
+          </FormField>
+          <FormField
+            label="Visualization"
+            for="flow-view"
+            class="field field-view"
+          >
+            <OnmsSelect
+              inputId="flow-view"
+              :modelValue="state.view"
+              :options="FLOW_VIEWS"
+              optionLabel="label"
+              optionValue="id"
+              fluid
+              data-test="flow-view"
+              @update:modelValue="onViewUpdate"
+            />
+          </FormField>
+          <FormField
+            v-if="ranked"
+            label="Top"
+            for="flow-top-n"
+            class="field field-narrow"
+          >
+            <OnmsSelect
+              inputId="flow-top-n"
+              :modelValue="state.topN"
+              :options="TOP_N_OPTIONS"
+              fluid
+              data-test="flow-top-n"
+              @update:modelValue="(value) => state.topN = value as number"
+            />
+          </FormField>
+          <FormField
+            label="DSCP"
+            for="flow-dscp"
+            class="field"
+          >
+            <OnmsMultiSelect
+              inputId="flow-dscp"
+              :modelValue="selectedDscpOptions"
+              :options="dscpOptions"
+              optionLabel="label"
+              dataKey="value"
+              placeholder="All"
+              :maxSelectedLabels="2"
+              fluid
+              data-test="flow-dscp"
+              @update:modelValue="onDscpUpdate"
+            />
+          </FormField>
+          <FormField
+            v-if="hasIncludeOther(state.view)"
+            label="Include Other"
+            for="flow-include-other"
+            class="field field-toggle"
+          >
+            <OnmsToggleSwitch
+              inputId="flow-include-other"
+              :modelValue="state.includeOther"
+              data-test="flow-include-other"
+              @update:modelValue="(value) => state.includeOther = value"
+            />
+          </FormField>
+          <FormField
+            v-if="isPaths"
+            label="Swap Sides"
+            for="flow-swap-sides"
+            class="field field-toggle"
+          >
+            <OnmsToggleSwitch
+              inputId="flow-swap-sides"
+              :modelValue="state.swapSides"
+              data-test="flow-swap-sides"
+              @update:modelValue="(value) => state.swapSides = value"
+            />
+          </FormField>
+          <OnmsIconButton
+            class="refresh"
+            variant="outlined"
+            :icon="Cycle"
+            iconSize="1rem"
+            tooltip="Refresh"
+            tooltipPosition="left"
+            aria-label="Refresh"
+            data-test="flow-refresh"
+            @click="refresh"
+          />
+        </div>
+
+        <p
+          v-if="exporterNote"
+          class="note"
+          data-test="flow-exporter-note"
+        >{{ exporterNote }}</p>
+
+        <!-- The width of the title is the width of the chart, and the title is always mounted. -->
+        <h2
+          ref="chartWidthSource"
+          class="subtitle1 chart-title"
+        >{{ chartTitle }}</h2>
+        <FlowSankeyChart
+          v-if="isPaths"
+          :data="sankeyData"
+          :swapped="state.swapSides"
+          :loading="summaryLoading"
+          :error="summaryError"
+        />
+        <FlowSeriesChart
+          v-else
+          :data="rateData"
+          :loading="seriesLoading"
+          :error="seriesError"
+          :ariaLabel="`Throughput by ${view.entry} in bits per second`"
+        />
+
+        <FlowSummaryTable
+          class="summary"
+          :title="`Data Usage by ${dimensionLabel}${topSuffix}`"
+          :table="summaryTable"
+          :loading="summaryLoading"
+          :error="summaryError"
+          :fileStem="`flows-node-${id}-${view.dimension}`"
+        />
+      </div>
+    </TableCard>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useDebounceFn, useResizeObserver } from '@vueuse/core'
+import { useRoute, useRouter } from 'vue-router'
+import { OnmsIconButton, OnmsMultiSelect, OnmsSelect, OnmsToggleSwitch } from '@opennms/onms-ui'
+import Cycle from '@opennms/onms-ui/icons/action/Cycle.vue'
+
+import FormField from '@/components/Common/FormField.vue'
+import TableCard from '@/components/Common/TableCard.vue'
+import TimeControls from '@/components/Common/TimeControls.vue'
+import FlowSankeyChart from '@/components/FlowGraphs/FlowSankeyChart.vue'
+import FlowSeriesChart from '@/components/FlowGraphs/FlowSeriesChart.vue'
+import FlowSummaryTable from '@/components/FlowGraphs/FlowSummaryTable.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import usePageTitle from '@/composables/usePageTitle'
+import {
+  ALL_INTERFACES,
+  chooseFlowStep,
+  decodeFlowGraphsState,
+  defaultIncludeOther,
+  dscpLabel,
+  encodeFlowGraphsState,
+  FLOW_VIEWS,
+  FlowGraphsState,
+  FlowRouteQuery,
+  hasIncludeOther,
+  hasTopN,
+  resolveFlowWindow,
+  timeLabel,
+  TOP_N_OPTIONS,
+  toRateData,
+  toSankeyData,
+  toSummaryTable
+} from '@/lib/flowGraphs'
+import { getFlowDscpValues, getFlowExporter, getFlowExporters, getFlowSeries, getFlowSummary } from '@/services/flowService'
+import { getNodeById } from '@/services/nodeService'
+import { PageCrumb, StartEndTime } from '@/types'
+import {
+  FlowInterface,
+  FlowDimension,
+  FlowExporterNode,
+  FlowQuery,
+  FlowRateData,
+  FlowSankeyData,
+  FlowSummaryResponse,
+  FlowSummaryTable as FlowSummaryTableData,
+  FlowView
+} from '@/types/flow'
+
+/**
+ * Flow graphs for one node: throughput over time and total data usage, by application,
+ * conversation, host or DSCP value, for one interface or for all of them. One more view shows
+ * the top conversations as a Sankey diagram (host, application, host). The data comes from
+ * the flow REST API (/rest/flows). The selection is kept in the route query, so the address of
+ * the page can be bookmarked or shared.
+ */
+const props = defineProps<{
+  /** The database id of the node. Not set when the page is opened from the menu. */
+  id?: string
+}>()
+
+const route = useRoute()
+const router = useRouter()
+
+const state = reactive<FlowGraphsState>(decodeFlowGraphsState(route.query as FlowRouteQuery))
+
+// TimeControls owns its label after it is mounted. A new key mounts it again when the time comes
+// from the address and not from the control.
+const timeControlsKey = ref(0)
+
+const view = computed(() => {
+  return FLOW_VIEWS.find(v => v.id === state.view) ?? FLOW_VIEWS[0]
+})
+const ranked = computed(() => {
+  return hasTopN(state.view)
+})
+const isPaths = computed(() => {
+  return state.view === 'paths'
+})
+
+// The paths view shows the conversations, so its table is the table of the Conversations view.
+const dimensionLabel = computed(() => {
+  return FLOW_VIEWS.find(v => v.id === view.value.dimension)?.label ?? view.value.label
+})
+const topSuffix = computed(() => {
+  return ranked.value ? ` (Top ${state.topN})` : ''
+})
+
+const chartTitle = computed(() => {
+  return isPaths.value ?
+    `Data Usage by Conversation Path${topSuffix.value}` :
+    `Throughput by ${view.value.label}${topSuffix.value}`
+})
+
+// ---- node ----
+
+const nodeLabel = ref('')
+
+const loadNode = async () => {
+  nodeLabel.value = ''
+  const id = props.id
+
+  if (!id) {
+    return
+  }
+
+  const node = await getNodeById(id)
+
+  if (id === props.id && node?.label) {
+    nodeLabel.value = node.label
+  }
+}
+
+usePageTitle(() => nodeLabel.value || null)
+
+// The same title with and without a node: the node is in the selector and in the trail.
+const title = 'Flow Graphs'
+
+const crumbs = computed<PageCrumb[]>(() => {
+  return props.id ?
+    [
+      { label: 'Nodes', to: '/nodes' },
+      { label: nodeLabel.value || 'Node Details', to: `/node/${props.id}` },
+      { label: 'Flow Graphs' }
+    ] :
+    [{ label: 'Flow Graphs' }]
+})
+
+// The nodes that have flows, for the node selector.
+const exporters = ref<FlowExporterNode[]>([])
+const exportersLoaded = ref(false)
+const exportersError = ref('')
+
+const selectedNode = computed(() => {
+  return props.id ? Number(props.id) : undefined
+})
+
+const nodeOptions = computed(() => {
+  const options = exporters.value
+    .map(node => ({ label: node.label || `Node ${node.id}`, value: node.id }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }) || a.value - b.value)
+
+  // Two nodes can have one label, and the selector must tell them apart.
+  const counts = new Map<string, number>()
+  options.forEach(o => counts.set(o.label, (counts.get(o.label) ?? 0) + 1))
+  options.forEach((o) => {
+    if ((counts.get(o.label) ?? 0) > 1) {
+      o.label = `${o.label} (ID: ${o.value})`
+    }
+  })
+
+  // The node of the address is kept when the list does not have it (it has no flows, or the
+  // list did not load), so the control shows what the page queries.
+  const selected = selectedNode.value
+
+  if (selected !== undefined && !options.some(o => o.value === selected)) {
+    options.unshift({ label: nodeLabel.value || `Node ${selected}`, value: selected })
+  }
+
+  return options
+})
+
+const nodeRoute = (id: number, query: FlowRouteQuery) => ({ path: `/flowgraphs/${id}`, query })
+
+// The interfaces are those of one node, so the interface filter is not kept for the new node.
+// The state is read back from the new address, as for any navigation.
+const onNodeUpdate = (value: unknown) => {
+  if (typeof value === 'number' && value !== selectedNode.value) {
+    router.push(nodeRoute(value, encodeFlowGraphsState({ ...state, ifIndex: ALL_INTERFACES })))
+  }
+}
+
+const loadExporters = async () => {
+  const result = await getFlowExporters()
+
+  exporters.value = result.success ? (result.payload ?? []) : []
+  exportersError.value = result.success ? '' : result.message
+  exportersLoaded.value = true
+
+  // Opened without a node (from the menu): go to the first node of the list, as the node
+  // variable of the Flow Deep Dive dashboard does. This is not a step in the history.
+  if (!props.id && nodeOptions.value.length) {
+    router.replace(nodeRoute(nodeOptions.value[0].value, route.query as FlowRouteQuery))
+  }
+}
+
+// ---- interfaces and DSCP values ----
+
+const interfaces = ref<FlowInterface[]>([])
+const exporterLoaded = ref(false)
+const exporterError = ref('')
+
+const interfaceOptions = computed(() => {
+  const options = [
+    { label: 'All interfaces', value: ALL_INTERFACES },
+    ...interfaces.value.map(i => ({ label: `${i.name || i.descr || 'ifIndex'} (${i.index})`, value: i.index }))
+  ]
+
+  // An interface from the address that the exporter does not list is kept, so the control shows
+  // what the page queries.
+  if (!options.some(o => o.value === state.ifIndex)) {
+    options.push({ label: `ifIndex ${state.ifIndex}`, value: state.ifIndex })
+  }
+
+  return options
+})
+
+const exporterNote = computed(() => {
+  if (exportersError.value) {
+    return exportersError.value
+  }
+
+  if (!props.id) {
+    return exportersLoaded.value && !exporters.value.length ? 'No node has flows.' : ''
+  }
+
+  if (exporterError.value) {
+    return exporterError.value
+  }
+
+  return exporterLoaded.value && !interfaces.value.length ? 'No interface of this node has flows.' : ''
+})
+
+const loadExporter = async () => {
+  exporterLoaded.value = false
+  const id = props.id
+
+  if (!id) {
+    interfaces.value = []
+    return
+  }
+
+  const result = await getFlowExporter(id)
+
+  if (id !== props.id) {
+    return
+  }
+
+  interfaces.value = result.success ?
+    [...(result.payload?.interface ?? [])].sort((a, b) => a.index - b.index) :
+    []
+  exporterError.value = result.success ? '' : result.message
+  exporterLoaded.value = true
+}
+
+const dscpValues = ref<number[]>([])
+
+// The selected values stay in the list when the interface or the time range no longer has them:
+// the filter is still applied, and the user must be able to see it and remove it.
+const dscpOptions = computed(() =>
+  [...new Set([...dscpValues.value, ...state.dscp])]
+    .sort((a, b) => a - b)
+    .map(value => ({ label: dscpLabel(value), value })))
+
+const selectedDscpOptions = computed(() => {
+  return dscpOptions.value.filter(o => state.dscp.includes(o.value))
+})
+
+const onDscpUpdate = (selected: unknown[]) => {
+  state.dscp = (selected as { value: number }[]).map(o => o.value)
+}
+
+// ---- data ----
+
+// The step of a series comes from the width of the chart. The chart itself is not mounted in
+// the paths view, and a load starts before the DOM changes, so the width is read from an element
+// that is always there and has the same width.
+const chartWidthSource = ref<HTMLElement | null>(null)
+const rateData = ref<FlowRateData | null>(null)
+const seriesLoading = ref(false)
+const seriesError = ref('')
+
+// The diagram is made from the summary and the side choice, so a swap does not need a new load.
+const summaryPayload = ref<FlowSummaryResponse | null>(null)
+const sankeyData = computed<FlowSankeyData | null>(() =>
+  summaryPayload.value ? toSankeyData(summaryPayload.value, state.swapSides) : null)
+const summaryTable = ref<FlowSummaryTableData | null>(null)
+const summaryLoading = ref(false)
+const summaryError = ref('')
+
+// Only the answers to the newest load are used.
+let loadSequence = 0
+
+// The series has its own sequence, because a change of the chart width loads it again alone.
+let seriesSequence = 0
+let shownSeries: { dimension: FlowDimension, query: FlowQuery, step: number } | null = null
+
+const chartWidth = () => chartWidthSource.value?.clientWidth ?? 0
+
+const cancelSeries = (): Promise<void> => {
+  seriesSequence++
+  shownSeries = null
+  seriesLoading.value = false
+
+  return Promise.resolve()
+}
+
+const loadSeries = (dimension: FlowDimension, query: FlowQuery): Promise<void> => {
+  const sequence = ++seriesSequence
+  const step = chooseFlowStep(query.start, query.end, chartWidth())
+
+  shownSeries = { dimension, query, step }
+  seriesLoading.value = true
+
+  return getFlowSeries(dimension, query, step).then((result) => {
+    if (sequence !== seriesSequence) {
+      return
+    }
+
+    rateData.value = result.success && result.payload ? toRateData(result.payload, dimension, step) : null
+    seriesError.value = result.success ? '' : result.message
+    seriesLoading.value = false
+  })
+}
+
+// The step is the time range divided by the chart width, as in Grafana. When the width changes
+// and stays changed, the series is loaded again for the same selection and the same time range,
+// so the chart still agrees with the table. A hidden chart has a width of 0 and is left alone.
+useResizeObserver(chartWidthSource, useDebounceFn(() => {
+  const width = chartWidth()
+
+  if (shownSeries && width > 0 && Number.isFinite(shownSeries.step) && chooseFlowStep(shownSeries.query.start, shownSeries.query.end, width) !== shownSeries.step) {
+    loadSeries(shownSeries.dimension, shownSeries.query)
+  }
+}, 500))
+
+const load = async () => {
+  const sequence = ++loadSequence
+  const isCurrent = () => sequence === loadSequence
+
+  // No node yet: there is nothing to ask for, and nothing of another node to show.
+  if (!props.id) {
+    cancelSeries()
+    rateData.value = null
+    summaryTable.value = null
+    summaryPayload.value = null
+    summaryLoading.value = false
+    return
+  }
+
+  const { dimension } = view.value
+  const paths = isPaths.value
+  const { start, end } = resolveFlowWindow(state.time)
+  const scope = {
+    exporterNode: props.id,
+    ifIndex: state.ifIndex === ALL_INTERFACES ? undefined : state.ifIndex,
+    start,
+    end
+  }
+  const query: FlowQuery = {
+    ...scope,
+    dscp: state.dscp,
+    topN: state.topN,
+    includeOther: state.includeOther
+  }
+  // As in the Flow Deep Dive dashboard, "Include Other" is for the chart only, and a table has
+  // no "Other" row. The paths view shows the total of "Other" as a note, so it asks for the row
+  // and keeps it out of the table.
+  const summaryQuery: FlowQuery = { ...query, includeOther: paths }
+
+  summaryLoading.value = true
+
+  // The paths view is made from the summary only.
+  const series = paths ? cancelSeries() : loadSeries(dimension, query)
+
+  const summary = getFlowSummary(dimension, summaryQuery).then((result) => {
+    if (!isCurrent()) {
+      return
+    }
+
+    const payload = result.success ? result.payload : undefined
+
+    summaryTable.value = payload ? toSummaryTable(payload, !paths) : null
+    summaryPayload.value = payload && paths ? payload : null
+    summaryError.value = result.success ? '' : result.message
+    summaryLoading.value = false
+  })
+
+  // The values the DSCP filter offers. A failure leaves the filter with the selected values only.
+  const dscp = getFlowDscpValues(scope).then((result) => {
+    if (isCurrent()) {
+      dscpValues.value = result.success ? (result.payload ?? []) : []
+    }
+  })
+
+  await Promise.all([series, summary, dscp])
+}
+
+// A relative time range is resolved against the clock at each load, so Refresh moves it to now.
+const refresh = () => load()
+
+// A view chosen by the user starts with its own default for "Include Other".
+const onViewUpdate = (value: unknown) => {
+  state.view = value as FlowView
+  state.includeOther = defaultIncludeOther(state.view)
+}
+
+const onTimeUpdate = (time: StartEndTime) => {
+  state.time = time
+}
+
+// ---- address ----
+
+// The query that this page wrote last. A route change to another query is a navigation (Back, or
+// an edited address), and the state is read from it.
+let writtenQuery = JSON.stringify(encodeFlowGraphsState(state))
+
+// What a load depends on: everything but the side choice of the diagram.
+const loadKey = () => JSON.stringify({ ...encodeFlowGraphsState(state), swap: undefined, time: state.time })
+let loadedKey = loadKey()
+
+watch(state, () => {
+  const query = encodeFlowGraphsState(state)
+  const text = JSON.stringify(query)
+
+  if (text !== writtenQuery) {
+    writtenQuery = text
+    router.replace({ query })
+  }
+
+  const key = loadKey()
+
+  if (key !== loadedKey) {
+    loadedKey = key
+    load()
+  }
+})
+
+watch(() => route.query, (query) => {
+  const decoded = decodeFlowGraphsState(query as FlowRouteQuery)
+  const text = JSON.stringify(encodeFlowGraphsState(decoded))
+
+  if (text !== writtenQuery) {
+    writtenQuery = text
+    Object.assign(state, decoded)
+    timeControlsKey.value++
+  }
+})
+
+watch(() => props.id, () => {
+  loadNode()
+  loadExporter()
+  load()
+})
+
+onMounted(() => {
+  loadExporters()
+  loadNode()
+  loadExporter()
+  load()
+})
+
+// An answer that comes after the page is closed is not used.
+onBeforeUnmount(() => {
+  loadSequence++
+  seriesSequence++
+})
+</script>
+
+<style scoped lang="scss">
+@import '@/styles/onms-typography';
+
+.flow-graphs {
+  .content {
+    padding: 0 1.25rem;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem 1.5rem;
+    margin-bottom: 1.25rem;
+
+    // TimeControls is a grid row of its own; here it is one item of the toolbar.
+    .time-controls {
+      flex: 0 0 auto;
+      width: auto;
+      margin: 0;
+    }
+
+    .field {
+      flex: 0 1 12rem;
+      min-width: 9rem;
+    }
+
+    .field-node {
+      flex: 0 1 16rem;
+      min-width: 12rem;
+    }
+
+    .field-interface {
+      flex-basis: 18rem;
+    }
+
+    // Wide enough for "Conversation Paths".
+    .field-view {
+      flex-basis: 15rem;
+    }
+
+    .field-narrow {
+      flex: 0 0 6rem;
+      min-width: 6rem;
+    }
+
+    .field-toggle {
+      flex: 0 0 auto;
+      min-width: 0;
+    }
+
+    .refresh {
+      margin-left: auto;
+    }
+  }
+
+  .note {
+    margin: 0 0 1.25rem;
+    color: var(--p-text-muted-color);
+  }
+
+  .chart-title {
+    margin: 0 0 0.5rem;
+  }
+
+  .summary {
+    margin-top: 2rem;
+  }
+}
+</style>
