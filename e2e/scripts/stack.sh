@@ -121,13 +121,15 @@ up() {
     compose down -v --remove-orphans
   fi
 
-  echo "Starting OpenNMS ($OPENNMS_IMAGE${E2E_UI_DIST:+, UI from $E2E_UI_DIST}); this takes a minute or two..."
+  echo "Starting OpenNMS ($OPENNMS_IMAGE${E2E_UI_DIST:+, UI from $E2E_UI_DIST}); this can take a few minutes..."
   compose up -d --wait --wait-timeout 900
   echo "OpenNMS is up: http://localhost:$E2E_OPENNMS_PORT/opennms/ (admin/admin)"
 }
 
 [ $# -ge 1 ] || usage 1
 cmd="$1"; shift
+# `pnpm stack:up -- --local` passes the -- through
+[ "${1:-}" != "--" ] || shift
 case "$cmd" in
   up) up "$@" ;;
   down) compose down -v --remove-orphans ;;
