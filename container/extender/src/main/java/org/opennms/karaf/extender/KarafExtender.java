@@ -121,11 +121,7 @@ public class KarafExtender {
         filterFeatures(featuresBoot);
 
         if (!repositories.isEmpty()) {
-            // The default Maven repositories contain system/, and a change here replaces the FeaturesService
-            final String mavenRepos = repositories.stream()
-                    .filter(r -> !r.getPath().equals(m_system))
-                    .map(r -> r.toMavenUri().toString())
-                    .collect(Collectors.joining(","));
+            final String mavenRepos = getMavenRepositories(repositories);
 
             try {
                 final Configuration config = m_configurationAdmin.getConfiguration(PAX_MVN_PID);
@@ -234,6 +230,17 @@ public class KarafExtender {
             }
         }
         return true;
+    }
+
+    /**
+     * The value for the Maven repositories configuration. The default Maven repositories contain system/,
+     * and a change of this value replaces the FeaturesService, so system/ is not part of it.
+     */
+    public String getMavenRepositories(final List<Repository> repositories) {
+        return repositories.stream()
+                .filter(r -> !r.getPath().equals(m_system))
+                .map(r -> r.toMavenUri().toString())
+                .collect(Collectors.joining(","));
     }
 
     public List<Repository> getRepositories() throws IOException {
