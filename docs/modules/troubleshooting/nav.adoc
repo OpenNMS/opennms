@@ -1,6 +1,14 @@
 
 .Troubleshooting
 
+* xref:basic-checks.adoc[]
 * xref:startup-issues.adoc[]
 * xref:log-information.adoc[]
+* xref:web-ui.adoc[]
+* xref:data-collection.adoc[]
+* xref:service-polling.adoc[]
+* xref:events-alarms.adoc[]
+* xref:resources.adoc[]
+* xref:minion.adoc[]
+* xref:provisioning.adoc[]
 * xref:other-issues.adoc[]

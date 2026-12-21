@@ -79,7 +79,7 @@ public class KarafShell {
      */
     public KarafShell runCommand(final String command, Function<String, Boolean> verifyOutputFunction, boolean displayLogs) {
         await().atMost(5, MINUTES)
-                .pollInterval(5, SECONDS)
+                .pollInterval(2, SECONDS)
                 .until(() -> runCommandOnce(command, verifyOutputFunction, displayLogs));
         return this;
     }
