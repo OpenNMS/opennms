@@ -24,7 +24,7 @@ pnpm test
 
 Dev mode uses its own port (3011) so it never picks up a `pnpm dev` you already have running on 3001 against another OpenNMS. It needs `ui/` installed (`cd ../ui && pnpm install`).
 
-The menu that JSP pages load (`ui/src/menu`) has no dev server; test changes to it in built mode with `--ui-dist`, or with an image.
+The menu that JSP pages load (`ui/src/menu`) is served from `/opennms/ui-components/`, which neither the dev server nor `--ui-dist` replaces: the stack shows the menu built into its image. Test changes to it with `--local`, or with an image from a CI build (`--oci`).
 
 ## Choosing the OpenNMS image
 
@@ -38,7 +38,7 @@ The menu that JSP pages load (`ui/src/menu`) has no dev server; test changes to 
 | `--local [TARBALL]` | Built from your local build's `opennms-full-assembly/target/*-core.tar.gz` (about a minute; no second Maven build) | You changed Java code and built it locally |
 | `--ui-dist DIR` | Adds to any of the above: serves the SPA from `DIR`, e.g. `../ui/src/main/dist` after `pnpm build` | Testing a production build of the UI |
 
-Published images are pulled for `linux/amd64`, the only variant OpenNMS keeps current. On Apple silicon Docker Desktop runs them under emulation, so the first start takes about three minutes. Images from `--local` and `--oci` run natively. Switching to a different image starts the stack with a fresh database.
+Published images are pulled for `linux/amd64`, the only variant OpenNMS keeps current. On Apple silicon Docker Desktop runs them under emulation, so the first start takes about three minutes. Images from `--local` and `--oci` run natively. Switching to a different image, or a stack that is stopped or unhealthy, starts the stack with a fresh database. A stack that is still starting (say, an earlier `stack:up` was stopped) is kept, and `stack:up` waits for it.
 
 `pnpm stack:status` and `pnpm stack:logs -f` show what OpenNMS is doing.
 
@@ -60,7 +60,7 @@ If OpenNMS isn't running, the run stops within seconds and tells you to run `pnp
 
 - Put tests under `tests/`, one folder per Vue page or feature (`tests/nodes/`, ...).
 - Import `test` and `expect` from `support/fixtures`, not from `@playwright/test`: tests start already logged in, and get `api`, a REST client for the stack.
-- Create the data a test needs through the REST API (helpers in `support/api.ts`, e.g. `createNode`), never with SQL.
+- Create the data a test needs through the REST API, never with SQL, and remove it again after the test: a stack that stays up would fill with test data. A fixture does both, e.g. `createNode` in `support/fixtures.ts`; it uses the REST helpers in `support/api.ts`.
 - Tests run in parallel against one long-lived stack. Give everything you create a name from `uniqueName()`, and assert on your own data, never on totals or on what other tests left behind.
 - Prefer role and label locators (`getByRole`, `getByPlaceholder`). The UI's `data-test` attributes, which the Vitest suite also uses, work with `getByTestId`.
 - Assert something that would fail if the feature broke, and check that it does. Watch for pages that show a full list before your filter applies.
@@ -82,14 +82,14 @@ CircleCI runs the suite in built mode, inside the official Playwright Docker ima
 
 | Job | Runs when | OpenNMS | UI |
 |---|---|---|---|
-| `e2e-test` | A full build runs and the change touches `ui/`, `e2e/` or the REST/webapp modules; on every `develop`/release push | The image this pipeline built | The one in that image |
-| `e2e-test-ui` | Only `ui/` and/or `e2e/` changed (no Java build) | The published image for the branch's version, else `bleeding` | Built from the change |
+| `e2e-test` | A full build runs and the change touches `ui/`, `e2e/` or the REST/webapp modules (including the `rest` modules under `features/`); on every `develop`/release push; or the last commit has `!e2e` | The image this pipeline built | The one in that image |
+| `e2e-test-ui` | Only `ui/` and/or `e2e/` changed (no Java build) | The published image for the branch's version (`develop` publishes one with each build); on a release line, which publishes no snapshots, its previous release. The job fails if neither exists. | Built from the change |
 
-Add `!e2e` to a commit message to run `e2e-test` on a full build anyway. Each job keeps the HTML report, traces of failed tests and the OpenNMS log as artifacts. `build-ui` lints and type-checks this directory.
+CircleCI looks only at the last commit of a push. When a branch changes Java code but its last commit changes only the UI, `e2e-test-ui` tests a published image without those Java changes: add `!e2e` to that commit's message to run `e2e-test` on a build of the branch instead. For now, an `e2e-test` failure does not stop `publish` (the smoke tests do); that changes once the suite has proven stable in CI. Each job keeps the HTML report, traces of failed tests and the OpenNMS log as artifacts. `build-ui` lints and type-checks this directory.
 
 ## Troubleshooting
 
 - **Port 18980 or 3011 is in use:** set `E2E_OPENNMS_PORT`, or stop what is using 3011.
-- **Login fails on a fresh stack:** a new install shows a "change your admin password" page once; the login step skips it. If you changed the password, set `E2E_PASSWORD`.
+- **Login fails:** each login as admin/admin first shows a "change your admin password" page, which the login step skips. If you changed the password, set `E2E_PASSWORD`.
 - **The stack won't start:** `pnpm stack:logs`. If Docker is out of disk space, `docker system prune`; a full Docker disk can corrupt images, which then need pulling again.
 - **`--local` says the install path is still baked in:** a new kind of file holds the build's install path; the script lists the files. Fix the script, or use an `.oci` from a CI build instead.

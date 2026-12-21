@@ -111,13 +111,24 @@ up() {
 
   export OPENNMS_IMAGE="$image"
 
-  # The database belongs to the OpenNMS version that created it: another image (an older
-  # build fails on a newer schema), or a container that didn't come up, starts afresh.
-  local current state
-  current="$(docker inspect -f '{{.Config.Image}}' "$PROJECT-horizon-1" 2>/dev/null || true)"
+  # The database and etc/ (an anonymous volume compose would carry over) belong to the build
+  # that created them. Another image, a rebuild under the same tag included, or a container
+  # that is stopped or unhealthy, starts afresh: otherwise the installer is skipped and new
+  # code runs on old config and schema, or a broken install is kept. A container that is
+  # still starting (an earlier `up` was interrupted) is kept: `compose up --wait` waits for it.
+  local current state health wanted
+  current="$(docker inspect -f '{{.Image}}' "$PROJECT-horizon-1" 2>/dev/null || true)"
   state="$(docker inspect -f '{{.State.Status}}' "$PROJECT-horizon-1" 2>/dev/null || true)"
-  if [ -n "$current" ] && { [ "$current" != "$OPENNMS_IMAGE" ] || [ "$state" != running ]; }; then
-    echo "Replacing the stack ($current, $state) with a fresh database..."
+  health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$PROJECT-horizon-1" 2>/dev/null || true)"
+  wanted="$(docker image inspect -f '{{.Id}}' "$OPENNMS_IMAGE")"
+  if [ -n "$current" ] && { [ "$current" != "$wanted" ] || [ "$state" != running ] \
+      || { [ "$health" != healthy ] && [ "$health" != starting ]; }; }; then
+    if [ "$current" != "$wanted" ]; then
+      state="built from another image"
+    elif [ "$state" = running ]; then
+      state="${health:-no health status}"
+    fi
+    echo "Replacing the stack ($state) with a fresh database..."
     compose down -v --remove-orphans
   fi
 

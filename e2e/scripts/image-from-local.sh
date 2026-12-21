@@ -9,6 +9,8 @@
 #   core-tarball  default: newest opennms-full-assembly/target/*-core.tar.gz
 #   image-tag     default: opennms/horizon:e2e-local
 #
+# Stages about 1 GB in a new directory under $E2E_WORK_DIR (default $TMPDIR or /tmp) and removes it.
+#
 # Uses the tarball, not target/opennms-*: the installer has already configured that directory.
 set -euo pipefail
 
@@ -17,9 +19,6 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 SRC="${1:-$(ls -t "$REPO"/opennms-full-assembly/target/*-core.tar.gz 2>/dev/null | head -1 || true)}"
 TAG="${2:-opennms/horizon:e2e-local}"
 NEW_HOME="/opt/opennms"
-WORK="${E2E_WORK_DIR:-${TMPDIR:-/tmp}/opennms-e2e-image}"
-CTX="$WORK/ctx"
-ROOT="$CTX/tarball-root"
 
 if [ -z "$SRC" ] || [ ! -f "$SRC" ]; then
   echo "No core tarball found${SRC:+ at $SRC}." >&2
@@ -28,8 +27,10 @@ if [ -z "$SRC" ] || [ ! -f "$SRC" ]; then
 fi
 
 # the staged tree is over 1 GB: never leave it behind
+WORK="$(mktemp -d "${E2E_WORK_DIR:-${TMPDIR:-/tmp}}/opennms-e2e-image.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
-rm -rf "$WORK"
+CTX="$WORK/ctx"
+ROOT="$CTX/tarball-root"
 mkdir -p "$ROOT"
 
 t0=$(date +%s)
