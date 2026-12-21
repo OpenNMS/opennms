@@ -81,6 +81,7 @@ public class KarafExtender {
 
     private final Path m_karafHome = Paths.get(System.getProperty("karaf.home"));
     private final Path m_repositories = m_karafHome.resolve("repositories");
+    private final Path m_system = m_karafHome.resolve("system");
     private final Path m_featuresBootDotD = m_karafHome.resolve(Paths.get("etc", "featuresBoot.d"));
 
     private ConfigurationAdmin m_configurationAdmin;
@@ -120,15 +121,11 @@ public class KarafExtender {
         filterFeatures(featuresBoot);
 
         if (!repositories.isEmpty()) {
-            // Build a comma separated list of our Maven repositories
-            final StringBuilder mavenReposSb = new StringBuilder();
-            for (Repository repository : repositories) {
-                if (mavenReposSb.length() != 0) {
-                    mavenReposSb.append(",");
-                }
-                mavenReposSb.append(repository.toMavenUri());
-            }
-            final String mavenRepos = mavenReposSb.toString();
+            // The default Maven repositories contain system/, and a change here replaces the FeaturesService
+            final String mavenRepos = repositories.stream()
+                    .filter(r -> !r.getPath().equals(m_system))
+                    .map(r -> r.toMavenUri().toString())
+                    .collect(Collectors.joining(","));
 
             LOG.info("Updating Maven repositories to include: {}", mavenRepos);
             try {
@@ -138,7 +135,7 @@ public class KarafExtender {
                             ", but a configuration could not be located/generated.  This shouldn't happen.");
                 }
                 final Dictionary<String, Object> props = config.getProperties();
-                if (!mavenRepos.equals(props.get(PAX_MVN_REPOSITORIES))) {
+                if (!mavenRepos.isEmpty() && !mavenRepos.equals(props.get(PAX_MVN_REPOSITORIES))) {
                     props.put(PAX_MVN_REPOSITORIES, mavenRepos);
                     config.update(props);
                 }
@@ -242,11 +239,10 @@ public class KarafExtender {
     public List<Repository> getRepositories() throws IOException {
         final List<Path> repositoryPaths = getRepositoryFolders(m_repositories);
 
-        final Path systemFolder = m_karafHome.resolve("system");
-        if (isValidPath(systemFolder)) {
-            repositoryPaths.add(systemFolder);
+        if (isValidPath(m_system)) {
+            repositoryPaths.add(m_system);
         } else {
-            LOG.info("system folder {} does not exist.", systemFolder);
+            LOG.info("system folder {} does not exist.", m_system);
         }
 
         final List<Repository> repositories = Lists.newLinkedList();
