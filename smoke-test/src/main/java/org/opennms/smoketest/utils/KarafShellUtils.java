@@ -92,7 +92,7 @@ public class KarafShellUtils {
         await(container.getDockerImageName() + " health check").atMost(3, MINUTES)
                 .failFast("container is no longer running", () -> !container.isRunning())
                 .pollDelay(Duration.ZERO) // Poll immediately in case it's already up so we can move on
-                .pollInterval(5, SECONDS)
+                .pollInterval(2, SECONDS)
                 .ignoreExceptions()
                 .untilAsserted(() -> testHealthCheckSucceeded(addr));
     }
@@ -162,7 +162,7 @@ public class KarafShellUtils {
     protected static void triggerCoverageDump(final KarafContainer container, final String outputFile) throws Exception {
         Objects.requireNonNull(container);
         try (var sshClient = await()
-                .pollDelay(5, SECONDS)
+                .pollInterval(1, SECONDS)
                 .atMost(Duration.ofMinutes(1))
                 .ignoreExceptions()
                 // wait until a shell could be opened
@@ -222,7 +222,7 @@ public class KarafShellUtils {
     ) throws Exception {
         Objects.requireNonNull(sshAddr);
         try (var sshClient = await()
-                .pollDelay(5, SECONDS)
+                .pollInterval(1, SECONDS)
                 .atMost(waitForShellTimeout)
                 .ignoreExceptions()
                 // wait until a shell could be opened

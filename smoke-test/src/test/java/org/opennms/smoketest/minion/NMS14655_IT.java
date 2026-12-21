@@ -65,7 +65,7 @@ public class NMS14655_IT {
     @Test
     public void verifyStartup() {
         await().atMost(5, MINUTES)
-                .pollInterval(5, SECONDS)
+                .pollInterval(2, SECONDS)
                 .until(() -> {
                     final String bundleCount = ssh("bundle:list | grep SCV | wc -l");
                     final String scvBundles = ssh("bundle:list | grep SCV");
