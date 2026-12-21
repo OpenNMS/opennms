@@ -293,7 +293,7 @@ public class SentinelContainer extends GenericContainer<SentinelContainer> imple
             try {
                 await("waiting for good health check probe")
                         .atMost(5, MINUTES)
-                        .pollInterval(10, SECONDS)
+                        .pollInterval(1, SECONDS)
                         .failFast("container is no longer running", () -> !container.isRunning())
                         .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
                         .until(client::getProbeHealthResponse, containsString(client.getProbeSuccessMessage()));

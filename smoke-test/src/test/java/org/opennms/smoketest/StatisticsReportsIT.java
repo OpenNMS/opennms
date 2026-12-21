@@ -77,7 +77,7 @@ public class StatisticsReportsIT extends OpenNMSSeleniumIT {
         report.addData(data);
 
         statisticsReportDao.save(report);
-        await().atMost(1, MINUTES).pollInterval(5, SECONDS)
+        await().atMost(1, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.findMatchingCallable(statisticsReportDao,
                         new CriteriaBuilder(StatisticsReport.class).ge("startDate", startOfTest).toCriteria()),
                         notNullValue());

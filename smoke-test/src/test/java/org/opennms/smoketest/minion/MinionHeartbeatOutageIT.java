@@ -75,7 +75,7 @@ public class MinionHeartbeatOutageIT {
         Date startOfTest = new Date();
 
         // Wait for the Minion to show up
-        await().atMost(90, SECONDS).pollInterval(5, SECONDS)
+        await().atMost(90, SECONDS).pollInterval(1, SECONDS)
             .until(DaoUtils.countMatchingCallable(
                  stack.postgres().dao(MinionDaoHibernate.class),
                  new CriteriaBuilder(OnmsMinion.class)
@@ -87,7 +87,7 @@ public class MinionHeartbeatOutageIT {
              );
 
         // Make sure that the node is available
-        await().atMost(180, SECONDS).pollInterval(5, SECONDS)
+        await().atMost(180, SECONDS).pollInterval(1, SECONDS)
             .until(DaoUtils.countMatchingCallable(
                 stack.postgres().dao(NodeDaoHibernate.class),
                 new CriteriaBuilder(OnmsNode.class)
@@ -142,7 +142,7 @@ public class MinionHeartbeatOutageIT {
             // Reset the startOfTest timestamp
             startOfTest = new Date();
 
-            await().atMost(2, MINUTES).pollInterval(5, SECONDS)
+            await().atMost(2, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.countMatchingCallable(
                      stack.postgres().dao(MinionDaoHibernate.class),
                      new CriteriaBuilder(OnmsMinion.class)
@@ -160,7 +160,7 @@ public class MinionHeartbeatOutageIT {
             // Reset the startOfTest timestamp
             startOfTest = new Date();
 
-            await().atMost(5, MINUTES).pollInterval(5, SECONDS)
+            await().atMost(5, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.countMatchingCallable(
                      stack.postgres().dao(MinionDaoHibernate.class),
                      new CriteriaBuilder(OnmsMinion.class)
@@ -178,7 +178,7 @@ public class MinionHeartbeatOutageIT {
             // Reset the startOfTest timestamp
             startOfTest = new Date();
 
-            await().atMost(2, MINUTES).pollInterval(5, SECONDS)
+            await().atMost(2, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.countMatchingCallable(
                      stack.postgres().dao(MinionDaoHibernate.class),
                      new CriteriaBuilder(OnmsMinion.class)
