@@ -422,6 +422,9 @@ public class ProvisionerIT extends ProvisioningITCase implements InitializingBea
         //Verify snmpInterface count
         assertEquals(0, getSnmpInterfaceDao().countAll());
 
+        // Finish the scan that the import scheduled. Two concurrent scans of one node delete each other's interfaces.
+        runPendingScans();
+
         final NodeScan scan = m_provisioner.createNodeScan(node.getId(), node.getForeignSource(), node.getForeignId(), node.getLocation(), null);
         runScan(scan);
         assertEquals(1, getNodeDao().countAll());
