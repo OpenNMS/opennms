@@ -120,7 +120,7 @@ describe('EventConfigurationDetail.vue', () => {
   it('titles the page generically while no source of its own is loaded', async () => {
     wrapper = await createWrapper(null)
 
-    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Event Source')
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Event Configuration Source')
   })
 
   it('puts the source actions in the header controls', async () => {

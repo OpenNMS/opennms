@@ -119,7 +119,7 @@ const loadedName = computed(() => {
 
 // The source sits under the event configuration list, with the events it holds below it, so it shows the
 // trail, as its event pages do (Manage Event Configurations › source › Edit Event).
-const heading = computed(() => loadedName.value ?? 'Event Source')
+const heading = computed(() => loadedName.value ?? 'Event Configuration Source')
 
 usePageTitle(() => loadedName.value)
 
