@@ -186,6 +186,22 @@ public class KarafExtenderTest {
     }
 
     @Test
+    public void mavenRepositoriesAreEmptyWithOnlySystemFolder() throws IOException {
+        tempFolder.newFolder("system");
+
+        assertEquals("", karafExtender.getMavenRepositories(karafExtender.getRepositories()));
+    }
+
+    @Test
+    public void mavenRepositoriesContainRepositoryFoldersButNotSystemFolder() throws IOException {
+        tempFolder.newFolder("system");
+        final File releaseRepository = tempFolder.newFolder("repositories", "release");
+
+        assertEquals("file:" + releaseRepository.getAbsolutePath() + "@id=release",
+                karafExtender.getMavenRepositories(karafExtender.getRepositories()));
+    }
+
+    @Test
     public void handlesMissingRepositoryDirectory() throws Exception {
         tempFolder.getRoot().mkdirs();
         assertEquals(Collections.emptyList(), karafExtender.getRepositories());
