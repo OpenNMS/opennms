@@ -2,7 +2,7 @@
 # Start, stop and inspect the throwaway OpenNMS stack the e2e tests run against.
 #
 # usage:
-#   stack.sh up [--image IMAGE | --oci FILE | --local [TARBALL]] [--ui-dist DIR]
+#   stack.sh up [--image IMAGE [--no-pull] | --oci FILE | --local [TARBALL]] [--ui-dist DIR]
 #   stack.sh down
 #   stack.sh status
 #   stack.sh logs [docker compose logs options, e.g. -f]
@@ -10,6 +10,7 @@
 # Image (default: $OPENNMS_IMAGE, else opennms/horizon:bleeding):
 #   --image IMAGE      any registry image, e.g. opennms/horizon:38.0.0-SNAPSHOT; pulled for
 #                      $E2E_IMAGE_PLATFORM (default linux/amd64, the only current variant)
+#   --no-pull          use IMAGE as it is here, e.g. one CI loaded from this pipeline's build
 #   --oci FILE         an image archive, e.g. horizon-linux-amd64.oci from a CircleCI build
 #   --local [TARBALL]  build opennms/horizon:e2e-local from your local build (image-from-local.sh)
 # UI:
@@ -53,7 +54,7 @@ load_oci() {
 }
 
 up() {
-  local image="${OPENNMS_IMAGE:-opennms/horizon:bleeding}" ui_dist=""
+  local image="${OPENNMS_IMAGE:-opennms/horizon:bleeding}" ui_dist="" pull=true
   while [ $# -gt 0 ]; do
     case "$1" in
       --image)
@@ -68,6 +69,8 @@ up() {
         else
           image="local:"; shift
         fi ;;
+      --no-pull)
+        pull=false; shift ;;
       --ui-dist)
         [ $# -ge 2 ] || die "--ui-dist needs a directory"
         ui_dist="$2"; shift 2 ;;
@@ -98,13 +101,26 @@ up() {
       # Registry image: refresh it, and take the amd64 variant, the only one OpenNMS
       # keeps current (published arm64 images are stale). Docker Desktop runs it
       # under emulation on Apple silicon, which mainly slows startup.
-      if ! docker pull -q --platform "$E2E_IMAGE_PLATFORM" "$image" >/dev/null; then
+      if [ "$pull" = false ]; then
+        docker image inspect "$image" >/dev/null 2>&1 || die "--no-pull: no image $image here"
+      elif ! docker pull -q --platform "$E2E_IMAGE_PLATFORM" "$image" >/dev/null; then
         docker image inspect "$image" >/dev/null 2>&1 || die "cannot pull $image"
         echo "stack.sh: could not pull $image; using the copy already here" >&2
       fi ;;
   esac
 
   export OPENNMS_IMAGE="$image"
+
+  # The database belongs to the OpenNMS version that created it: another image (an older
+  # build fails on a newer schema), or a container that didn't come up, starts afresh.
+  local current state
+  current="$(docker inspect -f '{{.Config.Image}}' "$PROJECT-horizon-1" 2>/dev/null || true)"
+  state="$(docker inspect -f '{{.State.Status}}' "$PROJECT-horizon-1" 2>/dev/null || true)"
+  if [ -n "$current" ] && { [ "$current" != "$OPENNMS_IMAGE" ] || [ "$state" != running ]; }; then
+    echo "Replacing the stack ($current, $state) with a fresh database..."
+    compose down -v --remove-orphans
+  fi
+
   echo "Starting OpenNMS ($OPENNMS_IMAGE${E2E_UI_DIST:+, UI from $E2E_UI_DIST}); this takes a minute or two..."
   compose up -d --wait --wait-timeout 900
   echo "OpenNMS is up: http://localhost:$E2E_OPENNMS_PORT/opennms/ (admin/admin)"

@@ -7,3 +7,7 @@ jobs:
           name: Build
           command: |
             cd ui && pnpm install && pnpm lint && pnpm build:all && pnpm test && pnpm check:example-plugin
+      - run:
+          name: Lint e2e tests
+          command: |
+            cd e2e && pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck

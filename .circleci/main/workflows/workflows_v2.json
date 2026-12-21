@@ -34,7 +34,6 @@
         },
         "e2e-ui": {
             "extends": [
-                "ui",
                 "e2e-test-ui"
             ]
         },
