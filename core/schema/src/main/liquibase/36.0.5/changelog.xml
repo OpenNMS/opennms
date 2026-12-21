@@ -42,6 +42,20 @@
         </rollback>
     </changeSet>
 
+    <!-- NMS-20735: The isSituation and isPartOfSituation formulas of OnmsAlarm filter alarm_situations by these columns.
+         Without an index, each alarm query scans alarm_situations two times for each alarm. -->
+    <changeSet author="cgorantla" id="36.0.5-alarm_situations_situation_id-index">
+        <createIndex tableName="alarm_situations" indexName="alarm_situations_situation_id_idx" associatedWith="foreignKey" unique="false">
+            <column name="situation_id" />
+        </createIndex>
+    </changeSet>
+
+    <changeSet author="cgorantla" id="36.0.5-alarm_situations_related_alarm_id-index">
+        <createIndex tableName="alarm_situations" indexName="alarm_situations_related_alarm_id_idx" associatedWith="foreignKey" unique="false">
+            <column name="related_alarm_id" />
+        </createIndex>
+    </changeSet>
+
     <!-- OpenNMS started event (NMS-9486), added to the opennms.internal.events source. Built-in events
          reach the database only through the 35.0.0 seed or a changeset like this one. -->
 
