@@ -36,6 +36,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -133,6 +134,35 @@ public class OpenConfigAdapterNodeLookupTest {
         when(nodeDao.findByForeignIdForLocation("olt-1", LOCATION)).thenReturn(List.of(node));
 
         assertEquals(1, handle("olt-1").size());
+    }
+
+    @Test
+    public void nodeWithoutPrimaryInterfaceUsesAManagedInterface() {
+        final OnmsNode natNode = mock(OnmsNode.class);
+        final OnmsIpInterface unmanaged = mock(OnmsIpInterface.class);
+        final OnmsIpInterface managed = mock(OnmsIpInterface.class);
+        when(unmanaged.getId()).thenReturn(1);
+        when(managed.getId()).thenReturn(2);
+        when(managed.isManaged()).thenReturn(true);
+        when(natNode.getIpInterfaces()).thenReturn(Set.of(unmanaged, managed));
+        when(collectionAgentFactory.createCollectionAgent(managed)).thenReturn(agent);
+        when(nodeDao.findByLabelForLocation("olt-1", LOCATION)).thenReturn(List.of(natNode));
+
+        final List<CollectionSetWithAgent> result = handle("olt-1");
+        assertEquals(1, result.size());
+        assertSame(agent, result.get(0).getAgent());
+    }
+
+    @Test
+    public void nodeWithoutInterfacesFallsBackToTheSourceAddress() throws Exception {
+        final CollectionAgent gateway = mock(CollectionAgent.class);
+        when(interfaceToNodeCache.getFirstNodeId(LOCATION, InetAddress.getByName(SOURCE))).thenReturn(Optional.of(2));
+        when(collectionAgentFactory.createCollectionAgent("2", InetAddress.getByName(SOURCE))).thenReturn(gateway);
+        when(nodeDao.findByLabelForLocation("olt-1", LOCATION)).thenReturn(List.of(mock(OnmsNode.class)));
+
+        final List<CollectionSetWithAgent> result = handle("olt-1");
+        assertEquals(1, result.size());
+        assertSame(gateway, result.get(0).getAgent());
     }
 
     @Test

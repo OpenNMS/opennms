@@ -45,7 +45,11 @@ import org.springframework.transaction.support.TransactionOperations;
 import javax.script.ScriptException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.Comparator;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -69,6 +73,9 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
     private TransactionOperations transactionTemplate;
 
     private String mode;
+
+    /** Targets already reported as unmatched, so a device sending every few seconds logs one WARN. */
+    private final Set<String> unmatchedTargets = ConcurrentHashMap.newKeySet();
 
     public OpenConfigAdapter(AdapterDefinition adapterConfig, MetricRegistry metricRegistry) {
         super(adapterConfig, metricRegistry);
@@ -140,6 +147,11 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
         }
         if (agent == null) {
             agent = findAgentBySourceAddress(messageLog);
+            if (targetFirst && hasSystemId) {
+                warnUnmatchedTarget(systemId, messageLog, agent);
+            }
+        } else if (targetFirst) {
+            unmatchedTargets.remove(messageLog.getLocation() + "/" + systemId);
         }
         if (agent == null && !targetFirst && hasSystemId) {
             // We were unable to build the agent from source address,
@@ -177,12 +189,34 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
         });
     }
 
-    private CollectionAgent createAgent(OnmsNode node) {
-        if (node != null && node.getPrimaryInterface() != null) {
-            final OnmsIpInterface primaryInterface = node.getPrimaryInterface();
-            return collectionAgentFactory.createCollectionAgent(primaryInterface);
+    private void warnUnmatchedTarget(String target, TelemetryMessageLog messageLog, CollectionAgent fallback) {
+        final String location = messageLog.getLocation();
+        if (!unmatchedTargets.add(location + "/" + target)) {
+            return;
         }
-        return null;
+        if (fallback != null) {
+            LOG.warn("No node at location {} with an IP interface has label or foreign ID '{}'. Storing its data on node {}, which owns the source address {}.",
+                    location, target, fallback.getNodeId(), messageLog.getSourceAddress());
+        } else {
+            LOG.warn("No node at location {} with an IP interface has label or foreign ID '{}', and no node owns the source address {}. Dropping its data.",
+                    location, target, messageLog.getSourceAddress());
+        }
+    }
+
+    /** Uses the SNMP primary interface, else a managed one, so nodes without SNMP still match. */
+    private CollectionAgent createAgent(OnmsNode node) {
+        if (node == null) {
+            return null;
+        }
+        OnmsIpInterface ipInterface = node.getPrimaryInterface();
+        if (ipInterface == null) {
+            ipInterface = node.getIpInterfaces().stream()
+                    .filter(Objects::nonNull)
+                    .min(Comparator.comparing(OnmsIpInterface::isManaged).reversed()
+                            .thenComparing(OnmsIpInterface::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .orElse(null);
+        }
+        return ipInterface != null ? collectionAgentFactory.createCollectionAgent(ipInterface) : null;
     }
 
     private Stream<CollectionSetWithAgent> buildCollectionSet(CollectionAgent collectionAgent, TelemetryMessageLog messageLog,

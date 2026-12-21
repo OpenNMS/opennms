@@ -440,6 +440,7 @@ For Calix AXOS devices, the source address is the one the device reports for its
 Otherwise it is the address the connection comes from.
 
 The target name comes first because devices that connect through the same NAT gateway share one source address.
+A node matched by target name needs at least one IP interface; its SNMP primary interface is used if it has one, otherwise a managed interface.
 
 The target name is the target the device registered or reported when it opened the tunnel, unless the device sets a target in the prefix of its messages.
 Messages that do not match a node are dropped.
