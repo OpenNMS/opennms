@@ -159,7 +159,9 @@ public abstract class OffHeapDataBlock<T> implements DataBlock<T> {
 
     @Override
     public synchronized int size() {
-        return (queue != null) ? queue.size() : offHeapQueueSize;
+        // flushToDisk() sets the queue to null without this lock, so read it only once
+        final BlockingQueue<Map.Entry<String, T>> q = queue;
+        return (q != null) ? q.size() : offHeapQueueSize;
     }
 
     private void flushToDisk() {
