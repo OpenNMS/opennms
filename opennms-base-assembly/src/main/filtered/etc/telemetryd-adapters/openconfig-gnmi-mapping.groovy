@@ -39,6 +39,7 @@
 import groovy.util.logging.Slf4j
 import org.opennms.features.openconfig.proto.gnmi.Gnmi
 import org.opennms.netmgt.collection.api.AttributeType
+import org.opennms.netmgt.collection.api.ResourceTypeMapper
 import org.opennms.netmgt.collection.support.builder.CollectionSetBuilder
 import org.opennms.netmgt.collection.support.builder.DeferredGenericTypeResource
 import org.opennms.netmgt.collection.support.builder.InterfaceLevelResource
@@ -440,6 +441,8 @@ class Leaf {
 
 class RateLimitedLog {
     private static final long INTERVAL_MS = 60000L
+    // Keys contain element names sent by devices, so the map must not grow without limit
+    private static final int MAX_KEYS = 1000
     private static final Map<String, Long> LAST = new ConcurrentHashMap<>()
 
     static boolean allow(String key) {
@@ -448,6 +451,9 @@ class RateLimitedLog {
         if (previous != null && now - previous < INTERVAL_MS) {
             return false
         }
+        if (LAST.size() >= MAX_KEYS) {
+            LAST.clear()
+        }
         LAST.put(key, now)
         return true
     }
@@ -455,8 +461,6 @@ class RateLimitedLog {
 
 @Slf4j
 class LeafFlattener {
-    private static final Set<String> WARNED_ARRAYS = ConcurrentHashMap.newKeySet()
-
     static List<Leaf> flatten(Gnmi.SubscribeResponse response) {
         List<Leaf> leaves = new ArrayList<>()
         // sync_response and error messages carry no data; deletes are ignored
@@ -503,16 +507,19 @@ class LeafFlattener {
         } else if (c == Gnmi.TypedValue.ValueCase.JSON_VAL || c == Gnmi.TypedValue.ValueCase.JSON_IETF_VAL) {
             String text = c == Gnmi.TypedValue.ValueCase.JSON_VAL ? val.getJsonVal().toStringUtf8() : val.getJsonIetfVal().toStringUtf8()
             Object parsed
+            List<Leaf> found = new ArrayList<>()
             try {
                 parsed = Parsers.parseJsonValue(text)
-            } catch (Exception e) {
+                addJson(path, parsed, found)
+            } catch (Exception | StackOverflowError e) {
+                // Very deep nesting exhausts the stack in the parser
                 String where = names(path)
                 if (RateLimitedLog.allow('json:' + where)) {
-                    log.warn('Skipping update at {}: invalid JSON: {}', where, e.getMessage())
+                    log.warn('Skipping update at {}: invalid JSON: {}', where, e.toString())
                 }
                 return
             }
-            addJson(path, parsed, leaves)
+            leaves.addAll(found)
         } else if (log.isDebugEnabled() && RateLimitedLog.allow('type:' + c)) {
             log.debug('Skipping unsupported gNMI value type {} at {}', c, names(path))
         }
@@ -527,7 +534,7 @@ class LeafFlattener {
             }
         } else if (node instanceof List) {
             String where = names(path)
-            if (WARNED_ARRAYS.add(where)) {
+            if (RateLimitedLog.allow('array:' + where)) {
                 log.warn('Skipping JSON array at {}: arrays are not supported, subscribe to a deeper path', where)
             }
         } else if (node != null) {
@@ -703,6 +710,13 @@ class ResourceEmitter {
     static int emit(List<Match> matches, NodeLevelResource node, CollectionSetBuilder builder) {
         int emitted = 0
         for (Match m : matches) {
+            if (!isDefined(m.group.resourceType)) {
+                // The persister rejects the whole collection set for one unknown type
+                if (RateLimitedLog.allow('resource-type:' + m.group.resourceType)) {
+                    log.warn('Group {}: resource type {} is not defined in etc/resource-types.d, group skipped', m.group.name, m.group.resourceType)
+                }
+                continue
+            }
             Resource resource = resourceFor(m, node)
             if (m.type == 'string') {
                 builder.withStringAttribute(resource, m.group.name, m.attrName, String.valueOf(m.value))
@@ -723,6 +737,10 @@ class ResourceEmitter {
         return emitted
     }
 
+    private static boolean isDefined(String resourceType) {
+        return resourceType == 'node' || resourceType == 'interface' || ResourceTypeMapper.getInstance().getResourceType(resourceType) != null
+    }
+
     private static Resource resourceFor(Match m, NodeLevelResource node) {
         if (m.group.resourceType == 'node') {
             return node
@@ -739,6 +757,9 @@ class MappingHolder {
     private static final Object LOCK = new Object()
     private static volatile CompiledMapping active
     private static volatile String loadedStamp
+    // How long a mapping is used before the directory is looked at again, in milliseconds
+    static long recheckMillis = 1000L
+    private static volatile long checkedAt
 
     static File locate() {
         return new File(System.getProperty('opennms.home', '/opt/opennms'), 'etc/gnmi-datacollection-config.d')
@@ -753,7 +774,8 @@ class MappingHolder {
         }
         for (File file : found) {
             String name = file.getName()
-            if (file.isFile() && (name.endsWith('.yaml') || name.endsWith('.yml') || name.endsWith('.json'))) {
+            // Hidden files are leftovers of editors and file managers, not mappings
+            if (file.isFile() && !name.startsWith('.') && (name.endsWith('.yaml') || name.endsWith('.yml') || name.endsWith('.json'))) {
                 files.add(file)
             }
         }
@@ -762,6 +784,11 @@ class MappingHolder {
     }
 
     static CompiledMapping current() {
+        long now = System.currentTimeMillis()
+        if (now - checkedAt < recheckMillis) {
+            return active
+        }
+        checkedAt = now
         List<File> files = files()
         if (files.isEmpty()) {
             // Keep the last good mapping if every file disappears

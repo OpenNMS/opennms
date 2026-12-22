@@ -1,0 +1,9 @@
+version: 1
+groups:
+  # Two elements carry a key called name; the placeholder picks the one it names
+  - name: oc-protocol
+    match: /network-instances/network-instance/protocols/protocol/state
+    resource-type: ocProtocol
+    instance: "{protocol.name}"
+    attributes:
+      routes: { type: gauge }

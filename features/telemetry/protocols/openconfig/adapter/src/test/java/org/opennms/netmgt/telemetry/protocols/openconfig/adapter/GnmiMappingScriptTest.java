@@ -180,4 +180,32 @@ public class GnmiMappingScriptTest {
         Collections.sort(lines);
         assertEquals(Files.readString(samples.resolve("juniper-mx10004.expected.txt")).trim(), String.join("\n", lines));
     }
+
+    @Test
+    public void undefinedResourceTypeSkipsOnlyItsGroup() throws Exception {
+        GnmiMappingScript.writeFile(new File(tmp.getRoot(), GnmiMappingScript.MAPPING_DIR), "sys.yaml",
+                "version: 1",
+                "groups:",
+                "  - name: sys",
+                "    match: /system",
+                "    resource-type: node",
+                "    attributes: { uptime: { type: gauge } }",
+                "  - name: undefined",
+                "    match: /system",
+                "    resource-type: notDefined",
+                "    instance: \"{system.name}\"",
+                "    attributes: { uptime: { type: gauge } }");
+        Gnmi.SubscribeResponse message = Gnmi.SubscribeResponse.newBuilder()
+                .setUpdate(Gnmi.Notification.newBuilder()
+                        .addUpdate(Gnmi.Update.newBuilder()
+                                .setPath(Gnmi.Path.newBuilder()
+                                        .addElem(Gnmi.PathElem.newBuilder().setName("system").putKey("name", "core"))
+                                        .addElem(Gnmi.PathElem.newBuilder().setName("uptime")))
+                                .setVal(Gnmi.TypedValue.newBuilder().setUintVal(3))))
+                .build();
+        // The resource type file was not copied to etc/resource-types.d
+        String rendered = GnmiMappingScript.render(GnmiMappingScript.run(message, name -> null));
+        assertEquals(1, rendered.split("\n").length);
+        assertEquals(true, rendered.contains("|sys|uptime|gauge|3"));
+    }
 }

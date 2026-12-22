@@ -28,6 +28,7 @@ import static org.hamcrest.Matchers.is;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.junit.Before;
@@ -171,5 +172,25 @@ public class GnmiLeafFlattenerTest {
     @Test
     public void syncResponseHasNoLeaves() throws Exception {
         assertThat(flatten(Gnmi.SubscribeResponse.newBuilder().setSyncResponse(true).build()), is(empty()));
+    }
+
+    @Test
+    public void deeplyNestedJsonIsSkipped() throws Exception {
+        // Deep enough to exhaust any thread stack while parsing
+        int depth = 200000;
+        String text = "{\"a\":".repeat(depth) + "1" + "}".repeat(depth);
+        Object leaves = GnmiMappingScript.call(gcl, "LeafFlattener", "flatten",
+                response(path(elem("x")), update(path(elem("y")), json(text))));
+        assertThat(((List<?>) leaves).size(), is(0));
+    }
+
+    @Test
+    public void logSuppressionKeysAreBounded() throws Exception {
+        // Keys contain element names sent by the device
+        for (int i = 0; i < 5000; i++) {
+            GnmiMappingScript.call(gcl, "RateLimitedLog", "allow", "key-" + i);
+        }
+        Map<?, ?> last = (Map<?, ?>) GnmiMappingScript.prop(gcl.loadClass("RateLimitedLog"), "LAST");
+        assertThat(last.size() <= 1000, is(true));
     }
 }

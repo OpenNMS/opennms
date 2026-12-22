@@ -72,6 +72,8 @@ public class GnmiMappingHolderTest {
     @Before
     public void setUp() throws Exception {
         gcl = GnmiMappingScript.load();
+        // Look at the directory on every call, so a test sees its own file changes
+        GnmiMappingScript.setStatic(gcl, "MappingHolder", "recheckMillis", 0L);
         previousHome = System.getProperty("opennms.home");
         System.setProperty("opennms.home", tmp.getRoot().getAbsolutePath());
         dir = new File(tmp.getRoot(), GnmiMappingScript.MAPPING_DIR);
@@ -186,5 +188,22 @@ public class GnmiMappingHolderTest {
         Object good = current();
         file.delete();
         assertSame(good, current());
+    }
+
+    @Test
+    public void ignoresHiddenFiles() throws Exception {
+        GnmiMappingScript.writeFile(dir, "juniper-mx-series.yaml", ONE_GROUP);
+        // macOS and editors leave such files behind; an invalid one must not block the mapping
+        GnmiMappingScript.writeFile(dir, "._juniper-mx-series.yaml", "not a mapping");
+        assertThat(groups(current()), hasSize(1));
+    }
+
+    @Test
+    public void looksAtTheDirectoryAtMostOncePerInterval() throws Exception {
+        GnmiMappingScript.setStatic(gcl, "MappingHolder", "recheckMillis", 60000L);
+        GnmiMappingScript.writeFile(dir, "juniper-mx-series.yaml", ONE_GROUP);
+        assertThat(groups(current()), hasSize(1));
+        rewrite(dir, "juniper-mx-series.yaml", TWO_GROUPS);
+        assertThat(groups(current()), hasSize(1));
     }
 }

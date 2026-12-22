@@ -372,7 +372,8 @@ The `junos-*` mapping files need both `junos-gnmi-resource.xml` and `openconfig-
 . Copy the matching graph definitions from `$OPENNMS_HOME/etc/examples/gnmi/snmp-graph.properties.d` to `$OPENNMS_HOME/etc/snmp-graph.properties.d`.
 The `openconfig-*` mapping files use `openconfig-gnmi-graphs.properties`.
 The `junos-*` mapping files use `junos-gnmi-graphs.properties`.
-. In `$OPENNMS_HOME/etc/telemetryd-configuration.xml`, point the OpenConfig adapter at the script and set the mode to `gnmi`:
+. In `$OPENNMS_HOME/etc/telemetryd-configuration.xml`, set `enabled="true"` on the `OpenConfig-Adapter`, point it at the script, and set the mode to `gnmi`.
+The adapter is disabled in the default configuration.
 +
 [source, xml]
 ----
@@ -404,9 +405,12 @@ See <<Connector configuration>> for the `paths` and `origin` parameters.
 ==== How mapping files are loaded
 
 The script loads every `*.yaml`, `*.yml`, and `*.json` file in `$OPENNMS_HOME/etc/gnmi-datacollection-config.d`.
+Files whose name starts with a dot are ignored.
 It merges the groups of all files in file name order.
-Changes to the files apply with the next message, without a restart.
-If an edit makes a file invalid, the previous mapping stays active and the errors are logged.
+The script looks at the directory at most once per second, so changes apply within a second and without a restart.
+If an edit makes one file invalid, no file is reloaded, the previous mapping stays active, and the errors are logged.
+Each adapter thread keeps its own previous mapping.
+A thread that starts while a file is invalid has no previous mapping and emits no metrics until every file is valid.
 If no valid mapping has been loaded since the start, the script emits no metrics and logs an error.
 If you remove every mapping file, the last valid mapping stays active until a restart.
 
@@ -444,11 +448,13 @@ It appears in log messages.
 | An alias name, or a gNMI path that starts with `/`.
 Required.
 A path can use `*` for any element and `[key=value]` to match a list key.
+A `*` inside a key value matches any text, for example `[identifier=*BGP]`.
 
 | resource-type
 | Group
 | `node`, `interface`, or the name of a resource type from `resource-types.d`.
 Required.
+A group whose resource type is not defined is skipped with a warning.
 
 | instance
 | Group

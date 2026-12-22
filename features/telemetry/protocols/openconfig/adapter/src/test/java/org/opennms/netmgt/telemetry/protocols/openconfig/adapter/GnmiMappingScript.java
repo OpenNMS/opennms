@@ -29,6 +29,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Function;
 
 import org.codehaus.groovy.runtime.InvokerHelper;
 import org.mockito.Mockito;
@@ -79,6 +80,10 @@ final class GnmiMappingScript {
         return InvokerHelper.invokeConstructorOf(gcl.loadClass(className), args);
     }
 
+    static void setStatic(GroovyClassLoader gcl, String className, String name, Object value) throws ClassNotFoundException {
+        InvokerHelper.setProperty(gcl.loadClass(className), name, value);
+    }
+
     static Object prop(Object target, String name) {
         return InvokerHelper.getProperty(target, name);
     }
@@ -92,10 +97,15 @@ final class GnmiMappingScript {
 
     /** Runs the whole script, as the adapter does, for node id 1. */
     static CollectionSet run(Object message) throws Exception {
+        return run(message, GnmiMappingScript::resourceType);
+    }
+
+    /** Like {@link #run(Object)}, with the resource types a Core has configured given by {@code resourceTypes}. */
+    static CollectionSet run(Object message, Function<String, ResourceType> resourceTypes) throws Exception {
         CollectionAgent agent = Mockito.mock(CollectionAgent.class);
         Mockito.when(agent.getNodeId()).thenReturn(1);
-        // On a Core the mapper knows the configured resource types; building resolves generic types through it
-        ResourceTypeMapper.getInstance().setResourceTypeMapper(GnmiMappingScript::resourceType);
+        // Building resolves generic types through the mapper
+        ResourceTypeMapper.getInstance().setResourceTypeMapper(resourceTypes);
         return new ScriptedCollectionSetBuilder(file()).build(agent, message, 0L);
     }
 
