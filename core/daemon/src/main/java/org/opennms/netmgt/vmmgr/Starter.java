@@ -33,6 +33,7 @@ import org.opennms.core.logging.Logging;
 import org.opennms.netmgt.config.ServiceConfigFactory;
 import org.opennms.netmgt.config.service.InvokeAtType;
 import org.opennms.netmgt.config.service.Service;
+import org.opennms.netmgt.scheduler.StartupHold;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -171,6 +172,7 @@ public class Starter {
         invoker.setServices(services);
         invoker.instantiateClasses();
 
+        StartupHold.setStartupInProgress(true);
         List<InvokerResult> resultInfo = invoker.invokeMethods();
 
         for (InvokerResult result : resultInfo) {
@@ -200,5 +202,6 @@ public class Starter {
 
         LOG.info("Startup complete");
         LifecycleEvents.sendStarted();
+        StartupHold.setStartupInProgress(false);
     }
 }

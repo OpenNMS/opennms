@@ -56,6 +56,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.stubbing.Answer;
 import org.opennms.core.rpc.mock.MockEntityScopeProvider;
@@ -102,6 +103,7 @@ import org.opennms.netmgt.model.OnmsServiceType;
 import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.netmgt.scheduler.ReadyRunnable;
 import org.opennms.netmgt.scheduler.Scheduler;
+import org.opennms.netmgt.scheduler.StartupHold;
 import org.opennms.netmgt.scheduler.mock.MockScheduler;
 import org.opennms.netmgt.threshd.api.ThresholdingService;
 import org.opennms.netmgt.threshd.api.ThresholdingSession;
@@ -311,6 +313,36 @@ public class CollectdIT {
         m_collectd.start();
         m_collectd.stop();
 
+        verify(m_eventIpcManager, times(1)).addEventListener(eq(m_collectd), (Collection<String>)isA(Collection.class));
+        verify(m_eventIpcManager, times(1)).removeEventListener(m_collectd);
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    public void testCollectionsStartWhenStartupCompletes() throws Exception {
+        setupCollector("SNMP");
+        setupTransactionManager();
+
+        Scheduler scheduler = mock(Scheduler.class);
+        m_collectd.setScheduler(scheduler);
+        m_collectd.afterPropertiesSet();
+
+        StartupHold.setStartupInProgress(true);
+        try {
+            m_collectd.start();
+        } finally {
+            StartupHold.setStartupInProgress(false);
+        }
+        verify(scheduler, never()).start();
+
+        ArgumentCaptor<EventListener> hold = ArgumentCaptor.forClass(EventListener.class);
+        verify(m_eventIpcManager).addEventListener(hold.capture(), eq(EventConstants.OPENNMS_STARTED_UEI));
+        hold.getValue().onEvent(ImmutableMapper.fromMutableEvent(new EventBuilder(EventConstants.OPENNMS_STARTED_UEI, "Test").getEvent()));
+        verify(scheduler).start();
+
+        m_collectd.stop();
+
+        verify(m_eventIpcManager).removeEventListener(hold.getValue(), EventConstants.OPENNMS_STARTED_UEI);
         verify(m_eventIpcManager, times(1)).addEventListener(eq(m_collectd), (Collection<String>)isA(Collection.class));
         verify(m_eventIpcManager, times(1)).removeEventListener(m_collectd);
     }

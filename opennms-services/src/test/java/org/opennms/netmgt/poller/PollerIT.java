@@ -87,6 +87,7 @@ import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsOutage;
 import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.netmgt.model.events.EventUtils;
+import org.opennms.netmgt.scheduler.StartupHold;
 import org.opennms.netmgt.poller.pollables.PollableNetwork;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.test.JUnitConfigurationEnvironment;
@@ -1025,6 +1026,24 @@ public class PollerIT implements TemporaryDatabaseAware<MockDatabase> {
 
         startDaemons();
         sendNodeGainedServices(99, "TestNode", "fe80:0000:0000:0000:0231:f982:0123:4567", new String[] { "SMTP", "HTTP" });
+    }
+
+    @Test
+    public void testPollsStartWhenStartupCompletes() {
+        final MockService svc = m_network.getService(1, "192.168.1.1", "ICMP");
+
+        StartupHold.setStartupInProgress(true);
+        try {
+            startDaemons();
+
+            await().during(2, TimeUnit.SECONDS).atMost(5, TimeUnit.SECONDS).until(() -> svc.getPollCount() == 0);
+
+            m_eventMgr.sendEventToListeners(new EventBuilder(EventConstants.OPENNMS_STARTED_UEI, "Test").getEvent());
+
+            await().atMost(10, TimeUnit.SECONDS).until(() -> svc.getPollCount() > 0);
+        } finally {
+            StartupHold.setStartupInProgress(false);
+        }
     }
 
     public void sendNodeGainedService(String... svcNames) {

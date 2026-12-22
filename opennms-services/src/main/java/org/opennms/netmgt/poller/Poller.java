@@ -56,6 +56,7 @@ import org.opennms.netmgt.poller.pollables.PollableVisitorAdaptor;
 import org.opennms.netmgt.scheduler.LegacyScheduler;
 import org.opennms.netmgt.scheduler.Schedule;
 import org.opennms.netmgt.scheduler.Scheduler;
+import org.opennms.netmgt.scheduler.StartupHold;
 import org.opennms.netmgt.threshd.api.ThresholdingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,6 +86,8 @@ public class Poller extends AbstractServiceDaemon {
     private LegacyScheduler m_scheduler = null;
 
     private PollerEventProcessor m_eventProcessor;
+
+    private StartupHold m_startupHold;
 
     private PollableNetwork m_network;
 
@@ -364,7 +367,9 @@ public class Poller extends AbstractServiceDaemon {
             if (LOG.isDebugEnabled())
                 LOG.debug("start: Starting poller scheduler");
 
-            getScheduler().start();
+            // During the startup of OpenNMS, the polls start when the startup is complete.
+            final Scheduler scheduler = getScheduler();
+            m_startupHold = StartupHold.runAfterStartup(getName(), getEventIpcManager(), scheduler::start);
         } catch (RuntimeException e) {
             LOG.error("start: Failed to start scheduler", e);
             throw e;
@@ -376,7 +381,8 @@ public class Poller extends AbstractServiceDaemon {
      */
     @Override
     protected void onStop() {
-        if(getScheduler()!=null) {
+        final boolean schedulerStarted = m_startupHold == null || !m_startupHold.cancel();
+        if(getScheduler()!=null && schedulerStarted) {
             getScheduler().stop();
         }
         if(getEventProcessor()!=null) {

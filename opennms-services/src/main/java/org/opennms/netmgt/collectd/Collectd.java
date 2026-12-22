@@ -87,6 +87,7 @@ import org.opennms.netmgt.model.events.EventUtils;
 import org.opennms.netmgt.scheduler.LegacyScheduler;
 import org.opennms.netmgt.scheduler.ReadyRunnable;
 import org.opennms.netmgt.scheduler.Scheduler;
+import org.opennms.netmgt.scheduler.StartupHold;
 import org.opennms.netmgt.snmp.InetAddrUtils;
 import org.opennms.netmgt.threshd.api.ThresholdingService;
 import org.slf4j.Logger;
@@ -192,6 +193,8 @@ public class Collectd extends AbstractServiceDaemon implements
     private final SchedulingCompletedFlag m_schedulingCompletedFlag = new SchedulingCompletedFlag();
 
     private volatile EventIpcManager m_eventIpcManager;
+
+    private StartupHold m_startupHold;
 
     @Autowired
     private volatile TransactionTemplate m_transTemplate;
@@ -340,7 +343,9 @@ public class Collectd extends AbstractServiceDaemon implements
         try {
             LOG.debug("start: Starting collectd scheduler");
 
-            getScheduler().start();
+            // During the startup of OpenNMS, the collections start when the startup is complete.
+            final Scheduler scheduler = getScheduler();
+            m_startupHold = StartupHold.runAfterStartup(getName(), getEventIpcManager(), scheduler::start);
         } catch (RuntimeException e) {
             LOG.error("start: Failed to start scheduler", e);
             throw e;
@@ -350,7 +355,10 @@ public class Collectd extends AbstractServiceDaemon implements
     /** {@inheritDoc} */
     @Override
     protected void onStop() {
-        getScheduler().stop();
+        final boolean schedulerStarted = m_startupHold == null || !m_startupHold.cancel();
+        if (schedulerStarted) {
+            getScheduler().stop();
+        }
         deinstallMessageSelectors();
 
         setScheduler(null);
