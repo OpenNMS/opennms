@@ -680,9 +680,18 @@ onBeforeUnmount(() => {
       min-width: 6rem;
     }
 
+    // A switch is smaller than a select. The field takes the height of the fields beside it, so
+    // its label is in line with their labels, and the bottom edge of the switch is in line with
+    // the bottom edge of the selects.
     .field-toggle {
       flex: 0 0 auto;
+      align-self: stretch;
       min-width: 0;
+
+      :deep(.p-toggleswitch) {
+        align-self: flex-start;
+        margin-top: auto;
+      }
     }
 
     .refresh {

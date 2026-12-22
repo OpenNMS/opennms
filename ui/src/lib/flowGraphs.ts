@@ -314,8 +314,14 @@ export const toRateData = (response: FlowSeriesResponse, dimension: FlowDimensio
 
 const BYTES_HEADER = /^Bytes (In|Out)$/
 
+// The API has a short name for this column. The table and the CSV file show the full word.
+const COLUMN_TITLES: Record<string, string> = {
+  'Dest.': 'Destination'
+}
+
 /**
  * The summary as table columns and rows, with protocol, DSCP and ECN codes replaced by names.
+ * The "Dest." column of the API has the title "Destination".
  * The rows stay in the order of the API. With `withOther` false, an "Other" row is left out:
  * use that only for a summary that was requested with "Other", because an application can also
  * have that name.
@@ -325,7 +331,7 @@ export const toSummaryTable = (response: FlowSummaryResponse, withOther = true):
 
   const columns: FlowSummaryColumn[] = headers.map((header, index) => ({
     field: `c${index}`,
-    header,
+    header: COLUMN_TITLES[header] ?? header,
     kind: BYTES_HEADER.test(header) ? 'bytes' : 'text'
   }))
 
@@ -359,7 +365,7 @@ export const toSummaryTable = (response: FlowSummaryResponse, withOther = true):
 
   const rows = (response.rows ?? [])
     .filter(row => !isEmptyOther(row) && (withOther || !isOther(row)))
-    .map(row => Object.fromEntries(columns.map((column, index) => [column.field, cell(column.header, row[index])])))
+    .map(row => Object.fromEntries(columns.map((column, index) => [column.field, cell(headers[index], row[index])])))
 
   return { columns, rows }
 }

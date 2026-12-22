@@ -324,9 +324,9 @@ describe('flowGraphs', () => {
       ]
     })
 
-    it('makes one column for each header, with the byte counts marked', () => {
+    it('makes one column for each header, with the byte counts marked and "Dest." as a full word', () => {
       expect(table.columns.map(c => c.header))
-        .toEqual(['Location', 'Protocol', 'Source', 'Dest.', 'Application', 'Bytes In', 'Bytes Out', 'ECN'])
+        .toEqual(['Location', 'Protocol', 'Source', 'Destination', 'Application', 'Bytes In', 'Bytes Out', 'ECN'])
       expect(table.columns.filter(c => c.kind === 'bytes').map(c => c.header)).toEqual(['Bytes In', 'Bytes Out'])
     })
 
