@@ -34,6 +34,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.function.Supplier;
 
 import javax.ws.rs.core.EntityTag;
@@ -49,10 +50,13 @@ import org.opennms.core.sysprops.SystemProperties;
 import org.opennms.netmgt.config.GraphCollectionConfigFactory;
 import org.opennms.netmgt.config.graphcollections.Graph;
 import org.opennms.netmgt.config.graphcollections.GraphCollection;
+import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsResource;
 import org.opennms.netmgt.model.PrefabGraph;
 import org.opennms.netmgt.model.ResourceId;
 import org.opennms.web.api.Authentication;
+import org.opennms.web.api.ElementConstants;
 import org.opennms.web.rest.v2.api.GraphCollectionRestApi;
 import org.opennms.web.rest.v2.model.graphCollection.GraphCollectionDto;
 import org.opennms.web.rest.v2.model.graphCollection.GraphCollectionGraphDto;
@@ -108,9 +112,13 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
     static final String TYPE_NODE_SOURCE = "nodeSource";
     static final String TYPE_DOMAIN = "domain";
 
-    /** Graph entry kinds: a prefabricated graph of one resource, or a graph from the ad-hoc graph builder. */
+    /**
+     * Graph entry kinds: a prefabricated graph of one resource, a graph from the ad-hoc graph builder,
+     * or a view of the Flow Graphs page.
+     */
     static final String KIND_PREFAB = "prefab";
     static final String KIND_ADHOC = "adhoc";
+    static final String KIND_FLOW = "flow";
 
     /**
      * The builder's share link is capped at 6000 characters of query string on the client; this leaves
@@ -127,6 +135,22 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
      */
     static final Set<String> ADHOC_SOURCE_KEYS = Set.of("nf", "rf", "df", "pn", "pr", "pd", "xd", "o", "e", "s");
 
+    /** A Flow Graphs selection is a node and a few short values, so its state is small. */
+    static final int MAX_FLOW_STATE_LENGTH = 2048;
+
+    /** The time window keys of the Flow Graphs page address. The entry's timespan sets the window. */
+    static final Set<String> FLOW_TIME_KEYS = Set.of("range", "start", "end");
+
+    /** The key of the node in a flow state. */
+    static final String FLOW_NODE_KEY = "node";
+
+    /**
+     * A node as the flow REST API takes it: the database id, or foreignSource:foreignId. A foreign
+     * source or foreign ID that contains a colon cannot be written in this form, so the client
+     * stores the database id for such a node.
+     */
+    private static final Pattern FLOW_NODE_PATTERN = Pattern.compile("\\d{1,9}|[^:]+:[^:]+");
+
     /** Legacy pages capped titles at 80 and 40 characters; this is a looser bound on the stored strings. */
     static final int MAX_TITLE_LENGTH = 255;
 
@@ -141,6 +165,9 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
 
     @Autowired
     private ResourceService m_resourceService;
+
+    @Autowired
+    private NodeDao m_nodeDao;
 
     @Override
     public Response listCollections() {
@@ -431,6 +458,33 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
                 continue;
             }
 
+            if (KIND_FLOW.equals(dto.getKind())) {
+                // The client draws a flow graph from the stored selection over the window computed here.
+                // The node is looked up now, so an entry stored with foreignSource:foreignId follows a
+                // node that was deleted and added again. The graphtype override does not apply.
+                dto.setFlowState(graph.getFlowState().orElse(null));
+                String error = null;
+                if (invalid == null) {
+                    try {
+                        final OnmsNode node = m_nodeDao.get(flowNodeOf(dto.getFlowState()));
+                        if (node == null) {
+                            error = "The node this graph refers to no longer exists.";
+                        } else {
+                            dto.setFlowNodeId(node.getId());
+                            dto.setResource(toDto(node));
+                        }
+                    } catch (final RuntimeException e) {
+                        LOG.warn("Unexpected error looking up the node for flow graph '{}' in collection '{}'", graph.getTitle(), collection.getTitle(), e);
+                        error = "The node this graph refers to could not be looked up: " + e.getMessage();
+                    }
+                }
+                dto.setValid(invalid == null && error == null);
+                dto.setError(joinErrors(invalid, error));
+                applyWindow(dto);
+                resolved.getGraphs().add(dto);
+                continue;
+            }
+
             dto.setGraphtype(graphtype != null ? graphtype : graph.getGraphtype().orElse(null));
             dto.setResourceId(graph.getResourceId().orElse(null));
 
@@ -564,21 +618,38 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
             return where + (index == null ? "A graph body is required." : "the graph is empty.");
         }
         final String kind = kindOf(graph);
-        if (!KIND_PREFAB.equals(kind) && !KIND_ADHOC.equals(kind)) {
-            return where + "unknown kind '" + kind + "'; expected '" + KIND_PREFAB + "' or '" + KIND_ADHOC + "'.";
+        if (!KIND_PREFAB.equals(kind) && !KIND_ADHOC.equals(kind) && !KIND_FLOW.equals(kind)) {
+            return where + "unknown kind '" + kind + "'; expected '" + KIND_PREFAB + "', '" + KIND_ADHOC + "' or '" + KIND_FLOW + "'.";
         }
         final boolean hasLegacyLocator = !StringUtils.isBlank(graph.getNodeId()) || !StringUtils.isBlank(graph.getNodeSource()) || !StringUtils.isBlank(graph.getDomain());
         if (KIND_ADHOC.equals(kind)) {
             if (!StringUtils.isBlank(graph.getResourceId()) || !StringUtils.isBlank(graph.getGraphtype()) || hasLegacyLocator || !StringUtils.isBlank(graph.getInterfaceId())) {
                 return where + "an ad-hoc graph takes no resourceId, graphtype or node address; its sources are in adhocState.";
             }
+            if (!StringUtils.isBlank(graph.getFlowState())) {
+                return where + "flowState belongs to a flow graph only.";
+            }
             final String stateProblem = validateAdhocState(graph.getAdhocState());
+            if (stateProblem != null) {
+                return where + stateProblem;
+            }
+        } else if (KIND_FLOW.equals(kind)) {
+            if (!StringUtils.isBlank(graph.getResourceId()) || !StringUtils.isBlank(graph.getGraphtype()) || hasLegacyLocator || !StringUtils.isBlank(graph.getInterfaceId())) {
+                return where + "a flow graph takes no resourceId, graphtype or node address; its node is in flowState.";
+            }
+            if (!StringUtils.isBlank(graph.getAdhocState())) {
+                return where + "adhocState belongs to an ad-hoc graph only.";
+            }
+            final String stateProblem = validateFlowState(graph.getFlowState());
             if (stateProblem != null) {
                 return where + stateProblem;
             }
         } else {
             if (!StringUtils.isBlank(graph.getAdhocState())) {
                 return where + "adhocState belongs to an ad-hoc graph only.";
+            }
+            if (!StringUtils.isBlank(graph.getFlowState())) {
+                return where + "flowState belongs to a flow graph only.";
             }
             if (StringUtils.isBlank(graph.getGraphtype())) {
                 return where + "a graphtype is required.";
@@ -654,6 +725,69 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
         return null;
     }
 
+    /**
+     * The flow state is the query string of the Flow Graphs page address with the node added and
+     * the time window removed. The server reads only the node; the client reads the other keys and
+     * uses its default for a value it does not know, as it does for a hand-made page address.
+     */
+    static String validateFlowState(final String state) {
+        if (StringUtils.isBlank(state)) {
+            return "a flow graph needs the Flow Graphs selection in flowState.";
+        }
+        if (state.length() > MAX_FLOW_STATE_LENGTH) {
+            return "flowState must be at most " + MAX_FLOW_STATE_LENGTH + " characters.";
+        }
+        if (state.startsWith("?") || state.startsWith("#")) {
+            return "flowState must be a URL query string without the leading '?'.";
+        }
+        if (!state.chars().allMatch(c -> c > ' ' && c < 127)) {
+            return "flowState must be percent-encoded: it may hold only printable ASCII.";
+        }
+        String node = null;
+        for (final String pair : state.split("&")) {
+            final int eq = pair.indexOf('=');
+            final String rawKey = eq < 0 ? pair : pair.substring(0, eq);
+            if (rawKey.isEmpty()) {
+                return "flowState must be a URL query string without the leading '?'.";
+            }
+            final String key;
+            final String value;
+            try {
+                key = URLDecoder.decode(rawKey, StandardCharsets.UTF_8);
+                value = eq < 0 ? "" : URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+            } catch (final IllegalArgumentException e) {
+                return "flowState is not a well-formed URL query string: " + e.getMessage();
+            }
+            if (FLOW_TIME_KEYS.contains(key)) {
+                return "flowState must not carry a time window (" + key + "); the entry's timespan sets it.";
+            }
+            if (FLOW_NODE_KEY.equals(key)) {
+                if (node != null) {
+                    return "flowState must name one node only.";
+                }
+                node = value;
+            }
+        }
+        if (node == null) {
+            return "flowState names no node; it needs node=<id> or node=<foreignSource>:<foreignId>.";
+        }
+        if (!FLOW_NODE_PATTERN.matcher(node).matches()) {
+            return "flowState has the node '" + node + "'; a node is a database id or foreignSource:foreignId.";
+        }
+        return null;
+    }
+
+    /** The node of a flow state that passed {@link #validateFlowState(String)}. */
+    private static String flowNodeOf(final String state) {
+        for (final String pair : state.split("&")) {
+            final int eq = pair.indexOf('=');
+            if (eq > 0 && FLOW_NODE_KEY.equals(URLDecoder.decode(pair.substring(0, eq), StandardCharsets.UTF_8))) {
+                return URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+            }
+        }
+        throw new IllegalArgumentException("The flow state names no node.");
+    }
+
     /** Same decoding rule as the resolver, see NMS-10309: stored ids may be URL-encoded. */
     private static boolean isParseableResourceId(final String resourceId) {
         try {
@@ -725,8 +859,10 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
         graph.setDomain(dto.getDomain());
         graph.setInterfaceId(dto.getInterfaceId());
         // written only when it says something, so files with prefab graphs look as they always did
-        graph.setKind(KIND_ADHOC.equals(kindOf(dto)) ? KIND_ADHOC : null);
+        final String kind = kindOf(dto);
+        graph.setKind(KIND_PREFAB.equals(kind) ? null : kind);
         graph.setAdhocState(StringUtils.trimToNull(dto.getAdhocState()));
+        graph.setFlowState(StringUtils.trimToNull(dto.getFlowState()));
         return graph;
     }
 
@@ -765,6 +901,18 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
         dto.setDomain(graph.getDomain().orElse(null));
         dto.setInterfaceId(graph.getInterfaceId().orElse(null));
         dto.setAdhocState(graph.getAdhocState().orElse(null));
+        dto.setFlowState(graph.getFlowState().orElse(null));
+        return dto;
+    }
+
+    /** The node of a flow graph in the shape of a resource, so the view shows and links it as it does for the other kinds. */
+    private static GraphCollectionResourceDto toDto(final OnmsNode node) {
+        final GraphCollectionResourceDto dto = new GraphCollectionResourceDto();
+        dto.setId(ResourceId.get("node", Integer.toString(node.getId())).toString());
+        dto.setLabel(node.getLabel());
+        dto.setTypeName("node");
+        dto.setTypeLabel("Node");
+        dto.setLink(ElementConstants.NODE_DETAILS_URI + node.getId());
         return dto;
     }
 
@@ -818,6 +966,10 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
                     .append(graph.getNodeId()).append('|').append(graph.getNodeSource()).append('|')
                     .append(graph.getDomain()).append('|').append(graph.getInterfaceId()).append('|')
                     .append(graph.getAdhocState());
+            // Added only when present, so the tag of a collection without flow graphs does not change.
+            if (graph.getFlowState() != null) {
+                canonical.append('|').append(graph.getFlowState());
+            }
         }
         try {
             final byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.toString().getBytes(StandardCharsets.UTF_8));

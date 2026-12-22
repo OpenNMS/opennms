@@ -57,6 +57,15 @@ export const DEFAULT_TOP_N = 10
 /** The DSCP dimension has no ranking: the API returns every value, and takes no N. */
 export const hasTopN = (view: FlowView): boolean => view !== 'dscp'
 
+/** The title of the chart of a view, as the page and a graph collection show it. */
+export const flowChartTitle = (view: FlowView, topN: number): string => {
+  const suffix = hasTopN(view) ? ` (Top ${topN})` : ''
+
+  return view === 'paths' ?
+    `Data Usage by Conversation Path${suffix}` :
+    `Throughput by ${FLOW_VIEWS.find(v => v.id === view)?.label ?? view}${suffix}`
+}
+
 /**
  * The route hash of the Flow Graphs page for a node, and optionally one of its interfaces.
  * Callers prepend 'ui/' or the base href.

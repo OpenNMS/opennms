@@ -28,12 +28,14 @@ import org.codehaus.jackson.annotate.JsonIgnoreProperties;
  * prefabricated graph name drawn for one resource over a named timespan; "adhoc"
  * is a graph built in the ad-hoc graph builder, carried as the query string of
  * the builder's share link in adhocState and drawn by the client over the entry's
- * timespan. Omitting kind means "prefab".
+ * timespan; "flow" is a view of the Flow Graphs page, carried as the query string
+ * of the page address with the node added in flowState, and also drawn by the
+ * client over the entry's timespan. Omitting kind means "prefab".
  *
  * New prefab entries address the resource with resourceId; nodeId, nodeSource,
  * domain and interfaceId are the pre-resourceId form still found in older
- * configuration files and are carried through untouched. An adhoc entry has
- * none of these and no graphtype.
+ * configuration files and are carried through untouched. An adhoc or a flow
+ * entry has none of these and no graphtype.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class GraphCollectionGraphDto {
@@ -48,6 +50,7 @@ public class GraphCollectionGraphDto {
     private String domain;
     private String interfaceId;
     private String adhocState;
+    private String flowState;
 
     public String getKind() {
         return kind;
@@ -135,5 +138,13 @@ public class GraphCollectionGraphDto {
 
     public void setAdhocState(final String adhocState) {
         this.adhocState = adhocState;
+    }
+
+    public String getFlowState() {
+        return flowState;
+    }
+
+    public void setFlowState(final String flowState) {
+        this.flowState = flowState;
     }
 }

@@ -31,6 +31,12 @@ The editor sets the collection's title, how many graphs are drawn per row (`0` u
 *Add graph* opens a picker that walks from a node to one of its resources and to one of the graphs available for it; each entry also takes a title and a timespan.
 A collection can also hold graphs built in the custom performance graph builder: on the builder page, *Add to collection* stores the graph as you built it, and the collection draws it over its own timespan.
 The entry's title and timespan are edited in the collection editor; to change the graph itself, open it in the builder from the entry and add it again.
+A collection can also hold flow graphs: on the Flow Graphs page, *Add to collection* stores the node, the interface, the visualization, and the filters that you selected.
+The collection shows the chart of that selection over the timespan of the entry, without the summary table.
+*Open in Flow Graphs* on the graph opens the Flow Graphs page with the same selection and time range.
+The entry stores the node by its foreign source and foreign ID when the node has them, so the entry stays correct when the node is deleted and added again.
+To change the selection, open it on the Flow Graphs page and add it again.
+See xref:deep-dive/flows/basic.adoc#flow-graphs-ui[View flow graphs in the web UI].
 A stored graph finds its nodes and resources each time the collection is drawn, as the viewing user, so a graph built from a filter shows each viewer the matching nodes they may see.
 Entries can be reordered and removed.
 

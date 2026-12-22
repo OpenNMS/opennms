@@ -180,6 +180,7 @@ Every write response carries the collection's new `ETag`.
 | What the entry is.
 `prefab`, a prefabricated graph drawn for one resource, is the default when omitted.
 `adhoc` is a graph from the custom performance graph builder, carried in `adhocState` and drawn by the web UI over the entry's timespan.
+`flow` is a selection of the Flow Graphs page, carried in `flowState` and drawn by the web UI over the entry's timespan.
 
 | title
 | No
@@ -195,7 +196,7 @@ Not required when one of the legacy fields below is set.
 | Yes, for `prefab`
 | The prefabricated graph name, which is the `report.name` from `snmp-graph.properties.d`.
 The names available for a resource are listed by `GET /rest/graphs/for/\{resourceId}`.
-Not allowed on an `adhoc` graph.
+Not allowed on an `adhoc` or a `flow` graph.
 
 | adhocState
 | Yes, for `adhoc`
@@ -203,7 +204,16 @@ Not allowed on an `adhoc` graph.
 Percent-encoded, at most 8192 characters, and naming at least one source (`nf`, `rf`, `df`, `pn`, `pr`, `pd`, `xd`, `o` or `e`).
 It must not carry the link's time window (`range`, `start`, `end`, `fmt`): the entry's `timespan` sets the window the graph is drawn over, and the view page's timespan override applies to it like to any other graph.
 The server stores it unchanged and the `resolved` view passes it through; it never resolves the sources itself, so an `adhoc` graph is always `valid` there unless its timespan is unknown.
-Not allowed on a `prefab` graph, and `resourceId`, `graphtype` and the legacy address fields are not allowed on an `adhoc` one.
+Allowed on an `adhoc` graph only, and `resourceId`, `graphtype` and the legacy address fields are not allowed on an `adhoc` one.
+
+| flowState
+| Yes, for `flow`
+| The query string of the Flow Graphs page address (without the `?`) with the node added: `node=<id>` or `node=<foreignSource>:<foreignId>`.
+The other keys are those of the page address: `view`, `ifIndex`, `n`, `other`, `dscp`, and `swap`.
+Percent-encoded, at most 2048 characters, with exactly one `node`.
+It must not carry a time window (`range`, `start`, `end`): the entry's `timespan` sets the window, and the view page's timespan override applies to it.
+The server reads the node only. The `resolved` view passes the state through, gives the database id of the node in `flowNodeId` and the node in `resource`, and sets `valid` to `false` when the node does not exist.
+Allowed on a `flow` graph only, and `resourceId`, `graphtype` and the legacy address fields are not allowed on a `flow` one.
 
 | timespan
 | Yes
@@ -256,7 +266,8 @@ curl -u admin:admin "http://127.0.0.1:8980/opennms/api/v2/graph-collections"
         "nodeSource": null,
         "domain": null,
         "interfaceId": null,
-        "adhocState": null
+        "adhocState": null,
+        "flowState": null
       },
       {
         "kind": "adhoc",
@@ -269,7 +280,22 @@ curl -u admin:admin "http://127.0.0.1:8980/opennms/api/v2/graph-collections"
         "nodeSource": null,
         "domain": null,
         "interfaceId": null,
-        "adhocState": "nf=Routers&rf=nodeSnmp&df=CpuRawUser&n=2&title=Core+CPU"
+        "adhocState": "nf=Routers&rf=nodeSnmp&df=CpuRawUser&n=2&title=Core+CPU",
+        "flowState": null
+      },
+      {
+        "kind": "flow",
+        "title": "Uplink traffic by host",
+        "resourceId": null,
+        "graphtype": null,
+        "timespan": "1_day",
+        "extlink": null,
+        "nodeId": null,
+        "nodeSource": null,
+        "domain": null,
+        "interfaceId": null,
+        "adhocState": null,
+        "flowState": "node=Routers%3Artr-01&ifIndex=4&view=hosts"
       }
     ]
   }

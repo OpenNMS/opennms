@@ -242,6 +242,37 @@ describe('GraphCollectionEditor.vue', () => {
     })
   })
 
+  it('edits the title and timespan of a flow entry in the details dialog and stores only its flow selection', async () => {
+    const state = 'node=Routers%3Acore1&view=hosts&n=20'
+    const flow = { kind: 'flow', title: '', resourceId: null, graphtype: null, timespan: '1_day', flowState: state, extlink: null }
+    getGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: { ...stored, graphs: [stored.graphs[0], flow] }, etag: '"v1"' }})
+    getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: { ...resolved, collection: {
+      ...resolved.collection,
+      graphs: [resolved.collection.graphs[0], { index: 1, kind: 'flow', valid: true, flowState: state, flowNodeId: 12, resource: { id: 'node[12]', label: 'core1', typeLabel: 'Node' }}]
+    }}})
+    updateGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: stored, etag: '"v2"' }})
+    const wrapper = await mountEditor({ id: '4' })
+
+    // the row names the node, and says what the selection is instead of a graph type
+    expect(wrapper.findAll('[data-test="graph-resource"]')[1].text()).toBe('core1')
+    expect(wrapper.text()).toContain('Flows: Throughput by Hosts (Top 20)')
+
+    await wrapper.findAll('[data-test="edit-graph"]')[1].trigger('click')
+    expect(wrapper.findComponent(PickerStub).props('visible')).toBe(false)
+    const details = wrapper.findComponent(AdhocDetailsStub)
+    expect(details.props('visible')).toBe(true)
+    expect(details.props('graph')).toMatchObject({ flowState: state, flowNodeId: 12 })
+    details.vm.$emit('save', { ...details.props('graph'), title: 'Core hosts', timespan: '7_day' })
+    await flushPromises()
+
+    await wrapper.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(updateGraphCollection.mock.calls[0][1].graphs[1]).toEqual({
+      kind: 'flow', title: 'Core hosts', resourceId: null, graphtype: null, timespan: '7_day', adhocState: null, flowState: state, extlink: null,
+      nodeId: null, nodeSource: null, domain: null, interfaceId: null
+    })
+  })
+
   it('creates a new collection and requires a title', async () => {
     createGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: { ...stored, id: 11, graphs: [] }, etag: '"n"' }})
     const wrapper = await mountEditor()

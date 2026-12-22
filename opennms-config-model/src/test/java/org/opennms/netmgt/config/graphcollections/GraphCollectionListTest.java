@@ -47,6 +47,8 @@ public class GraphCollectionListTest extends XmlTest<GraphCollectionList> {
                 "            timespan=\"7_day\" graphtype=\"mib2.HCbits\"/>\n" + 
                 "        <Graph title=\"Core CPU\" timespan=\"1_day\" kind=\"adhoc\"\n" + 
                 "            adhocState=\"nf=Routers&amp;rf=nodeSnmp&amp;df=CpuRawUser&amp;n=2\"/>\n" + 
+                "        <Graph title=\"Core flows\" timespan=\"1_day\" kind=\"flow\"\n" + 
+                "            flowState=\"node=Routers%3Acore1&amp;view=hosts&amp;n=20\"/>\n" + 
                 "    </Report>\n" + 
                 "</ReportsList>"
             },
@@ -81,6 +83,14 @@ public class GraphCollectionListTest extends XmlTest<GraphCollectionList> {
         adhoc.setKind("adhoc");
         adhoc.setAdhocState("nf=Routers&rf=nodeSnmp&df=CpuRawUser&n=2");
         report.addGraph(adhoc);
+
+        // a flow graph has no graphtype or resource; its node and selection are in the flow state
+        Graph flow = new Graph();
+        flow.setTitle("Core flows");
+        flow.setTimespan("1_day");
+        flow.setKind("flow");
+        flow.setFlowState("node=Routers%3Acore1&view=hosts&n=20");
+        report.addGraph(flow);
 
         return reports;
     }

@@ -79,10 +79,16 @@ const AdhocStub = {
   template: '<div data-test="adhoc-stub" :data-canvas="canvasId" :data-state="adhocState" :data-start="start" />'
 }
 
+// the flow cell asks the flow API; record what it was handed
+const FlowStub = {
+  props: ['canvasId', 'flowState', 'nodeId', 'start', 'end'],
+  template: '<div data-test="flow-stub" :data-canvas="canvasId" :data-state="flowState" :data-node="nodeId" :data-start="start" />'
+}
+
 const mountGrid = (value: ResolvedGraphCollection) => mount(GraphCollectionGrid, {
   props: { collection: value },
   global: {
-    stubs: { Graph: GraphStub, AdhocCollectionGraph: AdhocStub, 'router-link': { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' }}
+    stubs: { Graph: GraphStub, AdhocCollectionGraph: AdhocStub, FlowCollectionGraph: FlowStub, 'router-link': { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' }}
   }
 })
 
@@ -92,7 +98,44 @@ const adhoc = (index: number, over: Partial<ResolvedGraphCollectionGraph> = {}):
   adhocState: STATE, valid: true, error: null, start: END - DAY, end: END, ...over
 })
 
+const FLOW_STATE = 'node=Routers%3Acore1&view=hosts&ifIndex=4'
+const flow = (index: number, over: Partial<ResolvedGraphCollectionGraph> = {}): ResolvedGraphCollectionGraph => ({
+  index, kind: 'flow', title: '', timespan: '1_day', graphtype: null, resourceId: null,
+  resource: { id: 'node[12]', label: 'core1', typeName: 'node', typeLabel: 'Node', link: 'ui/index.html#/node/12' },
+  flowState: FLOW_STATE, flowNodeId: 12, valid: true, error: null, start: END - DAY, end: END, ...over
+})
+
 describe('GraphCollectionGrid.vue', () => {
+  it('draws a flow entry from its stored selection, and links its node and the Flow Graphs page', () => {
+    const wrapper = mountGrid(collection([graph(0), flow(1)]))
+    const stub = wrapper.find('[data-test="flow-stub"]')
+    expect(stub.attributes('data-state')).toBe(FLOW_STATE)
+    expect(stub.attributes('data-node')).toBe('12')
+    expect(stub.attributes('data-start')).toBe(String(END - DAY))
+    expect(stub.attributes('data-canvas')).toBe('gc-3-1')
+
+    const cell = wrapper.findAll('[data-test="gc-cell"]')[1]
+    // no title on the entry, so the heading is the chart title of the selection
+    expect(cell.find('[data-test="gc-title"]').text()).toBe('Throughput by Hosts (Top 10)')
+    expect(cell.find('[data-test="gc-resource"]').attributes('href')).toBe('"/node/12"')
+    expect(cell.find('[data-test="gc-flow-interface"]').text()).toContain('ifIndex 4')
+    expect(cell.find('[data-test="gc-detail"]').exists()).toBe(false)
+    expect(cell.find('[data-test="gc-builder"]').exists()).toBe(false)
+    expect(cell.find('[data-test="gc-csv"]').exists()).toBe(false)
+    expect(JSON.parse(cell.find('[data-test="gc-flow-graphs"]').attributes('href') as string)).toEqual({
+      path: '/flowgraphs/12',
+      query: { view: 'hosts', ifIndex: '4', start: String((END - DAY) / 1000), end: String(END / 1000) }
+    })
+    expect(cell.attributes('data-pdf-caption')).toContain('Node: core1    Interface: ifIndex 4')
+  })
+
+  it('shows the reason and no chart for a flow entry whose node is gone', () => {
+    const wrapper = mountGrid(collection([flow(0, { valid: false, flowNodeId: null, resource: null, error: 'The node this graph refers to no longer exists.' })]))
+    expect(wrapper.find('[data-test="flow-stub"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="gc-flow-graphs"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="gc-placeholder"]').text()).toContain('no longer exists')
+  })
+
   it('lays the graphs out graphsPerLine to a row', () => {
     const wrapper = mountGrid(collection([graph(0), graph(1), graph(2)], 3))
     expect(wrapper.find('[data-test="gc-grid"]').attributes('style')).toContain('repeat(3, minmax(0, 1fr))')

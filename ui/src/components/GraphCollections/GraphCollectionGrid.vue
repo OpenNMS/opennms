@@ -61,9 +61,17 @@ const cellPrefix = (graph: ResolvedGraphCollectionGraph) => `gc-${props.collecti
 // remade for the new definition rather than keeping the old one's sources under the new title.
 // The remade cell reuses the canvas id, and with it the store id; Vue unmounts the old cell,
 // which disposes its store, before it mounts the new one.
+// A flow cell makes one request for a window, so it is keyed as a prefab cell is, with its stored
+// selection and its node in the place of the graph type.
 const cellKey = (graph: ResolvedGraphCollectionGraph) => {
   const prefix = cellPrefix(graph)
-  return graph.kind === 'adhoc' ? `${prefix}-adhoc-${graph.adhocState}` : `${prefix}-${graph.graphtype}-${graph.start}-${graph.end}`
+  if (graph.kind === 'adhoc') {
+    return `${prefix}-adhoc-${graph.adhocState}`
+  }
+  if (graph.kind === 'flow') {
+    return `${prefix}-flow-${graph.flowState}-${graph.flowNodeId}-${graph.start}-${graph.end}`
+  }
+  return `${prefix}-${graph.graphtype}-${graph.start}-${graph.end}`
 }
 </script>
 

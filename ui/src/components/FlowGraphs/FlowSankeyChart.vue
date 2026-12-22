@@ -36,8 +36,10 @@
         ></canvas>
       </div>
     </div>
+    <!-- The id is that of a chart legend, so the PDF export of a graph collection prints the note below the diagram. -->
     <p
       v-if="showCanvas"
+      :id="`${canvasId}-lc`"
       class="chart-note"
       data-test="flow-sankey-note"
     >
@@ -80,9 +82,12 @@ const props = withDefaults(defineProps<{
   /** The busier host of each conversation is on the right. Only the note uses this. */
   swapped?: boolean
   canvasId?: string
+  /** A limit for the height in px. Without it, the height grows with the number of hosts. */
+  maxHeight?: number
 }>(), {
   swapped: false,
-  canvasId: 'flow-sankey-chart'
+  canvasId: 'flow-sankey-chart',
+  maxHeight: undefined
 })
 
 const appStore = useAppStore()
@@ -108,7 +113,9 @@ const height = computed(() => {
     counts[column]++
   }
 
-  return Math.max(MIN_HEIGHT, Math.max(...counts) * NODE_HEIGHT)
+  const wanted = Math.max(MIN_HEIGHT, Math.max(...counts) * NODE_HEIGHT)
+
+  return props.maxHeight ? Math.min(wanted, Math.max(MIN_HEIGHT, props.maxHeight)) : wanted
 })
 
 const otherPercent = computed(() => {

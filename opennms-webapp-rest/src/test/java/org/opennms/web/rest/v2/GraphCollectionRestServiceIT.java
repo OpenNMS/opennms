@@ -44,12 +44,16 @@ import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.test.rest.AbstractSpringJerseyRestTestCase;
 import org.opennms.netmgt.config.GraphCollectionConfigFactory;
+import org.opennms.netmgt.dao.api.MonitoringLocationDao;
+import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.web.WebAppConfiguration;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @RunWith(OpenNMSJUnit4ClassRunner.class)
 @WebAppConfiguration
@@ -75,6 +79,15 @@ public class GraphCollectionRestServiceIT extends AbstractSpringJerseyRestTestCa
 
     @Autowired
     private ServletContext m_servletContext;
+
+    @Autowired
+    private NodeDao m_nodeDao;
+
+    @Autowired
+    private MonitoringLocationDao m_locationDao;
+
+    @Autowired
+    private TransactionTemplate m_transactionTemplate;
 
     private final File m_configFile = new File("target/test-classes/graph-collections-it.xml");
 
@@ -434,6 +447,107 @@ public class GraphCollectionRestServiceIT extends AbstractSpringJerseyRestTestCa
                 sendData(POST, MediaType.APPLICATION_JSON, BASE, "{\"title\":\"x\",\"graphs\":[{\"resourceId\":\"node[1].nodeSnmp[]\",\"graphtype\":\"mib2.tcpopen\",\"timespan\":\"1_hour\",\"adhocState\":\"nf=a\"}]}", 400).getContentAsString());
         sendData(POST, MediaType.APPLICATION_JSON, BASE, "{\"title\":\"x\",\"graphs\":[{\"kind\":\"adhoc\",\"timespan\":\"1_hour\",\"adhocState\":\"nf=" + "a".repeat(8200) + "\"}]}", 400);
         sendData(POST, MediaType.APPLICATION_JSON, BASE, "{\"title\":\"x\",\"graphs\":[{\"kind\":\"adhoc\",\"timespan\":\"fortnight\",\"adhocState\":\"nf=a\"}]}", 400);
+    }
+
+    @Test
+    public void testFlowGraphs() throws Exception {
+        final int nodeId = m_transactionTemplate.execute(status -> {
+            final OnmsNode node = new OnmsNode(m_locationDao.getDefaultLocation(), "core1");
+            node.setForeignSource("Routers");
+            node.setForeignId("core1");
+            m_nodeDao.save(node);
+            m_nodeDao.flush();
+            return node.getId();
+        });
+
+        final String state = "node=Routers%3Acore1&view=hosts&n=20&dscp=0,46";
+        final String flow = "{\"kind\":\"flow\",\"title\":\"Core hosts\",\"timespan\":\"1_hour\",\"flowState\":\"" + state + "\"}";
+
+        // A flow graph has no resource or graphtype; its node and selection are in the flow state.
+        final MockHttpServletResponse created = sendData(POST, MediaType.APPLICATION_JSON, BASE,
+                "{\"title\":\"Flows\",\"graphs\":[" + flow + "]}", 201);
+        final JSONObject saved = new JSONObject(created.getContentAsString());
+        final int id = saved.getInt("id");
+        final JSONObject graph = saved.getJSONArray("graphs").getJSONObject(0);
+        assertEquals("flow", graph.getString("kind"));
+        assertEquals(state, graph.getString("flowState"));
+        assertTrue(graph.isNull("graphtype"));
+        assertTrue(graph.isNull("resourceId"));
+        assertTrue(graph.isNull("adhocState"));
+
+        // The file carries the kind and the state, and validates against the XSD on reload.
+        final String xml = slurp();
+        assertTrue(xml, xml.contains("kind=\"flow\""));
+        assertTrue(xml, xml.contains("flowState=\""));
+        assertFalse(xml, xml.contains("kind=\"prefab\""));
+        GraphCollectionConfigFactory.getInstance().reload();
+        final JSONObject reread = new JSONObject(getJson(BASE + "/" + id, 200)).getJSONArray("graphs").getJSONObject(0);
+        assertEquals("flow", reread.getString("kind"));
+        assertEquals(state, reread.getString("flowState"));
+
+        // The resolved view passes the state through with the window of the effective timespan, and
+        // gives the node as it is now. The graphtype override does not apply.
+        final JSONObject resolved = new JSONObject(getJson(BASE + "/" + id + "/resolved?timespan=1_day&graphtype=mib2.bits", 200));
+        final JSONObject r = resolved.getJSONArray("graphs").getJSONObject(0);
+        assertEquals("flow", r.getString("kind"));
+        assertEquals(state, r.getString("flowState"));
+        assertEquals("1_day", r.getString("timespan"));
+        assertTrue(r.toString(), r.getBoolean("valid"));
+        assertTrue(r.isNull("error"));
+        assertTrue(r.isNull("graphtype"));
+        assertEquals(nodeId, r.getInt("flowNodeId"));
+        assertEquals("core1", r.getJSONObject("resource").getString("label"));
+        assertEquals("Node", r.getJSONObject("resource").getString("typeLabel"));
+        assertEquals("ui/index.html#/node/" + nodeId, r.getJSONObject("resource").getString("link"));
+        final long day = r.getLong("end") - r.getLong("start");
+        assertTrue(Long.toString(day), day >= 86_000_000L && day <= 87_000_000L);
+        assertEquals(0, resolved.getJSONArray("graphTypes").length());
+
+        // The state is part of the tag, so a change to the selection alone is seen by If-Match.
+        final String etag = getResponse(BASE + "/" + id).getHeader("ETag");
+        final MockHttpServletResponse changed = sendData(PUT, MediaType.APPLICATION_JSON, BASE + "/" + id,
+                "{\"title\":\"Flows\",\"graphs\":[" + flow.replace("n=20", "n=5") + "]}", 200);
+        assertNotEquals(etag, changed.getHeader("ETag"));
+
+        // A node by database id is found too. A node that does not exist is reported, not hidden.
+        final String byId = flow.replace("Routers%3Acore1", Integer.toString(nodeId));
+        final String gone = flow.replace("Routers%3Acore1", "Routers%3Agone");
+        sendData(PUT, MediaType.APPLICATION_JSON, BASE + "/" + id, "{\"title\":\"Flows\",\"graphs\":[" + byId + "," + gone + "]}", 200);
+        final JSONArray both = new JSONObject(getJson(BASE + "/" + id + "/resolved", 200)).getJSONArray("graphs");
+        assertTrue(both.getJSONObject(0).getBoolean("valid"));
+        assertEquals(nodeId, both.getJSONObject(0).getInt("flowNodeId"));
+        assertFalse(both.getJSONObject(1).getBoolean("valid"));
+        assertEquals("The node this graph refers to no longer exists.", both.getJSONObject(1).getString("error"));
+        assertTrue(both.getJSONObject(1).isNull("flowNodeId"));
+        assertTrue(both.getJSONObject(1).isNull("resource"));
+
+        // The single-graph add takes a flow graph too.
+        final JSONObject added = new JSONObject(sendData(POST, MediaType.APPLICATION_JSON, BASE + "/0/graphs", flow, 200).getContentAsString());
+        assertEquals("flow", added.getJSONArray("graphs").getJSONObject(1).getString("kind"));
+
+        // What is refused, and why.
+        final String prefix = "{\"title\":\"x\",\"graphs\":[{\"kind\":\"flow\",\"timespan\":\"1_hour\"";
+        assertEquals("Graph 1: a flow graph needs the Flow Graphs selection in flowState.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + "}]}", 400).getContentAsString());
+        assertEquals("Graph 1: a flow graph takes no resourceId, graphtype or node address; its node is in flowState.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"graphtype\":\"mib2.bits\",\"flowState\":\"" + state + "\"}]}", 400).getContentAsString());
+        assertEquals("Graph 1: flowState must not carry a time window (range); the entry's timespan sets it.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"" + state + "&range=hours:4\"}]}", 400).getContentAsString());
+        assertEquals("Graph 1: flowState must be a URL query string without the leading '?'.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"?" + state + "\"}]}", 400).getContentAsString());
+        assertEquals("Graph 1: flowState names no node; it needs node=<id> or node=<foreignSource>:<foreignId>.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"view=hosts\"}]}", 400).getContentAsString());
+        assertEquals("Graph 1: flowState has the node 'a:b:c'; a node is a database id or foreignSource:foreignId.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"node=a:b:c\"}]}", 400).getContentAsString());
+        assertEquals("Graph 1: flowState must name one node only.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"node=1&node=2\"}]}", 400).getContentAsString());
+        assertEquals("Graph 1: adhocState belongs to an ad-hoc graph only.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"adhocState\":\"nf=a\",\"flowState\":\"" + state + "\"}]}", 400).getContentAsString());
+        assertEquals("Graph 1: flowState belongs to a flow graph only.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, "{\"title\":\"x\",\"graphs\":[{\"resourceId\":\"node[1].nodeSnmp[]\",\"graphtype\":\"mib2.tcpopen\",\"timespan\":\"1_hour\",\"flowState\":\"node=1\"}]}", 400).getContentAsString());
+        assertEquals("Graph 1: flowState belongs to a flow graph only.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, "{\"title\":\"x\",\"graphs\":[{\"kind\":\"adhoc\",\"timespan\":\"1_hour\",\"adhocState\":\"nf=a\",\"flowState\":\"node=1\"}]}", 400).getContentAsString());
+        sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"node=1&x=" + "a".repeat(2100) + "\"}]}", 400);
     }
 
     @Test
