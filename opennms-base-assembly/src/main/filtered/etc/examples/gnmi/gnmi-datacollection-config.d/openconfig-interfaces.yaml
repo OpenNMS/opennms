@@ -83,9 +83,12 @@ groups:
 # Catch-all alternative. "attributes: all" collects every numeric leaf below the
 # match path, named after the leaf path relative to match with "/" replaced by "-".
 # Strings are not collected by "all", so list them explicitly. Names longer than
-# 19 characters need a "name:" when you persist to RRD. Uncomment these groups
-# only after removing the explicit groups above: two groups on one leaf store it
-# twice. port-speed stays a string such as SPEED_10GB; use high-speed as a gauge.
+# 19 characters need a "name:" when you persist to RRD. "all" skips leaves below
+# a keyed list that the instance does not name, such as out-queue here, because
+# every list entry would land on the same attribute. Keep oc-if-out-queue for the
+# queue counters. Uncomment these groups only after removing the other explicit
+# groups above: two groups on one leaf store it twice. port-speed stays a string
+# such as SPEED_10GB; use high-speed as a gauge.
 #  - name: oc-if-all
 #    match: if-counters
 #    resource-type: interface

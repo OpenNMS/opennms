@@ -1,4 +1,5 @@
 
+An origin prefix such as `openconfig:/interfaces` is accepted and ignored.
 = OpenConfig Telemetry
 :description: Learn how to stream OpenConfig telemetry data over gRPC to OpenNMS {page-component-title}.
 
@@ -335,7 +336,8 @@ The following globals will be passed to the script:
 
 The script `openconfig-gnmi-mapping.groovy` turns gNMI updates into collection sets from YAML or JSON mapping files.
 You describe which gNMI paths become which metrics, and you do not write a script of your own.
-The mapping schema follows the path, alias, and subscription naming of the Telegraf `inputs.gnmi` plugin.
+Paths and aliases use the notation of the Telegraf `inputs.gnmi` plugin.
+Subscriptions stay in the connector configuration and are not part of a mapping file.
 
 IMPORTANT: The declarative mapping is a proof of concept.
 It ships as an example and is not active by default.
@@ -457,6 +459,7 @@ Required for every resource type except `node`, where it is not allowed.
 | Group
 | A map of leaf path, relative to `match`, to an attribute definition.
 Use the word `all` to map every numeric leaf below `match`.
+`all` skips leaves below a keyed list that `instance` does not name, because every list entry would share one attribute.
 
 | default-type
 | Group

@@ -78,6 +78,11 @@ class Names {
 class PathParser {
     static List<PathElem> parse(String path) {
         String p = path.trim()
+        // Telegraf writes a path as origin:/path. Leaves carry no origin, so it is dropped.
+        int origin = p.indexOf(':/')
+        if (origin > 0 && p.indexOf('/') == origin + 1) {
+            p = p.substring(origin + 1)
+        }
         List<PathElem> elems = new ArrayList<>()
         int i = p.startsWith('/') ? 1 : 0
         while (i < p.length()) {
@@ -100,10 +105,11 @@ class PathParser {
                 keys.put(Names.stripModule(kv.substring(0, eq)), kv.substring(eq + 1))
                 i = close + 1
             }
-            if (name.length() == 0) {
+            String elemName = Names.stripModule(name.toString())
+            if (elemName.isEmpty()) {
                 throw new IllegalArgumentException('empty element in path ' + path)
             }
-            elems.add(new PathElem(Names.stripModule(name.toString()), keys))
+            elems.add(new PathElem(elemName, keys))
             if (i < p.length()) {
                 if (p.charAt(i) != ('/' as char)) {
                     throw new IllegalArgumentException('unexpected character after ] in path ' + path)
@@ -325,7 +331,7 @@ class MappingLoader {
         } else {
             String m = String.valueOf(match)
             List<PathElem> path = aliases.get(m)
-            if (path == null && m.startsWith('/')) {
+            if (path == null && (m.startsWith('/') || m.contains(':/'))) {
                 try {
                     path = PathParser.parse(m)
                 } catch (IllegalArgumentException ex) {
@@ -637,6 +643,17 @@ class LeafMatcher {
         return matches
     }
 
+    // "attributes: all" names an attribute after element names only. A keyed list element
+    // that the instance does not name would put every list entry on the same attribute.
+    private static boolean losesListKeys(List<PathElem> below, String instance) {
+        for (PathElem e : below) {
+            if (!e.keys.isEmpty() && (instance == null || !instance.contains('{' + e.name + '.'))) {
+                return true
+            }
+        }
+        return false
+    }
+
     private static Match matchGroup(Leaf leaf, Group group) {
         int depth = group.match.size()
         if (leaf.path.size() <= depth) {
@@ -659,7 +676,7 @@ class LeafMatcher {
         if (spec != null) {
             type = spec.type
             name = spec.name
-        } else if (group.all && Values.toNumber(leaf.value) != null) {
+        } else if (group.all && Values.toNumber(leaf.value) != null && !losesListKeys(leaf.path.subList(depth, leaf.path.size()), group.instance)) {
             type = group.defaultType
             name = relative.replace('/', '-')
         } else {
