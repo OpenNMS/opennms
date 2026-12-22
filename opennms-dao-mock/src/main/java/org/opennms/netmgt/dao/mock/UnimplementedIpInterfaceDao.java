@@ -27,6 +27,7 @@ import java.util.Map;
 
 import org.opennms.core.criteria.Criteria;
 import org.opennms.netmgt.dao.api.IpInterfaceDao;
+import org.opennms.netmgt.dao.api.NodeIpAddress;
 import org.opennms.netmgt.model.OnmsCriteria;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsNode;
@@ -159,6 +160,11 @@ public abstract class UnimplementedIpInterfaceDao implements IpInterfaceDao {
 
     @Override
     public OnmsIpInterface findPrimaryInterfaceByNodeId(Integer nodeId) {
+        throw new UnsupportedOperationException("Not yet implemented!");
+    }
+
+    @Override
+    public List<NodeIpAddress> findNodeIpAddresses() {
         throw new UnsupportedOperationException("Not yet implemented!");
     }
 }
