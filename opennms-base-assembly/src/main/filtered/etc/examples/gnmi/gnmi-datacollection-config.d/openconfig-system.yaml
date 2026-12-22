@@ -2,8 +2,9 @@
 # to configure gNMI streaming telemetry metric processing. These files are not covered
 # by commercial service agreements.
 #
-# Read by etc/telemetryd-adapters/openconfig-gnmi-mapping.groovy together with every
-# other *.yaml, *.yml and *.json file in this directory. Files are split by YANG
+# This file is an example. Copy it to etc/gnmi-datacollection-config.d to use it.
+# etc/telemetryd-adapters/openconfig-gnmi-mapping.groovy reads every *.yaml, *.yml
+# and *.json file in that directory. Files are split by YANG
 # model: openconfig-* files are vendor neutral, vendor files such as junos-* map
 # native models. A group only sees the paths the connector subscribes to.
 # Reference: OpenConfig telemetry docs, section "Declarative mapping".
@@ -11,7 +12,8 @@
 # Model: openconfig-system.
 # Connector paths: /system/cpus, /system/memory (origin openconfig).
 # Checked against a Juniper MX10004. Resource type ocCpu is defined in
-# etc/resource-types.d/openconfig-gnmi-resource.xml.
+# etc/examples/gnmi/resource-types.d/openconfig-gnmi-resource.xml.
+# Copy that file to etc/resource-types.d.
 version: 1
 aliases:
   system-cpu: /system/cpus/cpu/state

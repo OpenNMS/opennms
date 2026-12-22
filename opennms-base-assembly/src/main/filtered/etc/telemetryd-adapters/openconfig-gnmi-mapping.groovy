@@ -27,8 +27,11 @@
 // Maps gNMI SubscribeResponse messages to collection sets using the declarative
 // mapping files in etc/gnmi-datacollection-config.d. Every *.yaml, *.yml and
 // *.json file in that directory is loaded, and their groups are merged in file
-// name order. Name the files after the vendor and device class they cover,
-// e.g. juniper-mx-series.yaml.
+// name order. Name the files after the YANG model they cover,
+// e.g. openconfig-interfaces.yaml.
+//
+// No mapping is active by default. Example mappings, resource types and graphs
+// ship in etc/examples/gnmi. Copy the ones you need into etc.
 //
 // Maven filters this file when it is packaged. Never use the dollar sign in it,
 // and never write a word between two at signs.
@@ -795,7 +798,7 @@ class GnmiMapping {
         CompiledMapping mapping = MappingHolder.current()
         if (mapping == null) {
             if (RateLimitedLog.allow('no-mapping')) {
-                log.error('No valid gNMI mapping loaded from {}, no metrics are emitted', MappingHolder.locate())
+                log.error('No valid gNMI mapping loaded from {}, no metrics are emitted. Example mappings are in etc/examples/gnmi', MappingHolder.locate())
             }
             return
         }

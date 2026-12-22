@@ -102,7 +102,7 @@ final class GnmiMappingScript {
     private static ResourceType resourceType(String name) {
         ResourceType type = Mockito.mock(ResourceType.class, Mockito.RETURNS_DEEP_STUBS);
         Mockito.when(type.getName()).thenReturn(name);
-        // Same strategies as the shipped ocComponent type in resource-types.d
+        // Same strategies as the example ocComponent type in examples/gnmi/resource-types.d
         Mockito.when(type.getStorageStrategy().getClazz()).thenReturn(IndexStorageStrategy.class.getName());
         Mockito.when(type.getPersistenceSelectorStrategy().getClazz()).thenReturn(PersistAllSelectorStrategy.class.getName());
         return type;

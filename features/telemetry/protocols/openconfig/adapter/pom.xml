@@ -27,7 +27,7 @@
         </includes>
       </testResource>
       <testResource>
-        <directory>${project.basedir}/../../../../../opennms-base-assembly/src/main/filtered/etc/gnmi-datacollection-config.d</directory>
+        <directory>${project.basedir}/../../../../../opennms-base-assembly/src/main/filtered/etc/examples/gnmi/gnmi-datacollection-config.d</directory>
         <includes>
           <include>openconfig-*.yaml</include>
           <include>junos-*.yaml</include>

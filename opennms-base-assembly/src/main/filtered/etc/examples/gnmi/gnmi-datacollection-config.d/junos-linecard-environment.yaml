@@ -2,8 +2,9 @@
 # to configure gNMI streaming telemetry metric processing. These files are not covered
 # by commercial service agreements.
 #
-# Read by etc/telemetryd-adapters/openconfig-gnmi-mapping.groovy together with every
-# other *.yaml, *.yml and *.json file in this directory. Files are split by YANG
+# This file is an example. Copy it to etc/gnmi-datacollection-config.d to use it.
+# etc/telemetryd-adapters/openconfig-gnmi-mapping.groovy reads every *.yaml, *.yml
+# and *.json file in that directory. Files are split by YANG
 # model: openconfig-* files are vendor neutral, vendor files such as junos-* map
 # native models. A group only sees the paths the connector subscribes to.
 # Reference: OpenConfig telemetry docs, section "Declarative mapping".
@@ -11,8 +12,10 @@
 # Model: Junos native sensors, subscribed with origin juniper.
 # Connector path: /junos/system/linecard/environment (origin juniper).
 # Checked against a Juniper MX10004. Resource type junosFpcSensor is defined in
-# etc/resource-types.d/junos-gnmi-resource.xml. Other vendors never send these
-# paths, so this file is harmless on their nodes.
+# etc/examples/gnmi/resource-types.d/junos-gnmi-resource.xml. Resource type ocComponent
+# is defined in etc/examples/gnmi/resource-types.d/openconfig-gnmi-resource.xml.
+# Copy both files to etc/resource-types.d. Other vendors never send these paths, so
+# this file is harmless on their nodes.
 version: 1
 groups:
   # A match can be a path instead of an alias.
