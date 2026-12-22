@@ -30,6 +30,7 @@ import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -356,10 +357,12 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
         if (nodeId == null) {
             return EmptyScope.EMPTY;
         }
+        final KeyedScope keyedScope = new KeyedScope(nodeId, ipAddress, serviceName, keys);
         return new FallbackScope(
-                new KeyedScope(nodeId, ipAddress, serviceName, keys),
-                new SecureCredentialsVaultScope(this.scv),
-                new EnvironmentScope());
+                keyedScope,
+                new LazyScope(() -> keyedScope.nodeExists()
+                        ? new FallbackScope(new SecureCredentialsVaultScope(this.scv), new EnvironmentScope())
+                        : EmptyScope.EMPTY));
     }
 
     private Scope getScopeForEntities(final Integer nodeId, final InetAddress ipAddress, final String serviceName) {
@@ -376,15 +379,26 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
         private final String serviceName;
         private final Scope entityScope;
         private final Map<ContextKey, Optional<ScopeValue>> values = new ConcurrentHashMap<>();
+        private volatile Boolean nodeExists;
 
         private KeyedScope(final int nodeId, final InetAddress ipAddress, final String serviceName, final Set<ContextKey> keys) {
             this.nodeId = nodeId;
             this.ipAddress = ipAddress;
             this.serviceName = serviceName;
             this.entityScope = new LazyScope(() -> getScopeForEntities(nodeId, ipAddress, serviceName));
-            load(keys.stream()
-                    .filter(key -> !ENTITY_CONTEXTS.contains(key.context) && !GLOBAL_CONTEXTS.contains(key.context))
-                    .collect(Collectors.toSet()));
+            // A key in a global context needs the query to learn if the node exists
+            if (keys.stream().anyMatch(key -> !ENTITY_CONTEXTS.contains(key.context))) {
+                load(keys.stream()
+                        .filter(key -> !ENTITY_CONTEXTS.contains(key.context) && !GLOBAL_CONTEXTS.contains(key.context))
+                        .collect(Collectors.toSet()));
+            }
+        }
+
+        private boolean nodeExists() {
+            if (this.nodeExists == null) {
+                load(Set.of());
+            }
+            return this.nodeExists;
         }
 
         @Override
@@ -392,9 +406,11 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
             if (ENTITY_CONTEXTS.contains(contextKey.context)) {
                 return this.entityScope.get(contextKey);
             }
-            if (!this.values.containsKey(contextKey)) {
-                load(Set.of(contextKey));
+            final Optional<ScopeValue> value = this.values.get(contextKey);
+            if (value != null) {
+                return value;
             }
+            load(Set.of(contextKey));
             return this.values.get(contextKey);
         }
 
@@ -404,20 +420,22 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
         }
 
         private void load(final Set<ContextKey> keys) {
-            if (keys.isEmpty()) {
-                return;
-            }
-            final List<List<OnmsMetaData>> metaData = sessionUtils.withReadOnlyTransaction(() -> nodeDao.findMetaData(
+            final Optional<List<List<OnmsMetaData>>> found = sessionUtils.withReadOnlyTransaction(() -> nodeDao.findMetaData(
                     this.nodeId, this.ipAddress, this.serviceName,
                     keys.stream().map(key -> Map.entry(key.context, key.key)).collect(Collectors.toList())));
+            this.nodeExists = found.isPresent();
+            final List<List<OnmsMetaData>> metaData = found.orElse(List.of(List.of(), List.of(), List.of()));
 
-            keys.forEach(key -> this.values.put(key, Optional.empty()));
+            final Map<ContextKey, Optional<ScopeValue>> loaded = new HashMap<>();
+            keys.forEach(key -> loaded.put(key, Optional.empty()));
             // A later list has priority over an earlier one
             for (int i = 0; i < SCOPE_NAMES.size(); i++) {
                 for (final OnmsMetaData m : metaData.get(i)) {
-                    this.values.put(new ContextKey(m.getContext(), m.getKey()), Optional.of(new ScopeValue(SCOPE_NAMES.get(i), m.getValue())));
+                    loaded.put(new ContextKey(m.getContext(), m.getKey()), Optional.of(new ScopeValue(SCOPE_NAMES.get(i), m.getValue())));
                 }
             }
+            // Other threads see only the final value of each key
+            this.values.putAll(loaded);
         }
     }
 

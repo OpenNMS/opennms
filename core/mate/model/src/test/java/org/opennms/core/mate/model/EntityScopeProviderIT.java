@@ -26,6 +26,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.hamcrest.Matchers;
 import org.junit.Assert;
@@ -253,5 +254,13 @@ public class EntityScopeProviderIT {
         scope = this.provider.getScopeForKeys(node.getId(), InetAddressUtils.getInetAddress("192.168.1.1"), null, Interpolator.keysOf(attributes));
         Assert.assertEquals("interface", Interpolator.interpolateObjects(attributes, scope).get("key"));
         assertThat(scope.get(new ContextKey("service", "name")), Matchers.is(Optional.empty()));
+
+        // A node that does not exist gets no value, also not from the vault
+        final Map<String, Object> secret = Map.of("password", "${scv:alias:password}");
+        Assert.assertEquals("OpenNMS@30", Interpolator.interpolateObjects(secret,
+                this.provider.getScopeForKeys(node.getId(), null, null, Interpolator.keysOf(secret))).get("password"));
+        Assert.assertEquals("", Interpolator.interpolateObjects(secret,
+                this.provider.getScopeForKeys(0, InetAddressUtils.getInetAddress("192.168.1.1"), "ICMP", Interpolator.keysOf(secret))).get("password"));
+        assertThat(this.provider.getScopeForKeys(0, null, null, Set.of()).get(new ContextKey("scv", "alias:password")), Matchers.is(Optional.empty()));
     }
 }

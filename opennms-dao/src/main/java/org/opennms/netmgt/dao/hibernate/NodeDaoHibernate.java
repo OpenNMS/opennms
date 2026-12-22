@@ -30,6 +30,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -640,11 +641,8 @@ public class NodeDaoHibernate extends AbstractDaoHibernate<OnmsNode, Integer> im
     }
 
     @Override
-    public List<List<OnmsMetaData>> findMetaData(final int nodeId, final InetAddress ipAddress, final String serviceName, final Collection<Map.Entry<String, String>> keys) {
+    public Optional<List<List<OnmsMetaData>>> findMetaData(final int nodeId, final InetAddress ipAddress, final String serviceName, final Collection<Map.Entry<String, String>> keys) {
         final List<List<OnmsMetaData>> result = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
-        if (keys.isEmpty()) {
-            return result;
-        }
 
         final Map<String, Object> parameters = new HashMap<>();
         final StringBuilder match = new StringBuilder();
@@ -655,10 +653,15 @@ public class NodeDaoHibernate extends AbstractDaoHibernate<OnmsNode, Integer> im
             parameters.put("k" + i, key.getValue());
         }
 
-        final StringBuilder sql = new StringBuilder("SELECT 0, m.context, m.key, m.value FROM node_metadata m" +
-                " WHERE m.id = :nodeId AND (").append(match).append(")");
+        // The first row shows that the node exists
+        final StringBuilder sql = new StringBuilder("SELECT -1 AS lvl, CAST('' AS text) AS c, CAST('' AS text) AS k, CAST('' AS text) AS v" +
+                " FROM node WHERE nodeid = :nodeId");
         parameters.put("nodeId", nodeId);
-        if (ipAddress != null) {
+        if (!keys.isEmpty()) {
+            sql.append(" UNION ALL SELECT 0, m.context, m.key, m.value FROM node_metadata m" +
+                    " WHERE m.id = :nodeId AND (").append(match).append(")");
+        }
+        if (!keys.isEmpty() && ipAddress != null) {
             sql.append(" UNION ALL SELECT 1, m.context, m.key, m.value FROM ipinterface_metadata m" +
                     " JOIN ipinterface i ON i.id = m.id" +
                     " WHERE i.nodeid = :nodeId AND i.ipaddr = :ipAddress AND (").append(match).append(")");
@@ -676,9 +679,15 @@ public class NodeDaoHibernate extends AbstractDaoHibernate<OnmsNode, Integer> im
         final List<Object[]> rows = getHibernateTemplate().execute(session -> session.createNativeQuery(sql.toString())
                 .setProperties(parameters)
                 .list());
+        boolean nodeExists = false;
         for (final Object[] row : rows) {
-            result.get(((Number) row[0]).intValue()).add(new OnmsMetaData((String) row[1], (String) row[2], (String) row[3]));
+            final int level = ((Number) row[0]).intValue();
+            if (level < 0) {
+                nodeExists = true;
+            } else {
+                result.get(level).add(new OnmsMetaData((String) row[1], (String) row[2], (String) row[3]));
+            }
         }
-        return result;
+        return nodeExists ? Optional.of(result) : Optional.empty();
     }
 }

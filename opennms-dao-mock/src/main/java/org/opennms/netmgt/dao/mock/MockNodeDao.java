@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -516,14 +517,17 @@ public class MockNodeDao extends AbstractMockDao<OnmsNode, Integer> implements N
     }
 
     @Override
-    public List<List<OnmsMetaData>> findMetaData(int nodeId, InetAddress ipAddress, String serviceName, Collection<Map.Entry<String, String>> keys) {
+    public Optional<List<List<OnmsMetaData>>> findMetaData(int nodeId, InetAddress ipAddress, String serviceName, Collection<Map.Entry<String, String>> keys) {
         final OnmsNode node = get(nodeId);
-        final OnmsIpInterface iface = node == null || ipAddress == null ? null : node.getIpInterfaceByIpAddress(ipAddress);
+        if (node == null) {
+            return Optional.empty();
+        }
+        final OnmsIpInterface iface = ipAddress == null ? null : node.getIpInterfaceByIpAddress(ipAddress);
         final OnmsMonitoredService service = iface == null || serviceName == null ? null : iface.getMonitoredServiceByServiceType(serviceName);
-        return List.of(
-                filterMetaData(node == null ? List.of() : node.getMetaData(), keys),
+        return Optional.of(List.of(
+                filterMetaData(node.getMetaData(), keys),
                 filterMetaData(iface == null ? List.of() : iface.getMetaData(), keys),
-                filterMetaData(service == null ? List.of() : service.getMetaData(), keys));
+                filterMetaData(service == null ? List.of() : service.getMetaData(), keys)));
     }
 
     private static List<OnmsMetaData> filterMetaData(List<OnmsMetaData> metaData, Collection<Map.Entry<String, String>> keys) {

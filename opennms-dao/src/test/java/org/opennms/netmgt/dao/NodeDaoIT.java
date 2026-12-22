@@ -22,6 +22,7 @@
 package org.opennms.netmgt.dao;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -746,15 +747,20 @@ public class NodeDaoIT implements InitializingBean {
         final List<Map.Entry<String, String>> keys = List.of(Map.entry("ctx", "key"), Map.entry("ctx", "nodeOnly"), Map.entry("ctx", "missing"));
 
         List<List<OnmsMetaData>> metaData = m_transTemplate.execute((ts) ->
-                getNodeDao().findMetaData(nodeId, InetAddressUtils.addr("192.168.1.1"), "ICMP", keys));
+                getNodeDao().findMetaData(nodeId, InetAddressUtils.addr("192.168.1.1"), "ICMP", keys)).get();
         assertEquals(Set.of("node"), metaData.get(0).stream().map(OnmsMetaData::getValue).collect(Collectors.toSet()));
         assertEquals(2, metaData.get(0).size());
         assertEquals(List.of("interface"), metaData.get(1).stream().map(OnmsMetaData::getValue).collect(Collectors.toList()));
         assertEquals(List.of("service"), metaData.get(2).stream().map(OnmsMetaData::getValue).collect(Collectors.toList()));
 
-        metaData = m_transTemplate.execute((ts) -> getNodeDao().findMetaData(nodeId, null, null, keys));
+        metaData = m_transTemplate.execute((ts) -> getNodeDao().findMetaData(nodeId, null, null, keys)).get();
         assertEquals(2, metaData.get(0).size());
         assertTrue(metaData.get(1).isEmpty());
         assertTrue(metaData.get(2).isEmpty());
+
+        // Without keys, the result only shows if the node exists
+        assertTrue(m_transTemplate.execute((ts) -> getNodeDao().findMetaData(nodeId, null, null, List.of())).isPresent());
+        assertFalse(m_transTemplate.execute((ts) -> getNodeDao().findMetaData(0, null, null, List.of())).isPresent());
+        assertFalse(m_transTemplate.execute((ts) -> getNodeDao().findMetaData(0, InetAddressUtils.addr("192.168.1.1"), "ICMP", keys)).isPresent());
     }
 }

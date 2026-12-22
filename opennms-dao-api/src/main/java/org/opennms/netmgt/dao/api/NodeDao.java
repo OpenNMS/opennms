@@ -26,6 +26,7 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.opennms.netmgt.model.OnmsCategory;
@@ -299,9 +300,10 @@ public interface NodeDao extends LegacyOnmsDao<OnmsNode, Integer> {
      * @param ipAddress the interface address, or null to leave the interface and the service out
      * @param serviceName the service name, or null to leave the service out
      * @param keys the context and key pairs to find
-     * @return three lists in this order: the node, the interface and the service meta-data
+     * @return three lists in this order: the node, the interface and the service meta-data;
+     *         empty if the node does not exist
      */
-    List<List<OnmsMetaData>> findMetaData(int nodeId, InetAddress ipAddress, String serviceName, Collection<Map.Entry<String, String>> keys);
+    Optional<List<List<OnmsMetaData>>> findMetaData(int nodeId, InetAddress ipAddress, String serviceName, Collection<Map.Entry<String, String>> keys);
 
     default List<OnmsNode> findNodeWithMetaData(final String context, final String key, final String value) {
         return findNodeWithMetaData(context, key, value, false);
