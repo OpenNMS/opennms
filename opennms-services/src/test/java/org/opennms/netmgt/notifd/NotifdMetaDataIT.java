@@ -92,6 +92,7 @@ public class NotifdMetaDataIT {
         node.addMetaData("test", "virtual", "awesome");
         ipInterface.addMetaData("test", "devjam", "text");
         monitoredService.addMetaData("test", "2020", "message");
+        databasePopulator.getNodeDao().flush();
 
         // create a dummy notification
         final Notification notification = new Notification();

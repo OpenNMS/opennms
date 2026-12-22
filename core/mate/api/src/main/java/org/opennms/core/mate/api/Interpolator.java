@@ -79,7 +79,7 @@ public class Interpolator {
     /**
      * Finds the context and key pairs that the values of the given attributes name.
      */
-    public static Set<ContextKey> keysOf(final Map<String, Object> attributes) {
+    public static Set<ContextKey> keysOf(final Map<String, ?> attributes) {
         final Set<ContextKey> keys = new HashSet<>();
         for (final Object attribute : attributes.values()) {
             final Object value = attribute instanceof ToBeInterpolated ? ((ToBeInterpolated) attribute).value : attribute;
