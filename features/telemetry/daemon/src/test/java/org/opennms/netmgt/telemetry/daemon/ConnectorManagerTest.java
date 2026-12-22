@@ -83,10 +83,22 @@ public class ConnectorManagerTest {
         ConnectorConfig connectorConfig = new ConnectorConfig();
         connectorConfig.setName("connector");
         connectorConfig.setServiceName(SERVICE_NAME);
+        connectorConfig.setEnabled(true);
         connectorConfig.setQueue(queueConfig);
         connectorConfig.getPackages().add(packageConfig);
         telemetrydConfig = new TelemetrydConfig();
         telemetrydConfig.getConnectors().add(connectorConfig);
+    }
+
+    @Test
+    public void doesNotWatchServicesForDisabledConnectors() {
+        serviceTracker.initialServices.addAll(services(LOCATION_A, 0, 10));
+        telemetrydConfig.getConnectors().get(0).setEnabled(false);
+
+        connectorManager.start(telemetrydConfig);
+
+        Assert.assertTrue(serviceTracker.trackedServiceNames.isEmpty());
+        Assert.assertTrue(twinPublisher.published(LOCATION_A).isEmpty());
     }
 
     @Test
@@ -301,10 +313,12 @@ public class ConnectorManagerTest {
 
     private static class StubServiceTracker implements ServiceTracker {
         private final Set<ServiceRef> initialServices = new LinkedHashSet<>();
+        private final List<String> trackedServiceNames = new ArrayList<>();
         private BatchServiceListener listener;
 
         @Override
         public Closeable trackServiceMatchingFilterRule(String serviceName, String filterRule, ServiceListener listener) {
+            trackedServiceNames.add(serviceName);
             this.listener = (BatchServiceListener) listener;
             this.listener.onServicesChanged(initialServices, Collections.emptySet());
             return () -> this.listener = null;
