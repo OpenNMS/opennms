@@ -1,0 +1,3 @@
+if|Ethernet1|oc-if-all|in-octets|counter|1
+ocIfQueue|Ethernet1_q0|oc-queue-all|out-queue-queued-pkts|counter|5
+ocIfQueue|Ethernet1_q5|oc-queue-all|out-queue-queued-pkts|counter|7
