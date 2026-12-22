@@ -21,6 +21,15 @@
  */
 package org.opennms.core.mate.api;
 
+import java.util.Set;
+
 public interface ScopeProvider {
     Scope getScope();
+
+    /**
+     * @param keys the keys that the caller expects to read; an implementation can load them in advance
+     */
+    default Scope getScope(final Set<ContextKey> keys) {
+        return getScope();
+    }
 }

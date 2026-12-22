@@ -31,6 +31,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -44,9 +45,11 @@ import org.opennms.core.criteria.Alias.JoinType;
 import org.opennms.core.criteria.Order;
 import org.opennms.core.criteria.restrictions.EqRestriction;
 import org.opennms.core.criteria.restrictions.NeRestriction;
+import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.model.OnmsIpInterface;
+import org.opennms.netmgt.model.OnmsMetaData;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsNode.NodeType;
 import org.opennms.netmgt.model.OnmsSnmpInterface;
@@ -598,5 +601,56 @@ public class NodeDaoHibernate extends AbstractDaoHibernate<OnmsNode, Integer> im
                         return collection;
                     }
                 }).list());
+    }
+
+    @Override
+    public Optional<List<List<OnmsMetaData>>> findMetaData(final int nodeId, final InetAddress ipAddress, final String serviceName, final Collection<Map.Entry<String, String>> keys) {
+        final List<List<OnmsMetaData>> result = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+
+        final Map<String, Object> parameters = new HashMap<>();
+        final StringBuilder match = new StringBuilder();
+        for (final Map.Entry<String, String> key : keys) {
+            final int i = parameters.size() / 2;
+            match.append(i == 0 ? "" : " OR ").append("(m.context = :c").append(i).append(" AND m.key = :k").append(i).append(")");
+            parameters.put("c" + i, key.getKey());
+            parameters.put("k" + i, key.getValue());
+        }
+
+        // The first row shows that the node exists
+        final StringBuilder sql = new StringBuilder("SELECT -1 AS lvl, CAST('' AS text) AS c, CAST('' AS text) AS k, CAST('' AS text) AS v" +
+                " FROM node WHERE nodeid = :nodeId");
+        parameters.put("nodeId", nodeId);
+        if (!keys.isEmpty()) {
+            sql.append(" UNION ALL SELECT 0, m.context, m.key, m.value FROM node_metadata m" +
+                    " WHERE m.id = :nodeId AND (").append(match).append(")");
+        }
+        if (!keys.isEmpty() && ipAddress != null) {
+            sql.append(" UNION ALL SELECT 1, m.context, m.key, m.value FROM ipinterface_metadata m" +
+                    " JOIN ipinterface i ON i.id = m.id" +
+                    " WHERE i.nodeid = :nodeId AND i.ipaddr = :ipAddress AND (").append(match).append(")");
+            parameters.put("ipAddress", InetAddressUtils.str(ipAddress));
+            if (serviceName != null) {
+                sql.append(" UNION ALL SELECT 2, m.context, m.key, m.value FROM ifservices_metadata m" +
+                        " JOIN ifservices s ON s.id = m.id" +
+                        " JOIN ipinterface i ON i.id = s.ipinterfaceid" +
+                        " JOIN service t ON t.serviceid = s.serviceid" +
+                        " WHERE i.nodeid = :nodeId AND i.ipaddr = :ipAddress AND t.servicename = :serviceName AND (").append(match).append(")");
+                parameters.put("serviceName", serviceName);
+            }
+        }
+
+        final List<Object[]> rows = getHibernateTemplate().execute(session -> session.createSQLQuery(sql.toString())
+                .setProperties(parameters)
+                .list());
+        boolean nodeExists = false;
+        for (final Object[] row : rows) {
+            final int level = ((Number) row[0]).intValue();
+            if (level < 0) {
+                nodeExists = true;
+            } else {
+                result.get(level).add(new OnmsMetaData((String) row[1], (String) row[2], (String) row[3]));
+            }
+        }
+        return nodeExists ? Optional.of(result) : Optional.empty();
     }
 }

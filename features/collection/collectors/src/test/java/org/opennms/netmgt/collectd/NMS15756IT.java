@@ -22,6 +22,7 @@
 package org.opennms.netmgt.collectd;
 
 import static org.junit.Assert.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -39,7 +40,6 @@ import java.util.stream.Collectors;
 import org.junit.Before;
 import org.junit.Test;
 import org.opennms.core.mate.api.ContextKey;
-import org.opennms.core.mate.api.EmptyScope;
 import org.opennms.core.mate.api.EntityScopeProvider;
 import org.opennms.core.mate.api.MapScope;
 import org.opennms.core.mate.api.Scope;
@@ -89,8 +89,7 @@ public class NMS15756IT {
         map.put(new ContextKey("scv", "jmx:password"), "erhardt");
         final MapScope mapScope = new MapScope(Scope.ScopeName.DEFAULT, map);
         entityScopeProvider = mock(EntityScopeProvider.class);
-        when(entityScopeProvider.getScopeForNode(1)).thenReturn(mapScope);
-        when(entityScopeProvider.getScopeForInterface(1, "10.10.10.10")).thenReturn(EmptyScope.EMPTY);
+        when(entityScopeProvider.getScopeForKeys(any(), any(), any(), any())).thenReturn(mapScope);
     }
 
     @Test

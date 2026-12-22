@@ -22,6 +22,9 @@
 package org.opennms.core.mate.api;
 
 import java.net.InetAddress;
+import java.util.Set;
+
+import org.opennms.core.utils.InetAddressUtils;
 
 public interface EntityScopeProvider {
 
@@ -43,6 +46,20 @@ public interface EntityScopeProvider {
     Scope getScopeForInterfaceByIfName(final Integer nodeId, final String ifName);
 
     Scope getScopeForService(final Integer nodeId, final InetAddress ipAddress, final String serviceName);
+
+    /**
+     * Returns the scope for a node, one of its interfaces and one of its services.
+     * The service has priority over the interface, and the interface over the node.
+     *
+     * @param serviceName the service name, or null to leave the service out
+     * @param keys the keys that the caller expects to read; an implementation can load them in advance
+     */
+    default Scope getScopeForKeys(final Integer nodeId, final InetAddress ipAddress, final String serviceName, final Set<ContextKey> keys) {
+        return new FallbackScope(
+                getScopeForNode(nodeId),
+                getScopeForInterface(nodeId, ipAddress == null ? null : InetAddressUtils.toIpAddrString(ipAddress)),
+                serviceName == null ? EmptyScope.EMPTY : getScopeForService(nodeId, ipAddress, serviceName));
+    }
 
     default ScopeProvider getScopeProviderForScv() {
         return () -> getScopeForScv();

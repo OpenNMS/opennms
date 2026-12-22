@@ -30,15 +30,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.model.OnmsIpInterface;
+import org.opennms.netmgt.model.OnmsMetaData;
+import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsSnmpInterface;
 import org.opennms.netmgt.model.SurveillanceStatus;
@@ -510,5 +514,25 @@ public class MockNodeDao extends AbstractMockDao<OnmsNode, Integer> implements N
     @Override
     public List<OnmsNode> findNodeWithMetaData(String context, String key, String value) {
         return Collections.emptyList();
+    }
+
+    @Override
+    public Optional<List<List<OnmsMetaData>>> findMetaData(int nodeId, InetAddress ipAddress, String serviceName, Collection<Map.Entry<String, String>> keys) {
+        final OnmsNode node = get(nodeId);
+        if (node == null) {
+            return Optional.empty();
+        }
+        final OnmsIpInterface iface = ipAddress == null ? null : node.getIpInterfaceByIpAddress(ipAddress);
+        final OnmsMonitoredService service = iface == null || serviceName == null ? null : iface.getMonitoredServiceByServiceType(serviceName);
+        return Optional.of(List.of(
+                filterMetaData(node.getMetaData(), keys),
+                filterMetaData(iface == null ? List.of() : iface.getMetaData(), keys),
+                filterMetaData(service == null ? List.of() : service.getMetaData(), keys)));
+    }
+
+    private static List<OnmsMetaData> filterMetaData(List<OnmsMetaData> metaData, Collection<Map.Entry<String, String>> keys) {
+        return metaData.stream()
+                .filter(m -> keys.contains(Map.entry(m.getContext(), m.getKey())))
+                .collect(Collectors.toList());
     }
 }
