@@ -9,7 +9,7 @@ import os
 import re
 import json
 from library import libgit
-from library.build_selection import should_proceed
+from library.build_selection import can_skip_java_build, classify_change
 
 path_to_build_components = os.path.join("/tmp", "build-triggers.json")
 path_to_build_trigger_override = os.path.join(
@@ -103,25 +103,10 @@ def add_to_build_list(item):
 for change in changed_files:
     if not change:
         continue
-    if "src/test/" in change and "smoke-test/" not in change:
-        add_to_build_list("Integration_tests")
-    elif "src/test/" in change and "smoke-test/" in change:
-        add_to_build_list("smoke_tests")
-    elif "trivy-config/trivyignore" in change:
-        add_to_build_list("trivy-scan")
-    elif "trivy-config/trivyignore" in change:
-        add_to_build_list("trivy-analyze")
-    elif "opennms-container" in change:
-        add_to_build_list("oci")
-    elif ".circleci" in change and ".circleci/epoch" not in change:
-        add_to_build_list("circleci_configuration")
-    elif change.startswith("docs/"):
-        add_to_build_list("docs")
-    elif change.startswith("ui/"):
-        add_to_build_list("ui")
-    else:
-        if "merge-foundation/" not in branch_name:
-            add_to_build_list("build")
+    item = classify_change(change)
+    if item == "build" and "merge-foundation/" in branch_name:
+        continue
+    add_to_build_list(item)
 
 if changed_files:
     print("Changed file(s):")
@@ -222,7 +207,7 @@ if "trigger-build" in mappings:
         or "foundation-" in branch_name
     ) and "merge-foundation/" not in branch_name:
          for item in What_to_build:
-            if should_proceed(What_to_build):
+            if can_skip_java_build(What_to_build):
               del mappings["trigger-build"]
               What_to_build.clear()
               break
@@ -254,7 +239,7 @@ if "trigger-build" in mappings:
         build_mappings["master-branch"] = True
     elif not build_trigger_override_found and "merge-foundation/" not in branch_name:
         for item in What_to_build:
-            if should_proceed(What_to_build):
+            if can_skip_java_build(What_to_build):
               del mappings["trigger-build"]
               What_to_build.clear()
               break
@@ -333,7 +318,7 @@ if "oci" in git_keywords:
 if "rpms" in git_keywords:
     build_mappings["rpms"] = True
 
-if "trivy-scan" in git_keywords:
+if "trivy-scan" in git_keywords or "trivy-scan" in What_to_build:
     build_mappings["trivy-scan"] = True
 
 if "trivy-analyze" in git_keywords:
