@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.opennms.netmgt.config.UserFactory;
 import org.opennms.netmgt.config.UserManager;
@@ -76,7 +77,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
     private Map<String,List<GrantedAuthority>> m_roles = null;
 
     /** The authorities map. */
-    private Map<String,GrantedAuthority> m_authorities = new HashMap<>();
+    private final Map<String,GrantedAuthority> m_authorities = new ConcurrentHashMap<>();
 
     /**
      * Instantiates a new spring security user DAO implementation.
@@ -132,10 +133,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
      * @return the authority
      */
     protected GrantedAuthority getAuthority(final String role) {
-        if (!m_authorities.containsKey(role)) {
-            m_authorities.put(role, new SimpleGrantedAuthority(role));
-        }
-        return m_authorities.get(role);
+        return m_authorities.computeIfAbsent(role, SimpleGrantedAuthority::new);
     }
 
     /**
