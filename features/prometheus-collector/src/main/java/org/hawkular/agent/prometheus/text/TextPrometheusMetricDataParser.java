@@ -22,6 +22,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.hawkular.agent.prometheus.PrometheusMetricDataParser;
@@ -63,6 +64,8 @@ public class TextPrometheusMetricDataParser extends PrometheusMetricDataParser<M
         public String help = "";
         public MetricType type = null;
         public List<String> allowedNames = new ArrayList<>();
+        // samples that belong to the family but are not collected, such as the OpenMetrics _created sample
+        public List<String> ignoredNames = new ArrayList<>();
         public List<TextSample> textSamples = new ArrayList<>();
 
         // starts a fresh metric family
@@ -71,7 +74,57 @@ public class TextPrometheusMetricDataParser extends PrometheusMetricDataParser<M
             help = "";
             type = null;
             allowedNames.clear();
+            ignoredNames.clear();
             textSamples.clear();
+        }
+
+        // Sets the type and the sample names that go with it. The names cover both the Prometheus
+        // text format and OpenMetrics, so the parser does not need to know which one it is reading.
+        public void setType(String typeName) {
+            allowedNames.clear();
+            ignoredNames.clear();
+            switch (typeName.toLowerCase(Locale.ROOT)) {
+                case "counter":
+                    type = MetricType.COUNTER;
+                    allowedNames.add(name);
+                    // OpenMetrics names the family without the suffix and the sample with it
+                    allowedNames.add(name + "_total");
+                    ignoredNames.add(name + "_created");
+                    break;
+                case "gauge":
+                    type = MetricType.GAUGE;
+                    allowedNames.add(name);
+                    break;
+                case "stateset":
+                    // one 0/1 sample per state
+                    type = MetricType.GAUGE;
+                    allowedNames.add(name);
+                    break;
+                case "info":
+                    type = MetricType.GAUGE;
+                    allowedNames.add(name + "_info");
+                    break;
+                case "summary":
+                    type = MetricType.SUMMARY;
+                    allowedNames.add(name + "_count");
+                    allowedNames.add(name + "_sum");
+                    allowedNames.add(name);
+                    ignoredNames.add(name + "_created");
+                    break;
+                case "histogram":
+                    type = MetricType.HISTOGRAM;
+                    allowedNames.add(name + "_count");
+                    allowedNames.add(name + "_sum");
+                    allowedNames.add(name + "_bucket");
+                    ignoredNames.add(name + "_created");
+                    break;
+                default:
+                    // "untyped", OpenMetrics "unknown", a missing type, or a type that is not known here.
+                    // Only a sample with the family name is collected, as a gauge.
+                    type = MetricType.UNTYPED;
+                    allowedNames.add(name);
+                    break;
+            }
         }
 
         // complete the construction of the metric family
@@ -96,9 +149,11 @@ public class TextPrometheusMetricDataParser extends PrometheusMetricDataParser<M
             for (TextSample textSample : textSamples) {
                 try {
                     switch (type) {
+                        // Counters and gauges take the name of their sample, so a counter is named
+                        // foo_total whether the family was declared as foo_total or as foo (OpenMetrics)
                         case COUNTER:
                             builders.put(textSample.getLabels(),
-                                    new Counter.Builder().setName(name)
+                                    new Counter.Builder().setName(textSample.getName())
                                             .setValue(Util.convertStringToDouble(textSample.getValue()))
                                             .addLabels(textSample.getLabels()));
                             break;
@@ -106,7 +161,7 @@ public class TextPrometheusMetricDataParser extends PrometheusMetricDataParser<M
                         //treat UNTYPED as gauge
                         case GAUGE:
                             builders.put(textSample.getLabels(),
-                                    new Gauge.Builder().setName(name)
+                                    new Gauge.Builder().setName(textSample.getName())
                                             .setValue(Util.convertStringToDouble(textSample.getValue()))
                                             .addLabels(textSample.getLabels()));
                             break;
@@ -253,36 +308,17 @@ public class TextPrometheusMetricDataParser extends PrometheusMetricDataParser<M
                             context.clear();
                             context.name = parts[2];
                         }
-                        context.type = MetricType.valueOf(parts[3].toUpperCase());
-                        context.allowedNames.clear();
-                        switch (context.type) {
-                            case COUNTER:
-                                context.allowedNames.add(context.name);
-                                break;
-                            case GAUGE:
-                                context.allowedNames.add(context.name);
-                                break;
-                            case UNTYPED:
-                                context.allowedNames.add(context.name);
-                                break;
-                            case SUMMARY:
-                                context.allowedNames.add(context.name + "_count");
-                                context.allowedNames.add(context.name + "_sum");
-                                context.allowedNames.add(context.name);
-                                break;
-                            case HISTOGRAM:
-                                context.allowedNames.add(context.name + "_count");
-                                context.allowedNames.add(context.name + "_sum");
-                                context.allowedNames.add(context.name + "_bucket");
-                                break;
-                        }
+                        // a missing type is treated as untyped
+                        context.setType(parts.length < 4 ? "" : parts[3].trim());
                     } else {
                         // ignore other tokens - probably a comment
                     }
                 } else {
                     // parse the sample line that contains a single metric (or part of a metric as in summary/histo)
                     TextSample sample = parseSampleLine(line);
-                    if (!context.allowedNames.contains(sample.getName())) {
+                    if (context.ignoredNames.contains(sample.getName())) {
+                        // part of the current family, but not collected
+                    } else if (!context.allowedNames.contains(sample.getName())) {
                         if (!context.name.isEmpty()) {
                             // break and we'll finish the metric family we previously were building up
                             this.lastLineReadFromStream = line;
@@ -291,6 +327,11 @@ public class TextPrometheusMetricDataParser extends PrometheusMetricDataParser<M
                         context.clear();
                         log.debug("Ignoring an unexpected metric: {}", line);
                     } else {
+                        if (context.type == MetricType.COUNTER && context.allowedNames.size() > 1) {
+                            // a counter family uses one sample name, so the first one seen settles it
+                            context.allowedNames.clear();
+                            context.allowedNames.add(sample.getName());
+                        }
                         // add the sample to the family we are building up
                         context.textSamples.add(sample);
                     }
