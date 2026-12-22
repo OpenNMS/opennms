@@ -1,21 +1,9 @@
 import { OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// PrimeVue's TabList schedules updateInkBar on a timer at mount and never clears
-// it. A wrapper left mounted lets that timer outlive the test environment, and it
-// then throws "HTMLElement is not defined" as an uncaught exception — which fails
-// the whole run, intermittently, depending on how the suite happens to be
-// scheduled. Unmounting after each test disposes the timer with the component.
-const mounted: ReturnType<typeof mount>[] = []
-
-const track = (wrapper: ReturnType<typeof mount>) => {
-  mounted.push(wrapper)
-  return wrapper
-}
-
-const mountTabs = (tabsProps: Record<string, unknown> = {}) => track(mount(OnmsTabs, {
+const mountTabs = (tabsProps: Record<string, unknown> = {}) => mount(OnmsTabs, {
   props: { value: 0, ...tabsProps },
   global: {
     plugins: [PrimeVue],
@@ -33,13 +21,11 @@ const mountTabs = (tabsProps: Record<string, unknown> = {}) => track(mount(OnmsT
         <OnmsTabPanel :value="1">Panel two</OnmsTabPanel>
       </OnmsTabPanels>`
   }
-}))
+})
 
 describe('OnmsTabs family contract', () => {
   afterEach(() => {
-    while (mounted.length) {
-      mounted.pop()?.unmount()
-    }
+    vi.useRealTimers()
   })
 
   it('maps value onto PrimeVue Tabs and renders tab labels', () => {
@@ -56,10 +42,10 @@ describe('OnmsTabs family contract', () => {
   })
 
   it('accepts string values', () => {
-    const wrapper = track(mount(OnmsTabs, {
+    const wrapper = mount(OnmsTabs, {
       props: { value: 'alarms' },
       global: { plugins: [PrimeVue] }
-    }))
+    })
     expect(wrapper.findComponent({ name: 'Tabs' }).props('value')).toBe('alarms')
   })
 
@@ -68,5 +54,14 @@ describe('OnmsTabs family contract', () => {
     const tab = wrapper.findAllComponents({ name: 'Tab' })[0]
     expect(tab.props('value')).toBe(0)
     expect(tab.classes()).toContain('p-tab')
+  })
+
+  // PrimeVue 4.5.5 doesn't clear this timer itself; patches/primevue@4.5.5.patch does.
+  it('leaves no ink bar timer running after unmount', () => {
+    vi.useFakeTimers()
+    const wrapper = mountTabs()
+    expect(vi.getTimerCount()).toBe(1)
+    wrapper.unmount()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

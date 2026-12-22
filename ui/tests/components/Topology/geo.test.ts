@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   GEO_BASE_ZOOM,
   assetLocation,
@@ -33,6 +33,10 @@ import {
   tileZoomFor,
   unwrapLongitudes
 } from '@/components/Topology/geo'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('geo', () => {
   it('reads a location only when both coordinates are set', () => {
@@ -181,11 +185,25 @@ describe('geo', () => {
     }
   })
 
-  it('fans a large co-located group quickly', () => {
-    const points = Array.from({ length: 2000 }, () => ({ x: 400, y: 300 }))
-    const started = performance.now()
+  // Counts distance checks rather than time, which depends on how busy the machine is.
+  it('fans a large co-located group without repeated all-pairs passes', () => {
+    const count = 2000
+    const points = Array.from({ length: count }, () => ({ x: 400, y: 300 }))
+    const hypot = Math.hypot
+    let distanceChecks = 0
+    vi.stubGlobal('Math', Object.create(Math, {
+      hypot: {
+        value: (...values: number[]) => {
+          distanceChecks++
+          return hypot(...values)
+        }
+      }
+    }))
     fanOut(points, 30)
-    expect(performance.now() - started).toBeLessThan(500)
+    // Finding the group compares each pair once (count² / 2); the spiral must
+    // then need almost none. A second all-pairs pass would go over the limit.
+    expect(distanceChecks).toBeGreaterThan(0)
+    expect(distanceChecks).toBeLessThan(0.75 * count * count)
   })
 
   it('spirals large groups compactly, still keeping them apart', () => {

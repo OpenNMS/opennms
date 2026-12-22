@@ -27,6 +27,11 @@ overrides:
   svgo: ^3.3.4
   undici: 5.28.4
 
+patchedDependencies:
+  primevue@4.5.5:
+    hash: ecaad92f01e7d02a75cb482df3f057ccb1c06ce7e8f8f2a9753cb4ca10f1fe30
+    path: patches/primevue@4.5.5.patch
+
 importers:
 
   .:
@@ -129,7 +134,7 @@ importers:
         version: 7.0.0
       primevue:
         specifier: ^4.5.4
-        version: 4.5.5(vue@3.5.33(typescript@5.9.3))
+        version: 4.5.5(patch_hash=ecaad92f01e7d02a75cb482df3f057ccb1c06ce7e8f8f2a9753cb4ca10f1fe30)(vue@3.5.33(typescript@5.9.3))
       rapidoc:
         specifier: ^9.3.8
         version: 9.3.8
@@ -259,7 +264,7 @@ importers:
     dependencies:
       primevue:
         specifier: ^4.5.0
-        version: 4.5.5(vue@3.5.33(typescript@5.9.3))
+        version: 4.5.5(patch_hash=ecaad92f01e7d02a75cb482df3f057ccb1c06ce7e8f8f2a9753cb4ca10f1fe30)(vue@3.5.33(typescript@5.9.3))
       vue:
         specifier: ^3.5.0
         version: 3.5.33(typescript@5.9.3)
@@ -5613,7 +5618,7 @@ snapshots:
 
   primeicons@7.0.0: {}
 
-  primevue@4.5.5(vue@3.5.33(typescript@5.9.3)):
+  primevue@4.5.5(patch_hash=ecaad92f01e7d02a75cb482df3f057ccb1c06ce7e8f8f2a9753cb4ca10f1fe30)(vue@3.5.33(typescript@5.9.3)):
     dependencies:
       '@primeuix/styled': 0.7.4
       '@primeuix/styles': 2.0.3
