@@ -35,7 +35,7 @@
     "@sigma/node-image": "^3.0.0",
     "@vueuse/core": "^15.1.0",
     "ace-builds": "^1.44.0",
-    "axios": "^1.20.0",
+    "axios": "^1.21.0",
     "chart.js": "^3.9.1",
     "chartjs-chart-sankey": "^0.25.2",
     "chartjs-plugin-zoom": "^2.0.1",
