@@ -330,3 +330,173 @@ The following globals will be passed to the script:
 | Decoded message from which the metrics should be extracted.
 | org.opennms.features.openconfig.proto.jti.Telemetry.OpenConfigData
 |===
+
+=== Declarative mapping
+
+The script `openconfig-gnmi-mapping.groovy` turns gNMI updates into collection sets from YAML or JSON mapping files.
+You describe which gNMI paths become which metrics, and you do not write a script of your own.
+The mapping schema follows the path, alias, and subscription naming of the Telegraf `inputs.gnmi` plugin.
+
+IMPORTANT: The declarative mapping is a proof of concept.
+It ships as an example and is not active by default.
+The example files are not covered by commercial service agreements.
+
+A new installation contains the script in `$OPENNMS_HOME/etc/telemetryd-adapters` and the example files in `$OPENNMS_HOME/etc/examples/gnmi`:
+
+[options="header", cols="2,3"]
+|===
+| Example directory
+| Content
+
+| `gnmi-datacollection-config.d`
+| Mapping files, one per YANG model.
+The `openconfig-*` files are vendor neutral.
+The `junos-*` files map Junos native sensors.
+
+| `resource-types.d`
+| Resource types that the mapping files refer to.
+
+| `snmp-graph.properties.d`
+| Graph definitions for the mapped metrics.
+|===
+
+==== Enable the declarative mapping
+
+. Copy the mapping files you need from `$OPENNMS_HOME/etc/examples/gnmi/gnmi-datacollection-config.d` to `$OPENNMS_HOME/etc/gnmi-datacollection-config.d`.
+Create the target directory if it does not exist.
+. Copy the matching resource types from `$OPENNMS_HOME/etc/examples/gnmi/resource-types.d` to `$OPENNMS_HOME/etc/resource-types.d`.
+The `openconfig-*` mapping files need `openconfig-gnmi-resource.xml`.
+The `junos-*` mapping files need both `junos-gnmi-resource.xml` and `openconfig-gnmi-resource.xml`.
+. Copy the matching graph definitions from `$OPENNMS_HOME/etc/examples/gnmi/snmp-graph.properties.d` to `$OPENNMS_HOME/etc/snmp-graph.properties.d`.
+The `openconfig-*` mapping files use `openconfig-gnmi-graphs.properties`.
+The `junos-*` mapping files use `junos-gnmi-graphs.properties`.
+. In `$OPENNMS_HOME/etc/telemetryd-configuration.xml`, point the OpenConfig adapter at the script and set the mode to `gnmi`:
++
+[source, xml]
+----
+<queue name="OpenConfig">
+    <adapter name="OpenConfig-Adapter" class-name="org.opennms.netmgt.telemetry.protocols.openconfig.adapter.OpenConfigAdapter" enabled="true">
+        <parameter key="script" value="$OPENNMS_HOME/etc/telemetryd-adapters/openconfig-gnmi-mapping.groovy"/>
+        <parameter key="mode" value="gnmi"/>
+        <package name="OpenConfig-Default">
+            <rrd step="300">
+                <rra>RRA:AVERAGE:0.5:1:2016</rra>
+                <rra>RRA:AVERAGE:0.5:12:1488</rra>
+                <rra>RRA:AVERAGE:0.5:288:366</rra>
+                <rra>RRA:MAX:0.5:288:366</rra>
+                <rra>RRA:MIN:0.5:288:366</rra>
+            </rrd>
+        </package>
+    </adapter>
+</queue>
+----
+. In the same file, set `enabled="true"` on the `OpenConfig-Connector`.
+The connector is disabled in the default configuration.
+. Set the connector `mode` parameter to `gnmi`, or set the `oc.mode` metadata to `gnmi` in the requisition.
+The default configuration uses `jti`.
+. Make sure the connector subscribes to the paths and the origin that the mapping files name in their header comments.
+A mapping group only sees the paths the connector subscribes to.
+See <<Connector configuration>> for the `paths` and `origin` parameters.
+. Restart {page-component-title}.
+
+==== How mapping files are loaded
+
+The script loads every `*.yaml`, `*.yml`, and `*.json` file in `$OPENNMS_HOME/etc/gnmi-datacollection-config.d`.
+It merges the groups of all files in file name order.
+Changes to the files apply with the next message, without a restart.
+If an edit makes a file invalid, the previous mapping stays active and the errors are logged.
+If no valid mapping has been loaded since the start, the script emits no metrics and logs an error.
+If you remove every mapping file, the last valid mapping stays active until a restart.
+
+==== Mapping file reference
+
+.Keys in a mapping file
+[options="header", cols="1,1,3"]
+|===
+| Key
+| Scope
+| Description
+
+| version
+| File
+| Schema version.
+Must be `1`.
+
+| aliases
+| File
+| Optional map of a short name to a gNMI path.
+
+| groups
+| File
+| List of mapping groups.
+At least one group is required.
+
+| name
+| Group
+| Name of the group.
+Required.
+It appears in log messages.
+
+| match
+| Group
+| An alias name, or a gNMI path that starts with `/`.
+Required.
+A path can use `*` for any element and `[key=value]` to match a list key.
+
+| resource-type
+| Group
+| `node`, `interface`, or the name of a resource type from `resource-types.d`.
+Required.
+
+| instance
+| Group
+| Template for the resource instance, built from list keys in the matched path, for example `{interface.name}`.
+Required for every resource type except `node`, where it is not allowed.
+
+| attributes
+| Group
+| A map of leaf path, relative to `match`, to an attribute definition.
+Use the word `all` to map every numeric leaf below `match`.
+
+| default-type
+| Group
+| `counter` or `gauge`.
+Required with `attributes: all`.
+
+| type
+| Attribute
+| `counter`, `gauge`, or `string`.
+Required.
+
+| name
+| Attribute
+| Name of the stored attribute.
+Defaults to the leaf path with `/` replaced by `-`.
+|===
+
+The following group stores CPU utilization for every CPU that a device reports under `/system/cpus`:
+
+[source, yaml]
+----
+version: 1
+aliases:
+  system-cpu: /system/cpus/cpu/state
+groups:
+  - name: oc-system-cpu
+    match: system-cpu
+    resource-type: ocCpu
+    instance: "{cpu.index}"
+    attributes:
+      total/instant: { type: gauge, name: cpuTotal }
+      user/instant: { type: gauge, name: cpuUser }
+      idle/instant: { type: gauge, name: cpuIdle }
+----
+
+==== Limitations
+
+* All mapping files merge into one mapping that applies to every node.
+* Keep attribute names at 19 characters or fewer.
+Longer names exceed the RRD limit and cause a warning.
+* JSON arrays in a gNMI update are skipped with a warning.
+Subscribe to a deeper path instead.
+* gNMI delete notifications are ignored.
