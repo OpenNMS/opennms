@@ -79,6 +79,7 @@ public class MinionContainer extends GenericContainer<MinionContainer> implement
     private static final int MINION_TELEMETRY_JTI_PORT = 50001;
     private static final int MINION_TELEMETRY_NXOS_PORT = 50002;
     private static final int MINION_JETTY_PORT = 8181;
+    private static final int MINION_BMP_PORT = 11019;
 
     static final String ALIAS = "minion";
     static final String IMAGE = "opennms/minion";
@@ -106,6 +107,7 @@ public class MinionContainer extends GenericContainer<MinionContainer> implement
                 MINION_TELEMETRY_FLOW_PORT,
                 MINION_TELEMETRY_IPFIX_TCP_PORT,
                 MINION_JETTY_PORT,
+                MINION_BMP_PORT,
         };
         int[] udpPorts = {
                 MINION_SYSLOG_PORT,
@@ -271,6 +273,9 @@ public class MinionContainer extends GenericContainer<MinionContainer> implement
                 break;
             case NXOS:
                 mappedPort = TestContainerUtils.getMappedUdpPort(this, MINION_TELEMETRY_NXOS_PORT);
+                break;
+            case BMP:
+                mappedPort = getMappedPort(MINION_BMP_PORT);
                 break;
             case IPFIX_TCP:
                 mappedPort = getMappedPort(MINION_TELEMETRY_IPFIX_TCP_PORT);
