@@ -67,13 +67,13 @@ public class BmpWireFormatTest {
         return packet;
     }
 
-    private static UpdatePacket update(final ByteBuf peerHeader, final ByteBuf update) throws Exception {
+    static UpdatePacket update(final ByteBuf peerHeader, final ByteBuf update) throws Exception {
         final RouteMonitoringPacket packet = (RouteMonitoringPacket) parse(bmp(ROUTE_MONITORING, peerHeader, update));
         return packet.updateMessage.get();
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends Attribute> T attribute(final UpdatePacket update, final Class<T> type) {
+    static <T extends Attribute> T attribute(final UpdatePacket update, final Class<T> type) {
         final List<Attribute> matches = update.pathAttributes.stream()
                 .map(a -> a.attribute)
                 .filter(type::isInstance)
@@ -82,7 +82,7 @@ public class BmpWireFormatTest {
         return (T) matches.get(0);
     }
 
-    private static ByteBuf globalPeer(final int flags) {
+    static ByteBuf globalPeer(final int flags) {
         return peerHeader(PEER_GLOBAL, flags, 0, (flags & FLAG_V6) != 0 ? ip("2001:db8::2") : ip("192.0.2.2"), 65002, "192.0.2.2");
     }
 

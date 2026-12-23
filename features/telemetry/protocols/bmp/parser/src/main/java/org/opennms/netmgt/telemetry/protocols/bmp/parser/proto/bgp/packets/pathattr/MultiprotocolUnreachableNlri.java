@@ -21,7 +21,6 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -41,19 +40,18 @@ public class MultiprotocolUnreachableNlri implements Attribute {
 
     public final List<UpdatePacket.Prefix> withdrawn;
     public final List<UpdatePacket.Prefix> vpnWithdrawn;
+    public final List<EvpnRoute> evpnWithdrawn;
+    public final List<LinkStateNlri> linkStateWithdrawn;
 
     public MultiprotocolUnreachableNlri(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
         this.afi = BufferUtils.uint16(buffer);
         this.safi = BufferUtils.uint8(buffer);
 
-        final List<UpdatePacket.Prefix> prefixes = MultiprotocolReachableNlri.parseNlri("MP_UNREACH", this.afi, this.safi, buffer, flags, peerInfo);
-        if (this.safi == MultiprotocolReachableNlri.BGP_SAFI_MPLS) {
-            this.withdrawn = Collections.emptyList();
-            this.vpnWithdrawn = prefixes;
-        } else {
-            this.withdrawn = prefixes;
-            this.vpnWithdrawn = Collections.emptyList();
-        }
+        final Nlri nlri = Nlri.parse("MP_UNREACH", this.afi, this.safi, buffer, flags, peerInfo);
+        this.withdrawn = nlri.prefixes;
+        this.vpnWithdrawn = nlri.vpnPrefixes;
+        this.evpnWithdrawn = nlri.evpn;
+        this.linkStateWithdrawn = nlri.linkState;
     }
 
     @Override

@@ -24,13 +24,11 @@ package org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.path
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.telemetry.listeners.utils.BufferUtils;
-import org.opennms.netmgt.telemetry.protocols.bmp.parser.BmpParser;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.InvalidPacketException;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.UpdatePacket;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerFlags;
@@ -60,6 +58,8 @@ public class MultiprotocolReachableNlri implements Attribute {
 
     public final List<UpdatePacket.Prefix> advertised;
     public final List<UpdatePacket.Prefix> vpnAdvertised;
+    public final List<EvpnRoute> evpnAdvertised;
+    public final List<LinkStateNlri> linkStateAdvertised;
 
     public MultiprotocolReachableNlri(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
         this.afi = BufferUtils.uint16(buffer);
@@ -70,19 +70,16 @@ public class MultiprotocolReachableNlri implements Attribute {
 
         BufferUtils.skip(buffer, 1); // Reserved
 
-        final List<UpdatePacket.Prefix> prefixes = parseNlri("MP_REACH", this.afi, this.safi, buffer, flags, peerInfo);
-        if (this.safi == BGP_SAFI_MPLS) {
-            this.advertised = Collections.emptyList();
-            this.vpnAdvertised = prefixes;
-        } else {
-            this.advertised = prefixes;
-            this.vpnAdvertised = Collections.emptyList();
-        }
+        final Nlri nlri = Nlri.parse("MP_REACH", this.afi, this.safi, buffer, flags, peerInfo);
+        this.advertised = nlri.prefixes;
+        this.vpnAdvertised = nlri.vpnPrefixes;
+        this.evpnAdvertised = nlri.evpn;
+        this.linkStateAdvertised = nlri.linkState;
     }
 
     static InetAddress parseNextHop(final int safi, final byte[] bytes) {
         byte[] address = bytes;
-        if (safi == BGP_SAFI_MPLS && address.length >= ROUTE_DISTINGUISHER_SIZE + 4) {
+        if ((safi == BGP_SAFI_MPLS || safi == LinkStateNlri.BGP_SAFI_LINK_STATE_VPN) && address.length >= ROUTE_DISTINGUISHER_SIZE + 4) {
             // The next hop of a VPN family is prefixed with an all-zero route distinguisher
             address = Arrays.copyOfRange(address, ROUTE_DISTINGUISHER_SIZE, address.length);
         }
@@ -96,23 +93,13 @@ public class MultiprotocolReachableNlri implements Attribute {
         return null;
     }
 
-    /**
-     * Parses the NLRI of the families this parser understands. NLRI of any other family is skipped,
-     * so that the remainder of the message stays usable.
-     */
-    static List<UpdatePacket.Prefix> parseNlri(final String attribute,
-                                                final int afi,
-                                                final int safi,
-                                                final ByteBuf buffer,
-                                                final PeerFlags flags,
-                                                final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
-        if ((afi != BGP_AFI_IPV4 && afi != BGP_AFI_IPV6)
-                || (safi != BGP_SAFI_UNICAST && safi != BGP_SAFI_NLRI_LABEL && safi != BGP_SAFI_MPLS)) {
-            BmpParser.RATE_LIMITED_LOG.debug("{} AFI={} SAFI={} is not supported, skipping", attribute, afi, safi);
-            BufferUtils.skip(buffer, buffer.readableBytes());
-            return Collections.emptyList();
-        }
-
+    /** Parses the prefixes of the IPv4 and IPv6 families: plain, labeled or of a VPN. */
+    static List<UpdatePacket.Prefix> parsePrefixes(final String attribute,
+                                                    final int afi,
+                                                    final int safi,
+                                                    final ByteBuf buffer,
+                                                    final PeerFlags flags,
+                                                    final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
         final boolean ipv4 = afi == BGP_AFI_IPV4;
         final boolean labeled = safi != BGP_SAFI_UNICAST;
         final boolean vpn = safi == BGP_SAFI_MPLS;
@@ -179,6 +166,8 @@ public class MultiprotocolReachableNlri implements Attribute {
                 .add("nextHop", this.nextHop)
                 .add("advertised", this.advertised)
                 .add("vpnAdvertised", this.vpnAdvertised)
+                .add("evpnAdvertised", this.evpnAdvertised)
+                .add("linkStateAdvertised", this.linkStateAdvertised)
                 .toString();
     }
 }

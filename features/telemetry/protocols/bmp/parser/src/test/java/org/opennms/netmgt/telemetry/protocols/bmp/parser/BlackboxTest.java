@@ -188,6 +188,11 @@ public class BlackboxTest implements Packet.Visitor {
         }
 
         @Override
+        public void visit(org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.LinkState linkState) {
+            fail("Wrong Attribute LinkState");
+        }
+
+        @Override
         public void visit(AttrSet attrSet) {
             fail("Wrong Attribute AttrSet");
         }

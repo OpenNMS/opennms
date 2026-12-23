@@ -51,6 +51,7 @@ import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.patha
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.ExtendedCommunities;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.ExtendedV6Communities;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.LargeCommunities;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.LinkState;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.LocalPref;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.MultiExistDisc;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.MultiprotocolReachableNlri;
@@ -343,6 +344,12 @@ public class UpdatePacket implements Packet {
                 public Attribute parse(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
                     return new MultiprotocolUnreachableNlri(buffer, flags, peerInfo);
                 }
+            },
+            LINK_STATE {
+                @Override
+                public Attribute parse(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
+                    return new LinkState(buffer, flags);
+                }
             };
 
             public abstract Attribute parse(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException;
@@ -368,6 +375,7 @@ public class UpdatePacket implements Packet {
                     case 20: return CONNECTOR_ATTRIBUTE; // See RFC6037
                     case 21: return AS_PATH_LIMIT; // See [draft-ietf-idr-as-pathlimit]
                     case 25: return EXTENDED_V6_COMMUNITIES; // See RFC5701
+                    case 29: return LINK_STATE; // See RFC9552
                     case 32: return LARGE_COMMUNITIES; // See RFC8092
                     case 128: return ATTR_SET; // See RFC6368
                     default:

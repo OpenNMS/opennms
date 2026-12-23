@@ -61,7 +61,10 @@ import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.patha
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.Connector;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.ExtendedCommunities;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.ExtendedV6Communities;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.EvpnRoute;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.LargeCommunities;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.LinkState;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.LinkStateNlri;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.LocalPref;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.MultiExistDisc;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.MultiprotocolReachableNlri;
@@ -542,6 +545,88 @@ public class BmpParser implements TcpParser {
                     .setLabels(prefix.labels != null ? prefix.labels : "")
                     .setDistinguisher(prefix.distinguisher)
                     .build();
+        }
+
+        private static Transport.RouteMonitoringPacket.EvpnRoute evpn(final EvpnRoute route) {
+            final Transport.RouteMonitoringPacket.EvpnRoute.Builder builder = Transport.RouteMonitoringPacket.EvpnRoute.newBuilder()
+                    .setRouteType(route.type)
+                    .setPathId(route.pathId)
+                    .setDistinguisher(route.distinguisher)
+                    .setLength(route.length)
+                    .addAllLabels(route.labels)
+                    .setKey(ByteString.copyFrom(route.key));
+            if (route.esi != null) {
+                builder.setEsi(ByteString.copyFrom(route.esi));
+            }
+            if (route.ethernetTag != null) {
+                builder.setEthernetTag(route.ethernetTag.intValue());
+            }
+            if (route.mac != null) {
+                builder.setMac(ByteString.copyFrom(route.mac));
+            }
+            if (route.address != null) {
+                builder.setAddress(address(route.address));
+            }
+            if (route.gateway != null) {
+                builder.setGateway(address(route.gateway));
+            }
+            return builder.build();
+        }
+
+        private static Transport.RouteMonitoringPacket.LinkStateNlri.NodeDescriptor node(final LinkStateNlri.NodeDescriptor node) {
+            final Transport.RouteMonitoringPacket.LinkStateNlri.NodeDescriptor.Builder builder = Transport.RouteMonitoringPacket.LinkStateNlri.NodeDescriptor.newBuilder();
+            if (node.asn != null) {
+                builder.setAsn(node.asn.intValue());
+            }
+            if (node.bgpLsId != null) {
+                builder.setBgpLsId(node.bgpLsId.intValue());
+            }
+            if (node.ospfAreaId != null) {
+                builder.setOspfAreaId(node.ospfAreaId.intValue());
+            }
+            if (node.igpRouterId != null) {
+                builder.setIgpRouterId(ByteString.copyFrom(node.igpRouterId));
+            }
+            return builder.build();
+        }
+
+        private static Transport.RouteMonitoringPacket.LinkStateNlri linkState(final LinkStateNlri nlri) {
+            final Transport.RouteMonitoringPacket.LinkStateNlri.Builder builder = Transport.RouteMonitoringPacket.LinkStateNlri.newBuilder()
+                    .setType(nlri.type)
+                    .setPathId(nlri.pathId)
+                    .setDistinguisher(nlri.distinguisher)
+                    .setProtocol(nlri.protocol)
+                    .setIdentifier(nlri.identifier)
+                    .setLength(nlri.length)
+                    .setKey(ByteString.copyFrom(nlri.key));
+            if (nlri.localNode != null) {
+                builder.setLocalNode(node(nlri.localNode));
+            }
+            if (nlri.remoteNode != null) {
+                builder.setRemoteNode(node(nlri.remoteNode));
+            }
+            if (nlri.localLinkId != null) {
+                builder.setLocalLinkId(nlri.localLinkId.intValue());
+            }
+            if (nlri.remoteLinkId != null) {
+                builder.setRemoteLinkId(nlri.remoteLinkId.intValue());
+            }
+            if (nlri.interfaceAddress != null) {
+                builder.setInterfaceAddress(address(nlri.interfaceAddress));
+            }
+            if (nlri.neighborAddress != null) {
+                builder.setNeighborAddress(address(nlri.neighborAddress));
+            }
+            if (nlri.multiTopologyId != null) {
+                builder.setMultiTopologyId(nlri.multiTopologyId);
+            }
+            if (nlri.ospfRouteType != null) {
+                builder.setOspfRouteType(nlri.ospfRouteType);
+            }
+            if (nlri.prefix != null) {
+                builder.setPrefix(address(nlri.prefix));
+            }
+            return builder.build();
         }
 
         @Override
@@ -1027,6 +1112,8 @@ public class BmpParser implements TcpParser {
                 }
                 mpReach.advertised.forEach(prefix -> builder.addAdvertised(Serializer.route(prefix)));
                 mpReach.vpnAdvertised.forEach(prefix -> builder.addVpnAdvertised(Serializer.route(prefix)));
+                mpReach.evpnAdvertised.forEach(route -> builder.addEvpnAdvertised(Serializer.evpn(route)));
+                mpReach.linkStateAdvertised.forEach(nlri -> builder.addLinkStateAdvertised(Serializer.linkState(nlri)));
             }
 
             @Override
@@ -1036,6 +1123,35 @@ public class BmpParser implements TcpParser {
                         .setSafi(mpUnreach.safi);
                 mpUnreach.withdrawn.forEach(prefix -> builder.addWithdrawn(Serializer.route(prefix)));
                 mpUnreach.vpnWithdrawn.forEach(prefix -> builder.addVpnWithdrawn(Serializer.route(prefix)));
+                mpUnreach.evpnWithdrawn.forEach(route -> builder.addEvpnWithdrawn(Serializer.evpn(route)));
+                mpUnreach.linkStateWithdrawn.forEach(nlri -> builder.addLinkStateWithdrawn(Serializer.linkState(nlri)));
+            }
+
+            @Override
+            public void visit(final LinkState linkState) {
+                final Transport.RouteMonitoringPacket.PathAttribute.LinkState.Builder builder = attributesBuilder.getLinkStateBuilder();
+                if (linkState.nodeName != null) builder.setNodeName(linkState.nodeName);
+                if (linkState.isisAreaId != null) builder.setIsisAreaId(ByteString.copyFrom(linkState.isisAreaId));
+                if (linkState.localRouterId != null) builder.setLocalRouterId(address(linkState.localRouterId));
+                if (linkState.localRouterIdV6 != null) builder.setLocalRouterIdV6(address(linkState.localRouterIdV6));
+                if (linkState.remoteRouterId != null) builder.setRemoteRouterId(address(linkState.remoteRouterId));
+                if (linkState.remoteRouterIdV6 != null) builder.setRemoteRouterIdV6(address(linkState.remoteRouterIdV6));
+                if (linkState.nodeFlags != null) builder.setNodeFlags(linkState.nodeFlags);
+                if (linkState.adminGroup != null) builder.setAdminGroup(linkState.adminGroup.intValue());
+                if (linkState.maxLinkBandwidth != null) builder.setMaxLinkBandwidth(linkState.maxLinkBandwidth);
+                if (linkState.maxReservableBandwidth != null) builder.setMaxReservableBandwidth(linkState.maxReservableBandwidth);
+                builder.addAllUnreservedBandwidth(linkState.unreservedBandwidth);
+                if (linkState.teMetric != null) builder.setTeMetric(linkState.teMetric.intValue());
+                if (linkState.igpMetric != null) builder.setIgpMetric(linkState.igpMetric.intValue());
+                linkState.srlg.forEach(srlg -> builder.addSrlg(srlg.intValue()));
+                if (linkState.linkName != null) builder.setLinkName(linkState.linkName);
+                linkState.adjacencySids.forEach(sid -> builder.addAdjacencySid(sid.intValue()));
+                if (linkState.igpFlags != null) builder.setIgpFlags(linkState.igpFlags);
+                linkState.routeTags.forEach(tag -> builder.addRouteTag(tag.intValue()));
+                if (linkState.prefixMetric != null) builder.setPrefixMetric(linkState.prefixMetric.intValue());
+                linkState.prefixSids.forEach(sid -> builder.addPrefixSid(sid.intValue()));
+                if (linkState.srgbBase != null) builder.setSrgbBase(linkState.srgbBase.intValue());
+                if (linkState.srgbRange != null) builder.setSrgbRange(linkState.srgbRange.intValue());
             }
         });
         return attributesBuilder;
