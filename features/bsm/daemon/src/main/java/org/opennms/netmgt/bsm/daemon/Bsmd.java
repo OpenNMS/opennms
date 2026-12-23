@@ -215,7 +215,7 @@ public class Bsmd implements SpringServiceDaemon, BusinessServiceStateChangeHand
             if (EventConstants.APPLICATION_DELETED_EVENT_UEI.equals(e.getUei())) {
                 final GraphVertex vertex = m_stateMachine.getGraph().getVertexByApplicationId(Integer.parseInt(e.getParm("applicationId").getValue().getContent()));
                 affectedBusinessServices.addAll(searchPredecessors(vertex));
-                cause = "application '" + e.getParm("applicationName").getValue().getContent() + "'";
+                cause = "service group '" + e.getParm("applicationName").getValue().getContent() + "'";
             }
 
             if (EventConstants.NODE_DELETED_EVENT_UEI.equals(e.getUei())) {
