@@ -125,7 +125,8 @@ public class NotificationRestServiceIT extends AbstractSpringJerseyRestTestCase 
 }
 
     /**
-     * A literal address is compared exactly, IPv6 scope included; a pattern still goes through IPLIKE.
+     * A literal address with a scope matches only that scope, and one without matches every scope; a
+     * pattern still goes through IPLIKE.
      * The scope's '%' is FIQL-encoded (%25) and the query string encodes it again (%2525).
      */
     @Test
@@ -138,7 +139,8 @@ public class NotificationRestServiceIT extends AbstractSpringJerseyRestTestCase 
         executeQueryAndVerify("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd%25255", 1);
         executeQueryAndVerify("_s=notification.ipAddress==fe80::aaaa:bbbb:cccc:dddd%25255", 1);
         executeQueryAndVerify("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd%25256", 0);
-        executeQueryAndVerify("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd", 0);
+        executeQueryAndVerify("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd", 1);
+        executeQueryAndVerify("_s=ipAddress!=fe80::aaaa:bbbb:cccc:dddd", 0);
         executeQueryAndVerify("_s=ipAddress!=fe80::aaaa:bbbb:cccc:dddd%25255", 0);
         executeQueryAndVerify("_s=ipAddress!=fe80::aaaa:bbbb:cccc:dddd%25256", 1);
         executeQueryAndVerify("_s=ipAddress==fe80:*:*:*:*:*:*:dddd%25255", 1);

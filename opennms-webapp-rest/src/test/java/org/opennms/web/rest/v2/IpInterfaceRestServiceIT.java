@@ -100,7 +100,8 @@ public class IpInterfaceRestServiceIT extends AbstractSpringJerseyRestTestCase {
     }
 
     /**
-     * A literal address is compared exactly, IPv6 scope included; a pattern still goes through IPLIKE.
+     * A literal address with a scope matches only that scope, and one without matches every scope; a
+     * pattern still goes through IPLIKE.
      * The scope's '%' is FIQL-encoded (%25) and the query string encodes it again (%2525).
      */
     @Test
@@ -120,7 +121,8 @@ public class IpInterfaceRestServiceIT extends AbstractSpringJerseyRestTestCase {
         assertEquals(1, scoped.getInt("count"));
         assertEquals("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", scoped.getJSONArray("ipInterface").getJSONObject(0).getString("ipAddress"));
         sendRequest(GET, url, parseParamData("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd%25257"), 204);
-        sendRequest(GET, url, parseParamData("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd"), 204);
+        assertEquals(2, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd"), 200)).getInt("count"));
+        sendRequest(GET, url, parseParamData("_s=ipAddress!=fe80::aaaa:bbbb:cccc:dddd"), 204);
         assertEquals(1, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress!=fe80::aaaa:bbbb:cccc:dddd%25255"), 200)).getInt("count"));
 
         assertEquals(2, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress==fe80:*:*:*:*:*:*:dddd"), 200)).getInt("count"));

@@ -22,6 +22,7 @@
 package org.opennms.web.rest.support;
 
 import java.lang.reflect.InvocationTargetException;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
@@ -170,6 +171,8 @@ public class CriteriaBuilderSearchVisitor<T,Q> extends AbstractSearchConditionVi
 							NULL_DATE_VALUE.equals(value)
 						) {
 							m_criteriaBuilder.isNull(name);
+						} else if (value instanceof InetAddress) {
+							m_criteriaBuilder.and(IpAddressRestrictions.matches(name, (InetAddress)value));
 						} else {
 							m_criteriaBuilder.eq(name, value);
 						}
@@ -185,6 +188,8 @@ public class CriteriaBuilderSearchVisitor<T,Q> extends AbstractSearchConditionVi
 							NULL_DATE_VALUE.equals(value)
 						) {
 							m_criteriaBuilder.isNotNull(name);
+						} else if (value instanceof InetAddress) {
+							m_criteriaBuilder.and(IpAddressRestrictions.excludes(name, (InetAddress)value));
 						} else {
 							// Match any rows that do not match the value or are null
 							m_criteriaBuilder.or(

@@ -21,6 +21,7 @@
  */
 package org.opennms.web.rest.v2;
 
+import java.net.InetAddress;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -91,6 +92,7 @@ import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
+import org.opennms.web.rest.support.IpAddressRestrictions;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.SearchProperties;
@@ -276,7 +278,13 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
                     "ipInterfaces",
                     Aliases.ipInterface.toString(),
                     JoinType.LEFT_JOIN,
-                    Restrictions.or(Restrictions.eq(Aliases.ipInterface.prop(entry.getKey()), v), Restrictions.isNull(Aliases.ipInterface.prop(entry.getKey())))
+                    Restrictions.or(
+                        // The join must keep the rows the filter itself will match
+                        v instanceof InetAddress
+                            ? IpAddressRestrictions.matches(Aliases.ipInterface.prop(entry.getKey()), (InetAddress) v)
+                            : Restrictions.eq(Aliases.ipInterface.prop(entry.getKey()), v),
+                        Restrictions.isNull(Aliases.ipInterface.prop(entry.getKey()))
+                    )
                 );
             }));
         }

@@ -74,9 +74,9 @@ Examples:
 * `/api/v2/alarms?_s=alarm.ipAddr==127.0.0.1`
 * `/api/v2/alarms?_s=node.label==localhost`
 
-`alarm.ipAddr` compares a literal address exactly, IPv6 scope included, and treats any other value as an IPLIKE pattern, such as `+192.168.*.*+`.
-A scope's `%` is double percent-escaped too: `/api/v2/alarms?_s=alarm.ipAddr==fe80::1%25255`.
-An address without a scope matches only alarms stored without one; `+fe80:*:*:*:*:*:*:1+` matches every scope.
+`alarm.ipAddr` takes a literal address, or an IPLIKE pattern such as `+192.168.*.*+`.
+An IPv6 address with a scope, such as `fe80::1%5`, matches only that scope; without one, it matches every scope.
+Send a scope's `%` double percent-escaped: `/api/v2/alarms?_s=alarm.ipAddr==fe80::1%25255`.
 
 NOTE: If your query string includes a FIQL reserved character like a comma (,) or a semicolon (;) you need to double percent-escape it.
 

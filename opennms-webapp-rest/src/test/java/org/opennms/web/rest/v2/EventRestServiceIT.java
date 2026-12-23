@@ -181,18 +181,25 @@ public class EventRestServiceIT extends AbstractSpringJerseyRestTestCase {
                 parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==fe80::aaaa:bbbb:cccc:dddd%25256"), 204);
     }
 
-    /** A literal is compared exactly: the compressed form matches, and an unscoped literal matches no scoped address. */
+    /** An IPv6 literal without a scope, in any textual form, names the address on every scope and on none. */
     @Test
     @JUnitTemporaryDatabase
-    public void testEventsFilteredByCompressedUnscopedIpv6() throws Exception {
+    public void testEventsFilteredByUnscopedIpv6() throws Exception {
+        // node1 already has three events on 192.168.1.1
         createInterfaceEvent(m_node1, "fe80:0000:0000:0000:0000:0000:0000:0001", 4);
         createInterfaceEvent(m_node1, "fe80:0000:0000:0000:0000:0000:0000:0001%5", 5);
+        createInterfaceEvent(m_node1, "fe80:0000:0000:0000:0000:0000:0000:0001%6", 6);
+        createInterfaceEvent(m_node1, "fe80:0000:0000:0000:0000:0000:0000:0002%5", 5);
+        createInterfaceEvent(m_node1, null, 7);
 
-        final JSONObject object = new JSONObject(sendRequest(GET, "/events",
-                parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==fe80::1"), 200));
-        Assert.assertEquals(1, object.getInt("totalCount"));
-        Assert.assertEquals("fe80:0000:0000:0000:0000:0000:0000:0001",
-                object.getJSONArray("event").getJSONObject(0).getString("ipAddress"));
+        // %0 is no scope, as in the REST API's paths
+        for (final String literal : new String[] { "fe80::1", "fe80:0000:0000:0000:0000:0000:0000:0001", "FE80::1", "fe80::1%25250" }) {
+            Assert.assertEquals(literal, 3, new JSONObject(sendRequest(GET, "/events",
+                    parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr==" + literal), 200)).getInt("totalCount"));
+            // != excludes the same events, and keeps the one that has no address
+            Assert.assertEquals(literal, 5, new JSONObject(sendRequest(GET, "/events",
+                    parseParamData("_s=node.id==" + m_node1.getId() + ";ipAddr!=" + literal), 200)).getInt("totalCount"));
+        }
     }
 
     /** != with a literal excludes exactly that address; the IPv6 pattern before it keeps both scopes. */

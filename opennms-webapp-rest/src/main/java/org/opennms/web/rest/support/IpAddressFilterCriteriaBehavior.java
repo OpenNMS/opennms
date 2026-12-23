@@ -26,14 +26,15 @@ import java.util.function.Function;
 
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.core.criteria.restrictions.Restrictions;
+import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.web.api.InterfaceAddresses;
 
 /**
  * {@link CriteriaBehavior} for a FIQL filter on an IP address property of the root alias.
  * <ul>
- * <li>A literal address (IPv4, or IPv6 in any textual form with an optional numeric scope) is
- * compared exactly as an {@code InetAddress}: {@code fe80::1%5} matches only scope 5, and
- * {@code fe80::1} only an address stored with no scope.</li>
+ * <li>A literal address (IPv4, or IPv6 in any textual form with an optional numeric scope) follows
+ * the rule of {@link IpAddressRestrictions}: {@code fe80::1%5} matches only scope 5, and
+ * {@code fe80::1} matches every scope.</li>
  * <li>Anything else is an {@code iplike} pattern on the SQL column, as before: {@code 192.168.*.*},
  * {@code 10.0.0.1-5}, or {@code fe80:*:*:*:*:*:*:1}, which matches every scope.</li>
  * </ul>
@@ -56,6 +57,10 @@ public class IpAddressFilterCriteriaBehavior extends CriteriaBehavior<String> {
                 case EQUALS:
                     if (value == null) {
                         b.isNull(property);
+                    } else if (literal != null && IpAddressRestrictions.matchesEveryScope(literal)) {
+                        // iplike ignores a stored scope when the rule has none, and in full form it
+                        // becomes a native inet comparison that an index on the column answers
+                        b.iplike(column, InetAddressUtils.str(literal));
                     } else if (literal != null) {
                         b.eq(property, literal);
                     } else {
@@ -65,8 +70,10 @@ public class IpAddressFilterCriteriaBehavior extends CriteriaBehavior<String> {
                 case NOT_EQUALS:
                     if (value == null) {
                         b.isNotNull(property);
+                    } else if (literal != null && IpAddressRestrictions.matchesEveryScope(literal)) {
+                        b.not().iplike(column, InetAddressUtils.str(literal));
                     } else if (literal != null) {
-                        // As NOT iplike() did, and as the search visitor's != does: rows with no
+                        // As NOT iplike() does, and as the search visitor's != does: rows with no
                         // address are kept.
                         b.or(Restrictions.ne(property, literal), Restrictions.isNull(property));
                     } else {

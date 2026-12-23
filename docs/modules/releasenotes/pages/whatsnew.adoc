@@ -224,12 +224,13 @@ These changes apply to every v1 and v2 endpoint with an IP interface address in 
 * The scope selects the interface: `fe80::1%6` no longer reaches an interface stored as `fe80::1%5`. An address without a scope, or with `%0`, still reaches the node's only interface with that address. When several interfaces share it, as link-local addresses often do on routers, the request is refused with a message that lists their scopes.
 * v1 `+DELETE /rest/nodes/{node}/ipinterfaces/{ipAddress}+` answers `404` for an address the node does not have, and sends no event. Before, it answered `202` and sent a `deleteInterface` event.
 
-=== v2 REST API filters compare a literal IP address exactly
-This applies to `ipAddr` in `/api/v2/events` and `/api/v2/alarms` searches, and to `ipAddress` in `/api/v2/notifications` and `/api/v2/ipinterfaces` searches:
+=== v2 REST API filters treat IPv6 scopes the same way everywhere
+In an `_s` search, a literal IPv6 address with a scope matches only that scope, and one without a scope matches every scope.
+This applies to `ipAddr` in `/api/v2/events` and `/api/v2/alarms`, to `ipAddress` in `/api/v2/notifications` and `/api/v2/ipinterfaces`, and to joined addresses such as `ipInterface.ipAddress`:
 
-* A literal address is compared exactly, IPv6 scope included. A scoped address such as `fe80::1%5` now finds its records; send its `%` FIQL-encoded, so `_s=ipAddr==fe80::1%25255` in a URL. Before, events, alarms and notifications found nothing for it. The compressed form `fe80::1` now works too.
-* A literal address without a scope matches only records stored without one. Before, the full form, such as `fe80:0000:0000:0000:0000:0000:0000:0001`, also matched every scoped `fe80::1` on events, alarms and notifications. To match every scope, use a pattern: `+fe80:*:*:*:*:*:*:1+`.
-* Any other value is an IPLIKE pattern, as before, such as `+192.168.*.*+` or `10.0.0.1-5`.
+* On events, alarms and notifications, a scoped address such as `fe80::1%5` and the compressed form `fe80::1` now find their records. Before, they found nothing. Send the scope's `%` FIQL-encoded, so `_s=ipAddr==fe80::1%25255` in a URL.
+* On `/api/v2/ipinterfaces`, and for joined addresses on every endpoint, `fe80::1` now also matches `fe80::1%5`. Before, it matched only an address stored without a scope. So `==` can return more records than before, and `!=` fewer.
+* On events, alarms, notifications and IP interfaces, any other value is an IPLIKE pattern, as before, such as `+192.168.*.*+` or `10.0.0.1-5`. A pattern can now have a scope too: `+fe80:*:*:*:*:*:*:1%5+`.
 
 === Node links point to the new node details page
 The `link` field of node resources in `/rest/resources` and `/rest/graphs`, and the `baseNodeUrl` field of `/api/v2/menu`, now point to `ui/index.html#/node/<node>`.
