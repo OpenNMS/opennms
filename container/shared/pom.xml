@@ -200,6 +200,38 @@
                 </executions>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <!-- org.apache.karaf.features.core embeds a private copy of Jackson.
+                             Replace the bundle with the one from
+                             container/karaf-features-core-patch, which embeds
+                             ${jackson2Version}. The "compile" phase is after karaf:assembly
+                             (process-resources) and before karaf:archive (package). -->
+                        <id>replace-vulnerable-karaf-features-core</id>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <overWriteReleases>true</overWriteReleases>
+                            <overWriteSnapshots>true</overWriteSnapshots>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>org.opennms.container</groupId>
+                                    <artifactId>org.opennms.container.karaf-features-core-patch</artifactId>
+                                    <version>${project.version}</version>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.directory}/assembly/system/org/apache/karaf/features/org.apache.karaf.features.core/${karafVersion}</outputDirectory>
+                                    <destFileName>org.apache.karaf.features.core-${karafVersion}.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <artifactId>maven-clean-plugin</artifactId>
                 <executions>
                     <execution>
@@ -271,6 +303,17 @@
             <version>${project.version}</version>
             <type>pom</type>
             <scope>provided</scope>
+        </dependency>
+        <!-- build-order only: makes the reactor (and -am) build the patch module whose
+             JAR the replace-vulnerable-karaf-features-core execution puts into system/.
+             test scope, because karaf-maven-plugin turns compile/runtime/provided
+             dependencies into startup/boot/installed bundles and ignores test. -->
+        <dependency>
+            <groupId>org.opennms.container</groupId>
+            <artifactId>org.opennms.container.karaf-features-core-patch</artifactId>
+            <version>${project.version}</version>
+            <type>jar</type>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>
