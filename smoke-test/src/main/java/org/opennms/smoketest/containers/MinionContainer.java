@@ -134,6 +134,8 @@ public class MinionContainer extends GenericContainer<MinionContainer> implement
                 .withEnv("JTI_LISTENER_ENABLED", "true")
                 .withEnv("NXOS_LISTENER_ENABLED", "true")
                 .withEnv("FLOWS_LISTENER_ENABLED", "true")
+                .withEnv("BMP_LISTENER_ENABLED", "true")
+                .withEnv("BMP_PORT", "" + MINION_BMP_PORT)
                 .withEnv("MINION_LOCATION", profile.getLocation())
                 .withEnv("MINION_ID", profile.getId())
                 .withEnv("JAVA_OPTS", "-Xms2g -Xmx2g -Djava.security.egd=file:/dev/./urandom")
