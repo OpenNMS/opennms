@@ -1,12 +1,20 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
   <div class="manage-categories-container">
-    <h1 class="page-title">Surveillance Categories</h1>
-    <CategoriesTable />
+    <PageHeader title="Surveillance Categories" flush>
+      <template #controls>
+        <OnmsButton
+          label="Add New Category"
+          icon="pi pi-plus"
+          data-test="add-category-button"
+          @click="openEditor(null)"
+        />
+      </template>
+    </PageHeader>
+    <CategoriesTable @edit="openEditor" />
+    <CategoryEditorDialog
+      v-model:visible="showEditor"
+      :category="categoryToEdit"
+    />
     <NodeCategoriesDialog
       :visible="nodeId !== null"
       :nodeId="nodeId"
@@ -16,22 +24,32 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, markRaw, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useOnmsToast } from '@opennms/onms-ui'
+import { OnmsButton, useOnmsToast } from '@opennms/onms-ui'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import CategoriesAbout from '@/components/ManageCategories/CategoriesAbout.vue'
 import CategoriesTable from '@/components/ManageCategories/CategoriesTable.vue'
+import CategoryEditorDialog from '@/components/ManageCategories/CategoryEditorDialog.vue'
 import NodeCategoriesDialog from '@/components/ManageCategories/NodeCategoriesDialog.vue'
-import { useMenuStore } from '@/stores/menuStore'
 import { useCategoryAdminStore } from '@/stores/categoryAdminStore'
-import { BreadCrumb } from '@/types'
+import { providePageHelp } from '@/composables/usePageHelp'
+import { AdminCategory } from '@/types/categoryAdmin'
 
-const menuStore = useMenuStore()
 const store = useCategoryAdminStore()
 const route = useRoute()
 const router = useRouter()
+
+// the editor dialog, for a new category (null) or one from the table
+const showEditor = ref(false)
+const categoryToEdit = ref<AdminCategory | null>(null)
+
+const openEditor = (category: AdminCategory | null) => {
+  categoryToEdit.value = category
+  showEditor.value = true
+}
 
 // ?node=<id> is the node page's entry point: edit one node's memberships
 const nodeId = computed<number | null>(() => {
@@ -44,14 +62,7 @@ const closeNodeDialog = () => {
   router.replace({ query: rest })
 }
 
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Surveillance Categories', to: '#', position: 'last' }
-  ]
-})
+providePageHelp({ title: 'Surveillance Categories', component: markRaw(CategoriesAbout) })
 
 const { showToast } = useOnmsToast()
 
@@ -67,12 +78,6 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 0 2px 2rem 2px;
-}
-
-.page-title {
-  font-size: 1.4rem;
-  font-weight: 600;
-  margin: 0;
+  padding: 1.25rem;
 }
 </style>

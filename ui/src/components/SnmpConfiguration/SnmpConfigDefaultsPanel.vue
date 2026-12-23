@@ -4,12 +4,6 @@
       <div>
         <h3>SNMP Configuration Default Overrides</h3>
         <span>View and set "global" default override values for SNMP configuration parameters.</span>
-        <OnmsIcon
-          :icon="InfoIcon"
-          class="info-icon"
-          @click="isMessageDialogVisible = true"
-          data-test="snmp-config-defaults-info-icon"
-        />
       </div>
 
       <div class="large-spacer" />
@@ -119,7 +113,7 @@
             label="Reset to System Defaults"
             @click="onReset"
           />
-           <OnmsButton
+          <OnmsButton
             label="Save"
             @click="onSave"
           />
@@ -132,37 +126,19 @@
       @hidden="scvSearchDrawerOpen = false"
       @itemSelected="scvItemSelected"
     />
-    <OnmsMessageDialog
-      :visible="isMessageDialogVisible"
-      title="SNMP Configuration Defaults"
-      @close="isMessageDialogVisible = false"
-    >
-      <template #content>
-        <div class="message-dialog-content-body">
-          <h4>View and set "global" default values for SNMP configuration parameters.</h4>
-          <p>These are the default values that are used unless you have specifically configured a different value for a profile or definition.</p>
-          <p>The Parameter column lists the various SNMP configuration parameters.</p>
-          <p>The System Default Value column shows the built-in default values.</p>
-          <p>The User Defined Overrides column allows you to specify custom default values that will override the system defaults when creating new definitions or profiles.</p>
-          <p>To change a default value, enter an override value in the User Defined Overrides column and click Save.</p>
-          <p>To clear an individual override and revert back to using the system default for that parameter, either clear the value in the User Defined Overrides column for that parameter, or else set it to the system default value and click Save.</p>
-          <p>To reset all overrides and return to using the system defaults, click the "Reset to System Defaults" button and then click Save to apply the reset.</p>
-        </div>
-      </template>
-    </OnmsMessageDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
-import { OnmsButton, OnmsIcon, OnmsInputNumber, OnmsInputText, OnmsMessageDialog, OnmsSelect } from '@opennms/onms-ui'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
+import { OnmsButton, OnmsInputNumber, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
 import { ISelectItemType } from '@/types'
 import { shallowEqual } from '@/lib/utils'
 
 import FormField from '@/components/Common/FormField.vue'
 import ScvInputIcon from '@/components/SCV/ScvInputIcon.vue'
 import ScvSearchDrawer from '@/components/SCV/ScvSearchDrawer.vue'
+import usePageHelp from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
 import {
   DEFAULT_SNMP_VERSION,
@@ -187,6 +163,7 @@ import { saveSnmpConfigDefaultOverrides } from '@/services/snmpConfigService'
 import { getDefaultSnmpBaseConfiguration, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { ScvSearchItem } from '@/types/scv'
 import { SnmpConfigFormErrors, type SnmpBaseConfiguration } from '@/types/snmpConfig'
+import { DEFAULTS_HELP } from './snmpConfigHelp'
 
 // SNMP Version options
 const SnmpVersions: ISelectItemType[] = [
@@ -214,7 +191,13 @@ const scvSearchDrawerOpen = ref(false)
 const scvSelectedProperty = ref('')
 const formConfig = ref<SnmpBaseConfiguration>({})
 const formErrors = ref<SnmpConfigFormErrors>({})
-const isMessageDialogVisible = ref(false)
+
+// whether this tab is the one shown, from the tab's owner: its help shows only then
+const props = defineProps<{
+  active: boolean
+}>()
+
+usePageHelp(DEFAULTS_HELP, { active: () => props.active })
 
 const parameters: ParameterConfig[] = [
   {
@@ -584,18 +567,10 @@ onMounted(() => {
 
     &.button-row {
       button.p-button {
-        font-size: 1rem;
         margin-right: 0.5rem;
         min-width: 8rem;
       }
     }
-  }
-
-  .info-icon {
-    font-size: 1.5em;
-    color: var(--p-text-color);
-    margin-left: 0.25em;
-    cursor: pointer;
   }
 
   .onms-col-4 {
@@ -609,15 +584,6 @@ onMounted(() => {
     display: flex;
     align-items: center;
     cursor: pointer;
-  }
-}
-
-.message-dialog-content-body {
-  max-width: 60em;
-  overflow-y: auto;
-
-  p {
-    margin-top: 1rem;
   }
 }
 </style>

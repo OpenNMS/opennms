@@ -1,63 +1,48 @@
 <template>
-  <div
-    v-if="notFoundMessage"
-    class="not-found-container"
-    data-test="threshold-edit-not-found"
-  >
-    <p>{{ notFoundMessage }}</p>
-    <OnmsButton
-      label="Go Back"
-      data-test="threshold-edit-not-found-back"
-      @click="emit('back')"
+  <div class="threshold-edit-page">
+    <PageHeader
+      :title="title"
+      :back="back"
+      :crumbs="crumbs"
     />
-  </div>
-  <div
-    v-else
-    class="main-content"
-  >
-    <div class="title">
-      <div class="header">
-        <div>
-          <OnmsButton
-            variant="text"
-            data-test="threshold-edit-back"
-            @click="emit('back')"
-          >
-            <OnmsIcon :icon="ArrowBack" />
-            Go Back
-          </OnmsButton>
-        </div>
-        <div>
-          <h3 data-test="threshold-edit-title">{{ title }}</h3>
-        </div>
-      </div>
+    <div
+      v-if="notFoundMessage"
+      class="not-found-container"
+      data-test="threshold-edit-not-found"
+    >
+      <p>{{ notFoundMessage }}</p>
+      <OnmsButton
+        label="Go Back"
+        data-test="threshold-edit-not-found-back"
+        @click="emit('back')"
+      />
     </div>
-    <div class="spacer"></div>
-    <div class="spacer"></div>
-    <div class="basic-info">
-      <div
-        class="section-content"
-        :class="{ wide }"
-      >
-        <h3>
-          {{ sectionTitle }}
-          <slot name="section-actions" />
-        </h3>
-        <slot />
-        <div class="spacer"></div>
-        <div class="action-container">
-          <OnmsButton
-            variant="outlined"
-            label="Cancel"
-            data-test="threshold-edit-cancel"
-            @click="emit('cancel')"
-          />
-          <OnmsButton
-            :label="saveLabel"
-            :disabled="saveDisabled"
-            data-test="threshold-edit-save"
-            @click="emit('save')"
-          />
+    <div
+      v-else
+      class="main-content"
+    >
+      <div class="basic-info">
+        <div
+          class="section-content"
+          :class="{ wide }"
+        >
+          <h3>{{ sectionTitle }}</h3>
+          <slot />
+          <div class="spacer"></div>
+          <div class="action-container">
+            <OnmsButton
+              variant="outlined"
+              label="Cancel"
+              data-test="threshold-edit-cancel"
+              @click="emit('cancel')"
+            />
+            <OnmsButton
+              :label="saveLabel"
+              :disabled="saveDisabled"
+              data-test="threshold-edit-save"
+              @click="emit('save')"
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -65,12 +50,16 @@
 </template>
 
 <script setup lang="ts">
-import { OnmsButton, OnmsIcon } from '@opennms/onms-ui'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import type { PageBack, PageCrumb } from '@/types'
+import { OnmsButton } from '@opennms/onms-ui'
 
-// Page shell shared by the threshold create/edit pages; mirrors the event configuration edit page.
+// Page shell shared by the threshold create/edit pages: the page header (Back to the parent, and the trail when
+// the page has a grandparent), then the form. `back` is emitted only by the not-found state's Go Back.
 defineProps<{
   title: string
+  back: PageBack
+  crumbs?: PageCrumb[]
   sectionTitle: string
   saveLabel: string
   saveDisabled?: boolean
@@ -88,24 +77,15 @@ const emit = defineEmits<{
 <style scoped lang="scss">
 @use '@/styles/onms-typography' as *;
 
+.threshold-edit-page {
+  padding: 1.25rem;
+}
+
 .main-content {
-  padding: 30px;
-  margin: 30px;
+  padding: 1.875rem;
 
   border-radius: 8px;
   background: var(--p-content-background);
-
-  .title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    .header {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-    }
-  }
 
   .basic-info {
     border-width: 1px;

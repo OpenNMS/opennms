@@ -2,7 +2,6 @@
   <HelpPage
     title="Documentation"
     subtitle="Guides and references for installing, running, and extending OpenNMS."
-    route="/documentation"
     :sections="sections"
   >
     <p v-if="loadFailed" class="docs-note" data-test="docs-unavailable">

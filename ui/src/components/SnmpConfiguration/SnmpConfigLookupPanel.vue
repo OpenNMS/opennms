@@ -6,12 +6,6 @@
 
     <div class="info-section">
       <span>Find the SNMP configuration that exists for a particular IP address.</span>
-      <OnmsIcon
-        :icon="InfoIcon"
-        class="info-icon"
-        @click="isMessageDialogVisible = true"
-        data-test="snmp-config-lookup-info-icon"
-      />
     </div>
     <div class="large-spacer"></div>
 
@@ -59,30 +53,13 @@
         </div>
       </div>
     </div>
-    <OnmsMessageDialog
-      :visible="isMessageDialogVisible"
-      maxHeight="22em"
-      maxWidth="50em"
-      title="SNMP Lookup"
-      @close="isMessageDialogVisible = false"
-    >
-      <template #content>
-        <div>
-          <p>The SNMP Configuration Lookup feature allows you to quickly find the SNMP configuration for a specific IP address.</p>
-          <p>Enter an IP address in the lookup field and choose a Monitoring Location, then click the *Lookup* button.
-          If you are not using Minions, then the Monitoring Location is always `Default`. If you are using Minions, then the Monitoring Location is determined by the Minion that is responsible for monitoring the IP address.</p>
-          <p>The SNMP configuration that applies to that IP address will then be displayed.</p>
-        </div>
-      </template>
-    </OnmsMessageDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsIcon, OnmsInputText, OnmsMessageDialog, OnmsSelect } from '@opennms/onms-ui'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
+import { OnmsButton, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
 import { ISelectItemType } from '@/types'
 import FormField from '@/components/Common/FormField.vue'
 import useSnackbar from '@/composables/useSnackbar'
@@ -101,7 +78,6 @@ const lookupIpAddress = ref('')
 const lookupConfig = ref<SnmpAgentConfig>()
 const lookupMonitoringLocation = ref<ISelectItemType>({ _text: DEFAULT_MONITORING_LOCATION, _value: DEFAULT_MONITORING_LOCATION })
 const isLoading = ref(false)
-const isMessageDialogVisible = ref(false)
 
 // lookup config response individual parameters to edit
 const ipAddress = ref('')
@@ -215,17 +191,6 @@ watch(() => props.autoLookupIpAddress, (ip) => {
 
   .info-section {
     margin-bottom: 1em;
-
-    .info-icon {
-      cursor: pointer;
-      font-size: 1.5em;
-      margin-left: 0.5em;
-      color: var(--p-primary-color);
-
-      &:hover {
-        opacity: 0.8;
-      }
-    }
   }
 
   .onms-row {

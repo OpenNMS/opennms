@@ -1,6 +1,6 @@
 <template>
   <div class="onms-ip-interface-lookup">
-    <h2>IP Interface</h2>
+    <PageHeader title="IP Interface" />
     <p v-if="state === 'loading'">Looking up IP interface {{ ipInterfaceId }}…</p>
     <IpInterfaceLookupMessage
       v-else
@@ -16,6 +16,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { until } from '@vueuse/core'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import IpInterfaceLookupMessage from '@/components/Nodes/IpInterfaces/IpInterfaceLookupMessage.vue'
 import { noAddressIfIndex } from '@/components/Nodes/utils'
 import { parsePositiveIntegerId } from '@/lib/ids'
@@ -104,6 +105,6 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
 .onms-ip-interface-lookup {
-  padding: 1.5em;
+  padding: 1.25rem;
 }
 </style>

@@ -34,6 +34,14 @@ const rowTypes = (wrapper: ReturnType<typeof mountPanel>['wrapper']) =>
   wrapper.findAllComponents(TargetRowEditor).map(row => row.props('row').type)
 
 describe('DestinationPathEditorPanel', () => {
+  it('Back names the Destination Paths list and closes the panel', async () => {
+    const { wrapper } = mountPanel()
+    const back = wrapper.find('[data-test=back-button]')
+    expect(back.attributes('aria-label')).toBe('Back to Destination Paths')
+    await back.trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
   it('re-infers target types once the group and role lists arrive', async () => {
     const { wrapper, store } = mountPanel()
     expect(rowTypes(wrapper)).toEqual(['user', 'user', 'user'])

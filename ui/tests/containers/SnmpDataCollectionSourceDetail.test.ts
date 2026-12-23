@@ -1,13 +1,15 @@
 import SnmpDataCollectionSourceDetail from '@/containers/SnmpDataCollectionSourceDetail.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useSnmpDataCollectionDetailStore } from '@/stores/snmpDataCollectionDetailStore'
 import { useSnmpDataCollectionStore } from '@/stores/snmpDataCollectionStore'
 import { SnmpCollectionSource } from '@/types/snmpDataCollection'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName, pageTitleOverride } from '@/composables/usePageTitle'
 import { nextTick } from 'vue'
+import { backLinkTo } from '../utils'
 
 // Hoisted so the service mock below can resolve the on-mount fetch to the same
 // source the tests assert against.
@@ -52,6 +54,7 @@ vi.mock('@/composables/useSnackbar', () => ({
 }))
 
 const stubs = {
+  RouterLink: RouterLinkStub,
   TableCard: { name: 'TableCard', template: '<div class="table-card-stub"><slot></slot></div>' },
   MibGroupsTable: { name: 'MibGroupsTable', template: '<div class="mib-groups-table-stub"></div>' },
   ResourceTypesTable: { name: 'ResourceTypesTable', template: '<div class="resource-types-table-stub"></div>' },
@@ -112,8 +115,8 @@ describe('SnmpDataCollectionSourceDetail.vue', () => {
 
   describe('Rendering (edit mode)', () => {
     it('renders the title and a status tag', () => {
-      expect(wrapper.text()).toContain('Source Details for Test Collection')
-      const tag = wrapper.find('[data-test="status-tag"]')
+      expect(wrapper.get('[data-test="page-title"]').text()).toBe('Source Details for Test Collection')
+      const tag = wrapper.find('.page-header-controls [data-test="status-tag"]')
       expect(tag.exists()).toBe(true)
       expect(tag.text()).toBe('Enabled')
     })
@@ -125,14 +128,19 @@ describe('SnmpDataCollectionSourceDetail.vue', () => {
       expect(wrapper.text()).toContain('Resource Types')
     })
 
-    it('shows the disable + delete actions for an enabled source', () => {
-      expect(wrapper.find('[data-test="disable-source"]').exists()).toBe(true)
-      expect(wrapper.find('[data-test="delete-source"]').exists()).toBe(true)
+    it('shows the disable + delete actions for an enabled source, in the header controls', () => {
+      expect(wrapper.find('.page-header-controls [data-test="disable-source"]').exists()).toBe(true)
+      expect(wrapper.find('.page-header-controls [data-test="delete-source"]').exists()).toBe(true)
     })
 
-    it('navigates back when the back button is clicked', async () => {
-      await wrapper.get('[data-test="back-button"]').trigger('click')
-      expect(mockPush).toHaveBeenCalledWith({ name: 'SNMP Data Collection' })
+    it('goes Back to SNMP Data Collection, its only parent, with no trail', () => {
+      const header = wrapper.findComponent(PageHeader)
+      expect(header.props('back')).toEqual({ label: 'SNMP Data Collection', to: { name: 'SNMP Data Collection' }})
+      expect(header.props('crumbs')).toBeUndefined()
+    })
+
+    it('links Back to SNMP Data Collection', () => {
+      expect(backLinkTo(wrapper)).toEqual({ name: 'SNMP Data Collection' })
     })
   })
 
@@ -201,6 +209,21 @@ describe('SnmpDataCollectionSourceDetail.vue', () => {
   })
 
   describe('page title', () => {
+    it('falls back to a plain title when no source is loaded', async () => {
+      store.selectedCollectionSource = null as any
+      await nextTick()
+
+      expect(wrapper.get('[data-test="page-title"]').text()).toBe('Source Details')
+    })
+
+    it('does not name the last source while the route\'s own source loads', async () => {
+      store.selectedCollectionSource = { ...mockCollectionSource, id: 2, name: 'Other Collection' }
+      await nextTick()
+
+      expect(wrapper.get('[data-test="page-title"]').text()).toBe('Source Details')
+      expect(pageItemName.value).toBeNull()
+    })
+
     it('puts the source name in the page title', () => {
       expect(pageItemName.value).toBe('Test Collection')
       expect(pageTitleOverride.value).toBeNull()

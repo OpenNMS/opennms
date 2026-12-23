@@ -1,18 +1,12 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
   <div class="manage-wsman-container">
-    <h1 class="page-title">Manage WS-Man</h1>
+    <PageHeader title="Manage WS-Man" flush />
     <WsmanReadinessBanner
       v-if="store.readiness"
       :readiness="store.readiness"
       :requisitionsUrl="requisitionsUrl"
       :runAction="runReadinessAction"
     />
-    <WsmanHelpPanel />
 
     <p v-if="store.loadError" class="error" data-test="load-error">
       Failed to load the WS-Man configuration. Check that <code>wsman-config.xml</code> is readable, then reload the page.
@@ -116,10 +110,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, markRaw, onMounted, ref } from 'vue'
 import { OnmsConfirmationDialog, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import WsmanDefaultsCard from '@/components/ManageWsman/WsmanDefaultsCard.vue'
 import WsmanDefaultsDialog from '@/components/ManageWsman/WsmanDefaultsDialog.vue'
 import WsmanDefinitionDialog from '@/components/ManageWsman/WsmanDefinitionDialog.vue'
@@ -130,12 +124,12 @@ import WsmanSystemDefinitionDialog from '@/components/ManageWsman/WsmanSystemDef
 import { DataCollectionKind, EditableObject, fileInput, remove } from '@/components/ManageWsman/wsmanDataCollectionForm'
 import WsmanDefinitionsTable from '@/components/ManageWsman/WsmanDefinitionsTable.vue'
 import { configToInput } from '@/components/ManageWsman/wsmanForm'
-import WsmanHelpPanel from '@/components/ManageWsman/WsmanHelpPanel.vue'
+import WsmanAbout from '@/components/ManageWsman/WsmanAbout.vue'
 import WsmanReadinessBanner from '@/components/ManageWsman/WsmanReadinessBanner.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
+import { providePageHelp } from '@/composables/usePageHelp'
 import { useMenuStore } from '@/stores/menuStore'
 import { useWsmanAdminStore } from '@/stores/wsmanAdminStore'
-import { BreadCrumb } from '@/types'
 import { WsmanCollectionInfo, WsmanGroupInfo, WsmanSystemDefinitionInfo } from '@/types/wsmanAdmin'
 
 const menuStore = useMenuStore()
@@ -172,12 +166,7 @@ const confirmReset = async () => {
   report(await withSpinner(() => store.resetDataCollection()))
 }
 
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-  { label: 'Manage WS-Man', to: '#', position: 'last' }
-])
+providePageHelp({ title: 'WS-Man', component: markRaw(WsmanAbout) })
 
 // Every visit reports a failed read, also when the last visit failed too (the
 // store outlives the page). The re-reads after a save are not toasted: the save's
@@ -293,13 +282,7 @@ const moveDefinition = async (index: number, delta: number) => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 0 2px 2rem 2px;
-}
-
-.page-title {
-  font-size: 1.4rem;
-  font-weight: 600;
-  margin: 0;
+  padding: 1.25rem;
 }
 
 .error {

@@ -18,8 +18,10 @@ const triggerHelp = () => fileEditorStore.setIsHelpOpen(false)
 </script>
 
 <style lang="scss" scoped>
+// The card's content height (--file-editor-height, set on the page), less the top bar and its
+// divider above the help (3.625rem) and 1.25rem, so the help ends a little above the editor.
 .help-bar {
-  height: calc(100vh - 200px);
+  height: calc(var(--file-editor-height) - 4.875rem);
   border: 1px solid var(--p-content-border-color);
   padding: 10px;
   overflow: auto;

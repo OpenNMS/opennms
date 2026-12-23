@@ -22,19 +22,26 @@
 
 
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useRoute } from 'vue-router'
 import ThresholdPackageDetail from '@/containers/ThresholdPackageDetail.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { pageItemName } from '@/composables/usePageTitle'
 import { getDefaultThreshdPackage, useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 
-vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { name: 'example1' }}),
-  useRouter: () => ({ push: vi.fn() }),
-  onBeforeRouteLeave: vi.fn()
-}))
+vi.mock('vue-router', async () => {
+  const { reactive } = await import('vue')
+  const route = reactive({ params: { name: 'example1' }})
+
+  return {
+    useRoute: () => route,
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+    onBeforeRouteLeave: vi.fn()
+  }
+})
 
 describe('ThresholdPackageDetail.vue', () => {
   let wrapper: VueWrapper<any>
@@ -45,6 +52,7 @@ describe('ThresholdPackageDetail.vue', () => {
 
   /** Mounts the page for package example1 while the store holds the given package, if any. */
   const mountWith = async (loaded: string | null) => {
+    ;(useRoute() as any).params.name = 'example1'
     const pinia = createTestingPinia({ stubActions: true })
     const store = useThreshdConfigurationStore()
     store.fetchPackage = vi.fn().mockResolvedValue({ success: true, message: '' })
@@ -55,11 +63,52 @@ describe('ThresholdPackageDetail.vue', () => {
     wrapper = mount(ThresholdPackageDetail, {
       global: {
         plugins: [PrimeVue, pinia],
-        stubs: { BreadCrumbs: true, PackageAddressEditor: true, PackageBasicsForm: true, PackageServicesTable: true, EmptyList: true }
+        stubs: { RouterLink: RouterLinkStub, PackageAddressEditor: true, PackageBasicsForm: true, PackageServicesTable: true, EmptyList: true }
       }
     })
     await flushPromises()
   }
+
+  it('titles the page with the package name, under the Threshold Configuration trail', async () => {
+    await mountWith('example1')
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('example1')
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Threshold Configuration', to: { name: 'Threshold Configuration', query: { tab: 'packages' }}},
+      { label: 'example1' }
+    ])
+    // a browse page: the trail, no Back
+    expect(header.props('back')).toBeUndefined()
+    expect(wrapper.find('[data-test="threshd-package-back"]').exists()).toBe(false)
+  })
+
+  it('titles the page generically until the route\'s package has loaded', async () => {
+    await mountWith('example2')
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('Threshold Package')
+    expect((header.props('crumbs') as Array<{ label: string }>).at(-1)!.label).toBe('Threshold Package')
+  })
+
+  it('follows a rename that moves the same page to the new name', async () => {
+    await mountWith('example1')
+
+    // a save renamed the package, and the page replaced its route with the new name
+    useThreshdConfigurationStore().loadedPackageName = 'renamed'
+    ;(useRoute() as any).params.name = 'renamed'
+    await flushPromises()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('renamed')
+    expect((header.props('crumbs') as Array<{ label: string }>).at(-1)!.label).toBe('renamed')
+  })
+
+  it('puts Save package in the header controls', async () => {
+    await mountWith('example1')
+
+    expect(wrapper.get('.page-header-controls [data-test="threshd-package-save"]').text()).toBe('Save package')
+  })
 
   it('puts the package name in the page title', async () => {
     await mountWith('example1')

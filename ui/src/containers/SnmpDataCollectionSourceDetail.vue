@@ -1,46 +1,25 @@
 <template>
-  <div
-    class="snmp-data-collection-detail-container"
-    v-if="store.selectedCollectionSource"
-  >
-    <div class="header">
-      <div class="title-container">
-        <div class="back">
-          <OnmsButton
-            variant="text"
-            class="back-button"
-            data-test="back-button"
-            @click="router.push({ name: 'SNMP Data Collection' })"
-          >
-            <OnmsIcon :icon="ArrowBack" />
-            Go Back
-          </OnmsButton>
-        </div>
-        <div class="title">
-          <h1>{{ isCreateMode ? 'Create New Source' : `Source Details for ${store.selectedCollectionSource.name}` }}</h1>
-        </div>
-        <div
-          v-if="!isCreateMode"
-          class="tag"
-        >
-          <OnmsTag
-            v-if="store.selectedCollectionSource.enabled"
-            class="enabled-tag"
-            value="Enabled"
-            data-test="status-tag"
-          />
-          <OnmsTag
-            v-if="!store.selectedCollectionSource.enabled"
-            class="disabled-tag"
-            value="Disabled"
-            data-test="status-tag"
-          />
-        </div>
-      </div>
-      <div
-        v-if="!isCreateMode"
-        class="action-container"
+  <div class="snmp-data-collection-source-detail">
+    <PageHeader
+      :title="heading"
+      :back="{ label: 'SNMP Data Collection', to: { name: 'SNMP Data Collection' } }"
+    >
+      <template
+        v-if="store.selectedCollectionSource && !isCreateMode"
+        #controls
       >
+        <OnmsTag
+          v-if="store.selectedCollectionSource.enabled"
+          class="enabled-tag"
+          value="Enabled"
+          data-test="status-tag"
+        />
+        <OnmsTag
+          v-if="!store.selectedCollectionSource.enabled"
+          class="disabled-tag"
+          value="Disabled"
+          data-test="status-tag"
+        />
         <OnmsButton
           v-if="!store.selectedCollectionSource.enabled"
           variant="outlined"
@@ -62,155 +41,156 @@
           data-test="delete-source"
           @click="openDeleteCollectionSourceDialog(store.selectedCollectionSource)"
         />
-      </div>
-    </div>
-    <TableCard class="content">
-      <div
-        class="config-details-box"
-        data-test="config-box"
-      >
-        <div class="header">Source Details</div>
-        <div class="config-row">
-          <div class="config-field">
-            <span class="field-label">Source:</span>
-            <div
-              v-if="isCreateMode"
-              class="source-name-input"
-            >
-              <OnmsInputText
-                v-model="localSourceName"
-                :invalid="!!sourceNameError"
-                placeholder="Source Name"
-                data-test="source-name-input"
-                fluid
-              />
-              <small
-                v-if="sourceNameError"
-                class="field-error"
-              >{{ sourceNameError }}</small>
-            </div>
-            <span
-              v-else
-              class="field-value"
-            >{{ store.selectedCollectionSource.name }}</span>
-          </div>
-          <div class="config-field">
-            <span class="field-label">Uploaded By:</span>
-            <span class="field-value">{{ store.selectedCollectionSource.uploadedBy }}</span>
-          </div>
-        </div>
-        <div class="config-row">
-          <div class="config-field">
-            <span class="field-label">Creation Date:</span>
-            <span class="field-value">{{ store.selectedCollectionSource.createdTime &&
-              format(store.selectedCollectionSource.createdTime, 'MM/dd/yyyy') }}</span>
-          </div>
-          <div class="config-field">
-            <span class="field-label">Last Modified Date:</span>
-            <span class="field-value">{{ store.selectedCollectionSource.lastModified &&
-              format(store.selectedCollectionSource.lastModified, 'MM/dd/yyyy') }}</span>
-          </div>
-        </div>
-        <div class="config-row">
-          <div class="config-field">
-            <span class="field-label">Profiles:</span>
-            <div class="profiles-field-content">
-              <span class="field-value profiles-chips">
-                <OnmsChip
-                  v-for="profile in drawerProfiles"
-                  :key="profile.id"
-                  :label="profile.name"
+      </template>
+    </PageHeader>
+    <div
+      class="snmp-data-collection-detail-container"
+      v-if="store.selectedCollectionSource"
+    >
+      <TableCard class="content">
+        <div
+          class="config-details-box"
+          data-test="config-box"
+        >
+          <div class="header">Source Details</div>
+          <div class="config-row">
+            <div class="config-field">
+              <span class="field-label">Source:</span>
+              <div
+                v-if="isCreateMode"
+                class="source-name-input"
+              >
+                <OnmsInputText
+                  v-model="localSourceName"
+                  :invalid="!!sourceNameError"
+                  placeholder="Source Name"
+                  data-test="source-name-input"
+                  fluid
                 />
-                <span
-                  v-if="drawerProfiles.length === 0"
-                  class="no-profiles-text"
-                >None</span>
-              </span>
+                <small
+                  v-if="sourceNameError"
+                  class="field-error"
+                >{{ sourceNameError }}</small>
+              </div>
               <span
-                v-if="isCreateMode && profilesError"
-                class="profiles-error"
-              >{{ profilesError }}</span>
+                v-else
+                class="field-value"
+              >{{ store.selectedCollectionSource.name }}</span>
+            </div>
+            <div class="config-field">
+              <span class="field-label">Uploaded By:</span>
+              <span class="field-value">{{ store.selectedCollectionSource.uploadedBy }}</span>
             </div>
           </div>
-          <div class="config-field">
-            <OnmsButton
-              variant="outlined"
-              class="edit-profiles-btn"
-              data-test="edit-profiles-button"
-              @click="isProfilesDrawerVisible = true"
-            >Edit Profiles...<i class="pi pi-pen-to-square" /></OnmsButton>
+          <div class="config-row">
+            <div class="config-field">
+              <span class="field-label">Creation Date:</span>
+              <span class="field-value">{{ store.selectedCollectionSource.createdTime &&
+                format(store.selectedCollectionSource.createdTime, 'MM/dd/yyyy') }}</span>
+            </div>
+            <div class="config-field">
+              <span class="field-label">Last Modified Date:</span>
+              <span class="field-value">{{ store.selectedCollectionSource.lastModified &&
+                format(store.selectedCollectionSource.lastModified, 'MM/dd/yyyy') }}</span>
+            </div>
+          </div>
+          <div class="config-row">
+            <div class="config-field">
+              <span class="field-label">Profiles:</span>
+              <div class="profiles-field-content">
+                <span class="field-value profiles-chips">
+                  <OnmsChip
+                    v-for="profile in drawerProfiles"
+                    :key="profile.id"
+                    :label="profile.name"
+                  />
+                  <span
+                    v-if="drawerProfiles.length === 0"
+                    class="no-profiles-text"
+                  >None</span>
+                </span>
+                <span
+                  v-if="isCreateMode && profilesError"
+                  class="profiles-error"
+                >{{ profilesError }}</span>
+              </div>
+            </div>
+            <div class="config-field">
+              <OnmsButton
+                variant="outlined"
+                class="edit-profiles-btn"
+                data-test="edit-profiles-button"
+                @click="isProfilesDrawerVisible = true"
+              >Edit Profiles...<i class="pi pi-pen-to-square" /></OnmsButton>
+            </div>
           </div>
         </div>
-      </div>
-      <div
-        v-if="!isCreateMode"
-        class="tab-container"
-      >
-        <OnmsTabs
-          class="tabs"
-          v-model:value="store.activeTab">
-          <OnmsTabList>
-            <OnmsTab :value="0">System Definitions</OnmsTab>
-            <OnmsTab :value="1">MIB Groups</OnmsTab>
-            <OnmsTab :value="2">Resource Types</OnmsTab>
-          </OnmsTabList>
-          <OnmsTabPanels>
-            <OnmsTabPanel :value="0">
-              <SystemDefinitionsTable />
-            </OnmsTabPanel>
-            <OnmsTabPanel :value="1">
-              <MibGroupsTable />
-            </OnmsTabPanel>
-            <OnmsTabPanel :value="2">
-              <ResourceTypesTable />
-            </OnmsTabPanel>
-          </OnmsTabPanels>
-        </OnmsTabs>
-      </div>
-      <div
-        v-if="isCreateMode"
-        class="create-action-row"
-      >
-        <OnmsButton
-          data-test="create-source-button"
-          label="Create Source"
-          @click="onSaveSource"
-        />
-      </div>
-    </TableCard>
-  </div>
-  <div
-    v-else
-    class="not-found-container"
-  >
-    <p>No data found.</p>
-    <OnmsButton
-      label="Go Back"
-      @click="router.push({ name: 'SNMP Data Collection' })"
+        <div
+          v-if="!isCreateMode"
+          class="tab-container"
+        >
+          <OnmsTabs
+            class="tabs"
+            v-model:value="store.activeTab">
+            <OnmsTabList>
+              <OnmsTab :value="0">System Definitions</OnmsTab>
+              <OnmsTab :value="1">MIB Groups</OnmsTab>
+              <OnmsTab :value="2">Resource Types</OnmsTab>
+            </OnmsTabList>
+            <OnmsTabPanels>
+              <OnmsTabPanel :value="0">
+                <SystemDefinitionsTable />
+              </OnmsTabPanel>
+              <OnmsTabPanel :value="1">
+                <MibGroupsTable />
+              </OnmsTabPanel>
+              <OnmsTabPanel :value="2">
+                <ResourceTypesTable />
+              </OnmsTabPanel>
+            </OnmsTabPanels>
+          </OnmsTabs>
+        </div>
+        <div
+          v-if="isCreateMode"
+          class="create-action-row"
+        >
+          <OnmsButton
+            data-test="create-source-button"
+            label="Create Source"
+            @click="onSaveSource"
+          />
+        </div>
+      </TableCard>
+    </div>
+    <div
+      v-else
+      class="not-found-container"
+    >
+      <p>No data found.</p>
+    </div>
+    <DeleteConfirmationDialog
+      :visible="isDeleteDialogVisible"
+      :selected="selectedCollectionSource"
+      :type="'source'"
+      @close="closeDeleteCollectionSourceDialog"
+      @confirm="deleteCollectionSource"
+    />
+    <SnmpDataCollectionChangeStatusDialog
+      :visible="isChangeStatusDialogVisible"
+      :selected="selectedCollectionSource"
+      type="source"
+      :status="selectedCollectionSource?.enabled ? 'Disable' : 'Enable'"
+      @close="closeChangeStatusDialog"
+      @confirm="changeCollectionSourceStatus"
+    />
+    <SnmpDataCollectionSourceProfilesDrawer
+      :visible="isProfilesDrawerVisible"
+      :source-name="store.selectedCollectionSource?.name ?? ''"
+      :profiles="drawerProfiles"
+      @close="isProfilesDrawerVisible = false"
+      @saved="onProfilesSaved"
     />
   </div>
-  <DeleteConfirmationDialog
-    :visible="isDeleteDialogVisible"
-    :selected="selectedCollectionSource"
-    :type="'source'"
-    @close="closeDeleteCollectionSourceDialog"
-    @confirm="deleteCollectionSource"
-  />
-  <SnmpDataCollectionChangeStatusDialog
-    :visible="isChangeStatusDialogVisible"
-    :selected="selectedCollectionSource"
-    type="source"
-    :status="selectedCollectionSource?.enabled ? 'Disable' : 'Enable'"
-    @close="closeChangeStatusDialog"
-    @confirm="changeCollectionSourceStatus"
-  />
-  <SnmpDataCollectionSourceProfilesDrawer
-    :visible="isProfilesDrawerVisible"
-    :source-name="store.selectedCollectionSource?.name ?? ''"
-    :profiles="drawerProfiles"
-    @close="isProfilesDrawerVisible = false"
-    @saved="onProfilesSaved"
-  />
 </template>
 
 <script setup lang="ts">
@@ -219,6 +199,7 @@ import { useRoute, useRouter } from 'vue-router'
 import usePageTitle from '@/composables/usePageTitle'
 
 import TableCard from '@/components/Common/TableCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import DeleteConfirmationDialog from '@/components/SnmpDataCollection/Dialog/DeleteConfirmationDialog.vue'
 import SnmpDataCollectionChangeStatusDialog from '@/components/SnmpDataCollection/Dialog/SnmpDataCollectionChangeStatusDialog.vue'
 import MibGroupsTable from '@/components/SnmpDataCollection/SnmpDataCollectionSourceDetail/MibGroupsTable.vue'
@@ -232,8 +213,7 @@ import { useSnmpDataCollectionDetailStore } from '@/stores/snmpDataCollectionDet
 import { useSnmpDataCollectionStore } from '@/stores/snmpDataCollectionStore'
 import { CreateEditMode } from '@/types'
 import { SnmpCollectionProfile, SnmpCollectionSource } from '@/types/snmpDataCollection'
-import { OnmsButton, OnmsChip, OnmsIcon, OnmsInputText, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs, OnmsTag } from '@opennms/onms-ui'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import { OnmsButton, OnmsChip, OnmsInputText, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs, OnmsTag } from '@opennms/onms-ui'
 import { format } from 'date-fns-tz'
 
 const router = useRouter()
@@ -250,11 +230,20 @@ const mode = ref<CreateEditMode>(CreateEditMode.Edit)
 const isCreateMode = computed(() => mode.value === CreateEditMode.Create)
 
 // Only the route's own source: the store outlives the page and still holds the last one until the fetch lands.
-usePageTitle(() => {
+const loadedName = computed(() => {
   const source = store.selectedCollectionSource
 
   return !isCreateMode.value && source && String(source.id) === String(route.params.id) ? source.name : null
-}, () => isCreateMode.value ? 'Create SNMP Data Collection Source' : null)
+})
+
+const heading = computed(() => {
+  if (isCreateMode.value) {
+    return 'Create New Source'
+  }
+  return loadedName.value ? `Source Details for ${loadedName.value}` : 'Source Details'
+})
+
+usePageTitle(() => loadedName.value, () => isCreateMode.value ? 'Create SNMP Data Collection Source' : null)
 const localSourceName = ref('')
 const sourceNameError = ref('')
 const profilesError = ref('')
@@ -461,62 +450,32 @@ watch(() => route.params.id, (id: string | string[]) => {
 @import '@/styles/onms-typography';
 @import "@/styles/onms-tokens";
 
-.snmp-data-collection-detail-container {
-  margin: 0 auto;
-  padding: 45px;
+// the status tag sits in the page header's controls, in this page's scope
+.enabled-tag {
+  margin: 0 !important;
+  border-radius: 4px;
+  background-color: #0B720C1F;
 
-  .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 20px 0px;
-
-    .title-container {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-
-      .title {
-        h1 {
-          @include onms-headline1;
-          margin: 0;
-        }
-      }
-
-      .tag {
-        .enabled-tag {
-          margin: 0 !important;
-          border-radius: 4px;
-          background-color: #0B720C1F;
-
-          :deep(.p-tag-label) {
-            color: #0B720C !important;
-          }
-        }
-
-        .disabled-tag {
-          margin: 0 !important;
-          border-radius: 4px;
-          background-color: #7575751F;
-
-          :deep(.p-tag-label) {
-            color: #757575 !important;
-          }
-        }
-      }
-    }
-
-    .action-container {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-
-      button {
-        margin: 0;
-      }
-    }
+  :deep(.p-tag-label) {
+    color: #0B720C !important;
   }
+}
 
+.disabled-tag {
+  margin: 0 !important;
+  border-radius: 4px;
+  background-color: #7575751F;
+
+  :deep(.p-tag-label) {
+    color: #757575 !important;
+  }
+}
+
+.snmp-data-collection-source-detail {
+  padding: 1.25rem;
+}
+
+.snmp-data-collection-detail-container {
   .content {
     margin-top: 10px;
     padding: 25px;

@@ -1,9 +1,5 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
+  <PageHeader title="Resource Graphs" />
   <div class="onms-row">
     <div class="onms-col-3">
       <ResourceList @select="onSelect" />
@@ -15,33 +11,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import ResourceList from '@/components/Resources/ResourceList.vue'
 import NodeResourceList from '@/components/Resources/NodeResourceList.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
-import { useMenuStore } from '@/stores/menuStore'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { pickerLocation, readQueryList } from '@/lib/resourceGraphLinks'
 import { useResourceStore } from '@/stores/resourceStore'
-import { BreadCrumb } from '@/types'
 
-const menuStore = useMenuStore()
 const resourceStore = useResourceStore()
 const route = useRoute()
 const router = useRouter()
 
 // The node named in ?node, when it could not be loaded.
 const notFoundNode = ref<string | undefined>(undefined)
-
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Resource Graphs', to: '#', position: 'last' }
-  ]
-})
 
 onMounted(() => {
   resourceStore.getResources()

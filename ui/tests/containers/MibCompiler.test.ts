@@ -21,11 +21,10 @@
 ///
 
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MibCompiler from '@/containers/MibCompiler.vue'
-import { useMenuStore } from '@/stores/menuStore'
 
 const { service, showSnackBarMock } = vi.hoisted(() => ({
   service: {
@@ -47,12 +46,11 @@ vi.mock('vue-router', () => ({
 
 const mountPage = () => {
   const pinia = createTestingPinia({ stubActions: false })
-  useMenuStore(pinia).mainMenu = { homeUrl: '/opennms' } as never
   return mount(MibCompiler, {
     global: {
       plugins: [pinia, PrimeVue],
       stubs: {
-        BreadCrumbs: true,
+        RouterLink: RouterLinkStub,
         UploadMibFiles: true,
         MibFilesTable: true,
         MibFileViewerDrawer: true,

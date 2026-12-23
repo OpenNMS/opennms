@@ -1,7 +1,7 @@
 import OpenAPI from '@/containers/OpenAPI.vue'
 import { useAppStore } from '@/stores/appStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, VueWrapper, RouterLinkStub } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import Tab from 'primevue/tab'
@@ -81,7 +81,7 @@ const mountPage = async (options: {
     attachTo: document.body,
     global: {
       plugins: [pinia, PrimeVue],
-      stubs: { BreadCrumbs: true }
+      stubs: { RouterLink: RouterLinkStub }
     }
   })
 

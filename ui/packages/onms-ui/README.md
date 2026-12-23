@@ -78,7 +78,9 @@ Other tranche-2 notes:
   (`{ item, props }`); `props.action` is a render-binding object owned by
   PrimeVue, not OpenNMS vocabulary. This is accepted seam leakage (documented
   here rather than wrapped) because re-shaping it would mean re-implementing
-  PrimeVue's internal item-binding logic for no behavioral gain.
+  PrimeVue's internal item-binding logic for no behavioral gain. It emits
+  `show` and `hide` (added later, NMS-20740) as a popup opens and closes, so
+  the button that opens it can keep its `aria-expanded` in step.
 - **`OnmsInputNumber`**'s `inputProps` (plain DOM attrs for the inner
   `<input>`, e.g. `data-test`/`aria-label`) has no matching prop on PrimeVue
   4.5.5's `InputNumber` — it doesn't exist there. Internally it's routed
@@ -149,6 +151,11 @@ OnmsMultiSelect, `showButtons` + `buttonLayout` on OnmsInputNumber,
 and `completeOnFocus` on OnmsAutoComplete. Each keeps PrimeVue's own default
 when unset.
 
+`filter` on OnmsSelect was added later (NMS-20754, 0.7.0) for the node selector
+of the Flow Graphs page: a text box in the list that narrows the options. The
+filter text is cleared each time the list closes, so the selected option is
+always in the list when the value changes from outside the control.
+
 Where these diverge from PrimeVue, deliberately:
 
 - **`OnmsSelectButton`** defaults `allowEmpty` to `false`, since a segmented
@@ -201,6 +208,12 @@ Where these diverge from PrimeVue, deliberately:
   The icon gets `onms-toggle-button-icon` plus `--on` / `--off`, and the
   wrapper leaves its color to the consumer. `change` emits the new value, not
   the DOM event, matching `OnmsSelectButton`.
+- **`OnmsTogglePanel`** (added later, NMS-20368) is a collapsible `OnmsPanel`
+  driven by `v-model:collapsed`, with an optional `header` string or `#header`
+  slot. It is always toggleable, and clicking anywhere on its shaded header
+  toggles it, not just the chevron (a click on the chevron itself toggles once,
+  not twice). It takes no `unsafePt`: it is the real component for what the
+  app's old `TogglePanel` did through that escape hatch.
 
 ## Icons
 

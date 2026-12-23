@@ -1,21 +1,5 @@
 <template>
   <TableCard class="users-table">
-    <div class="header">
-      <div class="card-title">Users</div>
-      <div class="header-actions">
-        <OnmsButton
-          variant="outlined"
-          label="Add New User"
-          icon="pi pi-plus"
-          data-test="add-user-button"
-          @click="openEditor(null)"
-        />
-        <AboutDialogButton title="Users">
-          <UsersAbout />
-        </AboutDialogButton>
-      </div>
-    </div>
-
     <OnmsSearchInput
       v-if="store.users.length"
       v-model="filter"
@@ -42,22 +26,22 @@
         sortable
       >
         <template #body="{ data }">
-          <span class="user-id">{{ data.userId }}</span>
-          <OnmsTag
-            v-if="isProtected(data.userId)"
-            value="system"
-            severity="secondary"
-            class="system-tag"
-            v-onms-tooltip.top="'System account: cannot be deleted or renamed'"
-          />
-          <OnmsTag
-            v-if="data.readOnly"
-            value="read-only"
-            severity="secondary"
-            class="system-tag"
-            data-test="read-only-tag"
-            v-onms-tooltip.top="'This user cannot change anything in the web console'"
-          />
+          <div class="user-id-cell">
+            <span class="user-id">{{ data.userId }}</span>
+            <OnmsTag
+              v-if="isProtected(data.userId)"
+              value="system"
+              severity="secondary"
+              v-onms-tooltip.top="'System account: cannot be deleted or renamed'"
+            />
+            <OnmsTag
+              v-if="data.readOnly"
+              value="read-only"
+              severity="secondary"
+              data-test="read-only-tag"
+              v-onms-tooltip.top="'This user cannot change anything in the web console'"
+            />
+          </div>
         </template>
       </OnmsColumn>
       <OnmsColumn
@@ -69,10 +53,6 @@
         field="email"
         header="Email"
         sortable
-      />
-      <OnmsColumn
-        field="pagerEmail"
-        header="Pager Email"
       />
       <OnmsColumn header="Comments">
         <template #body="{ data }">
@@ -86,16 +66,31 @@
       </OnmsColumn>
       <OnmsColumn header="Roles">
         <template #body="{ data }">
-          <span class="roles">{{ (data.roles ?? []).join(', ') || '--' }}</span>
+          <div
+            v-if="data.roles?.length"
+            class="roles"
+            data-test="user-roles"
+          >
+            <OnmsTag
+              v-for="role in data.roles"
+              :key="role"
+              :value="role"
+            />
+          </div>
+          <span v-else>--</span>
         </template>
       </OnmsColumn>
-      <OnmsColumn header="Actions">
+      <OnmsColumn
+        header="Actions"
+        class="actions-column"
+      >
         <template #body="{ data }">
           <div class="action-container">
             <OnmsIconButton
               :icon="Edit"
               :title="`Edit ${data.userId}`"
               :aria-label="`Edit ${data.userId}`"
+              class="row-action"
               data-test="edit-user-button"
               @click="openEditor(data)"
             />
@@ -105,6 +100,7 @@
               :disabled="isProtected(data.userId)"
               :title="`Delete ${data.userId}`"
               :aria-label="`Delete ${data.userId}`"
+              class="row-action"
               data-test="delete-user-button"
               @click="askDelete(data)"
             />
@@ -112,6 +108,7 @@
               :icon="MoreVert"
               title="More actions"
               :aria-label="`More actions for ${data.userId}`"
+              class="row-action"
               data-test="user-actions-menu-button"
               @click="toggleRowMenu($event, data)"
             />
@@ -170,14 +167,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
+import { OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
 
-import AboutDialogButton from '@/components/Common/AboutDialogButton.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
 import UserPasswordDialog from '@/components/ManageUsers/UserPasswordDialog.vue'
 import UserRenameDialog from '@/components/ManageUsers/UserRenameDialog.vue'
-import UsersAbout from '@/components/ManageUsers/UsersAbout.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useAdminWriteFeedback from '@/composables/useAdminWriteFeedback'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
@@ -286,35 +281,28 @@ const cancelDelete = () => {
   padding: 25px;
 }
 
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.card-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+// headers stay on one line
+.users-table :deep(thead th) {
+  white-space: nowrap;
 }
 
 .user-id {
   font-weight: 600;
 }
 
-.system-tag {
-  margin-left: 0.5rem;
+// the id and its tags stay on one line: the column takes their width rather than the roles taking it
+.user-id-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
 }
 
+// one tag per role, wrapping, so a user with many roles makes the row taller, not the column wider
 .roles {
-  font-size: 0.875rem;
-  color: var(--p-text-muted-color);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
 .users-filter {
@@ -323,18 +311,28 @@ const cancelDelete = () => {
   max-width: 24rem;
 }
 
+// a long comment is cut off at about 30 characters; the tooltip has all of it
 .comments {
   display: inline-block;
-  max-width: 16rem;
+  max-width: 30ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: bottom;
 }
 
+// the three row actions stay on one line, in a column no wider than they need
+.users-table :deep(.actions-column) {
+  width: 1%;
+}
+
 .action-container {
   display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
+}
+
+.row-action {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
 }
 </style>

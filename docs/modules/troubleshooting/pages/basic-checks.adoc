@@ -1,0 +1,122 @@
+
+= Basic Checks
+:description: First checks to run when OpenNMS {page-component-title} is not behaving as expected: service status, configuration validation, log files, the Karaf shell, and what to collect for support.
+
+This section describes the checks that apply to most problems, and the information to collect before you ask for help.
+
+[[check-running]]
+== Check that {page-component-title} is running
+
+[source, console]
+----
+systemctl status opennms -l
+${OPENNMS_HOME}/bin/opennms -v status
+journalctl -u opennms
+----
+
+`opennms -v status` lists each daemon and its state, which shows whether the whole service or a single daemon is affected.
+
+Startup can take several minutes.
+It is finished when `$\{OPENNMS_HOME}/logs/manager.log` contains the line `Startup complete`.
+
+[[check-restart]]
+== Restart in the right order
+
+[source, console]
+----
+systemctl restart opennms
+tail -f ${OPENNMS_HOME}/logs/manager.log
+----
+
+Stop {page-component-title} before you stop PostgreSQL, and start PostgreSQL before you start {page-component-title}.
+See xref:operation:deep-dive/admin/restart.adoc[] for the order to use when other components are involved.
+
+IMPORTANT: If {page-component-title} is unresponsive or uses an unusual amount of CPU, collect thread dumps before you restart (see xref:resources.adoc#resources-cpu[High CPU or an unresponsive system]).
+A restart usually removes the evidence of the cause.
+
+[[check-config]]
+== Validate the configuration
+
+Run the configuration tester after you edit configuration files and before you restart:
+
+[source, console]
+${OPENNMS_HOME}/bin/config-tester -a
+
+See xref:other-issues.adoc#xml-errors[XML configuration errors] if a file fails validation.
+
+[[check-logs]]
+== Check the logs
+
+Log files are in `$\{OPENNMS_HOME}/logs`.
+
+[options="header" cols="1,2"]
+|===
+| Log file
+| Contents
+
+| `manager.log`, `output.log`
+| Startup and shutdown.
+
+| `karaf.log`
+| Karaf container, OSGi features, and plugins.
+
+| `web.log`, `jetty-server.log`
+| Web UI and login.
+
+| `collectd.log`, `instrumentation.log`
+| Data collection.
+
+| `queued.log`
+| Queued writes to RRD files, including write errors and queue statistics.
+
+| `poller.log`
+| Service polling and outages.
+
+| `trapd.log`, `syslogd.log`, `eventd.log`, `alarmd.log`
+| Traps, syslog messages, events, and alarms.
+
+| `provisiond.log`
+| Requisition imports and node scans.
+
+| `ipc.log`
+| Communication with Minions and the message broker.
+
+| `notifd.log`
+| Notifications.
+
+| `vacuumd.log`
+| Scheduled database cleanup.
+|===
+
+On a Minion, check `$\{MINION_HOME}/data/log/karaf.log`.
+
+To get more detail, set a single component to `DEBUG` as described in xref:log-information.adoc[], reproduce the problem, and then restore the previous level.
+`DEBUG` logging on a busy daemon such as collectd can slow that daemon down enough to cause problems of its own.
+
+[[check-karaf]]
+== Run the health check
+
+Connect to the Karaf shell and run the health check:
+
+.Connect to the Karaf shell on the core server
+[source, console]
+ssh -p 8101 admin@localhost
+
+.Connect to the Karaf shell on a Minion
+[source, console]
+ssh -p 8201 admin@localhost
+
+.Run the health check
+[source, karaf]
+opennms:health-check
+
+[[check-support]]
+== Information to collect for support
+
+A support request is usually resolved faster when it includes the following:
+
+* The {page-component-title}, Minion, and Java versions (`rpm -qa | grep -iE 'opennms|meridian|minion|java'` or `dpkg -l | grep -iE 'opennms|meridian|minion|java'`).
+* An archive of `$\{OPENNMS_HOME}/etc` and `$\{OPENNMS_HOME}/logs`, and of `$\{MINION_HOME}/etc` and `$\{MINION_HOME}/data/log` if a Minion is involved.
+* The output of `df -h` and `free -g`.
+* What changed before the problem started (for example, operating system patches, a Java update, or configuration edits), and whether a restart has been tried.
+* Thread dumps, if the problem is a hang or high CPU usage.

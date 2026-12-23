@@ -1,41 +1,36 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="graph-collection-view">
+    <PageHeader
+      :title="title"
+      :crumbs="crumbs"
+    >
+      <!-- the collection's own actions, once it has loaded and has one to show -->
+      <template
+        v-if="collection && (collection.graphs.length || canEdit)"
+        #controls
+      >
+        <OnmsIconButton
+          v-if="collection.graphs.length"
+          variant="outlined"
+          :icon="PdfIcon"
+          iconSize="1rem"
+          tooltip="Download the graphs of this collection as a PDF"
+          tooltipPosition="bottom"
+          data-test="gc-pdf-download"
+          @click="downloadPdf"
+        />
+        <router-link v-if="isStored && canEdit" :to="`/graph-collections/${id}/edit`">
+          <OnmsButton label="Customize" data-test="gc-customize" />
+        </router-link>
+        <router-link v-if="!isStored && canEdit" :to="saveAsRoute">
+          <OnmsButton label="Save as collection" data-test="gc-save-as" />
+        </router-link>
+      </template>
+    </PageHeader>
     <TableCard>
-      <div class="header">
-        <div class="title-block">
-          <div class="card-title" data-test="gc-view-title">{{ collection?.title ?? 'Graph Collection' }}</div>
-          <div v-if="collection && !collection.graphs.length" class="subtitle" data-test="gc-no-graphs">
-            There are no graphs in this collection.
-          </div>
-        </div>
-        <div class="header-actions">
-          <OnmsIconButton
-            v-if="collection?.graphs.length"
-            variant="outlined"
-            :icon="PdfIcon"
-            iconSize="1rem"
-            tooltip="Download the graphs of this collection as a PDF"
-            tooltipPosition="bottom"
-            data-test="gc-pdf-download"
-            @click="downloadPdf"
-          />
-          <router-link v-if="isStored" to="/graph-collections">
-            <OnmsButton variant="outlined" label="All collections" data-test="gc-back" />
-          </router-link>
-          <router-link v-if="isStored && canEdit" :to="`/graph-collections/${id}/edit`">
-            <OnmsButton label="Customize" data-test="gc-customize" />
-          </router-link>
-          <router-link v-if="!isStored && canEdit && collection" :to="saveAsRoute">
-            <OnmsButton label="Save as collection" data-test="gc-save-as" />
-          </router-link>
-        </div>
-      </div>
+      <p v-if="collection && !collection.graphs.length" class="subtitle" data-test="gc-no-graphs">
+        There are no graphs in this collection.
+      </p>
 
       <p v-if="loadError" class="error" data-test="load-error">
         {{ loadError }}
@@ -95,9 +90,9 @@ import usePageTitle from '@/composables/usePageTitle'
 import { OnmsButton, OnmsIconButton, OnmsSelect, useOnmsToast } from '@opennms/onms-ui'
 import PdfIcon from '@opennms/onms-ui/icons/file/Pdf.vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { exportGraphsToPdf } from '@/components/Resources/utils/graphExport'
 import GraphCollectionGrid from '@/components/GraphCollections/GraphCollectionGrid.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
@@ -108,8 +103,7 @@ import {
   getResolvedSyntheticGraphCollection
 } from '@/services/graphCollectionsService'
 import { useGraphStore } from '@/stores/graphStore'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
+import { PageCrumb } from '@/types'
 import {
   GraphCollectionTimespan,
   ResolveOptions,
@@ -134,7 +128,6 @@ const NONE = 'none'
 const route = useRoute()
 const router = useRouter()
 const graphStore = useGraphStore()
-const menuStore = useMenuStore()
 const { withSpinner } = useActionFeedback()
 const { readOnlyRole, rolesAreLoaded } = useRole()
 
@@ -174,10 +167,11 @@ const saveAsRoute = computed(() => {
   return { path: '/graph-collections/new', query: { [param]: props.source ?? '' }}
 })
 
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
-  { label: 'Graph Collections', to: '/graph-collections' },
-  { label: collection.value?.title ?? 'View', to: '#', position: 'last' }
+const title = computed(() => collection.value?.title ?? 'Graph Collection')
+
+const crumbs = computed<PageCrumb[]>(() => [
+  { label: 'Graph Collections', to: { name: 'GraphCollections' }},
+  { label: title.value }
 ])
 
 const queryValue = (name: string): string | null => {
@@ -281,33 +275,14 @@ watch(() => [props.id, props.kind, props.source, route.query.timespan, route.que
 
 <style scoped lang="scss">
 .graph-collection-view {
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
 
   :deep(.table-card) {
     padding: 1.5rem;
   }
 
-  .header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.5rem;
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .card-title {
-    font-size: 1.25rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-
   .subtitle {
+    margin: 0 0 0.5rem 0;
     color: var(--p-text-muted-color);
   }
 

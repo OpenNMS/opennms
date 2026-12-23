@@ -1,5 +1,5 @@
 <template>
-  <TogglePanel
+  <OnmsTogglePanel
     id="advanced-panel"
     class="expansion-panel advanced-panel"
     header="Advanced Options (optional)"
@@ -45,7 +45,7 @@
         >Add</OnmsButton>
       </div>
     </div>
-  </TogglePanel>
+  </OnmsTogglePanel>
 </template>
 
 <script
@@ -53,9 +53,8 @@
   lang="ts"
 >
 import { PropType, computed, reactive, ref } from 'vue'
-import { OnmsAutoComplete, OnmsButton, OnmsIconButton, OnmsInputText } from '@opennms/onms-ui'
+import { OnmsAutoComplete, OnmsButton, OnmsIconButton, OnmsInputText, OnmsTogglePanel } from '@opennms/onms-ui'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
-import TogglePanel from '@/components/Common/TogglePanel.vue'
 import FormField from '@/components/Common/FormField.vue'
 import { compareBy } from '@/lib/sorting'
 import { advancedKeys, dnsKeys, openDaylightKeys, aciKeys, zabbixKeys, prisKeys } from './copy/advancedKeys'
@@ -73,8 +72,7 @@ const props = defineProps({
   advancedKeyUpdate: { type: Function, required: true },
   deleteAdvancedOption: { type: Function, required: true },
   active: { type: Boolean, required: true },
-  activeUpdate: { type: Function as PropType<(_v: boolean) => void>, required: true },
-  helpState: Object
+  activeUpdate: { type: Function as PropType<(_v: boolean) => void>, required: true }
 })
 
 /**

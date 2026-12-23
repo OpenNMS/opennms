@@ -20,8 +20,9 @@
 /// License.
 ///
 
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ScheduledOutages from '@/containers/ScheduledOutages.vue'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -63,8 +64,7 @@ const mountPage = async () => {
     global: {
       plugins: [PrimeVue],
       stubs: {
-        BreadCrumbs: true,
-        AboutDialogButton: true,
+        RouterLink: RouterLinkStub,
         ScheduledOutagesAbout: true,
         // PrimeVue Dialog teleports to body, out of the wrapper's reach
         OnmsDialog: {
@@ -89,6 +89,17 @@ describe('ScheduledOutages.vue', () => {
     vi.mocked(getScheduledOutages).mockResolvedValue(OUTAGES as any)
     vi.mocked(getOutageApplicability).mockResolvedValue(APPLIES as any)
     vi.mocked(getNodeLabels).mockResolvedValue({ 5: 'core-router' })
+  })
+
+  it('titles the page in the page header, with the subtitle and the create button', async () => {
+    const wrapper = await mountPage()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('Scheduled Outages')
+    expect(header.props('subtitle')).toBe('View and create scheduled outages.')
+    expect(header.find('[data-test="create-outage"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About Scheduled Outages')
+    expect(wrapper.find('.card-title').exists()).toBe(false)
   })
 
   it('derives every membership from a single name-less applies-to call', async () => {

@@ -20,12 +20,14 @@
 /// License.
 ///
 
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ScheduledOutageEditor from '@/containers/ScheduledOutageEditor.vue'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNodeLabels, getOutageApplicability, getScheduledOutage, saveScheduledOutage, scheduledOutageExists, setNotificationMembership, setPackageMembership } from '@/services/scheduledOutagesService'
 import { pageItemName } from '@/composables/usePageTitle'
+import { backLinkTo } from '../utils'
 
 const push = vi.fn()
 const replace = vi.fn()
@@ -61,7 +63,7 @@ const mountPage = async () => {
     global: {
       plugins: [PrimeVue],
       stubs: {
-        BreadCrumbs: true,
+        RouterLink: RouterLinkStub,
         NodeInterfacePicker: true,
         TimeSpanEditor: true,
         AppliesToMatrix: true
@@ -122,12 +124,24 @@ describe('ScheduledOutageEditor.vue', () => {
     expect(getNodeLabels).toHaveBeenCalledWith([5])
   })
 
-  it('offers the form help in an About dialog next to the title instead of an inline panel', async () => {
+  it('offers the form help as page help in the header toolstrip', async () => {
     vi.mocked(getScheduledOutage).mockResolvedValue({ name: 'nightly', type: 'daily', time: [], node: [], interface: [] } as any)
     const wrapper = await mountPage()
 
-    expect(wrapper.find('.title-row [data-test="about-button"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="page-help-button"]').attributes('aria-label')).toBe('About Scheduled Outage Editor')
+    expect(wrapper.find('[data-test="about-button"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="editor-help"]').exists()).toBe(false)
+  })
+
+  it('titles the editor with the outage and goes back to Scheduled Outages', async () => {
+    vi.mocked(getScheduledOutage).mockResolvedValue({ name: 'nightly', type: 'daily', time: [], node: [], interface: [] } as any)
+    const wrapper = await mountPage()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('Edit Scheduled Outage: nightly')
+    expect(header.props('back')).toEqual({ label: 'Scheduled Outages', to: { name: 'Scheduled Outages' }})
+    expect(header.props('crumbs')).toBeUndefined()
+    expect(wrapper.find('[data-test="editor-title"]').exists()).toBe(false)
   })
 
   it('saves the edited outage and returns to the list', async () => {
@@ -142,7 +156,7 @@ describe('ScheduledOutageEditor.vue', () => {
     expect(saveScheduledOutage).toHaveBeenCalledWith({
       name: 'nightly', type: 'daily', time: [{ begins: '01:00:00', ends: '02:00:00' }], node: [{ id: 5 }], interface: []
     })
-    expect(push).toHaveBeenCalledWith({ path: '/scheduled-outages' })
+    expect(push).toHaveBeenCalledWith({ name: 'Scheduled Outages' })
   })
 
   it('refuses to save without a selection or a time span', async () => {
@@ -213,7 +227,7 @@ describe('ScheduledOutageEditor.vue', () => {
     expect(getScheduledOutage).toHaveBeenCalledWith('nightly')
     expect(replace).toHaveBeenCalledWith({ path: '/scheduled-outages/edit', query: { name: 'nightly' }})
     expect(wrapper.find('[data-test="editor-existing-note"]').text()).toContain('already exists')
-    expect(wrapper.find('[data-test="editor-title"]').text()).toContain('Edit Scheduled Outage')
+    expect(wrapper.get('[data-test=page-title]').text()).toContain('Edit Scheduled Outage')
     expect(wrapper.find('[data-test="save"]').text()).toBe('Save')
     expect(getOutageApplicability).toHaveBeenCalledWith('nightly')
   })
@@ -240,7 +254,7 @@ describe('ScheduledOutageEditor.vue', () => {
   it('redirects to the list when no name is given', async () => {
     query = {}
     await mountPage()
-    expect(replace).toHaveBeenCalledWith({ path: '/scheduled-outages' })
+    expect(replace).toHaveBeenCalledWith({ name: 'Scheduled Outages' })
   })
 
   describe('editing actions', () => {
@@ -358,7 +372,7 @@ describe('ScheduledOutageEditor.vue', () => {
         ['threshd', 'nightly', 'mib2', true]
       ])
       expect(setNotificationMembership).toHaveBeenCalledWith('nightly', true)
-      expect(push).toHaveBeenCalledWith({ path: '/scheduled-outages' })
+      expect(push).toHaveBeenCalledWith({ name: 'Scheduled Outages' })
     })
 
     it('keeps the form open with an error when the save fails', async () => {
@@ -483,22 +497,34 @@ describe('ScheduledOutageEditor.vue', () => {
       await flushPromises()
       await wrapper.find('[data-test="save"]').trigger('click')
       await flushPromises()
-      expect(push).toHaveBeenCalledWith({ path: '/scheduled-outages' })
+      expect(push).toHaveBeenCalledWith({ name: 'Scheduled Outages' })
       expect(leaveGuard?.()).toBe(true)
     })
 
-    it('goes back to the list from the back button and Cancel', async () => {
+    it('goes back to the list from the header Back and Cancel as router navigations, which the leave guard checks', async () => {
       const wrapper = await mountPage()
-      await wrapper.find('[data-test="back-button"]').trigger('click')
+      const vm = wrapper.vm as any
+      wrapper.findComponent({ name: 'TimeSpanEditor' }).vm.$emit('add', { begins: '03:00:00', ends: '04:00:00' })
+      await flushPromises()
+
+      expect(backLinkTo(wrapper)).toEqual({ name: 'Scheduled Outages' })
       await wrapper.find('[data-test="cancel-bottom"]').trigger('click')
-      expect(push).toHaveBeenCalledTimes(2)
-      expect(push).toHaveBeenCalledWith({ path: '/scheduled-outages' })
+      expect(push).toHaveBeenLastCalledWith({ name: 'Scheduled Outages' })
+      expect(push).toHaveBeenCalledTimes(1)
+
+      // the router runs onBeforeRouteLeave on those navigations (stubbed here, so run it as the router
+      // would): with unsaved changes it asks first
+      const stay = leaveGuard?.() as Promise<boolean>
+      expect(vm.showLeaveConfirm).toBe(true)
+      wrapper.findAllComponents({ name: 'OnmsConfirmationDialog' })
+        .find(d => d.props('title') === 'Discard Changes')!.vm.$emit('cancel')
+      expect(await stay).toBe(false)
     })
   })
 
   it('lets the page be left while it is still loading', () => {
     vi.mocked(getScheduledOutage).mockReturnValue(new Promise(() => {}))
-    mount(ScheduledOutageEditor, { global: { plugins: [PrimeVue], stubs: { BreadCrumbs: true }}})
+    mount(ScheduledOutageEditor, { global: { plugins: [PrimeVue], stubs: { RouterLink: RouterLinkStub }}})
     expect(leaveGuard?.()).toBe(true)
   })
 
@@ -508,15 +534,13 @@ describe('ScheduledOutageEditor.vue', () => {
     expect(leaveGuard?.()).toBe(true)
   })
 
-  it('shortens a long name in the breadcrumb but not in the heading', async () => {
+  it('shows a long name in full in the heading', async () => {
     const long = `cc-${'x'.repeat(100)}`
     query = { name: long, new: 'true' }
     vi.mocked(scheduledOutageExists).mockResolvedValue(false)
     vi.mocked(getOutageApplicability).mockResolvedValue(EMPTY_APPLIES as any)
     const wrapper = await mountPage()
-    const crumbs = wrapper.findComponent({ name: 'BreadCrumbs' }).props('items')
-    expect(crumbs[2].label).toBe(`${long.slice(0, 60)}…`)
-    expect(wrapper.find('[data-test="editor-title"]').text()).toContain(long)
+    expect(wrapper.get('[data-test=page-title]').text()).toBe(`New Scheduled Outage: ${long}`)
   })
 
   it('renders the saved nodes, interfaces and spans on the page itself', async () => {
@@ -525,7 +549,7 @@ describe('ScheduledOutageEditor.vue', () => {
       name: 'nightly', type: 'weekly', time: [{ day: 'monday', begins: '01:00:00', ends: '02:00:00' }], node: [{ id: 5 }], interface: [{ address: '10.0.0.1' }]
     } as any)
     vi.mocked(getNodeLabels).mockResolvedValue({ 5: 'core-router' })
-    const wrapper = mount(ScheduledOutageEditor, { global: { plugins: [PrimeVue], stubs: { BreadCrumbs: true, AppliesToMatrix: true }}})
+    const wrapper = mount(ScheduledOutageEditor, { global: { plugins: [PrimeVue], stubs: { RouterLink: RouterLinkStub, AppliesToMatrix: true }}})
     await flushPromises()
 
     expect(wrapper.find('[data-test="picker-node-item"]').text()).toContain('core-router (id 5)')

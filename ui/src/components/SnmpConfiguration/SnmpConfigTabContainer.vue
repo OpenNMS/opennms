@@ -11,13 +11,13 @@
       </OnmsTabList>
       <OnmsTabPanels>
         <OnmsTabPanel :value="0">
-          <SnmpConfigLookupTab />
+          <SnmpConfigLookupTab :active="activeTab === ActiveTabs.Lookup" />
         </OnmsTabPanel>
         <OnmsTabPanel :value="1">
-          <SnmpConfigDefinitionsTab />
+          <SnmpConfigDefinitionsTab :active="activeTab === ActiveTabs.BrowseDefinitions" />
         </OnmsTabPanel>
         <OnmsTabPanel :value="2">
-          <SnmpConfigAdvancedTab />
+          <SnmpConfigAdvancedTab :active="activeTab === ActiveTabs.Advanced" />
         </OnmsTabPanel>
       </OnmsTabPanels>
     </OnmsTabs>
@@ -27,7 +27,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 
-import { useSnmpConfigStore } from '@/stores/snmpConfigStore'
+import { ActiveTabs, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 import SnmpConfigLookupTab from './SnmpConfigLookupTab.vue'
 import SnmpConfigAdvancedTab from './SnmpConfigAdvancedTab.vue'

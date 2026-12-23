@@ -2,7 +2,6 @@
   <HelpPage
     title="Community Resources"
     subtitle="Ask questions, share ideas, and take part in OpenNMS development."
-    route="/community-resources"
     :sections="sections"
   />
 </template>

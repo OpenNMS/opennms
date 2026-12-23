@@ -69,6 +69,7 @@ describe('SnmpV3UserManagement.vue', () => {
 
   const mountComponent = () => {
     return mount(SnmpV3UserManagement, {
+      props: { active: true },
       global: {
         plugins: [PrimeVue],
         stubs: {

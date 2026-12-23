@@ -96,6 +96,7 @@ These pages are new in the Vue UI:
 
 * *Dashboard (Preview)*: a configurable dashboard with panels for alarms, outages, availability, Top-N, and metric charts. Open it with the *Try the new Dashboard* button on the home page.
 * *Administration -> Notifications Config (Preview)*: event notifications, destination paths, and path outages.
+* *Metrics -> Flow Graphs (Preview)*: charts and tables of the flow data of a node by application, conversation, host, and DSCP. Open it from the menu or from *Graphs -> Flow Graphs* on the node page.
 * *Administration -> Scheduled Outages*
 * *Administration -> Surveillance Categories*
 * *Distributed Monitoring -> Manage Minions and Locations*
@@ -302,6 +303,12 @@ A stale entry in `etc/featuresBoot.d/` stops the startup; see <<boot-feature-sta
 The *Manually Add an Interface* admin page is removed.
 To scan a single IP address, send a `newSuspect` event; see xref:operation:deep-dive/provisioning/directed-discovery.adoc#requisition-new-suspect[Add nodes via newSuspect events].
 If you customized `etc/search-actions.xml`, remove the *Manually Add an Interface* action from it; the search entry otherwise leads to a 404 page.
+
+=== Manage and Unmanage Interfaces and Services page removed
+The all-nodes *Manage and Unmanage Interfaces and Services* admin page is removed.
+To manage or unmanage the services of one node, use *Manage and Unmanage Interfaces and Services* on the node's *Admin* page.
+To manage or unmanage interfaces, set `isManaged` through the `/rest/nodes/\{id}/ipinterfaces/\{ipaddress}` ReST endpoint, or use the `UNMANAGE` action of a `MatchingIpInterfacePolicy` in the foreign source definition.
+If you customized `etc/search-actions.xml`, remove the *Manage and Unmanage Interfaces and Services* action from it; the search entry otherwise leads to a 404 page.
 
 === Detectors removed
 These detectors are removed.

@@ -1,54 +1,52 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-  <div
-    ref="docColumn"
-    class="doc-tabs"
-  >
-    <OnmsTabs
-      :value="activeTab"
-      @update:value="onTabChange"
+  <div class="openapi-page">
+    <PageHeader title="OpenAPI Documentation" />
+    <div
+      ref="docColumn"
+      class="doc-tabs"
     >
-      <OnmsTabList>
-        <OnmsTab :value="0">V2 API</OnmsTab>
-        <OnmsTab :value="1">V1 API</OnmsTab>
-      </OnmsTabList>
-      <!-- show-info="false" so focused mode opens on the first operation rather than
-           the info section, which is also served with the document itself. -->
-      <OnmsTabPanels>
-        <OnmsTabPanel :value="0">
-          <rapi-doc
-            id="thedoc"
-            ref="doc"
-            class="doc"
-            render-style="focused"
-            :color-scheme="colorScheme"
-            fetch-credentials="include"
-            update-route="false"
-            allow-authentication="false"
-            show-header="false"
-            show-info="false"
-          />
-        </OnmsTabPanel>
-        <OnmsTabPanel :value="1">
-          <rapi-doc
-            id="thedocV1"
-            ref="docV1"
-            class="doc"
-            render-style="focused"
-            :color-scheme="colorScheme"
-            fetch-credentials="include"
-            update-route="false"
-            allow-authentication="false"
-            show-header="false"
-            show-info="false"
-          />
-        </OnmsTabPanel>
-      </OnmsTabPanels>
-    </OnmsTabs>
+      <OnmsTabs
+        :value="activeTab"
+        @update:value="onTabChange"
+      >
+        <OnmsTabList>
+          <OnmsTab :value="0">V2 API</OnmsTab>
+          <OnmsTab :value="1">V1 API</OnmsTab>
+        </OnmsTabList>
+        <!-- show-info="false" so focused mode opens on the first operation rather than
+             the info section, which is also served with the document itself. -->
+        <OnmsTabPanels>
+          <OnmsTabPanel :value="0">
+            <rapi-doc
+              id="thedoc"
+              ref="doc"
+              class="doc"
+              render-style="focused"
+              :color-scheme="colorScheme"
+              fetch-credentials="include"
+              update-route="false"
+              allow-authentication="false"
+              show-header="false"
+              show-info="false"
+            />
+          </OnmsTabPanel>
+          <OnmsTabPanel :value="1">
+            <rapi-doc
+              id="thedocV1"
+              ref="docV1"
+              class="doc"
+              render-style="focused"
+              :color-scheme="colorScheme"
+              fetch-credentials="include"
+              update-route="false"
+              allow-authentication="false"
+              show-header="false"
+              show-info="false"
+            />
+          </OnmsTabPanel>
+        </OnmsTabPanels>
+      </OnmsTabs>
+    </div>
   </div>
 </template>
 
@@ -144,27 +142,15 @@ const fetchSpecs = (): Promise<Specs> => {
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 
 import 'rapidoc'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useAppStore } from '@/stores/appStore'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 
 const appStore = useAppStore()
-const menuStore = useMenuStore()
 const doc = ref()
 const docV1 = ref()
 const docColumn = ref<HTMLElement | null>(null)
 const activeTab = ref(0)
-
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'OpenAPI Documentation', to: '#', position: 'last' }
-  ]
-})
 
 // RapiDoc's colours come from the app's tokens (see the .doc rule below); it only needs to know
 // which of its light or dark defaults to start from.
@@ -326,7 +312,7 @@ const setup = async () => {
 onMounted(async () => {
   setup()
 
-  // after the breadcrumbs and tab strip have laid out, since the height depends on them
+  // after the page header and tab strip have laid out, since the height depends on them
   await nextTick()
   fitColumnToViewport()
   window.addEventListener('resize', fitColumnToViewport)
@@ -367,6 +353,11 @@ html.openapi-no-page-scroll {
 </style>
 
 <style scoped lang="scss">
+// no bottom padding: the doc column is sized to run to the footer
+.openapi-page {
+  padding: 1.25rem 1.25rem 0;
+}
+
 // RapiDoc 15 is themed by custom properties on its host element. A rule here outranks its own
 // :host defaults, the properties inherit into its shadow DOM, and the .open-light/.open-dark class
 // is on <html>, so the docs follow a theme switch with no re-render.

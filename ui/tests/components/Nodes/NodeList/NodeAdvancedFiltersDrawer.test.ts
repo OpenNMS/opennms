@@ -20,6 +20,7 @@
 /// License.
 ///
 
+import NodeAdvancedFiltersHelp from '@/components/Nodes/NodeList/NodeAdvancedFiltersHelp.vue'
 import NodeAdvancedFiltersDrawer from '@/components/Nodes/NodeList/NodeAdvancedFiltersDrawer.vue'
 import { useNodeListStore } from '@/stores/nodeListStore'
 import { createTestingPinia } from '@pinia/testing'
@@ -134,7 +135,7 @@ const mountDrawer = () =>
         MultiSelect: MultiSelectStub,
         AssetFilterPanel: AssetFilterPanelStub,
         ExtendedSearchPanel: ExtendedSearchPanelStub,
-        OnmsMessageDialog: true
+        PageHelpDialog: { name: 'PageHelpDialog', template: '<div></div>', props: ['visible', 'pageTitle', 'page'] }
       }
     }
   })
@@ -176,6 +177,19 @@ describe('NodeAdvancedFiltersDrawer.vue', () => {
       wrapper.vm.drawerVisible = false
       expect(store.closeInstancesDrawerModal).toHaveBeenCalled()
     })
+  })
+
+  it('opens its help in the page help dialog from a labelled button', async () => {
+    const help = wrapper.get('[data-test="advanced-filters-info-icon"]')
+    expect(help.element.tagName).toBe('BUTTON')
+    expect(help.attributes('aria-label')).toBe('About Advanced Filters')
+
+    const dialog = wrapper.findComponent({ name: 'PageHelpDialog' })
+    expect(dialog.props('visible')).toBe(false)
+    await help.trigger('click')
+
+    expect(dialog.props('visible')).toBe(true)
+    expect(dialog.props('page')).toEqual({ title: 'Advanced Filters', component: NodeAdvancedFiltersHelp })
   })
 
   describe('MultiSelects', () => {

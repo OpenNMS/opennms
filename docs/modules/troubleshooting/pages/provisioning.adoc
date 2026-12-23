@@ -1,0 +1,63 @@
+
+= Provisioning
+:description: Troubleshoot requisition imports that do not complete, requisitions that fail to load, and nodes or interfaces that are missing or removed unexpectedly in OpenNMS {page-component-title}.
+
+This section describes what to check when a requisition import does not produce the expected nodes.
+
+[[provisioning-import]]
+== An import does not complete
+
+If nodes are not added, changed, or removed after you synchronize a requisition, follow the import in `provisiond.log`.
+Set `provisiond` to `DEBUG` as described in xref:log-information.adoc[] if the default level does not show the cause.
+
+* Requisitions that were edited but not yet synchronized are stored in `$\{OPENNMS_HOME}/etc/imports/pending`.
+A file that stays there after a synchronization means that the import did not run or did not finish.
+* Validate the requisition file as described in <<provisioning-invalid>>.
+* An import waits for imports and scans that are already running.
+Large imports that are scheduled more often than they take to finish queue up behind each other.
+See xref:operation:deep-dive/provisioning/scalability.adoc[].
+
+[[provisioning-invalid]]
+== A requisition cannot be loaded
+
+A requisition that is not valid can prevent the requisition list in the web UI from loading, and can block its own synchronization.
+Validate the file against the schema:
+
+[source, console]
+xmllint --noout --schema ${OPENNMS_HOME}/share/xsds/model-import.xsd ${OPENNMS_HOME}/etc/imports/<requisition>.xml
+
+Also check the following:
+
+* Every file in `$\{OPENNMS_HOME}/etc/imports` that ends in `.xml` is treated as a requisition.
+Keep backup copies outside of this directory.
+* Each node can have only one interface with `snmp-primary="P"`.
+
+[[provisioning-interfaces]]
+== Interfaces are missing or out of date
+
+No interfaces are found through a Minion::
+Test SNMP through the same location with `opennms:snmp-walk -l <location> <ip-address> <oid>` in the Karaf shell.
+If the walk is slow, the scan may run into the time to live of the remote call.
+See xref:reference:configuration/ttl-rpc.adoc[].
+
+An old IP address stays on a node::
+A rescan adds what the device reports, and keeps interfaces that are defined in the requisition.
+Check whether the address is still in the requisition, and whether the device still reports it in its IP address table.
+
+[[provisioning-deleted]]
+== Nodes or services are removed unexpectedly
+
+A node disappears when it is no longer part of the requisition at the time of an import.
+If an external source generates the requisition, check what it delivered for that import.
+
+Services can also be removed by the poller.
+In `poller-configuration.xml`, a `<downtime>` element with a `delete` attribute removes services that have been down for that long.
+See xref:operation:deep-dive/service-assurance/downtime-model.adoc[].
+
+[[provisioning-rest]]
+== ReST requests appear to fail at random
+
+Requests that change requisitions through the ReST API are processed asynchronously.
+A response with HTTP status 202 means that the request was accepted, not that it has been applied.
+A script that sends several requests in a row (for example, a `DELETE` followed by a `POST` and an import) should wait and verify each step with a `GET` request before it sends the next one.
+See xref:development:rest/requisitions.adoc[].

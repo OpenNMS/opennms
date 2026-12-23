@@ -3,18 +3,11 @@
     class="event-notification-editor-panel"
     data-test="event-notification-editor-panel"
   >
-    <div class="panel-header">
-      <OnmsButton
-        variant="text"
-        class="back-button"
-        data-test="back-button"
-        @click="emit('close')"
-      >
-        <OnmsIcon :icon="ArrowBack" />
-        Back
-      </OnmsButton>
-      <h2 class="card-title">{{ isEditing ? `Edit Event Notification: ${originalName}` : 'Add Event Notification' }}</h2>
-    </div>
+    <EditorHeader
+      backLabel="Event Notifications"
+      :title="isEditing ? `Edit Event Notification: ${originalName}` : 'Add Event Notification'"
+      @back="emit('close')"
+    />
     <div class="editor-body">
       <div v-if="errors.general" class="error-banner" data-test="save-error">{{ errors.general }}</div>
 
@@ -338,7 +331,6 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import {
   OnmsAutoComplete,
   OnmsButton,
-  OnmsIcon,
   OnmsIconButton,
   OnmsInputText,
   OnmsMultiSelect,
@@ -356,7 +348,7 @@ import {
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import EditorHeader from '@/components/Layout/EditorHeader.vue'
 import HelpBadge from '@/components/Common/HelpBadge.vue'
 import { UNADDRESSABLE_NAME_HINT, isPathAddressable } from '@/lib/adminValidation'
 import API from '@/services'
@@ -769,23 +761,6 @@ const saveNotification = async () => {
 <style lang="scss" scoped>
 .event-notification-editor-panel {
   padding: 25px;
-}
-
-.panel-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-
-  .back-button {
-    padding-left: 0;
-  }
-
-  .card-title {
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin: 0;
-  }
 }
 
 // the old dialog's width; keeps rows from stretching across a wide page

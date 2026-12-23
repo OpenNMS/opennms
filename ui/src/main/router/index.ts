@@ -295,6 +295,15 @@ const router = createRouter({
       component: () => import('@/containers/IpInterfaceLookup.vue')
     },
     {
+      // Flow graphs of one node. :id is the node id, as the flow REST API takes it. Without an
+      // id, the page goes to the first node that has flows.
+      path: '/flowgraphs/:id(\\d+)?',
+      name: 'FlowGraphs',
+      meta: { title: 'Flow Graphs' },
+      props: true,
+      component: () => import('@/containers/FlowGraphs.vue')
+    },
+    {
       path: '/adhoc-graphs',
       name: 'AdhocGraphs',
       meta: { title: 'Custom Performance Graphs' },
@@ -472,18 +481,18 @@ const router = createRouter({
       children: [
         {
           path: '',
-          name: 'View',
+          name: 'Zenith Connect View',
           component: ZenithConnectView
         },
         {
           path: 'register',
-          name: 'Register',
+          name: 'Zenith Connect Register',
           meta: { title: 'Zenith Connect Registration' },
           component: ZenithConnectRegister
         },
         {
           path: 'register-result',
-          name: 'Register Result',
+          name: 'Zenith Connect Register Result',
           meta: { title: 'Zenith Connect Registration Result' },
           component: ZenithConnectRegisterResult
         }

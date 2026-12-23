@@ -23,17 +23,21 @@
 import { describe, expect, it } from 'vitest'
 import router from '@/main/router'
 import {
+  childEditorHeader,
   definitionEditPath,
+  detailCrumbs,
   groupEditPath,
+  groupLocation,
   groupPath,
   indexFromParam,
   nameFromParam,
+  packageLocation,
   packagePath,
   serviceEditPath
 } from '@/lib/thresholdRoutes'
 import { ThresholdDefinitionKind } from '@/lib/thresholdValidator'
 
-const NAMES = ['CPU Load', 'CPU 90%', 'CPU%20load', 'a/b', 'create']
+const NAMES = ['CPU Load', 'CPU 90%', 'CPU%20load', 'a/b', 'a/b c', 'create']
 
 /** Resolves a path against the app's own routes; resolving runs no guards. */
 const resolve = (path: string) => router.resolve(path)
@@ -83,5 +87,57 @@ describe.each(NAMES)('the paths built for the name %s', (name) => {
     expect(route.name).toBe('Threshold Service Edit')
     expect(nameFromParam(route.params.name)).toBe(name)
     expect(indexFromParam(route.params.index)).toBe(2)
+  })
+})
+
+describe.each(NAMES)('the page header locations for the name %s', (name) => {
+  it('take a group editor Back, and its trail, to the group page', () => {
+    const { back, crumbs } = childEditorHeader('group', name, false)
+    const route = router.resolve(back.to)
+
+    expect(back.label).toBe(name)
+    expect(route.name).toBe('Threshold Group Detail')
+    expect(nameFromParam(route.params.name)).toBe(name)
+    expect(crumbs.map(crumb => crumb.label)).toEqual(['Threshold Configuration', name, 'Edit'])
+    expect(crumbs[1]!.to).toEqual(back.to)
+  })
+
+  it('take a service editor Back, and its trail, to the package page', () => {
+    const { back, crumbs } = childEditorHeader('package', name, true)
+    const route = router.resolve(back.to)
+
+    expect(route.name).toBe('Threshold Package Detail')
+    expect(nameFromParam(route.params.name)).toBe(name)
+    expect(crumbs.map(crumb => crumb.label)).toEqual(['Threshold Configuration', name, 'Create'])
+  })
+})
+
+describe.each(NAMES)('the group and package locations for the name %s', (name) => {
+  // the href a link shows, or a new tab opens, reaches the same name
+  it('survive a round trip through their href', () => {
+    for (const location of [groupLocation(name), packageLocation(name)]) {
+      const href = router.resolve(location).href
+      const path = href.slice(href.indexOf('#') + 1)
+
+      expect(nameFromParam(router.resolve(path).params.name)).toBe(name)
+    }
+  })
+})
+
+describe('the page header trails', () => {
+  it('start at the tab the group or package is listed on', () => {
+    const groupTab = router.resolve(detailCrumbs('group', 'mib2')[0]!.to!)
+    const packageTab = router.resolve(childEditorHeader('package', 'p1', false).crumbs[0]!.to!)
+
+    expect(groupTab.name).toBe('Threshold Configuration')
+    expect(groupTab.query.tab).toBe('groups')
+    expect(packageTab.query.tab).toBe('packages')
+  })
+
+  it('end a detail page with its own name, not a link', () => {
+    expect(detailCrumbs('package', 'p1')).toEqual([
+      { label: 'Threshold Configuration', to: { name: 'Threshold Configuration', query: { tab: 'packages' }}},
+      { label: 'p1' }
+    ])
   })
 })

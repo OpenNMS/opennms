@@ -71,7 +71,7 @@ public class NodeDetailsPage {
      */
     public NodeDetailsPage waitForLabel(final String label) {
         final Pattern heading = Pattern.compile("^Node Details for " + Pattern.quote(label) + " \\(ID: \\d+\\)$");
-        testCase.wait.until(ExpectedConditions.textMatches(By.cssSelector(".onms-node-details .heading h2"), heading));
+        testCase.wait.until(ExpectedConditions.textMatches(By.cssSelector(".onms-node-details [data-test=page-title]"), heading));
         return this;
     }
 

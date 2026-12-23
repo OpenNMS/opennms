@@ -104,16 +104,20 @@
           <span
             class="order-header"
             data-test="order-header"
-            v-onms-tooltip="'Order 1 is evaluated first when matching events; the catch-all source is always last.'"
           >
             Order
-            <OnmsIcon
-              :icon="Info"
-              class="order-info-icon"
+            <!-- the header sorts on Enter or Space: keep the help button's own keys out of it. A click on a
+                 button does not sort, and Escape must still reach the popover. -->
+            <span
               data-test="order-info"
-              aria-label="Order 1 is evaluated first when matching events; the catch-all source is always last."
-              focusable="false"
-            />
+              @keydown.enter.stop
+              @keydown.space.stop
+            >
+              <HelpBadge
+                content="Order 1 is evaluated first when matching events; the catch-all source is always last."
+                ariaLabel="About Order"
+              />
+            </span>
           </span>
         </template>
       </OnmsColumn>
@@ -208,7 +212,7 @@ import {
   type OnmsTableSortEvent
 } from '@opennms/onms-ui'
 import Download from '@opennms/onms-ui/icons/action/DownloadFile.vue'
-import Info from '@opennms/onms-ui/icons/action/Info.vue'
+import HelpBadge from '@/components/Common/HelpBadge.vue'
 import Lock from '@opennms/onms-ui/icons/action/Lock.vue'
 import ViewDetails from '@opennms/onms-ui/icons/action/ViewDetails.vue'
 import MenuIcon from '@opennms/onms-ui/icons/navigation/MoreHoriz.vue'
@@ -323,12 +327,6 @@ onMounted(async () => {
   .order-header {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    cursor: help;
-  }
-
-  .order-info-icon {
-    color: var(--p-text-muted-color);
   }
 
   .header {

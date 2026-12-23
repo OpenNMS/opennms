@@ -2,7 +2,6 @@
   <HelpPage
     title="Commercial Support"
     subtitle="The OpenNMS Group offers support subscriptions, training, and professional services."
-    route="/commercial-support"
     :sections="sections"
   />
 </template>

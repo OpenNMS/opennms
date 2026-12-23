@@ -3,18 +3,11 @@
     class="oncall-role-editor-panel"
     data-test="oncall-role-editor-panel"
   >
-    <div class="panel-header">
-      <OnmsButton
-        variant="text"
-        class="back-button"
-        data-test="back-button"
-        @click="emit('close')"
-      >
-        <OnmsIcon :icon="ArrowBack" />
-        Back
-      </OnmsButton>
-      <h2 class="card-title">{{ isEditing ? `Edit On-Call Role: ${originalName}` : 'Add New On-Call Role' }}</h2>
-    </div>
+    <EditorHeader
+      backLabel="On-Call Roles"
+      :title="isEditing ? `Edit On-Call Role: ${originalName}` : 'Add New On-Call Role'"
+      @back="emit('close')"
+    />
     <div class="editor-body">
       <div
         v-if="errorText"
@@ -156,7 +149,6 @@ import { computed, ref, watch } from 'vue'
 
 import {
   OnmsButton,
-  OnmsIcon,
   OnmsInputText,
   OnmsSelect,
   OnmsTab,
@@ -170,9 +162,9 @@ import {
 import FormField from '@/components/Common/FormField.vue'
 import TabProblemMarker from '@/components/Common/TabProblemMarker.vue'
 import TableCard from '@/components/Common/TableCard.vue'
+import EditorHeader from '@/components/Layout/EditorHeader.vue'
 import OnCallCalendarTab from '@/components/OnCallRoles/OnCallCalendarTab.vue'
 import OnCallSchedulesTab from '@/components/OnCallRoles/OnCallSchedulesTab.vue'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useAdminWriteFeedback from '@/composables/useAdminWriteFeedback'
 import { FREE_TEXT_LENGTH, validateOnCallRoleName } from '@/lib/adminValidation'
@@ -366,23 +358,6 @@ const save = async () => {
 <style lang="scss" scoped>
 .oncall-role-editor-panel {
   padding: 25px;
-}
-
-.panel-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-
-  .back-button {
-    padding-left: 0;
-  }
-
-  .card-title {
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin: 0;
-  }
 }
 
 .editor-body,

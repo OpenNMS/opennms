@@ -160,7 +160,7 @@ describe('CreateSnmpV3User.vue', () => {
   it('renders create mode with heading and action buttons', () => {
     const wrapper = mountComponent()
 
-    expect(wrapper.find('h3').text()).toBe('New SNMPv3 User')
+    expect(wrapper.get('[data-test="editor-title"]').text()).toBe('New SNMPv3 User')
     expect(wrapper.find('[data-test="create-user-button"]').text()).toContain('Create User')
     expect(wrapper.find('[data-test="cancel-button"]').exists()).toBe(true)
   })
@@ -182,7 +182,10 @@ describe('CreateSnmpV3User.vue', () => {
   it('calls closeCreateUserDrawer from back and cancel buttons', async () => {
     const wrapper = mountComponent()
 
-    await wrapper.findAll('button')[0].trigger('click')
+    const back = wrapper.find('[data-test="back-button"]')
+    expect(back.text()).toBe('SNMPv3 Users')
+    expect(back.attributes('aria-label')).toBe('Back to SNMPv3 Users')
+    await back.trigger('click')
     await wrapper.find('[data-test="cancel-button"]').trigger('click')
 
     expect(store.closeCreateUserDrawer).toHaveBeenCalledTimes(2)

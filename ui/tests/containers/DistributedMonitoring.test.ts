@@ -2,7 +2,7 @@ import DistributedMonitoring from '@/containers/DistributedMonitoring.vue'
 import { useMinionAdminStore } from '@/stores/minionAdminStore'
 import { useMonitoringLocationAdminStore } from '@/stores/monitoringLocationAdminStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRouter, createWebHashHistory } from 'vue-router'
@@ -57,7 +57,7 @@ const mountPage = async (opts: { tab?: string, minionsOk?: boolean, locationsOk?
   const wrapper = mount(DistributedMonitoring, {
     global: {
       plugins: [PrimeVue, pinia, router],
-      stubs: { MinionsTable: MinionsTableStub, LocationsTable: LocationsTableStub, BreadCrumbs: true }
+      stubs: { MinionsTable: MinionsTableStub, LocationsTable: LocationsTableStub, RouterLink: RouterLinkStub }
     }
   })
   mounted.push(wrapper)
@@ -86,8 +86,11 @@ describe('DistributedMonitoring.vue (container)', () => {
     expect(minionStore.getMinions).toHaveBeenCalledTimes(1)
     expect(locationStore.getLocations).toHaveBeenCalledTimes(1)
     expect(minionStore.getCoreVersion).toHaveBeenCalledTimes(1)
-    expect(wrapper.find('.page-title').text()).toBe('Manage Minions and Locations')
-    expect(wrapper.find('.page-subtitle').text()).toBe('Monitoring locations and the Minions that poll and collect from them.')
+    expect(wrapper.find('[data-test="page-title"]').text()).toBe('Manage Minions and Locations')
+    expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About Minions and Locations')
+    // Refresh sits with the page controls in the header
+    expect(wrapper.find('[data-test="page-header"] [data-test="refresh-button"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="page-subtitle"]').text()).toBe('Monitoring locations and the Minions that poll and collect from them.')
     expect(showToast).not.toHaveBeenCalled()
   })
 

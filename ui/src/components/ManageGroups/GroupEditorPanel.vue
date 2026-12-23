@@ -3,18 +3,11 @@
     class="group-editor-panel"
     data-test="group-editor-panel"
   >
-    <div class="panel-header">
-      <OnmsButton
-        variant="text"
-        class="back-button"
-        data-test="back-button"
-        @click="emit('close')"
-      >
-        <OnmsIcon :icon="ArrowBack" />
-        Back
-      </OnmsButton>
-      <h2 class="card-title">{{ isEditing ? `Edit Group: ${originalName}` : 'Add New Group' }}</h2>
-    </div>
+    <EditorHeader
+      backLabel="Groups"
+      :title="isEditing ? `Edit Group: ${originalName}` : 'Add New Group'"
+      @back="emit('close')"
+    />
     <div class="editor-body">
       <div
         v-if="errorText"
@@ -193,7 +186,6 @@ import { computed, ref, watch } from 'vue'
 
 import {
   OnmsButton,
-  OnmsIcon,
   OnmsIconButton,
   OnmsInputText,
   OnmsMultiSelect,
@@ -209,7 +201,7 @@ import DutyScheduleEditor from '@/components/Common/DutyScheduleEditor.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TabProblemMarker from '@/components/Common/TabProblemMarker.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import EditorHeader from '@/components/Layout/EditorHeader.vue'
 import Cancel from '@opennms/onms-ui/icons/navigation/Cancel.vue'
 import KeyboardArrowDown from '@opennms/onms-ui/icons/hardware/KeyboardArrowDown.vue'
 import KeyboardArrowUp from '@opennms/onms-ui/icons/hardware/KeyboardArrowUp.vue'
@@ -359,23 +351,6 @@ const save = async () => {
   padding: 25px;
 }
 
-.panel-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-
-  .back-button {
-    padding-left: 0;
-  }
-
-  .card-title {
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin: 0;
-  }
-}
-
 .editor-body,
 .panel-footer {
   max-width: 1040px;
@@ -409,7 +384,6 @@ const save = async () => {
     width: 100%;
   }
 }
-
 
 .members-section {
   .members-header {

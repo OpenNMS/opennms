@@ -25,6 +25,7 @@ import { createTestingPinia } from '@pinia/testing'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageItemName } from '@/composables/usePageTitle'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import GraphCollections from '@/containers/GraphCollections.vue'
 import GraphCollectionView from '@/containers/GraphCollectionView.vue'
 import { useGraphStore } from '@/stores/graphStore'
@@ -90,7 +91,6 @@ const mountList = async () => {
       plugins: [createTestingPinia({ stubActions: false }), PrimeVue],
       stubs: {
         'router-link': { props: ['to'], template: '<a :href="to"><slot /></a>' },
-        BreadCrumbs: true,
         NodeCollectionPicker: true,
         // the real dialog teleports to <body>, out of the wrapper's reach
         OnmsConfirmationDialog: {
@@ -236,7 +236,6 @@ const mountView = async (props: Record<string, string>) => {
       plugins: [createTestingPinia({ stubActions: false }), PrimeVue],
       stubs: {
         'router-link': { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' },
-        BreadCrumbs: true,
         GraphCollectionGrid: { props: ['collection'], template: '<div data-test="grid" :data-count="collection.graphs.length" />' }
       }
     }
@@ -254,14 +253,32 @@ describe('GraphCollectionView.vue', () => {
     getGraphCollectionTimespans.mockResolvedValue({ success: true, message: '', payload: [{ id: '1_day', label: '1 day' }, { id: '7_day', label: '7 day' }] })
   })
 
+  it('puts the collection actions in the page header once it loads, and shows no empty row before', async () => {
+    getResolvedGraphCollection.mockReturnValue(new Promise(() => {}))
+    const loading = await mountView({ id: '1' })
+    expect(loading.findComponent(PageHeader).find('.page-header-controls').exists()).toBe(false)
+    expect(loading.find('.header').exists()).toBe(false)
+
+    getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: resolved(), etag: '"e"' }})
+    const loaded = await mountView({ id: '1' })
+    const controls = loaded.findComponent(PageHeader).get('.page-header-controls')
+    expect(controls.find('[data-test="gc-pdf-download"]').exists()).toBe(true)
+    expect(controls.find('[data-test="gc-customize"]').exists()).toBe(true)
+  })
+
   it('resolves a stored collection with the overrides from the route query', async () => {
     query.timespan = '1_day'
     getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: resolved({ timespan: '1_day' }), etag: '"e"' }})
     const wrapper = await mountView({ id: '1' })
     expect(getResolvedGraphCollection).toHaveBeenCalledWith(1, { timespan: '1_day', graphtype: null })
-    expect(wrapper.find('[data-test="gc-view-title"]').text()).toBe('Core')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Core')
     expect(wrapper.find('[data-test="grid"]').attributes('data-count')).toBe('1')
-    expect(wrapper.find('[data-test="gc-back"]').exists()).toBe(true)
+    // the trail leads back to the list; there is no separate button for it
+    expect(wrapper.findComponent(PageHeader).props('crumbs')).toEqual([
+      { label: 'Graph Collections', to: { name: 'GraphCollections' }},
+      { label: 'Core' }
+    ])
+    expect(wrapper.findComponent(PageHeader).props('back')).toBeUndefined()
     // data-test sits on the button inside the link
     expect(wrapper.find('[data-test="gc-customize"]').element.closest('a')?.getAttribute('href')).toBe('/graph-collections/1/edit')
     expect(wrapper.find('[data-test="gc-save-as"]').exists()).toBe(false)
@@ -368,14 +385,17 @@ describe('GraphCollectionView.vue', () => {
     }
   })
 
-  it('builds a node collection on the fly and offers no way back to the stored list', async () => {
+  it('builds a node collection on the fly, offering to save it rather than customize it', async () => {
     getResolvedSyntheticGraphCollection.mockResolvedValue({
       success: true, message: '', payload: resolved({ id: null, type: 'node', title: 'Node 7', showTimespanButton: false, showGraphtypeButton: false })
     })
     const wrapper = await mountView({ kind: 'node', source: '7' })
     expect(getResolvedSyntheticGraphCollection).toHaveBeenCalledWith('node', '7', { timespan: null, graphtype: null })
-    expect(wrapper.find('[data-test="gc-view-title"]').text()).toBe('Node 7')
-    expect(wrapper.find('[data-test="gc-back"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Node 7')
+    expect(wrapper.findComponent(PageHeader).props('crumbs')).toEqual([
+      { label: 'Graph Collections', to: { name: 'GraphCollections' }},
+      { label: 'Node 7' }
+    ])
     expect(wrapper.find('[data-test="gc-customize"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="gc-save-as"]').exists()).toBe(true)
     expect(getGraphCollectionTimespans).not.toHaveBeenCalled()
@@ -391,7 +411,7 @@ describe('GraphCollectionView.vue', () => {
     await flushPromises()
     first.resolve({ success: true, message: '', payload: { collection: resolved({ id: 1, title: 'Core' }), etag: null }})
     await flushPromises()
-    expect(wrapper.find('[data-test="gc-view-title"]').text()).toBe('Edge')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Edge')
   })
 
   it('drops the previous collection when a navigation to another one fails', async () => {
@@ -404,7 +424,7 @@ describe('GraphCollectionView.vue', () => {
     await flushPromises()
     expect(wrapper.find('[data-test="load-error"]').text()).toContain('Graph collection 99 was not found.')
     expect(wrapper.find('[data-test="grid"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="gc-view-title"]').text()).toBe('Graph Collection')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Graph Collection')
   })
 
   it('says when the collection has no graphs, and shows a load failure with a retry', async () => {
@@ -416,7 +436,7 @@ describe('GraphCollectionView.vue', () => {
     getResolvedGraphCollection.mockResolvedValueOnce({ success: false, message: 'Graph collection 9 does not exist.' })
     const failed = await mountView({ id: '9' })
     expect(failed.find('[data-test="load-error"]').text()).toContain('Graph collection 9 does not exist.')
-    expect(failed.find('[data-test="gc-view-title"]').text()).toBe('Graph Collection')
+    expect(failed.get('[data-test=page-title]').text()).toBe('Graph Collection')
     getResolvedGraphCollection.mockResolvedValueOnce({ success: true, message: '', payload: { collection: resolved(), etag: null }})
     await failed.find('[data-test="gc-retry"]').trigger('click')
     await flushPromises()

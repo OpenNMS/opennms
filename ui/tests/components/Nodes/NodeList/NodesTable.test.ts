@@ -1,4 +1,5 @@
 // ui/tests/components/Nodes/NodesTable.test.ts
+import NodeSearchHelp from '@/components/Nodes/NodeList/NodeSearchHelp.vue'
 import NodesTable from '@/components/Nodes/NodeList/NodesTable.vue'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
@@ -108,7 +109,7 @@ const stubs = {
   NodeTooltipCell: { name: 'NodeTooltipCell', template: '<span></span>', props: ['text'] },
   ManagementIPTooltipCell: { name: 'ManagementIPTooltipCell', template: '<span></span>', props: ['node', 'nodeToIpInterfaceMap'] },
   FlowTooltipCell: { name: 'FlowTooltipCell', template: '<span></span>', props: ['node'] },
-  OnmsMessageDialog: { name: 'OnmsMessageDialog', template: '<div><slot name="content" /></div>', props: ['visible', 'relative', 'maxHeight', 'maxWidth', 'title'] },
+  PageHelpDialog: { name: 'PageHelpDialog', template: '<div></div>', props: ['visible', 'pageTitle', 'page'] },
   EmptyList: { name: 'EmptyList', template: '<div class="empty-list-stub"></div>', props: ['content'] },
   NodeInterfacesPanel: { name: 'NodeInterfacesPanel', template: '<div class="node-interfaces-panel-stub"></div>', props: ['node'] }
 }
@@ -166,6 +167,14 @@ describe('NodesTable.vue', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('keeps its buttons in the top row, leaving the title to the page header', () => {
+    const wrapper = mountTable()
+    const topRow = wrapper.find('.title-bar')
+    expect(topRow.find('.title').exists()).toBe(false)
+    expect(topRow.find('[data-test="customize-columns-button"]').exists()).toBe(true)
+    expect(topRow.find('[data-test="clear-filters-button"]').exists()).toBe(true)
   })
 
   it('renders a column per selected store column plus Actions', () => {
@@ -1137,14 +1146,18 @@ describe('NodesTable.vue', () => {
   // ── Node Search help dialog content ──────────────────────────────────────────
 
   describe('Node Search help dialog', () => {
-    it('describes the * wildcard, drops the old underscore/percent claims, and no longer lists disallowed characters', () => {
+    it('opens the node search help in the page help dialog from a labelled button', async () => {
       const wrapper = mountTable()
-      const text = wrapper.text()
+      const help = wrapper.get('[data-test="nodes-info-icon"]')
+      expect(help.element.tagName).toBe('BUTTON')
+      expect(help.attributes('aria-label')).toBe('About Node Search')
 
-      expect(text).toContain('multiple-character wildcard')
-      expect(text).not.toContain('are not allowed in searches')
-      expect(text).not.toContain('underscore character acts as a single character wildcard')
-      expect(text).not.toContain('percent character acts as a multiple character wildcard')
+      const dialog = wrapper.findComponent({ name: 'PageHelpDialog' })
+      expect(dialog.props('visible')).toBe(false)
+      await help.trigger('click')
+
+      expect(dialog.props('visible')).toBe(true)
+      expect(dialog.props('page')).toEqual({ title: 'Node Search', component: NodeSearchHelp })
     })
   })
 

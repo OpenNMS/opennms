@@ -19,10 +19,11 @@
 /// language governing permissions and limitations under the
 /// License.
 ///
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ManageOnCallRoles from '@/containers/ManageOnCallRoles.vue'
 import { AdminEditMode } from '@/types/adminWrite'
 
@@ -33,11 +34,11 @@ const store = vi.hoisted(() => ({
   currentRole: null,
   populate: vi.fn(),
   closeRoleEditor: vi.fn(),
+  openRoleEditor: vi.fn(),
   roles: [],
   fullName: vi.fn()
 }))
 vi.mock('@/stores/onCallRoleAdminStore', () => ({ useOnCallRoleAdminStore: () => store }))
-vi.mock('@/stores/menuStore', () => ({ useMenuStore: () => ({ mainMenu: { homeUrl: '/' }}) }))
 
 const showSnackBar = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/useSnackbar', () => ({ default: () => ({ showSnackBar }) }))
@@ -45,7 +46,7 @@ const spinner = vi.hoisted(() => ({ startSpinner: vi.fn(), stopSpinner: vi.fn() 
 vi.mock('@/composables/useSpinner', () => ({ default: () => spinner }))
 
 const mountPage = async () => {
-  const wrapper = mount(ManageOnCallRoles, { global: { stubs: { BreadCrumbs: true, OnCallRolesTable: true, OnCallRoleEditorPanel: true }}})
+  const wrapper = mount(ManageOnCallRoles, { global: { plugins: [PrimeVue], stubs: { RouterLink: RouterLinkStub, OnCallRolesTable: true, OnCallRoleEditorPanel: true }}})
   await flushPromises()
   return wrapper
 }
@@ -54,6 +55,22 @@ describe('ManageOnCallRoles.vue (container)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     store.editMode = AdminEditMode.Table
+  })
+
+  it('puts Add New On-Call Role in the page header, opening an empty editor', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    const wrapper = await mountPage()
+    const button = wrapper.findComponent(PageHeader).get('[data-test="add-oncall-role-button"]')
+    expect(button.text()).toBe('Add New On-Call Role')
+    await button.trigger('click')
+    expect(store.openRoleEditor).toHaveBeenCalledWith(null)
+  })
+
+  it('hides Add New On-Call Role while the editor is open', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    store.editMode = AdminEditMode.Create
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-test="add-oncall-role-button"]').exists()).toBe(false)
   })
 
   it('loads the page under the spinner and says nothing when the load succeeds', async () => {
@@ -82,7 +99,7 @@ describe('ManageOnCallRoles.vue (container)', () => {
     store.editMode = AdminEditMode.Edit
     const wrapper = mount(ManageOnCallRoles, {
       attachTo: document.body,
-      global: { plugins: [PrimeVue], stubs: { BreadCrumbs: true, OnCallRoleEditorPanel: true }}
+      global: { plugins: [PrimeVue], stubs: { RouterLink: RouterLinkStub, OnCallRoleEditorPanel: true }}
     })
     try {
       await flushPromises()
@@ -114,5 +131,13 @@ describe('ManageOnCallRoles.vue (container)', () => {
     await mountPage()
 
     expect(showSnackBar.mock.calls).toEqual([[{ msg: UNAVAILABLE, error: true }]])
+  })
+
+  it('shows the page title and its help in the page header', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    const wrapper = await mountPage()
+
+    expect(wrapper.findComponent(PageHeader).props('title')).toBe('Manage On-Call Roles')
+    expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About On-Call Roles')
   })
 })

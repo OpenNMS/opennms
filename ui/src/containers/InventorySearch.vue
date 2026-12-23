@@ -1,20 +1,10 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="inventory-search">
-    <div class="page-header">
-      <div class="title-row">
-        <h1 class="page-title" data-test="search-title">Search for Nodes</h1>
-        <AboutDialogButton title="Search Inventory">
-          <InventorySearchHelp />
-        </AboutDialogButton>
-      </div>
-      <p class="page-subtitle">Search the inventory and open the matching nodes in the node list.</p>
-    </div>
+    <PageHeader
+      title="Search for Nodes"
+      subtitle="Search the inventory and open the matching nodes in the node list."
+      flush
+    />
 
     <div class="card search-panel">
       <div class="criteria-grid">
@@ -197,15 +187,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, markRaw, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { OnmsInputText, OnmsSelect, useOnmsToast } from '@opennms/onms-ui'
 
-import AboutDialogButton from '@/components/Common/AboutDialogButton.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import InventorySearchHelp from '@/components/InventorySearch/InventorySearchHelp.vue'
 import SearchField from '@/components/InventorySearch/SearchField.vue'
+import { providePageHelp } from '@/composables/usePageHelp'
 import { ALL_ASSET_COLUMN_OPTIONS } from '@/lib/nodeQueryStringParser'
 import {
   ASSET_CATEGORIES,
@@ -217,18 +207,13 @@ import {
 } from '@/components/InventorySearch/options'
 import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 
 const router = useRouter()
 const menuStore = useMenuStore()
 const { showToast } = useOnmsToast()
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
 const baseHref = computed<string>(() => menuStore.mainMenu?.baseHref ?? '/opennms/')
 
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-  { label: 'Search Inventory', to: '#', position: 'last' }
-])
+providePageHelp({ title: 'Search Inventory', component: markRaw(InventorySearchHelp) })
 
 const form = reactive({
   nodename: '',
@@ -321,7 +306,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem;
 
   .card {
     padding: 1.5rem;
@@ -332,23 +317,6 @@ onMounted(async () => {
   // doesn't sprawl on ultrawide displays.
   .search-panel {
     max-width: 90rem;
-  }
-
-  .title-row {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-
-  .page-title {
-    font-size: 1.4rem;
-    font-weight: 600;
-    margin: 0;
-  }
-
-  .page-subtitle {
-    margin: 0.25rem 0 0 0;
-    color: var(--p-text-muted-color);
   }
 
   .criteria-grid {

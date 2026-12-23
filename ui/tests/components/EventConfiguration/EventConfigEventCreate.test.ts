@@ -1,11 +1,13 @@
 import { pageItemName, pageTitleOverride } from '@/composables/usePageTitle'
 import EventConfigEventCreate from '@/containers/EventConfigEventCreate.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useEventModificationStore } from '@/stores/eventModificationStore'
 import { CreateEditMode } from '@/types'
 import { createTestingPinia } from '@pinia/testing'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { backLinkTo } from '../../utils'
 
 const mockPush = vi.fn()
 vi.mock('vue-router', () => ({
@@ -27,7 +29,10 @@ describe('EventConfigEventCreate.vue (container)', () => {
     global: {
       plugins: [createTestingPinia({ createSpy: vi.fn, stubActions: false }), PrimeVue],
       // Stub the heavy form so this suite focuses on the container's branching.
-      stubs: { BasicInformation: { name: 'BasicInformation', template: '<div class="basic-information-stub"></div>' }}
+      stubs: {
+        BasicInformation: { name: 'BasicInformation', template: '<div class="basic-information-stub"></div>' },
+        RouterLink: RouterLinkStub
+      }
     }
   })
 
@@ -55,14 +60,14 @@ describe('EventConfigEventCreate.vue (container)', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.findComponent({ name: 'BasicInformation' }).exists()).toBe(false)
     expect(wrapper.text()).toContain('No event configuration found.')
-    expect(wrapper.find('button').text()).toContain('Go Back')
+    expect(wrapper.get('.not-found-container button').text()).toContain('Go Back')
   })
 
   it('navigates to the source detail on Go Back when a source id exists', async () => {
     modificationStore.eventModificationState.isEditMode = CreateEditMode.None
     modificationStore.selectedSource = mockSource as any
     await wrapper.vm.$nextTick()
-    await wrapper.find('button').trigger('click')
+    await wrapper.get('.not-found-container button').trigger('click')
     expect(mockPush).toHaveBeenCalledWith({ name: 'Event Configuration Detail', params: { id: mockSource.id }})
   })
 
@@ -70,8 +75,65 @@ describe('EventConfigEventCreate.vue (container)', () => {
     modificationStore.eventModificationState.isEditMode = CreateEditMode.None
     modificationStore.selectedSource = null as any
     await wrapper.vm.$nextTick()
-    await wrapper.find('button').trigger('click')
+    await wrapper.get('.not-found-container button').trigger('click')
     expect(mockPush).toHaveBeenCalledWith({ name: 'Event Configuration' })
+  })
+
+  describe('page header', () => {
+    const header = () => wrapper.findComponent(PageHeader)
+    const sourceLocation = { name: 'Event Configuration Detail', params: { id: mockSource.id }}
+
+    it('titles a new event and goes Back to its source, under the full trail', async () => {
+      modificationStore.selectedSource = mockSource as any
+      modificationStore.eventModificationState.isEditMode = CreateEditMode.Create
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.get('[data-test="page-title"]').text()).toBe('Create New Event Configuration')
+      expect(header().props('back')).toEqual({ label: 'Test Source', to: sourceLocation })
+      expect(header().props('crumbs')).toEqual([
+        { label: 'Manage Event Configurations', to: { name: 'Event Configuration' }},
+        { label: 'Test Source', to: sourceLocation },
+        { label: 'Create Event' }
+      ])
+    })
+
+    it('ends the trail with Edit Event when editing', async () => {
+      modificationStore.selectedSource = mockSource as any
+      modificationStore.eventModificationState.isEditMode = CreateEditMode.Edit
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.get('[data-test="page-title"]').text()).toBe('Edit Event Configuration Details')
+      expect(header().props('crumbs')?.[2]).toEqual({ label: 'Edit Event' })
+    })
+
+    it('goes Back to Event Configuration, with no trail, for an event created without a source', async () => {
+      modificationStore.eventModificationState.isEditMode = CreateEditMode.Create
+      await wrapper.vm.$nextTick()
+
+      expect(header().props('back')).toEqual({ label: 'Manage Event Configurations', to: { name: 'Event Configuration' }})
+      expect(header().props('crumbs')).toBeUndefined()
+    })
+
+    it('navigates to the source from the header Back', async () => {
+      modificationStore.selectedSource = mockSource as any
+      modificationStore.eventModificationState.isEditMode = CreateEditMode.Create
+      await wrapper.vm.$nextTick()
+
+      expect(backLinkTo(wrapper)).toEqual(sourceLocation)
+    })
+
+    // the removed Go Back reset the form's state; Back is a plain navigation, so leaving the page does it
+    it('clears the event being edited when the page goes away', async () => {
+      modificationStore.selectedSource = mockSource as any
+      modificationStore.eventModificationState.isEditMode = CreateEditMode.Edit
+      await wrapper.vm.$nextTick()
+
+      wrapper.unmount()
+
+      expect(modificationStore.resetEventModificationState).toHaveBeenCalled()
+      expect(modificationStore.selectedSource).toBeNull()
+      expect(modificationStore.eventModificationState.isEditMode).toBe(CreateEditMode.None)
+    })
   })
 
   describe('page title', () => {

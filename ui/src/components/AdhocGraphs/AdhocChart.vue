@@ -360,7 +360,7 @@ onBeforeUnmount(destroyChart)
  * Expanded: fill the height the parent hands down instead of guessing at it.
  *
  * A viewport-relative height cannot work here — the chart sits inside a card that
- * already starts below the masthead, under breadcrumbs, a heading and a toolbar —
+ * already starts below the masthead, under the page header, a heading and a toolbar —
  * so any calc(100vh - x) either overflows or wastes space. Flex measures the real
  * leftover instead. Chart.js is responsive with maintainAspectRatio off, so the
  * canvas simply follows its container.

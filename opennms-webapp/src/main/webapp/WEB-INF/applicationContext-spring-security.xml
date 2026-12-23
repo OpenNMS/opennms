@@ -682,7 +682,7 @@
         </beans:bean>
 
         <beans:bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
-          <beans:constructor-arg name="pattern" value="/admin/manageNodes"/>
+          <beans:constructor-arg name="pattern" value="/admin/manageNode"/>
           <beans:constructor-arg name="httpMethod" value="POST"/>
         </beans:bean>
 

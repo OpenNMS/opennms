@@ -19,10 +19,11 @@
 /// language governing permissions and limitations under the
 /// License.
 ///
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ManageUsers from '@/containers/ManageUsers.vue'
 import { AdminEditMode } from '@/types/adminWrite'
 
@@ -33,10 +34,10 @@ const store = vi.hoisted(() => ({
   currentUser: null,
   populate: vi.fn(),
   closeUserEditor: vi.fn(),
+  openUserEditor: vi.fn(),
   users: []
 }))
 vi.mock('@/stores/userAdminStore', () => ({ useUserAdminStore: () => store }))
-vi.mock('@/stores/menuStore', () => ({ useMenuStore: () => ({ mainMenu: { homeUrl: '/' }}) }))
 
 // the page gives the feedback for its load (the store and service give none)
 const showSnackBar = vi.hoisted(() => vi.fn())
@@ -45,7 +46,7 @@ const spinner = vi.hoisted(() => ({ startSpinner: vi.fn(), stopSpinner: vi.fn() 
 vi.mock('@/composables/useSpinner', () => ({ default: () => spinner }))
 
 const mountPage = async () => {
-  const wrapper = mount(ManageUsers, { global: { stubs: { BreadCrumbs: true, UsersTable: true, UserEditorPanel: true }}})
+  const wrapper = mount(ManageUsers, { global: { plugins: [PrimeVue], stubs: { RouterLink: RouterLinkStub, UsersTable: true, UserEditorPanel: true }}})
   await flushPromises()
   return wrapper
 }
@@ -54,6 +55,22 @@ describe('ManageUsers.vue (container)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     store.editMode = AdminEditMode.Table
+  })
+
+  it('puts Add New User in the page header, opening an empty editor', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    const wrapper = await mountPage()
+    const button = wrapper.findComponent(PageHeader).get('[data-test="add-user-button"]')
+    expect(button.text()).toBe('Add New User')
+    await button.trigger('click')
+    expect(store.openUserEditor).toHaveBeenCalledWith(null)
+  })
+
+  it('hides Add New User while the editor is open', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    store.editMode = AdminEditMode.Create
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-test="add-user-button"]').exists()).toBe(false)
   })
 
   it('loads the page under the spinner and says nothing when the load succeeds', async () => {
@@ -83,7 +100,7 @@ describe('ManageUsers.vue (container)', () => {
     store.editMode = AdminEditMode.Edit
     const wrapper = mount(ManageUsers, {
       attachTo: document.body,
-      global: { plugins: [PrimeVue], stubs: { BreadCrumbs: true, UserEditorPanel: true }}
+      global: { plugins: [PrimeVue], stubs: { RouterLink: RouterLinkStub, UserEditorPanel: true }}
     })
     try {
       await flushPromises()
@@ -107,5 +124,13 @@ describe('ManageUsers.vue (container)', () => {
     await mountPage()
 
     expect(showSnackBar.mock.calls).toEqual([[{ msg: UNAVAILABLE, error: true }]])
+  })
+
+  it('shows the page title and its help in the page header', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    const wrapper = await mountPage()
+
+    expect(wrapper.findComponent(PageHeader).props('title')).toBe('Manage Users')
+    expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About Users')
   })
 })

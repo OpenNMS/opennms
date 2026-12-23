@@ -1,17 +1,13 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="graph-collection-editor">
+    <PageHeader
+      :title="heading"
+      :back="header.back"
+      :crumbs="header.crumbs"
+    />
     <TableCard>
       <div class="header">
-        <div class="title-block">
-          <div class="card-title" data-test="editor-title">{{ heading }}</div>
-          <div class="subtitle">Give the collection a title, choose how it is laid out, and add the graphs it shows.</div>
-        </div>
+        <div class="subtitle">Give the collection a title, choose how it is laid out, and add the graphs it shows.</div>
         <div class="header-actions">
           <OnmsButton variant="ghost" label="Cancel" data-test="cancel" @click="goBack" />
           <OnmsButton :label="isNew ? 'Create' : 'Save'" :disabled="saving || loading || !!loadError" data-test="save" @click="save()" />
@@ -155,7 +151,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import usePageTitle from '@/composables/usePageTitle'
 
 import { OnmsButton, OnmsCheckbox, OnmsColumn, OnmsConfirmationDialog, OnmsDialog, OnmsIconButton, OnmsInputNumber, OnmsInputText, OnmsTable } from '@opennms/onms-ui'
@@ -164,9 +160,9 @@ import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
 import KeyboardArrowDown from '@opennms/onms-ui/icons/hardware/KeyboardArrowDown.vue'
 import KeyboardArrowUp from '@opennms/onms-ui/icons/hardware/KeyboardArrowUp.vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import AdhocGraphDetailsDialog from '@/components/GraphCollections/AdhocGraphDetailsDialog.vue'
 import GraphPickerDialog from '@/components/GraphCollections/GraphPickerDialog.vue'
 import { adhocStateTitle } from '@/components/GraphCollections/adhocCollectionState'
@@ -181,9 +177,8 @@ import {
   isStaleResult,
   updateGraphCollection
 } from '@/services/graphCollectionsService'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { GraphCollection, GraphCollectionTimespan, SyntheticGraphCollectionKind } from '@/types/graphCollection'
+import type { PageBack, PageCrumb } from '@/types'
 
 /**
  * Create or edit a graph collection. Editing takes the collection `id`; a new collection may start
@@ -197,7 +192,6 @@ const props = defineProps<{
 
 const route = useRoute()
 const router = useRouter()
-const menuStore = useMenuStore()
 const { withSpinner, report } = useActionFeedback()
 
 const isNew = computed(() => !props.id)
@@ -224,11 +218,21 @@ const showStaleDialog = ref(false)
 
 const heading = computed(() => isNew.value ? 'New Graph Collection' : `Edit ${form.title || 'Graph Collection'}`)
 
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
-  { label: 'Graph Collections', to: '/graph-collections' },
-  { label: isNew.value ? 'New' : 'Edit', to: '#', position: 'last' }
-])
+// A new collection, or one that could not be loaded, goes back to the list. An existing one goes back to its
+// own view page, under the list: Back and Cancel go to the same place.
+const LIST: RouteLocationRaw = { name: 'GraphCollections' }
+const header = computed<{ back: PageBack, crumbs?: PageCrumb[] }>(() => {
+  if (isNew.value || loadError.value) {
+    return { back: { label: 'Graph Collections', to: LIST }}
+  }
+  const label = savedTitle.value ?? 'Graph Collection'
+  const view: RouteLocationRaw = { name: 'GraphCollectionView', params: { id: props.id }}
+
+  return {
+    back: { label, to: view },
+    crumbs: [{ label: 'Graph Collections', to: LIST }, { label, to: view }, { label: 'Edit' }]
+  }
+})
 
 const titleError = computed(() => submitted.value && !form.title.trim() ? 'A title is required.' : '')
 
@@ -449,7 +453,7 @@ const save = async (overwrite = false) => {
     // the leave guard refuses to leave mid-save, so the save is over before the navigation
     saving.value = false
     const savedId = result.payload?.collection.id ?? Number(props.id)
-    router.push(`/graph-collections/${savedId}`)
+    router.push({ name: 'GraphCollectionView', params: { id: savedId }})
   })
   saving.value = false
 }
@@ -460,9 +464,8 @@ const reloadAfterStale = async () => {
   await load()
 }
 
-// a collection that could not be loaded has no view to go back to
 const goBack = () => {
-  router.push(isNew.value || loadError.value ? '/graph-collections' : `/graph-collections/${props.id}`)
+  router.push(header.value.back.to)
 }
 
 // unsaved changes
@@ -510,7 +513,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
 <style scoped lang="scss">
 .graph-collection-editor {
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
 
   :deep(.table-card) {
     padding: 1.5rem;
@@ -519,7 +522,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
   .header,
   .graphs-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1rem;

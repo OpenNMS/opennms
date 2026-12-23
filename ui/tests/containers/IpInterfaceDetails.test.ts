@@ -63,7 +63,6 @@ const graphTree = (...children: unknown[]) => ({ resource: { id: 'node[5]', pare
 const stub = (name: string, props: string[]) => ({ name, props, template: `<div data-test="${name}"></div>` })
 
 const STUBS = {
-  BreadCrumbs: true,
   IpInterfaceBadges: stub('IpInterfaceBadges', ['ipInterface']),
   IpInterfaceLinks: stub('IpInterfaceLinks', ['baseHref', 'context', 'availableWidth']),
   IpInterfaceInfoPanel: stub('IpInterfaceInfoPanel', ['node', 'ipInterface', 'baseHref']),
@@ -164,12 +163,11 @@ describe('IpInterfaceDetails.vue', () => {
     const { wrapper } = await mountPage('/node/5/interface/10.0.0.44')
 
     expect(getInterface).toHaveBeenCalledWith('5', '10.0.0.44')
-    expect(wrapper.get('h2').text()).toBe('Interface: 10.0.0.44 (web-01.example.com)')
-    expect(panel(wrapper, 'BreadCrumbs').props('items')).toEqual([
-      { label: 'Home', to: '/home', isAbsoluteLink: true },
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Interface: 10.0.0.44 (web-01.example.com)')
+    expect(panel(wrapper, 'PageHeader').props('crumbs')).toEqual([
       { label: 'Nodes', to: '/nodes' },
-      { label: 'web-01', to: '/node/5' },
-      { label: 'Interface 10.0.0.44', to: '#', position: 'last' }
+      { label: 'web-01', to: { name: 'Node Details', params: { id: '5' }}},
+      { label: '10.0.0.44' }
     ])
     expect(pageItemName.value).toBe('10.0.0.44')
 
@@ -188,7 +186,7 @@ describe('IpInterfaceDetails.vue', () => {
     getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ hostName: '10.0.0.44' }) })
     const { wrapper } = await mountPage('/node/5/interface/10.0.0.44')
 
-    expect(wrapper.get('h2').text()).toBe('Interface: 10.0.0.44')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Interface: 10.0.0.44')
   })
 
   it('hides the IP events panel for 0.0.0.0 and the ifIndex panel without an ifIndex', async () => {
@@ -212,7 +210,7 @@ describe('IpInterfaceDetails.vue', () => {
     for (const name of ['IpInterfaceBadges', 'IpInterfaceLinks', 'IpInterfaceStatusBanner', 'IpInterfaceAvailabilityPanel', 'OutagesTable', 'EventsTable']) {
       expect(panel(wrapper, name).exists()).toBe(false)
     }
-    expect(wrapper.get('h2').text()).toBe('Interface: 10.0.0.45')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Interface: 10.0.0.45')
     expect(pageItemName.value).toBeNull()
 
     next.resolve({ kind: 'found', ipInterface: ipInterface({ ipAddress: '10.0.0.45', hostName: null }) })
@@ -264,7 +262,7 @@ describe('IpInterfaceDetails.vue', () => {
 
     const message = wrapper.get('[data-test="ip-interface-lookup-message"]')
     expect(message.text()).toContain('Node web-01 has no interface \'10.0.0.99\'.')
-    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'Node Details', params: { id: '5' }})
+    expect(wrapper.findAllComponents(RouterLinkStub).at(-1)!.props('to')).toEqual({ name: 'Node Details', params: { id: '5' }})
     expect(panel(wrapper, 'IpInterfaceStatusBanner').exists()).toBe(false)
   })
 

@@ -236,6 +236,10 @@ public class MinionContainer extends GenericContainer<MinionContainer> implement
         return Path.of("/opt/minion");
     }
 
+    public RestHealthClient getHealthClient() {
+        return new RestHealthClient(getWebUrl(), Optional.of(ALIAS));
+    }
+
     public URL getWebUrl() {
         try {
             return new URL(String.format("http://%s:%d/", getContainerIpAddress(), getMappedPort(MINION_JETTY_PORT)));
@@ -289,7 +293,7 @@ public class MinionContainer extends GenericContainer<MinionContainer> implement
             try {
                 await("waiting for good health check probe")
                         .atMost(5, MINUTES)
-                        .pollInterval(10, SECONDS)
+                        .pollInterval(1, SECONDS)
                         .failFast("container is no longer running", () -> !container.isRunning())
                         .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
                         .until(client::getProbeHealthResponse, containsString(client.getProbeSuccessMessage()));

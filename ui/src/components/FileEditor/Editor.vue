@@ -125,10 +125,12 @@ const init = (editor: any) => {
   flex-direction: column;
   border: 1px solid var(--p-content-border-color);
 }
+// The card's content height (--file-editor-height, set on the page). With the help open, the top
+// bar and its divider (3.625rem) sit above the editor.
 .help-open {
-  height: calc(100vh - 180px);
+  height: calc(var(--file-editor-height) - 3.625rem);
 }
 .help-closed {
-  height: calc(100vh - 120px);
+  height: var(--file-editor-height);
 }
 </style>

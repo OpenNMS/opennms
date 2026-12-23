@@ -1,13 +1,9 @@
 <template>
   <div class="onms-node-availability">
-    <div class="onms-row">
-      <div class="onms-col-12">
-        <BreadCrumbs :items="items" />
-      </div>
-    </div>
-    <div class="header">
-      <h2>{{ heading }}</h2>
-    </div>
+    <PageHeader
+      :title="heading"
+      :crumbs="crumbs"
+    />
     <p
       v-if="pageState === 'resolving'"
       data-test="node-availability-resolving"
@@ -35,8 +31,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import NodeAvailabilityPanel from '@/components/Nodes/Availability/NodeAvailabilityPanel.vue'
 import NodeLookupMessage from '@/components/Nodes/NodeLookupMessage.vue'
 import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
@@ -44,11 +39,10 @@ import { nodeAvailabilityRoute, nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import usePageTitle from '@/composables/usePageTitle'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { BreadCrumb, Node } from '@/types'
+import { Node, PageCrumb } from '@/types'
 
 const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
-const router = useRouter()
 
 const props = defineProps({
   id: {
@@ -65,39 +59,34 @@ const loadNode = (id: string) => nodeStore.getNodeById({ id } as Node)
 const { lookupValue, pageState, followRoute } = useNodeRouteResolution(() => props.id ?? '', nodeAvailabilityRoute, loadNode)
 
 // Only the route's own node: on a move to another node the store still holds the last one until the fetch lands.
-usePageTitle(() => {
+// The store starts with an empty node object, so the label is what says the fetch has landed.
+const loadedNode = computed(() => {
   const node = nodeStore.node
 
-  return pageState.value === 'node' && node?.label && String(node.id) === props.id ? node.label : null
+  return pageState.value === 'node' && node?.label && String(node.id) === props.id ? node : null
 })
+
+usePageTitle(() => loadedNode.value?.label ?? null)
 
 const heading = computed<string>(() => {
-  if (pageState.value !== 'node') {
-    return 'Availability'
-  }
+  const node = loadedNode.value
 
-  // The store starts with an empty node object, so the label is what says the fetch has landed.
-  const node = nodeStore.node
-
-  return node?.label ? `Availability for ${node.label} (ID: ${node.id})` : 'Availability for'
+  return node ? `Availability for ${node.label} (ID: ${node.id})` : 'Availability'
 })
 
-const items = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
+const crumbs = computed<PageCrumb[]>(() => [
   { label: 'Nodes', to: '/nodes' },
-  // BreadCrumb takes a path, so the route is resolved to one: nodeDetailsRoute owns its shape. An
-  // empty id cannot fill the route's param, and has no node to go back to.
-  { label: 'Node Details', to: lookupValue.value ? router.resolve(nodeDetailsRoute(lookupValue.value)).fullPath : '/nodes' },
-  { label: 'Availability', to: '#', position: 'last' }
+  // An empty id cannot fill the route's param, and has no node to go back to: the crumb is then plain text.
+  {
+    label: loadedNode.value?.label ?? 'Node Details',
+    to: lookupValue.value ? nodeDetailsRoute(lookupValue.value) : undefined
+  },
+  { label: 'Availability' }
 ])
 </script>
 
 <style lang="scss" scoped>
 .onms-node-availability {
-  padding: 1.5em;
-
-  .header {
-    margin-bottom: 1.25em;
-  }
+  padding: 1.25rem;
 }
 </style>

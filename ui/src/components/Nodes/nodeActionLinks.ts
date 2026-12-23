@@ -20,10 +20,12 @@
 /// License.
 ///
 
+import { flowGraphsHash } from '@/lib/flowGraphs'
 import { nodeOutageListLink } from '@/lib/linkUtils'
 import { pickerHash } from '@/lib/resourceGraphLinks'
 import { nodeTopologyHref } from '@/lib/topology/nodeFocusLink'
 import { IpInterface, Node } from '@/types'
+import { hasRecentFlows } from './utils'
 
 // The node action links, shared by every place the actions menu is rendered: the Node Details
 // title row and each row of the node list.
@@ -47,6 +49,7 @@ export const linkItems = [
   { name: 'availability', label: 'Availability' },
   { name: 'siteStatus', label: 'Site Status' },
   { name: 'graphs', label: 'Resource Graphs' },
+  { name: 'flows', label: 'Flow Graphs' },
   { name: 'rescan', label: 'Node Rescan' },
   { name: 'admin', label: 'Admin / Node Management' },
   { name: 'updateSnmp', label: 'Update SNMP Information' },
@@ -129,6 +132,9 @@ export const mapLink = (name: string, node: Node, context: NodeActionLinkContext
     }
     case 'graphs':
       return `ui/${pickerHash(String(node.id))}`
+    // Offered only for a node that has flow data, as the node page's flow badge decides it.
+    case 'flows':
+      return hasRecentFlows(node) ? `ui/index.html${flowGraphsHash(node.id)}` : ''
     case 'rescan':
       return `element/rescan.jsp?node=${node.id}`
     case 'admin':
@@ -212,6 +218,7 @@ export const linkGroups: NodeLinkGroup[] = [
     label: 'Graphs',
     items: [
       { name: 'graphs', label: 'Resource Graphs' },
+      { name: 'flows', label: 'Flow Graphs' },
       { name: 'topology', label: 'Topology Map' }
     ]
   },

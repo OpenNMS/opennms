@@ -1,4 +1,5 @@
 import EventConfigurationDetail from '@/containers/EventConfigurationDetail.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { VENDOR_OPENNMS } from '@/lib/utils'
 import { getEventConfSourceById } from '@/services/eventConfigService'
 import { getDefaultEventConfigEvent, useEventConfigDetailStore } from '@/stores/eventConfigDetailStore'
@@ -6,7 +7,7 @@ import { useEventModificationStore } from '@/stores/eventModificationStore'
 import { CreateEditMode } from '@/types'
 import { EventConfigSource } from '@/types/eventConfig'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import { format } from 'date-fns'
 import { setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -67,7 +68,8 @@ describe('EventConfigurationDetail.vue', () => {
     FeatherButton: true,
     EventConfigEventTable: true,
     DeleteEventConfigSourceDialog: true,
-    ChangeEventConfigSourceStatusDialog: true
+    ChangeEventConfigSourceStatusDialog: true,
+    RouterLink: RouterLinkStub
   }
 
   beforeEach(() => {
@@ -101,7 +103,33 @@ describe('EventConfigurationDetail.vue', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.event-config-container').exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toBe('Manage Event Config for a Source')
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Test Config')
+  })
+
+  it('shows the trail from Event Configuration to the source, with no Back', async () => {
+    wrapper = await createWrapper()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('back')).toBeUndefined()
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Manage Event Configurations', to: { name: 'Event Configuration' }},
+      { label: 'Test Config' }
+    ])
+  })
+
+  it('titles the page generically while no source of its own is loaded', async () => {
+    wrapper = await createWrapper(null)
+
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Event Configuration Source')
+  })
+
+  it('puts the source actions in the header controls', async () => {
+    wrapper = await createWrapper()
+
+    const controls = wrapper.get('.page-header-controls')
+    expect(controls.find('[data-test="add-event-config"]').exists()).toBe(true)
+    expect(controls.find('[data-test="enable-disable-source"]').exists()).toBe(true)
+    expect(controls.find('[data-test="delete-source"]').exists()).toBe(true)
   })
 
   it('should display config details correctly', async () => {
@@ -159,7 +187,7 @@ describe('EventConfigurationDetail.vue', () => {
     wrapper = await createWrapper()
     await wrapper.vm.$nextTick()
 
-    const buttons = wrapper.findAll('.action-container button')
+    const buttons = wrapper.findAll('.page-header-controls button')
     expect(buttons.length).equal(3)
   })
 
@@ -168,9 +196,9 @@ describe('EventConfigurationDetail.vue', () => {
     wrapper = await createWrapper(openNmsConfig)
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.find('.action-container').exists()).toBe(true)
+    expect(wrapper.find('.page-header-controls').exists()).toBe(true)
 
-    const buttons = wrapper.findAll('.action-container button')
+    const buttons = wrapper.findAll('.page-header-controls button')
     expect(buttons.length).equal(2)
 
     expect(buttons[0].text()).equal('Add Event Config')
@@ -192,23 +220,12 @@ describe('EventConfigurationDetail.vue', () => {
     expect(wrapper.text()).toContain('Enable Source')
   })
 
-  it('should navigate back when Go Back button is clicked', async () => {
-    wrapper = await createWrapper()
-    await wrapper.vm.$nextTick()
-
-    const backButton = wrapper.get('[data-test="back-button"]')
-    await backButton.trigger('click')
-
-    expect(mockPush).toHaveBeenCalledWith({ name: 'Event Configuration' })
-  })
-
-  it('should navigate back from not found page', async () => {
+  it('offers a way back on the not found page, beside the trail', async () => {
     wrapper = await createWrapper(null)
     await wrapper.vm.$nextTick()
 
-    const goBackButton = wrapper.find('.not-found-container button')
-    await goBackButton.trigger('click')
-
+    expect(wrapper.find('[data-test="page-trail"]').exists()).toBe(true)
+    await wrapper.get('.not-found-container button').trigger('click')
     expect(mockPush).toHaveBeenCalledWith({ name: 'Event Configuration' })
   })
 
@@ -264,13 +281,7 @@ describe('EventConfigurationDetail.vue', () => {
     store.fetchEventsBySourceId = vi.fn()
     wrapper = mount(EventConfigurationDetail, {
       global: {
-        stubs: {
-          FeatherBackButton: true,
-          FeatherButton: true,
-          EventConfigEventTable: true,
-          DeleteEventConfigSourceDialog: true,
-          ChangeEventConfigSourceStatusDialog: true
-        }
+        stubs: globalStubs
       }
     })
     await wrapper.vm.$nextTick()
@@ -322,7 +333,7 @@ describe('EventConfigurationDetail.vue', () => {
 
   it('should show not-found state on fetch failure', async () => {
     vi.mocked(getEventConfSourceById).mockRejectedValue(new Error('No event configuration found'))
-    wrapper = mount(EventConfigurationDetail)
+    wrapper = mount(EventConfigurationDetail, { global: { stubs: { RouterLink: RouterLinkStub }}})
     await flushPromises() // Wait for onMounted rejection
 
     expect(wrapper.find('.not-found-container').exists()).toBe(true)
@@ -387,13 +398,13 @@ describe('EventConfigurationDetail.vue', () => {
     expect(wrapper.text()).toContain(`Creation Date${format(new Date(), 'MM/dd/yyyy')}`)
     expect(wrapper.text()).toContain(`Last Modified Date${format(new Date(), 'MM/dd/yyyy')}`)
     // Actions should show since null !== VENDOR_OPENNMS
-    expect(wrapper.find('.action-container').exists()).toBe(true)
+    expect(wrapper.find('.page-header-controls').exists()).toBe(true)
   })
 
   it('should hide actions only for exact VENDOR_OPENNMS match', async () => {
     const undefinedVendorConfig = { ...mockConfig, vendor: undefined } as unknown as EventConfigSource
     wrapper = await createWrapper(undefinedVendorConfig)
-    expect(wrapper.find('.action-container').exists()).toBe(true) // undefined !== 'OpenNMS'
+    expect(wrapper.find('.page-header-controls').exists()).toBe(true) // undefined !== 'OpenNMS'
   })
 
   it('should call store.resetFilters and fetchEventsBySourceId on successful mount', async () => {

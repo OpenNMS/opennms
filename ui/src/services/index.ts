@@ -104,7 +104,7 @@ import {
 } from './ipInterfaceDetailsService'
 import { getIpInterfaces, getNodeIpInterfaceQuery } from './ipInterfaceService'
 import { getSnmpInterfaces, getNodeSnmpInterfaceQuery } from './snmpInterfaceService'
-import { getFlowGraphUrl } from './flowService'
+import { getFlowDscpValues, getFlowExporter, getFlowExporters, getFlowGraphUrl, getFlowSeries, getFlowSummary } from './flowService'
 import { search } from './searchService'
 import { performLogout } from './logoutService'
 import { getLogs, getLog } from './logsService'
@@ -268,6 +268,11 @@ export default {
   getNodeIpInterfaceQuery,
   getSnmpInterfaces,
   getFlowGraphUrl,
+  getFlowExporter,
+  getFlowExporters,
+  getFlowSeries,
+  getFlowSummary,
+  getFlowDscpValues,
   getNodeSnmpInterfaceQuery,
   getGraphNodesNodes,
   getNodeIpInterfaces,

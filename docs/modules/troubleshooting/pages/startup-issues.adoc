@@ -30,6 +30,98 @@ systemd[1]: opennms.service: Control process exited, code=exited, status=1/FAILU
 
 See xref:deployment:core/system-requirements.adoc[] for software compatibility requirements, including supported Java versions.
 
+This error often appears after an operating system update replaces or removes the JVM that {page-component-title} was configured to use.
+Running `runjava -s` again detects the installed JVM and updates `$\{OPENNMS_HOME}/etc/java.conf`.
+
+[[permission-errors]]
+== File ownership and permission errors
+
+{page-component-title} runs as the `opennms` user.
+Files that are created or edited as `root`, or a manual start as a different user, can leave files that the service cannot read or write.
+Typical symptoms are a web UI that returns HTTP 404 for every page, or messages similar to the following:
+
+[source, shell]
+----
+Unable to create file /opt/opennms/logs/manager.log
+java.io.IOException: Permission denied
+----
+
+[source, shell]
+----
+Parent for temp dir not configured correctly: writeable=false
+----
+
+To restore the expected ownership, stop {page-component-title} and run the following command as `root`:
+
+[source, shell]
+${OPENNMS_HOME}/bin/fix-permissions
+
+If you run {page-component-title} as a different user, the `RUNAS` value in `$\{OPENNMS_HOME}/etc/opennms.conf` must match the `User` setting of the systemd unit.
+In that case, `fix-permissions` makes no changes unless you pass the `-f` flag.
+
+Host security tools such as SELinux or fapolicyd can produce similar symptoms.
+Check their logs if the ownership is correct and access is still denied.
+
+[[open-file-errors]]
+== Too many open files
+
+If the logs contain `Too many open files`, the service has reached its file descriptor limit.
+Two settings apply, and the lower one takes effect:
+
+* `MAXIMUM_FILE_DESCRIPTORS` in `$\{OPENNMS_HOME}/etc/opennms.conf`.
+* `LimitNOFILE` in the systemd unit.
+
+To raise the systemd limit, run `systemctl edit opennms` and add the following (the value is an example):
+
+[source, shell]
+----
+[Service]
+LimitNOFILE=204800
+----
+
+Set `MAXIMUM_FILE_DESCRIPTORS` to the same value, then run `systemctl daemon-reload` and restart {page-component-title}.
+
+[[systemd-timeout]]
+== systemd stops a slow startup
+
+On large systems, startup may take longer than systemd allows.
+In that case `journalctl -u opennms` shows messages similar to the following, and systemd stops the service while it is still starting:
+
+[source, shell]
+----
+systemd[1]: opennms.service: start operation timed out. Terminating.
+systemd[1]: opennms.service: Failed with result 'timeout'.
+----
+
+This is more likely when `START_TIMEOUT` is set in `$\{OPENNMS_HOME}/etc/opennms.conf`, because the start command then waits for all daemons to report that they are running.
+To give startup more time, run `systemctl edit opennms` and add the following (the value is an example):
+
+[source, shell]
+----
+[Service]
+TimeoutStartSec=15min
+----
+
+[[changelog-lock]]
+== Database changelog lock
+
+The database installer takes a lock while it updates the schema.
+If the installer is interrupted, the lock can remain, and later runs of `install -dis` wait and then fail with a message similar to the following:
+
+[source, shell]
+----
+liquibase.exception.LockException: Could not acquire change log lock.  Currently locked by ...
+----
+
+Make sure that no other installer process is running, back up the database, and then release the lock:
+
+[source, sql]
+----
+UPDATE databasechangeloglock SET locked = false, lockgranted = NULL, lockedby = NULL WHERE id = 1;
+----
+
+Run `install -dis` again afterward.
+
 [[startup-errors]]
 == Configuration errors
 
