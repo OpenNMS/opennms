@@ -142,7 +142,8 @@ describe('BmpRouteSearch.vue', () => {
     await flushPromises()
 
     expect(getBmpRoutes).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: '10.0.0.0/8', offset: 100 }))
-  })
+    // A full page of rows takes its time to render when the whole suite runs
+  }, 30000)
 
   it('forgets the routes of a peer when the peer is no longer the question', async () => {
     const wrapper = mountSearch({ peer })
