@@ -31,6 +31,12 @@
           value="changes"
           data-test="tab-changes"
         >Changes</OnmsTab>
+        <OnmsTab
+          v-for="tab in BMP_FAMILY_TABS"
+          :key="tab.value"
+          :value="tab.value"
+          :data-test="`tab-${tab.value}`"
+        >{{ tab.label }}</OnmsTab>
       </OnmsTabList>
       <OnmsTabPanels>
         <OnmsTabPanel value="routers">
@@ -72,6 +78,16 @@
           <h2 class="bmp-heading">Changes to routes</h2>
           <BmpRouteSearch history />
         </OnmsTabPanel>
+        <OnmsTabPanel
+          v-for="tab in BMP_FAMILY_TABS"
+          :key="tab.value"
+          :value="tab.value"
+        >
+          <BmpFamilySearch
+            v-if="activeTab === tab.value"
+            :views="tab.views"
+          />
+        </OnmsTabPanel>
       </OnmsTabPanels>
     </OnmsTabs>
   </div>
@@ -83,11 +99,13 @@ import { useRoute } from 'vue-router'
 import { OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 
 import BmpChurnTable from '@/components/Bmp/BmpChurnTable.vue'
+import BmpFamilySearch from '@/components/Bmp/BmpFamilySearch.vue'
 import BmpPeersTable from '@/components/Bmp/BmpPeersTable.vue'
 import BmpRouteSearch from '@/components/Bmp/BmpRouteSearch.vue'
 import BmpRoutersTable from '@/components/Bmp/BmpRoutersTable.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import { bmpErrorMessage, routerLabel } from '@/lib/bmp'
+import { BMP_FAMILY_TABS } from '@/lib/bmpFamilies'
 import { getBmpPeer, getBmpPeers, getBmpRouters, getBmpSummary } from '@/services/bmpService'
 import { BmpPeer, BmpRouter, BmpSummary } from '@/types/bmp'
 

@@ -139,3 +139,38 @@ export interface BmpChurn {
   changes: number
   withdrawals: number
 }
+
+/** An entry of an address family that is not made of prefixes, such as an EVPN route. */
+export interface BmpFamilyEntry {
+  peerId: number
+  peerAddress: string | null
+  peerAsn: number | null
+  routerId: number
+  routerName: string | null
+  nodeId: number | null
+  rib: string
+  family: string
+  pathId: number
+  updated: number | null
+  /** The fields of the entry, by the names its family gives them */
+  data: Record<string, string | number | boolean>
+  origin: string | null
+  asPath: string | null
+  nextHop: string | null
+  med: number | null
+  localPref: number | null
+  communities: string | null
+  extCommunities: string | null
+  largeCommunities: string | null
+}
+
+export interface BmpFamilyQuery {
+  peerId?: number
+  routerId?: number
+  nodeId?: number
+  rib?: string
+  limit?: number
+  offset?: number
+  /** Any other name is a field the entries must have with this value */
+  [field: string]: string | number | undefined
+}

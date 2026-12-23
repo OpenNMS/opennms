@@ -21,7 +21,7 @@
 ///
 
 import { v2 } from './axiosInstances'
-import { BmpChurn, BmpChurnBy, BmpPeer, BmpRoute, BmpRouteQuery, BmpRouter, BmpSummary } from '@/types/bmp'
+import { BmpChurn, BmpChurnBy, BmpFamilyEntry, BmpFamilyQuery, BmpPeer, BmpRoute, BmpRouteQuery, BmpRouter, BmpSummary } from '@/types/bmp'
 
 const endpoint = '/bmp'
 
@@ -47,3 +47,9 @@ export const getBmpRouteHistory = async (query: BmpRouteQuery) =>
 
 export const getBmpChurn = async (by: BmpChurnBy, windowSeconds: number, limit = 20) =>
   (await v2.get<BmpChurn[]>(`${endpoint}/routes/churn`, { params: { by, window: windowSeconds, limit }})).data ?? []
+
+/** The number of entries of each address family that is not made of prefixes. */
+export const getBmpFamilies = async () => (await v2.get<Record<string, number>>(`${endpoint}/families`)).data ?? {}
+
+export const getBmpFamilyEntries = async (family: string, query: BmpFamilyQuery = {}) =>
+  (await v2.get<BmpFamilyEntry[]>(`${endpoint}/families/${encodeURIComponent(family)}`, { params: params(query) })).data ?? []
