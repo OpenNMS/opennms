@@ -50,6 +50,8 @@
 		<property name="telemetryRegistry" ref="telemetryRegistry" />
 		<property name="interfaceToNodeCache" ref="interfaceToNodeCache" />
 		<property name="eventForwarder" ref="eventForwarder" />
+		<property name="nodeDao" ref="nodeDao" />
+		<property name="transactionOperations" ref="transactionTemplate" />
 	</bean>
 	<service ref="bmpPeerStatusFactory" interface="org.opennms.netmgt.telemetry.api.adapter.AdapterFactory">
 		<service-properties>

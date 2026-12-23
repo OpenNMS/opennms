@@ -990,6 +990,8 @@ public abstract class EventConstants {
     //
     public static final String BMP_PEER_DOWN = "uei.opennms.org/bmp/peerDown";
     public static final String BMP_PEER_UP = "uei.opennms.org/bmp/peerUp";
+    public static final String BMP_ROUTER_DOWN = "uei.opennms.org/bmp/routerDown";
+    public static final String BMP_ROUTER_UP = "uei.opennms.org/bmp/routerUp";
 
     //
     // for Bsmd
