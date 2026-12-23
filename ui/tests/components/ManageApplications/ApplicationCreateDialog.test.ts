@@ -79,7 +79,7 @@ describe('ApplicationCreateDialog.vue', () => {
     expect(fieldError(wrapper).text()).toBe('The name cannot be longer than 32 characters.')
     expect(saveDisabled(wrapper)).toBe(true)
     await input(wrapper).setValue(' Billing ')
-    expect(fieldError(wrapper).text()).toBe('An application named \'Billing\' already exists.')
+    expect(fieldError(wrapper).text()).toBe('A service group named \'Billing\' already exists.')
     expect(saveDisabled(wrapper)).toBe(true)
   })
 
@@ -96,11 +96,11 @@ describe('ApplicationCreateDialog.vue', () => {
 
   it('keeps the dialog open and shows the server message when the create is rejected', async () => {
     const { wrapper, store } = await mountDialog()
-    vi.mocked(store.createApplication).mockResolvedValue({ success: false, message: 'An application named Web already exists.' })
+    vi.mocked(store.createApplication).mockResolvedValue({ success: false, message: 'A service group named Web already exists.' })
     await input(wrapper).setValue('Web')
     await wrapper.find('[data-test="save-button"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="dialog-error"]').text()).toBe('An application named Web already exists.')
+    expect(wrapper.find('[data-test="dialog-error"]').text()).toBe('A service group named Web already exists.')
     expect(wrapper.emitted('created')).toBeUndefined()
     expect(wrapper.emitted('update:visible')).toBeUndefined()
   })

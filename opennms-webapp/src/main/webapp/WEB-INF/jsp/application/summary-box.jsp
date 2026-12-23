@@ -28,7 +28,7 @@
 <c:url var="headingLink" value="application/index.jsp"/>
 <div class="card">
   <div class="card-header">
-    <a href="${headingLink}">Applications with Pending Alarms</a>
+    <a href="${headingLink}">Service Groups with Pending Alarms</a>
   </div>
   <c:choose>
     <c:when test="${empty summaries}">
@@ -56,7 +56,7 @@
       </table>
       <c:if test="${more}">
         <div class="card-footer text-right">
-          Not all Applications with Pending Alarms are shown.
+          Not all Service Groups with Pending Alarms are shown.
         </div>
       </c:if>
     </c:otherwise>

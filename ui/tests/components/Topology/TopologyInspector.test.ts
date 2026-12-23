@@ -90,7 +90,7 @@ describe('TopologyInspector discovered vertices', () => {
     const store = useTopologyStore()
     store.discoveredGraph = {
       source: { container: 'application', namespace: 'application' },
-      label: 'Application Graph',
+      label: 'Service Group Graph',
       nodes,
       links: []
     } as never
