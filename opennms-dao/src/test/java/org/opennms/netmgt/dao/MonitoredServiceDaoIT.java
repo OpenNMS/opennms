@@ -83,8 +83,10 @@ public class MonitoredServiceDaoIT implements InitializingBean {
         final List<OnmsMonitoredService> allSvcs = m_monitoredServiceDao.findAll();
         assertTrue(allSvcs.size() > 1);
 
-        final OnmsMonitoredService svc = allSvcs.iterator().next();
-        assertEquals(addr("192.168.1.1"), svc.getIpAddress());
+        // findAll() does not guarantee an order
+        final OnmsMonitoredService svc = allSvcs.stream()
+                .filter(s -> addr("192.168.1.1").equals(s.getIpAddress()))
+                .findFirst().orElseThrow();
         assertEquals(1, svc.getIfIndex().intValue());
         assertEquals(m_databasePopulator.getNode1().getId(), svc.getIpInterface().getNode().getId());
         assertEquals("M", svc.getIpInterface().getIsManaged());
