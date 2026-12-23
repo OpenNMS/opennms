@@ -34,6 +34,7 @@ const store = vi.hoisted(() => ({
   currentUser: null,
   populate: vi.fn(),
   closeUserEditor: vi.fn(),
+  openUserEditor: vi.fn(),
   users: []
 }))
 vi.mock('@/stores/userAdminStore', () => ({ useUserAdminStore: () => store }))
@@ -54,6 +55,22 @@ describe('ManageUsers.vue (container)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     store.editMode = AdminEditMode.Table
+  })
+
+  it('puts Add New User in the page header, opening an empty editor', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    const wrapper = await mountPage()
+    const button = wrapper.findComponent(PageHeader).get('[data-test="add-user-button"]')
+    expect(button.text()).toBe('Add New User')
+    await button.trigger('click')
+    expect(store.openUserEditor).toHaveBeenCalledWith(null)
+  })
+
+  it('hides Add New User while the editor is open', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    store.editMode = AdminEditMode.Create
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-test="add-user-button"]').exists()).toBe(false)
   })
 
   it('loads the page under the spinner and says nothing when the load succeeds', async () => {

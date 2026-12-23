@@ -11,7 +11,7 @@ const mountTable = () => {
       plugins: [PrimeVue, createTestingPinia({ createSpy: vi.fn, stubActions: true })],
       directives: { 'onms-tooltip': {}},
       stubs: {
-        CategoryEditorDialog: true, CategoryNodesDialog: true, OnmsConfirmationDialog: true,
+        CategoryNodesDialog: true, OnmsConfirmationDialog: true,
         TableCard: { template: '<div><slot /></div>' }
       }
     }
@@ -45,9 +45,17 @@ describe('CategoriesTable.vue', () => {
     expect(ctx.wrapper.find('[data-test="edit-category-button"] svg').exists()).toBe(true)
   })
 
-  it('keeps only the Add button in the card header: the title and help are in the page header', () => {
-    expect(ctx.wrapper.find('.header').text()).toBe('Add New Category')
-    expect(ctx.wrapper.find('[data-test="add-category-button"]').exists()).toBe(true)
+  it('has no card header row: the title, help and Add button are in the page header', () => {
+    expect(ctx.wrapper.find('.header').exists()).toBe(false)
+    expect(ctx.wrapper.find('[data-test="add-category-button"]').exists()).toBe(false)
     expect(ctx.wrapper.find('[data-test="about-button"]').exists()).toBe(false)
+  })
+
+  it('asks the page to edit a row\'s category', async () => {
+    const category = { name: 'Routers', description: 'core' }
+    ctx.store.categories = [category] as any
+    await ctx.wrapper.vm.$nextTick()
+    await ctx.wrapper.get('[data-test="edit-category-button"]').trigger('click')
+    expect(ctx.wrapper.emitted('edit')).toEqual([[category]])
   })
 })

@@ -63,16 +63,7 @@
       These changes take effect immediately. OpenNMS does not need to be restarted.
     </p>
 
-    <p>
-      Changes for a specific node will become effective upon execution of
-      a forced rescan on that node. The node must be up when rescanned for the
-      inventory information to be updated.
-    </p>
-
     <% if (node != null) { %>
-    <p>
-      <a href="element/rescan.jsp?node=<%= node.getId() %>">Rescan this node</a>
-    </p>
     <p>
       <a href="<%= ElementConstants.NODE_DETAILS_URI %><%= node.getId() %>">Return to node page</a>
     </p>

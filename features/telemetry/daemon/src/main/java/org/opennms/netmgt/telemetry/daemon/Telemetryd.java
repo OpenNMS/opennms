@@ -24,6 +24,7 @@ package org.opennms.netmgt.telemetry.daemon;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -95,6 +96,9 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
     private List<TelemetryMessageConsumer> consumers = new ArrayList<>();
     private List<Listener> listeners = new ArrayList<>();
 
+    /** Completes when the connectors have started. */
+    private CompletableFuture<Void> connectorStart;
+
     @Override
     public synchronized void start() throws Exception {
         if (consumers.size() > 0) {
@@ -159,9 +163,19 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
         }
 
         // Start the connectors
+        // The connectors run a filter query for each package. With many nodes, this takes a long time.
+        // Thus start them on a separate thread, so that the start of OpenNMS does not wait for them.
         if (!config.getConnectors().isEmpty()) {
             LOG.info("Starting connectors.");
-            connectorManager.start(config);
+            connectorStart = CompletableFuture.runAsync(() -> connectorManager.start(config),
+                    r -> new Thread(r, "telemetryd-connector-start").start())
+                    .whenComplete((v, ex) -> {
+                        if (ex != null) {
+                            LOG.error("Failed to start the connectors.", ex);
+                        } else {
+                            LOG.info("Connectors are started.");
+                        }
+                    });
         }
 
         LOG.info("{} is started.", NAME);
@@ -199,8 +213,19 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
             LOG.warn("Error while waiting stop future.", e);
         }
 
-        // Stop the connectors
+        // Stop the connectors. Wait until they have started, so that stop closes all the service trackers.
         LOG.info("Stopping connectors.");
+        if (connectorStart != null) {
+            try {
+                connectorStart.get();
+            } catch (ExecutionException e) {
+                // The failure is already logged.
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                LOG.warn("Interrupted while waiting for the connectors to start.", e);
+            }
+            connectorStart = null;
+        }
         connectorManager.stop();
 
         // Stop the dispatchers

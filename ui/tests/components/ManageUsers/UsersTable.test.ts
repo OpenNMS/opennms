@@ -140,6 +140,25 @@ describe('UsersTable', () => {
     expect(wrapper.text()).toContain('Comments')
   })
 
+  it('has no Pager Email column', () => {
+    const headers = mountTable().findAll('thead th').map(th => th.text())
+
+    expect(headers).toEqual(['User ID', 'Full Name', 'Email', 'Comments', 'Roles', 'Actions'])
+  })
+
+  it('shows each role as its own tag, and a dash for a user with none', () => {
+    store.users = [
+      { userId: 'many', roles: ['ROLE_ADMIN', 'ROLE_REST', 'ROLE_DASHBOARD'], version: 1 },
+      { userId: 'none', roles: [], version: 2 }
+    ]
+    const wrapper = mountTable()
+    const [many, none] = wrapper.findAll('tbody tr')
+
+    expect(many.findAll('[data-test="user-roles"] .p-tag').map(t => t.text())).toEqual(['ROLE_ADMIN', 'ROLE_REST', 'ROLE_DASHBOARD'])
+    expect(none.find('[data-test="user-roles"]').exists()).toBe(false)
+    expect(none.findAll('td')[4].text()).toBe('--')
+  })
+
   it('tags a read-only user next to the id, and no other', () => {
     const wrapper = mountTable()
     const rows = wrapper.findAll('tbody tr')

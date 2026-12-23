@@ -109,11 +109,11 @@ onMounted(async () => {
 .edit-mib-file-container {
   padding: 1.25rem;
 
-  // fills the rest of the screen: the app header and footer, the page header with its Back bar
-  // (--onms-page-header-bar-height, plus 0.25rem because the Save/Cancel buttons are 2.25rem, taller
-  // than the 2rem title line) and the page's 1.25rem padding above and below (2.5rem)
+  // fills the rest of the screen: the app header and footer, the page header
+  // (--onms-page-header-height, which PageHeader measures) and the page's 1.25rem padding above
+  // and below (2.5rem)
   .editor-container {
-    height: calc(100vh - var(--onms-header-height, 3.75rem) - var(--onms-footer-height, 41px) - var(--onms-page-header-bar-height, 5.0625rem) - 0.25rem - 2.5rem);
+    height: calc(100vh - var(--onms-header-height, 3.75rem) - var(--onms-footer-height, 41px) - var(--onms-page-header-height, 3rem) - 2.5rem);
     border: 1px solid var(--p-content-border-color);
   }
 }

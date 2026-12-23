@@ -23,6 +23,30 @@ updates:
           - "patch"
 
   - package-ecosystem: "npm"
+    # Playwright e2e tests; .circleci/scripts/e2e.sh takes the CI Docker image tag from @playwright/test's version
+    directory: "/e2e"
+    target-branch: "develop"
+    reviewers:
+      - "OpenNMS/dependabot-reviewers-node"
+    labels:
+      - "dependency update"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    schedule:
+      interval: "weekly"
+    groups:
+      playwright:
+        patterns:
+          - "@playwright/*"
+      eslint:
+        patterns:
+          - "*eslint*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "npm"
     # Look for `package.json` and `lock` files in the `root` directory
     directory: "/core/web-assets/"
     target-branch: "develop"

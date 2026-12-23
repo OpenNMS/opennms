@@ -1,11 +1,10 @@
 <template>
   <div class="system-report">
-    <div>
-      <PageHeader title="Generate System Report" />
-      <p class="page-subtitle">
-        Collect information about this OpenNMS instance and its environment, for example to attach to a support ticket.
-      </p>
-    </div>
+    <PageHeader
+      title="Generate System Report"
+      subtitle="Collect information about this OpenNMS instance and its environment, for example to attach to a support ticket."
+      flush
+    />
 
     <div v-if="loadError" class="sr-error" data-test="load-error">{{ loadError }}</div>
 
@@ -183,10 +182,6 @@ onMounted(async () => {
   flex-direction: column;
   gap: 1.5rem;
   padding: 1.25rem 1.25rem 2rem 1.25rem;
-}
-.page-subtitle {
-  margin: -0.5rem 0 0 0;
-  color: var(--p-text-muted-color);
 }
 .sr-card {
   display: flex;

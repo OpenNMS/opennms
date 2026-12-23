@@ -67,7 +67,7 @@ public class DaoIT {
     public void verifyDaos() {
         // Ensure we are actually started the sink and are ready to listen for messages
         await().atMost(5, MINUTES)
-                .pollInterval(5, SECONDS)
+                .pollInterval(2, SECONDS)
                 .until(() -> {
                     try (final SshClient sshClient = stack.sentinel().ssh()) {
                         final PrintStream pipe = sshClient.openShell();

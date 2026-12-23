@@ -11,5 +11,7 @@
     "build-publish": false,
     "trivy-scan": false,
     "trivy-analyze": false,
-    "experimental": false
+    "experimental": false,
+    "e2e": false,
+    "e2e-ui": false
 }

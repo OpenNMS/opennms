@@ -47,11 +47,6 @@
         document.deleteNodes.submit();
     }
 
-    function submitPost()
-    {
-        document.getNodes.submit();
-    }
-
     function manageRanges()
     {
         document.manageRanges.submit();
@@ -83,10 +78,6 @@
     }
 
 </script>
-
-<form method="post" name="getNodes" action="admin/getNodes">
-    <input type="hidden"/>
-</form>
 
 <form method="post" name="deleteNodes" action="admin/deleteNodes">
     <input type="hidden"/>
@@ -191,7 +182,6 @@
       <div class="card-body">
         <ul class="list-unstyled mb-0">
             <li><a href="ui/index.html#/scheduled-outages">Configure Scheduled Outages</a></li>
-            <li><a href="javascript:submitPost()">Manage and Unmanage Interfaces and Services</a></li>
             <%=getAdminPageNavEntries("service-monitoring")%>
         </ul>
       </div> <!-- card-body -->
@@ -319,13 +309,6 @@
             and other SNMP operations. OpenNMS is shipped with a community string of "public".
             If you have set a different <em>read</em> community on your devices you must put it here to be able to collect data from
             these devices.
-        </p>
-
-        <p><b>Manage and Unmanage Interfaces and Services</b>: <em>Managing</em> an interface or service means that
-            OpenNMS performs tests on this interface or service. If you want to explicitly enable or disable testing you
-            can set that up here. A typical case is if a web server is listening on both an internal and an external interface.
-            If you manage the service on both interfaces, you will get two notifications if it fails. If you want only one,
-            unmanage the service on one of the interfaces.
         </p>
 
 

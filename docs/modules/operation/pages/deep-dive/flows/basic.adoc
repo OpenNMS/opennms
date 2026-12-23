@@ -156,16 +156,28 @@ Refer to your device's manufacturer documentation to learn more about configurin
 
 NOTE: You may need to set up the flow receiver (in this case, {page-component-title}) and allow sending flows per interface on your firewall.
 
-== Link web UI to OpenNMS plugin for Grafana
+== View flow graphs in the web UI
 
-You must configure a connection to your instance of the OpenNMS plugin for Grafana to access flow-related graphs from the {page-component-title} web UI:
+The {page-component-title} web UI has a Flow Graphs page that shows the flow data of a node as charts and tables.
+You do not have to configure it.
+To open the page, do one of the following:
+
+* Click menu:Metrics (Resource Graphs)[Flow Graphs (Preview)] in the menu.
+* On the node page, click menu:Graphs[Flow Graphs].
+* On the node page, click the *Flows* button of an interface in the SNMP interfaces table.
+
+[[flow-graph-url]]
+=== Link the web UI to an external tool (optional)
+
+You can send the *Flows* button and the flow icon to an external tool, such as a dashboard of the OpenNMS plugin for Grafana.
+To do this, set the `flowGraphUrl` property:
 
 . Connect to your {page-component-title} Karaf shell:
 +
 [source, console]
 ssh -p 8101 admin@localhost
 
-. Configure the plugin settings:
+. Set the URL:
 +
 [source, karaf]
 ----
@@ -173,10 +185,10 @@ config:edit org.opennms.netmgt.flows.rest
 config:property-set flowGraphUrl 'http://grafana:3000/dashboard/flows?node=$nodeId&interface=$ifIndex' <1>
 config:update
 ----
-<1> This URL can also point to other tools.
-It supports the `$nodeId`, `$ifIndex`, `$start`, and `$end` placeholders.
+<1> The URL supports the `$nodeId`, `$ifIndex`, `$start`, and `$end` placeholders.
 
-After the plugin is configured, an icon is displayed at the top-right corner of an SNMP resource graph indicating that flow data is available for the interface.
+When `flowGraphUrl` is set, the *Flows* button opens that URL, and an icon at the top-right corner of an SNMP resource graph shows that flow data is available for the interface.
+When it is not set, the *Flows* button opens the Flow Graphs page.
 If you have trouble during or after configuration, refer to xref:deep-dive/flows/troubleshooting.adoc[].
 
 [[kafka-forwarder-config]]

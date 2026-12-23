@@ -90,7 +90,7 @@ describe('DistributedMonitoring.vue (container)', () => {
     expect(wrapper.find('[data-test="page-help-button"]').attributes('aria-label')).toBe('About Minions and Locations')
     // Refresh sits with the page controls in the header
     expect(wrapper.find('[data-test="page-header"] [data-test="refresh-button"]').exists()).toBe(true)
-    expect(wrapper.find('.page-subtitle').text()).toBe('Monitoring locations and the Minions that poll and collect from them.')
+    expect(wrapper.get('[data-test="page-subtitle"]').text()).toBe('Monitoring locations and the Minions that poll and collect from them.')
     expect(showToast).not.toHaveBeenCalled()
   })
 

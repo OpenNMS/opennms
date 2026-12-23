@@ -78,7 +78,9 @@ Other tranche-2 notes:
   (`{ item, props }`); `props.action` is a render-binding object owned by
   PrimeVue, not OpenNMS vocabulary. This is accepted seam leakage (documented
   here rather than wrapped) because re-shaping it would mean re-implementing
-  PrimeVue's internal item-binding logic for no behavioral gain.
+  PrimeVue's internal item-binding logic for no behavioral gain. It emits
+  `show` and `hide` (added later, NMS-20740) as a popup opens and closes, so
+  the button that opens it can keep its `aria-expanded` in step.
 - **`OnmsInputNumber`**'s `inputProps` (plain DOM attrs for the inner
   `<input>`, e.g. `data-test`/`aria-label`) has no matching prop on PrimeVue
   4.5.5's `InputNumber` — it doesn't exist there. Internally it's routed
@@ -148,6 +150,11 @@ tranche widened six existing wrappers: `size` on OnmsButton, `selectionMode` +
 OnmsMultiSelect, `showButtons` + `buttonLayout` on OnmsInputNumber,
 and `completeOnFocus` on OnmsAutoComplete. Each keeps PrimeVue's own default
 when unset.
+
+`filter` on OnmsSelect was added later (NMS-20754, 0.7.0) for the node selector
+of the Flow Graphs page: a text box in the list that narrows the options. The
+filter text is cleared each time the list closes, so the selected option is
+always in the list when the value changes from outside the control.
 
 Where these diverge from PrimeVue, deliberately:
 

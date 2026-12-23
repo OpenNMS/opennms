@@ -5,6 +5,8 @@
     :popup="popup"
     :appendTo="appendTo"
     :pt="unsafePt as never"
+    @show="emit('show')"
+    @hide="emit('hide')"
   >
     <template
       v-if="$slots.item"
@@ -32,7 +34,8 @@ import { OnmsMenuItem } from '../types'
 // accepts a render function in addition to string, which our narrower
 // OnmsMenuItem.label doesn't — that widens PrimeVue's command event type
 // past what OnmsMenuItem promises, so TS rejects the plain assignment even
-// though items is structurally what Menu expects at runtime.
+// though items is structurally what Menu expects at runtime. show and hide
+// fire as a popup opens and closes, so a trigger can keep its aria-expanded.
 withDefaults(defineProps<{
   items?: OnmsMenuItem[]
   popup?: boolean
@@ -44,6 +47,11 @@ withDefaults(defineProps<{
   appendTo: 'body',
   unsafePt: undefined
 })
+
+const emit = defineEmits<{
+  show: []
+  hide: []
+}>()
 
 const menuRef = ref<InstanceType<typeof Menu>>()
 

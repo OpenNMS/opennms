@@ -1,15 +1,10 @@
 <template>
   <div class="main-content">
-    <div class="header">
-      <BackButton
-        label="Profiles"
-        @click="onDetailsCancel"
-      />
-      <h3>
-        {{ isCreate ? 'Create New SNMP Profile' : 'Edit SNMP Profile Details' }}
-      </h3>
-    </div>
-    <div class="spacer"></div>
+    <EditorHeader
+      backLabel="Profiles"
+      :title="isCreate ? 'Create New SNMP Profile' : 'Edit SNMP Profile Details'"
+      @back="onDetailsCancel"
+    />
     <div class="basic-info">
       <div class="section-content">
         <FormField
@@ -68,7 +63,7 @@
 import { onMounted, ref, watch } from 'vue'
 
 import { OnmsInputText } from '@opennms/onms-ui'
-import BackButton from '@/components/Layout/BackButton.vue'
+import EditorHeader from '@/components/Layout/EditorHeader.vue'
 import useSnackbar from '@/composables/useSnackbar'
 import { useSnmpConfigStore, getDefaultSnmpProfile } from '@/stores/snmpConfigStore'
 import { SnmpAgentConfig, SnmpConfigFormErrors, SnmpProfile, SnmpProfileFormErrors } from '@/types/snmpConfig'
@@ -209,18 +204,6 @@ onMounted(() => {
 
   border-radius: 8px;
   background-color: var(--p-content-background);
-
-  // Back sits right above the heading of the form it closes
-  .header {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.25rem;
-
-    h3 {
-      margin: 0;
-    }
-  }
 
   .basic-info {
     border-width: 1px;

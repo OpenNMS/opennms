@@ -38,7 +38,6 @@ import org.junit.Test;
 import org.opennms.netmgt.model.resource.ResourceDTO;
 import org.opennms.smoketest.stacks.OpenNMSStack;
 import org.opennms.smoketest.utils.KarafShell;
-import org.opennms.smoketest.utils.KarafShellUtils;
 import org.opennms.smoketest.utils.RestClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,15 +53,15 @@ public class TimeseriesAPIIT {
 
     @Before
     public void setUp() throws IOException, InterruptedException {
-        // Make sure the Karaf shell is healthy before we start
-        KarafShellUtils.awaitHealthCheckSucceeded(stack.opennms());
+        // Make sure that OpenNMS is healthy before the test starts
+        stack.opennms().awaitHealthy();
     }
 
     @Test
     public void canLoadTimeseriesFeature() throws Exception {
         assertTrue("no errors installing opennms-timeseries-api", karafShell.runCommandOnce("feature:install opennms-timeseries-api", output -> !output.toLowerCase().contains("error"), false));
 
-        KarafShellUtils.testHealthCheckSucceeded(stack.opennms().getSshAddress());
+        assertTrue("health probe failed", stack.opennms().getHealthClient().isProbeSuccess());
     }
 
     @Test
@@ -70,7 +69,7 @@ public class TimeseriesAPIIT {
     public void testDualWrites() throws Exception {
         assertTrue("no errors installing opennms-timeseries-api", karafShell.runCommandOnce("feature:install opennms-timeseries-api", output -> !output.toLowerCase().contains("error"), false));
         assertTrue("no errors installing inmemory-timeseries-plugin", karafShell.runCommandOnce("feature:install inmemory-timeseries-plugin", output -> !output.toLowerCase().contains("error"), false));
-        KarafShellUtils.testHealthCheckSucceeded(stack.opennms().getSshAddress());
+        assertTrue("health probe failed", stack.opennms().getHealthClient().isProbeSuccess());
 
         final Set<String> originalRrdFiles = getRrdFiles();
 
@@ -81,7 +80,7 @@ public class TimeseriesAPIIT {
 
         //Wait for data
         await().atMost(5, TimeUnit.MINUTES)
-                .pollInterval(15, TimeUnit.SECONDS)
+                .pollInterval(2, TimeUnit.SECONDS)
                 .until(() -> karafShell.runCommandOnce("opennms:get-tss-plugin-metrics",
                         output -> Arrays.stream(output.split("\n"))
                                    .filter(line -> line.contains("data points"))

@@ -90,6 +90,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { OnmsColumn, OnmsIconButton, OnmsSearchInput, OnmsTable, OnmsTag, type OnmsTablePageEvent, type OnmsTagSeverity } from '@opennms/onms-ui'
 import ViewDetails from '@opennms/onms-ui/icons/action/ViewDetails.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
@@ -97,6 +98,7 @@ import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { snmpInterfaceLink } from '@/lib/linkUtils'
 import { getFlowGraphUrl } from '@/services/flowService'
+import { flowGraphsHash } from '@/lib/flowGraphs'
 import useSnackbar from '@/composables/useSnackbar'
 import { useDebouncedSearch } from './hooks/useDebouncedSearch'
 import { useDelayedLoading } from '@/components/Nodes/hooks/useDelayedLoading'
@@ -119,6 +121,7 @@ const props = withDefaults(defineProps<{
 }>(), { active: true })
 
 const menuStore = useMenuStore()
+const router = useRouter()
 const nodeStore = useNodeStore()
 const { showSnackBar } = useSnackbar()
 
@@ -199,6 +202,8 @@ const fetchInterfaces = async () => {
 // Nothing is kept afterwards: this is the whole of the flows state.
 const pendingFlowsIfIndex = ref<number | undefined>(undefined)
 
+// The button opens the external tool when the server has a flowGraphUrl (Grafana, typically),
+// and the Flow Graphs page of this UI when it has none, which is the default.
 const openFlowGraphs = async (row: { ifIndex: number }) => {
   if (pendingFlowsIfIndex.value !== undefined) {
     return
@@ -220,8 +225,16 @@ const openFlowGraphs = async (row: { ifIndex: number }) => {
     const url = await getFlowGraphUrl(nodeId.value, row.ifIndex)
 
     if (!url) {
-      tab?.close()
-      showSnackBar({ msg: 'No \'flowGraphUrl\' was configured.', error: true })
+      const hash = flowGraphsHash(nodeId.value, row.ifIndex)
+
+      // With no tab (the browser blocked it), the page opens in this one: it is a page of this
+      // UI, so the router can go there.
+      if (tab) {
+        tab.location.href = `${baseHref.value}ui/index.html${hash}`
+      } else {
+        router.push(hash.slice(1))
+      }
+
       return
     }
 

@@ -145,13 +145,6 @@
             <role>ROLE_ADMIN</role>
         </roles>
     </action>
-    <action>
-        <label>Manage and Unmanage Interfaces and Services</label>
-        <url>admin/getNodes</url>
-        <roles>
-            <role>ROLE_ADMIN</role>
-        </roles>
-    </action>
 
     <!-- Performance Measurement Card -->
     <action>

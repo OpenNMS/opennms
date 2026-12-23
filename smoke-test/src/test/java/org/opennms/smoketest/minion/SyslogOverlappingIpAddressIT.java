@@ -115,14 +115,14 @@ public class SyslogOverlappingIpAddressIT {
         final NodeDaoHibernate nodeDao = stack.postgres().dao(NodeDaoHibernate.class);
         final EventDaoHibernate eventDao = stack.postgres().dao(EventDaoHibernate.class);
         final OnmsNode onmsNode1 = await()
-                .atMost(2, MINUTES).pollInterval(5, SECONDS)
+                .atMost(2, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.findMatchingCallable(nodeDao,
                         new CriteriaBuilder(OnmsNode.class)
                                 .eq("label", "node_1")
                                 .toCriteria()),
                         notNullValue());
         final OnmsNode onmsNode2 = await()
-                .atMost(1, MINUTES).pollInterval(5, SECONDS)
+                .atMost(1, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.findMatchingCallable(nodeDao,
                         new CriteriaBuilder(OnmsNode.class)
                                 .eq("label", "node_2")
@@ -131,7 +131,7 @@ public class SyslogOverlappingIpAddressIT {
 
         // Sending syslog messages to each node and expect it to appear on the node
         SyslogUtils.sendMessage(minion1.getSyslogAddress(), hostIpAddress, 1);
-        await().atMost(1, MINUTES).pollInterval(5, SECONDS)
+        await().atMost(1, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.countMatchingCallable(eventDao,
                         new CriteriaBuilder(OnmsEvent.class)
                                 .eq("eventUei", "uei.opennms.org/vendor/cisco/syslog/SEC-6-IPACCESSLOGP/aclDeniedIPTraffic")
@@ -141,7 +141,7 @@ public class SyslogOverlappingIpAddressIT {
                         is(1));
 
         SyslogUtils.sendMessage(minion2.getSyslogAddress(), hostIpAddress, 1);
-        await().atMost(1, MINUTES).pollInterval(5, SECONDS)
+        await().atMost(1, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.countMatchingCallable(eventDao,
                         new CriteriaBuilder(OnmsEvent.class)
                                 .eq("eventUei", "uei.opennms.org/vendor/cisco/syslog/SEC-6-IPACCESSLOGP/aclDeniedIPTraffic")

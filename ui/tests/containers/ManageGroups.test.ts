@@ -34,6 +34,7 @@ const store = vi.hoisted(() => ({
   currentGroup: null,
   populate: vi.fn(),
   closeGroupEditor: vi.fn(),
+  openGroupEditor: vi.fn(),
   groups: []
 }))
 vi.mock('@/stores/groupAdminStore', () => ({ useGroupAdminStore: () => store }))
@@ -54,6 +55,22 @@ describe('ManageGroups.vue (container)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     store.editMode = AdminEditMode.Table
+  })
+
+  it('puts Add New Group in the page header, opening an empty editor', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    const wrapper = await mountPage()
+    const button = wrapper.findComponent(PageHeader).get('[data-test="add-group-button"]')
+    expect(button.text()).toBe('Add New Group')
+    await button.trigger('click')
+    expect(store.openGroupEditor).toHaveBeenCalledWith(null)
+  })
+
+  it('hides Add New Group while the editor is open', async () => {
+    store.populate.mockResolvedValue({ success: true, message: '' })
+    store.editMode = AdminEditMode.Create
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-test="add-group-button"]').exists()).toBe(false)
   })
 
   it('loads the page under the spinner and says nothing when the load succeeds', async () => {

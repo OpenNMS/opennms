@@ -36,7 +36,8 @@ const mockNodeId = '42'
 
 // Hoisted: vi.mock is lifted above these declarations, and useSnackbar is pulled in at module
 // init by services/index, so a plain const would be read before it exists.
-const { showSnackBar, getFlowGraphUrl } = vi.hoisted(() => ({
+const { showSnackBar, getFlowGraphUrl, routerPush } = vi.hoisted(() => ({
+  routerPush: vi.fn(),
   showSnackBar: vi.fn(),
   getFlowGraphUrl: vi.fn()
 }))
@@ -45,7 +46,8 @@ vi.mock('@/composables/useSnackbar', () => ({
   default: () => ({ showSnackBar, hideSnackbar: vi.fn() })
 }))
 
-vi.mock('@/services/flowService', () => ({
+vi.mock('@/services/flowService', async importOriginal => ({
+  ...await importOriginal<typeof import('@/services/flowService')>(),
   getFlowGraphUrl: (...args: unknown[]) => getFlowGraphUrl(...args)
 }))
 
@@ -55,7 +57,7 @@ vi.mock('vue-router', async () => {
   const { reactive } = await import('vue')
   const route = reactive({ params: { id: '42' }})
 
-  return { useRoute: () => route }
+  return { useRoute: () => route, useRouter: () => ({ push: routerPush }) }
 })
 
 describe('SnmpInterfacesTable.vue', () => {
@@ -838,16 +840,26 @@ describe('SnmpInterfacesTable.vue', () => {
       })
 
       // flowGraphUrl is unset by default, and the endpoint then answers 204 with no body.
-      it('reports an unconfigured flowGraphUrl and closes the tab', async () => {
+      it('opens the Flow Graphs page of this UI for that interface when no flowGraphUrl is configured', async () => {
         getFlowGraphUrl.mockResolvedValue('')
 
         await click()
 
-        expect(tab.close).toHaveBeenCalled()
-        expect(showSnackBar).toHaveBeenCalledWith({
-          msg: 'No \'flowGraphUrl\' was configured.',
-          error: true
-        })
+        expect(tab.location.href).toBe(`/opennms/ui/index.html#/flowgraphs/${mockNodeId}?ifIndex=14`)
+        expect(tab.close).not.toHaveBeenCalled()
+        expect(showSnackBar).not.toHaveBeenCalled()
+      })
+
+      // The page is a route of this UI, so a blocked tab is not a dead end.
+      it('opens the Flow Graphs page in this tab when the new tab was blocked', async () => {
+        vi.stubGlobal('open', vi.fn().mockReturnValue(null))
+        routerPush.mockClear()
+        getFlowGraphUrl.mockResolvedValue('')
+
+        await click()
+
+        expect(routerPush).toHaveBeenCalledWith(`/flowgraphs/${mockNodeId}?ifIndex=14`)
+        expect(showSnackBar).not.toHaveBeenCalled()
       })
 
       // Distinct from the unconfigured case: the flows feature may be absent altogether.

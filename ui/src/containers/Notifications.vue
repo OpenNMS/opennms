@@ -1,6 +1,6 @@
 <template>
   <div class="notifications-container">
-    <PageHeader title="Notifications">
+    <PageHeader title="Notifications" flush>
       <template v-if="adminRole" #controls>
         <OnmsButton
           variant="outlined"
@@ -150,10 +150,5 @@ useEventListener(window, SAME_PAGE_NAVIGATION_EVENT, () => {
   flex-direction: column;
   gap: 1rem;
   padding: 1.25rem;
-}
-
-// the container gap already spaces the header from the content
-.page-header {
-  margin-bottom: 0;
 }
 </style>

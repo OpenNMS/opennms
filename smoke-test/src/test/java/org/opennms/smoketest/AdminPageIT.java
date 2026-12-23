@@ -81,7 +81,6 @@ public class AdminPageIT extends OpenNMSSeleniumIT {
 
         // Service Monitoring
         new String[] { "Configure Scheduled Outages", "//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Scheduled Outages']" },
-        new String[] { "Manage and Unmanage Interfaces and Services", "//span[text()='Manage and Unmanage Interfaces and Services']" },
         new String[] { "Manage Business Services", "//div[@id='content']//iframe[@name='bsm-admin-page']" },
 
         // Performance Measurement

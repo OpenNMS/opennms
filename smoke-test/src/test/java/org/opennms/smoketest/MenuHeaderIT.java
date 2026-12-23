@@ -121,6 +121,10 @@ public class MenuHeaderIT extends OpenNMSSeleniumIT {
         clickMenuItem("Metrics (Resource Graphs)", "Resource Graphs (Preview)");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[@id='app']//div[contains(@class, 'search-field')]//label[contains(text()[normalize-space()], 'Search/Filter Resources')]")));
 
+        // Vue Flow Graphs page
+        clickMenuItem("Metrics (Resource Graphs)", "Flow Graphs (Preview)");
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Flow Graphs']")));
+
         // Vue Custom Performance Graphs page
         clickMenuItem("Metrics (Resource Graphs)", "Custom Performance Graphs (Preview)");
         wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@id='app']//h1[@data-test='page-title' and normalize-space(.)='Custom Performance Graphs']")));

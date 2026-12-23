@@ -434,6 +434,9 @@ public class ProvisionerIT extends ProvisioningITCase implements InitializingBea
         //Verify snmpInterface count
         assertEquals(0, getSnmpInterfaceDao().countAll());
 
+        // Finish the scan that the import scheduled. Two concurrent scans of one node delete each other's interfaces.
+        runPendingScans();
+
         final NodeScan scan = m_provisioner.createNodeScan(node.getId(), node.getForeignSource(), node.getForeignId(), node.getLocation(), null);
         runScan(scan);
         assertEquals(1, getNodeDao().countAll());
@@ -1161,6 +1164,12 @@ public class ProvisionerIT extends ProvisioningITCase implements InitializingBea
         // The discovered interface disappears; the agent stays responsive (system group only).
         m_mockSnmpDataProvider.setDataForAddress(new SnmpAgentAddress(addr("198.51.100.201"), 161),
                 new DefaultResourceLoader().getResource("classpath:/snmpwalk-system.properties"));
+
+        // Obsolete interfaces are deleted only when their scan stamp is in an earlier second.
+        final long firstRunSecond = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
+        await().atMost(5, TimeUnit.SECONDS)
+                .pollInterval(10, TimeUnit.MILLISECONDS)
+                .until(() -> TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis()) > firstRunSecond);
 
         // Second run on the same instance must reap 198.51.100.204, leaving only the primary.
         runScan(scan);
