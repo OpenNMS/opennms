@@ -30,6 +30,8 @@ package org.opennms.web.rest.v2;
 
 import java.util.Date;
 
+import javax.ws.rs.core.MediaType;
+
 import org.json.JSONObject;
 import org.junit.Assert;
 import org.junit.Test;
@@ -131,6 +133,13 @@ public class EventRestServiceIT extends AbstractSpringJerseyRestTestCase {
         String url = "/events";
         String event = "<event><uei>uei.opennms.org/testEvent</uei></event>";
         sendPost(url, event, 204);
+    }
+
+    @Test
+    @JUnitTemporaryDatabase
+    public void testRejectsUnsafeUei() throws Exception {
+        final String event = "<event><uei>uei.opennms.org/&lt;b&gt;test&lt;/b&gt;</uei></event>";
+        sendData(POST, MediaType.APPLICATION_XML, "/events", event, 400);
     }
 
     private OnmsNode createNode(final NetworkBuilder builder, final String label, final String ipAddress, final OnmsCategory category) {

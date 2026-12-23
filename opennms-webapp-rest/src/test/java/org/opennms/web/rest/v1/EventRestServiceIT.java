@@ -28,6 +28,7 @@
 
 package org.opennms.web.rest.v1;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import javax.ws.rs.core.MediaType;
@@ -46,7 +47,9 @@ import org.opennms.netmgt.dao.mock.MockEventIpcManager;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.netmgt.xml.event.Operaction;
 import org.opennms.test.JUnitConfigurationEnvironment;
+import org.opennms.web.rest.support.EventUeis;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.transaction.annotation.Transactional;
@@ -112,6 +115,26 @@ public class EventRestServiceIT extends AbstractSpringJerseyRestTestCase {
         // Verify
         m_eventMgr.finishProcessingEvents();
         anticipator.verifyAnticipated(1000, 0, 0, 0, 0);
+    }
+
+    @Test
+    public void testRejectsUnsafeUei() throws Exception {
+        final EventAnticipator anticipator = m_eventMgr.getEventAnticipator();
+        for (final String unsafe : new String[] { "<", ">", "\"", "'", "&", "\n" }) {
+            final Event e = new Event();
+            e.setUei("uei.opennms.org/test" + unsafe + "event");
+            final MockHttpServletResponse response = sendData(POST, MediaType.APPLICATION_XML, "/events", JaxbUtils.marshal(e), Status.BAD_REQUEST.getStatusCode());
+            assertEquals(EventUeis.UNSAFE_UEI_MESSAGE, response.getContentAsString());
+        }
+        m_eventMgr.finishProcessingEvents();
+        assertTrue(anticipator.getUnanticipatedEvents().isEmpty());
+    }
+
+    @Test
+    public void testAcceptsUeiWithOtherPrefix() throws Exception {
+        final Event e = new Event();
+        e.setUei("http://uei.opennms.org/vendor/ADIC/traps/startup");
+        sendData(POST, MediaType.APPLICATION_XML, "/events", JaxbUtils.marshal(e), Status.ACCEPTED.getStatusCode());
     }
 
     @Test

@@ -276,7 +276,7 @@
                 final Set<String> resolvingUeis = NetworkElementFactory.getInstance(getServletContext()).getResolvingUeisForAlarmUei(alarm.getUei());
                 if (resolvingUeis.size() == 0) {
             %>No<% } else {%>Yes, by
-            <%=resolvingUeis.stream().collect(Collectors.joining(", "))%>
+            <%=WebSecurityUtils.sanitizeString(resolvingUeis.stream().collect(Collectors.joining(", ")))%>
             <% }%>
         </td>
     </tr>

@@ -49,6 +49,7 @@
 <%@page import="org.opennms.web.api.Util" %>
 <%@page import="org.opennms.web.tags.FavoriteTag" %>
 <%@page import="org.opennms.core.utils.WebSecurityUtils"%>
+<%@page import="org.owasp.encoder.Encode"%>
 <%@ page import="com.google.common.base.Strings" %>
 
 <%@taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
@@ -467,7 +468,7 @@
           <td class="divider">
               <% if(!Strings.isNullOrEmpty(events[i].getNodeLocation())) { %>
               <% Filter nodeLocationFilter = new NodeLocationFilter(events[i].getNodeLocation()); %>
-              <%=events[i].getNodeLocation()%></a>
+              <%=WebSecurityUtils.sanitizeString(events[i].getNodeLocation())%></a>
 
               <% if( !parms.getFilters().contains(nodeLocationFilter) ) { %>
               <nobr>
@@ -537,7 +538,7 @@
           <td colspan="8">
             <% if(events[i].getUei() != null) { %>
               <% Filter exactUEIFilter = new ExactUEIFilter(events[i].getUei()); %>
-                <%=events[i].getUei()%>
+                <%=WebSecurityUtils.sanitizeString(events[i].getUei())%>
               <% if( !parms.getFilters().contains(exactUEIFilter)) { %>
                 <nobr>
                   <a href="<%=this.makeLink(callback, parms, exactUEIFilter, true, favorite)%>" class="filterLink" title="Show only events with this UEI">${addPositiveFilter}</a>
@@ -545,7 +546,7 @@
                 </nobr>
               <% } %>
               <% if (req.isUserInRole(Authentication.ROLE_ADMIN)) { %>
-               	  <a href="javascript:void()" onclick="submitNewNotificationForm('<%=events[i].getUei()%>');" title="Edit notifications for this Event UEI">Edit notifications for event</a>
+               	  <a href="javascript:void()" onclick="submitNewNotificationForm('<%=Encode.forJavaScript(events[i].getUei())%>');" title="Edit notifications for this Event UEI">Edit notifications for event</a>
               <% } %>
             <% } else { %>
               &nbsp;

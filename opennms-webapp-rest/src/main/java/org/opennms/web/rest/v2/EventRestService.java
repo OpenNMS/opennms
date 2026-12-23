@@ -52,6 +52,7 @@ import org.opennms.web.rest.model.v2.EventDTO;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
+import org.opennms.web.rest.support.EventUeis;
 import org.opennms.web.rest.support.IpLikeCriteriaBehavior;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
@@ -205,6 +206,9 @@ public class EventRestService extends AbstractDaoRestServiceWithDTO<OnmsEvent,Ev
      */
     @Override
     public Response create(Event event) {
+        if (!EventUeis.isSafe(event.getUei())) {
+            throw getException(Response.Status.BAD_REQUEST, EventUeis.UNSAFE_UEI_MESSAGE);
+        }
         if (event.getTime() == null) event.setTime(new Date());
         if (event.getSource() == null) event.setSource("ReST");
 

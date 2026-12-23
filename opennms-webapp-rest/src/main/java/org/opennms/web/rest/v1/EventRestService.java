@@ -60,6 +60,7 @@ import org.opennms.netmgt.dao.api.EventDao;
 import org.opennms.netmgt.events.api.EventIpcManager;
 import org.opennms.netmgt.model.OnmsEvent;
 import org.opennms.netmgt.model.OnmsEventCollection;
+import org.opennms.web.rest.support.EventUeis;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -280,6 +281,9 @@ public class EventRestService extends OnmsRestService {
     @Consumes({MediaType.APPLICATION_XML, MediaType.APPLICATION_JSON, MediaType.APPLICATION_ATOM_XML})
     @Transactional
     public Response publishEvent(final org.opennms.netmgt.xml.event.Event event) {
+        if (!EventUeis.isSafe(event.getUei())) {
+            throw getException(Status.BAD_REQUEST, EventUeis.UNSAFE_UEI_MESSAGE);
+        }
         if (event.getSource() == null) {
             event.setSource("ReST");
         }

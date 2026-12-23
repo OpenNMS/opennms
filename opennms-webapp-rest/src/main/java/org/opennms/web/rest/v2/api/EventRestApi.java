@@ -120,6 +120,8 @@ public interface EventRestApi {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Successful operation",
                     content = @Content),
+            @ApiResponse(responseCode = "400", description = "The event UEI contains a character that is not allowed",
+                    content = @Content),
             @ApiResponse(responseCode = "500", description = "Publish event error",
                     content = @Content),
     })

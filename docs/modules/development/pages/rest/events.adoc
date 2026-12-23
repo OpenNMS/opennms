@@ -52,4 +52,5 @@ TIP: See `$\{OPENNMS_HOME}/share/xsds/event.xsd` for the reference schema.
 
 | /events
 | Publish an event on the event bus.
+The API returns status `400` if the event UEI contains `<`, `>`, `"`, `'`, `&`, or a control character.
 |===

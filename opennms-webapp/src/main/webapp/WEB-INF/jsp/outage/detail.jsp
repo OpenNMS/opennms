@@ -159,7 +159,7 @@
           <th class="col-2">Node Location</th>
           <td class="col-2">
             <% if( outage.getLocation() != null ) { %>
-            <%=outage.getLocation()%>
+            <%=WebSecurityUtils.sanitizeString(outage.getLocation())%>
             <% } else { %>
               &nbsp;&nbsp;
             <% } %>

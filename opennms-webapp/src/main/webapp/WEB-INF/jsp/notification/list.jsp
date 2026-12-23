@@ -242,7 +242,7 @@
           <td class="divider">
             <% if ( event != null ) { %>
               <% Filter locationFilter = new LocationFilter(event.getLocation()); %>
-              <a href="event/detail.jsp?id=<%=notification.getEventId()%>"><%= event.getLocation() %></a>
+              <a href="event/detail.jsp?id=<%=notification.getEventId()%>"><%=WebSecurityUtils.sanitizeString(event.getLocation())%></a>
               <% if (parms.filters != null && !parms.filters.contains( locationFilter )) { %>
                 <nobr>
                   <a href="<%=this.makeLink( parms, locationFilter, true)%>" class="filterLink" title="Show only notices from this event source location">${addPositiveFilter}</a>
