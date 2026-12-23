@@ -76,6 +76,8 @@ describe('editableGraph', () => {
       valid: true, start: 0, end: 3600000
     }])
     expect(flow).toMatchObject({ kind: 'flow', flowState, flowNodeId: 12, resourceLabel: 'core1', valid: true })
+    // the window of the resolved view, for the link in the editor
+    expect(flow.flowWindow).toEqual({ timespan: '1_day', start: 0, end: 3600000 })
     expect(toStoredGraph({ ...flow, graphtype: 'leftover', adhocState: 'nf=a' })).toEqual({
       kind: 'flow', title: 'Hosts', resourceId: null, graphtype: null, timespan: '1_day', adhocState: null, flowState, extlink: null,
       nodeId: null, nodeSource: null, domain: null, interfaceId: null

@@ -121,14 +121,35 @@ describe('FlowCollectionGraph.vue', () => {
     expect(wrapper.findComponent(SankeyStub).props('maxHeight')).toBeGreaterThan(0)
   })
 
-  it('loads again when the window changes', async () => {
-    const wrapper = mountCell('node=12')
+  it('does not use an answer that comes after the cell is unmounted', async () => {
+    let answerSeries: (value: unknown) => void = () => {}
+    let answerSummary: (value: unknown) => void = () => {}
+    getFlowSeries.mockReturnValue(new Promise((resolve) => {
+      answerSeries = resolve
+    }))
+    getFlowSummary.mockReturnValue(new Promise((resolve) => {
+      answerSummary = resolve
+    }))
+
+    const seriesCell = mountCell('node=12')
+    const pathsCell = mountCell('node=12&view=paths')
     await flushPromises()
-    await wrapper.setProps({ start: END - 2 * HOUR })
+    expect(getFlowSeries).toHaveBeenCalledTimes(1)
+    expect(getFlowSummary).toHaveBeenCalledTimes(1)
+
+    // The state of a component stays readable after the unmount.
+    const seriesState = seriesCell.vm as unknown as { rateData: unknown, seriesLoading: boolean }
+    const pathsState = pathsCell.vm as unknown as { summaryPayload: unknown, summaryLoading: boolean }
+    seriesCell.unmount()
+    pathsCell.unmount()
+    answerSeries(ok(series))
+    answerSummary(ok(summary))
     await flushPromises()
 
-    expect(getFlowSeries).toHaveBeenCalledTimes(2)
-    expect(getFlowSeries.mock.calls[1][1].start).toBe(END - 2 * HOUR)
+    expect(seriesState.rateData).toBeNull()
+    expect(seriesState.seriesLoading).toBe(true)
+    expect(pathsState.summaryPayload).toBeNull()
+    expect(pathsState.summaryLoading).toBe(true)
   })
 
   it('shows the message of a failed request', async () => {

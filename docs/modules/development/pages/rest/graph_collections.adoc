@@ -212,7 +212,12 @@ Allowed on an `adhoc` graph only, and `resourceId`, `graphtype` and the legacy a
 The other keys are those of the page address: `view`, `ifIndex`, `n`, `other`, `dscp`, and `swap`.
 Percent-encoded, at most 2048 characters, with exactly one `node`.
 It must not carry a time window (`range`, `start`, `end`): the entry's `timespan` sets the window, and the view page's timespan override applies to it.
-The server reads the node only. The `resolved` view passes the state through, gives the database id of the node in `flowNodeId` and the node in `resource`, and sets `valid` to `false` when the node does not exist.
+The server reads the node only.
+The decoded node value must not contain control characters, and the foreign source and the foreign ID must not be blank.
+The `resolved` view passes the state through, and gives the database id of the node in `flowNodeId` and the node in `resource`.
+It sets `valid` to `false`, with no `flowNodeId` and no `resource`, when the node does not exist, when node ACLs do not let the user see the node, and when the lookup of the node fails.
+A node that the user cannot see gets the same `error` as a node that does not exist.
+For a failed lookup, the `error` is a fixed message and the cause is in the log of the server.
 Allowed on a `flow` graph only, and `resourceId`, `graphtype` and the legacy address fields are not allowed on a `flow` one.
 
 | timespan

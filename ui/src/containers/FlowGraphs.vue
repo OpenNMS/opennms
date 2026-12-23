@@ -154,6 +154,12 @@
           class="note"
           data-test="flow-exporter-note"
         >{{ exporterNote }}</p>
+        <p
+          v-if="canAddToCollection && nodeNote"
+          class="note"
+          role="status"
+          data-test="flow-node-note"
+        >{{ nodeNote }}</p>
 
         <!-- The width of the title is the width of the chart, and the title is always mounted. -->
         <h2
@@ -234,7 +240,7 @@ import {
   toSummaryTable
 } from '@/lib/flowGraphs'
 import { getFlowDscpValues, getFlowExporter, getFlowExporters, getFlowSummary } from '@/services/flowService'
-import { getNodeById } from '@/services/nodeService'
+import { lookupNodeById } from '@/services/nodeService'
 import { PageCrumb, StartEndTime } from '@/types'
 import { GraphCollectionGraph } from '@/types/graphCollection'
 import {
@@ -296,20 +302,34 @@ const nodeLabel = ref('')
 // The node as a graph collection entry stores it. Not set until the node is loaded.
 const nodeCriteria = ref('')
 
+// Why the graph cannot be added to a collection: the entry stores the node, so it needs the node.
+const nodeNote = ref('')
+
 const loadNode = async () => {
   nodeLabel.value = ''
   nodeCriteria.value = ''
+  nodeNote.value = ''
   const id = props.id
 
   if (!id) {
     return
   }
 
-  const node = await getNodeById(id)
+  const result = await lookupNodeById(id)
 
-  if (id === props.id && node) {
+  if (id !== props.id) {
+    return
+  }
+
+  const node = result.success ? result.payload : null
+
+  if (node) {
     nodeLabel.value = node.label ?? ''
     nodeCriteria.value = flowNodeCriteria({ id, foreignSource: node.foreignSource, foreignId: node.foreignId })
+  } else {
+    nodeNote.value = result.success ?
+      `Node ${id} was not found. This graph cannot be added to a graph collection.` :
+      'The node could not be loaded. This graph cannot be added to a graph collection. Reload the page to try again.'
   }
 }
 

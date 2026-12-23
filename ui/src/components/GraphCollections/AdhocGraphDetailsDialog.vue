@@ -89,6 +89,7 @@ import { GraphCollectionTimespan } from '@/types/graphCollection'
 import { adhocBuilderRoute, adhocStateTitle } from './adhocCollectionState'
 import { EditableGraph } from './editableGraph'
 import { flowGraphsRoute, flowStateTitle } from './flowCollectionState'
+import { graphTimeFor } from './graphCollectionTime'
 
 const props = defineProps<{
   visible: boolean
@@ -112,9 +113,22 @@ const graphTitle = computed(() => isFlow.value ?
   adhocStateTitle(props.graph?.adhocState) || 'Custom performance graph')
 
 // The page takes the database id of the node, which the server gives when it finds the node.
+// The link opens the page on the window of the entry, as the link in the cell does. The window is
+// that of one timespan: when another timespan is selected here, the page opens on its default range.
 const flowRoute = computed(() => {
   const graph = props.graph
-  return isFlow.value && graph?.flowState && typeof graph.flowNodeId === 'number' ? flowGraphsRoute(graph.flowNodeId, graph.flowState) : null
+
+  if (!isFlow.value || !graph?.flowState || typeof graph.flowNodeId !== 'number') {
+    return null
+  }
+
+  const window = graph.flowWindow
+
+  return flowGraphsRoute(
+    graph.flowNodeId,
+    graph.flowState,
+    window && window.timespan === timespan.value ? graphTimeFor(window.start, window.end) : undefined
+  )
 })
 
 const builderRoute = computed(() => (props.graph?.adhocState ? adhocBuilderRoute(props.graph.adhocState) : null))

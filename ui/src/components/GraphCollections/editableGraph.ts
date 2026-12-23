@@ -33,6 +33,11 @@ export interface EditableGraph extends GraphCollectionGraph {
   parentLabel?: string
   /** Flow only: the database id of the node as it is now, for the link to the Flow Graphs page. */
   flowNodeId?: number | null
+  /**
+   * Flow only: the window that the server calculated for a timespan, in epoch milliseconds, so the
+   * link in the editor opens the Flow Graphs page on the window that the cell of the entry shows.
+   */
+  flowWindow?: { timespan: string, start: number, end: number } | null
   valid?: boolean
   error?: string | null
 }
@@ -56,6 +61,7 @@ export const toEditableGraphs = (
       resourceTypeLabel: info?.resource?.typeLabel ?? undefined,
       parentLabel: info?.resource?.parent?.label,
       flowNodeId: info?.flowNodeId ?? null,
+      flowWindow: graph.kind === 'flow' && info ? { timespan: info.timespan, start: info.start, end: info.end } : null,
       valid: info ? info.valid : undefined,
       error: info?.error ?? null
     }

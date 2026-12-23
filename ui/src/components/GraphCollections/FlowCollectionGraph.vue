@@ -54,7 +54,7 @@ License.
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import FlowSankeyChart from '@/components/FlowGraphs/FlowSankeyChart.vue'
 import FlowSeriesChart from '@/components/FlowGraphs/FlowSeriesChart.vue'
 import useFlowSeries from '@/composables/useFlowSeries'
@@ -141,9 +141,9 @@ const draw = () => {
   }
 }
 
+// One load for each cell. The grid key has the selection, the node and the window, so the grid
+// makes a new cell when one of them changes, and the props of a mounted cell stay the same.
 onMounted(draw)
-
-watch(() => [props.flowState, props.nodeId, props.start, props.end], draw)
 
 onBeforeUnmount(() => {
   summarySequence++

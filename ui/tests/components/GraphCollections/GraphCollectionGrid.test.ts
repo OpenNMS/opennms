@@ -129,6 +129,23 @@ describe('GraphCollectionGrid.vue', () => {
     expect(cell.attributes('data-pdf-caption')).toContain('Node: core1    Interface: ifIndex 4')
   })
 
+  it('makes a new flow cell when the window, the node or the selection changes', async () => {
+    const wrapper = mountGrid(collection([flow(0)]))
+    let before = wrapper.findComponent(FlowStub)
+
+    // The flow cell loads one time, on mount, so each change must give a new cell.
+    for (const over of [{ start: END - 2 * DAY }, { flowNodeId: 13 }, { flowState: 'node=Routers%3Acore1&view=applications' }]) {
+      await wrapper.setProps({ collection: collection([flow(0, over)]) })
+      const after = wrapper.findComponent(FlowStub)
+      // === rather than toBe: see the ad-hoc case below
+      expect(after.vm === before.vm).toBe(false)
+      before = after
+    }
+
+    await wrapper.setProps({ collection: collection([flow(0, { flowState: 'node=Routers%3Acore1&view=applications' })]) })
+    expect(wrapper.findComponent(FlowStub).vm === before.vm).toBe(true)
+  })
+
   it('shows the reason and no chart for a flow entry whose node is gone', () => {
     const wrapper = mountGrid(collection([flow(0, { valid: false, flowNodeId: null, resource: null, error: 'The node this graph refers to no longer exists.' })]))
     expect(wrapper.find('[data-test="flow-stub"]').exists()).toBe(false)

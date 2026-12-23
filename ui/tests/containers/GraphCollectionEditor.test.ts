@@ -248,7 +248,7 @@ describe('GraphCollectionEditor.vue', () => {
     getGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: { ...stored, graphs: [stored.graphs[0], flow] }, etag: '"v1"' }})
     getResolvedGraphCollection.mockResolvedValue({ success: true, message: '', payload: { ...resolved, collection: {
       ...resolved.collection,
-      graphs: [resolved.collection.graphs[0], { index: 1, kind: 'flow', valid: true, flowState: state, flowNodeId: 12, resource: { id: 'node[12]', label: 'core1', typeLabel: 'Node' }}]
+      graphs: [resolved.collection.graphs[0], { index: 1, kind: 'flow', valid: true, timespan: '1_day', start: 1000, end: 86401000, flowState: state, flowNodeId: 12, resource: { id: 'node[12]', label: 'core1', typeLabel: 'Node' }}]
     }}})
     updateGraphCollection.mockResolvedValue({ success: true, message: '', payload: { collection: stored, etag: '"v2"' }})
     const wrapper = await mountEditor({ id: '4' })
@@ -261,7 +261,7 @@ describe('GraphCollectionEditor.vue', () => {
     expect(wrapper.findComponent(PickerStub).props('visible')).toBe(false)
     const details = wrapper.findComponent(AdhocDetailsStub)
     expect(details.props('visible')).toBe(true)
-    expect(details.props('graph')).toMatchObject({ flowState: state, flowNodeId: 12 })
+    expect(details.props('graph')).toMatchObject({ flowState: state, flowNodeId: 12, flowWindow: { timespan: '1_day', start: 1000, end: 86401000 }})
     details.vm.$emit('save', { ...details.props('graph'), title: 'Core hosts', timespan: '7_day' })
     await flushPromises()
 

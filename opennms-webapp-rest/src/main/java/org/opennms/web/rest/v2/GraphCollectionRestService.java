@@ -46,6 +46,7 @@ import javax.ws.rs.core.SecurityContext;
 import javax.ws.rs.core.UriInfo;
 
 import org.apache.commons.lang3.StringUtils;
+import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.core.sysprops.SystemProperties;
 import org.opennms.netmgt.config.GraphCollectionConfigFactory;
 import org.opennms.netmgt.config.graphcollections.Graph;
@@ -466,8 +467,9 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
                 String error = null;
                 if (invalid == null) {
                     try {
-                        final OnmsNode node = m_nodeDao.get(flowNodeOf(dto.getFlowState()));
+                        final OnmsNode node = findFlowNode(flowNodeOf(dto.getFlowState()));
                         if (node == null) {
+                            // Also the answer for a node that the user is not permitted to see.
                             error = "The node this graph refers to no longer exists.";
                         } else {
                             dto.setFlowNodeId(node.getId());
@@ -475,7 +477,8 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
                         }
                     } catch (final RuntimeException e) {
                         LOG.warn("Unexpected error looking up the node for flow graph '{}' in collection '{}'", graph.getTitle(), collection.getTitle(), e);
-                        error = "The node this graph refers to could not be looked up: " + e.getMessage();
+                        // The cause is in the log only: the text of a database error is not for each reader.
+                        error = "The node this graph refers to could not be looked up.";
                     }
                 }
                 dto.setValid(invalid == null && error == null);
@@ -501,7 +504,7 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
             } catch (final RuntimeException e) {
                 // One broken graph must not take the whole collection down, as the legacy page's per-graph catch did not.
                 LOG.warn("Unexpected error resolving the resource for graph '{}' in collection '{}'", graph.getTitle(), collection.getTitle(), e);
-                error = "The resource this graph refers to could not be looked up: " + e.getMessage();
+                error = "The resource this graph refers to could not be looked up.";
             }
 
             PrefabGraph available = null;
@@ -520,7 +523,7 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
                     }
                 } catch (final RuntimeException e) {
                     LOG.warn("Unexpected error listing the prefabricated graphs for resource '{}' in collection '{}'", resource.getId(), collection.getTitle(), e);
-                    error = "The prefabricated graphs for this resource could not be listed: " + e.getMessage();
+                    error = "The prefabricated graphs for this resource could not be listed.";
                 }
             }
             if (available != null) {
@@ -771,10 +774,34 @@ public class GraphCollectionRestService implements GraphCollectionRestApi {
         if (node == null) {
             return "flowState names no node; it needs node=<id> or node=<foreignSource>:<foreignId>.";
         }
+        // The first check sees the encoded text only. A foreign source or foreign ID can contain
+        // spaces and characters that are not ASCII, so only control characters are refused here.
+        if (node.chars().anyMatch(Character::isISOControl)) {
+            return "flowState has a node with a control character; a node is a database id or foreignSource:foreignId.";
+        }
         if (!FLOW_NODE_PATTERN.matcher(node).matches()) {
             return "flowState has the node '" + node + "'; a node is a database id or foreignSource:foreignId.";
         }
+        final int colon = node.indexOf(':');
+        if (colon > 0 && (StringUtils.isBlank(node.substring(0, colon)) || StringUtils.isBlank(node.substring(colon + 1)))) {
+            return "flowState has the node '" + node + "'; the foreign source and the foreign ID must not be blank.";
+        }
         return null;
+    }
+
+    /**
+     * Finds the node of a flow graph with a query, for the two forms of the node value.
+     * {@link NodeDao#get(String)} loads a database id by primary key, and the authorization filter
+     * on {@link OnmsNode} applies to queries only. A query thus gives no node that the user is not
+     * permitted to see when node ACLs are on.
+     */
+    private OnmsNode findFlowNode(final String node) {
+        final int colon = node.indexOf(':');
+        if (colon >= 0) {
+            return m_nodeDao.findByForeignId(node.substring(0, colon), node.substring(colon + 1));
+        }
+        final List<OnmsNode> nodes = m_nodeDao.findMatching(new CriteriaBuilder(OnmsNode.class).eq("id", Integer.valueOf(node)).toCriteria());
+        return nodes.isEmpty() ? null : nodes.get(0);
     }
 
     /** The node of a flow state that passed {@link #validateFlowState(String)}. */

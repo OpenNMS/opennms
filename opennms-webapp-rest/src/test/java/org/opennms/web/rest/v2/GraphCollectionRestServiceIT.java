@@ -32,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 import javax.servlet.ServletContext;
+import javax.sql.DataSource;
 import javax.ws.rs.core.MediaType;
 
 import org.json.JSONArray;
@@ -46,9 +47,11 @@ import org.opennms.core.test.rest.AbstractSpringJerseyRestTestCase;
 import org.opennms.netmgt.config.GraphCollectionConfigFactory;
 import org.opennms.netmgt.dao.api.MonitoringLocationDao;
 import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.model.FilterManager;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ContextConfiguration;
@@ -88,6 +91,12 @@ public class GraphCollectionRestServiceIT extends AbstractSpringJerseyRestTestCa
 
     @Autowired
     private TransactionTemplate m_transactionTemplate;
+
+    @Autowired
+    private FilterManager m_filterManager;
+
+    @Autowired
+    private DataSource m_dataSource;
 
     private final File m_configFile = new File("target/test-classes/graph-collections-it.xml");
 
@@ -548,6 +557,88 @@ public class GraphCollectionRestServiceIT extends AbstractSpringJerseyRestTestCa
         assertEquals("Graph 1: flowState belongs to a flow graph only.",
                 sendData(POST, MediaType.APPLICATION_JSON, BASE, "{\"title\":\"x\",\"graphs\":[{\"kind\":\"adhoc\",\"timespan\":\"1_hour\",\"adhocState\":\"nf=a\",\"flowState\":\"node=1\"}]}", 400).getContentAsString());
         sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"node=1&x=" + "a".repeat(2100) + "\"}]}", 400);
+        // The node is examined after the decode also.
+        assertEquals("Graph 1: flowState has a node with a control character; a node is a database id or foreignSource:foreignId.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"node=a%00:b\"}]}", 400).getContentAsString());
+        assertEquals("Graph 1: flowState has the node ' : '; the foreign source and the foreign ID must not be blank.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"node=%20:%20\"}]}", 400).getContentAsString());
+        assertEquals("Graph 1: flowState has the node 'a: '; the foreign source and the foreign ID must not be blank.",
+                sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"node=a:%20\"}]}", 400).getContentAsString());
+        // A foreign source can contain characters that are not ASCII, and a foreign ID can contain a space.
+        sendData(POST, MediaType.APPLICATION_JSON, BASE, prefix + ",\"flowState\":\"node=Z%C3%BCrich:core%201\"}]}", 201);
+    }
+
+    @Test
+    public void testFlowGraphNodeIsHiddenByNodeAcls() throws Exception {
+        final int nodeId = m_transactionTemplate.execute(status -> {
+            final OnmsNode node = new OnmsNode(m_locationDao.getDefaultLocation(), "secret1");
+            node.setForeignSource("Hidden");
+            node.setForeignId("secret1");
+            m_nodeDao.save(node);
+            m_nodeDao.flush();
+            return node.getId();
+        });
+        final String graphs = "{\"kind\":\"flow\",\"timespan\":\"1_hour\",\"flowState\":\"node=" + nodeId + "\"},"
+                + "{\"kind\":\"flow\",\"timespan\":\"1_hour\",\"flowState\":\"node=Hidden:secret1\"}";
+        final int id = new JSONObject(sendData(POST, MediaType.APPLICATION_JSON, BASE, "{\"title\":\"Acl\",\"graphs\":[" + graphs + "]}", 201).getContentAsString()).getInt("id");
+
+        // Without the filter, the two forms of the node value find the node.
+        final JSONArray open = new JSONObject(getJson(BASE + "/" + id + "/resolved", 200)).getJSONArray("graphs");
+        assertTrue(open.getJSONObject(0).toString(), open.getJSONObject(0).getBoolean("valid"));
+        assertTrue(open.getJSONObject(1).toString(), open.getJSONObject(1).getBoolean("valid"));
+
+        // With node ACLs on, a user whose groups do not include the node gets the same answer as for
+        // a node that does not exist: no label and no ID. The transaction holds the session that the
+        // request then uses, as the servlet filter does on a real system.
+        setUser("reader", new String[] { "ROLE_USER" });
+        final String filtered = m_transactionTemplate.execute(status -> {
+            m_filterManager.enableAuthorizationFilter(new String[] { "NonExistentGroup" });
+            try {
+                return getJson(BASE + "/" + id + "/resolved", 200);
+            } catch (final Exception e) {
+                throw new IllegalStateException(e);
+            } finally {
+                m_filterManager.disableAuthorizationFilter();
+            }
+        });
+        final JSONArray hidden = new JSONObject(filtered).getJSONArray("graphs");
+        for (int i = 0; i < 2; i++) {
+            final JSONObject graph = hidden.getJSONObject(i);
+            assertFalse(graph.toString(), graph.getBoolean("valid"));
+            assertEquals("The node this graph refers to no longer exists.", graph.getString("error"));
+            assertTrue(graph.toString(), graph.isNull("flowNodeId"));
+            assertTrue(graph.toString(), graph.isNull("resource"));
+        }
+    }
+
+    @Test
+    public void testFlowGraphLookupErrorGivesNoDetail() throws Exception {
+        final int id = new JSONObject(sendData(POST, MediaType.APPLICATION_JSON, BASE,
+                "{\"title\":\"Broken\",\"graphs\":[{\"kind\":\"flow\",\"timespan\":\"1_hour\",\"flowState\":\"node=Routers:core1\"},"
+                + "{\"kind\":\"flow\",\"timespan\":\"1_hour\",\"flowState\":\"node=1\"}]}", 201).getContentAsString()).getInt("id");
+
+        // A column with another name makes each query for a node fail, with the SQL text in the exception.
+        final JdbcTemplate jdbc = new JdbcTemplate(m_dataSource);
+        jdbc.execute("ALTER TABLE node RENAME COLUMN foreignid TO foreignid_renamed");
+        final String body;
+        try {
+            body = getJson(BASE + "/" + id + "/resolved", 200);
+        } finally {
+            jdbc.execute("ALTER TABLE node RENAME COLUMN foreignid_renamed TO foreignid");
+        }
+        assertFalse(body, body.contains("SQL"));
+        assertFalse(body, body.contains("foreignid"));
+        final JSONArray graphs = new JSONObject(body).getJSONArray("graphs");
+
+        // Each entry is reported and the collection is given. The text of the exception is in the log only.
+        assertEquals(2, graphs.length());
+        for (int i = 0; i < 2; i++) {
+            final JSONObject graph = graphs.getJSONObject(i);
+            assertFalse(graph.getBoolean("valid"));
+            assertEquals("The node this graph refers to could not be looked up.", graph.getString("error"));
+            assertTrue(graph.isNull("flowNodeId"));
+            assertTrue(graph.isNull("resource"));
+        }
     }
 
     @Test
