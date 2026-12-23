@@ -35,6 +35,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -49,11 +50,17 @@ import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
 
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpChurn;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPathAttributes;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPeerKey;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPeerState;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibOperation;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibQuery;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibStore;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouteState;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouterKey;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouterState;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -65,7 +72,7 @@ import com.google.common.util.concurrent.Striped;
  * Writes with plain JDBC: a full routing table is millions of rows, which are applied as one
  * multi-row statement per batch of messages instead of one statement per route.
  */
-public class JdbcBmpRibStore implements BmpRibStore {
+public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
     private static final Logger LOG = LoggerFactory.getLogger(JdbcBmpRibStore.class);
 
     // How long an attribute set is assumed to be stored without asking the database. The row is
@@ -677,6 +684,404 @@ public class JdbcBmpRibStore implements BmpRibStore {
         } catch (final SQLException e) {
             throw new IllegalStateException("Failed to maintain the route history", e);
         }
+    }
+
+    // ---- Reading
+
+    private static final String[] RIB_NAMES = {"adj-rib-in-pre-policy", "adj-rib-in-post-policy", "adj-rib-out-pre-policy", "adj-rib-out-post-policy", "loc-rib"};
+    private static final String[] PEER_TYPES = {"global", "rd", "local", "loc-rib"};
+
+    @FunctionalInterface
+    private interface RowMapper<T> {
+        T map(ResultSet resultSet) throws SQLException;
+    }
+
+    private <T> List<T> query(final String sql, final List<Object> parameters, final RowMapper<T> mapper) {
+        try (Connection connection = this.dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < parameters.size(); i++) {
+                statement.setObject(i + 1, parameters.get(i));
+            }
+            final List<T> rows = new ArrayList<>();
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    rows.add(mapper.map(resultSet));
+                }
+            }
+            return rows;
+        } catch (final SQLException e) {
+            // 22P02 invalid_text_representation, i.e. a prefix that is none
+            if ("22P02".equals(e.getSQLState())) {
+                throw new IllegalArgumentException(e.getMessage(), e);
+            }
+            throw new IllegalStateException("Failed to read BMP data", e);
+        }
+    }
+
+    private static Long millis(final ResultSet resultSet, final String column) throws SQLException {
+        final Timestamp timestamp = resultSet.getTimestamp(column);
+        return timestamp == null ? null : timestamp.getTime();
+    }
+
+    private static Integer integer(final ResultSet resultSet, final String column) throws SQLException {
+        final int value = resultSet.getInt(column);
+        return resultSet.wasNull() ? null : value;
+    }
+
+    private static Long bigint(final ResultSet resultSet, final String column) throws SQLException {
+        final long value = resultSet.getLong(column);
+        return resultSet.wasNull() ? null : value;
+    }
+
+    /** As routers display it, see RFC 4364, section 4.2. */
+    private static String distinguisher(final long distinguisher) {
+        if (distinguisher == 0) {
+            return null;
+        }
+        switch ((int) (distinguisher >>> 48)) {
+            case 0:
+                return ((distinguisher >>> 32) & 0xFFFF) + ":" + (distinguisher & 0xFFFFFFFFL);
+            case 1:
+                return ((distinguisher >>> 40) & 0xFF) + "." + ((distinguisher >>> 32) & 0xFF) + "." + ((distinguisher >>> 24) & 0xFF) + "." + ((distinguisher >>> 16) & 0xFF)
+                        + ":" + (distinguisher & 0xFFFF);
+            case 2:
+                return ((distinguisher >>> 16) & 0xFFFFFFFFL) + ":" + (distinguisher & 0xFFFF);
+            default:
+                return Long.toUnsignedString(distinguisher);
+        }
+    }
+
+    @Override
+    public BmpSummary getSummary() {
+        return this.query("SELECT (SELECT count(*) FROM bmp_routers) AS routers,"
+                + " (SELECT count(*) FROM bmp_routers WHERE connected) AS routers_connected,"
+                + " (SELECT count(*) FROM bmp_peers) AS peers,"
+                + " (SELECT count(*) FROM bmp_peers WHERE up) AS peers_up,"
+                // An exact count reads every row of what may be the largest table of the database
+                + " (SELECT GREATEST(reltuples, 0)::bigint FROM pg_class WHERE relname = 'bmp_routes') AS routes,"
+                + " (SELECT GREATEST(reltuples, 0)::bigint FROM pg_class WHERE relname = 'bmp_path_attributes') AS path_attributes",
+                Collections.emptyList(), resultSet -> {
+                    final BmpSummary summary = new BmpSummary();
+                    summary.routers = resultSet.getInt("routers");
+                    summary.routersConnected = resultSet.getInt("routers_connected");
+                    summary.peers = resultSet.getInt("peers");
+                    summary.peersUp = resultSet.getInt("peers_up");
+                    summary.routes = resultSet.getLong("routes");
+                    summary.pathAttributes = resultSet.getLong("path_attributes");
+                    return summary;
+                }).get(0);
+    }
+
+    private static final String ROUTER_SELECT = "SELECT r.id, r.location, host(r.source_address) AS source_address, host(r.bgp_id) AS bgp_id,"
+            + " r.node_id, n.nodelabel, r.name, r.description, r.system_id, r.connected, r.connected_at, r.disconnected_at, r.term_reason, r.last_seen,"
+            + " (SELECT count(*) FROM bmp_peers p WHERE p.router_id = r.id) AS peers,"
+            + " (SELECT count(*) FROM bmp_peers p WHERE p.router_id = r.id AND p.up) AS peers_up"
+            + " FROM bmp_routers r LEFT JOIN node n ON n.nodeid = r.node_id";
+
+    private static BmpRouterState router(final ResultSet resultSet) throws SQLException {
+        final BmpRouterState router = new BmpRouterState();
+        router.id = resultSet.getLong("id");
+        router.location = resultSet.getString("location");
+        router.sourceAddress = resultSet.getString("source_address");
+        router.bgpId = resultSet.getString("bgp_id");
+        router.nodeId = integer(resultSet, "node_id");
+        router.nodeLabel = resultSet.getString("nodelabel");
+        router.name = resultSet.getString("name");
+        router.description = resultSet.getString("description");
+        router.systemId = resultSet.getString("system_id");
+        router.connected = resultSet.getBoolean("connected");
+        router.connectedAt = millis(resultSet, "connected_at");
+        router.disconnectedAt = millis(resultSet, "disconnected_at");
+        router.termReason = resultSet.getString("term_reason");
+        router.lastSeen = millis(resultSet, "last_seen");
+        router.peers = resultSet.getInt("peers");
+        router.peersUp = resultSet.getInt("peers_up");
+        return router;
+    }
+
+    @Override
+    public List<BmpRouterState> findRouters(final Integer nodeId, final int limit, final int offset) {
+        final List<Object> parameters = new ArrayList<>();
+        String where = "";
+        if (nodeId != null) {
+            where = " WHERE r.node_id = ?";
+            parameters.add(nodeId);
+        }
+        parameters.add(limit);
+        parameters.add(offset);
+        return this.query(ROUTER_SELECT + where + " ORDER BY r.name NULLS LAST, r.source_address LIMIT ? OFFSET ?", parameters, JdbcBmpRibStore::router);
+    }
+
+    @Override
+    public BmpRouterState getRouter(final long id) {
+        final List<BmpRouterState> routers = this.query(ROUTER_SELECT + " WHERE r.id = ?", Collections.singletonList(id), JdbcBmpRibStore::router);
+        return routers.isEmpty() ? null : routers.get(0);
+    }
+
+    // The node of a peer is the one that has the peer address as an interface at the location of the router
+    private static final String PEER_SELECT = "SELECT p.*, host(p.address) AS peer_address, host(p.bgp_id) AS peer_bgp_id,"
+            + " host(p.local_address) AS peer_local_address, host(p.local_bgp_id) AS peer_local_bgp_id,"
+            + " r.name AS router_name, r.node_id, n.nodelabel,"
+            + " (SELECT i.as_name FROM bmp_asn_info i WHERE i.asn = p.asn LIMIT 1) AS as_name,"
+            + " pn.nodeid AS peer_node_id, pn.nodelabel AS peer_node_label"
+            + " FROM bmp_peers p JOIN bmp_routers r ON r.id = p.router_id LEFT JOIN node n ON n.nodeid = r.node_id"
+            + " LEFT JOIN LATERAL (SELECT x.nodeid, x.nodelabel FROM ipinterface ip JOIN node x ON x.nodeid = ip.nodeid"
+            // ipaddr is text in a spelling of its own, opennms_safe_inet() and its index make it comparable
+            + "   WHERE p.peer_type <> 3 AND opennms_safe_inet(ip.ipaddr) = p.address AND x.location = r.location ORDER BY x.nodeid LIMIT 1) pn ON true";
+
+    private static BmpPeerState peer(final ResultSet resultSet) throws SQLException {
+        final BmpPeerState peer = new BmpPeerState();
+        peer.id = resultSet.getLong("id");
+        peer.routerId = resultSet.getLong("router_id");
+        peer.routerName = resultSet.getString("router_name");
+        peer.nodeId = integer(resultSet, "node_id");
+        peer.nodeLabel = resultSet.getString("nodelabel");
+        final int type = resultSet.getInt("peer_type");
+        peer.type = type >= 0 && type < PEER_TYPES.length ? PEER_TYPES[type] : Integer.toString(type);
+        peer.distinguisher = distinguisher(resultSet.getLong("distinguisher"));
+        peer.address = type == 3 ? null : resultSet.getString("peer_address");
+        peer.asn = bigint(resultSet, "asn");
+        peer.asName = resultSet.getString("as_name");
+        peer.bgpId = resultSet.getString("peer_bgp_id");
+        peer.hostname = resultSet.getString("hostname");
+        peer.tableName = resultSet.getString("table_name");
+        peer.localAddress = resultSet.getString("peer_local_address");
+        peer.localPort = integer(resultSet, "local_port");
+        peer.remotePort = integer(resultSet, "remote_port");
+        peer.localAsn = bigint(resultSet, "local_asn");
+        peer.localBgpId = resultSet.getString("peer_local_bgp_id");
+        peer.holdTimeSent = integer(resultSet, "hold_time_sent");
+        peer.holdTimeReceived = integer(resultSet, "hold_time_received");
+        peer.capabilitiesSent = resultSet.getString("capabilities_sent");
+        peer.capabilitiesReceived = resultSet.getString("capabilities_received");
+        peer.up = resultSet.getBoolean("up");
+        peer.lastUp = millis(resultSet, "last_up");
+        peer.lastDown = millis(resultSet, "last_down");
+        peer.downReason = resultSet.getString("down_reason");
+        peer.peerNodeId = integer(resultSet, "peer_node_id");
+        peer.peerNodeLabel = resultSet.getString("peer_node_label");
+        return peer;
+    }
+
+    @Override
+    public List<BmpPeerState> findPeers(final Long routerId, final Integer nodeId, final Long asn, final Boolean up, final int limit, final int offset) {
+        final List<Object> parameters = new ArrayList<>();
+        final List<String> conditions = new ArrayList<>();
+        if (routerId != null) {
+            conditions.add("p.router_id = ?");
+            parameters.add(routerId);
+        }
+        if (nodeId != null) {
+            conditions.add("r.node_id = ?");
+            parameters.add(nodeId);
+        }
+        if (asn != null) {
+            conditions.add("p.asn = ?");
+            parameters.add(asn);
+        }
+        if (up != null) {
+            conditions.add("p.up = ?");
+            parameters.add(up);
+        }
+        parameters.add(limit);
+        parameters.add(offset);
+        return this.query(PEER_SELECT + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions))
+                + " ORDER BY r.name NULLS LAST, p.router_id, p.peer_type, p.address, p.distinguisher LIMIT ? OFFSET ?", parameters, JdbcBmpRibStore::peer);
+    }
+
+    @Override
+    public BmpPeerState getPeer(final long id) {
+        final List<BmpPeerState> peers = this.query(PEER_SELECT + " WHERE p.id = ?", Collections.singletonList(id), JdbcBmpRibStore::peer);
+        if (peers.isEmpty()) {
+            return null;
+        }
+        final BmpPeerState peer = peers.get(0);
+        peer.routes = new LinkedHashMap<>();
+        this.query("SELECT rib, count(*) AS routes FROM bmp_routes WHERE peer_id = ? GROUP BY rib ORDER BY rib", Collections.singletonList(id), resultSet -> {
+            final int rib = resultSet.getInt("rib");
+            return peer.routes.put(rib >= 0 && rib < RIB_NAMES.length ? RIB_NAMES[rib] : Integer.toString(rib), resultSet.getLong("routes"));
+        });
+        return peer;
+    }
+
+    // A route is valid if a ROA covering it names its origin and allows its length, invalid if
+    // ROAs cover it but none does, see RFC 6811. Covering ROAs are found by one probe per length.
+    private static final String RPKI = "CASE WHEN t.origin_as IS NULL THEN NULL"
+            + " WHEN EXISTS (SELECT 1 FROM bmp_rpki_info k WHERE k.network = ANY (SELECT network(set_masklen(t.prefix::inet, g)) FROM generate_series(0, masklen(t.prefix)) g)"
+            + "   AND k.origin_as = t.origin_as AND masklen(t.prefix) <= k.prefix_len_max) THEN 'valid'"
+            + " WHEN EXISTS (SELECT 1 FROM bmp_rpki_info k WHERE k.network = ANY (SELECT network(set_masklen(t.prefix::inet, g)) FROM generate_series(0, masklen(t.prefix)) g)) THEN 'invalid'"
+            + " ELSE 'not-found' END AS rpki";
+
+    private static final String ROUTE_COLUMNS = " t.peer_id, t.rib, t.distinguisher, t.prefix::text AS route_prefix, t.path_id, t.origin_as,"
+            + " host(p.address) AS peer_address, p.peer_type, p.asn AS peer_asn, p.router_id, r.name AS router_name, r.node_id,"
+            + " a.origin, a.as_path, a.as_path_length, host(a.next_hop) AS next_hop, a.med, a.local_pref, a.aggregator, a.communities,"
+            + " a.ext_communities, a.large_communities, a.cluster_list, host(a.originator_id) AS originator_id, a.atomic_aggregate,"
+            + " (SELECT i.as_name FROM bmp_asn_info i WHERE i.asn = t.origin_as LIMIT 1) AS origin_as_name, " + RPKI;
+
+    private static final String ROUTE_JOINS = " JOIN bmp_peers p ON p.id = t.peer_id JOIN bmp_routers r ON r.id = p.router_id"
+            + " LEFT JOIN bmp_path_attributes a ON a.hash = t.attributes";
+
+    private static BmpRouteState route(final ResultSet resultSet, final boolean history) throws SQLException {
+        final BmpRouteState route = new BmpRouteState();
+        route.peerId = resultSet.getLong("peer_id");
+        route.peerAddress = resultSet.getInt("peer_type") == 3 ? null : resultSet.getString("peer_address");
+        route.peerAsn = bigint(resultSet, "peer_asn");
+        route.routerId = resultSet.getLong("router_id");
+        route.routerName = resultSet.getString("router_name");
+        route.nodeId = integer(resultSet, "node_id");
+        final int rib = resultSet.getInt("rib");
+        route.rib = rib >= 0 && rib < RIB_NAMES.length ? RIB_NAMES[rib] : Integer.toString(rib);
+        route.distinguisher = distinguisher(resultSet.getLong("distinguisher"));
+        route.prefix = resultSet.getString("route_prefix");
+        route.pathId = resultSet.getLong("path_id");
+        route.originAs = bigint(resultSet, "origin_as");
+        route.originAsName = resultSet.getString("origin_as_name");
+        route.origin = resultSet.getString("origin");
+        route.asPath = resultSet.getString("as_path");
+        route.asPathLength = integer(resultSet, "as_path_length");
+        route.nextHop = resultSet.getString("next_hop");
+        route.med = bigint(resultSet, "med");
+        route.localPref = bigint(resultSet, "local_pref");
+        route.aggregator = resultSet.getString("aggregator");
+        route.communities = resultSet.getString("communities");
+        route.extCommunities = resultSet.getString("ext_communities");
+        route.largeCommunities = resultSet.getString("large_communities");
+        route.clusterList = resultSet.getString("cluster_list");
+        route.originatorId = resultSet.getString("originator_id");
+        final boolean atomicAggregate = resultSet.getBoolean("atomic_aggregate");
+        route.atomicAggregate = resultSet.wasNull() ? null : atomicAggregate;
+        route.rpki = resultSet.getString("rpki");
+        if (history) {
+            route.updated = millis(resultSet, "changed");
+            route.withdrawn = resultSet.getBoolean("withdrawn");
+        } else {
+            route.updated = millis(resultSet, "updated");
+            route.labels = resultSet.getString("labels");
+        }
+        return route;
+    }
+
+    /**
+     * @return the order of the result, which follows the way the prefix is matched
+     */
+    private static String routeConditions(final RouteFilter filter, final List<String> conditions, final List<Object> parameters) {
+        String order = "t.prefix, t.peer_id, t.rib";
+        if (filter.prefix != null && !filter.prefix.trim().isEmpty()) {
+            final String prefix = filter.prefix.trim();
+            switch (filter.match) {
+                case EXACT:
+                    conditions.add("t.prefix = network(?::inet)");
+                    parameters.add(prefix);
+                    break;
+                case MORE_SPECIFIC:
+                    // Subnets sort directly after their supernet, so they are one range of the index
+                    conditions.add("t.prefix >= network(?::inet) AND t.prefix <= set_masklen(broadcast(?::inet), CASE family(?::inet) WHEN 4 THEN 32 ELSE 128 END)");
+                    parameters.add(prefix);
+                    parameters.add(prefix);
+                    parameters.add(prefix);
+                    break;
+                default:
+                    // One probe of the index per prefix length, instead of an index made for containment
+                    conditions.add("t.prefix = ANY (SELECT network(set_masklen(?::inet, g)) FROM generate_series(0, masklen(?::inet)) g)");
+                    parameters.add(prefix);
+                    parameters.add(prefix);
+                    order = "masklen(t.prefix) DESC, t.peer_id, t.rib";
+                    break;
+            }
+        }
+        if (filter.peerId != null) {
+            conditions.add("t.peer_id = ?");
+            parameters.add(filter.peerId);
+        }
+        if (filter.routerId != null) {
+            conditions.add("p.router_id = ?");
+            parameters.add(filter.routerId);
+        }
+        if (filter.nodeId != null) {
+            conditions.add("r.node_id = ?");
+            parameters.add(filter.nodeId);
+        }
+        if (filter.rib != null) {
+            conditions.add("t.rib = ?");
+            parameters.add(filter.rib);
+        }
+        if (filter.originAs != null) {
+            conditions.add("t.origin_as = ?");
+            parameters.add(filter.originAs);
+        }
+        if (filter.pathAs != null) {
+            conditions.add("a.as_path_asns @> ARRAY[?]::bigint[]");
+            parameters.add(filter.pathAs);
+        }
+        return order;
+    }
+
+    @Override
+    public List<BmpRouteState> findRoutes(final RouteFilter filter) {
+        final List<Object> parameters = new ArrayList<>();
+        final List<String> conditions = new ArrayList<>();
+        final String order = routeConditions(filter, conditions, parameters);
+        parameters.add(filter.limit);
+        parameters.add(filter.offset);
+        return this.query("SELECT t.updated, t.labels," + ROUTE_COLUMNS + " FROM bmp_routes t" + ROUTE_JOINS
+                        + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions))
+                        + " ORDER BY " + order + " LIMIT ? OFFSET ?",
+                parameters, resultSet -> route(resultSet, false));
+    }
+
+    @Override
+    public List<BmpRouteState> findRouteHistory(final RouteFilter filter) {
+        final List<Object> parameters = new ArrayList<>();
+        final List<String> conditions = new ArrayList<>();
+        routeConditions(filter, conditions, parameters);
+        if (filter.from != null) {
+            conditions.add("t.changed >= ?");
+            parameters.add(new Timestamp(filter.from));
+        }
+        if (filter.to != null) {
+            conditions.add("t.changed <= ?");
+            parameters.add(new Timestamp(filter.to));
+        }
+        parameters.add(filter.limit);
+        parameters.add(filter.offset);
+        return this.query("SELECT t.changed, t.withdrawn," + ROUTE_COLUMNS + " FROM bmp_route_history t" + ROUTE_JOINS
+                        + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions))
+                        + " ORDER BY t.changed DESC LIMIT ? OFFSET ?",
+                parameters, resultSet -> route(resultSet, true));
+    }
+
+    @Override
+    public List<BmpChurn> findChurn(final ChurnBy by, final long sinceMillis, final int limit) {
+        final String key;
+        final String label;
+        switch (by) {
+            case ORIGIN_AS:
+                key = "h.origin_as::text";
+                label = "(SELECT i.as_name FROM bmp_asn_info i WHERE i.asn = c.key::bigint LIMIT 1)";
+                break;
+            case PEER:
+                key = "h.peer_id::text";
+                label = "(SELECT COALESCE(r.name, host(r.source_address)) || ' / ' || host(p.address) FROM bmp_peers p JOIN bmp_routers r ON r.id = p.router_id WHERE p.id = c.key::bigint)";
+                break;
+            default:
+                key = "h.prefix::text";
+                label = "NULL";
+                break;
+        }
+        final List<Object> parameters = new ArrayList<>();
+        parameters.add(new Timestamp(sinceMillis));
+        parameters.add(limit);
+        return this.query("SELECT c.key, " + label + " AS label, c.changes, c.withdrawals FROM ("
+                        + "SELECT " + key + " AS key, count(*) AS changes, count(*) FILTER (WHERE h.withdrawn) AS withdrawals"
+                        + " FROM bmp_route_history h WHERE h.changed >= ? AND " + key + " IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT ?) c ORDER BY c.changes DESC",
+                parameters, resultSet -> {
+                    final BmpChurn churn = new BmpChurn();
+                    churn.key = resultSet.getString("key");
+                    churn.label = resultSet.getString("label");
+                    churn.changes = resultSet.getLong("changes");
+                    churn.withdrawals = resultSet.getLong("withdrawals");
+                    return churn;
+                });
     }
 
     private static long queryId(final PreparedStatement statement) throws SQLException {

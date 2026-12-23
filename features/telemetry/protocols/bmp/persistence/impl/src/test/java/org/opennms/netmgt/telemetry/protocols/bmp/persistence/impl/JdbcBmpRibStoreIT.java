@@ -48,6 +48,12 @@ import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPeerKey;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibOperation;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibStore;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouterKey;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpSummary;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouterState;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouteState;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibQuery;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPeerState;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpChurn;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -225,6 +231,142 @@ public class JdbcBmpRibStoreIT {
         this.jdbc.update("UPDATE bmp_path_attributes SET last_seen = now() - interval '2 days'");
         assertThat(this.store.removeUnusedPathAttributes(Duration.ofDays(1)), is(1));
         assertThat(this.jdbc.queryForObject("SELECT origin_as FROM bmp_path_attributes", Long.class), is(65002L));
+    }
+
+    @Autowired
+    private BmpRibQuery query;
+
+    private static BmpRibQuery.RouteFilter filter(final String prefix, final BmpRibQuery.Match match) {
+        final BmpRibQuery.RouteFilter filter = new BmpRibQuery.RouteFilter();
+        filter.prefix = prefix;
+        filter.match = match;
+        return filter;
+    }
+
+    private static List<String> prefixes(final List<BmpRouteState> routes) {
+        final List<String> prefixes = new ArrayList<>();
+        routes.forEach(route -> prefixes.add(route.prefix));
+        return prefixes;
+    }
+
+    @Test
+    public void routersAndPeersAreReadWithTheirNodes() {
+        this.jdbc.update("INSERT INTO node (nodeid, nodecreatetime, nodelabel, location) VALUES (101, now(), 'router-node', 'Default'), (102, now(), 'peer-node', 'Default')");
+        this.jdbc.update("INSERT INTO ipinterface (id, nodeid, ipaddr) VALUES (1001, 102, '192.0.2.2')");
+        this.jdbc.update("INSERT INTO bmp_asn_info (id, asn, as_name, last_updated) VALUES (1, 65002, 'EXAMPLE-AS', now())");
+
+        apply(new BmpRibOperation.RouterConnected(NOW, ROUTER, "system", "router1", "description"),
+                new BmpRibOperation.RouterIdentified(NOW, ROUTER, "system", InetAddressUtils.addr("10.0.0.1"), 101),
+                new BmpRibOperation.PeerUp(NOW, PEER, "peer.example.org", "", InetAddressUtils.addr("192.0.2.1"), 179, 40000, 65001L, InetAddressUtils.addr("10.0.0.1"), 180, 90, "caps", "caps"),
+                announce(PEER, "10.1.0.0", 16, attributes(65002)),
+                announce(PEER, "10.2.0.0", 16, attributes(65002)));
+
+        final BmpRouterState router = this.query.findRouters(101, 10, 0).get(0);
+        assertThat(router.name, is("router1"));
+        assertThat(router.nodeLabel, is("router-node"));
+        assertThat(router.sourceAddress, is("192.0.2.1"));
+        assertThat(router.connected, is(true));
+        assertThat(router.peers, is(1));
+        assertThat(router.peersUp, is(1));
+        assertThat(this.query.getRouter(router.id).bgpId, is("10.0.0.1"));
+        assertThat(this.query.findRouters(999, 10, 0).size(), is(0));
+
+        final BmpPeerState listed = this.query.findPeers(router.id, null, 65002L, true, 10, 0).get(0);
+        assertThat(listed.address, is("192.0.2.2"));
+        assertThat(listed.asName, is("EXAMPLE-AS"));
+        assertThat(listed.type, is("global"));
+        assertThat(listed.peerNodeLabel, is("peer-node"));
+        assertThat(listed.routerName, is("router1"));
+
+        final BmpPeerState peer = this.query.getPeer(listed.id);
+        assertThat(peer.routes.get("adj-rib-in-pre-policy"), is(2L));
+        assertThat(peer.localAsn, is(65001L));
+
+        final BmpSummary summary = this.query.getSummary();
+        assertThat(summary.routersConnected, is(1));
+        assertThat(summary.peersUp, is(1));
+    }
+
+    @Test
+    public void routesAreFoundByPrefixOriginAndPath() {
+        apply(announce(PEER, "10.0.0.0", 8, attributes(65002, 65010)),
+                announce(PEER, "10.1.0.0", 16, attributes(65002, 65011)),
+                announce(PEER, "10.1.2.0", 24, attributes(65002, 65011)),
+                announce(PEER, "192.168.0.0", 16, attributes(65002, 65012)),
+                announce(PEER, "2001:db8::", 32, attributes(65002, 65013)));
+
+        // What a router would forward by, most specific first
+        assertThat(prefixes(this.query.findRoutes(filter("10.1.2.3", BmpRibQuery.Match.COVERING))), contains("10.1.2.0/24", "10.1.0.0/16", "10.0.0.0/8"));
+        assertThat(prefixes(this.query.findRoutes(filter("10.1.0.0/16", BmpRibQuery.Match.COVERING))), contains("10.1.0.0/16", "10.0.0.0/8"));
+        assertThat(prefixes(this.query.findRoutes(filter("10.1.0.0/16", BmpRibQuery.Match.EXACT))), contains("10.1.0.0/16"));
+        assertThat(prefixes(this.query.findRoutes(filter("10.0.0.0/8", BmpRibQuery.Match.MORE_SPECIFIC))), contains("10.0.0.0/8", "10.1.0.0/16", "10.1.2.0/24"));
+        assertThat(prefixes(this.query.findRoutes(filter("2001:db8:1::1", BmpRibQuery.Match.COVERING))), contains("2001:db8::/32"));
+
+        final BmpRibQuery.RouteFilter byOrigin = new BmpRibQuery.RouteFilter();
+        byOrigin.originAs = 65011L;
+        assertThat(prefixes(this.query.findRoutes(byOrigin)), contains("10.1.0.0/16", "10.1.2.0/24"));
+
+        final BmpRibQuery.RouteFilter byPath = new BmpRibQuery.RouteFilter();
+        byPath.pathAs = 65002L;
+        byPath.limit = 2;
+        byPath.offset = 1;
+        assertThat(prefixes(this.query.findRoutes(byPath)), contains("10.1.0.0/16", "10.1.2.0/24"));
+
+        final BmpRouteState route = this.query.findRoutes(filter("192.168.0.0/16", BmpRibQuery.Match.EXACT)).get(0);
+        assertThat(route.asPath, is("[65002, 65012]"));
+        assertThat(route.originAs, is(65012L));
+        assertThat(route.nextHop, is("192.0.2.2"));
+        assertThat(route.rib, is("adj-rib-in-pre-policy"));
+        assertThat(route.peerAddress, is("192.0.2.2"));
+        assertThat(route.localPref, is(100L));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void aPrefixThatIsNoneIsRejected() {
+        this.query.findRoutes(filter("not-a-prefix", BmpRibQuery.Match.COVERING));
+    }
+
+    @Test
+    public void originValidation() {
+        this.jdbc.update("INSERT INTO bmp_rpki_info (id, prefix, prefix_len, prefix_len_max, origin_as, last_updated) VALUES (1, '10.1.0.0', 16, 20, 65011, now())");
+
+        apply(announce(PEER, "10.1.0.0", 16, attributes(65002, 65011)),
+                announce(PEER, "10.1.16.0", 20, attributes(65002, 65011)),
+                announce(PEER, "10.1.2.0", 24, attributes(65002, 65011)),
+                announce(PEER, "10.1.32.0", 20, attributes(65002, 65099)),
+                announce(PEER, "10.9.0.0", 16, attributes(65002, 65011)));
+
+        final List<BmpRouteState> routes = this.query.findRoutes(filter(null, BmpRibQuery.Match.COVERING));
+        final List<String> states = new ArrayList<>();
+        routes.forEach(route -> states.add(route.prefix + " " + route.rpki));
+        assertThat(states, contains("10.1.0.0/16 valid",
+                // Longer than the ROA allows
+                "10.1.2.0/24 invalid",
+                "10.1.16.0/20 valid",
+                // Another origin than the ROA names
+                "10.1.32.0/20 invalid",
+                "10.9.0.0/16 not-found"));
+    }
+
+    @Test
+    public void historyAndChurn() {
+        apply(announce(PEER, "10.1.0.0", 16, attributes(65002, 65011)),
+                withdraw(PEER, "10.1.0.0", 16),
+                announce(PEER, "10.1.0.0", 16, attributes(65002, 65011)),
+                announce(PEER, "10.2.0.0", 16, attributes(65002, 65012)));
+
+        final List<BmpRouteState> history = this.query.findRouteHistory(filter("10.1.0.0/16", BmpRibQuery.Match.EXACT));
+        assertThat(history.size(), is(3));
+        assertThat(history.stream().filter(change -> change.withdrawn).count(), is(1L));
+
+        final List<BmpChurn> byPrefix = this.query.findChurn(BmpRibQuery.ChurnBy.PREFIX, NOW.toEpochMilli() - 1000, 10);
+        assertThat(byPrefix.get(0).key, is("10.1.0.0/16"));
+        assertThat(byPrefix.get(0).changes, is(3L));
+        assertThat(byPrefix.get(0).withdrawals, is(1L));
+
+        assertThat(this.query.findChurn(BmpRibQuery.ChurnBy.ORIGIN_AS, NOW.toEpochMilli() - 1000, 10).get(0).key, is("65011"));
+        assertThat(this.query.findChurn(BmpRibQuery.ChurnBy.PEER, NOW.toEpochMilli() - 1000, 10).get(0).changes, is(4L));
+        assertThat(this.query.findChurn(BmpRibQuery.ChurnBy.PREFIX, NOW.toEpochMilli() + 1000, 10).size(), is(0));
     }
 
     @Test

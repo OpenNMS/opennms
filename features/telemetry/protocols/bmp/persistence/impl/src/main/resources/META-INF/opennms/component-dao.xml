@@ -18,6 +18,7 @@
     <constructor-arg ref="dataSource" />
   </bean>
   <onmsgi:service interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibStore" ref="bmpRibStore" />
+  <onmsgi:service interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibQuery" ref="bmpRibStore" />
 
   <bean id="bmpAsnInfoDao" class="org.opennms.netmgt.telemetry.protocols.bmp.persistence.impl.BmpAsnInfoDaoImpl">
     <property name="sessionFactory" ref="sessionFactory" />

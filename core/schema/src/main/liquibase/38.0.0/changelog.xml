@@ -268,4 +268,16 @@
         </rollback>
     </changeSet>
 
+    <!-- A ROA is matched against routes by the prefixes covering the route, which needs the ROA
+         prefix as an indexed network instead of as text and a length. -->
+    <changeSet author="mmassengill" id="38.0.0-bmp-rpki-info-network">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="bmp_rpki_info"/>
+        </preConditions>
+        <sql>
+            ALTER TABLE bmp_rpki_info ADD COLUMN network cidr GENERATED ALWAYS AS (network(set_masklen(prefix::inet, prefix_len))) STORED;
+            CREATE INDEX bmp_rpki_info_network_idx ON bmp_rpki_info (network);
+        </sql>
+    </changeSet>
+
 </databaseChangeLog>
