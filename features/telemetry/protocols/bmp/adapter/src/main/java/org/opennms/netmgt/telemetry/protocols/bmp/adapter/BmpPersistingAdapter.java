@@ -66,8 +66,25 @@ public class BmpPersistingAdapter extends AbstractAdapter {
     private int routeHistoryRetentionDays = 7;
     private String metaDataNodeLookup;
 
+    // How often the node of a router is looked up again: a router may be provisioned after it connected
+    private static final long RESOLVE_INTERVAL_MS = 30_000;
+
+    private static final class Identity {
+        private final String systemId;
+        private final InetAddress bgpId;
+        private final Integer nodeId;
+        private final long resolvedAt;
+
+        private Identity(final String systemId, final InetAddress bgpId, final Integer nodeId, final long resolvedAt) {
+            this.systemId = systemId;
+            this.bgpId = bgpId;
+            this.nodeId = nodeId;
+            this.resolvedAt = resolvedAt;
+        }
+    }
+
     // What was last stored about a router, to store it again only when it changes
-    private final Map<BmpRouterKey, String> identities = new ConcurrentHashMap<>();
+    private final Map<BmpRouterKey, Identity> identities = new ConcurrentHashMap<>();
 
     // The messages of a log are collected and applied together
     private final ThreadLocal<List<BmpRibOperation>> pending = new ThreadLocal<>();
@@ -118,12 +135,21 @@ public class BmpPersistingAdapter extends AbstractAdapter {
         final InetAddress sourceAddress = InetAddressUtils.getInetAddress(messageLog.getSourceAddress());
         final BmpRouterKey router = new BmpRouterKey(messageLog.getLocation(), sourceAddress);
 
-        // Stored ahead of the message, so that a router is known by its node as soon as it resolves
+        // Stored ahead of the message, so that a router is known by its node as soon as it resolves.
+        // The lookup is repeated when the BGP identifier becomes known and from time to time, not
+        // for each of the millions of messages of a table.
         final InetAddress bgpId = message.hasBgpId() ? address(message.getBgpId()) : null;
-        final Integer nodeId = this.routerResolver.resolve(messageLog.getLocation(), sourceAddress, bgpId).map(r -> r.nodeId).orElse(null);
-        final String identity = messageLog.getSystemId() + "/" + bgpId + "/" + nodeId;
-        if (!identity.equals(this.identities.put(router, identity))) {
-            operations.add(new BmpRibOperation.RouterIdentified(received, router, messageLog.getSystemId(), bgpId, nodeId));
+        final String systemId = messageLog.getSystemId();
+        final Identity known = this.identities.get(router);
+        if (known == null
+                || !Objects.equals(known.bgpId, bgpId)
+                || !Objects.equals(known.systemId, systemId)
+                || messageLogEntry.getTimestamp() - known.resolvedAt >= RESOLVE_INTERVAL_MS) {
+            final Integer nodeId = this.routerResolver.resolve(messageLog.getLocation(), sourceAddress, bgpId).map(r -> r.nodeId).orElse(null);
+            this.identities.put(router, new Identity(systemId, bgpId, nodeId, messageLogEntry.getTimestamp()));
+            if (known == null || !Objects.equals(known.bgpId, bgpId) || !Objects.equals(known.systemId, systemId) || !Objects.equals(known.nodeId, nodeId)) {
+                operations.add(new BmpRibOperation.RouterIdentified(received, router, systemId, bgpId, nodeId));
+            }
         }
 
         BmpRibMapper.map(message, router, messageLog.getSystemId(), received, operations);

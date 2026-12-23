@@ -128,11 +128,33 @@ public class AdapterThroughput {
             };
             entries.add(entry);
         }
-        final TelemetryMessageLog log = mock(TelemetryMessageLog.class);
-        when(log.getLocation()).thenReturn("Default");
-        when(log.getSystemId()).thenReturn("minion-1");
-        when(log.getSourceAddress()).thenReturn("192.0.2.1");
-        when(log.getMessageList()).thenAnswer(invocation -> entries);
+        // Not a mock: a mock records every call, which would be most of what is measured
+        final TelemetryMessageLog log = new TelemetryMessageLog() {
+            @Override
+            public String getLocation() {
+                return "Default";
+            }
+
+            @Override
+            public String getSystemId() {
+                return "minion-1";
+            }
+
+            @Override
+            public String getSourceAddress() {
+                return "192.0.2.1";
+            }
+
+            @Override
+            public int getSourcePort() {
+                return 40000;
+            }
+
+            @Override
+            public List<? extends TelemetryMessageLogEntry> getMessageList() {
+                return entries;
+            }
+        };
 
         final int logs = routes / routesPerUpdate / entries.size();
         final long start = System.nanoTime();
