@@ -231,6 +231,53 @@ public class BmpParserSessionTest {
     }
 
     @Test
+    public void sessionOfFrrWithEvpn() throws Exception {
+        // FRR 10.2.1 monitoring a peer that announces a VXLAN segment with one host, and then withdraws the host
+        final byte[] capture = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(getClass().getResource("/frr-10.2-evpn.raw").toURI()));
+        receive(io.netty.buffer.Unpooled.wrappedBuffer(capture));
+
+        final List<Transport.RouteMonitoringPacket.PathAttribute> attributes = this.dispatched.stream()
+                .filter(Transport.Message::hasRouteMonitoring).map(Transport.Message::getRouteMonitoring)
+                .filter(r -> r.getPeer().getType() == Transport.Peer.Type.GLOBAL_INSTANCE && r.getPeer().getPeerFlags().getPolicy() == Transport.Peer.PeerFlags.Policy.PRE_POLICY)
+                .flatMap(r -> r.getAttributesList().stream())
+                .collect(Collectors.toList());
+        final List<Transport.RouteMonitoringPacket.EvpnRoute> announced = attributes.stream()
+                .filter(Transport.RouteMonitoringPacket.PathAttribute::hasMpReachNrli)
+                .flatMap(a -> a.getMpReachNrli().getEvpnAdvertisedList().stream())
+                .collect(Collectors.toList());
+        final List<Transport.RouteMonitoringPacket.EvpnRoute> withdrawn = attributes.stream()
+                .filter(Transport.RouteMonitoringPacket.PathAttribute::hasMpUnreachNrli)
+                .flatMap(a -> a.getMpUnreachNrli().getEvpnWithdrawnList().stream())
+                .collect(Collectors.toList());
+
+        final com.google.protobuf.ByteString mac = com.google.protobuf.ByteString.copyFrom(new byte[]{0x00, 0x1b, 0x21, 0x3c, 0x4d, 0x5e});
+        // 10.0.0.2:2
+        final long distinguisher = 0x00010A0000020002L;
+
+        final Transport.RouteMonitoringPacket.EvpnRoute host = announced.stream()
+                .filter(r -> r.getRouteType() == 2 && r.hasAddress()).findFirst().get();
+        assertThat(host.getDistinguisher(), is(distinguisher));
+        assertThat(host.getMac(), is(mac));
+        assertThat(host.getAddress(), is(BmpParser.address(ip("10.1.1.5"))));
+        assertThat(host.getEthernetTag(), is(0));
+        // The identifiers of the segment and of the VRF it is routed in
+        assertThat(host.getLabelsList(), contains(10100, 5000));
+
+        final Transport.RouteMonitoringPacket.EvpnRoute macOnly = announced.stream()
+                .filter(r -> r.getRouteType() == 2 && !r.hasAddress()).findFirst().get();
+        assertThat(macOnly.getMac(), is(mac));
+        assertThat(macOnly.getLabelsList(), contains(10100));
+
+        final Transport.RouteMonitoringPacket.EvpnRoute flood = announced.stream()
+                .filter(r -> r.getRouteType() == 3).findFirst().get();
+        assertThat(flood.getAddress(), is(BmpParser.address(ip("172.31.250.12"))));
+
+        // The withdrawals name the routes that were announced
+        assertThat(withdrawn.stream().map(Transport.RouteMonitoringPacket.EvpnRoute::getKey).collect(Collectors.toSet()),
+                is(new java.util.HashSet<>(java.util.Arrays.asList(host.getKey(), macOnly.getKey()))));
+    }
+
+    @Test
     public void messagesStayInOrderWhenLookupsCompleteOutOfOrder() throws Exception {
         this.parser.setDnsLookupsEnabled(true);
 
