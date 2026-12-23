@@ -110,6 +110,7 @@
 	<include file="36.0.5/changelog.xml"/>
 	<include file="37.0.0/changelog.xml"/>
 	<include file="38.0.0/changelog.xml"/>
+	<include file="38.0.0/changelog.xml"/>
 
 	<include file="stored-procedures/getManagePercentAvailIntfWindow.xml" />
 	<include file="stored-procedures/getManagePercentAvailNodeWindow.xml" />

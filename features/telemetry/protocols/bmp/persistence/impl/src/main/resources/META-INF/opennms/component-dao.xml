@@ -14,6 +14,11 @@
   <context:annotation-config />
   <tx:annotation-driven />
 
+  <bean id="bmpRibStore" class="org.opennms.netmgt.telemetry.protocols.bmp.persistence.impl.JdbcBmpRibStore">
+    <constructor-arg ref="dataSource" />
+  </bean>
+  <onmsgi:service interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibStore" ref="bmpRibStore" />
+
   <bean id="bmpCollectorDao" class="org.opennms.netmgt.telemetry.protocols.bmp.persistence.impl.BmpCollectorDaoImpl">
     <property name="sessionFactory" ref="sessionFactory" />
   </bean>
