@@ -361,6 +361,30 @@ public class JdbcBmpRibStoreIT {
     }
 
     @Test
+    public void ipv6OriginValidationAndPeerNode() {
+        this.jdbc.update("INSERT INTO bmp_rpki_info (id, prefix, prefix_len, prefix_len_max, origin_as, last_updated) VALUES (2, '2001:db8::', 32, 48, 65013, now())");
+        this.jdbc.update("INSERT INTO node (nodeid, nodecreatetime, nodelabel, location) VALUES (201, now(), 'v6-peer-node', 'Default')");
+        // The spelling OpenNMS stores an IPv6 interface address in
+        this.jdbc.update("INSERT INTO ipinterface (id, nodeid, ipaddr) VALUES (2001, 201, '2001:0db8:0000:0000:0000:0000:0000:0002')");
+
+        final BmpPeerKey v6Peer = new BmpPeerKey(ROUTER, BmpPeerKey.TYPE_GLOBAL, 0, InetAddressUtils.addr("2001:db8::2"), 65002, InetAddressUtils.addr("192.0.2.2"));
+        apply(announce(v6Peer, "2001:db8:1::", 48, attributes(65002, 65013)),
+                announce(v6Peer, "2001:db8:1:1::", 64, attributes(65002, 65013)),
+                announce(v6Peer, "2001:db9::", 32, attributes(65002, 65013)));
+
+        final List<String> states = new ArrayList<>();
+        this.query.findRoutes(filter(null, BmpRibQuery.Match.COVERING)).forEach(route -> states.add(route.prefix + " " + route.rpki));
+        assertThat(states, contains("2001:db8:1::/48 valid", "2001:db8:1:1::/64 invalid", "2001:db9::/32 not-found"));
+
+        assertThat(prefixes(this.query.findRoutes(filter("2001:db8:1:1::99", BmpRibQuery.Match.COVERING))), contains("2001:db8:1:1::/64", "2001:db8:1::/48"));
+        assertThat(prefixes(this.query.findRoutes(filter("2001:db8::/32", BmpRibQuery.Match.MORE_SPECIFIC))), contains("2001:db8:1::/48", "2001:db8:1:1::/64"));
+
+        final BmpPeerState peer = this.query.findPeers(null, null, null, null, 10, 0).get(0);
+        assertThat(peer.address, is("2001:db8::2"));
+        assertThat(peer.peerNodeLabel, is("v6-peer-node"));
+    }
+
+    @Test
     public void historyAndChurn() {
         apply(announce(PEER, "10.1.0.0", 16, attributes(65002, 65011)),
                 withdraw(PEER, "10.1.0.0", 16),

@@ -233,6 +233,67 @@ public class BmpWireFormatTest {
         assertThat(prefix.distinguisher, is(distinguisher));
     }
 
+    private static final byte[] V6_PREFIX_48 = {0x20, 0x01, 0x0d, (byte) 0xb8, 0x00, 0x07};
+
+    @Test
+    public void vpnv6RouteKeepsLabelAndDistinguisher() throws Exception {
+        final long distinguisher = 0x0000FDE800000002L; // 65000:2
+        final UpdatePacket update = update(globalPeer(FLAG_V6), BmpPackets.update(none(),
+                buf(attr(ATTR_MP_REACH, u16(2), buf(128, 24, new byte[8], ip("2001:db8::1"), 0),
+                        buf(24 + 64 + 48), u24((300 << 4) | 1), u64(distinguisher), buf(V6_PREFIX_48))),
+                none()));
+
+        final MultiprotocolReachableNlri mpReach = attribute(update, MultiprotocolReachableNlri.class);
+        assertThat(mpReach.nextHop, is(ip("2001:db8::1")));
+        assertThat(mpReach.vpnAdvertised, hasSize(1));
+
+        final UpdatePacket.Prefix prefix = mpReach.vpnAdvertised.get(0);
+        assertThat(prefix.prefix, is(ip("2001:db8:7::")));
+        assertThat(prefix.length, is(48));
+        assertThat(prefix.labels, is("300"));
+        assertThat(prefix.distinguisher, is(distinguisher));
+    }
+
+    @Test
+    public void labeledIpv6Route() throws Exception {
+        final UpdatePacket update = update(globalPeer(FLAG_V6), BmpPackets.update(none(),
+                buf(attr(ATTR_MP_REACH, u16(2), buf(4, 16, ip("2001:db8::1"), 0),
+                        buf(24 + 48), u24((200 << 4) | 1), buf(V6_PREFIX_48))),
+                none()));
+
+        final MultiprotocolReachableNlri mpReach = attribute(update, MultiprotocolReachableNlri.class);
+        assertThat(mpReach.vpnAdvertised, is(empty()));
+        assertThat(mpReach.advertised, hasSize(1));
+        assertThat(mpReach.advertised.get(0).prefix, is(ip("2001:db8:7::")));
+        assertThat(mpReach.advertised.get(0).length, is(48));
+        assertThat(mpReach.advertised.get(0).labels, is("200"));
+        assertThat(mpReach.advertised.get(0).distinguisher, is(0L));
+    }
+
+    @Test
+    public void ipv4RouteWithIpv6NextHop() throws Exception {
+        // RFC 8950: IPv4 NLRI in MP_REACH, reached over an IPv6 next hop
+        final UpdatePacket update = update(globalPeer(FLAG_V6), BmpPackets.update(none(),
+                buf(attr(ATTR_MP_REACH, u16(1), buf(1, 16, ip("2001:db8::1"), 0), buf(24, 10, 1, 2))),
+                none()));
+
+        final MultiprotocolReachableNlri mpReach = attribute(update, MultiprotocolReachableNlri.class);
+        assertThat(mpReach.nextHop, is(ip("2001:db8::1")));
+        assertThat(mpReach.advertised.get(0).prefix, is(ip("10.1.2.0")));
+        assertThat(mpReach.advertised.get(0).length, is(24));
+    }
+
+    @Test
+    public void globalNextHopIsKeptWhenALinkLocalOneFollows() throws Exception {
+        final UpdatePacket update = update(globalPeer(FLAG_V6), BmpPackets.update(none(),
+                buf(attr(ATTR_MP_REACH, u16(2), buf(1, 32, ip("2001:db8::1"), ip("fe80::1"), 0), buf(48), buf(V6_PREFIX_48))),
+                none()));
+
+        final MultiprotocolReachableNlri mpReach = attribute(update, MultiprotocolReachableNlri.class);
+        assertThat(mpReach.nextHop, is(ip("2001:db8::1")));
+        assertThat(mpReach.advertised.get(0).prefix, is(ip("2001:db8:7::")));
+    }
+
     @Test
     public void unsupportedAddressFamilyIsSkipped() throws Exception {
         // IPv4 flow specification: no next hop, NLRI this parser does not understand
