@@ -1,0 +1,58 @@
+diff --git a/tablist/TabList.vue b/tablist/TabList.vue
+index c52f11532dcdd5762c05d080cc6e559f68b84131..6387304ebb3732544f3435b728db5241f53d8e2d 100644
+--- a/tablist/TabList.vue
++++ b/tablist/TabList.vue
+@@ -58,6 +58,7 @@ export default {
+     },
+     resizeObserver: undefined,
+     inkBarObserver: undefined,
++    inkBarTimer: undefined,
+     watch: {
+         showNavigators(newValue) {
+             newValue ? this.bindResizeObserver() : this.unbindResizeObserver();
+@@ -71,7 +72,7 @@ export default {
+         }
+     },
+     mounted() {
+-        setTimeout(() => {
++        this.inkBarTimer = setTimeout(() => {
+             this.updateInkBar();
+             this.bindInkBarObserver();
+         }, 150);
+@@ -85,6 +86,7 @@ export default {
+         this.showNavigators && this.updateButtonState();
+     },
+     beforeUnmount() {
++        clearTimeout(this.inkBarTimer);
+         this.unbindResizeObserver();
+         this.unbindInkBarObserver();
+     },
+diff --git a/tablist/index.mjs b/tablist/index.mjs
+index e66b898a332e8bf9ce84406cacd82ec6912c1749..1a7ee8f9e46aaf250d3ddd042d476eaa13412186 100644
+--- a/tablist/index.mjs
++++ b/tablist/index.mjs
+@@ -33,6 +33,7 @@ var script = {
+   },
+   resizeObserver: undefined,
+   inkBarObserver: undefined,
++  inkBarTimer: undefined,
+   watch: {
+     showNavigators: function showNavigators(newValue) {
+       newValue ? this.bindResizeObserver() : this.unbindResizeObserver();
+@@ -47,7 +48,7 @@ var script = {
+   },
+   mounted: function mounted() {
+     var _this = this;
+-    setTimeout(function () {
++    this.inkBarTimer = setTimeout(function () {
+       _this.updateInkBar();
+       _this.bindInkBarObserver();
+     }, 150);
+@@ -60,6 +61,7 @@ var script = {
+     this.showNavigators && this.updateButtonState();
+   },
+   beforeUnmount: function beforeUnmount() {
++    clearTimeout(this.inkBarTimer);
+     this.unbindResizeObserver();
+     this.unbindInkBarObserver();
+   },
