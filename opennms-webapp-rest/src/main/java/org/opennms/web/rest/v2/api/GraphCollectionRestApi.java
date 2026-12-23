@@ -62,10 +62,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
         called KSC reports and this API replaces `/rest/ksc`.
 
         A graph collection is a titled, ordered list of graphs plus the layout options of its view page. Each
-        graph carries a `kind`: `prefab`, a prefabricated graph drawn for one resource over a named timespan,
-        or `adhoc`, a graph from the ad-hoc graph builder carried as the query string of the builder's share
+        graph carries a `kind`: `prefab`, a prefabricated graph drawn for one resource over a named timespan;
+        `adhoc`, a graph from the ad-hoc graph builder carried as the query string of the builder's share
         link in `adhocState` (without its time window, which the entry's `timespan` supplies) and drawn by
-        the client. A graph without a `kind` is `prefab`. Ids are assigned by the server.
+        the client; or `flow`, a selection of the Flow Graphs page carried as the query string of the page
+        address in `flowState`, with the node added (`node=<id>` or `node=<foreignSource>:<foreignId>`) and
+        without its time window, and also drawn by the client. A graph without a `kind` is `prefab`. Ids are
+        assigned by the server.
         The whole collection is the unit of update: `PUT /graph-collections/{id}` replaces title, options
         and graph list in one call, which is how graphs are edited, reordered and removed.
 
@@ -336,7 +339,7 @@ public interface GraphCollectionRestApi {
                     headers = @Header(name = "ETag", description = ETAG_DESCRIPTION, schema = @Schema(type = "string")),
                     content = @Content(mediaType = MediaType.APPLICATION_JSON,
                             schema = @Schema(implementation = GraphCollectionDto.class))),
-            @ApiResponse(responseCode = "400", description = "The body is missing or invalid: no title, a negative `graphsPerLine`, a prefab graph without a resource or graph type, an adhoc graph without a well-formed `adhocState`, or a graph without a known timespan.",
+            @ApiResponse(responseCode = "400", description = "The body is missing or invalid: no title, a negative `graphsPerLine`, a prefab graph without a resource or graph type, an adhoc graph without a well-formed `adhocState`, a flow graph without a well-formed `flowState`, or a graph without a known timespan.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN, schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Graph 1: unknown timespan 'fortnight'."))),
             @ApiResponse(responseCode = "403", description = "The user holds `ROLE_READONLY`.",

@@ -123,17 +123,30 @@
               @update:modelValue="(value) => state.swapSides = value"
             />
           </FormField>
-          <OnmsIconButton
-            class="refresh"
-            variant="outlined"
-            :icon="Cycle"
-            iconSize="1rem"
-            tooltip="Refresh"
-            tooltipPosition="left"
-            aria-label="Refresh"
-            data-test="flow-refresh"
-            @click="refresh"
-          />
+          <div class="actions">
+            <OnmsIconButton
+              v-if="canAddToCollection"
+              variant="outlined"
+              :icon="Dashboard"
+              iconSize="1rem"
+              tooltip="Add this graph to a graph collection"
+              tooltipPosition="left"
+              aria-label="Add this graph to a graph collection"
+              :disabled="!collectionGraph"
+              data-test="flow-add-to-collection"
+              @click="addToCollectionOpen = true"
+            />
+            <OnmsIconButton
+              variant="outlined"
+              :icon="Cycle"
+              iconSize="1rem"
+              tooltip="Refresh"
+              tooltipPosition="left"
+              aria-label="Refresh"
+              data-test="flow-refresh"
+              @click="refresh"
+            />
+          </div>
         </div>
 
         <p
@@ -141,6 +154,12 @@
           class="note"
           data-test="flow-exporter-note"
         >{{ exporterNote }}</p>
+        <p
+          v-if="canAddToCollection && nodeNote"
+          class="note"
+          role="status"
+          data-test="flow-node-note"
+        >{{ nodeNote }}</p>
 
         <!-- The width of the title is the width of the chart, and the title is always mounted. -->
         <h2
@@ -172,15 +191,23 @@
         />
       </div>
     </TableCard>
+
+    <AddToGraphCollectionDialog
+      v-if="collectionGraph"
+      :visible="addToCollectionOpen"
+      :graph="collectionGraph"
+      :details="collectionDetails"
+      @update:visible="(value: boolean) => addToCollectionOpen = value"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useDebounceFn, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { OnmsIconButton, OnmsMultiSelect, OnmsSelect, OnmsToggleSwitch } from '@opennms/onms-ui'
 import Cycle from '@opennms/onms-ui/icons/action/Cycle.vue'
+import Dashboard from '@opennms/onms-ui/icons/action/Dashboard.vue'
 
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
@@ -188,16 +215,20 @@ import TimeControls from '@/components/Common/TimeControls.vue'
 import FlowSankeyChart from '@/components/FlowGraphs/FlowSankeyChart.vue'
 import FlowSeriesChart from '@/components/FlowGraphs/FlowSeriesChart.vue'
 import FlowSummaryTable from '@/components/FlowGraphs/FlowSummaryTable.vue'
+import AddToGraphCollectionDialog from '@/components/GraphCollections/AddToGraphCollectionDialog.vue'
+import { flowNodeCriteria, flowStateFrom } from '@/components/GraphCollections/flowCollectionState'
 import PageHeader from '@/components/Layout/PageHeader.vue'
+import useFlowSeries from '@/composables/useFlowSeries'
 import usePageTitle from '@/composables/usePageTitle'
+import useRole from '@/composables/useRole'
 import {
   ALL_INTERFACES,
-  chooseFlowStep,
   decodeFlowGraphsState,
   defaultIncludeOther,
   dscpLabel,
   encodeFlowGraphsState,
   FLOW_VIEWS,
+  flowChartTitle,
   FlowGraphsState,
   FlowRouteQuery,
   hasIncludeOther,
@@ -205,19 +236,17 @@ import {
   resolveFlowWindow,
   timeLabel,
   TOP_N_OPTIONS,
-  toRateData,
   toSankeyData,
   toSummaryTable
 } from '@/lib/flowGraphs'
-import { getFlowDscpValues, getFlowExporter, getFlowExporters, getFlowSeries, getFlowSummary } from '@/services/flowService'
-import { getNodeById } from '@/services/nodeService'
+import { getFlowDscpValues, getFlowExporter, getFlowExporters, getFlowSummary } from '@/services/flowService'
+import { lookupNodeById } from '@/services/nodeService'
 import { PageCrumb, StartEndTime } from '@/types'
+import { GraphCollectionGraph } from '@/types/graphCollection'
 import {
   FlowInterface,
-  FlowDimension,
   FlowExporterNode,
   FlowQuery,
-  FlowRateData,
   FlowSankeyData,
   FlowSummaryResponse,
   FlowSummaryTable as FlowSummaryTableData,
@@ -264,27 +293,43 @@ const topSuffix = computed(() => {
 })
 
 const chartTitle = computed(() => {
-  return isPaths.value ?
-    `Data Usage by Conversation Path${topSuffix.value}` :
-    `Throughput by ${view.value.label}${topSuffix.value}`
+  return flowChartTitle(state.view, state.topN)
 })
 
 // ---- node ----
 
 const nodeLabel = ref('')
+// The node as a graph collection entry stores it. Not set until the node is loaded.
+const nodeCriteria = ref('')
+
+// Why the graph cannot be added to a collection: the entry stores the node, so it needs the node.
+const nodeNote = ref('')
 
 const loadNode = async () => {
   nodeLabel.value = ''
+  nodeCriteria.value = ''
+  nodeNote.value = ''
   const id = props.id
 
   if (!id) {
     return
   }
 
-  const node = await getNodeById(id)
+  const result = await lookupNodeById(id)
 
-  if (id === props.id && node?.label) {
-    nodeLabel.value = node.label
+  if (id !== props.id) {
+    return
+  }
+
+  const node = result.success ? result.payload : null
+
+  if (node) {
+    nodeLabel.value = node.label ?? ''
+    nodeCriteria.value = flowNodeCriteria({ id, foreignSource: node.foreignSource, foreignId: node.foreignId })
+  } else {
+    nodeNote.value = result.success ?
+      `Node ${id} was not found. This graph cannot be added to a graph collection.` :
+      'The node could not be loaded. This graph cannot be added to a graph collection. Reload the page to try again.'
   }
 }
 
@@ -443,9 +488,7 @@ const onDscpUpdate = (selected: unknown[]) => {
 // the paths view, and a load starts before the DOM changes, so the width is read from an element
 // that is always there and has the same width.
 const chartWidthSource = ref<HTMLElement | null>(null)
-const rateData = ref<FlowRateData | null>(null)
-const seriesLoading = ref(false)
-const seriesError = ref('')
+const { rateData, seriesLoading, seriesError, loadSeries, cancelSeries } = useFlowSeries(chartWidthSource)
 
 // The diagram is made from the summary and the side choice, so a swap does not need a new load.
 const summaryPayload = ref<FlowSummaryResponse | null>(null)
@@ -457,49 +500,6 @@ const summaryError = ref('')
 
 // Only the answers to the newest load are used.
 let loadSequence = 0
-
-// The series has its own sequence, because a change of the chart width loads it again alone.
-let seriesSequence = 0
-let shownSeries: { dimension: FlowDimension, query: FlowQuery, step: number } | null = null
-
-const chartWidth = () => chartWidthSource.value?.clientWidth ?? 0
-
-const cancelSeries = (): Promise<void> => {
-  seriesSequence++
-  shownSeries = null
-  seriesLoading.value = false
-
-  return Promise.resolve()
-}
-
-const loadSeries = (dimension: FlowDimension, query: FlowQuery): Promise<void> => {
-  const sequence = ++seriesSequence
-  const step = chooseFlowStep(query.start, query.end, chartWidth())
-
-  shownSeries = { dimension, query, step }
-  seriesLoading.value = true
-
-  return getFlowSeries(dimension, query, step).then((result) => {
-    if (sequence !== seriesSequence) {
-      return
-    }
-
-    rateData.value = result.success && result.payload ? toRateData(result.payload, dimension, step) : null
-    seriesError.value = result.success ? '' : result.message
-    seriesLoading.value = false
-  })
-}
-
-// The step is the time range divided by the chart width, as in Grafana. When the width changes
-// and stays changed, the series is loaded again for the same selection and the same time range,
-// so the chart still agrees with the table. A hidden chart has a width of 0 and is left alone.
-useResizeObserver(chartWidthSource, useDebounceFn(() => {
-  const width = chartWidth()
-
-  if (shownSeries && width > 0 && Number.isFinite(shownSeries.step) && chooseFlowStep(shownSeries.query.start, shownSeries.query.end, width) !== shownSeries.step) {
-    loadSeries(shownSeries.dimension, shownSeries.query)
-  }
-}, 500))
 
 const load = async () => {
   const sequence = ++loadSequence
@@ -576,6 +576,39 @@ const onTimeUpdate = (time: StartEndTime) => {
   state.time = time
 }
 
+// ---- graph collections ----
+
+// Graph collections take any logged-in user who is not read-only, as the server enforces.
+const { readOnlyRole, rolesAreLoaded } = useRole()
+const canAddToCollection = computed(() => rolesAreLoaded.value && !readOnlyRole.value)
+const addToCollectionOpen = ref(false)
+
+const interfaceLabel = computed(() => {
+  return interfaceOptions.value.find(o => o.value === state.ifIndex)?.label ?? `ifIndex ${state.ifIndex}`
+})
+
+// The entry has the selection without the time range: the timespan of the entry gives the time
+// range, as for each other graph of a collection. The default title has the name of the
+// interface, because a collection cell does not load the interfaces of the node.
+const collectionGraph = computed<GraphCollectionGraph | null>(() => {
+  return nodeCriteria.value ?
+    {
+      kind: 'flow',
+      title: state.ifIndex === ALL_INTERFACES ? chartTitle.value : `${chartTitle.value}: ${interfaceLabel.value}`,
+      resourceId: null,
+      graphtype: null,
+      timespan: '1_day',
+      flowState: flowStateFrom(nodeCriteria.value, state)
+    } :
+    null
+})
+
+const collectionDetails = computed(() => [
+  { label: 'Node', value: nodeLabel.value || `Node ${props.id}` },
+  { label: 'Interface', value: interfaceLabel.value },
+  { label: 'Graph', value: chartTitle.value }
+])
+
 // ---- address ----
 
 // The query that this page wrote last. A route change to another query is a navigation (Back, or
@@ -630,7 +663,6 @@ onMounted(() => {
 // An answer that comes after the page is closed is not used.
 onBeforeUnmount(() => {
   loadSequence++
-  seriesSequence++
 })
 </script>
 
@@ -694,7 +726,10 @@ onBeforeUnmount(() => {
       }
     }
 
-    .refresh {
+    // The buttons are at the end of the row.
+    .actions {
+      display: flex;
+      gap: 0.75rem;
       margin-left: auto;
     }
   }

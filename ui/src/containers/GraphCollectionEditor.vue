@@ -66,6 +66,7 @@
             <template #body="{ data }">
               <span class="wrap-cell" data-test="graph-resource">
                 <template v-if="data.kind === 'adhoc'">{{ adhocStateTitle(data.adhocState) || 'Custom performance graph' }}</template>
+                <template v-else-if="data.kind === 'flow'">{{ data.resourceLabel ?? flowNode(data.flowState) }}</template>
                 <template v-else>
                   <template v-if="data.parentLabel">{{ data.parentLabel }} / </template>{{ data.resourceLabel ?? data.resourceId ?? legacyAddress(data) }}
                 </template>
@@ -73,7 +74,7 @@
             </template>
           </OnmsColumn>
           <OnmsColumn header="Graph type">
-            <template #body="{ data }"><span class="wrap-cell">{{ data.kind === 'adhoc' ? 'Ad-hoc' : data.graphtype }}</span></template>
+            <template #body="{ data }"><span class="wrap-cell">{{ graphTypeLabel(data) }}</span></template>
           </OnmsColumn>
           <OnmsColumn header="Timespan">
             <template #body="{ data }">{{ timespanLabel(data.timespan) }}</template>
@@ -87,7 +88,7 @@
           <OnmsColumn header="Actions">
             <template #body="{ data, index }">
               <div class="action-container">
-                <OnmsIconButton :icon="Edit" :tooltip="'Edit this graph'" aria-label="Edit this graph" data-test="edit-graph" @click="data.kind === 'adhoc' ? openAdhocDetails(data) : openPicker(data)" />
+                <OnmsIconButton :icon="Edit" :tooltip="'Edit this graph'" aria-label="Edit this graph" data-test="edit-graph" @click="data.kind === 'adhoc' || data.kind === 'flow' ? openAdhocDetails(data) : openPicker(data)" />
                 <OnmsIconButton :icon="KeyboardArrowUp" :disabled="index === 0" :tooltip="'Move up'" aria-label="Move up" data-test="move-up" @click="move(index, -1)" />
                 <OnmsIconButton :icon="KeyboardArrowDown" :disabled="index === graphs.length - 1" :tooltip="'Move down'" aria-label="Move down" data-test="move-down" @click="move(index, 1)" />
                 <OnmsIconButton :icon="Delete" severity="danger" :tooltip="'Remove this graph'" aria-label="Remove this graph" data-test="remove-graph" @click="remove(index)" />
@@ -166,6 +167,7 @@ import PageHeader from '@/components/Layout/PageHeader.vue'
 import AdhocGraphDetailsDialog from '@/components/GraphCollections/AdhocGraphDetailsDialog.vue'
 import GraphPickerDialog from '@/components/GraphCollections/GraphPickerDialog.vue'
 import { adhocStateTitle } from '@/components/GraphCollections/adhocCollectionState'
+import { decodeFlowState, flowStateTitle } from '@/components/GraphCollections/flowCollectionState'
 import { EditableGraph, fromResolvedCollection, toEditableGraphs, toStoredGraph } from '@/components/GraphCollections/editableGraph'
 import useActionFeedback from '@/composables/useActionFeedback'
 import {
@@ -239,6 +241,19 @@ const titleError = computed(() => submitted.value && !form.title.trim() ? 'A tit
 const timespanLabel = (id: string) => timespans.value.find(t => t.id === id)?.label ?? id
 
 // an older file may address a resource the pre-resourceId way
+// The node of a flow entry as it is stored, for an entry whose node the server did not find.
+const flowNode = (flowState: string | null | undefined) => {
+  const node = decodeFlowState(flowState)?.node
+  return node ? `Node ${node}` : '(no node)'
+}
+
+const graphTypeLabel = (graph: EditableGraph) => {
+  if (graph.kind === 'adhoc') {
+    return 'Ad-hoc'
+  }
+  return graph.kind === 'flow' ? `Flows: ${flowStateTitle(graph.flowState) || 'unknown selection'}` : graph.graphtype
+}
+
 const legacyAddress = (graph: EditableGraph) =>
   [graph.nodeId && `node ${graph.nodeId}`, graph.nodeSource && `node ${graph.nodeSource}`, graph.domain && `domain ${graph.domain}`, graph.interfaceId]
     .filter(Boolean).join(' ')
@@ -386,7 +401,8 @@ const applyPicked = (picked: EditableGraph) => {
   }
 }
 
-// An ad-hoc entry's title and timespan are edited here; the graph itself is edited in the builder.
+// The title and timespan of an ad-hoc or a flow entry are edited here; the graph itself is edited
+// in the builder or on the Flow Graphs page.
 const adhocDetailsOpen = ref(false)
 const adhocGraph = ref<EditableGraph | null>(null)
 

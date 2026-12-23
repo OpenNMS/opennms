@@ -21,8 +21,8 @@ License.
 -->
 
 <!--
-  Add the graph shown on a resource graphs page to a graph collection, either an existing one or a
-  new one named here. Replaces the legacy AngularJS "add to KSC" modal.
+  Add a graph (of a resource graphs page, of the custom graph builder, or of the Flow Graphs page)
+  to a graph collection, either an existing one or a new one named here. Replaces the legacy AngularJS "add to KSC" modal.
 -->
 <template>
   <OnmsDialog
@@ -115,7 +115,7 @@ const props = defineProps<{
    * entry title and its timespan is replaced by the chosen one.
    */
   graph: GraphCollectionGraph
-  /** What the entry is, for the user to check: the resource and graph name, or the series count. */
+  /** What the entry is, for the user to check: the resource and graph name, the series count, or the flow selection. */
   details: { label: string, value: string }[]
 }>()
 
@@ -148,10 +148,15 @@ const targetCollection = computed(() =>
 
 // the legacy modal refused a graph already in the report; a second entry with another timespan is
 // a legitimate use, so this only says so
-const sameGraph = (g: GraphCollectionGraph) =>
-  props.graph.kind === 'adhoc'
-    ? g.kind === 'adhoc' && g.adhocState === props.graph.adhocState
-    : (g.kind ?? 'prefab') === 'prefab' && g.resourceId === props.graph.resourceId && g.graphtype === props.graph.graphtype
+const sameGraph = (g: GraphCollectionGraph) => {
+  if (props.graph.kind === 'adhoc') {
+    return g.kind === 'adhoc' && g.adhocState === props.graph.adhocState
+  }
+  if (props.graph.kind === 'flow') {
+    return g.kind === 'flow' && g.flowState === props.graph.flowState
+  }
+  return (g.kind ?? 'prefab') === 'prefab' && g.resourceId === props.graph.resourceId && g.graphtype === props.graph.graphtype
+}
 
 const alreadyIn = computed(() => (targetCollection.value?.graphs.some(sameGraph) ? targetCollection.value.title : ''))
 
@@ -223,7 +228,7 @@ const submit = async () => {
     return
   }
   const saved = result.payload.collection
-  showSuccess(`Added "${graph.title || props.graph.graphtype || 'the custom graph'}" to "${saved.title}".`)
+  showSuccess(`Added "${graph.title || props.graph.graphtype || (graph.kind === 'flow' ? 'the flow graph' : 'the custom graph')}" to "${saved.title}".`)
   emit('added', saved)
   emit('update:visible', false)
 }

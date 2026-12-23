@@ -93,6 +93,10 @@ public class KscReportsMigratorTest {
         }
         Assert.assertTrue(GraphCollectionConfigFactory.getInstance().getCollectionById(1).getGraphs().get(0).getResourceId().isPresent());
         Assert.assertEquals("node[1].interfaceSnmp[eth0-005056c00008]", GraphCollectionConfigFactory.getInstance().getCollectionById(1).getGraphs().get(0).getResourceId().orElse(null));
+        // An ad-hoc graph and a flow graph have no resource ID. The task does not change them.
+        Assert.assertEquals(4, GraphCollectionConfigFactory.getInstance().getCollectionById(1).getGraphs().size());
+        Assert.assertFalse(GraphCollectionConfigFactory.getInstance().getCollectionById(1).getGraphs().get(2).getResourceId().isPresent());
+        Assert.assertEquals("node=1&view=hosts", GraphCollectionConfigFactory.getInstance().getCollectionById(1).getGraphs().get(3).getFlowState().orElse(null));
     }
 
     /**

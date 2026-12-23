@@ -28,19 +28,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FlowSankeyChart from '@/components/FlowGraphs/FlowSankeyChart.vue'
 import FlowSeriesChart from '@/components/FlowGraphs/FlowSeriesChart.vue'
 import FlowSummaryTable from '@/components/FlowGraphs/FlowSummaryTable.vue'
+import AddToGraphCollectionDialog from '@/components/GraphCollections/AddToGraphCollectionDialog.vue'
 import FlowGraphs from '@/containers/FlowGraphs.vue'
+import { useAuthStore } from '@/stores/authStore'
 import { createResultWithPayload } from '@/types/validation'
 
 // hoisted: vi.mock factories run before the constants of this file exist
 const {
-  getFlowExporters, getFlowExporter, getFlowSeries, getFlowSummary, getFlowDscpValues, getNodeById, push, replace, routeHolder
+  getFlowExporters, getFlowExporter, getFlowSeries, getFlowSummary, getFlowDscpValues, lookupNodeById, push, replace, routeHolder
 } = vi.hoisted(() => ({
   getFlowExporters: vi.fn(),
   getFlowExporter: vi.fn(),
   getFlowSeries: vi.fn(),
   getFlowSummary: vi.fn(),
   getFlowDscpValues: vi.fn(),
-  getNodeById: vi.fn(),
+  lookupNodeById: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
   // the route of the page: a reactive object, made again for each test
@@ -59,7 +61,7 @@ vi.mock(import('@/services/flowService'), async importOriginal => ({
 
 vi.mock(import('@/services/nodeService'), async importOriginal => ({
   ...await importOriginal(),
-  getNodeById: (...a: unknown[]) => getNodeById(...a)
+  lookupNodeById: (...a: unknown[]) => lookupNodeById(...a)
 }))
 
 vi.mock('vue-router', async importOriginal => ({
@@ -100,7 +102,8 @@ const mountPage = (id?: string) => mount(FlowGraphs, {
       TimeControls: true,
       FlowSeriesChart: true,
       FlowSankeyChart: true,
-      FlowSummaryTable: true
+      FlowSummaryTable: true,
+      AddToGraphCollectionDialog: true
     }
   }
 })
@@ -121,7 +124,87 @@ describe('FlowGraphs', () => {
     getFlowSeries.mockResolvedValue(ok(series))
     getFlowSummary.mockResolvedValue(ok(summary))
     getFlowDscpValues.mockResolvedValue(ok([0]))
-    getNodeById.mockResolvedValue({ id: '3', label: 'router-b' })
+    lookupNodeById.mockResolvedValue(ok({ id: '3', label: 'router-b' }))
+  })
+
+  it('offers "Add to collection" to a user who can write collections, and gives the selection without the time range', async () => {
+    lookupNodeById.mockResolvedValue(ok({ id: '3', label: 'router-b', foreignSource: 'Routers', foreignId: 'b' }))
+    setQuery({ ifIndex: '4', view: 'hosts', range: 'hours:4' })
+    const wrapper = mountPage('3')
+    await flushPromises()
+
+    // The roles are not known yet, so the button is not shown.
+    expect(wrapper.find('[data-test="flow-add-to-collection"]').exists()).toBe(false)
+
+    const auth = useAuthStore()
+    auth.whoAmI = { roles: ['ROLE_USER'] } as never
+    auth.loaded = true
+    await flushPromises()
+
+    await wrapper.find('[data-test="flow-add-to-collection"]').trigger('click')
+    await flushPromises()
+
+    const dialog = wrapper.findComponent(AddToGraphCollectionDialog)
+    expect(dialog.props('visible')).toBe(true)
+    const graph = dialog.props('graph')
+    expect(graph).toMatchObject({
+      kind: 'flow',
+      title: 'Throughput by Hosts (Top 10): eth0 (4)',
+      resourceId: null,
+      graphtype: null
+    })
+    const params = new URLSearchParams(graph.flowState as string)
+    expect(params.get('node')).toBe('Routers:b')
+    expect(params.get('view')).toBe('hosts')
+    expect(params.get('ifIndex')).toBe('4')
+    for (const key of ['range', 'start', 'end']) {
+      expect(params.has(key)).toBe(false)
+    }
+    expect(dialog.props('details')).toEqual([
+      { label: 'Node', value: 'router-b' },
+      { label: 'Interface', value: 'eth0 (4)' },
+      { label: 'Graph', value: 'Throughput by Hosts (Top 10)' }
+    ])
+
+    // A read-only user cannot add.
+    auth.whoAmI = { roles: ['ROLE_USER', 'ROLE_READONLY'] } as never
+    await flushPromises()
+    expect(wrapper.find('[data-test="flow-add-to-collection"]').exists()).toBe(false)
+  })
+
+  it('says why the graph cannot be added when the node did not load', async () => {
+    lookupNodeById.mockResolvedValue(createResultWithPayload(false, 'Failed to look up the node.'))
+    const wrapper = mountPage('3')
+    const auth = useAuthStore()
+    auth.whoAmI = { roles: ['ROLE_USER'] } as never
+    auth.loaded = true
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="flow-add-to-collection"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-test="flow-node-note"]').text())
+      .toBe('The node could not be loaded. This graph cannot be added to a graph collection. Reload the page to try again.')
+
+    // A read-only user has no button, and thus no note about it.
+    auth.whoAmI = { roles: ['ROLE_USER', 'ROLE_READONLY'] } as never
+    await flushPromises()
+    expect(wrapper.find('[data-test="flow-node-note"]').exists()).toBe(false)
+  })
+
+  it('says that the node was not found, and gives no note for a node that loaded', async () => {
+    lookupNodeById.mockResolvedValue(ok(null))
+    const wrapper = mountPage('3')
+    const auth = useAuthStore()
+    auth.whoAmI = { roles: ['ROLE_USER'] } as never
+    auth.loaded = true
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="flow-node-note"]').text()).toBe('Node 3 was not found. This graph cannot be added to a graph collection.')
+
+    lookupNodeById.mockResolvedValue(ok({ id: '4', label: 'router-c' }))
+    await wrapper.setProps({ id: '4' })
+    await flushPromises()
+    expect(wrapper.find('[data-test="flow-node-note"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="flow-add-to-collection"]').attributes('disabled')).toBeUndefined()
   })
 
   it('selects the node of the route and loads its flows', async () => {
@@ -220,7 +303,7 @@ describe('FlowGraphs', () => {
   })
 
   it('keeps the node of the route in the selector when the list does not have it', async () => {
-    getNodeById.mockResolvedValue({ id: '9', label: 'no-flows' })
+    lookupNodeById.mockResolvedValue(ok({ id: '9', label: 'no-flows' }))
     const wrapper = mountPage('9')
     await flushPromises()
 

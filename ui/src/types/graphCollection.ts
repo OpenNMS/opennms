@@ -24,9 +24,11 @@
 
 /**
  * `prefab` is a prefabricated graph of one resource; `adhoc` is a graph from the custom performance
- * graph builder, carried as the query string of its share link and drawn by the client.
+ * graph builder, carried as the query string of its share link and drawn by the client; `flow` is
+ * a view of the Flow Graphs page, carried as the query string of the page address with the node
+ * added, and also drawn by the client.
  */
-export type GraphCollectionGraphKind = 'prefab' | 'adhoc'
+export type GraphCollectionGraphKind = 'prefab' | 'adhoc' | 'flow'
 
 /** One stored graph entry, as it is read and written. */
 export interface GraphCollectionGraph {
@@ -34,7 +36,7 @@ export interface GraphCollectionGraph {
   title: string
   /** Prefab only. */
   resourceId: string | null
-  /** Prefab only; null on an adhoc entry. */
+  /** Prefab only; null on an adhoc or a flow entry. */
   graphtype: string | null
   timespan: string
   /**
@@ -42,6 +44,11 @@ export interface GraphCollectionGraph {
    * timespan supplies. Opaque to the server.
    */
   adhocState?: string | null
+  /**
+   * Flow only: the selection of the Flow Graphs page as a query string, with the node
+   * (`node=<id>` or `node=<foreignSource>:<foreignId>`) and without the time window.
+   */
+  flowState?: string | null
   extlink?: string | null
   // the pre-resourceId way of addressing a resource, found in older files; carried through unchanged
   nodeId?: string | null
@@ -83,7 +90,7 @@ export interface ResolvedGraphCollectionGraph {
   index: number
   kind: GraphCollectionGraphKind
   title: string
-  /** Effective values, after any override. The graphtype override does not apply to an adhoc graph. */
+  /** Effective values, after any override. The graphtype override does not apply to an adhoc or a flow graph. */
   timespan: string
   graphtype: string | null
   resourceId: string | null
@@ -91,6 +98,10 @@ export interface ResolvedGraphCollectionGraph {
   prefabGraphTitle?: string | null
   /** Passed through for an adhoc graph; the client draws it from this. */
   adhocState?: string | null
+  /** Passed through for a flow graph; the client draws it from this. */
+  flowState?: string | null
+  /** Flow only: the database id of the node that flowState names, as it is now. Null when the node is not found. */
+  flowNodeId?: number | null
   /** False when the resource is gone, the graph is not available for it, or the entry would fail validation. */
   valid: boolean
   error?: string | null

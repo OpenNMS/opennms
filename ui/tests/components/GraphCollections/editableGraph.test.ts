@@ -65,4 +65,22 @@ describe('editableGraph', () => {
       nodeId: null, nodeSource: null, domain: null, interfaceId: null
     })
   })
+
+  it('stores a flow entry as its flow selection alone, and keeps the node id of the resolved view', () => {
+    const flowState = 'node=Routers%3Acore1&view=hosts'
+    const [flow] = toEditableGraphs([
+      { kind: 'flow', title: 'Hosts', resourceId: null, graphtype: null, timespan: '1_day', flowState }
+    ], [{
+      index: 0, kind: 'flow', title: 'Hosts', timespan: '1_day', graphtype: null, resourceId: null, flowState, flowNodeId: 12,
+      resource: { id: 'node[12]', label: 'core1', typeName: 'node', typeLabel: 'Node', link: 'ui/index.html#/node/12' },
+      valid: true, start: 0, end: 3600000
+    }])
+    expect(flow).toMatchObject({ kind: 'flow', flowState, flowNodeId: 12, resourceLabel: 'core1', valid: true })
+    // the window of the resolved view, for the link in the editor
+    expect(flow.flowWindow).toEqual({ timespan: '1_day', start: 0, end: 3600000 })
+    expect(toStoredGraph({ ...flow, graphtype: 'leftover', adhocState: 'nf=a' })).toEqual({
+      kind: 'flow', title: 'Hosts', resourceId: null, graphtype: null, timespan: '1_day', adhocState: null, flowState, extlink: null,
+      nodeId: null, nodeSource: null, domain: null, interfaceId: null
+    })
+  })
 })
