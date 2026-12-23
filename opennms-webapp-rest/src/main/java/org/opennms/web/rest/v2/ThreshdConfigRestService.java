@@ -276,7 +276,7 @@ public class ThreshdConfigRestService implements ThreshdConfigRestApi {
             if (isXml) {
                 // The validating overload: the two-argument one parses without checking the schema.
                 replacement = JaxbUtils.unmarshal(ThreshdConfiguration.class,
-                        new String(inputStream.readAllBytes(), StandardCharsets.UTF_8), true);
+                        new String(inputStream.readAllBytes(), StandardCharsets.UTF_8), true, true);
             } else {
                 final ThreshdConfigDto dto = objectMapper.readValue(inputStream, ThreshdConfigDto.class);
                 final String message = ThresholdConfigValidator.validateThreshdConfig(dto);

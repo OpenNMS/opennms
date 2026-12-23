@@ -312,7 +312,7 @@ public class ThresholdingConfigRestService implements ThresholdingConfigRestApi 
             if (isXml) {
                 // The validating overload: the two-argument one parses without checking the schema.
                 final ThresholdingConfig parsed = JaxbUtils.unmarshal(ThresholdingConfig.class,
-                        new String(inputStream.readAllBytes(), StandardCharsets.UTF_8), true);
+                        new String(inputStream.readAllBytes(), StandardCharsets.UTF_8), true, true);
                 groups.addAll(parsed.getGroups());
             } else {
                 final ThresholdingConfigDto dto = objectMapper.readValue(inputStream, ThresholdingConfigDto.class);

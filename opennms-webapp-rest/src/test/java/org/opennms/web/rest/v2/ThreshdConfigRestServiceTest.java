@@ -354,6 +354,20 @@ public class ThreshdConfigRestServiceTest {
     }
 
     @Test
+    public void rejectsAnXmlUploadWithADoctype() {
+        final String xml = "<!DOCTYPE threshd-configuration [<!ENTITY a \"same\">]>"
+                + "<threshd-configuration xmlns=\"http://xmlns.opennms.org/xsd/config/thresholding\">"
+                + "<package name=\"&a;\"><filter>IPADDR != '0.0.0.0'</filter></package>"
+                + "</threshd-configuration>";
+
+        try (Response response = restService.uploadThreshdConfigurationXml(attachment(xml), adminContext())) {
+            assertEquals(400, response.getStatus());
+            assertEquals("Invalid threshd XML configuration.", response.getEntity());
+        }
+        assertEquals(0, threshdDao.getSaveCount());
+    }
+
+    @Test
     public void rejectsAnXmlUploadWithDuplicatePackageNames() {
         final String xml = "<threshd-configuration xmlns=\"http://xmlns.opennms.org/xsd/config/thresholding\">"
                 + "<package name=\"same\"><filter>IPADDR != '0.0.0.0'</filter></package>"

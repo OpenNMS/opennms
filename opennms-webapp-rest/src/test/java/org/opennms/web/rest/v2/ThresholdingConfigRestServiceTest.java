@@ -589,6 +589,18 @@ public class ThresholdingConfigRestServiceTest {
     }
 
     @Test
+    public void uploadRejectsADoctype() {
+        final String xml = xmlWith("cisco").replaceFirst("<thresholding-config",
+                "<!DOCTYPE thresholding-config [<!ENTITY a \"x\">]><thresholding-config");
+
+        try (Response response = restService.uploadThresholdingConfigurationXml(attachment(xml), adminContext())) {
+            assertEquals(400, response.getStatus());
+            assertEquals("Invalid thresholding XML configuration.", response.getEntity());
+        }
+        assertEquals(0, thresholdingDao.getSaveCount());
+    }
+
+    @Test
     public void uploadRejectsTheSameGroupNameTwice() {
         try (Response response = restService.uploadThresholdingConfigurationXml(
                 attachment(xmlWith("cisco", "cisco")), adminContext())) {
