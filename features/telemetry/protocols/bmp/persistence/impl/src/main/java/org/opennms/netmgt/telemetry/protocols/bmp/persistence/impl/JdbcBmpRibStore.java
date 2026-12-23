@@ -503,6 +503,16 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             }
 
             if (!announced.isEmpty()) {
+                // A peer that announces routes is up. Its row may say otherwise after the BMP session
+                // was lost and came back, as the peer is then known by its cached id, in this or
+                // another system that writes.
+                try (PreparedStatement statement = this.connection.prepareStatement(
+                        "UPDATE bmp_peers SET up = true, last_up = ?, down_reason = NULL WHERE NOT up AND id = ANY(?)")) {
+                    statement.setTimestamp(1, Timestamp.from(this.lastSeen));
+                    statement.setArray(2, this.connection.createArrayOf("int8", announced.stream().map(c -> c.key.peerId).distinct().toArray()));
+                    statement.executeUpdate();
+                }
+
                 try (PreparedStatement statement = this.connection.prepareStatement(
                         "INSERT INTO bmp_routes (peer_id, rib, distinguisher, prefix, path_id, labels, attributes, origin_as, updated)"
                                 // network() clears bits beyond the prefix length, which the cidr type rejects
@@ -1061,7 +1071,8 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 break;
             case PEER:
                 key = "h.peer_id::text";
-                label = "(SELECT COALESCE(r.name, host(r.source_address)) || ' / ' || host(p.address) FROM bmp_peers p JOIN bmp_routers r ON r.id = p.router_id WHERE p.id = c.key::bigint)";
+                label = "(SELECT COALESCE(r.name, host(r.source_address)) || ' / ' || CASE WHEN p.peer_type = 3 THEN 'Loc-RIB' ELSE host(p.address) END"
+                        + " FROM bmp_peers p JOIN bmp_routers r ON r.id = p.router_id WHERE p.id = c.key::bigint)";
                 break;
             default:
                 key = "h.prefix::text";

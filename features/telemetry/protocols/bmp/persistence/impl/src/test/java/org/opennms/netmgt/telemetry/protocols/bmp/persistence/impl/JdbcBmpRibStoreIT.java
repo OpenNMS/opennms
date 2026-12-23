@@ -198,6 +198,18 @@ public class JdbcBmpRibStoreIT {
     }
 
     @Test
+    public void peerIsUpAgainWhenItsRoutesArriveAfterTheSessionWasLost() {
+        apply(announce(PEER, "10.1.0.0", 16, attributes(65002)));
+        apply(new BmpRibOperation.RouterDisconnected(NOW, ROUTER, "Connection closed"));
+        assertThat(this.jdbc.queryForObject("SELECT up FROM bmp_peers", Boolean.class), is(false));
+
+        // No Peer Up message: a router does not send one for its own table on every connection
+        apply(announce(PEER, "10.1.0.0", 16, attributes(65002)));
+        assertThat(this.jdbc.queryForObject("SELECT up FROM bmp_peers", Boolean.class), is(true));
+        assertThat(this.jdbc.queryForObject("SELECT down_reason FROM bmp_peers", String.class), is((String) null));
+    }
+
+    @Test
     public void listenerRestartDisconnectsItsRouters() {
         apply(new BmpRibOperation.RouterConnected(NOW, ROUTER, "system", "router1", null),
                 announce(PEER, "10.1.0.0", 16, attributes(65002)));

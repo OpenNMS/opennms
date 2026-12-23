@@ -204,6 +204,33 @@ public class BmpParserSessionTest {
     }
 
     @Test
+    public void sessionOfFrrWithLocRib() throws Exception {
+        // FRR 10.2.1 monitoring a peer with a four-octet AS: IPv4 post-policy and the Loc-RIB of both families
+        final byte[] capture = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(getClass().getResource("/frr-10.2-loc-rib.raw").toURI()));
+        receive(io.netty.buffer.Unpooled.wrappedBuffer(capture));
+
+        assertThat(this.dispatched, hasSize(97));
+        assertThat(this.dispatched.get(0).getInitiation().getSysName(), is("r1"));
+
+        final List<Transport.PeerUpPacket> peerUps = this.dispatched.stream().filter(Transport.Message::hasPeerUp).map(Transport.Message::getPeerUp).collect(Collectors.toList());
+        // FRR announces its own table with routes only, without a Peer Up message
+        assertThat(peerUps.stream().filter(p -> p.getPeer().getType() == Transport.Peer.Type.LOC_RIB_INSTANCE).count(), is(0L));
+        assertThat(peerUps.stream().anyMatch(p -> Integer.toUnsignedLong(p.getRecvMsg().getAs()) == 4200000002L), is(true));
+
+        final List<Transport.RouteMonitoringPacket> locRib = this.dispatched.stream()
+                .filter(Transport.Message::hasRouteMonitoring).map(Transport.Message::getRouteMonitoring)
+                .filter(r -> r.getPeer().getType() == Transport.Peer.Type.LOC_RIB_INSTANCE)
+                .collect(Collectors.toList());
+        assertThat(locRib.stream().mapToInt(Transport.RouteMonitoringPacket::getReachablesCount).sum(), is(39));
+        assertThat(locRib.stream().flatMap(r -> r.getAttributesList().stream())
+                .filter(Transport.RouteMonitoringPacket.PathAttribute::hasMpReachNrli)
+                .mapToInt(a -> a.getMpReachNrli().getAdvertisedCount()).sum(), is(10));
+
+        // Once the first peer is up, every message carries the BGP identifier of the router
+        assertThat(this.dispatched.get(this.dispatched.size() - 1).getBgpId(), is(BmpParser.address(ip("10.0.0.1"))));
+    }
+
+    @Test
     public void messagesStayInOrderWhenLookupsCompleteOutOfOrder() throws Exception {
         this.parser.setDnsLookupsEnabled(true);
 
