@@ -347,10 +347,7 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
         if (nodeId == null) {
             return EmptyScope.EMPTY;
         }
-        final KeyedScope keyedScope = new KeyedScope(nodeId, ipAddress, serviceName, keys);
-        return new FallbackScope(
-                keyedScope,
-                new LazyScope(() -> keyedScope.nodeExists() ? new SecureCredentialsVaultScope(this.scv) : EmptyScope.EMPTY));
+        return new KeyedScope(nodeId, ipAddress, serviceName, keys);
     }
 
     private Scope getScopeForEntities(final Integer nodeId, final InetAddress ipAddress, final String serviceName) {
@@ -393,6 +390,12 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
         public Optional<ScopeValue> get(final ContextKey contextKey) {
             if (ENTITY_CONTEXTS.contains(contextKey.context)) {
                 return this.entityScope.get(contextKey);
+            }
+            if (GLOBAL_CONTEXTS.contains(contextKey.context) && nodeExists()) {
+                final Optional<ScopeValue> secret = getScopeForScv().get(contextKey);
+                if (secret.isPresent()) {
+                    return secret;
+                }
             }
             final Optional<ScopeValue> value = this.values.get(contextKey);
             if (value != null) {
