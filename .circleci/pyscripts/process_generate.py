@@ -8,6 +8,7 @@ incoming changes and the build-triggers override file (if available)
 import os
 import re
 import json
+from library.build_selection import can_skip_java_build, classify_change
 from library import libgit
 
 path_to_build_components = os.path.join("/tmp", "build-triggers.json")
@@ -102,23 +103,10 @@ def add_to_build_list(item):
 for change in changed_files:
     if not change:
         continue
-    if "src/test/" in change and "smoke-test/" not in change:
-        add_to_build_list("Integration_tests")
-    elif "src/test/" in change and "smoke-test/" in change:
-        add_to_build_list("smoke_tests")
-    elif "trivy-config/trivyignore" in change:
-        add_to_build_list("trivy-scan")
-    elif "opennms-container" in change:
-        add_to_build_list("oci")
-    elif ".circleci" in change and ".circleci/epoch" not in change:
-        add_to_build_list("circleci_configuration")
-    elif change.startswith("docs/"):
-        add_to_build_list("docs")
-    elif change.startswith("ui/"):
-        add_to_build_list("ui")
-    else:
-        if "merge-foundation/" not in branch_name:
-            add_to_build_list("build")
+    item = classify_change(change)
+    if item == "build" and "merge-foundation/" in branch_name:
+        continue
+    add_to_build_list(item)
 
 if changed_files:
     print("Changed file(s):")
@@ -128,12 +116,9 @@ if changed_files:
     print()
 
 
-combine_build_element = ""
-
 if What_to_build:
     print("What we want to build:")
     for item in What_to_build:
-        combine_build_element += item + ','
         print(" ", "*", item)
     print()
 
@@ -214,29 +199,6 @@ if build_mappings["experimental"] or "experimentalPath" in git_keywords:
 
     build_mappings["experimental"] = True
 
-def should_proceed(item, What_to_build, combine_build_element):
-    # Check if the item is one of the specified values and if What_to_build has one item
-    is_single_item = (item in ["docs", "ui", "circleci_configuration"] and len(What_to_build) == 1)
-
-    # Check if any two of the specified values are present in combine_build_element
-    is_two_items = (
-        (("docs" in combine_build_element and "ui" in combine_build_element) or
-         ("docs" in combine_build_element and "circleci_configuration" in combine_build_element) or
-         ("circleci_configuration" in combine_build_element and "ui" in combine_build_element)) and
-        len(What_to_build) == 2
-    )
-
-    # Check if all three specified values are present and if What_to_build has three items
-    is_three_items = (
-        "docs" in combine_build_element and
-        "ui" in combine_build_element and
-        "circleci_configuration" in combine_build_element and
-        len(What_to_build) == 3
-    )
-
-    # Return True if any of the conditions are met
-    return is_single_item or is_two_items or is_three_items
-
 if "trigger-build" in mappings:
     if (
         "develop" in branch_name
@@ -244,17 +206,14 @@ if "trigger-build" in mappings:
         or "release-" in branch_name
         or "foundation-" in branch_name
     ) and "merge-foundation/" not in branch_name:
-         for item in What_to_build:
-            if should_proceed(item, What_to_build, combine_build_element):
-              del mappings["trigger-build"]
-              What_to_build.clear()
-              del combine_build_element
-              break
+        if What_to_build:
+            if can_skip_java_build(What_to_build):
+                del mappings["trigger-build"]
+                What_to_build.clear()
             else:
-              print("Executing workflow: build-publish")
-              build_mappings["build-publish"] = mappings["trigger-build"]
-              print()
-              break
+                print("Executing workflow: build-publish")
+                build_mappings["build-publish"] = mappings["trigger-build"]
+                print()
     elif "merge-foundation/" in branch_name and not build_trigger_override_found:
         print("Execute workflow: merge-foundation")
         print()
@@ -277,17 +236,14 @@ if "trigger-build" in mappings:
         What_to_build.clear()
         build_mappings["master-branch"] = True
     elif not build_trigger_override_found and "merge-foundation/" not in branch_name:
-        for item in What_to_build:
-            if should_proceed(item, What_to_build, combine_build_element):
-              del mappings["trigger-build"]
-              What_to_build.clear()
-              del combine_build_element
-              break
-            else:        
-              print("Executing workflow: build-deploy")
-              print()
-              build_mappings["build-deploy"] = mappings["trigger-build"]
-              break
+        if What_to_build:
+            if can_skip_java_build(What_to_build):
+                del mappings["trigger-build"]
+                What_to_build.clear()
+            else:
+                print("Executing workflow: build-deploy")
+                print()
+                build_mappings["build-deploy"] = mappings["trigger-build"]
 
 if "trigger-docs" in mappings:
     build_mappings["docs"] = mappings["trigger-docs"]

@@ -84,7 +84,7 @@ workflows:
       - trigger-path-filtering:
           base-revision: << pipeline.git.branch >>
           mapping: |
-            ((?!docs/).)*     trigger-build       true
+            (?!docs/).*       trigger-build       true
             docs/.*           trigger-docs        true
             ui/.*             trigger-ui          true
             .circleci/.*      trigger-build       true
@@ -167,6 +167,10 @@ jobs:
             echo Coverage API: << pipeline.parameters.trigger-coverage-api >>
             echo Prebuild: << pipeline.parameters.trigger-prebuild >>
             echo Automation: << pipeline.parameters.trigger-automation >>
+      - run:
+          name: Test the CI scripts
+          command: |
+            cd .circleci/pyscripts && python3 -m unittest discover -s tests
       - run:
           name: Process Generate
           environment:
