@@ -26,6 +26,7 @@ import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.repeatRem
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.skip;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.slice;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint16;
+import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint32;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint8;
 
 import java.net.InetAddress;
@@ -45,12 +46,14 @@ import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerInfo;
 import com.google.common.base.MoreObjects;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 
 public class OpenPacket implements Packet {
     public final Header header;
 
     public final int version;    // uint8
-    public final int as;         // uint16
+    public final int as;         // uint16, AS_TRANS (23456) when the real number needs four octets
+    public final long asn;       // the AS number, taken from the four-octet capability when present
     public final int holdTime;   // uint16
     public final InetAddress id; // uint32
     public final List<Parameter> parameters;
@@ -60,9 +63,9 @@ public class OpenPacket implements Packet {
         final int type, length;
         final ByteBuf value;
 
-        private Parameter(final ByteBuf buffer) {
+        private Parameter(final ByteBuf buffer, final boolean extended) {
             this.type = uint8(buffer);
-            this.length = uint8(buffer);
+            this.length = extended ? uint16(buffer) : uint8(buffer);
             this.value = slice(buffer, length);
         }
 
@@ -90,9 +93,21 @@ public class OpenPacket implements Packet {
         final int parametersLength = uint8(buffer);
 
         // see https://tools.ietf.org/html/rfc4271#section-4.2
-        this.parameters = repeatRemaining(slice(buffer, parametersLength), Parameter::new);
+        if (parametersLength == 255 && buffer.readableBytes() >= 3 && buffer.getUnsignedByte(buffer.readerIndex()) == 255) {
+            // Extended optional parameters length, see RFC9072
+            skip(buffer, 1);
+            this.parameters = repeatRemaining(slice(buffer, uint16(buffer)), b -> new Parameter(b, true));
+        } else {
+            this.parameters = repeatRemaining(slice(buffer, parametersLength), b -> new Parameter(b, false));
+        }
         // see https://tools.ietf.org/html/rfc3392
         this.capabilities = this.parameters.stream().filter(p -> p.type == 2).flatMap(p -> repeatRemaining(slice(p.value, p.length), Capability::new).stream()).collect(Collectors.toList());
+
+        this.asn = this.capabilities.stream()
+                .filter(c -> c.getCode() == Capability.FOUR_OCTET_AS && c.getLength() == 4)
+                .map(c -> uint32(Unpooled.wrappedBuffer(c.getBytes())))
+                .findFirst()
+                .orElse((long) this.as);
     }
 
     @Override
@@ -116,7 +131,7 @@ public class OpenPacket implements Packet {
         return MoreObjects.toStringHelper(this)
                 .add("header", this.header)
                 .add("version", this.version)
-                .add("as", this.as)
+                .add("as", this.asn)
                 .add("holdTime", this.holdTime)
                 .add("id", this.id)
                 .toString();

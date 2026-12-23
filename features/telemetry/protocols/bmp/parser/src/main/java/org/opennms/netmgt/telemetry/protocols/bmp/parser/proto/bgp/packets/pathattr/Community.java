@@ -21,8 +21,9 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr;
 
-import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint32;
+import java.util.List;
 
+import org.opennms.netmgt.telemetry.listeners.utils.BufferUtils;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerFlags;
 
 import com.google.common.base.MoreObjects;
@@ -30,10 +31,10 @@ import com.google.common.base.MoreObjects;
 import io.netty.buffer.ByteBuf;
 
 public class Community implements Attribute {
-    public final long community; // uint32
+    public final List<Long> communities; // uint32 each
 
     public Community(final ByteBuf buffer, final PeerFlags flags) {
-        this.community = uint32(buffer);
+        this.communities = BufferUtils.repeatRemaining(buffer, BufferUtils::uint32);
     }
 
     @Override
@@ -44,7 +45,7 @@ public class Community implements Attribute {
     @Override
     public String toString() {
         return MoreObjects.toStringHelper(this)
-                .add("community", this.community)
+                .add("communities", this.communities)
                 .toString();
     }
 }

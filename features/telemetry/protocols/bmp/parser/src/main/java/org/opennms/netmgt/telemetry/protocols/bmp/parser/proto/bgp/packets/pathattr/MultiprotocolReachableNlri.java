@@ -22,241 +22,163 @@
 package org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr;
 
 import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.telemetry.listeners.utils.BufferUtils;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.BmpParser;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.InvalidPacketException;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.UpdatePacket;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerFlags;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerInfo;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import com.google.common.collect.Lists;
+import com.google.common.base.MoreObjects;
 
 import io.netty.buffer.ByteBuf;
 
 public class MultiprotocolReachableNlri implements Attribute {
-    public static final Logger LOG = LoggerFactory.getLogger(MultiprotocolReachableNlri.class);
+    public static final int BGP_AFI_IPV4 = 1;
+    public static final int BGP_AFI_IPV6 = 2;
 
-    final static int BGP_AFI_IPV4 = 1;
-    final static int BGP_AFI_IPV6 = 2;
-    final static int BGP_AFI_L2VPN = 25;
-    final static int BGP_AFI_BGPLS = 16388;
+    public static final int BGP_SAFI_UNICAST = 1;
+    public static final int BGP_SAFI_NLRI_LABEL = 4;
+    public static final int BGP_SAFI_MPLS = 128;
 
-    final static int BGP_SAFI_UNICAST = 1;
-    final static int BGP_SAFI_MULTICAST = 2;
-    final static int BGP_SAFI_NLRI_LABEL = 4;
-    final static int BGP_SAFI_MCAST_VPN = 5;
-    final static int BGP_SAFI_VPLS = 65;
-    final static int BGP_SAFI_MDT = 66;
-    final static int BGP_SAFI_4over6 = 67;
-    final static int BGP_SAFI_6over4 = 68;
-    final static int BGP_SAFI_EVPN = 70;
-    final static int BGP_SAFI_BGPLS = 71;
-    final static int BGP_SAFI_MPLS = 128;
-    final static int BGP_SAFI_MCAST_MPLS_VPN = 129;
-    final static int BGP_SAFI_RT_CONSTRAINS = 132;
-
-    final static int PREFIX_UNICAST_V4 = 1;
-    final static int PREFIX_UNICAST_V6 = 2;
-    final static int PREFIX_LABEL_UNICAST_V4 = 3;
-    final static int PREFIX_LABEL_UNICAST_V6 = 4;
-    final static int PREFIX_VPN_V4 = 5;
-    final static int PREFIX_VPN_v6 = 6;
-    final static int PREFIX_MULTICAST_V4 = 7;
-
-    final static int NLRI_TYPE_NODE = 1;
-    final static int NLRI_TYPE_LINK = 2;
-    final static int NLRI_TYPE_IPV4_PREFIX = 3;
-    final static int NLRI_TYPE_IPV6_PREFIX = 4;
+    private static final int ROUTE_DISTINGUISHER_SIZE = 8;
 
     public final int afi;
     public final int safi;
-    public int length;
-    public byte[] nextHopBytes;
-    public InetAddress nextHop;
-    public List<UpdatePacket.Prefix> advertised = Lists.newArrayList();
-    public List<UpdatePacket.Prefix> vpnAdvertised = Lists.newArrayList();
+    public final int length;
+    public final byte[] nextHopBytes;
+
+    /** The (global) next hop, or null if its encoding is not understood. */
+    public final InetAddress nextHop;
+
+    public final List<UpdatePacket.Prefix> advertised;
+    public final List<UpdatePacket.Prefix> vpnAdvertised;
 
     public MultiprotocolReachableNlri(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
         this.afi = BufferUtils.uint16(buffer);
         this.safi = BufferUtils.uint8(buffer);
         this.length = BufferUtils.uint8(buffer);
-        this.nextHopBytes = BufferUtils.bytes(buffer, length);
-        BufferUtils.skip(buffer, 1);
-        try {
-            parseAfi(buffer, peerInfo);
-        } catch (UnknownHostException ex) {
-            throw new InvalidPacketException(buffer, "Error parsing IP address", ex);
-        } catch (Exception ex) {
-            throw new InvalidPacketException(buffer, "Error parsing packet", ex);
+        this.nextHopBytes = BufferUtils.bytes(buffer, this.length);
+        this.nextHop = parseNextHop(this.safi, this.nextHopBytes);
+
+        BufferUtils.skip(buffer, 1); // Reserved
+
+        final List<UpdatePacket.Prefix> prefixes = parseNlri("MP_REACH", this.afi, this.safi, buffer, flags, peerInfo);
+        if (this.safi == BGP_SAFI_MPLS) {
+            this.advertised = Collections.emptyList();
+            this.vpnAdvertised = prefixes;
+        } else {
+            this.advertised = prefixes;
+            this.vpnAdvertised = Collections.emptyList();
         }
     }
 
-    void parseAfi(final ByteBuf buffer, final Optional<PeerInfo> peerInfo) throws Exception {
-        switch (this.afi) {
-            case BGP_AFI_IPV6:
-                parseAfi_IPv4IPv6(false, buffer, peerInfo);
-                break;
-            case BGP_AFI_IPV4:
-                parseAfi_IPv4IPv6(true, buffer, peerInfo);
-                break;
-            case BGP_AFI_BGPLS:
-                nextHop = InetAddressUtils.getInetAddress(nextHopBytes);
-                LOG.info("MP_REACH AFI=bgp-ls SAFI={} is not implemented yet, skipping for now", safi);
-                break;
-            case BGP_AFI_L2VPN:
-                if (nextHopBytes.length > 16) {
-                    nextHop = InetAddressUtils.getInetAddress(Arrays.copyOf(nextHopBytes, 16));
-                } else {
-                    nextHop = InetAddressUtils.getInetAddress(nextHopBytes);
-                }
-                LOG.info("EVPN AFI=bgp_afi_l2vpn SAFI={} is not implemented yet, skipping", safi);
-                break;
-            default:
-                LOG.info("MP_REACH AFI={} is not implemented yet, skipping", afi);
-                break;
+    static InetAddress parseNextHop(final int safi, final byte[] bytes) {
+        byte[] address = bytes;
+        if (safi == BGP_SAFI_MPLS && address.length >= ROUTE_DISTINGUISHER_SIZE + 4) {
+            // The next hop of a VPN family is prefixed with an all-zero route distinguisher
+            address = Arrays.copyOfRange(address, ROUTE_DISTINGUISHER_SIZE, address.length);
         }
+        if (address.length == 4) {
+            return InetAddressUtils.getInetAddress(address);
+        }
+        if (address.length >= 16) {
+            // A link-local address may follow the global one
+            return InetAddressUtils.getInetAddress(Arrays.copyOf(address, 16));
+        }
+        return null;
     }
 
-    void parseAfi_IPv4IPv6(boolean isIPv4, final ByteBuf buffer, final Optional<PeerInfo> peerInfo) throws Exception {
-        switch (this.safi) {
-            case BGP_SAFI_UNICAST:
-                if (nextHopBytes.length > 16) {
-                    nextHop = InetAddressUtils.getInetAddress(Arrays.copyOf(nextHopBytes, 16));
-                } else {
-                    nextHop = InetAddressUtils.getInetAddress(nextHopBytes);
-                }
-                this.advertised = parseNlriData_IPv4IPv6(isIPv4, buffer, peerInfo);
-                break;
-            case BGP_SAFI_NLRI_LABEL:
-                if (nextHopBytes.length > 16) {
-                    nextHop = InetAddressUtils.getInetAddress(Arrays.copyOf(nextHopBytes, 16));
-                } else {
-                    nextHop = InetAddressUtils.getInetAddress(nextHopBytes);
-                }
-                this.advertised = parseNlriData_LabelIPv4IPv6(isIPv4, buffer, peerInfo, false);
-                break;
-            case BGP_SAFI_MPLS:
-                if (isIPv4) {
-                    this.length -= 8;
-                    byte[] bytes = new byte[4];
-                    System.arraycopy(nextHopBytes, 8, bytes, 0, 4);
-                    nextHopBytes = bytes;
-                }
-                if (nextHopBytes.length != 4) {
-                    nextHop = InetAddressUtils.getInetAddress(Arrays.copyOf(nextHopBytes, 16));
-                } else {
-                    nextHop = InetAddressUtils.getInetAddress(nextHopBytes);
-                }
-                this.vpnAdvertised = parseNlriData_LabelIPv4IPv6(isIPv4, buffer, peerInfo, true);
-                break;
-            default:
-                LOG.info("MP_REACH AFI=ipv4/ipv6 ({}) SAFI={} is not implemented yet, skipping for now", isIPv4, this.safi);
+    /**
+     * Parses the NLRI of the families this parser understands. NLRI of any other family is skipped,
+     * so that the remainder of the message stays usable.
+     */
+    static List<UpdatePacket.Prefix> parseNlri(final String attribute,
+                                                final int afi,
+                                                final int safi,
+                                                final ByteBuf buffer,
+                                                final PeerFlags flags,
+                                                final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
+        if ((afi != BGP_AFI_IPV4 && afi != BGP_AFI_IPV6)
+                || (safi != BGP_SAFI_UNICAST && safi != BGP_SAFI_NLRI_LABEL && safi != BGP_SAFI_MPLS)) {
+            BmpParser.RATE_LIMITED_LOG.debug("{} AFI={} SAFI={} is not supported, skipping", attribute, afi, safi);
+            BufferUtils.skip(buffer, buffer.readableBytes());
+            return Collections.emptyList();
         }
-    }
 
-    static List<UpdatePacket.Prefix> parseNlriData_IPv4IPv6(boolean isIPv4, final ByteBuf buffer, final Optional<PeerInfo> peerInfo) {
-        final boolean addPathCapabilityEnabled = peerInfo.map(info -> info.isAddPathEnabled(isIPv4 ? BGP_AFI_IPV4 : BGP_AFI_IPV6, BGP_SAFI_UNICAST)).orElse(false);
+        final boolean ipv4 = afi == BGP_AFI_IPV4;
+        final boolean labeled = safi != BGP_SAFI_UNICAST;
+        final boolean vpn = safi == BGP_SAFI_MPLS;
+        final boolean addPath = peerInfo.map(info -> info.isAddPathEnabled(afi, safi, flags)).orElse(false);
 
-        return BufferUtils.repeatRemaining(buffer, b -> {
-            final UpdatePacket.Prefix tuple = new UpdatePacket.Prefix();
-
-            if (addPathCapabilityEnabled) {
-                tuple.pathId = BufferUtils.uint32(b);
+        final List<UpdatePacket.Prefix> prefixes = new ArrayList<>();
+        while (buffer.isReadable()) {
+            final UpdatePacket.Prefix prefix = new UpdatePacket.Prefix();
+            if (addPath) {
+                prefix.pathId = BufferUtils.uint32(buffer);
             }
 
-            tuple.length = BufferUtils.uint8(b);
-            final int byteCount = tuple.length / 8 + (tuple.length % 8 > 0 ? 1 : 0);
-            final byte[] prefixBytes = BufferUtils.bytes(b, byteCount);
+            int bits = BufferUtils.uint8(buffer);
 
-            tuple.prefix = isIPv4 ? InetAddressUtils.getInetAddress(Arrays.copyOf(prefixBytes, 4)) : InetAddressUtils.getInetAddress(Arrays.copyOf(prefixBytes, 16));
-
-            return tuple;
-        });
-    }
-
-    static List<UpdatePacket.Prefix> parseNlriData_LabelIPv4IPv6(boolean isIPv4, final ByteBuf buffer, final Optional<PeerInfo> peerInfo, boolean isVPN) throws Exception {
-        final boolean addPathCapabilityEnabled = peerInfo.map(info -> info.isAddPathEnabled(isIPv4 ? BGP_AFI_IPV4 : BGP_AFI_IPV6, isVPN ? BGP_SAFI_MPLS : BGP_SAFI_NLRI_LABEL)).orElse(false);
-        return BufferUtils.repeatRemaining(buffer, b -> {
-            final UpdatePacket.Prefix tuple = new UpdatePacket.Prefix();
-
-            if (addPathCapabilityEnabled && !isVPN && b.readableBytes() >= 4) {
-                tuple.pathId = BufferUtils.uint32(b);
-            } else {
-                tuple.pathId = 0;
-            }
-
-            tuple.length = BufferUtils.uint8(b);
-            int byteCount = tuple.length / 8 + (tuple.length % 8 > 0 ? 1 : 0);
-
-            final List<String> labels = decodeLabel(b);
-            tuple.labels = String.join(",", labels);
-
-            byteCount = byteCount - (labels.size() * 3);
-            tuple.length = tuple.length - (8 * 3 * labels.size());
-
-            if (isVPN && byteCount >= 8) {
-                final int type = BufferUtils.uint16(b);
-                switch (type) {
-                    case 0:
-                        // Administrator subfield: 2 bytes, ASN
-                        // Assigned Number subfield: 4 bytes, Number space number
-                        BufferUtils.skip(b, 6);
+            if (labeled) {
+                final List<String> labels = new ArrayList<>();
+                while (true) {
+                    if (bits < 24) {
+                        throw new InvalidPacketException(buffer, "Truncated label in %s NLRI", attribute);
+                    }
+                    final int entry = BufferUtils.uint24(buffer);
+                    bits -= 24;
+                    // A withdrawn route carries a compatibility value in place of a label, see RFC8277
+                    if (entry == 0x800000 || entry == 0x000000) {
                         break;
-                    case 1:
-                        // Administrator subfield: 4 bytes, IP Address
-                        // Assigned Number subfield: 2 bytes, Number space number
-                        BufferUtils.skip(b, 6);
+                    }
+                    labels.add(String.valueOf(entry >>> 4));
+                    if ((entry & 0x01) == 1) {
                         break;
-                    case 2:
-                        // Administrator subfield: 4 bytes, 4-byte ASN
-                        // Assigned Number subfield: 2 bytes, Number space number
-                        BufferUtils.skip(b, 6);
-                        break;
+                    }
                 }
-                byteCount -= 8;
-                tuple.length -= 64;
+                prefix.labels = String.join(",", labels);
             }
 
-            if (byteCount > 0) {
-                final byte[] prefixBytes = BufferUtils.bytes(b, byteCount);
-                tuple.prefix = isIPv4 ? InetAddressUtils.getInetAddress(Arrays.copyOf(prefixBytes, 4)) : InetAddressUtils.getInetAddress(Arrays.copyOf(prefixBytes, 16));
-            } else {
-                tuple.prefix = InetAddressUtils.addr(isIPv4 ? "0.0.0.0" : "::");
+            if (vpn) {
+                if (bits < ROUTE_DISTINGUISHER_SIZE * 8) {
+                    throw new InvalidPacketException(buffer, "Truncated route distinguisher in %s NLRI", attribute);
+                }
+                prefix.distinguisher = BufferUtils.uint64(buffer).longValue();
+                bits -= ROUTE_DISTINGUISHER_SIZE * 8;
             }
 
-            return tuple;
-        });
-    }
-
-    private static List<String> decodeLabel(final ByteBuf buffer) {
-        final List<String> labels = new ArrayList<>();
-
-        while (buffer.readableBytes() > 0) {
-            final int data = BufferUtils.uint24(buffer) & 0x000FFFFF;
-
-            final int label = data >> 4;
-            final int exp = (data & 0x0000000E) >> 1;
-            final int bos = (data & 0x00000001);
-
-            labels.add(String.valueOf(label));
-
-            if (bos == 1 || data == 0x80000000 || data == 0) {
-                break;
+            if (bits > (ipv4 ? 32 : 128)) {
+                throw new InvalidPacketException(buffer, "Invalid prefix length in %s NLRI: %d", attribute, bits);
             }
+            prefix.length = bits;
+            prefix.prefix = InetAddressUtils.getInetAddress(Arrays.copyOf(BufferUtils.bytes(buffer, (bits + 7) / 8), ipv4 ? 4 : 16));
+
+            prefixes.add(prefix);
         }
-        return labels;
+        return prefixes;
     }
 
     @Override
     public void accept(final Visitor visitor) {
         visitor.visit(this);
+    }
+
+    @Override
+    public String toString() {
+        return MoreObjects.toStringHelper(this)
+                .add("afi", this.afi)
+                .add("safi", this.safi)
+                .add("nextHop", this.nextHop)
+                .add("advertised", this.advertised)
+                .add("vpnAdvertised", this.vpnAdvertised)
+                .toString();
     }
 }

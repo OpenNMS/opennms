@@ -35,7 +35,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -49,6 +48,7 @@ import org.opennms.netmgt.dnsresolver.api.DnsResolver;
 import org.opennms.netmgt.telemetry.api.receiver.TelemetryMessage;
 import org.opennms.netmgt.telemetry.listeners.TcpParser;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.Capability;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.OpenPacket;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.UpdatePacket;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.Aggregator;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr.AsPath;
@@ -73,6 +73,7 @@ import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.Header;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.InformationElement;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.Packet;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerAccessor;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerFlags;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerHeader;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerInfo;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.InitiationPacket;
@@ -85,6 +86,8 @@ import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.Termi
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.UnknownPacket;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.LocalBgpNotification;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.LocalNoNotification;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.LocalSystemClosed;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.PeerDeconfigured;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.Reason;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.RemoteBgpNotification;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.RemoteNoNotification;
@@ -116,7 +119,8 @@ import org.slf4j.LoggerFactory;
 import com.codahale.metrics.Meter;
 import com.codahale.metrics.MetricRegistry;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import com.google.common.collect.ConcurrentHashMultiset;
+import com.google.common.collect.Multiset;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Empty;
 import com.swrve.ratelimitedlogger.RateLimitedLog;
@@ -139,15 +143,21 @@ public class BmpParser implements TcpParser {
 
     public final static long HEARTBEAT_INTERVAL = 4 * 60 * 60 * 1000;
 
+    // Far above any valid message, and low enough to notice a lost framing quickly
+    private static final int MAX_MESSAGE_LENGTH = 1024 * 1024;
+
     private final String name;
 
     private final AsyncDispatcher<TelemetryMessage> dispatcher;
 
     private final Meter recordsDispatched;
 
+    private final Meter invalidMessages;
+
     private ScheduledFuture<?> heartbeatFuture;
 
-    private Set<InetAddress> connections = Sets.newConcurrentHashSet();
+    // Counted, as several sessions may arrive from one address
+    private final Multiset<InetAddress> connections = ConcurrentHashMultiset.create();
 
     private final DnsResolver dnsResolver;
     private boolean dnsLookupsEnabled = true;
@@ -165,6 +175,7 @@ public class BmpParser implements TcpParser {
         this.bulkhead = Objects.requireNonNull(bulkhead);
 
         this.recordsDispatched = metricRegistry.meter(MetricRegistry.name("parsers", name, "recordsDispatched"));
+        this.invalidMessages = metricRegistry.meter(MetricRegistry.name("parsers", name, "invalidMessages"));
     }
 
     @Override
@@ -196,17 +207,19 @@ public class BmpParser implements TcpParser {
     public Handler accept(final InetSocketAddress remoteAddress,
                           final InetSocketAddress localAddress) {
         return new Handler() {
-            private static final int ADD_PATH_CAP = 69;
-
             private InetAddress bgpId;
+            private boolean bgpIdFromInitiation;
+            private boolean active;
 
-            private final Map<InetAddress, PeerInfo> peerInfoMap = new HashMap<>();
-            private PeerAccessor peerAccessor = peerHeader -> {
-                if (peerHeader == null || peerHeader.id == null) {
-                    return Optional.empty();
-                }
-                return Optional.ofNullable(peerInfoMap.get(peerHeader.id));
-            };
+            private final Map<String, PeerInfo> peerInfoMap = new HashMap<>();
+
+            // Completes once the previous message was handed to the dispatcher, which keeps the
+            // messages of a session in order although enrichment is asynchronous
+            private CompletableFuture<?> tail = CompletableFuture.completedFuture(null);
+
+            private final PeerAccessor peerAccessor = peerHeader -> peerHeader == null
+                    ? Optional.empty()
+                    : Optional.ofNullable(peerInfoMap.get(peerKey(peerHeader)));
 
             @Override
             public Optional<CompletableFuture<?>> parse(final ByteBuf buffer) throws Exception {
@@ -220,51 +233,41 @@ public class BmpParser implements TcpParser {
                     return Optional.empty();
                 }
 
-                final Packet packet;
+                if (header.length < Header.SIZE || header.length > MAX_MESSAGE_LENGTH) {
+                    throw new InvalidPacketException(buffer, "Invalid message length: %d", header.length);
+                }
+
+                final ByteBuf payload;
                 if (buffer.isReadable(header.payloadLength())) {
-                    packet = header.parsePayload(slice(buffer, header.payloadLength()), this.peerAccessor);
+                    payload = slice(buffer, header.payloadLength());
                 } else {
                     buffer.resetReaderIndex();
                     return Optional.empty();
                 }
 
-                LOG.trace("Got packet: {}", packet);
-
                 // Build the message from the received packet
+                final Packet packet;
                 final Transport.Message.Builder message = Transport.Message.newBuilder()
                         .setVersion(header.version);
+                try {
+                    packet = header.parsePayload(payload, this.peerAccessor);
+                    LOG.trace("Got packet: {}", packet);
 
-                packet.accept(new Serializer(message));
+                    packet.accept(new Serializer(message));
+                } catch (final Exception e) {
+                    // The message is framed by its header, so the session survives a message that can not be decoded
+                    BmpParser.this.invalidMessages.mark();
+                    RATE_LIMITED_LOG.warn("Skipping {} message from {} that can not be decoded: {}", header.type, remoteAddress, e.getMessage());
+                    LOG.debug("Undecodable message", e);
+                    return Optional.empty();
+                }
 
-                packet.accept(new Packet.Visitor.Adapter() {
-                    @Override
-                    public void visit(InitiationPacket packet) {
-                        packet.information.first(InformationElement.Type.BGP_ID)
-                                .map(InetAddressUtils::addr)
-                                .ifPresent(_bgpId -> bgpId = _bgpId);
-                    }
-                });
+                this.updateState(packet);
 
-                packet.accept(new Packet.Visitor.Adapter() {
-                    @Override
-                    public void visit(PeerUpPacket packet) {
-                        packet.sendOpenMessage.ifPresent(msg -> msg.capabilities.stream().filter(c -> c.getCode() == ADD_PATH_CAP).forEach(c -> {
-                            ByteBuf b = Unpooled.wrappedBuffer(c.getValue().toByteArray());
-                            int afi = uint16(b);
-                            int safi = uint8(b);
-                            int sendReceive = uint8(b);
-                            peerInfoMap.computeIfAbsent(packet.peerHeader.id, k -> new PeerInfo()).addPathCapability(afi, safi, sendReceive, true);
-                        }));
-
-                        packet.recvOpenMessage.ifPresent(msg -> msg.capabilities.stream().filter(c -> c.getCode() == ADD_PATH_CAP).forEach(c -> {
-                            ByteBuf b = Unpooled.wrappedBuffer(c.getValue().toByteArray());
-                            int afi = uint16(b);
-                            int safi = uint8(b);
-                            int sendReceive = uint8(b);
-                            peerInfoMap.computeIfAbsent(packet.peerHeader.id, k -> new PeerInfo()).addPathCapability(afi, safi, sendReceive, false);
-                        }));
-                    }
-                });
+                if (message.getPacketCase() == Transport.Message.PacketCase.PACKET_NOT_SET) {
+                    // Nothing to forward, i.e. route mirroring and unknown message types
+                    return Optional.empty();
+                }
 
                 if (bgpId != null) {
                     message.setBgpId(BmpParser.address(bgpId));
@@ -276,9 +279,11 @@ public class BmpParser implements TcpParser {
                     // Limit number of outstanding requests with a bulk-head and put backpressure on the socket
                     try {
                         bulkhead.acquirePermission();
+
                         // We got permission, let's issue the async lookups
                         enriched = enriched.thenCompose(BmpParser.this.resolvePeer(packet))
                                 .thenCompose(BmpParser.this.resolveSysName(packet, remoteAddress.getAddress()));
+
                         // Release permission when these complete, successfully or not
                         enriched.whenComplete((v,e) -> bulkhead.releasePermission());
                     } catch (BulkheadFullException bfe) {
@@ -286,43 +291,97 @@ public class BmpParser implements TcpParser {
                     }
                 }
 
-                // Dispatch the final message
-                final CompletableFuture<AsyncDispatcher.DispatchStatus> dispatched = new CompletableFuture<>();
-                enriched.whenComplete((msg,e) -> {
-                    final ByteBuffer payload = ByteBuffer.wrap(msg.build().toByteArray());
-                    final CompletableFuture<AsyncDispatcher.DispatchStatus> dispatchFuture = BmpParser.this.dispatcher.send(new TelemetryMessage(remoteAddress, payload));
-                    BmpParser.this.recordsDispatched.mark();
+                // A failed lookup must not cost the message
+                final CompletableFuture<Transport.Message.Builder> ready = enriched.exceptionally(e -> message);
 
-                    dispatchFuture.whenComplete((status, ex) -> {
-                        if (ex != null) {
-                            dispatched.completeExceptionally(ex);
-                        } else {
-                            dispatched.complete(status);
+                // Dispatch the final message, after the one before it
+                final CompletableFuture<CompletableFuture<AsyncDispatcher.DispatchStatus>> sent = this.tail
+                        .handle((v, e) -> null)
+                        .thenCompose(v -> ready)
+                        .thenApply(msg -> {
+                            final ByteBuffer bytes = ByteBuffer.wrap(msg.build().toByteArray());
+                            BmpParser.this.recordsDispatched.mark();
+                            return BmpParser.this.dispatcher.send(new TelemetryMessage(remoteAddress, bytes));
+                        });
+                this.tail = sent;
+
+                return Optional.of(sent.thenCompose(Function.identity()));
+            }
+
+            private void updateState(final Packet packet) {
+                packet.accept(new Packet.Visitor.Adapter() {
+                    @Override
+                    public void visit(final InitiationPacket packet) {
+                        packet.information.first(InformationElement.Type.BGP_ID)
+                                .map(InetAddressUtils::addr)
+                                .ifPresent(id -> {
+                                    bgpId = id;
+                                    bgpIdFromInitiation = true;
+                                });
+                    }
+
+                    @Override
+                    public void visit(final PeerUpPacket packet) {
+                        final PeerInfo peerInfo = new PeerInfo();
+                        packet.sendOpenMessage.ifPresent(open -> addPathCapabilities(open, peerInfo, true));
+                        packet.recvOpenMessage.ifPresent(open -> addPathCapabilities(open, peerInfo, false));
+                        peerInfoMap.put(peerKey(packet.peerHeader), peerInfo);
+
+                        // Routers do not announce their BGP identifier on initiation, but the OPEN message
+                        // they sent to a peer carries it
+                        if (!bgpIdFromInitiation && bgpId == null) {
+                            packet.sendOpenMessage.ifPresent(open -> bgpId = open.id);
                         }
-                    });
-                });
+                    }
 
-                return Optional.of(dispatched);
+                    @Override
+                    public void visit(final PeerDownPacket packet) {
+                        peerInfoMap.remove(peerKey(packet.peerHeader));
+                    }
+                });
             }
 
             @Override
             public void active() {
-                BmpParser.this.connections.add(remoteAddress.getAddress());
-                BmpParser.this.sendHeartbeat(HeartbeatMode.CHANGE, remoteAddress);
+                if (!this.active) {
+                    this.active = true;
+                    BmpParser.this.connections.add(remoteAddress.getAddress());
+                    BmpParser.this.sendHeartbeat(HeartbeatMode.CHANGE, remoteAddress);
+                }
             }
 
             @Override
             public void inactive() {
-                BmpParser.this.connections.remove(remoteAddress.getAddress());
-                BmpParser.this.sendHeartbeat(HeartbeatMode.CHANGE, remoteAddress);
+                if (this.active) {
+                    this.active = false;
+                    BmpParser.this.connections.remove(remoteAddress.getAddress());
+                    BmpParser.this.sendHeartbeat(HeartbeatMode.CHANGE, remoteAddress);
+                }
             }
         };
+    }
+
+    private static String peerKey(final PeerHeader peerHeader) {
+        return peerHeader.type + "/" + peerHeader.distinguisher + "/" + InetAddressUtils.str(peerHeader.address) + "/" + InetAddressUtils.str(peerHeader.id);
+    }
+
+    private static void addPathCapabilities(final OpenPacket open, final PeerInfo peerInfo, final boolean sentOpen) {
+        for (final Capability capability : open.capabilities) {
+            if (capability.getCode() != Capability.ADD_PATH) {
+                continue;
+            }
+            // One entry per address family
+            final ByteBuf value = Unpooled.wrappedBuffer(capability.getBytes());
+            while (value.isReadable(4)) {
+                peerInfo.addPathCapability(uint16(value), uint8(value), uint8(value), sentOpen);
+            }
+        }
     }
 
     @Override
     public Object dumpInternalState() {
         return ParserState.builder()
-                .withConnections(this.connections)
+                .withConnections(this.connections.elementSet())
                 .build();
     }
 
@@ -331,6 +390,10 @@ public class BmpParser implements TcpParser {
 
             private CompletableFuture<Transport.Message.Builder> resolvePeer(final PeerHeader peerHeader,
                                                                              final Transport.Peer.Builder builder) {
+                if (peerHeader.address == null) {
+                    // The Loc-RIB instance has no peer address
+                    return CompletableFuture.completedFuture(message);
+                }
                 return BmpParser.this.dnsResolver.reverseLookup(peerHeader.address)
                         .thenApply(hostname -> {
                             hostname.ifPresent(builder::setHostname);
@@ -403,7 +466,7 @@ public class BmpParser implements TcpParser {
                             throw new IllegalStateException();
                     }
                 }))
-                .addAllRouters(Iterables.transform(this.connections, BmpParser::address));
+                .addAllRouters(Iterables.transform(this.connections.elementSet(), BmpParser::address));
 
         this.dispatcher.send(new TelemetryMessage(remoteAddress, ByteBuffer.wrap(message.build().toByteArray())));
         BmpParser.this.recordsDispatched.mark();
@@ -435,44 +498,32 @@ public class BmpParser implements TcpParser {
                         return Transport.Peer.Type.RD_INSTANCE;
                     case LOCAL_INSTANCE:
                         return Transport.Peer.Type.LOCAL_INSTANCE;
+                    case LOC_RIB_INSTANCE:
+                        return Transport.Peer.Type.LOC_RIB_INSTANCE;
                     default:
                         throw new IllegalStateException();
                 }
             }));
 
             if (peerHeader.type == PeerHeader.Type.LOC_RIB_INSTANCE) {
-                final Transport.Peer.LocRibFlags.Builder locRibFlags = peer.getLocRibFlagsBuilder();
-                locRibFlags.setFiltered(peerHeader.locRibFlags.filtered);
-                peer.setLocRibFlags(locRibFlags.build());
+                peer.getLocRibFlagsBuilder()
+                        .setFiltered(peerHeader.locRibFlags.filtered);
             } else {
-                final Transport.Peer.PeerFlags.Builder peerFlags = peer.getPeerFlagsBuilder();
-                peerFlags.setIpVersion(peerHeader.flags.addressVersion.map(v -> {
-                    switch (v) {
-                        case IP_V4:
-                            return Transport.Peer.PeerFlags.IpVersion.IP_V4;
-                        case IP_V6:
-                            return Transport.Peer.PeerFlags.IpVersion.IP_V6;
-                        default:
-                            throw new IllegalStateException();
-                    }
-                }));
-                peerFlags.setPolicy(peerHeader.flags.policy.map(v -> {
-                    switch (v) {
-                        case PRE_POLICY:
-                            return Transport.Peer.PeerFlags.Policy.PRE_POLICY;
-                        case POST_POLICY:
-                            return Transport.Peer.PeerFlags.Policy.POST_POLICY;
-                        default:
-                            throw new IllegalStateException();
-                    }
-                }));
-                peerFlags.setLegacyAsPath(peerHeader.flags.legacyASPath);
-                peerFlags.setAdjIn(peerHeader.flags.adjIn);
-                peer.setPeerFlags(peerFlags.build());
+                peer.getPeerFlagsBuilder()
+                        .setIpVersion(peerHeader.flags.addressVersion == PeerFlags.AddressVersion.IP_V6
+                                ? Transport.Peer.PeerFlags.IpVersion.IP_V6
+                                : Transport.Peer.PeerFlags.IpVersion.IP_V4)
+                        .setPolicy(peerHeader.flags.policy == PeerFlags.Policy.POST_POLICY
+                                ? Transport.Peer.PeerFlags.Policy.POST_POLICY
+                                : Transport.Peer.PeerFlags.Policy.PRE_POLICY)
+                        .setLegacyAsPath(peerHeader.flags.legacyASPath)
+                        .setAdjIn(peerHeader.flags.adjIn);
             }
 
             peer.setDistinguisher(peerHeader.distinguisher.longValue());
-            peer.setAddress(address(peerHeader.address));
+            if (peerHeader.address != null) {
+                peer.setAddress(address(peerHeader.address));
+            }
             peer.setAs((int) peerHeader.as);
             peer.setId(address(peerHeader.id));
 
@@ -483,6 +534,16 @@ public class BmpParser implements TcpParser {
             return peer.build();
         }
 
+        private static Transport.RouteMonitoringPacket.Route route(final UpdatePacket.Prefix prefix) {
+            return Transport.RouteMonitoringPacket.Route.newBuilder()
+                    .setPrefix(address(prefix.prefix))
+                    .setLength(prefix.length)
+                    .setPathId(prefix.pathId)
+                    .setLabels(prefix.labels != null ? prefix.labels : "")
+                    .setDistinguisher(prefix.distinguisher)
+                    .build();
+        }
+
         @Override
         public void visit(final InitiationPacket packet) {
             final Transport.InitiationPacket.Builder message = this.message.getInitiationBuilder();
@@ -491,6 +552,8 @@ public class BmpParser implements TcpParser {
             message.addAllSysDesc(packet.information.all(InformationElement.Type.SYS_DESCR)
                     .collect(Collectors.toList()));
             message.addAllMessage(packet.information.all(InformationElement.Type.STRING)
+                    .collect(Collectors.toList()));
+            message.addAllAdminLabel(packet.information.all(InformationElement.Type.ADMIN_LABEL)
                     .collect(Collectors.toList()));
             packet.information.first(InformationElement.Type.BGP_ID)
                     .map(addr -> address(InetAddressUtils.addr(addr)))
@@ -542,7 +605,7 @@ public class BmpParser implements TcpParser {
 
                 message.getSendMsgBuilder()
                        .setVersion(sendOpenMessage.version)
-                       .setAs(sendOpenMessage.as)
+                       .setAs((int) sendOpenMessage.asn)
                        .setHoldTime(sendOpenMessage.holdTime)
                        .setId(address(sendOpenMessage.id))
                        .setCapabilities(sendCapabilitiesBuilder.build());
@@ -560,7 +623,7 @@ public class BmpParser implements TcpParser {
 
                 message.getRecvMsgBuilder()
                         .setVersion(recvOpenMessage.version)
-                        .setAs(recvOpenMessage.as)
+                        .setAs((int) recvOpenMessage.asn)
                         .setHoldTime(recvOpenMessage.holdTime)
                         .setId(address(recvOpenMessage.id))
                         .setCapabilities(recvCapabilitiesBuilder.build());
@@ -570,6 +633,8 @@ public class BmpParser implements TcpParser {
                     .orElse(""));
             message.setTableName(packet.information.first(InformationElement.Type.VRF_TABLE_NAME)
                     .orElse(""));
+            message.addAllAdminLabel(packet.information.all(InformationElement.Type.ADMIN_LABEL)
+                    .collect(Collectors.toList()));
             message.setSysDesc(packet.information.all(InformationElement.Type.SYS_DESCR)
                     .collect(Collectors.joining("\n")));
             message.setMessage(packet.information.all(InformationElement.Type.STRING)
@@ -613,6 +678,16 @@ public class BmpParser implements TcpParser {
                 @Override
                 public void visit(final Unknown unknown) {
                     message.setUnknown(Empty.getDefaultInstance());
+                }
+
+                @Override
+                public void visit(final PeerDeconfigured peerDeconfigured) {
+                    message.setPeerDeconfigured(Empty.getDefaultInstance());
+                }
+
+                @Override
+                public void visit(final LocalSystemClosed localSystemClosed) {
+                    message.setLocalSystemClosed(Empty.getDefaultInstance());
                 }
             });
         }
@@ -740,15 +815,11 @@ public class BmpParser implements TcpParser {
 
             packet.updateMessage.ifPresent(updateMessage -> {
                 for (final UpdatePacket.Prefix prefix : updateMessage.withdrawRoutes) {
-                    message.addWithdrawsBuilder()
-                            .setPrefix(address(prefix.prefix))
-                            .setLength(prefix.length);
+                    message.addWithdraws(route(prefix));
                 }
 
                 for (final UpdatePacket.Prefix prefix : updateMessage.reachableRoutes) {
-                    message.addReachablesBuilder()
-                            .setPrefix(address(prefix.prefix))
-                            .setLength(prefix.length);
+                    message.addReachables(route(prefix));
                 }
 
                 for (final UpdatePacket.PathAttribute attribute : updateMessage.pathAttributes) {
@@ -778,7 +849,7 @@ public class BmpParser implements TcpParser {
             @Override
             public void visit(final Aggregator aggregator) {
                 attributesBuilder.getAggregatorBuilder()
-                        .setAs(aggregator.as)
+                        .setAs((int) aggregator.as)
                         .setAddress(address(aggregator.address));
             }
 
@@ -786,19 +857,25 @@ public class BmpParser implements TcpParser {
             public void visit(final AsPath asPath) {
                 final Transport.RouteMonitoringPacket.PathAttribute.AsPath.Builder asPathBuilder = attributesBuilder.getAsPathBuilder();
                 for (final AsPath.Segment segment : asPath.segments) {
-                    final Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Builder segmentBuilder = asPathBuilder.addSegmentsBuilder();
-                    segmentBuilder.setType(segment.type.map(t -> {
-                        switch (t) {
-                            case AS_SET:
-                                return Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.AS_SET;
-                            case AS_SEQUENCE:
-                                return Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.AS_SEQUENCE;
-                            case UNKNOWN:
-                                return Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.UNRECOGNIZED;
-                            default:
-                                throw new IllegalStateException();
-                        }
-                    }));
+                    final Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type type;
+                    switch (segment.type) {
+                        case AS_SET:
+                            type = Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.AS_SET;
+                            break;
+                        case AS_SEQUENCE:
+                            type = Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.AS_SEQUENCE;
+                            break;
+                        case AS_CONFED_SEQUENCE:
+                            type = Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.AS_CONFED_SEQUENCE;
+                            break;
+                        case AS_CONFED_SET:
+                            type = Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.AS_CONFED_SET;
+                            break;
+                        default:
+                            continue;
+                    }
+                    final Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Builder segmentBuilder = asPathBuilder.addSegmentsBuilder()
+                            .setType(type);
                     for (final long as : segment.path) {
                         segmentBuilder.addPaths((int) as);
                     }
@@ -830,25 +907,25 @@ public class BmpParser implements TcpParser {
 
             @Override
             public void visit(final Origin origin) {
-                attributesBuilder.setOrigin(origin.value.map(v -> {
-                    switch (v) {
-                        case IGP:
-                            return Transport.RouteMonitoringPacket.PathAttribute.Origin.IGP;
-                        case EGP:
-                            return Transport.RouteMonitoringPacket.PathAttribute.Origin.EGP;
-                        case INCOMPLETE:
-                            return Transport.RouteMonitoringPacket.PathAttribute.Origin.INCOMPLETE;
-                        case UNKNOWN:
-                            return Transport.RouteMonitoringPacket.PathAttribute.Origin.UNRECOGNIZED;
-                        default:
-                            throw new IllegalStateException();
-                    }
-                }));
+                switch (origin.value) {
+                    case IGP:
+                        attributesBuilder.setOrigin(Transport.RouteMonitoringPacket.PathAttribute.Origin.IGP);
+                        break;
+                    case EGP:
+                        attributesBuilder.setOrigin(Transport.RouteMonitoringPacket.PathAttribute.Origin.EGP);
+                        break;
+                    case INCOMPLETE:
+                        attributesBuilder.setOrigin(Transport.RouteMonitoringPacket.PathAttribute.Origin.INCOMPLETE);
+                        break;
+                    default:
+                        break;
+                }
             }
 
             @Override
             public void visit(Community community) {
-                attributesBuilder.setCommunity((int) community.community);
+                final Transport.RouteMonitoringPacket.PathAttribute.Communities.Builder communities = attributesBuilder.getCommunitiesBuilder();
+                community.communities.forEach(c -> communities.addCommunities(c.intValue()));
             }
 
             @Override
@@ -887,13 +964,16 @@ public class BmpParser implements TcpParser {
             public void visit(ExtendedV6Communities extendedV6Communities) {
                 Transport.RouteMonitoringPacket.PathAttribute.ExtendedV6Communities.Builder extendedV6CommunitiesBuilder = Transport.RouteMonitoringPacket.PathAttribute.ExtendedV6Communities.newBuilder();
                 for (ExtendedV6Communities.ExtendedV6Community extendedCommunity : extendedV6Communities.extendedCommunities) {
-                    extendedV6CommunitiesBuilder.addExtendedCommunitiesBuilder()
-                                                .setHighType(extendedCommunity.highType)
-                                                .setLowType(extendedCommunity.lowType)
-                                                .setAuthoritative(extendedCommunity.authoritative)
-                                                .setTransitive(extendedCommunity.transitive)
-                                                .setType(extendedCommunity.value.type)
-                                                .setValue(extendedCommunity.value.value);
+                    final Transport.RouteMonitoringPacket.PathAttribute.ExtendedCommunity.Builder builder = extendedV6CommunitiesBuilder.addExtendedCommunitiesBuilder()
+                            .setHighType(extendedCommunity.highType)
+                            .setLowType(extendedCommunity.lowType)
+                            .setAuthoritative(extendedCommunity.authoritative)
+                            .setTransitive(extendedCommunity.transitive);
+                    // Value will be null for unknown types - guard against this
+                    if (extendedCommunity.value != null) {
+                        builder.setType(extendedCommunity.value.type)
+                                .setValue(extendedCommunity.value.value);
+                    }
                 }
                 attributesBuilder.setExtendedV6Communities(extendedV6CommunitiesBuilder);
             }
@@ -938,56 +1018,24 @@ public class BmpParser implements TcpParser {
             }
 
             @Override
-            public void visit(final MultiprotocolReachableNlri multiprotocolReachableNrli) {
-                final Transport.RouteMonitoringPacket.PathAttribute.MultiprotocolReachableNrli mpReachNrli = Transport.RouteMonitoringPacket.PathAttribute.MultiprotocolReachableNrli.newBuilder()
-                        .addAllAdvertised(multiprotocolReachableNrli.advertised.stream().map(r -> {
-                            return Transport.RouteMonitoringPacket.Route.newBuilder()
-                                    .setLabels(r.labels != null ? r.labels : "")
-                                    .setLength(r.length)
-                                    .setPathId(r.pathId)
-                                    .setPrefix(address(r.prefix))
-                                    .build();
-                        }).collect(Collectors.toList()))
-                        .addAllVpnAdvertised(multiprotocolReachableNrli.vpnAdvertised.stream().map(r -> {
-                            return Transport.RouteMonitoringPacket.Route.newBuilder()
-                                    .setLabels(r.labels != null ? r.labels : "")
-                                    .setLength(r.length)
-                                    .setPathId(r.pathId)
-                                    .setPrefix(address(r.prefix))
-                                    .build();
-                        }).collect(Collectors.toList()))
-                        .setAfi(multiprotocolReachableNrli.afi)
-                        .setSafi(multiprotocolReachableNrli.safi)
-                        .setNextHop(address(multiprotocolReachableNrli.nextHop))
-                        .build();
-
-                attributesBuilder.setMpReachNrli(mpReachNrli);
+            public void visit(final MultiprotocolReachableNlri mpReach) {
+                final Transport.RouteMonitoringPacket.PathAttribute.MultiprotocolReachableNrli.Builder builder = attributesBuilder.getMpReachNrliBuilder()
+                        .setAfi(mpReach.afi)
+                        .setSafi(mpReach.safi);
+                if (mpReach.nextHop != null) {
+                    builder.setNextHop(address(mpReach.nextHop));
+                }
+                mpReach.advertised.forEach(prefix -> builder.addAdvertised(Serializer.route(prefix)));
+                mpReach.vpnAdvertised.forEach(prefix -> builder.addVpnAdvertised(Serializer.route(prefix)));
             }
 
             @Override
-            public void visit(final MultiprotocolUnreachableNlri multiprotocolUnreachableNlri) {
-                final Transport.RouteMonitoringPacket.PathAttribute.MultiprotocolUnreachableNrli mpReachNrli = Transport.RouteMonitoringPacket.PathAttribute.MultiprotocolUnreachableNrli.newBuilder()
-                        .addAllWithdrawn(multiprotocolUnreachableNlri.withdrawn.stream().map(r -> {
-                            return Transport.RouteMonitoringPacket.Route.newBuilder()
-                                    .setLabels(r.labels != null ? r.labels : "")
-                                    .setLength(r.length)
-                                    .setPathId(r.pathId)
-                                    .setPrefix(address(r.prefix))
-                                    .build();
-                        }).collect(Collectors.toList()))
-                        .addAllVpnWithdrawn(multiprotocolUnreachableNlri.vpnWithdrawn.stream().map(r -> {
-                            return Transport.RouteMonitoringPacket.Route.newBuilder()
-                                    .setLabels(r.labels != null ? r.labels : "")
-                                    .setLength(r.length)
-                                    .setPathId(r.pathId)
-                                    .setPrefix(address(r.prefix))
-                                    .build();
-                        }).collect(Collectors.toList()))
-                        .setAfi(multiprotocolUnreachableNlri.afi)
-                        .setSafi(multiprotocolUnreachableNlri.safi)
-                        .build();
-
-                attributesBuilder.setMpUnreachNrli(mpReachNrli);
+            public void visit(final MultiprotocolUnreachableNlri mpUnreach) {
+                final Transport.RouteMonitoringPacket.PathAttribute.MultiprotocolUnreachableNrli.Builder builder = attributesBuilder.getMpUnreachNrliBuilder()
+                        .setAfi(mpUnreach.afi)
+                        .setSafi(mpUnreach.safi);
+                mpUnreach.withdrawn.forEach(prefix -> builder.addWithdrawn(Serializer.route(prefix)));
+                mpUnreach.vpnWithdrawn.forEach(prefix -> builder.addVpnWithdrawn(Serializer.route(prefix)));
             }
         });
         return attributesBuilder;

@@ -30,5 +30,11 @@ public interface Reason {
         void visit(final RemoteBgpNotification remoteNotification);
         void visit(final RemoteNoNotification remoteNoNotification);
         void visit(final Unknown unknown);
+
+        default void visit(final PeerDeconfigured peerDeconfigured) {
+        }
+
+        default void visit(final LocalSystemClosed localSystemClosed) {
+        }
     }
 }

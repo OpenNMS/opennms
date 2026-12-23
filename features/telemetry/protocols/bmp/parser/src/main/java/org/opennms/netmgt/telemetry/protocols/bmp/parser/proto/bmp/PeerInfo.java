@@ -21,51 +21,51 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp;
 
+import java.util.HashMap;
 import java.util.Map;
-import java.util.TreeMap;
 
+/**
+ * Session state learned from the OPEN messages of a Peer Up notification.
+ */
 public class PeerInfo {
-    private final static int BGP_CAP_ADD_PATH_RECEIVE = 1;
-    private final static int BGP_CAP_ADD_PATH_SEND = 2;
-    private final static int BGP_CAP_ADD_PATH_SEND_RECEIVE = 3;
+    private static final int ADD_PATH_RECEIVE = 1;
+    private static final int ADD_PATH_SEND = 2;
 
-    private class SendReceiveCodeForSentAndReceivedOpenMessage {
-        public int sendReceiveCodeForSentOpenMessage;
-        public int sendReceiveCodeForReceivedOpenMessage;
+    private static class AddPath {
+        private int sent;
+        private int received;
     }
 
-    final Map<Integer, Map<Integer, SendReceiveCodeForSentAndReceivedOpenMessage>> addPathCapabilityMap = new TreeMap<>();
+    private final Map<Long, AddPath> addPath = new HashMap<>();
+
+    private static long key(final int afi, final int safi) {
+        return ((long) afi << 8) | safi;
+    }
 
     public void addPathCapability(final int afi, final int safi, final int sendReceive, final boolean sentOpen) {
+        final AddPath entry = this.addPath.computeIfAbsent(key(afi, safi), k -> new AddPath());
         if (sentOpen) {
-            addPathCapabilityMap.computeIfAbsent(
-                    afi,
-                    k -> new TreeMap<>()
-            ).computeIfAbsent(
-                    safi,
-                    k -> new SendReceiveCodeForSentAndReceivedOpenMessage()
-            ).sendReceiveCodeForSentOpenMessage = sendReceive;
+            entry.sent = sendReceive;
         } else {
-            addPathCapabilityMap.computeIfAbsent(
-                    afi,
-                    k -> new TreeMap<>()
-            ).computeIfAbsent(
-                    safi,
-                    k -> new SendReceiveCodeForSentAndReceivedOpenMessage()
-            ).sendReceiveCodeForReceivedOpenMessage = sendReceive;
+            entry.received = sendReceive;
         }
     }
 
-    public boolean isAddPathEnabled(final int afi, final int safi) {
-        if (addPathCapabilityMap.containsKey(afi)) {
-            if (addPathCapabilityMap.get(afi).containsKey(safi)) {
-                final SendReceiveCodeForSentAndReceivedOpenMessage s = addPathCapabilityMap.get(afi).get(safi);
-                return (s.sendReceiveCodeForSentOpenMessage == BGP_CAP_ADD_PATH_RECEIVE || s.sendReceiveCodeForSentOpenMessage == BGP_CAP_ADD_PATH_SEND_RECEIVE) && (s.sendReceiveCodeForReceivedOpenMessage == BGP_CAP_ADD_PATH_SEND || s.sendReceiveCodeForReceivedOpenMessage == BGP_CAP_ADD_PATH_SEND_RECEIVE);
-            } else {
-                return false;
-            }
-        } else {
+    /**
+     * Whether NLRI of the given family carries a path identifier in the RIB view described by the flags.
+     */
+    public boolean isAddPathEnabled(final int afi, final int safi, final PeerFlags flags) {
+        final AddPath entry = this.addPath.get(key(afi, safi));
+        if (entry == null) {
             return false;
         }
+        if (flags.locRib) {
+            // The OPEN messages of a Loc-RIB peer are fabricated by the router and identical
+            return entry.sent != 0 || entry.received != 0;
+        }
+        if (flags.adjOut) {
+            return (entry.sent & ADD_PATH_SEND) != 0 && (entry.received & ADD_PATH_RECEIVE) != 0;
+        }
+        return (entry.sent & ADD_PATH_RECEIVE) != 0 && (entry.received & ADD_PATH_SEND) != 0;
     }
 }

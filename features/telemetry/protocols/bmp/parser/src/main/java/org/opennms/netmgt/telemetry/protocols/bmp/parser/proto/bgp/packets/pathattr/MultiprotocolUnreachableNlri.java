@@ -21,7 +21,7 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr;
 
-import java.net.UnknownHostException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,71 +30,44 @@ import org.opennms.netmgt.telemetry.protocols.bmp.parser.InvalidPacketException;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.UpdatePacket;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerFlags;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerInfo;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import com.google.common.collect.Lists;
+import com.google.common.base.MoreObjects;
 
 import io.netty.buffer.ByteBuf;
 
 public class MultiprotocolUnreachableNlri implements Attribute {
-    public static final Logger LOG = LoggerFactory.getLogger(MultiprotocolUnreachableNlri.class);
-
     public final int afi;
     public final int safi;
-    public List<UpdatePacket.Prefix> withdrawn = Lists.newArrayList();
-    public List<UpdatePacket.Prefix> vpnWithdrawn = Lists.newArrayList();
+
+    public final List<UpdatePacket.Prefix> withdrawn;
+    public final List<UpdatePacket.Prefix> vpnWithdrawn;
 
     public MultiprotocolUnreachableNlri(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
         this.afi = BufferUtils.uint16(buffer);
         this.safi = BufferUtils.uint8(buffer);
-        try {
-            parseAfi(buffer, peerInfo);
-        } catch (UnknownHostException ex) {
-            throw new InvalidPacketException(buffer, "Error parsing IP address", ex);
-        } catch (Exception ex) {
-            throw new InvalidPacketException(buffer, "Error parsing packet", ex);
-        }
-    }
 
-    void parseAfi(final ByteBuf buffer, final Optional<PeerInfo> peerInfo) throws Exception {
-        switch (this.afi) {
-            case MultiprotocolReachableNlri.BGP_AFI_IPV6:
-                parseAfi_IPv4IPv6(false, buffer, peerInfo);
-                break;
-            case MultiprotocolReachableNlri.BGP_AFI_IPV4:
-                parseAfi_IPv4IPv6(true, buffer, peerInfo);
-                break;
-            case MultiprotocolReachableNlri.BGP_AFI_BGPLS:
-                LOG.info("MP_UNREACH AFI=bgp-ls SAFI={} is not implemented yet, skipping for now", safi);
-                break;
-            case MultiprotocolReachableNlri.BGP_AFI_L2VPN:
-                LOG.info("EVPN AFI=bgp_afi_l2vpn SAFI={} is not implemented yet, skipping", safi);
-                break;
-            default:
-                LOG.info("MP_UNREACH AFI={} is not implemented yet, skipping", afi);
-                break;
-        }
-    }
-
-    void parseAfi_IPv4IPv6(boolean isIPv4, final ByteBuf buffer, final Optional<PeerInfo> peerInfo) throws Exception {
-        switch (this.safi) {
-            case MultiprotocolReachableNlri.BGP_SAFI_UNICAST:
-                this.withdrawn = MultiprotocolReachableNlri.parseNlriData_IPv4IPv6(isIPv4, buffer, peerInfo);
-                break;
-            case MultiprotocolReachableNlri.BGP_SAFI_NLRI_LABEL:
-                this.withdrawn = MultiprotocolReachableNlri.parseNlriData_LabelIPv4IPv6(isIPv4, buffer, peerInfo, false);
-                break;
-            case MultiprotocolReachableNlri.BGP_SAFI_MPLS:
-                this.vpnWithdrawn = MultiprotocolReachableNlri.parseNlriData_LabelIPv4IPv6(isIPv4, buffer, peerInfo, true);
-                break;
-            default:
-                LOG.info("MP_UNREACH AFI=ipv4/ipv6 ({}) SAFI={} is not implemented yet, skipping for now", isIPv4, this.safi);
+        final List<UpdatePacket.Prefix> prefixes = MultiprotocolReachableNlri.parseNlri("MP_UNREACH", this.afi, this.safi, buffer, flags, peerInfo);
+        if (this.safi == MultiprotocolReachableNlri.BGP_SAFI_MPLS) {
+            this.withdrawn = Collections.emptyList();
+            this.vpnWithdrawn = prefixes;
+        } else {
+            this.withdrawn = prefixes;
+            this.vpnWithdrawn = Collections.emptyList();
         }
     }
 
     @Override
     public void accept(final Visitor visitor) {
         visitor.visit(this);
+    }
+
+    @Override
+    public String toString() {
+        return MoreObjects.toStringHelper(this)
+                .add("afi", this.afi)
+                .add("safi", this.safi)
+                .add("withdrawn", this.withdrawn)
+                .add("vpnWithdrawn", this.vpnWithdrawn)
+                .toString();
     }
 }

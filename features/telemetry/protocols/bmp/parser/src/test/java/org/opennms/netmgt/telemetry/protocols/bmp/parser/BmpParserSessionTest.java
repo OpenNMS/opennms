@@ -1,0 +1,229 @@
+/*
+ * Licensed to The OpenNMS Group, Inc (TOG) under one or more
+ * contributor license agreements.  See the LICENSE.md file
+ * distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * TOG licenses this file to You under the GNU Affero General
+ * Public License Version 3 (the "License") or (at your option)
+ * any later version.  You may not use this file except in
+ * compliance with the License.  You may obtain a copy of the
+ * License at:
+ *
+ *      https://www.gnu.org/licenses/agpl-3.0.txt
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied.  See the License for the specific
+ * language governing permissions and limitations under the
+ * License.
+ */
+package org.opennms.netmgt.telemetry.protocols.bmp.parser;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
+import static org.opennms.netmgt.telemetry.protocols.bmp.parser.BmpPackets.*;
+
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.opennms.core.ipc.sink.api.AsyncDispatcher;
+import org.opennms.netmgt.dnsresolver.api.DnsResolver;
+import org.opennms.netmgt.telemetry.api.receiver.TelemetryMessage;
+import org.opennms.netmgt.telemetry.listeners.TcpParser;
+import org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport;
+
+import com.codahale.metrics.MetricRegistry;
+
+import io.github.resilience4j.bulkhead.Bulkhead;
+import io.netty.buffer.ByteBuf;
+
+public class BmpParserSessionTest {
+
+    private final List<Transport.Message> dispatched = new ArrayList<>();
+    private final List<CompletableFuture<Optional<String>>> lookups = new ArrayList<>();
+
+    private BmpParser parser;
+    private TcpParser.Handler session;
+
+    @Before
+    public void setUp() {
+        final AsyncDispatcher<TelemetryMessage> dispatcher = new AsyncDispatcher<TelemetryMessage>() {
+            @Override
+            public CompletableFuture<DispatchStatus> send(final TelemetryMessage message) {
+                try {
+                    dispatched.add(Transport.Message.parseFrom(message.getBuffer()));
+                } catch (final Exception e) {
+                    throw new RuntimeException(e);
+                }
+                return CompletableFuture.completedFuture(DispatchStatus.DISPATCHED);
+            }
+
+            @Override
+            public int getQueueSize() {
+                return 0;
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+
+        final DnsResolver dnsResolver = new DnsResolver() {
+            @Override
+            public CompletableFuture<Optional<InetAddress>> lookup(final String hostname) {
+                return CompletableFuture.completedFuture(Optional.empty());
+            }
+
+            @Override
+            public CompletableFuture<Optional<String>> reverseLookup(final InetAddress inetAddress) {
+                final CompletableFuture<Optional<String>> lookup = new CompletableFuture<>();
+                lookups.add(lookup);
+                return lookup;
+            }
+        };
+
+        this.parser = new BmpParser("BMP", dispatcher, dnsResolver, Bulkhead.ofDefaults("bmp"), new MetricRegistry());
+        this.parser.setDnsLookupsEnabled(false);
+        this.session = this.parser.accept(new InetSocketAddress("192.0.2.1", 40000), new InetSocketAddress("192.0.2.100", 5000));
+    }
+
+    private void receive(final ByteBuf... messages) throws Exception {
+        final ByteBuf buffer = buf((Object[]) messages);
+        while (buffer.isReadable()) {
+            final int before = buffer.readableBytes();
+            this.session.parse(buffer);
+            if (buffer.readableBytes() == before) {
+                break;
+            }
+        }
+        assertThat(buffer.isReadable(), is(false));
+    }
+
+    private static ByteBuf initiation(final String sysName) {
+        return bmp(INITIATION, buf(u16(2), u16(sysName.length()), sysName.getBytes()));
+    }
+
+    private static ByteBuf statistics(final ByteBuf peerHeader) {
+        return bmp(STATISTICS_REPORT, peerHeader, u32(1), buf(u16(7), u16(8), u64(42)));
+    }
+
+    private static ByteBuf peer() {
+        return peerHeader(PEER_GLOBAL, 0, 0, ip("192.0.2.2"), 65002, "192.0.2.2");
+    }
+
+    private static final ByteBuf IPV6_ROUTE = attr(ATTR_MP_REACH, u16(2), buf(1, 16, ip("2001:db8::1"), 0,
+            u32(7), 32, new byte[]{0x20, 0x01, 0x0d, (byte) 0xb8}));
+
+    @Test
+    public void undecodableMessageDoesNotEndTheSession() throws Exception {
+        // A peer type that does not exist, between two valid messages
+        receive(initiation("first"),
+                bmp(ROUTE_MONITORING, peerHeader(9, 0, 0, ip("192.0.2.2"), 65002, "192.0.2.2")),
+                initiation("second"));
+
+        assertThat(this.dispatched.stream().map(m -> m.getInitiation().getSysName()).collect(Collectors.toList()),
+                contains("first", "second"));
+    }
+
+    @Test
+    public void routeMirroringIsNotForwarded() throws Exception {
+        receive(bmp(6, peer()));
+
+        assertThat(this.dispatched, is(empty()));
+    }
+
+    @Test
+    public void locRibReachesTheTransport() throws Exception {
+        receive(bmp(ROUTE_MONITORING,
+                peerHeader(PEER_LOC_RIB, 0, 0, null, 4200000001L, "10.0.0.1"),
+                update(none(), buf(attr(ATTR_MP_REACH, u16(2), buf(1, 16, ip("2001:db8::1"), 0, 32, new byte[]{0x20, 0x01, 0x0d, (byte) 0xb8}))), none())));
+
+        assertThat(this.dispatched, hasSize(1));
+        final Transport.RouteMonitoringPacket routeMonitoring = this.dispatched.get(0).getRouteMonitoring();
+        assertThat(routeMonitoring.getPeer().getType(), is(Transport.Peer.Type.LOC_RIB_INSTANCE));
+        assertThat(routeMonitoring.getPeer().hasAddress(), is(false));
+        assertThat(Integer.toUnsignedLong(routeMonitoring.getPeer().getAs()), is(4200000001L));
+        assertThat(routeMonitoring.getAttributes(0).getMpReachNrli().getAdvertisedCount(), is(1));
+    }
+
+    @Test
+    public void bgpIdentifierIsLearnedFromPeerUp() throws Exception {
+        final ByteBuf sent = open(23456, "10.0.0.1", capability(65, u32(4200000001L)));
+        final ByteBuf received = open(65002, "192.0.2.2");
+        receive(initiation("router"),
+                peerUp(peer(), ip("192.0.2.1"), sent, received),
+                statistics(peer()));
+
+        assertThat(this.dispatched, hasSize(3));
+        assertThat(this.dispatched.get(0).hasBgpId(), is(false));
+        assertThat(this.dispatched.get(1).getBgpId(), is(BmpParser.address(ip("10.0.0.1"))));
+        assertThat(this.dispatched.get(2).getBgpId(), is(BmpParser.address(ip("10.0.0.1"))));
+        assertThat(Integer.toUnsignedLong(this.dispatched.get(1).getPeerUp().getSendMsg().getAs()), is(4200000001L));
+    }
+
+    @Test
+    public void addPathIsTrackedPerAddressFamily() throws Exception {
+        // Both families in a single capability, the router receives and the peer sends
+        final ByteBuf sent = open(65001, "10.0.0.1", capability(69, u16(1), buf(1, 1), u16(2), buf(1, 1)));
+        final ByteBuf received = open(65002, "192.0.2.2", capability(69, u16(1), buf(1, 2), u16(2), buf(1, 2)));
+        receive(peerUp(peer(), ip("192.0.2.1"), sent, received),
+                bmp(ROUTE_MONITORING, peer(), update(none(), buf(IPV6_ROUTE), none())));
+
+        final Transport.RouteMonitoringPacket.Route route = this.dispatched.get(1).getRouteMonitoring()
+                .getAttributes(0).getMpReachNrli().getAdvertised(0);
+        assertThat(route.getPathId(), is(7L));
+        assertThat(route.getLength(), is(32));
+    }
+
+    @Test
+    public void addPathStateEndsWithThePeer() throws Exception {
+        final ByteBuf sent = open(65001, "10.0.0.1", capability(69, u16(2), buf(1, 1)));
+        final ByteBuf received = open(65002, "192.0.2.2", capability(69, u16(2), buf(1, 2)));
+        receive(peerUp(peer(), ip("192.0.2.1"), sent, received),
+                bmp(PEER_DOWN, peer(), buf(4)),
+                peerUp(peer(), ip("192.0.2.1"), open(65001, "10.0.0.1"), open(65002, "192.0.2.2")),
+                bmp(ROUTE_MONITORING, peer(), update(none(),
+                        buf(attr(ATTR_MP_REACH, u16(2), buf(1, 16, ip("2001:db8::1"), 0, 32, new byte[]{0x20, 0x01, 0x0d, (byte) 0xb8}))), none())));
+
+        final Transport.RouteMonitoringPacket.Route route = this.dispatched.get(3).getRouteMonitoring()
+                .getAttributes(0).getMpReachNrli().getAdvertised(0);
+        assertThat(route.getPathId(), is(0L));
+        assertThat(route.getLength(), is(32));
+    }
+
+    @Test
+    public void messagesStayInOrderWhenLookupsCompleteOutOfOrder() throws Exception {
+        this.parser.setDnsLookupsEnabled(true);
+
+        receive(statistics(peerHeader(PEER_GLOBAL, 0, 0, ip("192.0.2.2"), 65002, "192.0.2.2")),
+                statistics(peerHeader(PEER_GLOBAL, 0, 0, ip("192.0.2.3"), 65003, "192.0.2.3")),
+                statistics(peerHeader(PEER_GLOBAL, 0, 0, ip("192.0.2.4"), 65004, "192.0.2.4")));
+
+        assertThat(this.lookups, hasSize(3));
+        assertThat(this.dispatched, is(empty()));
+
+        // The last lookup answers first, the first one fails
+        this.lookups.get(2).complete(Optional.of("third.example.org"));
+        this.lookups.get(1).complete(Optional.empty());
+        assertThat(this.dispatched, is(empty()));
+        this.lookups.get(0).completeExceptionally(new RuntimeException("lookup failed"));
+
+        assertThat(this.dispatched.stream()
+                        .map(m -> Integer.toUnsignedLong(m.getStatisticsReport().getPeer().getAs()))
+                        .collect(Collectors.toList()),
+                contains(65002L, 65003L, 65004L));
+        assertThat(this.dispatched.get(2).getStatisticsReport().getPeer().getHostname(), is("third.example.org"));
+    }
+}

@@ -29,6 +29,7 @@ import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint32;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint8;
 
 import java.net.InetAddress;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -66,6 +67,8 @@ import com.google.common.base.MoreObjects;
 import io.netty.buffer.ByteBuf;
 
 public class UpdatePacket implements Packet {
+    private static final long AS_TRANS = 23456;
+
     public final Header header;
 
     public final List<Prefix> withdrawRoutes;
@@ -76,7 +79,7 @@ public class UpdatePacket implements Packet {
         this.header = Objects.requireNonNull(header);
 
         this.withdrawRoutes = repeatRemaining(slice(buffer, uint16(buffer)), prefixBuffer -> new Prefix(prefixBuffer, flags, peerInfo));
-        this.pathAttributes = repeatRemaining(slice(buffer, uint16(buffer)), pathAttributeBuffer -> new PathAttribute(pathAttributeBuffer, flags, peerInfo));
+        this.pathAttributes = reconcileFourOctetAs(repeatRemaining(slice(buffer, uint16(buffer)), pathAttributeBuffer -> new PathAttribute(pathAttributeBuffer, flags, peerInfo)), flags);
         this.reachableRoutes = repeatRemaining(buffer, prefixBuffer -> new Prefix(prefixBuffer, flags, peerInfo));
     }
 
@@ -85,31 +88,78 @@ public class UpdatePacket implements Packet {
         visitor.visit(this);
     }
 
+    /**
+     * Folds AS4_PATH and AS4_AGGREGATOR into AS_PATH and AGGREGATOR (RFC 6793), so that consumers
+     * only ever see four-octet AS numbers.
+     */
+    private static List<PathAttribute> reconcileFourOctetAs(final List<PathAttribute> attributes, final PeerFlags flags) {
+        PathAttribute as4Path = null;
+        PathAttribute as4Aggregator = null;
+        PathAttribute aggregator = null;
+        for (final PathAttribute attribute : attributes) {
+            switch (attribute.type) {
+                case AS4_PATH: as4Path = attribute; break;
+                case AS4_AGGREGATOR: as4Aggregator = attribute; break;
+                case AGGREGATOR: aggregator = attribute; break;
+                default: break;
+            }
+        }
+        if (as4Path == null && as4Aggregator == null) {
+            return attributes;
+        }
+
+        // Both are ignored when the aggregator was not set by a two-octet speaker on behalf of a four-octet one
+        final boolean ignore = !flags.legacyASPath
+                || (aggregator != null && ((Aggregator) aggregator.attribute).as != AS_TRANS);
+
+        final List<PathAttribute> result = new ArrayList<>(attributes.size());
+        for (final PathAttribute attribute : attributes) {
+            switch (attribute.type) {
+                case AS4_PATH:
+                case AS4_AGGREGATOR:
+                    break;
+                case AS_PATH:
+                    result.add(ignore || as4Path == null
+                            ? attribute
+                            : new PathAttribute(attribute, AsPath.merge((AsPath) attribute.attribute, (AsPath) as4Path.attribute)));
+                    break;
+                case AGGREGATOR:
+                    result.add(ignore || as4Aggregator == null
+                            ? attribute
+                            : new PathAttribute(attribute, as4Aggregator.attribute));
+                    break;
+                default:
+                    result.add(attribute);
+                    break;
+            }
+        }
+        return result;
+    }
+
     public static class Prefix {
         private static final int BGP_AFI_IPV4 = 1;
         private static final int BGP_SAFI_UNICAST = 1;
+
         public int length;         // uint8
         public InetAddress prefix; // byte[length padded to 8 bits]
         public String labels = "";
         public long pathId = 0;
+        public long distinguisher = 0; // route distinguisher of a VPN route
 
-        public Prefix(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) {
-            final boolean addPathCapabilityEnabled = peerInfo.map(info -> info.isAddPathEnabled(BGP_AFI_IPV4, BGP_SAFI_UNICAST)).orElse(false);
-
-            if (addPathCapabilityEnabled) {
+        public Prefix(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
+            if (peerInfo.map(info -> info.isAddPathEnabled(BGP_AFI_IPV4, BGP_SAFI_UNICAST, flags)).orElse(false)) {
                 this.pathId = uint32(buffer);
             }
 
             this.length = uint8(buffer);
+            if (this.length > 32) {
+                throw new InvalidPacketException(buffer, "Invalid IPv4 prefix length: %d", this.length);
+            }
 
-            // Create a buffer for the address with the size required to hold the full address (depending on the
-            // version) but fill ony the first n bytes. Remaining bytes will be initialized all zero.
-            final byte[] prefix = new byte[flags.addressVersion.map(v -> {switch (v) {
-                case IP_V4: return 4;
-                case IP_V6: return 16;
-                default: throw new IllegalStateException();
-            }})];
+            // NLRI outside of MP_REACH is always IPv4 unicast, whatever the address family of the session
+            final byte[] prefix = new byte[4];
             buffer.readBytes(prefix, 0, (this.length + (8-1)) / 8); // Read n bits padded to the next full byte
+
             this.prefix = InetAddressUtils.getInetAddress(prefix);
         }
 
@@ -154,6 +204,16 @@ public class UpdatePacket implements Packet {
             }
 
             this.attribute = this.type.parse(slice(buffer, this.length), peerFlags, peerInfo);
+        }
+
+        private PathAttribute(final PathAttribute source, final Attribute attribute) {
+            this.optional = source.optional;
+            this.transitive = source.transitive;
+            this.partial = source.partial;
+            this.extended = source.extended;
+            this.type = source.type;
+            this.length = source.length;
+            this.attribute = Objects.requireNonNull(attribute);
         }
 
         public enum Type {
@@ -253,6 +313,18 @@ public class UpdatePacket implements Packet {
                     return new AttrSet(buffer, flags, peerInfo);
                 }
             },
+            AS4_PATH {
+                @Override
+                public Attribute parse(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
+                    return new AsPath(buffer, true);
+                }
+            },
+            AS4_AGGREGATOR {
+                @Override
+                public Attribute parse(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
+                    return new Aggregator(buffer, flags);
+                }
+            },
             UNKNOWN {
                 @Override
                 public Attribute parse(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
@@ -291,6 +363,8 @@ public class UpdatePacket implements Packet {
                     case 14: return MP_REACH_NLRI; // See RFC4760
                     case 15: return MP_UNREACH_NLRI; // See RFC4760
                     case 16: return EXTENDED_COMMUNITIES; // See RFC4360
+                    case 17: return AS4_PATH; // See RFC6793
+                    case 18: return AS4_AGGREGATOR; // See RFC6793
                     case 20: return CONNECTOR_ATTRIBUTE; // See RFC6037
                     case 21: return AS_PATH_LIMIT; // See [draft-ietf-idr-as-pathlimit]
                     case 25: return EXTENDED_V6_COMMUNITIES; // See RFC5701
