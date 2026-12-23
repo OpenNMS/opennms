@@ -72,7 +72,6 @@ import ch.hsr.geohash.GeoHash;
 public class EntityScopeProviderImpl implements EntityScopeProvider {
 
     private static final Set<String> ENTITY_CONTEXTS = Set.of(NODE, ASSET, INTERFACE, SERVICE);
-    private static final Set<String> GLOBAL_CONTEXTS = Set.of(SecureCredentialsVaultScope.CONTEXT);
     private static final List<Scope.ScopeName> SCOPE_NAMES = List.of(Scope.ScopeName.NODE, Scope.ScopeName.INTERFACE, Scope.ScopeName.SERVICE);
 
     @Autowired
@@ -96,6 +95,11 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
     @Override
     public Scope getScopeForScv() {
         return new SecureCredentialsVaultScope(this.scv);
+    }
+
+    /** The scopes that do not depend on an entity. */
+    private Scope globalScopes() {
+        return new FallbackScope(getScopeForScv());
     }
 
     @Override
@@ -192,7 +196,7 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
                         .map(ASSET, "geolocation", (a) -> Optional.ofNullable(a.getGeolocation()).map(Object::toString));
                 scopes.add(assetScope);
 
-                scopes.add(new SecureCredentialsVaultScope(this.scv));
+                scopes.add(globalScopes());
             }
 
             return new FallbackScope(scopes);
@@ -264,7 +268,7 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
                     .map(INTERFACE, "if-description", (i) -> Optional.ofNullable(i.getSnmpInterface()).map(OnmsSnmpInterface::getIfDescr))
                     .map(INTERFACE, "if-name", (i) -> Optional.ofNullable(i.getSnmpInterface()).map(OnmsSnmpInterface::getIfName))
                     .map(INTERFACE, "phy-addr", (i) -> Optional.ofNullable(i.getSnmpInterface()).map(OnmsSnmpInterface::getPhysAddr)),
-                new SecureCredentialsVaultScope(this.scv)
+                globalScopes()
             );
         });
     }
@@ -316,7 +320,7 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
                         scopes.add(mapIpInterfaceKeys(ipInterface));
                     });
 
-            scopes.add(new SecureCredentialsVaultScope(this.scv));
+            scopes.add(globalScopes());
 
             return new FallbackScope(scopes);
         });
@@ -337,7 +341,7 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
             return new FallbackScope(transform(Scope.ScopeName.SERVICE, monitoredService.getMetaData()),
                     new ObjectScope<>(Scope.ScopeName.SERVICE, monitoredService)
                             .map(SERVICE, "name", (s) -> Optional.of(s.getServiceName())),
-                                     new SecureCredentialsVaultScope(this.scv)
+                                     globalScopes()
             );
         });
     }
@@ -364,26 +368,19 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
         private final String serviceName;
         private final Scope entityScope;
         private final Map<ContextKey, Optional<ScopeValue>> values = new ConcurrentHashMap<>();
-        private volatile Boolean nodeExists;
+        private volatile boolean nodeExists;
 
         private KeyedScope(final int nodeId, final InetAddress ipAddress, final String serviceName, final Set<ContextKey> keys) {
             this.nodeId = nodeId;
             this.ipAddress = ipAddress;
             this.serviceName = serviceName;
             this.entityScope = new LazyScope(() -> getScopeForEntities(nodeId, ipAddress, serviceName));
-            // A key in a global context needs the query to learn if the node exists
-            if (keys.stream().anyMatch(key -> !ENTITY_CONTEXTS.contains(key.context))) {
-                load(keys.stream()
-                        .filter(key -> !ENTITY_CONTEXTS.contains(key.context) && !GLOBAL_CONTEXTS.contains(key.context))
-                        .collect(Collectors.toSet()));
+            final Set<ContextKey> metaDataKeys = keys.stream()
+                    .filter(key -> !ENTITY_CONTEXTS.contains(key.context))
+                    .collect(Collectors.toSet());
+            if (!metaDataKeys.isEmpty()) {
+                load(metaDataKeys);
             }
-        }
-
-        private boolean nodeExists() {
-            if (this.nodeExists == null) {
-                load(Set.of());
-            }
-            return this.nodeExists;
         }
 
         @Override
@@ -391,17 +388,15 @@ public class EntityScopeProviderImpl implements EntityScopeProvider {
             if (ENTITY_CONTEXTS.contains(contextKey.context)) {
                 return this.entityScope.get(contextKey);
             }
-            if (GLOBAL_CONTEXTS.contains(contextKey.context) && nodeExists()) {
-                final Optional<ScopeValue> secret = getScopeForScv().get(contextKey);
-                if (secret.isPresent()) {
-                    return secret;
+            if (!this.values.containsKey(contextKey)) {
+                load(Set.of(contextKey));
+            }
+            if (this.nodeExists) {
+                final Optional<ScopeValue> value = globalScopes().get(contextKey);
+                if (value.isPresent()) {
+                    return value;
                 }
             }
-            final Optional<ScopeValue> value = this.values.get(contextKey);
-            if (value != null) {
-                return value;
-            }
-            load(Set.of(contextKey));
             return this.values.get(contextKey);
         }
 
