@@ -9,6 +9,7 @@ import os
 import re
 import json
 from library import libgit
+from library.e2e_selection import e2e_components
 
 path_to_build_components = os.path.join("/tmp", "build-triggers.json")
 path_to_build_trigger_override = os.path.join(
@@ -114,7 +115,8 @@ for change in changed_files:
         add_to_build_list("circleci_configuration")
     elif change.startswith("docs/"):
         add_to_build_list("docs")
-    elif change.startswith("ui/"):
+    elif change.startswith(("ui/", "e2e/")):
+        # e2e/ holds the UI's Playwright tests: like ui/, it needs no Java build
         add_to_build_list("ui")
     else:
         if "merge-foundation/" not in branch_name:
@@ -184,6 +186,8 @@ else:
         "trivy-scan": False,
         "trivy-analyze": False,
         "experimental": False,
+        "e2e": False,
+        "e2e-ui": False,
     }
 
 print("Build Trigger Override Found:", str(build_trigger_override_found))
@@ -397,6 +401,10 @@ if (
 
 if "ui" in git_keywords or "ui" in What_to_build:
     build_mappings["ui"] = True
+
+# an override file may switch the e2e jobs on; otherwise the changed paths decide
+for component, selected in e2e_components(changed_files, build_mappings, git_keywords).items():
+    build_mappings[component] = build_mappings.get(component, False) or selected
 
 with open(output_path, "w", encoding="UTF-8") as file_handler:
     file_handler.write(json.dumps(mappings))
