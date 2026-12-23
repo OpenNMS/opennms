@@ -40,14 +40,17 @@ import org.opennms.netmgt.telemetry.config.api.AdapterDefinition;
 import org.opennms.netmgt.telemetry.protocols.collection.AbstractScriptedCollectionAdapter;
 import org.opennms.netmgt.telemetry.protocols.collection.CollectionSetWithAgent;
 import org.opennms.netmgt.telemetry.protocols.collection.ScriptedCollectionSetBuilder;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionOperations;
 
 import javax.script.ScriptException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.Comparator;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
@@ -71,6 +74,9 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
 
     private String mode;
 
+    /** Targets already reported as unmatched, so a device sending every few seconds logs one WARN. */
+    private final Set<String> unmatchedTargets = ConcurrentHashMap.newKeySet();
+
     public OpenConfigAdapter(AdapterDefinition adapterConfig, MetricRegistry metricRegistry) {
         super(adapterConfig, metricRegistry);
     }
@@ -83,14 +89,16 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
             if (JTI_MODE.equalsIgnoreCase(mode)) {
                 Telemetry.OpenConfigData openConfigData = Telemetry.OpenConfigData.parseFrom(message.getByteArray());
                 String systemId = openConfigData.getSystemId();
-                CollectionAgent agent = getCollectionAgent(messageLog, systemId);
-                return buildCollectionSet(agent, openConfigData, openConfigData.getTimestamp());
+                CollectionAgent agent = getCollectionAgent(messageLog, systemId, false);
+                return buildCollectionSet(agent, messageLog, openConfigData, openConfigData.getTimestamp());
             } else {
                 Gnmi.SubscribeResponse subscribeResponse = Gnmi.SubscribeResponse.parseFrom(message.getByteArray());
                 Gnmi.Notification notification = subscribeResponse.getUpdate();
-                long timeStamp = notification.getTimestamp();
-                CollectionAgent agent = getCollectionAgent(messageLog, null);
-                return buildCollectionSet(agent, subscribeResponse, timeStamp);
+                // gNMI timestamps are nanoseconds since the epoch
+                long timeStamp = TimeUnit.NANOSECONDS.toMillis(notification.getTimestamp());
+                // Devices that dial out share the source address of their NAT gateway, so the prefix target is matched first
+                CollectionAgent agent = getCollectionAgent(messageLog, notification.getPrefix().getTarget(), true);
+                return buildCollectionSet(agent, messageLog, subscribeResponse, timeStamp);
 
             }
         } catch (InvalidProtocolBufferException e) {
@@ -131,8 +139,30 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
     }
 
 
-    private CollectionAgent getCollectionAgent(TelemetryMessageLog messageLog, String systemId) {
+    private CollectionAgent getCollectionAgent(TelemetryMessageLog messageLog, String systemId, boolean targetFirst) {
+        final boolean hasSystemId = !Strings.isNullOrEmpty(systemId);
         CollectionAgent agent = null;
+        if (targetFirst && hasSystemId) {
+            agent = findAgentByTarget(systemId, messageLog.getLocation());
+        }
+        if (agent == null) {
+            agent = findAgentBySourceAddress(messageLog);
+            if (targetFirst && hasSystemId) {
+                warnUnmatchedTarget(systemId, messageLog, agent);
+            }
+        } else if (targetFirst) {
+            unmatchedTargets.remove(messageLog.getLocation() + "/" + systemId);
+        }
+        if (agent == null && !targetFirst && hasSystemId) {
+            // We were unable to build the agent from source address,
+            // try finding a node with a matching label
+            agent = transactionTemplate.execute(status ->
+                    createAgent(Iterables.getFirst(nodeDao.findByLabel(systemId), null)));
+        }
+        return agent;
+    }
+
+    private CollectionAgent findAgentBySourceAddress(TelemetryMessageLog messageLog) {
         try {
             // Match source address to the interface.
             final InetAddress inetAddress = InetAddress.getByName(messageLog.getSourceAddress());
@@ -140,32 +170,62 @@ public class OpenConfigAdapter extends AbstractScriptedCollectionAdapter {
             if (nodeId.isPresent()) {
                 // NOTE: This will throw a IllegalArgumentException if the
                 // nodeId/inetAddress pair does not exist in the database
-                agent = collectionAgentFactory.createCollectionAgent(Integer.toString(nodeId.get()), inetAddress);
+                return collectionAgentFactory.createCollectionAgent(Integer.toString(nodeId.get()), inetAddress);
             }
         } catch (UnknownHostException e) {
             LOG.debug("Could not convert resolve from source address: {}", messageLog.getSourceAddress());
         }
-
-        if (agent == null && !Strings.isNullOrEmpty(systemId)) {
-            // We were unable to build the agent from source address,
-            // try finding a node with a matching label
-            agent = transactionTemplate.execute(new TransactionCallback<CollectionAgent>() {
-                @Override
-                public CollectionAgent doInTransaction(TransactionStatus status) {
-
-                    final OnmsNode node = Iterables.getFirst(nodeDao.findByLabel(systemId), null);
-                    if (node != null) {
-                        final OnmsIpInterface primaryInterface = node.getPrimaryInterface();
-                        return collectionAgentFactory.createCollectionAgent(primaryInterface);
-                    }
-                    return null;
-                }
-            });
-        }
-        return agent;
+        return null;
     }
 
-    private Stream<CollectionSetWithAgent> buildCollectionSet(CollectionAgent collectionAgent, Object response, long timeStamp) {
+    /** Matches the target to a node label, then to a foreign ID, at the location of the listener. */
+    private CollectionAgent findAgentByTarget(String target, String location) {
+        return transactionTemplate.execute(status -> {
+            OnmsNode node = Iterables.getFirst(nodeDao.findByLabelForLocation(target, location), null);
+            if (node == null) {
+                node = Iterables.getFirst(nodeDao.findByForeignIdForLocation(target, location), null);
+            }
+            return createAgent(node);
+        });
+    }
+
+    private void warnUnmatchedTarget(String target, TelemetryMessageLog messageLog, CollectionAgent fallback) {
+        final String location = messageLog.getLocation();
+        if (!unmatchedTargets.add(location + "/" + target)) {
+            return;
+        }
+        if (fallback != null) {
+            LOG.warn("No node at location {} with an IP interface has label or foreign ID '{}'. Storing its data on node {}, which owns the source address {}.",
+                    location, target, fallback.getNodeId(), messageLog.getSourceAddress());
+        } else {
+            LOG.warn("No node at location {} with an IP interface has label or foreign ID '{}', and no node owns the source address {}. Dropping its data.",
+                    location, target, messageLog.getSourceAddress());
+        }
+    }
+
+    /** Uses the SNMP primary interface, else a managed one, so nodes without SNMP still match. */
+    private CollectionAgent createAgent(OnmsNode node) {
+        if (node == null) {
+            return null;
+        }
+        OnmsIpInterface ipInterface = node.getPrimaryInterface();
+        if (ipInterface == null) {
+            ipInterface = node.getIpInterfaces().stream()
+                    .filter(Objects::nonNull)
+                    .min(Comparator.comparing(OnmsIpInterface::isManaged).reversed()
+                            .thenComparing(OnmsIpInterface::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .orElse(null);
+        }
+        return ipInterface != null ? collectionAgentFactory.createCollectionAgent(ipInterface) : null;
+    }
+
+    private Stream<CollectionSetWithAgent> buildCollectionSet(CollectionAgent collectionAgent, TelemetryMessageLog messageLog,
+                                                              Object response, long timeStamp) {
+        if (collectionAgent == null) {
+            LOG.debug("No node found for source address {} at location {}, dropping the message",
+                    messageLog.getSourceAddress(), messageLog.getLocation());
+            return Stream.empty();
+        }
         final ScriptedCollectionSetBuilder builder = getCollectionBuilder();
         if (builder == null) {
             LOG.error("Error compiling script '{}'. See logs for details.", this.getScript());
