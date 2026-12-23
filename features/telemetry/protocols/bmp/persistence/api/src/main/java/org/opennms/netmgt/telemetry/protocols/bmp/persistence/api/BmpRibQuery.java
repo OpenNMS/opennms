@@ -21,7 +21,9 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.persistence.api;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Reads the stored state of monitored routers, their peers and routes.
@@ -55,6 +57,19 @@ public interface BmpRibQuery {
         public int offset = 0;
     }
 
+    class NlriFilter {
+        /** The name of the address family, such as evpn or ls-link */
+        public String family;
+        public Long peerId;
+        public Long routerId;
+        public Integer nodeId;
+        public Integer rib;
+        /** Fields the entries must have with exactly these values */
+        public Map<String, String> match = new LinkedHashMap<>();
+        public int limit = 100;
+        public int offset = 0;
+    }
+
     enum ChurnBy {
         PREFIX, ORIGIN_AS, PEER
     }
@@ -74,6 +89,12 @@ public interface BmpRibQuery {
      * @throws IllegalArgumentException if the prefix of the filter is not an address or prefix
      */
     List<BmpRouteState> findRoutes(RouteFilter filter);
+
+    /** The entries of the address families that are not made of prefixes, such as EVPN and BGP-LS. */
+    List<BmpNlriState> findNlri(NlriFilter filter);
+
+    /** The number of stored entries of each such address family. */
+    Map<String, Long> countNlri();
 
     /** The changes to routes, newest first. Empty unless the persisting adapter keeps the history. */
     List<BmpRouteState> findRouteHistory(RouteFilter filter);

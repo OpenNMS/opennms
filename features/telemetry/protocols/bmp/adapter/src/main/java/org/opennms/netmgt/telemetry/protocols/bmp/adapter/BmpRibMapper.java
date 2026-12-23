@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -134,6 +135,34 @@ final class BmpRibMapper {
                 withdrawn.addAll(attribute.getMpUnreachNrli().getVpnWithdrawnList());
             }
         }
+
+        // The address families that are not made of prefixes, each mapped by its own class
+        final List<BmpRibOperation> announcedEntries = new ArrayList<>();
+        final BmpPathAttributes[] entryAttributes = new BmpPathAttributes[1];
+        final BmpAddressFamily.Entries entries = new BmpAddressFamily.Entries() {
+            @Override
+            public void announced(final String family, final byte[] key, final long pathId, final Map<String, Object> data) {
+                if (entryAttributes[0] == null) {
+                    entryAttributes[0] = attributes(routeMonitoring);
+                }
+                announcedEntries.add(new BmpRibOperation.NlriAnnounced(received, peer, rib, family, key, pathId, data, entryAttributes[0]));
+            }
+
+            @Override
+            public void withdrawn(final String family, final byte[] key, final long pathId) {
+                operations.add(new BmpRibOperation.NlriWithdrawn(received, peer, rib, family, key, pathId));
+            }
+        };
+        for (final Transport.RouteMonitoringPacket.PathAttribute attribute : routeMonitoring.getAttributesList()) {
+            for (final BmpAddressFamily family : BmpAddressFamily.ALL) {
+                if (attribute.hasMpUnreachNrli()) {
+                    family.withdrawn(attribute.getMpUnreachNrli(), entries);
+                } else if (attribute.hasMpReachNrli()) {
+                    family.announced(attribute.getMpReachNrli(), routeMonitoring, entries);
+                }
+            }
+        }
+        operations.addAll(announcedEntries);
 
         for (final Transport.RouteMonitoringPacket.Route route : withdrawn) {
             operations.add(new BmpRibOperation.RouteWithdrawn(received, peer, rib, route.getDistinguisher(), address(route.getPrefix()), route.getLength(), route.getPathId()));

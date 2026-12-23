@@ -24,6 +24,7 @@ package org.opennms.netmgt.telemetry.protocols.bmp.persistence.impl;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 
 import java.net.InetAddress;
@@ -32,7 +33,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -43,6 +46,7 @@ import org.junit.runner.RunWith;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.utils.InetAddressUtils;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpNlriState;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPathAttributes;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPeerKey;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibOperation;
@@ -416,5 +420,60 @@ public class JdbcBmpRibStoreIT {
 
         this.store.maintainRouteHistory(Duration.ofDays(7));
         assertThat(this.jdbc.queryForObject(partitions, Integer.class), greaterThanOrEqualTo(4));
+    }
+
+    private static Map<String, Object> fields(final Object... keysAndValues) {
+        final Map<String, Object> fields = new LinkedHashMap<>();
+        for (int i = 0; i < keysAndValues.length; i += 2) {
+            fields.put((String) keysAndValues[i], keysAndValues[i + 1]);
+        }
+        return fields;
+    }
+
+    private static BmpRibOperation entry(final String family, final int key, final Map<String, Object> fields) {
+        return new BmpRibOperation.NlriAnnounced(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_POST_POLICY, family, new byte[]{(byte) key}, 0, fields, attributes(65002));
+    }
+
+    private List<BmpNlriState> entries(final String family, final String... match) {
+        final BmpRibQuery.NlriFilter filter = new BmpRibQuery.NlriFilter();
+        filter.family = family;
+        for (int i = 0; i < match.length; i += 2) {
+            filter.match.put(match[i], match[i + 1]);
+        }
+        return this.query.findNlri(filter);
+    }
+
+    @Test
+    public void entriesOfOtherAddressFamilies() {
+        apply(entry("evpn", 1, fields("type", 2, "mac", "00:1b:21:3c:4d:5e", "ip", "10.1.1.5", "vni", 10100, "esi", null)),
+                entry("evpn", 2, fields("type", 5, "prefix", "10.9.8.0/24", "l3vni", 5000)),
+                entry("ls-node", 1, fields("igpRouterId", "0000.0000.0001", "name", "pe\"1\"")));
+
+        assertThat(this.query.countNlri(), is(fields("evpn", 2L, "ls-node", 1L)));
+
+        final List<BmpNlriState> evpn = entries("evpn");
+        assertThat(evpn, hasSize(2));
+        assertThat(evpn.get(0).data, is(fields("ip", "10.1.1.5", "mac", "00:1b:21:3c:4d:5e", "type", 2L, "vni", 10100L)));
+        assertThat(evpn.get(0).rib, is("adj-rib-in-post-policy"));
+        assertThat(evpn.get(0).peerAddress, is("192.0.2.2"));
+        assertThat(evpn.get(0).localPref, is(100L));
+
+        // Found by the value of a field, whether it is stored as a number or as a string
+        assertThat(entries("evpn", "mac", "00:1b:21:3c:4d:5e"), hasSize(1));
+        assertThat(entries("evpn", "vni", "10100"), hasSize(1));
+        assertThat(entries("evpn", "vni", "10100", "type", "5"), hasSize(0));
+        assertThat(entries(null, "name", "pe\"1\"").get(0).family, is("ls-node"));
+
+        // Announced again, the entry is replaced
+        apply(entry("evpn", 1, fields("type", 2, "mac", "00:1b:21:3c:4d:5e", "vni", 10200)));
+        assertThat(entries("evpn", "vni", "10100"), hasSize(0));
+        assertThat(entries("evpn", "vni", "10200"), hasSize(1));
+
+        apply(new BmpRibOperation.NlriWithdrawn(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_POST_POLICY, "evpn", new byte[]{1}, 0));
+        assertThat(entries("evpn"), hasSize(1));
+
+        // The end of the peer session ends what its RIBs held, of every family
+        apply(new BmpRibOperation.PeerDown(NOW, PEER, "gone"));
+        assertThat(this.query.countNlri().isEmpty(), is(true));
     }
 }

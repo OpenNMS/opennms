@@ -35,6 +35,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -51,6 +52,7 @@ import java.util.stream.Collectors;
 import javax.sql.DataSource;
 
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpChurn;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpNlriState;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPathAttributes;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPeerKey;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPeerState;
@@ -66,6 +68,7 @@ import org.slf4j.LoggerFactory;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import com.google.common.io.BaseEncoding;
 import com.google.common.util.concurrent.Striped;
 
 /**
@@ -78,6 +81,9 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
     // How long an attribute set is assumed to be stored without asking the database. The row is
     // refreshed when this expires, and removeUnusedPathAttributes() must keep anything younger.
     static final Duration ATTRIBUTES_REFRESH = Duration.ofHours(1);
+
+    // The tables that hold what is in the RIBs of a peer
+    private static final String[] RIB_TABLES = {"bmp_routes", "bmp_nlri"};
 
     private static final DateTimeFormatter PARTITION_SUFFIX = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final String PARTITION_PREFIX = "bmp_route_history_p";
@@ -194,6 +200,87 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         }
     }
 
+    private static final class NlriKey {
+        private final long peerId;
+        private final int rib;
+        private final String family;
+        private final byte[] key;
+        private final long pathId;
+
+        private NlriKey(final long peerId, final int rib, final String family, final byte[] key, final long pathId) {
+            this.peerId = peerId;
+            this.rib = rib;
+            this.family = family;
+            this.key = key;
+            this.pathId = pathId;
+        }
+
+        @Override
+        public boolean equals(final Object o) {
+            if (this == o) return true;
+            if (!(o instanceof NlriKey)) return false;
+            final NlriKey that = (NlriKey) o;
+            return this.peerId == that.peerId && this.rib == that.rib && this.pathId == that.pathId
+                    && this.family.equals(that.family) && Arrays.equals(this.key, that.key);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(this.peerId, this.rib, this.family, this.pathId) + Arrays.hashCode(this.key);
+        }
+    }
+
+    private static final class NlriChange {
+        private final NlriKey key;
+        private final Instant timestamp;
+        private final Map<String, Object> data;
+        private final BmpPathAttributes attributes; // null for a withdraw
+
+        private NlriChange(final NlriKey key, final Instant timestamp, final Map<String, Object> data, final BmpPathAttributes attributes) {
+            this.key = key;
+            this.timestamp = timestamp;
+            this.data = data;
+            this.attributes = attributes;
+        }
+    }
+
+    /** The fields of an entry as a JSON object. Null values are left out. */
+    static String json(final Map<String, Object> data) {
+        final StringBuilder json = new StringBuilder("{");
+        for (final Map.Entry<String, Object> entry : data.entrySet()) {
+            final Object value = entry.getValue();
+            if (value == null) {
+                continue;
+            }
+            if (json.length() > 1) {
+                json.append(',');
+            }
+            jsonString(json, entry.getKey());
+            json.append(':');
+            if (value instanceof Number || value instanceof Boolean) {
+                json.append(value);
+            } else {
+                jsonString(json, value.toString());
+            }
+        }
+        return json.append('}').toString();
+    }
+
+    private static void jsonString(final StringBuilder json, final String value) {
+        json.append('"');
+        for (int i = 0; i < value.length(); i++) {
+            final char c = value.charAt(i);
+            if (c == '"' || c == '\\') {
+                json.append('\\').append(c);
+            } else if (c < 0x20) {
+                json.append(String.format("\\u%04x", (int) c));
+            } else {
+                json.append(c);
+            }
+        }
+        json.append('"');
+    }
+
     /**
      * The operations of one transaction. Consecutive route changes are collected and written together.
      */
@@ -204,6 +291,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         // The last change of a route wins: a statement can not touch the same row twice
         private final Map<RouteKey, RouteChange> routes = new LinkedHashMap<>();
         private final List<RouteChange> changes = new ArrayList<>();
+        private final Map<NlriKey, NlriChange> nlri = new LinkedHashMap<>();
 
         // Sorted, so that concurrent transactions lock shared attribute rows in the same order
         private final Map<UUID, BmpPathAttributes> attributes = new TreeMap<>();
@@ -234,6 +322,21 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 final BmpRibOperation.RouteWithdrawn route = (BmpRibOperation.RouteWithdrawn) operation;
                 final RouteKey key = new RouteKey(this.peerId(route.peer, route.timestamp), route.rib, route.distinguisher, route.prefix, route.length, route.pathId);
                 this.route(new RouteChange(key, route.timestamp, null, null));
+
+            } else if (operation instanceof BmpRibOperation.NlriAnnounced) {
+                final BmpRibOperation.NlriAnnounced announced = (BmpRibOperation.NlriAnnounced) operation;
+                final NlriKey key = new NlriKey(this.peerId(announced.peer, announced.timestamp), announced.rib, announced.family, announced.key, announced.pathId);
+                this.nlri.remove(key);
+                this.nlri.put(key, new NlriChange(key, announced.timestamp, announced.data, announced.attributes));
+                if (JdbcBmpRibStore.this.storedAttributes.getIfPresent(announced.attributes.hash) == null) {
+                    this.attributes.put(announced.attributes.hash, announced.attributes);
+                }
+
+            } else if (operation instanceof BmpRibOperation.NlriWithdrawn) {
+                final BmpRibOperation.NlriWithdrawn withdrawn = (BmpRibOperation.NlriWithdrawn) operation;
+                final NlriKey key = new NlriKey(this.peerId(withdrawn.peer, withdrawn.timestamp), withdrawn.rib, withdrawn.family, withdrawn.key, withdrawn.pathId);
+                this.nlri.remove(key);
+                this.nlri.put(key, new NlriChange(key, withdrawn.timestamp, null, null));
 
             } else {
                 // Anything else must see the route changes before it, and be seen by those after it
@@ -397,9 +500,16 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             JdbcBmpRibStore.this.peerIds.put(key, id);
 
             // The router sends the whole table again after a session was established
-            try (PreparedStatement statement = this.connection.prepareStatement("DELETE FROM bmp_routes WHERE peer_id = ?")) {
-                statement.setLong(1, id);
-                statement.executeUpdate();
+            this.forget(id);
+        }
+
+        /** Removes what the RIBs of a peer were known to hold. */
+        private void forget(final long peerId) throws SQLException {
+            for (final String table : RIB_TABLES) {
+                try (PreparedStatement statement = this.connection.prepareStatement("DELETE FROM " + table + " WHERE peer_id = ?")) {
+                    statement.setLong(1, peerId);
+                    statement.executeUpdate();
+                }
             }
         }
 
@@ -412,15 +522,13 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 statement.setLong(3, id);
                 statement.executeUpdate();
             }
-            try (PreparedStatement statement = this.connection.prepareStatement("DELETE FROM bmp_routes WHERE peer_id = ?")) {
-                statement.setLong(1, id);
-                statement.executeUpdate();
-            }
+            this.forget(id);
         }
 
         private void flush() throws SQLException {
             this.flushAttributes();
             this.flushRoutes();
+            this.flushNlri();
             this.flushHistory();
 
             if (!this.seenRouters.isEmpty()) {
@@ -503,15 +611,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             }
 
             if (!announced.isEmpty()) {
-                // A peer that announces routes is up. Its row may say otherwise after the BMP session
-                // was lost and came back, as the peer is then known by its cached id, in this or
-                // another system that writes.
-                try (PreparedStatement statement = this.connection.prepareStatement(
-                        "UPDATE bmp_peers SET up = true, last_up = ?, down_reason = NULL WHERE NOT up AND id = ANY(?)")) {
-                    statement.setTimestamp(1, Timestamp.from(this.lastSeen));
-                    statement.setArray(2, this.connection.createArrayOf("int8", announced.stream().map(c -> c.key.peerId).distinct().toArray()));
-                    statement.executeUpdate();
-                }
+                this.markUp(announced.stream().map(c -> c.key.peerId).distinct().toArray());
 
                 try (PreparedStatement statement = this.connection.prepareStatement(
                         "INSERT INTO bmp_routes (peer_id, rib, distinguisher, prefix, path_id, labels, attributes, origin_as, updated)"
@@ -530,6 +630,69 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                     statement.setArray(7, this.array("uuid", announced, c -> c.attributes.hash));
                     statement.setArray(8, this.array("int8", announced, c -> c.attributes.originAs));
                     statement.setArray(9, this.array("timestamptz", announced, c -> Timestamp.from(c.timestamp)));
+                    statement.executeUpdate();
+                }
+            }
+        }
+
+        /**
+         * A peer that announces routes is up. Its row may say otherwise after the BMP session was
+         * lost and came back, as the peer is then known by its cached id, in this or another
+         * system that writes.
+         */
+        private void markUp(final Object[] peerIds) throws SQLException {
+            try (PreparedStatement statement = this.connection.prepareStatement(
+                    "UPDATE bmp_peers SET up = true, last_up = ?, down_reason = NULL WHERE NOT up AND id = ANY(?)")) {
+                statement.setTimestamp(1, Timestamp.from(this.lastSeen));
+                statement.setArray(2, this.connection.createArrayOf("int8", peerIds));
+                statement.executeUpdate();
+            }
+        }
+
+        private void flushNlri() throws SQLException {
+            if (this.nlri.isEmpty()) {
+                return;
+            }
+            final List<NlriChange> withdrawn = new ArrayList<>();
+            final List<NlriChange> announced = new ArrayList<>();
+            for (final NlriChange change : this.nlri.values()) {
+                (change.attributes == null ? withdrawn : announced).add(change);
+            }
+            this.nlri.clear();
+
+            if (!withdrawn.isEmpty()) {
+                try (PreparedStatement statement = this.connection.prepareStatement(
+                        "DELETE FROM bmp_nlri n"
+                                + // Keys are sent in hexadecimal: the driver has no arrays of bytea
+                                " USING unnest(?::int8[], ?::int2[], ?::text[], ?::text[], ?::int8[]) AS d(peer_id, rib, family, key, path_id)"
+                                + " WHERE n.peer_id = d.peer_id AND n.rib = d.rib AND n.family = d.family AND n.key = decode(d.key, 'hex') AND n.path_id = d.path_id")) {
+                    statement.setArray(1, this.array("int8", withdrawn, c -> c.key.peerId));
+                    statement.setArray(2, this.array("int2", withdrawn, c -> (short) c.key.rib));
+                    statement.setArray(3, this.array("text", withdrawn, c -> c.key.family));
+                    statement.setArray(4, this.array("text", withdrawn, c -> BaseEncoding.base16().encode(c.key.key)));
+                    statement.setArray(5, this.array("int8", withdrawn, c -> c.key.pathId));
+                    statement.executeUpdate();
+                }
+            }
+
+            if (!announced.isEmpty()) {
+                this.markUp(announced.stream().map(c -> c.key.peerId).distinct().toArray());
+
+                try (PreparedStatement statement = this.connection.prepareStatement(
+                        "INSERT INTO bmp_nlri (peer_id, rib, family, key, path_id, data, attributes, updated)"
+                                + " SELECT n.peer_id, n.rib, n.family, decode(n.key, 'hex'), n.path_id, n.data::jsonb, n.attributes, n.updated"
+                                + " FROM unnest(?::int8[], ?::int2[], ?::text[], ?::text[], ?::int8[], ?::text[], ?::uuid[], ?::timestamptz[])"
+                                + " AS n(peer_id, rib, family, key, path_id, data, attributes, updated)"
+                                + " ON CONFLICT (peer_id, rib, family, key, path_id) DO UPDATE SET"
+                                + " data = EXCLUDED.data, attributes = EXCLUDED.attributes, updated = EXCLUDED.updated")) {
+                    statement.setArray(1, this.array("int8", announced, c -> c.key.peerId));
+                    statement.setArray(2, this.array("int2", announced, c -> (short) c.key.rib));
+                    statement.setArray(3, this.array("text", announced, c -> c.key.family));
+                    statement.setArray(4, this.array("text", announced, c -> BaseEncoding.base16().encode(c.key.key)));
+                    statement.setArray(5, this.array("int8", announced, c -> c.key.pathId));
+                    statement.setArray(6, this.array("text", announced, c -> json(c.data)));
+                    statement.setArray(7, this.array("uuid", announced, c -> c.attributes.hash));
+                    statement.setArray(8, this.array("timestamptz", announced, c -> Timestamp.from(c.timestamp)));
                     statement.executeUpdate();
                 }
             }
@@ -573,10 +736,12 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
      * @param routerCondition the condition on bmp_peers.router_id, with one parameter
      */
     private static void resetPeers(final Connection connection, final String routerCondition, final Object routers, final Instant timestamp) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "DELETE FROM bmp_routes WHERE peer_id IN (SELECT id FROM bmp_peers WHERE router_id " + routerCondition + ")")) {
-            statement.setObject(1, routers);
-            statement.executeUpdate();
+        for (final String table : RIB_TABLES) {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "DELETE FROM " + table + " WHERE peer_id IN (SELECT id FROM bmp_peers WHERE router_id " + routerCondition + ")")) {
+                statement.setObject(1, routers);
+                statement.executeUpdate();
+            }
         }
         try (PreparedStatement statement = connection.prepareStatement(
                 "UPDATE bmp_peers SET up = false, last_down = ?, down_reason = 'BMP session ended' WHERE up AND router_id " + routerCondition)) {
@@ -647,7 +812,8 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         try (Connection connection = this.dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "DELETE FROM bmp_path_attributes a WHERE a.last_seen < ?"
-                             + " AND NOT EXISTS (SELECT 1 FROM bmp_routes r WHERE r.attributes = a.hash)")) {
+                             + " AND NOT EXISTS (SELECT 1 FROM bmp_routes r WHERE r.attributes = a.hash)"
+                             + " AND NOT EXISTS (SELECT 1 FROM bmp_nlri n WHERE n.attributes = a.hash)")) {
             statement.setTimestamp(1, Timestamp.from(Instant.now().minus(age)));
             return statement.executeUpdate();
         } catch (final SQLException e) {
@@ -1051,6 +1217,116 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                         + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions))
                         + " ORDER BY " + order + " LIMIT ? OFFSET ?",
                 parameters, resultSet -> route(resultSet, false));
+    }
+
+    @Override
+    public List<BmpNlriState> findNlri(final NlriFilter filter) {
+        final List<Object> parameters = new ArrayList<>();
+        final List<String> conditions = new ArrayList<>();
+        if (filter.family != null) {
+            conditions.add("t.family = ?");
+            parameters.add(filter.family);
+        }
+        if (filter.peerId != null) {
+            conditions.add("t.peer_id = ?");
+            parameters.add(filter.peerId);
+        }
+        if (filter.routerId != null) {
+            conditions.add("p.router_id = ?");
+            parameters.add(filter.routerId);
+        }
+        if (filter.nodeId != null) {
+            conditions.add("r.node_id = ?");
+            parameters.add(filter.nodeId);
+        }
+        if (filter.rib != null) {
+            conditions.add("t.rib = ?");
+            parameters.add(filter.rib);
+        }
+        for (final Map.Entry<String, String> match : filter.match.entrySet()) {
+            // A field holds a number or a string, and the filter does not know which
+            final String text = json(Collections.singletonMap(match.getKey(), match.getValue()));
+            Object number = null;
+            try {
+                number = Long.valueOf(match.getValue());
+            } catch (final NumberFormatException e) {
+                // Compared as a string only
+            }
+            if (number != null) {
+                conditions.add("(t.data @> ?::jsonb OR t.data @> ?::jsonb)");
+                parameters.add(text);
+                parameters.add(json(Collections.singletonMap(match.getKey(), number)));
+            } else {
+                conditions.add("t.data @> ?::jsonb");
+                parameters.add(text);
+            }
+        }
+        parameters.add(filter.limit);
+        parameters.add(filter.offset);
+
+        return this.query("SELECT t.peer_id, t.rib, t.family, t.path_id, t.updated,"
+                        + " host(p.address) AS peer_address, p.peer_type, p.asn AS peer_asn, p.router_id, r.name AS router_name, r.node_id,"
+                        + " a.origin, a.as_path, host(a.next_hop) AS next_hop, a.med, a.local_pref, a.communities, a.ext_communities,"
+                        + " a.large_communities, a.cluster_list, host(a.originator_id) AS originator_id,"
+                        + " ARRAY(SELECT e.key FROM jsonb_each(t.data) e ORDER BY e.key) AS data_keys,"
+                        + " ARRAY(SELECT e.value #>> '{}' FROM jsonb_each(t.data) e ORDER BY e.key) AS data_values,"
+                        + " ARRAY(SELECT jsonb_typeof(e.value) FROM jsonb_each(t.data) e ORDER BY e.key) AS data_types"
+                        + " FROM bmp_nlri t" + ROUTE_JOINS
+                        + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions))
+                        + " ORDER BY t.family, t.peer_id, t.rib, t.key LIMIT ? OFFSET ?",
+                parameters, JdbcBmpRibStore::nlri);
+    }
+
+    private static BmpNlriState nlri(final ResultSet resultSet) throws SQLException {
+        final BmpNlriState nlri = new BmpNlriState();
+        nlri.peerId = resultSet.getLong("peer_id");
+        nlri.peerAddress = resultSet.getInt("peer_type") == 3 ? null : resultSet.getString("peer_address");
+        nlri.peerAsn = bigint(resultSet, "peer_asn");
+        nlri.routerId = resultSet.getLong("router_id");
+        nlri.routerName = resultSet.getString("router_name");
+        nlri.nodeId = integer(resultSet, "node_id");
+        final int rib = resultSet.getInt("rib");
+        nlri.rib = rib >= 0 && rib < RIB_NAMES.length ? RIB_NAMES[rib] : Integer.toString(rib);
+        nlri.family = resultSet.getString("family");
+        nlri.pathId = resultSet.getLong("path_id");
+        nlri.updated = millis(resultSet, "updated");
+        nlri.origin = resultSet.getString("origin");
+        nlri.asPath = resultSet.getString("as_path");
+        nlri.nextHop = resultSet.getString("next_hop");
+        nlri.med = bigint(resultSet, "med");
+        nlri.localPref = bigint(resultSet, "local_pref");
+        nlri.communities = resultSet.getString("communities");
+        nlri.extCommunities = resultSet.getString("ext_communities");
+        nlri.largeCommunities = resultSet.getString("large_communities");
+        nlri.clusterList = resultSet.getString("cluster_list");
+        nlri.originatorId = resultSet.getString("originator_id");
+
+        final String[] keys = (String[]) resultSet.getArray("data_keys").getArray();
+        final String[] values = (String[]) resultSet.getArray("data_values").getArray();
+        final String[] types = (String[]) resultSet.getArray("data_types").getArray();
+        nlri.data = new LinkedHashMap<>();
+        for (int i = 0; i < keys.length; i++) {
+            Object value = values[i];
+            if ("number".equals(types[i])) {
+                try {
+                    value = Long.valueOf(values[i]);
+                } catch (final NumberFormatException e) {
+                    value = Double.valueOf(values[i]);
+                }
+            } else if ("boolean".equals(types[i])) {
+                value = Boolean.valueOf(values[i]);
+            }
+            nlri.data.put(keys[i], value);
+        }
+        return nlri;
+    }
+
+    @Override
+    public Map<String, Long> countNlri() {
+        final Map<String, Long> counts = new TreeMap<>();
+        this.query("SELECT family, count(*) AS entries FROM bmp_nlri GROUP BY family", Collections.emptyList(),
+                resultSet -> counts.put(resultSet.getString("family"), resultSet.getLong("entries")));
+        return counts;
     }
 
     @Override

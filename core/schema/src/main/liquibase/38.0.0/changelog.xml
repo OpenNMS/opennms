@@ -131,6 +131,29 @@
         </sql>
     </changeSet>
 
+    <changeSet author="mmassengill" id="38.0.0-bmp-nlri">
+        <sql>
+            -- What monitored RIBs hold of the address families that are not made of prefixes, such
+            -- as EVPN routes and the nodes, links and prefixes of BGP-LS. An entry is identified by
+            -- the key its family gives it, and its fields are kept as its family names them, so
+            -- that another family needs no table of its own. A withdrawn entry is deleted.
+            CREATE TABLE bmp_nlri (
+                peer_id    bigint NOT NULL REFERENCES bmp_peers (id) ON DELETE CASCADE,
+                rib        smallint NOT NULL,
+                family     text NOT NULL,
+                key        bytea NOT NULL,
+                path_id    bigint NOT NULL DEFAULT 0,
+                data       jsonb NOT NULL,
+                attributes uuid NOT NULL,
+                updated    timestamptz NOT NULL,
+                PRIMARY KEY (peer_id, rib, family, key, path_id)
+            );
+            CREATE INDEX bmp_nlri_family_idx ON bmp_nlri (family);
+            -- Finds entries by the value of any of their fields
+            CREATE INDEX bmp_nlri_data_idx ON bmp_nlri USING gin (data jsonb_path_ops);
+        </sql>
+    </changeSet>
+
     <changeSet author="mmassengill" id="38.0.0-bmp-route-history">
         <sql>
             -- Every change to bmp_routes, when the persisting adapter is set to keep history.

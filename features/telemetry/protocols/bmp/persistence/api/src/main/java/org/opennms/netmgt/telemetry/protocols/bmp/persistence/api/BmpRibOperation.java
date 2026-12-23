@@ -23,6 +23,7 @@ package org.opennms.netmgt.telemetry.protocols.bmp.persistence.api;
 
 import java.net.InetAddress;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -208,6 +209,62 @@ public abstract class BmpRibOperation {
             this.distinguisher = distinguisher;
             this.prefix = Objects.requireNonNull(prefix);
             this.length = length;
+            this.pathId = pathId;
+        }
+
+        @Override
+        public BmpRouterKey router() {
+            return this.peer.router;
+        }
+    }
+
+    /**
+     * An entry of an address family that is not made of prefixes was announced, such as an EVPN route
+     * or a node of a link-state database. Stored as it is given: supporting another address family
+     * takes a name for it and the fields it has, and no change to the store.
+     */
+    public static final class NlriAnnounced extends BmpRibOperation {
+        public final BmpPeerKey peer;
+        public final int rib;
+        public final String family;
+        /** What identifies the entry within its family, the same in its withdrawal */
+        public final byte[] key;
+        public final long pathId;
+        /** The fields of the entry by name. Values are strings, numbers or booleans; null values are left out. */
+        public final Map<String, Object> data;
+        public final BmpPathAttributes attributes;
+
+        public NlriAnnounced(final Instant timestamp, final BmpPeerKey peer, final int rib, final String family, final byte[] key,
+                             final long pathId, final Map<String, Object> data, final BmpPathAttributes attributes) {
+            super(timestamp);
+            this.peer = Objects.requireNonNull(peer);
+            this.rib = rib;
+            this.family = Objects.requireNonNull(family);
+            this.key = Objects.requireNonNull(key);
+            this.pathId = pathId;
+            this.data = Objects.requireNonNull(data);
+            this.attributes = Objects.requireNonNull(attributes);
+        }
+
+        @Override
+        public BmpRouterKey router() {
+            return this.peer.router;
+        }
+    }
+
+    public static final class NlriWithdrawn extends BmpRibOperation {
+        public final BmpPeerKey peer;
+        public final int rib;
+        public final String family;
+        public final byte[] key;
+        public final long pathId;
+
+        public NlriWithdrawn(final Instant timestamp, final BmpPeerKey peer, final int rib, final String family, final byte[] key, final long pathId) {
+            super(timestamp);
+            this.peer = Objects.requireNonNull(peer);
+            this.rib = rib;
+            this.family = Objects.requireNonNull(family);
+            this.key = Objects.requireNonNull(key);
             this.pathId = pathId;
         }
 
