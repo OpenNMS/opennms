@@ -91,6 +91,10 @@ public class RpkiValidatorClient {
     }
 
     public void init() {
+        if (Strings.isNullOrEmpty(rpkiUrl)) {
+            LOG.info("No RPKI validator is configured, routes are stored without ROAs to validate their origin against.");
+            return;
+        }
         Long hourOfTheDayInMinutes = Utils.getHourOfTheDayInMinutes(hourOfTheDay);
         // An exception escaping the task permanently cancels the scheduleAtFixedRate schedule
         // (e.g. a constraint violation surfacing at transaction commit), so catch everything

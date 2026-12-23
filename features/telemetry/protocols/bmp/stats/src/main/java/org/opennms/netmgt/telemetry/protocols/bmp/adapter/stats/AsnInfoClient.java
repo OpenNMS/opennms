@@ -70,9 +70,23 @@ public class AsnInfoClient {
 
     private Integer hourOfTheDay = DEFAULT_HOUR_OF_THE_DAY;
 
+    private boolean enabled = false;
+
     public void init() {
+        if (!enabled) {
+            // The names come from WHOIS queries to the registries, which not every installation may send
+            LOG.info("The lookup of AS names is not enabled.");
+            return;
+        }
         Long hourOfTheDayInMinutes = Utils.getHourOfTheDayInMinutes(hourOfTheDay);
-        scheduledExecutorService.scheduleAtFixedRate(this::updateAsnInfo, hourOfTheDayInMinutes, TimeUnit.DAYS.toMinutes(1), TimeUnit.MINUTES);
+        // An exception escaping the task would cancel the schedule for good
+        scheduledExecutorService.scheduleAtFixedRate(() -> {
+            try {
+                updateAsnInfo();
+            } catch (Throwable t) {
+                LOG.error("AS info update failed; will retry at the next scheduled interval", t);
+            }
+        }, hourOfTheDayInMinutes, TimeUnit.DAYS.toMinutes(1), TimeUnit.MINUTES);
     }
 
     public void destroy() {
@@ -154,6 +168,10 @@ public class AsnInfoClient {
 
     public void setBmpAsnInfoDao(BmpAsnInfoDao bmpAsnInfoDao) {
         this.bmpAsnInfoDao = bmpAsnInfoDao;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
     }
 
     public void setRibStore(BmpRibStore ribStore) {

@@ -981,6 +981,7 @@
 
     <feature name="opennms-telemetry-bmp" start-level="${earlyStartLevel}" version="${project.version}" description="OpenNMS :: Telemetry :: BMP">
         <feature>opennms-telemetry-bmp-adapter</feature>
+        <feature>opennms-telemetry-bmp-stats</feature>
         <feature>rate-limited-logger</feature>
         <feature>resilience4j</feature>
         <feature>opennms-dnsresolver-api</feature>
@@ -994,8 +995,8 @@
         <bundle>mvn:org.opennms.features.telemetry.protocols.bmp/org.opennms.features.telemetry.protocols.bmp.adapter/${project.version}</bundle>
         <bundle>mvn:org.opennms.features.telemetry.protocols.bmp/org.opennms.features.telemetry.protocols.bmp.transport/${project.version}</bundle>
     </feature>
-    <!-- Currently, this only runs on OpenNMS -->
-    <feature name="opennms-telemetry-bmp-stats" version="${project.version}" description="OpenNMS :: Telemetry :: BMP :: Stats Aggregator">
+    <!-- The reference data for BMP routes: ROAs, route objects and AS names. Its jobs do nothing unless configured. -->
+    <feature name="opennms-telemetry-bmp-stats" version="${project.version}" description="OpenNMS :: Telemetry :: BMP :: Reference Data">
         <bundle>mvn:org.opennms.features.telemetry.protocols.bmp/org.opennms.features.telemetry.protocols.bmp.stats/${project.version}</bundle>
         <bundle>mvn:com.google.code.gson/gson/${jestGsonVersion}</bundle>
         <feature>commons-net</feature>

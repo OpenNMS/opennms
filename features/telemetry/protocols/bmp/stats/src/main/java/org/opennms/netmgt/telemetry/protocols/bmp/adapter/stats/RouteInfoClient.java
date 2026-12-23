@@ -82,7 +82,14 @@ public class RouteInfoClient {
     public void init() {
         Long midnight = LocalDateTime.now().until(LocalDate.now().plusDays(1).atStartOfDay(), ChronoUnit.MINUTES);
         Long hourOfTheDayInMinutes = midnight + hourOfTheDay * 60;
-        scheduledExecutorService.scheduleAtFixedRate(() -> updateRouteInfo(routeInfoDbPath), hourOfTheDayInMinutes, TimeUnit.DAYS.toMinutes(1), TimeUnit.MINUTES);
+        // An exception escaping the task would cancel the schedule for good
+        scheduledExecutorService.scheduleAtFixedRate(() -> {
+            try {
+                updateRouteInfo(routeInfoDbPath);
+            } catch (Throwable t) {
+                LOG.error("Route info update failed; will retry at the next scheduled interval", t);
+            }
+        }, hourOfTheDayInMinutes, TimeUnit.DAYS.toMinutes(1), TimeUnit.MINUTES);
     }
 
     public void destroy() {

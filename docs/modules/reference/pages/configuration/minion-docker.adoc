@@ -129,6 +129,7 @@ For full details on the JMX exporter and customizing its configuration file, see
 | `FLOWS_LISTENER_ENABLED`               | Set to `true` to enable the single-port flows listener. | `false`
 | `JTI_LISTENER_ENABLED`                 | Set to `true` to enable the Junos Telemetry Interface listener on port 50001/udp. | `false`
 | `NXOS_LISTENER_ENABLED`                | Set to `true` to enable the Cisco NX-OS telemetry listener on port 50002/udp. | `false`
+| `BMP_LISTENER_ENABLED`                 | Set to `true` to enable the BGP Monitoring Protocol listener on port 5000/tcp. | `false`
 | `KARAF_SSH_HOST`, `KARAF_SSH_PORT`     | Address and port of the Karaf shell SSH server. | `0.0.0.0`, `8201`
 | `JETTY_HOST`, `JETTY_PORT`             | Address and port of the embedded web server. | `0.0.0.0`, `8181`
 | `KARAF_MGMT_RMI_REGISTRY_HOST`, `KARAF_MGMT_RMI_REGISTRY_PORT` | Address and port of the JMX RMI registry. | `0.0.0.0`, `1299`
@@ -166,7 +167,7 @@ To migrate, move each setting to its environment variable or overlay file, then 
 | `ipc.sink.offheap.*` | Overlay `org.opennms.core.ipc.sink.offheap.cfg`
 | `netmgt.syslog.*`, `netmgt.traps.*` | `MINION_SYSLOG_*` and `MINION_TRAPD_*` (see <<minion-docker-listeners>>); overlay `org.opennms.netmgt.syslog.cfg` or `org.opennms.netmgt.trapd.cfg` for other keys
 | `telemetry.flows.single-port-listener` | `FLOWS_LISTENER_ENABLED=true`; overlay `org.opennms.features.telemetry.listeners-single-port-flows.cfg` to change its parameters
-| `telemetry.flows.listeners.*` | `JTI_LISTENER_ENABLED`, `NXOS_LISTENER_ENABLED`, or overlay one `org.opennms.features.telemetry.listeners-<name>.cfg` file per listener
+| `telemetry.flows.listeners.*` | `JTI_LISTENER_ENABLED`, `NXOS_LISTENER_ENABLED`, `BMP_LISTENER_ENABLED`, or overlay one `org.opennms.features.telemetry.listeners-<name>.cfg` file per listener
 | `system.properties.*` | Pass each property as `-D<name>=<value>` in `JAVA_OPTS`
 | `system.properties.JAEGER_*` | `JAEGER_ENABLED=true`; set `JAEGER_ENDPOINT` or `JAEGER_AGENT_HOST` as environment variables, and `JAEGER_SAMPLER_TYPE` and `JAEGER_SAMPLER_PARAM` as `-D` options in `JAVA_OPTS`
 | `scv.provider: dominion` | `DOMINION_SCV_ENABLED=true` and `DOMINION_GRPC_*`

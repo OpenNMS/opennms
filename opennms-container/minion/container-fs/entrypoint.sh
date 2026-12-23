@@ -174,6 +174,10 @@ function applyTelemetryListenerTemplates() {
     apply_listener_template \
         "org.opennms.features.telemetry.listeners-single-port-flows.cfg" \
         "${FLOWS_LISTENER_ENABLED:-false}"
+
+    apply_listener_template \
+        "org.opennms.features.telemetry.listeners-tcp-5000-bmp.cfg" \
+        "${BMP_LISTENER_ENABLED:-false}"
 }
 
 function applyKafkaIpcConfig() {
@@ -407,7 +411,7 @@ requireReadable() {
 
 # Order of precedence is (later overwrites former):
 # 1. Feature boot files applied from env vars (MINION_IPC, JAEGER_ENABLED, DOMINION_SCV_ENABLED)
-# 2. Telemetry listener templates applied from env vars (JTI_LISTENER_ENABLED, NXOS_LISTENER_ENABLED, FLOWS_LISTENER_ENABLED)
+# 2. Telemetry listener templates applied from env vars (JTI_LISTENER_ENABLED, NXOS_LISTENER_ENABLED, FLOWS_LISTENER_ENABLED, BMP_LISTENER_ENABLED)
 # 3. Kafka IPC config applied from env vars (KAFKA_IPC_*)
 # 4. Config set via direct file overlay
 # Env-driven config is re-applied on every startup so changes take effect with a persisted etc directory.

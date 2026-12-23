@@ -17,13 +17,15 @@
   <cm:property-placeholder id="bmp-external-properties" persistent-id="org.opennms.features.telemetry.protocols.bmp.adapter.persist"
                            update-strategy="reload">
     <cm:default-properties>
-      <cm:property name="rpkiUrl" value="http://localhost:8080/api/export.json"/>
+      <!-- Nothing is fetched from a validator or looked up at the registries unless set up here -->
+      <cm:property name="rpkiUrl" value=""/>
       <cm:property name="rpkiUsername" value=""/>
       <cm:property name="rpkiPassword" value=""/>
       <cm:property name="routeInfoDbPath" value="$[karaf.etc]/routeinfo"/>
       <cm:property name="hourOfTheDayForRouteInfo" value="1"/>
       <cm:property name="hourOfTheDayForAsnInfo" value="2"/>
       <cm:property name="hourOfTheDayForRpki" value="3"/>
+      <cm:property name="asnInfoEnabled" value="false"/>
     </cm:default-properties>
   </cm:property-placeholder>
 
@@ -59,5 +61,6 @@
     <property name="bmpAsnInfoDao" ref="bmpAsnInfoDao"/>
     <property name="sessionUtils" ref="sessionUtils"/>
     <property name="hourOfTheDay" value="${hourOfTheDayForAsnInfo}"/>
+    <property name="enabled" value="${asnInfoEnabled}"/>
   </bean>
 </blueprint>
