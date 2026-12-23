@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { OnmsSelect } from '@opennms/onms-ui'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,7 +33,6 @@ const api = vi.hoisted(() => ({ previewOnCallCalendar: vi.fn() }))
 vi.mock('@/services', () => ({ default: api }))
 
 // the dialog is teleported to the body
-enableAutoUnmount(afterEach)
 
 const draft = (): ManagedOnCallRoleCreate => ({
   name: 'Ops', description: '', membershipGroup: 'Night', supervisor: 'alice',

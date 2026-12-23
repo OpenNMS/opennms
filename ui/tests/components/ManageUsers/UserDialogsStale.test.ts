@@ -1,7 +1,7 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { nextTick } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import UsersTable from '@/components/ManageUsers/UsersTable.vue'
 import UserEditorPanel from '@/components/ManageUsers/UserEditorPanel.vue'
@@ -36,7 +36,6 @@ const spinner = vi.hoisted(() => ({ startSpinner: vi.fn(), stopSpinner: vi.fn() 
 vi.mock('@/composables/useSpinner', () => ({ default: () => spinner }))
 
 // the dialogs are teleported to the body; unmount each one, or a later test can find an earlier test's dialog
-enableAutoUnmount(afterEach)
 
 const user = { userId: 'jdoe', fullName: 'J Doe', version: 3 }
 

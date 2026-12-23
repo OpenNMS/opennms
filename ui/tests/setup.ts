@@ -22,7 +22,7 @@
 
 // Global test setup, run before every test file (vite.config.ts `test.setupFiles`).
 
-import { config } from '@vue/test-utils'
+import { config, enableAutoUnmount } from '@vue/test-utils'
 import { afterAll, afterEach, beforeEach } from 'vitest'
 // Import the directive module itself, not the `@opennms/onms-ui` barrel: the
 // barrel pulls in every component and PrimeVue service before a test file's
@@ -81,3 +81,9 @@ afterEach(() => failOnWarnings('raised by this test'))
 
 // Catches warnings from afterAll or async work that finished after the last test.
 afterAll(() => failOnWarnings('raised after the last test in this file (afterAll or late async work)'))
+
+// Unmount every wrapper after each test. A component left mounted keeps its
+// timers and observers, which can then fire after Vitest has removed the DOM
+// environment and fail the whole run with an unhandled error.
+// This can be called only once, so test files must not call it themselves.
+enableAutoUnmount(afterEach)

@@ -19,10 +19,10 @@
 /// language governing permissions and limitations under the
 /// License.
 ///
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { nextTick } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import OnCallRoleRenameDialog from '@/components/OnCallRoles/OnCallRoleRenameDialog.vue'
 import OnCallRolesAbout from '@/components/OnCallRoles/OnCallRolesAbout.vue'
@@ -47,7 +47,6 @@ const showSnackBar = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/useSnackbar', () => ({ default: () => ({ showSnackBar }) }))
 vi.mock('@/composables/useSpinner', () => ({ default: () => ({ startSpinner: vi.fn(), stopSpinner: vi.fn() }) }))
 
-enableAutoUnmount(afterEach)
 
 const roles = [
   { name: 'Ops', description: 'Operations rota', membershipGroup: 'Night', supervisor: 'alice', schedules: [], onCallNow: ['bob', 'Carol'], onCallNowIsSupervisor: false, version: 1 },

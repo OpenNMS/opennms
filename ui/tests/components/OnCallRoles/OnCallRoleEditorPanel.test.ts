@@ -21,10 +21,10 @@
 ///
 ///
 
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { OnmsSelect } from '@opennms/onms-ui'
 import PrimeVue from 'primevue/config'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import OnCallCalendarTab from '@/components/OnCallRoles/OnCallCalendarTab.vue'
 import OnCallRoleEditorPanel from '@/components/OnCallRoles/OnCallRoleEditorPanel.vue'
@@ -57,7 +57,6 @@ const showSnackBar = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/useSnackbar', () => ({ default: () => ({ showSnackBar }) }))
 vi.mock('@/composables/useSpinner', () => ({ default: () => ({ startSpinner: vi.fn(), stopSpinner: vi.fn() }) }))
 
-enableAutoUnmount(afterEach)
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 

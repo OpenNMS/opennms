@@ -1,7 +1,7 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { nextTick } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import UsersAbout from '@/components/ManageUsers/UsersAbout.vue'
 import UsersTable from '@/components/ManageUsers/UsersTable.vue'
@@ -21,7 +21,6 @@ vi.mock('@/stores/userAdminStore', async () => {
 vi.mock('@/composables/useSnackbar', () => ({ default: () => ({ showSnackBar: vi.fn() }) }))
 vi.mock('@/composables/useSpinner', () => ({ default: () => ({ startSpinner: vi.fn(), stopSpinner: vi.fn() }) }))
 
-enableAutoUnmount(afterEach)
 
 // records the tooltip text on the element, so that a test can read it
 const tooltipStub = {

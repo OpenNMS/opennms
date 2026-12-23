@@ -23,9 +23,9 @@
 import NodeDetailsNeighborsTab from '@/components/Nodes/NodeDetails/NodeDetailsNeighborsTab.vue'
 import { useEnlinkdStore } from '@/stores/enlinkdStore'
 import { createTestingPinia } from '@pinia/testing'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRoute } from 'vue-router'
 
 vi.mock('vue-router', async () => {
@@ -35,7 +35,6 @@ vi.mock('vue-router', async () => {
   return { useRoute: () => route }
 })
 
-enableAutoUnmount(afterEach)
 
 const all = {
   lldp: { lldpChassisId: 'c1', lldpSysName: 'sw1', lldpLastPollTime: 'T1' },

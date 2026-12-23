@@ -19,10 +19,10 @@
 /// language governing permissions and limitations under the
 /// License.
 ///
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { nextTick } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import OnCallRoleRenameDialog from '@/components/OnCallRoles/OnCallRoleRenameDialog.vue'
 import { adminWriteSuccess } from '@/types/adminWrite'
@@ -37,7 +37,6 @@ const spinner = vi.hoisted(() => ({ startSpinner: vi.fn(), stopSpinner: vi.fn() 
 vi.mock('@/composables/useSpinner', () => ({ default: () => spinner }))
 
 // the dialog is teleported to the body
-enableAutoUnmount(afterEach)
 
 type Vm = { newName: string, save: () => Promise<void> }
 

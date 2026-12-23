@@ -20,13 +20,12 @@
 /// License.
 ///
 
-import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import BackButton from '@/components/Layout/BackButton.vue'
 
-enableAutoUnmount(afterEach)
 
 // records the tooltip text on the element, so that a test can read it
 const tooltipStub = {

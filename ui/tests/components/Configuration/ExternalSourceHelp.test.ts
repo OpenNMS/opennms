@@ -22,11 +22,10 @@
 
 import ExternalSourceHelp from '@/components/Configuration/ExternalSourceHelp.vue'
 import { externalSourceHelpTopic } from '@/components/Configuration/copy/externalSourceHelp'
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-enableAutoUnmount(afterEach)
 
 // PrimeVue Dialog teleports to <body>; render it in place, with its header
 const OnmsDialogStub = {
