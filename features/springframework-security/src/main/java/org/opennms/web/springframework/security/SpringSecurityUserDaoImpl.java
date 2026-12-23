@@ -89,15 +89,15 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
      * Parses the users.
      * 
      * <p>Convenience method for parsing the users.xml file.</p>
-     * <p>This method is synchronized so only one thread at a time
-     * can parse the users.xml file and create the <code>principal</code>
-     * instance variable.</p>
+     * <p>The caller must hold the lock on this object.</p>
      *
      * @throws DataRetrievalFailureException the data retrieval failure exception
      */
     private void parseUsers() throws DataRetrievalFailureException {
         final HashMap<String, OnmsUser> users = new HashMap<String, OnmsUser>();
         final Map<String, List<GrantedAuthority>> roles = new HashMap<String, List<GrantedAuthority>>();
+        // Read the timestamp before the users. If a reload occurs in between, the next check parses again.
+        final long lastModified = m_userManager.getLastModified();
 
         try {
             for (final OnmsUser user : m_userManager.getOnmsUserList()) {
@@ -121,7 +121,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
 
         LOG.debug("Loaded the users.xml file with {} users", users.size());
 
-        m_usersLastModified = m_userManager.getLastModified();
+        m_usersLastModified = lastModified;
         m_users = users;
         m_roles = roles;
     }
@@ -207,7 +207,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
      * @see org.opennms.web.springframework.security.SpringSecurityUserDao#getByUsername(java.lang.String)
      */
     @Override
-    public SpringSecurityUser getByUsername(String username) {
+    public synchronized SpringSecurityUser getByUsername(String username) {
         reloadIfNecessary();
 
         final OnmsUser user = m_users.get(username);
