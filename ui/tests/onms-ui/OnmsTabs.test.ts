@@ -58,6 +58,8 @@ describe('OnmsTabs family contract', () => {
 
   // PrimeVue 4.5.5 doesn't clear this timer itself; patches/primevue@4.5.5.patch does.
   it('leaves no ink bar timer running after unmount', () => {
+    // Vue starts its own devtools timer on the first mount in a file.
+    mountTabs().unmount()
     vi.useFakeTimers()
     const wrapper = mountTabs()
     expect(vi.getTimerCount()).toBe(1)
