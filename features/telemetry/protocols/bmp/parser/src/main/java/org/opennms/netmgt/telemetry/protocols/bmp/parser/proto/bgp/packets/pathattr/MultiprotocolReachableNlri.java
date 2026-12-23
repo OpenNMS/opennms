@@ -103,6 +103,7 @@ public class MultiprotocolReachableNlri implements Attribute {
         final boolean ipv4 = afi == BGP_AFI_IPV4;
         final boolean labeled = safi != BGP_SAFI_UNICAST;
         final boolean vpn = safi == BGP_SAFI_MPLS;
+        final boolean withdrawn = "MP_UNREACH".equals(attribute);
         final boolean addPath = peerInfo.map(info -> info.isAddPathEnabled(afi, safi, flags)).orElse(false);
 
         final List<UpdatePacket.Prefix> prefixes = new ArrayList<>();
@@ -122,8 +123,9 @@ public class MultiprotocolReachableNlri implements Attribute {
                     }
                     final int entry = BufferUtils.uint24(buffer);
                     bits -= 24;
-                    // A withdrawn route carries a compatibility value in place of a label, see RFC8277
-                    if (entry == 0x800000 || entry == 0x000000) {
+                    // A withdrawn route carries one field in place of the labels, whose value means
+                    // nothing, see RFC8277
+                    if (withdrawn) {
                         break;
                     }
                     labels.add(String.valueOf(entry >>> 4));

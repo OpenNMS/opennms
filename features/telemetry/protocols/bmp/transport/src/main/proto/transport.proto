@@ -192,6 +192,10 @@ message RouteMonitoringPacket {
 
         // The NLRI as sent, which identifies it
         bytes key = 16;
+
+        // A link may have addresses of both families
+        IpAddress interface_address_v6 = 17;
+        IpAddress neighbor_address_v6 = 18;
     }
 
     message PathAttribute {

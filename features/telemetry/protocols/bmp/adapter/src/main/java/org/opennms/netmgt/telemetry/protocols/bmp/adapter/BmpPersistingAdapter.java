@@ -109,6 +109,13 @@ public class BmpPersistingAdapter extends AbstractAdapter {
         try {
             super.handleMessageLog(messageLog);
             this.store.apply(operations, this.routeHistory);
+        } catch (final RuntimeException e) {
+            // What was to be stored of the router is lost, and has to be told again
+            final InetAddress sourceAddress = InetAddressUtils.getInetAddress(messageLog.getSourceAddress());
+            if (sourceAddress != null) {
+                this.identities.remove(new BmpRouterKey(messageLog.getLocation(), sourceAddress));
+            }
+            throw e;
         } finally {
             this.pending.remove();
         }
@@ -201,7 +208,9 @@ public class BmpPersistingAdapter extends AbstractAdapter {
             if (this.routeHistory) {
                 this.store.maintainRouteHistory(Duration.ofDays(this.routeHistoryRetentionDays));
             }
-            final int removed = this.store.removeUnusedPathAttributes(UNUSED_ATTRIBUTES_AGE);
+            // The route history refers to attributes for as long as it is kept
+            final Duration age = this.routeHistory ? UNUSED_ATTRIBUTES_AGE.plusDays(Math.max(1, this.routeHistoryRetentionDays)) : UNUSED_ATTRIBUTES_AGE;
+            final int removed = this.store.removeUnusedPathAttributes(age);
             LOG.debug("Removed {} unused path attribute sets", removed);
         } catch (final Exception e) {
             // Must not end the schedule

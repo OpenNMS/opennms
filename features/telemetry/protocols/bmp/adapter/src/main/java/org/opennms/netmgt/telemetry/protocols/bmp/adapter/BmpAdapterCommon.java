@@ -400,14 +400,14 @@ public class BmpAdapterCommon {
         peer.receivedCapabilities = null;
         peer.remoteHolddown = null;
         peer.advertisedHolddown = null;
-        peer.bmpReason = peerDown.getReasonCase().getNumber() - 1;
+        peer.bmpReason = bmpReason(peerDown.getReasonCase());
 
-        switch (peerDown.getReasonCase().getNumber()) {
-            case 2:
+        switch (peerDown.getReasonCase()) {
+            case LOCAL_BGP_NOTIFICATION:
                 peer.bgpErrorCode = peerDown.getLocalBgpNotification().getCode();
                 peer.bgpErrorSubcode = peerDown.getLocalBgpNotification().getSubcode();
                 break;
-            case 4:
+            case REMOTE_BGP_NOTIFICATION:
                 peer.bgpErrorCode = peerDown.getRemoteBgpNotification().getCode();
                 peer.bgpErrorSubcode = peerDown.getRemoteBgpNotification().getSubcode();
                 break;
@@ -685,13 +685,26 @@ public class BmpAdapterCommon {
         unicastPrefix.hash = Record.hash(InetAddressUtils.str(unicastPrefix.prefix),
                 Integer.toString(unicastPrefix.length),
                 unicastPrefix.peerHash,
+                // Not the labels: a withdrawal carries none, and has to name the route it ends
                 Long.toString(unicastPrefix.pathId),
-                Strings.isNullOrEmpty(unicastPrefix.labels) ? "0" : "1",
                 unicastPrefix.prePolicy ? "pre" : "post",
                 unicastPrefix.locRib ? "loc" : unicastPrefix.adjIn ? "in" : "out",
                 vpn ? Long.toUnsignedString(route.getDistinguisher()) : "");
 
         return unicastPrefix;
+    }
+
+    /** The reason of a Peer Down message as RFC 7854 and RFC 9069 number it. */
+    static int bmpReason(final Transport.PeerDownPacket.ReasonCase reason) {
+        switch (reason) {
+            case LOCAL_BGP_NOTIFICATION: return 1;
+            case LOCAL_NO_NOTIFICATION: return 2;
+            case REMOTE_BGP_NOTIFICATION: return 3;
+            case REMOTE_NO_NOTIFICATION: return 4;
+            case PEER_DECONFIGURED: return 5;
+            case LOCAL_SYSTEM_CLOSED: return 6;
+            default: return 0;
+        }
     }
 
     static void handleRouteMonitoringMessage(final BmpMessageHandler messageHandler, final Transport.Message message,

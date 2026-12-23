@@ -111,4 +111,48 @@ describe('BmpRouteSearch.vue', () => {
     expect(getBmpRoutes).not.toHaveBeenCalled()
     expect(wrapper.find('[data-test="bmp-routes-empty"]').text()).toContain('unless the persisting adapter is set to keep it')
   })
+
+  it('refuses an AS number that is none instead of searching without it', async () => {
+    const wrapper = mountSearch()
+
+    await wrapper.find('[data-test="bmp-route-origin-as"]').setValue('sixty-five thousand')
+    await wrapper.find('[data-test="bmp-route-filter"]').trigger('submit')
+    await flushPromises()
+
+    expect(getBmpRoutes).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="bmp-routes-error"]').text()).toContain('AS number')
+
+    await wrapper.find('[data-test="bmp-route-origin-as"]').setValue('AS65010')
+    await wrapper.find('[data-test="bmp-route-filter"]').trigger('submit')
+    await flushPromises()
+
+    expect(getBmpRoutes).toHaveBeenLastCalledWith(expect.objectContaining({ originAs: 65010 }))
+  })
+
+  it('pages through the search that was made, whatever the form holds since', async () => {
+    vi.mocked(getBmpRoutes).mockResolvedValue(Array.from({ length: 100 }, (_, i) => route(`10.${i}.0.0/16`)))
+    const wrapper = mountSearch()
+
+    await wrapper.find('[data-test="bmp-route-prefix"]').setValue('10.0.0.0/8')
+    await wrapper.find('[data-test="bmp-route-filter"]').trigger('submit')
+    await flushPromises()
+
+    await wrapper.find('[data-test="bmp-route-prefix"]').setValue('192.0.2.0/24')
+    await wrapper.find('[data-test="bmp-routes-next"]').trigger('click')
+    await flushPromises()
+
+    expect(getBmpRoutes).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: '10.0.0.0/8', offset: 100 }))
+  })
+
+  it('forgets the routes of a peer when the peer is no longer the question', async () => {
+    const wrapper = mountSearch({ peer })
+    await flushPromises()
+    expect(getBmpRoutes).toHaveBeenCalledWith(expect.objectContaining({ peerId: 7 }))
+
+    await wrapper.setProps({ peer: null })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="bmp-routes-empty"]').text()).toContain('Enter an address')
+    expect(wrapper.find('[data-test="bmp-routes-next"]').exists()).toBe(false)
+  })
 })

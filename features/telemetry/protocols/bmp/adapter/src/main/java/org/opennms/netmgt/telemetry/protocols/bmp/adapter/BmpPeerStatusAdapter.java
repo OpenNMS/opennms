@@ -26,8 +26,10 @@ import static org.opennms.netmgt.telemetry.protocols.bmp.adapter.BmpAdapterTools
 import java.net.InetAddress;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.api.InterfaceToNodeCache;
@@ -55,6 +57,17 @@ public class BmpPeerStatusAdapter extends AbstractAdapter {
 
     private final EventForwarder eventForwarder;
     private final BmpRouterResolver routerResolver;
+
+    /** What is known of the BMP session of a router, by its location and source address. */
+    private static final class Session {
+        private BmpRouterResolver.Router router;
+        private String sysName = "";
+        private boolean known;
+        private boolean connected;
+        private boolean upPending;
+    }
+
+    private final Map<String, Session> sessions = new ConcurrentHashMap<>();
 
     private String metaDataNodeLookup;
 
@@ -87,7 +100,7 @@ public class BmpPeerStatusAdapter extends AbstractAdapter {
 
         switch (message.getPacketCase()) {
             case PEER_UP:
-                this.router(message, messageLog, sourceAddress).ifPresent(router -> {
+                this.router(message, messageLog, sourceAddress, received).ifPresent(router -> {
                     final Transport.PeerUpPacket peerUp = message.getPeerUp();
                     final EventBuilder event = this.peerEvent(EventConstants.BMP_PEER_UP, router, peerUp.getPeer());
                     event.addParam("tableName", peerUp.getTableName());
@@ -96,7 +109,7 @@ public class BmpPeerStatusAdapter extends AbstractAdapter {
                 break;
 
             case PEER_DOWN:
-                this.router(message, messageLog, sourceAddress).ifPresent(router -> {
+                this.router(message, messageLog, sourceAddress, received).ifPresent(router -> {
                     final Transport.PeerDownPacket peerDown = message.getPeerDown();
                     final EventBuilder event = this.peerEvent(EventConstants.BMP_PEER_DOWN, router, peerDown.getPeer());
                     event.addParam("error", error(peerDown));
@@ -104,20 +117,22 @@ public class BmpPeerStatusAdapter extends AbstractAdapter {
                 });
                 break;
 
-            case INITIATION:
-                this.router(message, messageLog, sourceAddress).ifPresent(router -> {
-                    final EventBuilder event = this.routerEvent(EventConstants.BMP_ROUTER_UP, router, received, sourceAddress);
-                    event.addParam("sysName", message.getInitiation().getSysName());
-                    this.eventForwarder.sendNow(event.getEvent());
-                });
+            case INITIATION: {
+                final Session session = this.session(messageLog, sourceAddress);
+                synchronized (session) {
+                    this.router(message, messageLog, sourceAddress, received).ifPresent(router -> session.router = router);
+                    session.sysName = message.getInitiation().getSysName();
+                    session.known = true;
+                    session.connected = true;
+                    // Sent once the node of the router is known, which may take its first Peer Up
+                    session.upPending = true;
+                    this.sendRouterUp(session, received, sourceAddress);
+                }
                 break;
-
+            }
             case TERMINATION:
-                this.router(message, messageLog, sourceAddress).ifPresent(router -> {
-                    final EventBuilder event = this.routerEvent(EventConstants.BMP_ROUTER_DOWN, router, received, sourceAddress);
-                    event.addParam("reason", "Session terminated by the router: " + terminationReason(message.getTermination().getReason()));
-                    this.eventForwarder.sendNow(event.getEvent());
-                });
+                this.routerDown(message, messageLog, sourceAddress, received,
+                        "Session terminated by the router: " + terminationReason(message.getTermination().getReason()));
                 break;
 
             case HEARTBEAT:
@@ -126,11 +141,7 @@ public class BmpPeerStatusAdapter extends AbstractAdapter {
                 final Transport.Heartbeat heartbeat = message.getHeartbeat();
                 if (heartbeat.getMode() == Transport.Heartbeat.Mode.CHANGE
                         && heartbeat.getRoutersList().stream().map(BmpAdapterTools::address).noneMatch(sourceAddress::equals)) {
-                    this.router(message, messageLog, sourceAddress).ifPresent(router -> {
-                        final EventBuilder event = this.routerEvent(EventConstants.BMP_ROUTER_DOWN, router, received, sourceAddress);
-                        event.addParam("reason", "Connection closed");
-                        this.eventForwarder.sendNow(event.getEvent());
-                    });
+                    this.routerDown(message, messageLog, sourceAddress, received, "Connection closed");
                 }
                 break;
 
@@ -139,8 +150,53 @@ public class BmpPeerStatusAdapter extends AbstractAdapter {
         }
     }
 
-    private Optional<BmpRouterResolver.Router> router(final Transport.Message message, final TelemetryMessageLog messageLog, final InetAddress sourceAddress) {
-        return this.routerResolver.resolve(messageLog.getLocation(), sourceAddress, message.hasBgpId() ? address(message.getBgpId()) : null);
+    /**
+     * The node of the router that sent the message. A router that is only found by its BGP
+     * identifier is not found by the messages that carry none: the start and the loss of its
+     * session. Those go by the node its other messages resolved to.
+     */
+    private Optional<BmpRouterResolver.Router> router(final Transport.Message message, final TelemetryMessageLog messageLog, final InetAddress sourceAddress, final Instant received) {
+        final Optional<BmpRouterResolver.Router> router = this.routerResolver.resolve(messageLog.getLocation(), sourceAddress, message.hasBgpId() ? address(message.getBgpId()) : null);
+        if (router.isPresent() && message.getPacketCase() != Transport.Message.PacketCase.INITIATION) {
+            final Session session = this.session(messageLog, sourceAddress);
+            synchronized (session) {
+                session.router = router.get();
+                this.sendRouterUp(session, received, sourceAddress);
+            }
+        }
+        return router;
+    }
+
+    private Session session(final TelemetryMessageLog messageLog, final InetAddress sourceAddress) {
+        return this.sessions.computeIfAbsent(messageLog.getLocation() + "|" + InetAddressUtils.str(sourceAddress), key -> new Session());
+    }
+
+    private void sendRouterUp(final Session session, final Instant received, final InetAddress sourceAddress) {
+        if (session.upPending && session.router != null) {
+            session.upPending = false;
+            final EventBuilder event = this.routerEvent(EventConstants.BMP_ROUTER_UP, session.router, received, sourceAddress);
+            event.addParam("sysName", session.sysName);
+            this.eventForwarder.sendNow(event.getEvent());
+        }
+    }
+
+    private void routerDown(final Transport.Message message, final TelemetryMessageLog messageLog, final InetAddress sourceAddress, final Instant received, final String reason) {
+        final Session session = this.session(messageLog, sourceAddress);
+        synchronized (session) {
+            this.routerResolver.resolve(messageLog.getLocation(), sourceAddress, message.hasBgpId() ? address(message.getBgpId()) : null)
+                    .ifPresent(router -> session.router = router);
+            // The end of a session is reported twice when the router announces it: by the router, and
+            // by the listener when the connection closes
+            final boolean reported = session.known && !session.connected;
+            session.known = true;
+            session.connected = false;
+            session.upPending = false;
+            if (!reported && session.router != null) {
+                final EventBuilder event = this.routerEvent(EventConstants.BMP_ROUTER_DOWN, session.router, received, sourceAddress);
+                event.addParam("reason", reason);
+                this.eventForwarder.sendNow(event.getEvent());
+            }
+        }
     }
 
     private EventBuilder routerEvent(final String uei, final BmpRouterResolver.Router router, final Instant timestamp, final InetAddress sourceAddress) {

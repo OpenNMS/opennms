@@ -68,7 +68,6 @@ import org.slf4j.LoggerFactory;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
-import com.google.common.io.BaseEncoding;
 import com.google.common.util.concurrent.Striped;
 
 /**
@@ -87,6 +86,8 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
 
     private static final DateTimeFormatter PARTITION_SUFFIX = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final String PARTITION_PREFIX = "bmp_route_history_p";
+
+    private static final int MAX_ATTEMPTS = 4;
 
     private final DataSource dataSource;
 
@@ -116,18 +117,20 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         this.routerLocks.bulkGet(routers).forEach(locks::add);
         locks.forEach(Lock::lock);
         try {
-            try {
-                this.applyInTransaction(operations, history);
-            } catch (final SQLException e) {
-                // The cached ids may refer to rows that were removed, i.e. by a deleted router
-                LOG.debug("Applying {} operations failed, retrying without cached ids", operations.size(), e);
-                this.routerIds.clear();
-                this.peerIds.clear();
-                this.storedAttributes.invalidateAll();
+            for (int attempt = 1; ; attempt++) {
                 try {
                     this.applyInTransaction(operations, history);
-                } catch (final SQLException retried) {
-                    throw new IllegalStateException("Failed to store BMP data", retried);
+                    break;
+                } catch (final SQLException e) {
+                    if (attempt == MAX_ATTEMPTS) {
+                        throw new IllegalStateException("Failed to store BMP data", e);
+                    }
+                    // The cached ids may refer to rows that were removed, i.e. by a deleted router, or
+                    // another writer was in the way: a deadlock is ended by failing one of the two
+                    LOG.debug("Applying {} operations failed, retrying without cached ids", operations.size(), e);
+                    this.routerIds.clear();
+                    this.peerIds.clear();
+                    this.storedAttributes.invalidateAll();
                 }
             }
         } finally {
@@ -167,7 +170,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             this.peerId = peerId;
             this.rib = rib;
             this.distinguisher = distinguisher;
-            this.prefix = prefix.getHostAddress() + "/" + length;
+            this.prefix = prefix(prefix, length);
             this.pathId = pathId;
         }
 
@@ -183,6 +186,26 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         @Override
         public int hashCode() {
             return Objects.hash(this.peerId, this.rib, this.distinguisher, this.prefix, this.pathId);
+        }
+    }
+
+    /**
+     * A prefix as PostgreSQL reads it, with the bits beyond its length cleared so that equal
+     * prefixes are equal as text. An IPv6 prefix within ::ffff:0:0/96 arrives as an IPv4 address,
+     * as Java knows such addresses, and is written as the IPv6 prefix it is.
+     */
+    static String prefix(final InetAddress prefix, final int length) {
+        final byte[] bytes = prefix.getAddress();
+        final boolean mapped = bytes.length == 4 && length > 32;
+        final int bits = mapped ? length - 96 : length;
+        for (int i = 0; i < bytes.length; i++) {
+            final int keep = Math.max(0, Math.min(8, bits - i * 8));
+            bytes[i] &= (byte) (0xff << (8 - keep));
+        }
+        try {
+            return (mapped ? "::ffff:" : "") + InetAddress.getByAddress(bytes).getHostAddress() + "/" + length;
+        } catch (final java.net.UnknownHostException e) {
+            throw new IllegalArgumentException(e);
         }
     }
 
@@ -244,6 +267,14 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         }
     }
 
+    private static String hex(final byte[] bytes) {
+        final StringBuilder hex = new StringBuilder(bytes.length * 2);
+        for (final byte b : bytes) {
+            hex.append(Character.forDigit((b >> 4) & 0xf, 16)).append(Character.forDigit(b & 0xf, 16));
+        }
+        return hex.toString();
+    }
+
     /** The fields of an entry as a JSON object. Null values are left out. */
     static String json(final Map<String, Object> data) {
         final StringBuilder json = new StringBuilder("{");
@@ -272,6 +303,9 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             final char c = value.charAt(i);
             if (c == '"' || c == '\\') {
                 json.append('\\').append(c);
+            } else if (c == 0) {
+                // Not a character PostgreSQL can store
+                json.append(' ');
             } else if (c < 0x20) {
                 json.append(String.format("\\u%04x", (int) c));
             } else {
@@ -432,7 +466,8 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         private void routerDisconnected(final BmpRibOperation.RouterDisconnected operation) throws SQLException {
             final long routerId = this.routerId(operation.router, operation.timestamp);
             try (PreparedStatement statement = this.connection.prepareStatement(
-                    "UPDATE bmp_routers SET connected = false, disconnected_at = ?, term_reason = ? WHERE id = ?")) {
+                    // The first report of the end of a session is the one that says why
+                    "UPDATE bmp_routers SET connected = false, disconnected_at = ?, term_reason = ? WHERE id = ? AND connected")) {
                 statement.setTimestamp(1, Timestamp.from(operation.timestamp));
                 statement.setString(2, operation.reason);
                 statement.setLong(3, routerId);
@@ -527,9 +562,10 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
 
         private void flush() throws SQLException {
             this.flushAttributes();
+            // Before the routes: a withdrawal is recorded with what the route was
+            this.flushHistory();
             this.flushRoutes();
             this.flushNlri();
-            this.flushHistory();
 
             if (!this.seenRouters.isEmpty()) {
                 try (PreparedStatement statement = this.connection.prepareStatement(
@@ -616,8 +652,8 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 try (PreparedStatement statement = this.connection.prepareStatement(
                         "INSERT INTO bmp_routes (peer_id, rib, distinguisher, prefix, path_id, labels, attributes, origin_as, updated)"
                                 // network() clears bits beyond the prefix length, which the cidr type rejects
-                                + " SELECT r.peer_id, r.rib, r.distinguisher, network(r.prefix::inet), r.path_id, r.labels, r.attributes, r.origin_as, r.updated"
-                                + " FROM unnest(?::int8[], ?::int2[], ?::int8[], ?::text[], ?::int8[], ?::text[], ?::uuid[], ?::int8[], ?::timestamptz[])"
+                                + " SELECT r.peer_id, r.rib, r.distinguisher, network(r.prefix::inet), r.path_id, r.labels, r.attributes, r.origin_as, r.updated::timestamptz"
+                                + " FROM unnest(?::int8[], ?::int2[], ?::int8[], ?::text[], ?::int8[], ?::text[], ?::uuid[], ?::int8[], ?::text[])"
                                 + " AS r(peer_id, rib, distinguisher, prefix, path_id, labels, attributes, origin_as, updated)"
                                 + " ON CONFLICT (peer_id, rib, distinguisher, prefix, path_id) DO UPDATE SET"
                                 + " labels = EXCLUDED.labels, attributes = EXCLUDED.attributes, origin_as = EXCLUDED.origin_as, updated = EXCLUDED.updated")) {
@@ -629,7 +665,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                     statement.setArray(6, this.array("text", announced, c -> c.labels));
                     statement.setArray(7, this.array("uuid", announced, c -> c.attributes.hash));
                     statement.setArray(8, this.array("int8", announced, c -> c.attributes.originAs));
-                    statement.setArray(9, this.array("timestamptz", announced, c -> Timestamp.from(c.timestamp)));
+                    statement.setArray(9, this.array("text", announced, c -> c.timestamp.toString()));
                     statement.executeUpdate();
                 }
             }
@@ -669,7 +705,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                     statement.setArray(1, this.array("int8", withdrawn, c -> c.key.peerId));
                     statement.setArray(2, this.array("int2", withdrawn, c -> (short) c.key.rib));
                     statement.setArray(3, this.array("text", withdrawn, c -> c.key.family));
-                    statement.setArray(4, this.array("text", withdrawn, c -> BaseEncoding.base16().encode(c.key.key)));
+                    statement.setArray(4, this.array("text", withdrawn, c -> hex(c.key.key)));
                     statement.setArray(5, this.array("int8", withdrawn, c -> c.key.pathId));
                     statement.executeUpdate();
                 }
@@ -680,19 +716,19 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
 
                 try (PreparedStatement statement = this.connection.prepareStatement(
                         "INSERT INTO bmp_nlri (peer_id, rib, family, key, path_id, data, attributes, updated)"
-                                + " SELECT n.peer_id, n.rib, n.family, decode(n.key, 'hex'), n.path_id, n.data::jsonb, n.attributes, n.updated"
-                                + " FROM unnest(?::int8[], ?::int2[], ?::text[], ?::text[], ?::int8[], ?::text[], ?::uuid[], ?::timestamptz[])"
+                                + " SELECT n.peer_id, n.rib, n.family, decode(n.key, 'hex'), n.path_id, n.data::jsonb, n.attributes, n.updated::timestamptz"
+                                + " FROM unnest(?::int8[], ?::int2[], ?::text[], ?::text[], ?::int8[], ?::text[], ?::uuid[], ?::text[])"
                                 + " AS n(peer_id, rib, family, key, path_id, data, attributes, updated)"
                                 + " ON CONFLICT (peer_id, rib, family, key, path_id) DO UPDATE SET"
                                 + " data = EXCLUDED.data, attributes = EXCLUDED.attributes, updated = EXCLUDED.updated")) {
                     statement.setArray(1, this.array("int8", announced, c -> c.key.peerId));
                     statement.setArray(2, this.array("int2", announced, c -> (short) c.key.rib));
                     statement.setArray(3, this.array("text", announced, c -> c.key.family));
-                    statement.setArray(4, this.array("text", announced, c -> BaseEncoding.base16().encode(c.key.key)));
+                    statement.setArray(4, this.array("text", announced, c -> hex(c.key.key)));
                     statement.setArray(5, this.array("int8", announced, c -> c.key.pathId));
                     statement.setArray(6, this.array("text", announced, c -> json(c.data)));
                     statement.setArray(7, this.array("uuid", announced, c -> c.attributes.hash));
-                    statement.setArray(8, this.array("timestamptz", announced, c -> Timestamp.from(c.timestamp)));
+                    statement.setArray(8, this.array("text", announced, c -> c.timestamp.toString()));
                     statement.executeUpdate();
                 }
             }
@@ -704,10 +740,14 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             }
             try (PreparedStatement statement = this.connection.prepareStatement(
                     "INSERT INTO bmp_route_history (changed, peer_id, rib, distinguisher, prefix, path_id, withdrawn, attributes, origin_as)"
-                            + " SELECT h.changed, h.peer_id, h.rib, h.distinguisher, network(h.prefix::inet), h.path_id, h.withdrawn, h.attributes, h.origin_as"
-                            + " FROM unnest(?::timestamptz[], ?::int8[], ?::int2[], ?::int8[], ?::text[], ?::int8[], ?::bool[], ?::uuid[], ?::int8[])"
-                            + " AS h(changed, peer_id, rib, distinguisher, prefix, path_id, withdrawn, attributes, origin_as)")) {
-                statement.setArray(1, this.array("timestamptz", this.changes, c -> Timestamp.from(c.timestamp)));
+                            + " SELECT h.changed::timestamptz, h.peer_id, h.rib, h.distinguisher, network(h.prefix::inet), h.path_id, h.withdrawn,"
+                            + " COALESCE(h.attributes, r.attributes), COALESCE(h.origin_as, r.origin_as)"
+                            + " FROM unnest(?::text[], ?::int8[], ?::int2[], ?::int8[], ?::text[], ?::int8[], ?::bool[], ?::uuid[], ?::int8[])"
+                            + " AS h(changed, peer_id, rib, distinguisher, prefix, path_id, withdrawn, attributes, origin_as)"
+                            // Only a withdrawal comes without attributes: it takes those of the route it ends
+                            + " LEFT JOIN bmp_routes r ON h.withdrawn AND r.peer_id = h.peer_id AND r.rib = h.rib AND r.distinguisher = h.distinguisher"
+                            + " AND r.prefix = network(h.prefix::inet) AND r.path_id = h.path_id")) {
+                statement.setArray(1, this.array("text", this.changes, c -> c.timestamp.toString()));
                 statement.setArray(2, this.array("int8", this.changes, c -> c.key.peerId));
                 statement.setArray(3, this.array("int2", this.changes, c -> (short) c.key.rib));
                 statement.setArray(4, this.array("int8", this.changes, c -> c.key.distinguisher));
@@ -853,7 +893,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 }
             }
             for (final String name : expired) {
-                statement.execute("DROP TABLE " + name);
+                statement.execute("DROP TABLE IF EXISTS " + name);
             }
 
             statement.execute("DELETE FROM bmp_route_history_default WHERE changed < '" + oldest + "'");
@@ -999,7 +1039,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         }
         parameters.add(limit);
         parameters.add(offset);
-        return this.query(ROUTER_SELECT + where + " ORDER BY r.name NULLS LAST, r.source_address LIMIT ? OFFSET ?", parameters, JdbcBmpRibStore::router);
+        return this.query(ROUTER_SELECT + where + " ORDER BY r.name NULLS LAST, r.source_address, r.id LIMIT ? OFFSET ?", parameters, JdbcBmpRibStore::router);
     }
 
     @Override
@@ -1011,7 +1051,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
     // The node of a peer is the one that has the peer address as an interface at the location of the router
     private static final String PEER_SELECT = "SELECT p.*, host(p.address) AS peer_address, host(p.bgp_id) AS peer_bgp_id,"
             + " host(p.local_address) AS peer_local_address, host(p.local_bgp_id) AS peer_local_bgp_id,"
-            + " r.name AS router_name, r.node_id, n.nodelabel,"
+            + " COALESCE(r.name, host(r.source_address)) AS router_name, r.node_id, n.nodelabel,"
             + " (SELECT i.as_name FROM bmp_asn_info i WHERE i.asn = p.asn LIMIT 1) AS as_name,"
             + " pn.nodeid AS peer_node_id, pn.nodelabel AS peer_node_label"
             + " FROM bmp_peers p JOIN bmp_routers r ON r.id = p.router_id LEFT JOIN node n ON n.nodeid = r.node_id"
@@ -1103,7 +1143,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             + " ELSE 'not-found' END AS rpki";
 
     private static final String ROUTE_COLUMNS = " t.peer_id, t.rib, t.distinguisher, t.prefix::text AS route_prefix, t.path_id, t.origin_as,"
-            + " host(p.address) AS peer_address, p.peer_type, p.asn AS peer_asn, p.router_id, r.name AS router_name, r.node_id,"
+            + " host(p.address) AS peer_address, p.peer_type, p.asn AS peer_asn, p.router_id, COALESCE(r.name, host(r.source_address)) AS router_name, r.node_id,"
             + " a.origin, a.as_path, a.as_path_length, host(a.next_hop) AS next_hop, a.med, a.local_pref, a.aggregator, a.communities,"
             + " a.ext_communities, a.large_communities, a.cluster_list, host(a.originator_id) AS originator_id, a.atomic_aggregate,"
             + " (SELECT i.as_name FROM bmp_asn_info i WHERE i.asn = t.origin_as LIMIT 1) AS origin_as_name, " + RPKI;
@@ -1155,7 +1195,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
      * @return the order of the result, which follows the way the prefix is matched
      */
     private static String routeConditions(final RouteFilter filter, final List<String> conditions, final List<Object> parameters) {
-        String order = "t.prefix, t.peer_id, t.rib";
+        String order = "t.prefix, t.peer_id, t.rib, t.distinguisher, t.path_id";
         if (filter.prefix != null && !filter.prefix.trim().isEmpty()) {
             final String prefix = filter.prefix.trim();
             switch (filter.match) {
@@ -1175,7 +1215,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                     conditions.add("t.prefix = ANY (SELECT network(set_masklen(?::inet, g)) FROM generate_series(0, masklen(?::inet)) g)");
                     parameters.add(prefix);
                     parameters.add(prefix);
-                    order = "masklen(t.prefix) DESC, t.peer_id, t.rib";
+                    order = "masklen(t.prefix) DESC, t.peer_id, t.rib, t.distinguisher, t.path_id";
                     break;
             }
         }
@@ -1223,7 +1263,10 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
     // IPv6 address is written in its short form here, which opennms_safe_inet() does not take.
     private static final String FIELD_ADDRESS = "(SELECT CASE"
             + " WHEN v ~ '^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$' THEN v::inet"
-            + " WHEN v ~ '^[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){2,7}$' THEN v::inet END"
+            // All eight groups, or fewer around a single ::, which a MAC address is neither of
+            + " WHEN v ~ '^[0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){7}$' THEN v::inet"
+            + " WHEN v ~ '^([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,5})?::([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,5})?$'"
+            + "   AND length(v) - length(replace(v, ':', '')) <= 7 THEN v::inet END"
             + " FROM (SELECT t.data ->> f.field AS v) field)";
 
     @Override
@@ -1287,7 +1330,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         final boolean withEntryNode = !entryNode.isEmpty();
         return this.query("SELECT t.peer_id, t.rib, t.family, t.path_id, t.updated,"
                         + (withEntryNode ? " en.nodeid AS entry_node_id, en.nodelabel AS entry_node_label," : " NULL::integer AS entry_node_id, NULL::text AS entry_node_label,")
-                        + " host(p.address) AS peer_address, p.peer_type, p.asn AS peer_asn, p.router_id, r.name AS router_name, r.node_id,"
+                        + " host(p.address) AS peer_address, p.peer_type, p.asn AS peer_asn, p.router_id, COALESCE(r.name, host(r.source_address)) AS router_name, r.node_id,"
                         + " a.origin, a.as_path, host(a.next_hop) AS next_hop, a.med, a.local_pref, a.communities, a.ext_communities,"
                         + " a.large_communities, a.cluster_list, host(a.originator_id) AS originator_id,"
                         + " ARRAY(SELECT e.key FROM jsonb_each(t.data) e ORDER BY e.key) AS data_keys,"
@@ -1295,7 +1338,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                         + " ARRAY(SELECT jsonb_typeof(e.value) FROM jsonb_each(t.data) e ORDER BY e.key) AS data_types"
                         + " FROM bmp_nlri t" + ROUTE_JOINS + entryNode
                         + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions))
-                        + " ORDER BY t.family, t.peer_id, t.rib, t.key LIMIT ? OFFSET ?",
+                        + " ORDER BY t.family, t.peer_id, t.rib, t.key, t.path_id LIMIT ? OFFSET ?",
                 parameters, JdbcBmpRibStore::nlri);
     }
 

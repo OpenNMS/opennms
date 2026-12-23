@@ -88,6 +88,8 @@ const load = async () => {
 
   loading.value = true
   error.value = ''
+  // Rows of another grouping are not rows of this one
+  rows.value = []
 
   try {
     const found = await getBmpChurn(by.value, windowSeconds.value)

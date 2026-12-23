@@ -40,6 +40,11 @@
       </OnmsTabList>
       <OnmsTabPanels>
         <OnmsTabPanel value="routers">
+          <p
+            v-if="routers.length >= LIST_LIMIT"
+            class="bmp-scope"
+            data-test="bmp-routers-cut"
+          >The first {{ LIST_LIMIT }} routers are listed.</p>
           <BmpRoutersTable
             :routers="routers"
             :loading="loadingRouters"
@@ -59,6 +64,11 @@
               @click.prevent="showPeers(null)"
             >Show the peers of all routers</a>
           </p>
+          <p
+            v-if="peers.length >= LIST_LIMIT"
+            class="bmp-scope"
+            data-test="bmp-peers-cut"
+          >The first {{ LIST_LIMIT }} peers are listed. Choose a router to see all of its peers.</p>
           <BmpPeersTable
             :peers="peers"
             :loading="loadingPeers"
@@ -140,16 +150,30 @@ const loadRouters = async () => {
   }
 }
 
+// The answer to an earlier request must not replace that of a later one
+let latestPeers = 0
+
 const loadPeers = async () => {
+  const request = ++latestPeers
+
   loadingPeers.value = true
   peersError.value = ''
 
   try {
-    peers.value = await getBmpPeers({ routerId: peersRouter.value?.id, limit: LIST_LIMIT })
+    const found = await getBmpPeers({ routerId: peersRouter.value?.id, limit: LIST_LIMIT })
+
+    if (request === latestPeers) {
+      peers.value = found
+    }
   } catch (e) {
-    peersError.value = bmpErrorMessage(e, 'The peers could not be loaded.')
+    if (request === latestPeers) {
+      peers.value = []
+      peersError.value = bmpErrorMessage(e, 'The peers could not be loaded.')
+    }
   } finally {
-    loadingPeers.value = false
+    if (request === latestPeers) {
+      loadingPeers.value = false
+    }
   }
 }
 

@@ -79,6 +79,8 @@ public class LinkStateNlri {
     public Long remoteLinkId;
     public InetAddress interfaceAddress;
     public InetAddress neighborAddress;
+    public InetAddress interfaceAddressV6;
+    public InetAddress neighborAddressV6;
     public Integer multiTopologyId;
 
     public Integer ospfRouteType;
@@ -146,12 +148,16 @@ public class LinkStateNlri {
                     this.remoteLinkId = BufferUtils.uint32(data);
                     break;
                 case 259:
-                case 261:
-                    this.interfaceAddress = InetAddressUtils.getInetAddress(BufferUtils.bytes(data, tlv == 259 ? 4 : 16));
+                    this.interfaceAddress = InetAddressUtils.getInetAddress(BufferUtils.bytes(data, 4));
                     break;
                 case 260:
+                    this.neighborAddress = InetAddressUtils.getInetAddress(BufferUtils.bytes(data, 4));
+                    break;
+                case 261:
+                    this.interfaceAddressV6 = InetAddressUtils.getInetAddress(BufferUtils.bytes(data, 16));
+                    break;
                 case 262:
-                    this.neighborAddress = InetAddressUtils.getInetAddress(BufferUtils.bytes(data, tlv == 260 ? 4 : 16));
+                    this.neighborAddressV6 = InetAddressUtils.getInetAddress(BufferUtils.bytes(data, 16));
                     break;
                 case 263:
                     this.multiTopologyId = BufferUtils.uint16(data) & 0x0fff;

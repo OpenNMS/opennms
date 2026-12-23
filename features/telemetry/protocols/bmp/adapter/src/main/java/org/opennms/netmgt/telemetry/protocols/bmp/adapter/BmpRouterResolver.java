@@ -117,7 +117,7 @@ public class BmpRouterResolver {
         try {
             return this.metaDataResults.get(location + "/" + InetAddressUtils.str(bgpId),
                     () -> this.resolveByMetaData(contextKey, location, sourceAddress, bgpId));
-        } catch (final ExecutionException e) {
+        } catch (final ExecutionException | com.google.common.util.concurrent.UncheckedExecutionException e) {
             LOG.warn("Failed to look up the node for router {} with BGP identifier {}", sourceAddress, bgpId, e.getCause());
             return Optional.empty();
         }

@@ -106,8 +106,14 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
             return Stream.empty();
         }
 
-        final RouterActivity activity = this.activity.computeIfAbsent(messageLog.getLocation() + "/" + messageLog.getSourceAddress(),
-                k -> new RouterActivity(messageLogEntry.getTimestamp()));
+        final String routerKey = messageLog.getLocation() + "/" + messageLog.getSourceAddress();
+        if (message.hasInitiation() || message.hasTermination()) {
+            // A session starts and ends without peers: those of an earlier one have no rates any more
+            this.activity.remove(routerKey);
+            return Stream.empty();
+        }
+
+        final RouterActivity activity = this.activity.computeIfAbsent(routerKey, k -> new RouterActivity(messageLogEntry.getTimestamp()));
 
         switch (message.getPacketCase()) {
             case ROUTE_MONITORING:

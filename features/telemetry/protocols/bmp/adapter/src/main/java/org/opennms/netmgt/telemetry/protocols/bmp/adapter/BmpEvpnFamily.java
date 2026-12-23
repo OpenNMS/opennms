@@ -36,6 +36,9 @@ import com.google.protobuf.ByteString;
 class BmpEvpnFamily implements BmpAddressFamily {
     static final String FAMILY = "evpn";
 
+    // VXLAN, NVGRE, VXLAN GPE and Geneve: the tunnels that carry a virtual network identifier
+    private static final java.util.Set<String> VNI_TUNNEL_TYPES = new java.util.HashSet<>(java.util.Arrays.asList("8", "9", "12", "19"));
+
     private static final String[] TYPES = {null, "ethernet-ad", "mac-ip", "inclusive-multicast", "ethernet-segment", "ip-prefix"};
 
     @Override
@@ -105,7 +108,7 @@ class BmpEvpnFamily implements BmpAddressFamily {
 
         // The label fields hold a virtual network identifier for the tunnels that have one, and an
         // MPLS label in their upper 20 bits otherwise
-        final boolean vni = encapsulation != null && !"10".equals(encapsulation);
+        final boolean vni = encapsulation != null && VNI_TUNNEL_TYPES.contains(encapsulation);
         data.put("encapsulation", encapsulation(encapsulation));
         for (int i = 0; i < route.getLabelsCount() && i < 2; i++) {
             final int label = route.getLabels(i);

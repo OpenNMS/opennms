@@ -3,7 +3,7 @@
     <form
       class="bmp-family-filter"
       data-test="bmp-family-filter"
-      @submit.prevent="search(0)"
+      @submit.prevent="submit"
     >
       <label v-if="views.length > 1">
         Show
@@ -105,7 +105,7 @@
       <OnmsButton
         label="Next"
         variant="outlined"
-        :disabled="entries.length < PAGE_SIZE || loading"
+        :disabled="entries.length < PAGE_SIZE || offset + PAGE_SIZE > MAX_OFFSET || loading"
         data-test="bmp-family-next"
         @click="search(offset + PAGE_SIZE)"
       />
@@ -124,6 +124,9 @@ import { getBmpFamilyEntries } from '@/services/bmpService'
 import { BmpFamilyEntry, BmpFamilyQuery } from '@/types/bmp'
 
 const PAGE_SIZE = 100
+
+// The server reads no further than this: narrow the search instead
+const MAX_OFFSET = 100000
 
 const RIBS = [{ value: '', label: 'Any' }, ...BMP_RIBS]
 
@@ -146,6 +149,20 @@ const offset = ref(0)
 // The answer to an earlier search must not replace that of a later one
 let latest = 0
 
+// What was last searched for: the pages are those of that search, not of what the form holds now
+let submitted: { family: string, query: BmpFamilyQuery } = { family: props.views[0].family, query: {}}
+
+const submit = () => {
+  const query: BmpFamilyQuery = { rib: rib.value, nodeBy: view.value.nodeBy?.join(',') }
+
+  for (const filter of view.value.filters) {
+    query[filter.field] = values[filter.field]?.trim()
+  }
+
+  submitted = { family: view.value.family, query }
+  search(0)
+}
+
 const search = async (from: number) => {
   const request = ++latest
 
@@ -153,13 +170,7 @@ const search = async (from: number) => {
   error.value = ''
 
   try {
-    const query: BmpFamilyQuery = { rib: rib.value, nodeBy: view.value.nodeBy?.join(','), limit: PAGE_SIZE, offset: from }
-
-    for (const filter of view.value.filters) {
-      query[filter.field] = values[filter.field]?.trim()
-    }
-
-    const found = await getBmpFamilyEntries(view.value.family, query)
+    const found = await getBmpFamilyEntries(submitted.family, { ...submitted.query, limit: PAGE_SIZE, offset: from })
 
     if (request === latest) {
       entries.value = found
@@ -181,7 +192,7 @@ const search = async (from: number) => {
 watch(family, () => {
   Object.keys(values).forEach(field => delete values[field])
   entries.value = []
-  search(0)
+  submit()
 }, { immediate: true })
 </script>
 

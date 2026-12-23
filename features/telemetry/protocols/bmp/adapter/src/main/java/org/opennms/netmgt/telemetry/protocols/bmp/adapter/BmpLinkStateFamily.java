@@ -113,6 +113,8 @@ class BmpLinkStateFamily implements BmpAddressFamily {
                 node(data, "remote", nlri.getRemoteNode());
                 data.put("interfaceAddress", nlri.hasInterfaceAddress() ? addressAsStr(nlri.getInterfaceAddress()) : null);
                 data.put("neighborAddress", nlri.hasNeighborAddress() ? addressAsStr(nlri.getNeighborAddress()) : null);
+                data.put("interfaceAddressV6", nlri.hasInterfaceAddressV6() ? addressAsStr(nlri.getInterfaceAddressV6()) : null);
+                data.put("neighborAddressV6", nlri.hasNeighborAddressV6() ? addressAsStr(nlri.getNeighborAddressV6()) : null);
                 if (nlri.hasLocalLinkId()) {
                     data.put("localLinkId", Integer.toUnsignedLong(nlri.getLocalLinkId()));
                     data.put("remoteLinkId", Integer.toUnsignedLong(nlri.getRemoteLinkId()));

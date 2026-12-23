@@ -7,14 +7,14 @@
     >{{ error }}</p>
     <OnmsTable
       v-else
-      :value="peers"
+      :value="rows"
       :loading="loading"
       scrollable
       data-test="bmp-peers-table"
     >
       <OnmsColumn
         v-if="showRouter"
-        field="routerName"
+        field="routerLabel"
         header="Router"
         sortable
       >
@@ -22,8 +22,8 @@
           <router-link
             v-if="data.nodeId"
             :to="nodeDetailsRoute(String(data.nodeId))"
-          >{{ data.nodeLabel || data.routerName }}</router-link>
-          <span v-else>{{ data.routerName }}</span>
+          >{{ data.routerLabel }}</router-link>
+          <span v-else>{{ data.routerLabel }}</span>
         </template>
       </OnmsColumn>
       <OnmsColumn
@@ -66,7 +66,7 @@
         </template>
       </OnmsColumn>
       <OnmsColumn
-        field="lastUp"
+        field="since"
         header="Since"
         sortable
       >
@@ -89,6 +89,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { OnmsColumn, OnmsTable } from '@opennms/onms-ui'
 
 import BmpStateTag from '@/components/Bmp/BmpStateTag.vue'
@@ -96,7 +97,7 @@ import { asLabel, formatBmpTime, peerLabel } from '@/lib/bmp'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import { BmpPeer } from '@/types/bmp'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   peers: BmpPeer[]
   loading: boolean
   error: string
@@ -105,6 +106,13 @@ withDefaults(defineProps<{
 }>(), {
   showRouter: true
 })
+
+// Columns are sorted by what they show
+const rows = computed(() => props.peers.map(peer => ({
+  ...peer,
+  routerLabel: peer.nodeLabel || peer.routerName || '',
+  since: peer.up ? peer.lastUp : peer.lastDown
+})))
 
 const emit = defineEmits<{
   (e: 'show-routes', peer: BmpPeer): void

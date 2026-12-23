@@ -36,6 +36,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -138,6 +141,9 @@ import io.netty.util.concurrent.GlobalEventExecutor;
 
 public class BmpParser implements TcpParser {
     public static final Logger LOG = LoggerFactory.getLogger(BmpParser.class);
+
+    // How many messages of a session may wait for the one before them to be dispatched
+    private static final int MAX_WAITING_MESSAGES = 1000;
 
     public static final RateLimitedLog RATE_LIMITED_LOG = RateLimitedLog
             .withRateLimit(LOG)
@@ -308,8 +314,23 @@ public class BmpParser implements TcpParser {
                         });
                 this.tail = sent;
 
+                // Messages waiting for one before them are not held back by the dispatcher. Reading
+                // on would pile them up without bound, so the session waits for them here instead.
+                if (this.waiting.incrementAndGet() > MAX_WAITING_MESSAGES) {
+                    try {
+                        sent.get(60, TimeUnit.SECONDS);
+                    } catch (final InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    } catch (final ExecutionException | TimeoutException e) {
+                        // Whatever became of the message, reading goes on
+                    }
+                }
+                sent.whenComplete((v, e) -> this.waiting.decrementAndGet());
+
                 return Optional.of(sent.thenCompose(Function.identity()));
             }
+
+            private final AtomicInteger waiting = new AtomicInteger();
 
             private void updateState(final Packet packet) {
                 packet.accept(new Packet.Visitor.Adapter() {
@@ -332,7 +353,9 @@ public class BmpParser implements TcpParser {
 
                         // Routers do not announce their BGP identifier on initiation, but the OPEN message
                         // they sent to a peer carries it
-                        if (!bgpIdFromInitiation && bgpId == null) {
+                        // Not that of a VRF, which has an identifier of its own
+                        final boolean global = packet.peerHeader.type == PeerHeader.Type.GLOBAL_INSTANCE || packet.peerHeader.type == PeerHeader.Type.LOC_RIB_INSTANCE;
+                        if (global && !bgpIdFromInitiation && bgpId == null) {
                             packet.sendOpenMessage.ifPresent(open -> bgpId = open.id);
                         }
                     }
@@ -616,6 +639,12 @@ public class BmpParser implements TcpParser {
             }
             if (nlri.neighborAddress != null) {
                 builder.setNeighborAddress(address(nlri.neighborAddress));
+            }
+            if (nlri.interfaceAddressV6 != null) {
+                builder.setInterfaceAddressV6(address(nlri.interfaceAddressV6));
+            }
+            if (nlri.neighborAddressV6 != null) {
+                builder.setNeighborAddressV6(address(nlri.neighborAddressV6));
             }
             if (nlri.multiTopologyId != null) {
                 builder.setMultiTopologyId(nlri.multiTopologyId);

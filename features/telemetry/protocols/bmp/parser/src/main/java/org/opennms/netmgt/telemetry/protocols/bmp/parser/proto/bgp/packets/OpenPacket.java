@@ -93,8 +93,8 @@ public class OpenPacket implements Packet {
         final int parametersLength = uint8(buffer);
 
         // see https://tools.ietf.org/html/rfc4271#section-4.2
-        if (parametersLength == 255 && buffer.readableBytes() >= 3 && buffer.getUnsignedByte(buffer.readerIndex()) == 255) {
-            // Extended optional parameters length, see RFC9072
+        if (parametersLength != 0 && buffer.readableBytes() >= 3 && buffer.getUnsignedByte(buffer.readerIndex()) == 255) {
+            // Extended optional parameters length, see RFC9072: told by the type 255, whatever the length before it
             skip(buffer, 1);
             this.parameters = repeatRemaining(slice(buffer, uint16(buffer)), b -> new Parameter(b, true));
         } else {

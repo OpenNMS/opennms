@@ -7,13 +7,13 @@
     >{{ error }}</p>
     <OnmsTable
       v-else
-      :value="routers"
+      :value="rows"
       :loading="loading"
       scrollable
       data-test="bmp-routers-table"
     >
       <OnmsColumn
-        field="name"
+        field="label"
         header="Router"
         sortable
       >
@@ -85,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { OnmsColumn, OnmsTable } from '@opennms/onms-ui'
 
 import BmpStateTag from '@/components/Bmp/BmpStateTag.vue'
@@ -92,11 +93,14 @@ import { formatBmpTime, routerLabel } from '@/lib/bmp'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import { BmpRouter } from '@/types/bmp'
 
-defineProps<{
+const props = defineProps<{
   routers: BmpRouter[]
   loading: boolean
   error: string
 }>()
+
+// The column is sorted by what it shows
+const rows = computed(() => props.routers.map(router => ({ ...router, label: routerLabel(router) })))
 
 const emit = defineEmits<{
   (e: 'show-peers', router: BmpRouter): void

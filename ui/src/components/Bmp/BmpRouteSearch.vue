@@ -3,7 +3,7 @@
     <form
       class="bmp-route-filter"
       data-test="bmp-route-filter"
-      @submit.prevent="search(0)"
+      @submit.prevent="submit"
     >
       <label>
         Address or prefix
@@ -92,7 +92,7 @@
       <OnmsButton
         label="Next"
         variant="outlined"
-        :disabled="routes.length < PAGE_SIZE || loading"
+        :disabled="routes.length < PAGE_SIZE || offset + PAGE_SIZE > MAX_OFFSET || loading"
         data-test="bmp-routes-next"
         @click="search(offset + PAGE_SIZE)"
       />
@@ -107,9 +107,12 @@ import { OnmsButton, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
 import BmpRoutesTable from '@/components/Bmp/BmpRoutesTable.vue'
 import { BMP_RIBS, bmpErrorMessage, peerLabel } from '@/lib/bmp'
 import { getBmpRouteHistory, getBmpRoutes } from '@/services/bmpService'
-import { BmpPeer, BmpRoute, BmpRouteMatch } from '@/types/bmp'
+import { BmpPeer, BmpRoute, BmpRouteMatch, BmpRouteQuery } from '@/types/bmp'
 
 const PAGE_SIZE = 100
+
+// The server reads no further than this: narrow the search instead
+const MAX_OFFSET = 100000
 
 const MATCHES: { value: BmpRouteMatch, label: string }[] = [
   { value: 'covering', label: 'Routes covering it' },
@@ -157,14 +160,46 @@ const emptyMessage = computed(() => {
     : 'No routes were found.'
 })
 
+// An AS number as it is usually written: plain, or with AS in front. Undefined when the field is
+// empty, and null when it holds something else, which must not be searched as if it were empty.
 const asNumber = (value: string) => {
-  const trimmed = value.trim()
+  const trimmed = value.trim().replace(/^AS/i, '')
 
-  return /^\d+$/.test(trimmed) ? Number(trimmed) : undefined
+  if (!trimmed) {
+    return undefined
+  }
+
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null
 }
 
 // The answer to an earlier search must not replace that of a later one
 let latest = 0
+
+// What was last searched for: the pages are those of that search, not of what the form holds now
+let submitted: BmpRouteQuery = {}
+
+const submit = () => {
+  const origin = asNumber(originAs.value)
+  const path = asNumber(pathAs.value)
+
+  if (origin === null || path === null) {
+    ++latest
+    loading.value = false
+    routes.value = []
+    error.value = 'An AS number is a number, such as 65000.'
+    return
+  }
+
+  submitted = {
+    prefix: prefix.value.trim(),
+    match: match.value,
+    rib: rib.value,
+    originAs: origin,
+    pathAs: path,
+    peerId: props.peer?.id
+  }
+  search(0)
+}
 
 const search = async (from: number) => {
   const request = ++latest
@@ -173,16 +208,7 @@ const search = async (from: number) => {
   error.value = ''
 
   try {
-    const query = {
-      prefix: prefix.value.trim(),
-      match: match.value,
-      rib: rib.value,
-      originAs: asNumber(originAs.value),
-      pathAs: asNumber(pathAs.value),
-      peerId: props.peer?.id,
-      limit: PAGE_SIZE,
-      offset: from
-    }
+    const query = { ...submitted, limit: PAGE_SIZE, offset: from }
     const found = props.history ? await getBmpRouteHistory(query) : await getBmpRoutes(query)
 
     if (request === latest) {
@@ -202,10 +228,19 @@ const search = async (from: number) => {
   }
 }
 
-// A peer is a complete question on its own: its routes are listed at once
-watch(() => props.peer?.id, (id) => {
+// A peer is a complete question on its own: its routes are listed at once. Without one, the
+// routes of the peer that was shown are no answer to anything any more.
+watch(() => props.peer?.id, (id, previous) => {
   if (id !== undefined) {
-    search(0)
+    submit()
+  } else if (previous !== undefined) {
+    ++latest
+    loading.value = false
+    routes.value = []
+    error.value = ''
+    offset.value = 0
+    searched.value = false
+    submitted = {}
   }
 }, { immediate: true })
 </script>
