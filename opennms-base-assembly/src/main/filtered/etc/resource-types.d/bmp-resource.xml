@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <resource-types>
-   <resourceType name="bmp" label="BGP Peers" resourceLabel="Peer ${address} [${as}]">
+   <resourceType name="bmp" label="BGP Peers" resourceLabel="${label} [AS${as}]">
       <persistenceSelectorStrategy class="org.opennms.netmgt.collection.support.PersistAllSelectorStrategy"/>
       <storageStrategy class="org.opennms.netmgt.collection.support.IndexStorageStrategy"/>
    </resourceType>

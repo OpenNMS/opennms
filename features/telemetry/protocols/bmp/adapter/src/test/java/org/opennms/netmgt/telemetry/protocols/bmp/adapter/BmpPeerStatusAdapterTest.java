@@ -143,6 +143,7 @@ public class BmpPeerStatusAdapterTest {
 
         assertThat(this.events.get(0).getUei(), is(EventConstants.BMP_PEER_UP));
         assertThat(parm(this.events.get(0), "instance"), is("loc-rib"));
+        assertThat(parm(this.events.get(0), "distinguisher"), is(""));
     }
 
     @Test

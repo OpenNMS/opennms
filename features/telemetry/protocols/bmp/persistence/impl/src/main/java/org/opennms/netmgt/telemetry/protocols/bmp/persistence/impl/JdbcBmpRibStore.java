@@ -698,6 +698,8 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
 
     // ---- Reading
 
+    private static final long EXACT_COUNT_LIMIT = 100_000;
+
     private static final String[] RIB_NAMES = {"adj-rib-in-pre-policy", "adj-rib-in-post-policy", "adj-rib-out-pre-policy", "adj-rib-out-post-policy", "loc-rib"};
     private static final String[] PEER_TYPES = {"global", "rd", "local", "loc-rib"};
 
@@ -776,10 +778,22 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                     summary.routersConnected = resultSet.getInt("routers_connected");
                     summary.peers = resultSet.getInt("peers");
                     summary.peersUp = resultSet.getInt("peers_up");
-                    summary.routes = resultSet.getLong("routes");
-                    summary.pathAttributes = resultSet.getLong("path_attributes");
+                    summary.routes = this.count("bmp_routes", resultSet.getLong("routes"));
+                    summary.pathAttributes = this.count("bmp_path_attributes", resultSet.getLong("path_attributes"));
                     return summary;
                 }).get(0);
+    }
+
+    /**
+     * The estimate of a large table, and the exact count of one that is small enough to count: the
+     * estimate is only as recent as the last analyze, which shows on a table of a few rows.
+     */
+    private long count(final String table, final long estimate) {
+        if (estimate > EXACT_COUNT_LIMIT) {
+            return estimate;
+        }
+        return this.query("SELECT count(*) FROM (SELECT 1 FROM " + table + " LIMIT " + (EXACT_COUNT_LIMIT + 1) + ") t",
+                Collections.emptyList(), resultSet -> resultSet.getLong(1)).get(0);
     }
 
     private static final String ROUTER_SELECT = "SELECT r.id, r.location, host(r.source_address) AS source_address, host(r.bgp_id) AS bgp_id,"

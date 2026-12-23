@@ -159,6 +159,7 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
 
     private void describe(final CollectionSetBuilder builder, final DeferredGenericTypeResource peerResource, final Transport.Peer peer) {
         builder.withStringAttribute(peerResource, GROUP, "address", InetAddressUtils.str(BmpAdapterCommon.peerAddress(peer)));
+        builder.withStringAttribute(peerResource, GROUP, "label", label(peer));
         builder.withStringAttribute(peerResource, GROUP, "as", Integer.toUnsignedString(peer.getAs()));
         builder.withStringAttribute(peerResource, GROUP, "id", BmpAdapterTools.addressAsStr(peer.getId()));
         builder.withStringAttribute(peerResource, GROUP, "type", peer.getType().name());
@@ -283,6 +284,18 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
         return peer.getDistinguisher() == 0
                 ? peerAddress
                 : peerAddress + "_" + BmpAdapterCommon.distinguisher(peer.getDistinguisher()).replace(':', '_');
+    }
+
+    /**
+     * What a peer is called where it is shown: its address, with the VRF if it is in one, or the
+     * name of the router's own table.
+     */
+    static String label(final Transport.Peer peer) {
+        final String distinguisher = peer.getDistinguisher() == 0 ? "" : " (" + BmpAdapterCommon.distinguisher(peer.getDistinguisher()) + ")";
+        if (peer.getType() == Transport.Peer.Type.LOC_RIB_INSTANCE) {
+            return "Loc-RIB" + distinguisher;
+        }
+        return "Peer " + InetAddressUtils.str(address(peer.getAddress())) + distinguisher;
     }
 
     private static class Metrics {

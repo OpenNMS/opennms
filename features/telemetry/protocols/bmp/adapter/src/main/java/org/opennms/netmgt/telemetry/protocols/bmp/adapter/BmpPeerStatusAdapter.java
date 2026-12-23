@@ -161,7 +161,8 @@ public class BmpPeerStatusAdapter extends AbstractAdapter {
         // The instance tells apart sessions to the same neighbor in different VRFs
         event.addParam("instance", BmpTelemetryAdapter.instance(peer));
         event.addParam("type", peer.getType().name());
-        event.addParam("distinguisher", BmpAdapterCommon.distinguisher(peer.getDistinguisher()));
+        // Empty for a peer that is in no VRF
+        event.addParam("distinguisher", peer.getDistinguisher() == 0 ? "" : BmpAdapterCommon.distinguisher(peer.getDistinguisher()));
         event.addParam("address", InetAddressUtils.str(BmpAdapterCommon.peerAddress(peer)));
         event.addParam("as", Integer.toUnsignedString(peer.getAs()));
         event.addParam("id", InetAddressUtils.str(address(peer.getId())));
