@@ -30,10 +30,11 @@ package org.opennms.netmgt.provision.detector.generic.client;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
 import org.opennms.core.utils.ExecRunner;
 import org.opennms.core.utils.InetAddressUtils;
-import org.opennms.netmgt.provision.ScriptUtil;
 import org.opennms.netmgt.provision.detector.generic.request.GpRequest;
 import org.opennms.netmgt.provision.detector.generic.response.GpResponse;
 import org.opennms.netmgt.provision.support.Client;
@@ -45,7 +46,9 @@ import org.opennms.netmgt.provision.support.Client;
  * @version $Id: $
  */
 public class GpClient implements Client<GpRequest, GpResponse> {
-    
+
+    public static final String SCRIPT_DIR_PROPERTY = "org.opennms.gp.scriptDir";
+
     private String m_script;
     private String m_args;
     private String m_banner;
@@ -73,15 +76,11 @@ public class GpClient implements Client<GpRequest, GpResponse> {
         execRunner.setMaxRunTimeSecs(convertToSeconds(timeout));
         final String hostAddress = InetAddressUtils.str(address);
 
-        if (!ScriptUtil.isDescendantOf(System.getProperty("opennms.home"), getScript())) {
-            throw new IOException("The location of the script must not be outside $OPENNMS_HOME.");
-        }
-
-		final String script = "" + getScript() + " " + getHoption() + " " + hostAddress + " " + getToption() + " " + convertToSeconds(timeout);
+        final String command = resolveScript(getScript()) + " " + getHoption() + " " + hostAddress + " " + getToption() + " " + convertToSeconds(timeout);
         if (getArgs() == null)
-            setExitStatus(execRunner.exec(script));
+            setExitStatus(execRunner.exec(command));
         else
-            setExitStatus(execRunner.exec(getScript() + " " + getHoption() + " " + hostAddress + " " + getToption() + " " + convertToSeconds(timeout) + " " + getArgs()));
+            setExitStatus(execRunner.exec(command + " " + getArgs()));
         
         if (execRunner.isMaxRunTimeExceeded()) {
             
@@ -91,6 +90,34 @@ public class GpClient implements Client<GpRequest, GpResponse> {
                 setError(execRunner.getErrString());
             }
         }
+    }
+
+    private static Path scriptDirectory() {
+        final String override = System.getProperty(SCRIPT_DIR_PROPERTY);
+        if (override != null && !override.trim().isEmpty()) {
+            return Paths.get(override);
+        }
+        final String home = System.getProperty("opennms.home");
+        return Paths.get(home != null ? home : "", "etc", "gp-scripts");
+    }
+
+    /**
+     * Resolves the configured script to a path inside the script directory.
+     * ExecRunner splits the command at spaces, so the path must not contain white space.
+     */
+    private static Path resolveScript(final String script) throws IOException {
+        if (script == null || script.trim().isEmpty()) {
+            throw new IOException("No GP script was configured.");
+        }
+        final Path base = scriptDirectory().toAbsolutePath().normalize();
+        final Path resolved = base.resolve(script).normalize();
+        if (!resolved.startsWith(base) || resolved.equals(base)) {
+            throw new IOException("The GP script '" + script + "' must be inside " + base + ".");
+        }
+        if (script.chars().anyMatch(Character::isWhitespace) || resolved.toString().chars().anyMatch(Character::isWhitespace)) {
+            throw new IOException("The path of the GP script '" + resolved + "' must not contain white space.");
+        }
+        return resolved;
     }
 
     private int convertToSeconds(int timeout) {
