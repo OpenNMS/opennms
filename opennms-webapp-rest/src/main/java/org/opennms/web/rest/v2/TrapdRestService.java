@@ -48,6 +48,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.xml.sax.InputSource;
 
 @Service
 public class TrapdRestService implements TrapdRestApi {
@@ -86,7 +87,7 @@ public class TrapdRestService implements TrapdRestApi {
 
         try (InputStream inputStream = attachment.getObject(InputStream.class)) {
             if (isXml) {
-                dto = TrapdConfigDto.toDto(JaxbUtils.unmarshal(TrapdConfiguration.class, inputStream));
+                dto = TrapdConfigDto.toDto(JaxbUtils.unmarshal(TrapdConfiguration.class, new InputSource(inputStream), null, true, true));
             } else {
                 dto = objectMapper.readValue(inputStream, TrapdConfigDto.class);
             }

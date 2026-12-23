@@ -971,6 +971,18 @@ public class SnmpConfigRestServiceIT extends AbstractSpringJerseyRestTestCase {
     }
 
     @Test
+    public void testUploadXmlWithDoctypeIsRejected() {
+        String xml = "<!DOCTYPE snmp-config [<!ENTITY a \"public\">]>"
+                + "<snmp-config xmlns=\"http://xmlns.opennms.org/xsd/config/snmp\" version=\"v2c\" read-community=\"&a;\"/>";
+        Attachment attachment = mock(Attachment.class);
+        when(attachment.getObject(InputStream.class)).thenReturn(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+
+        Response resp = snmpConfigRestApi.uploadConfigXml(attachment);
+        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), resp.getStatus());
+        assertEquals("Invalid configuration file.", resp.getEntity());
+    }
+
+    @Test
     public void testUploadXmlBadFormat() {
         String filename = "snmp-config.bad-format.xml";
         InputStream is = getClass().getResourceAsStream("/SNMP-CONF/" + filename);

@@ -115,4 +115,23 @@ public class EventConfRestServiceUeiTest {
         assertEquals("blank.events", errors.get(0).get("file"));
         assertTrue(errors.get(0).get("error").toString().contains("#1 (event-label 'Foo Down')"));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void uploadWithDoctypeIsRejected() throws Exception {
+        final Attachment att = mock(Attachment.class);
+        final ContentDisposition cd = mock(ContentDisposition.class);
+        when(cd.getParameter("filename")).thenReturn("doctype.events.xml");
+        when(att.getContentDisposition()).thenReturn(cd);
+        when(att.getObject(InputStream.class)).thenReturn(new ByteArrayInputStream(("<!DOCTYPE events [<!ENTITY a \"d\">]>"
+                + "<events xmlns=\"" + NS + "\"><event><uei>uei.opennms.org/ok</uei><event-label>Label</event-label>"
+                + "<descr>&a;</descr><severity>Normal</severity></event></events>").getBytes(StandardCharsets.UTF_8)));
+
+        final Response resp = rest.uploadEventConfFiles(List.of(att), null);
+
+        verify(persistence, never()).persistEventConfFile(any(), any());
+        final List<Map<String, Object>> errors = (List<Map<String, Object>>) ((Map<String, Object>) resp.getEntity()).get("errors");
+        assertEquals(1, errors.size());
+        assertEquals("doctype.events", errors.get(0).get("file"));
+    }
 }

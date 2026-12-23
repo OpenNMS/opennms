@@ -344,7 +344,7 @@ public class SnmpConfigRestService implements SnmpConfigRestApi {
 
         try {
             if (isXml) {
-                config = JaxbUtils.unmarshal(SnmpConfig.class, contents);
+                config = JaxbUtils.unmarshal(SnmpConfig.class, contents, true, true);
             } else {
                 // Use old codehaus.jackson mapper so that @JsonProperty annotations are followed
                 config = objectMapper.readValue(contents, SnmpConfig.class);

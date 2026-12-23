@@ -1174,6 +1174,23 @@ public class TrapdRestServiceIT {
     }
 
     @Test
+    public void uploadShouldRejectXmlWithDoctype() {
+        String xml = validTrapdConfigXml().replaceFirst("<trapd-configuration",
+                "<!DOCTYPE trapd-configuration [<!ENTITY a \"x\">]><trapd-configuration");
+        Attachment attachment = mock(Attachment.class);
+        when(attachment.getObject(InputStream.class)).thenReturn(
+                new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))
+        );
+
+        try (Response response = trapdRestService.uploadTrapdConfigurationXml(attachment, adminSecurityContext())) {
+            assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), response.getStatus());
+            assertEquals("Invalid Trapd XML configuration.", response.getEntity());
+        }
+
+        verify(trapdConfigDao, never()).replaceConfig(org.mockito.Mockito.any(TrapdConfiguration.class));
+    }
+
+    @Test
     public void uploadShouldNotCallReplaceConfigWhenXmlParsingFails() {
         Attachment attachment = mock(Attachment.class);
         when(attachment.getObject(InputStream.class)).thenReturn(

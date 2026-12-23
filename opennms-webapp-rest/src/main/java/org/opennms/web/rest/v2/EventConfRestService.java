@@ -52,6 +52,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
+import org.xml.sax.InputSource;
 
 import javax.persistence.EntityNotFoundException;
 import javax.ws.rs.core.MediaType;
@@ -885,7 +886,7 @@ public class EventConfRestService implements EventConfRestApi {
     }
 
     private Events parseEventFile(final InputStream inputStream) throws Exception {
-        return JaxbUtils.unmarshal(Events.class, inputStream);
+        return JaxbUtils.unmarshal(Events.class, new InputSource(inputStream), null, true, true);
     }
 
     private String getUsername(final SecurityContext context) {
