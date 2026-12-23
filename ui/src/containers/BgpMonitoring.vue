@@ -79,6 +79,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 
 import BmpChurnTable from '@/components/Bmp/BmpChurnTable.vue'
@@ -87,7 +88,7 @@ import BmpRouteSearch from '@/components/Bmp/BmpRouteSearch.vue'
 import BmpRoutersTable from '@/components/Bmp/BmpRoutersTable.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import { bmpErrorMessage, routerLabel } from '@/lib/bmp'
-import { getBmpPeers, getBmpRouters, getBmpSummary } from '@/services/bmpService'
+import { getBmpPeer, getBmpPeers, getBmpRouters, getBmpSummary } from '@/services/bmpService'
 import { BmpPeer, BmpRouter, BmpSummary } from '@/types/bmp'
 
 // More than this is not a list to read: the route search and the node pages narrow it down
@@ -145,9 +146,27 @@ const showRoutes = (peer: BmpPeer) => {
   activeTab.value = 'routes'
 }
 
+const route = useRoute()
+
+// A node page links here for the routes of one of its peers
+const showRoutesOfLinkedPeer = async () => {
+  const id = Number(route.query.peer)
+
+  if (!id) {
+    return
+  }
+
+  try {
+    showRoutes(await getBmpPeer(id))
+  } catch {
+    // The peer is gone: the page opens on its first tab
+  }
+}
+
 onMounted(async () => {
   loadRouters()
   loadPeers()
+  showRoutesOfLinkedPeer()
 
   try {
     summary.value = await getBmpSummary()
