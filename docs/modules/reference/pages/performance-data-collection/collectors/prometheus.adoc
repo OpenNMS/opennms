@@ -10,6 +10,11 @@ Counters and gauges are collected under the name of their sample.
 An OpenMetrics counter family named `http_requests` is collected as `http_requests_total`, and an info family named `build` as `build_info`.
 OpenMetrics always adds the `_total` suffix, so a counter that an application exposes without it has a different name in each format.
 
+The collector's default `Accept` header prefers OpenMetrics, so an endpoint that supports both formats may answer the collector in OpenMetrics while `curl` or a browser gets the text format.
+Metric names in a filter should match what the collector receives.
+To see that output, you can send the same header: `+curl -H 'Accept: application/openmetrics-text; version=0.0.1,text/plain;version=0.0.4;q=0.5,*/*;q=0.1' <url>+`.
+To have the collector request the text format instead, you can set the `header-Accept` parameter to `text/plain;version=0.0.4`.
+
 The collector processes counters and gauges.
 Histograms and summaries are not collected, and timestamps and OpenMetrics exemplars are ignored.
 
@@ -59,6 +64,7 @@ This collector provides tools for parsing and mapping the metrics to the collect
 
 | header-*
 | Optional headers to pass in the HTTP request.
+`header-Accept` replaces the default `Accept` header.
 | n/a
 
 | trust-store
