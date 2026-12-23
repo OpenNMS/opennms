@@ -217,40 +217,11 @@
                 <artifactId>maven-dependency-plugin</artifactId>
                 <executions>
                     <execution>
-                        <!-- The pax-url-aether uber-bundle that Karaf's framework feature puts
-                             into system/ shades a plexus-utils affected by CVE-2025-67030.
-                             Replace it with the rebuilt one from
-                             container/pax-url-aether-patch. The "compile" phase is after
-                             karaf:assembly (process-resources) has written system/ and before
-                             both the checksums (prepare-package) and karaf:archive
-                             (package). -->
-                        <id>replace-vulnerable-pax-url-aether</id>
-                        <phase>compile</phase>
-                        <goals>
-                            <goal>copy</goal>
-                        </goals>
-                        <configuration>
-                            <overWriteReleases>true</overWriteReleases>
-                            <overWriteSnapshots>true</overWriteSnapshots>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.pax-url-aether-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/ops4j/pax/url/pax-url-aether/${paxUrlAetherVersion}</outputDirectory>
-                                    <destFileName>pax-url-aether-${paxUrlAetherVersion}.jar</destFileName>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <!-- org.apache.karaf.features.core embeds a private copy of Jackson
-                             affected by CVE-2026-68494, CVE-2026-89425, CVE-2026-54512,
-                             CVE-2026-54513, CVE-2026-68497, CVE-2026-91776 and
-                             CVE-2026-91777. Replace it with the rebuilt one from
-                             container/karaf-features-core-patch, the same way as the
-                             pax-url-aether replacement above. -->
+                        <!-- org.apache.karaf.features.core embeds a private copy of Jackson.
+                             Replace the bundle with the one from
+                             container/karaf-features-core-patch, which embeds
+                             ${jackson2Version}. The "compile" phase is after karaf:assembly
+                             (process-resources) and before karaf:archive (package). -->
                         <id>replace-vulnerable-karaf-features-core</id>
                         <phase>compile</phase>
                         <goals>
@@ -413,17 +384,10 @@
             <artifactId>junit</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- build-order only: makes the reactor (and -am) build the patch modules whose
-             JARs the replace-vulnerable-* dependency:copy executions put into system/.
+        <!-- build-order only: makes the reactor (and -am) build the patch module whose
+             JAR the replace-vulnerable-karaf-features-core execution puts into system/.
              test scope, because karaf-maven-plugin turns compile/runtime/provided
              dependencies into startup/boot/installed bundles and ignores test. -->
-        <dependency>
-            <groupId>org.opennms.container</groupId>
-            <artifactId>org.opennms.container.pax-url-aether-patch</artifactId>
-            <version>${project.version}</version>
-            <type>jar</type>
-            <scope>test</scope>
-        </dependency>
         <dependency>
             <groupId>org.opennms.container</groupId>
             <artifactId>org.opennms.container.karaf-features-core-patch</artifactId>
