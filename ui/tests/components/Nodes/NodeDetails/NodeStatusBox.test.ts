@@ -25,7 +25,7 @@ import { useAlarmStore } from '@/stores/alarmStore'
 import { useMenuStore } from '@/stores/menuStore'
 import { OnmsTag } from '@opennms/onms-ui'
 import { createTestingPinia } from '@pinia/testing'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
@@ -48,7 +48,6 @@ const major = summary({ severity: 'MAJOR', unacknowledgedCount: 1, unacknowledge
 const mixed = summary({ severity: 'CRITICAL', unacknowledgedCount: 6, unacknowledgedBySeverity: bySeverity({ CRITICAL: 1, MAJOR: 2, WARNING: 3 }) })
 
 // Every test moves the one shared route; a box left mounted from an earlier test would follow it.
-enableAutoUnmount(afterEach)
 
 describe('NodeStatusBox.vue', () => {
   let alarmStore: ReturnType<typeof useAlarmStore>
