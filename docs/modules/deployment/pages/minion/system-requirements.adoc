@@ -25,6 +25,46 @@ s| Storage (disk space)
 . You can install the packages, and the Minion services start. +
 . Your intended workload (network size, number of monitored metrics, flows, events, and data retention requirements) affects these requirements.
 
+[[network-latency-minion]]
+== Network latency
+
+{page-component-title} does not enforce a fixed latency limit between the Core and a Minion.
+The practical limit comes from the timeouts that apply to their communication.
+The following default values can be used as an estimate:
+
+[options="header, autowidth"]
+|===
+| Communication | Default limit | Effect when exceeded
+
+| Remote procedure calls (RPCs) without a more specific time to live (TTL), such as provisiond detectors
+| 20 seconds for the round trip
+| The request is aborted and the response is discarded.
+
+| `Minion-RPC` service
+| 30 seconds for the round trip
+| The service is reported as down.
+
+| `Minion-Heartbeat` service
+| 60 seconds since the last heartbeat, which the Minion sends every 30 seconds
+| The service is reported as down.
+
+| Pollerd monitors and collectd collectors
+| The service interval
+| The poll or collection attempt fails.
+|===
+
+The round trip includes the transit time of the request and the response through the message broker, and the time the Minion needs to run the request against the monitored device.
+With the default settings, this means the round trip latency between the Core and the Minion should generally stay below 20 seconds, less the time the slowest request takes to run.
+For example, a detector that uses the default timeout of 2 seconds and one retry can take about 4 seconds, which leaves about 16 seconds for transit.
+Heartbeats tolerate a one-way delay of up to about 30 seconds.
+
+A request's expiration time is set from the Core's clock and checked against the Minion's clock, and heartbeats carry the Minion's timestamp.
+Any clock offset between the two systems reduces these limits, so we recommend that you synchronize their clocks with NTP.
+Clock synchronization is also the first thing to check when seeing communication failures between Core and Minions.
+
+The response time of the `Minion-RPC` service shows the measured round trip time for each Minion.
+If a location has higher latency, you can raise the TTLs as described in xref:reference:configuration/ttl-rpc.adoc[].
+
 [[operating-systems-minion]]
 == Operating systems
 

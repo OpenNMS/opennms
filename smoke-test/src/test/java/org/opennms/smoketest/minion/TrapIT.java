@@ -51,6 +51,7 @@ import org.opennms.netmgt.snmp.SnmpTrapBuilder;
 import org.opennms.netmgt.snmp.SnmpUtils;
 import org.opennms.netmgt.snmp.SnmpV3TrapBuilder;
 import org.opennms.smoketest.stacks.IpcStrategy;
+import org.opennms.smoketest.stacks.MinionProfile;
 import org.opennms.smoketest.stacks.NetworkProtocol;
 import org.opennms.smoketest.stacks.OpenNMSStack;
 import org.opennms.smoketest.stacks.StackModel;
@@ -72,7 +73,9 @@ public class TrapIT {
 
     @Rule
     public final OpenNMSStack stack = OpenNMSStack.withModel(StackModel.newBuilder()
-            .withMinion()
+            .withMinions(MinionProfile.newBuilder()
+                    .withEnv("MINION_TRAPD_USE_ADDRESS_FROM_VARBIND", "true")
+                    .build())
             .withIpcStrategy(getIpcStrategy())
             .build());
 
@@ -103,7 +106,7 @@ public class TrapIT {
                 .until(() -> {
                     sendTrap(trapAddr);
                     try {
-                        await().atMost(30, SECONDS).pollInterval(5, SECONDS)
+                        await().atMost(30, SECONDS).pollInterval(1, SECONDS)
                                 .until(DaoUtils.countMatchingCallable(eventDao, criteria), greaterThanOrEqualTo(1));
                     } catch (final Exception e) {
                         return false;
@@ -149,10 +152,10 @@ public class TrapIT {
                 }
             }, 0, 5, TimeUnit.SECONDS);
             // Check if there is at least one alarm
-            await().atMost(2, MINUTES).pollInterval(5, SECONDS)
+            await().atMost(2, MINUTES).pollInterval(1, SECONDS)
                     .until(DaoUtils.countMatchingCallable(alarmDao, criteria), greaterThanOrEqualTo(1));
             // Check if multiple traps are getting received not just the first one
-            await().atMost(2, MINUTES).pollInterval(5, SECONDS)
+            await().atMost(2, MINUTES).pollInterval(1, SECONDS)
                     .until(DaoUtils.findMatchingCallable(alarmDao, new CriteriaBuilder(OnmsAlarm.class)
                                     .eq("uei", "uei.opennms.org/generic/traps/EnterpriseDefault")
                                     .ge("counter", 5).toCriteria()),

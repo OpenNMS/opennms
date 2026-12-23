@@ -29,6 +29,7 @@ import static org.hamcrest.Matchers.hasSize;
 import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.UnknownHostException;
 import java.util.List;
@@ -39,7 +40,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.commons.io.FileUtils;
 import org.apache.curator.test.TestingServer;
 import org.apache.kafka.admin.BrokerMetadata;
-import org.apache.kafka.common.utils.SystemTime;
+import org.apache.kafka.common.utils.Time;
 import org.junit.After;
 import org.junit.rules.ExternalResource;
 import org.junit.rules.TemporaryFolder;
@@ -117,7 +118,7 @@ public class JUnitKafkaServer extends ExternalResource {
         System.err.println("Kafka server properties: " + properties);
         kafkaConfig = new KafkaConfig(properties);
 
-        kafkaServer = new KafkaServer(kafkaConfig, new SystemTime(), Option.<String>empty(), false);
+        kafkaServer = new KafkaServer(kafkaConfig, Time.SYSTEM, Option.<String>empty(), false);
         kafkaServer.startup();
         await().atMost(1, MINUTES).until(this::getBrokers, hasSize(greaterThanOrEqualTo(1)));
 
@@ -147,7 +148,10 @@ public class JUnitKafkaServer extends ExternalResource {
 
     private static int getAvailablePort(final AtomicInteger current, final int max) {
         while (current.get() < max) {
-            try (final ServerSocket socket = new ServerSocket(current.get())) {
+            // Do not reuse the address. Otherwise, on macOS the bind succeeds while a server listens on localhost.
+            try (final ServerSocket socket = new ServerSocket()) {
+                socket.setReuseAddress(false);
+                socket.bind(new InetSocketAddress(current.get()));
                 return socket.getLocalPort();
             } catch (final Throwable e) {}
             current.incrementAndGet();

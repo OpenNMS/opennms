@@ -67,4 +67,11 @@
       </excludes>
     </fileSet>
   </fileSets>
+  <files>
+    <file>
+      <source>src/main/hawtio/WEB-INF/jetty-web.xml</source>
+      <outputDirectory>jetty-webapps/hawtio/WEB-INF</outputDirectory>
+      <fileMode>0644</fileMode>
+    </file>
+  </files>
 </component>

@@ -111,20 +111,21 @@ public class MonitorsListCommandIT {
             "org.opennms.netmgt.poller.monitors.VmwareMonitor",
             "org.opennms.netmgt.poller.monitors.VmwareCimMonitor",
             "org.opennms.netmgt.poller.monitors.WsManMonitor",
+            "org.opennms.netmgt.poller.monitors.WsManShellMonitor",
             "org.opennms.netmgt.poller.monitors.DhcpMonitor")
             .build();
 
     @Test
     public void canLoadMonitorsOnMinion() throws Exception {
         final InetSocketAddress sshAddr = stack.minion().getSshAddress();
-        await().atMost(3, MINUTES).pollInterval(15, SECONDS).pollDelay(0, SECONDS)
+        await().atMost(3, MINUTES).pollInterval(2, SECONDS).pollDelay(0, SECONDS)
                 .until(() -> listAndVerifyMonitors("Minion", sshAddr), hasSize(0));
     }
 
     @Test
     public void canLoadMonitorsOnOpenNMS() throws Exception {
         final InetSocketAddress sshAddr = stack.opennms().getSshAddress();
-        await().atMost(3, MINUTES).pollInterval(15, SECONDS).pollDelay(0, SECONDS)
+        await().atMost(3, MINUTES).pollInterval(2, SECONDS).pollDelay(0, SECONDS)
                 .until(() -> listAndVerifyMonitors("OpenNMS", sshAddr), hasSize(0));
     }
 

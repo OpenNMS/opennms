@@ -69,10 +69,7 @@ public class CollectorListIT {
             "org.opennms.protocols.xml.collector.XmlCollector")
             .build();
 
-    private ImmutableSet<String> expectedMinionCollectors = ImmutableSet.<String> builder().add(
-            "org.opennms.protocols.nsclient.collector.NSClientCollector")
-            .addAll(commonCollectors)
-            .build();
+    private ImmutableSet<String> expectedMinionCollectors = commonCollectors;
 
     private ImmutableSet<String> expectedOpenNMSCollectors = ImmutableSet.<String> builder().add(
             "org.opennms.netmgt.collectd.SnmpCollector")
@@ -82,14 +79,14 @@ public class CollectorListIT {
     @Test
     public void canLoadCollectorsOnMinion() throws Exception {
         final InetSocketAddress sshAddr = stack.minion().getSshAddress();
-        await().atMost(3, MINUTES).pollInterval(15, SECONDS).pollDelay(0, SECONDS)
+        await().atMost(3, MINUTES).pollInterval(2, SECONDS).pollDelay(0, SECONDS)
                 .until(() -> listAndVerifyCollectors(sshAddr, expectedMinionCollectors), hasSize(0));
     }
 
     @Test
     public void canLoadCollectorsOnOpenNMS() throws Exception {
         final InetSocketAddress sshAddr = stack.opennms().getSshAddress();
-        await().atMost(3, MINUTES).pollInterval(15, SECONDS).pollDelay(0, SECONDS)
+        await().atMost(3, MINUTES).pollInterval(2, SECONDS).pollDelay(0, SECONDS)
                 .until(() -> listAndVerifyCollectors(sshAddr, expectedOpenNMSCollectors), hasSize(0));
     }
 

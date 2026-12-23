@@ -35,6 +35,7 @@ import java.util.Map.Entry;
 import org.apache.bsf.BSFException;
 import org.apache.bsf.BSFManager;
 import org.apache.bsf.util.IOUtils;
+import org.opennms.core.utils.BsfScripts;
 import org.opennms.core.utils.ParameterMap;
 import org.opennms.netmgt.poller.MonitoredService;
 import org.opennms.netmgt.poller.PollStatus;
@@ -157,10 +158,12 @@ public class BSFMonitor extends AbstractServiceMonitor {
         String langEngine = ParameterMap.getKeyedString(map, "bsf-engine", null);
         String[] langExtensions = ParameterMap.getKeyedString(map, "file-extensions", "").split(",");
         String runType = ParameterMap.getKeyedString(map, "run-type", "eval");
-        File file = new File(fileName);
 
         try {
-           
+            // NMS-20685: the script is read and evaluated, so only run scripts from the confined
+            // BSF script directory. A path outside it would let a crafted file run as opennms.
+            final File file = BsfScripts.resolve(fileName);
+
             if(lang==null)
                 lang = BSFManager.getLangFromFilename(fileName);
                 

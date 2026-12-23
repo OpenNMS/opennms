@@ -27,6 +27,7 @@ import static org.junit.Assert.assertTrue;
 import java.net.InetAddress;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import org.joda.time.Duration;
 import org.junit.After;
@@ -69,6 +70,7 @@ import org.springframework.test.context.ContextConfiguration;
         "classpath:/META-INF/opennms/applicationContext-proxy-snmp.xml",
         "classpath:/META-INF/opennms/mockEventIpcManager.xml",
         "classpath:/META-INF/opennms/applicationContext-provisiond.xml",
+        "classpath:/META-INF/opennms/applicationContext-provisiondConfigDao.xml",
         "classpath:/META-INF/opennms/applicationContext-snmp-profile-mapper.xml",
         "classpath:/META-INF/opennms/applicationContext-tracer-registry.xml",
         "classpath*:/META-INF/opennms/provisiond-extensions.xml",
@@ -121,6 +123,8 @@ public class NodeLocationChangeIT {
         m_eventAnticipator = m_mockEventIpcManager.getEventAnticipator();
 
         m_provisioner.start();
+        // The startup scheduling runs in the background. Wait for it before the test pauses the scheduled executor.
+        assertTrue(m_provisioner.awaitStartupScheduling(1, TimeUnit.MINUTES));
 
         m_foreignSource = new ForeignSource();
         m_foreignSource.setName("noRescanOnImport");

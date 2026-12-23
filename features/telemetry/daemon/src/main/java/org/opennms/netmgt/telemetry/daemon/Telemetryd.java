@@ -24,8 +24,10 @@ package org.opennms.netmgt.telemetry.daemon;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.opennms.core.ipc.sink.api.AsyncDispatcher;
@@ -67,6 +69,8 @@ import org.springframework.context.ApplicationContext;
 public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
     private static final Logger LOG = LoggerFactory.getLogger(Telemetryd.class);
 
+    private static final long SHUTDOWN_POLL_MS = 100;
+
     public static final String NAME = "Telemetryd";
 
     public static final String LOG_PREFIX = "telemetryd";
@@ -91,6 +95,9 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
 
     private List<TelemetryMessageConsumer> consumers = new ArrayList<>();
     private List<Listener> listeners = new ArrayList<>();
+
+    /** Completes when the connectors have started. */
+    private CompletableFuture<Void> connectorStart;
 
     @Override
     public synchronized void start() throws Exception {
@@ -156,9 +163,19 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
         }
 
         // Start the connectors
+        // The connectors run a filter query for each package. With many nodes, this takes a long time.
+        // Thus start them on a separate thread, so that the start of OpenNMS does not wait for them.
         if (!config.getConnectors().isEmpty()) {
             LOG.info("Starting connectors.");
-            connectorManager.start(config);
+            connectorStart = CompletableFuture.runAsync(() -> connectorManager.start(config),
+                    r -> new Thread(r, "telemetryd-connector-start").start())
+                    .whenComplete((v, ex) -> {
+                        if (ex != null) {
+                            LOG.error("Failed to start the connectors.", ex);
+                        } else {
+                            LOG.info("Connectors are started.");
+                        }
+                    });
         }
 
         LOG.info("{} is started.", NAME);
@@ -196,8 +213,19 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
             LOG.warn("Error while waiting stop future.", e);
         }
 
-        // Stop the connectors
+        // Stop the connectors. Wait until they have started, so that stop closes all the service trackers.
         LOG.info("Stopping connectors.");
+        if (connectorStart != null) {
+            try {
+                connectorStart.get();
+            } catch (ExecutionException e) {
+                // The failure is already logged.
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                LOG.warn("Interrupted while waiting for the connectors to start.", e);
+            }
+            connectorStart = null;
+        }
         connectorManager.stop();
 
         // Stop the dispatchers
@@ -234,10 +262,11 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
      */
     private void waitForStop(List<Future<?>> futures, int maxTime) throws ExecutionException, InterruptedException {
         Objects.requireNonNull(futures);
+        final long startNanos = System.nanoTime();
+        final long deadlineNanos = startNanos + TimeUnit.SECONDS.toNanos(maxTime);
         Object lock = new Object();
         synchronized (lock) {
-            int i = 0;
-            while (i < maxTime) {
+            while (System.nanoTime() < deadlineNanos) {
                 boolean allDone = true;
                 for (Future<?> future : futures) {
                     if (!future.isDone()) {
@@ -252,12 +281,11 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
                             builder.append(future.get());
                             builder.append(" ");
                         }
-                        LOG.info("Future done time: {}s output: {}", i, builder);
+                        LOG.info("Future done time: {} ms output: {}", (System.nanoTime() - startNanos) / 1_000_000, builder);
                     }
                     return;
                 }
-                lock.wait(1000L);
-                i++;
+                lock.wait(SHUTDOWN_POLL_MS);
             }
             LOG.warn("Fail to wait for stop future. Futures: {} maxTime: {}", futures, maxTime);
         }

@@ -109,19 +109,20 @@ public class DetectorsCommandIT {
             .put("WEB", "org.opennms.netmgt.provision.detector.web.WebDetector")
             .put("WS-Man", "org.opennms.netmgt.provision.detector.wsman.WsManDetector")
             .put("WSManWQL", "org.opennms.netmgt.provision.detector.wsman.WsManWQLDetector")
+            .put("WsManShell", "org.opennms.netmgt.provision.detector.wsman.WsManShellDetector")
             .put("Win32Service", "org.opennms.netmgt.provision.detector.snmp.Win32ServiceDetector").build();
 
     @Test
     public void canLoadDetectorsOnMinion() throws Exception {
         final InetSocketAddress sshAddr = stack.minion().getSshAddress();
-        await().atMost(3, MINUTES).pollInterval(15, SECONDS).pollDelay(0, SECONDS)
+        await().atMost(3, MINUTES).pollInterval(2, SECONDS).pollDelay(0, SECONDS)
             .until(() -> listAndVerifyDetectors("Minion", sshAddr), hasSize(0));
     }
 
     @Test
     public void canLoadDetectorsOnOpenNMS() throws Exception {
         final InetSocketAddress sshAddr = stack.opennms().getSshAddress();
-        await().atMost(3, MINUTES).pollInterval(15, SECONDS).pollDelay(0, SECONDS)
+        await().atMost(3, MINUTES).pollInterval(2, SECONDS).pollDelay(0, SECONDS)
             .until(() -> listAndVerifyDetectors("OpenNMS", sshAddr), hasSize(0));
     }
 

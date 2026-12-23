@@ -101,7 +101,8 @@
      validator doesn't complain.  See bug #1728. --%>
 <%= "<html lang=\"en\">" %>
 <head>
-  <title>
+  <%-- Some AngularJS apps bootstrap on the full document. ng-non-bindable stops AngularJS from evaluating the title. --%>
+  <title ng-non-bindable>
     <c:forEach var="headTitle" items="${__bs_headTitles}">
       <c:out value="${headTitle}" escapeXml="true"/> |
     </c:forEach>
@@ -326,6 +327,16 @@
 
     <%= "<div id=\"content\" class=\"container-fluid\">" %>
 
+    <%-- #content is a flex column at least as tall as the window, so the footer
+         can sit at the bottom of a short page instead of stopping wherever the
+         content ends (see #content / #content-body in opennms-theme.scss). This
+         wrapper holds everything except the footer, which keeps #content down to
+         two flex items: page markup lays out inside a plain block exactly as it
+         did before, rather than becoming flex items itself (which stretched
+         inline-level children like .btn-group and collapsed <hr> elements).
+         Closed in bootstrap-footer.jsp, just before the footer. --%>
+    <%= "<div id=\"content-body\">" %>
+
     <%-- Vue menus: do not display if 'quiet' is true (whether requested via the
          'quiet' include param or the Bootstrap 'quiet' flag, e.g. login.jsp), or
          if 'oldmenu' query string param is true. On unauthenticated quiet pages
@@ -346,7 +357,7 @@
   </c:otherwise>
 </c:choose>
 <c:if test='${((not __bs_flags.contains("nonavbar")) && (!empty pageContext.request.remoteUser)) && (not __bs_flags.contains("nobreadcrumbs"))}'>
-  <nav aria-label="breadcrumb">
+  <nav aria-label="breadcrumb" ng-non-bindable>
   <ol class="breadcrumb">
     <li class="breadcrumb-item"><a href="<%= __baseHref %>index.jsp">Home</a></li>
 
@@ -361,10 +372,10 @@
       --%></c:choose><%--
       --%><c:choose><%--
         --%><c:when test="${breadcrumb.link != null}"><%--
-	  --%><a href="${breadcrumb.link}"><c:out value="${breadcrumb.title}" escapeXml="false"/></a><%--
+	  --%><a href="${Encode.forHtmlAttribute(breadcrumb.link)}"><c:out value="${breadcrumb.title}"/></a><%--
 	--%></c:when><%--
 	--%><c:otherwise><%--
-	  --%><c:out value="${breadcrumb.title}" escapeXml="false"/><%--
+	  --%><c:out value="${breadcrumb.title}"/><%--
         --%></c:otherwise><%--
       --%></c:choose><%--
       --%></li>

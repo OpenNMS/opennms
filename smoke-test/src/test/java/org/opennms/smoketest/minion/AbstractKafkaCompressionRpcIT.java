@@ -55,7 +55,7 @@ public abstract class AbstractKafkaCompressionRpcIT {
     @Test
     public void verifyKafkaRpcWithTcpServiceDetection() {
         addRequisition(stack().opennms().getRestClient(), stack().minion().getLocation(), LOCALHOST);
-        await().atMost(3, MINUTES).pollInterval(15, SECONDS)
+        await().atMost(3, MINUTES).pollInterval(2, SECONDS)
                 .until(() -> detectTcpAtLocationMinion(stack()), containsString("'TCP' WAS detected on 127.0.0.1"));
     }
 
@@ -74,7 +74,7 @@ public abstract class AbstractKafkaCompressionRpcIT {
 
     @Test
     public void verifyKafkaRpcWithJdbcServiceDetection() {
-        await().atMost(3, MINUTES).pollInterval(15, SECONDS).pollDelay(0, SECONDS)
+        await().atMost(3, MINUTES).pollInterval(2, SECONDS).pollDelay(0, SECONDS)
                 .until(this::detectJdbcAtLocationMinion, containsString("'JDBC' WAS detected"));
     }
 

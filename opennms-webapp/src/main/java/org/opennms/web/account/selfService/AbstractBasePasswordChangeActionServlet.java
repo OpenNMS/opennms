@@ -69,6 +69,13 @@ public abstract class AbstractBasePasswordChangeActionServlet extends HttpServle
         return isPasswordComplexityValid && !isPasswordWithSameCharacters;
     }
 
+    /**
+     * Called before the new password is saved. Does nothing by default, so the password change logs out
+     * all sessions of the user, and this session too.
+     */
+    protected void beforePasswordSave(final HttpServletRequest request, final HttpSession userSession, final String encryptedPassword) {
+    }
+
     protected void verifyAndChangePassword(UserManager userFactory, HttpSession userSession, User user,
                                            HttpServletRequest request, HttpServletResponse response,
                                            String currentPassword, String newPassword,
@@ -88,6 +95,7 @@ public abstract class AbstractBasePasswordChangeActionServlet extends HttpServle
 
                 userSession.setAttribute("user.newPassword.jsp", user);
 
+                beforePasswordSave(request, userSession, pass.getEncryptedPassword());
                 try {
                     userFactory.saveUser(user.getUserId(), user);
                 } catch (Throwable e) {
