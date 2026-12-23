@@ -1,18 +1,20 @@
 <template>
   <div class="onms-bgp-monitoring">
-    <PageHeader
-      title="BGP Monitoring"
-      subtitle="The routers that report over the BGP Monitoring Protocol (BMP), their BGP peers and the routes in their tables."
-    />
-    <p
-      v-if="summary"
-      class="bmp-summary"
-      data-test="bmp-summary"
-    >
-      {{ summary.routersConnected }} of {{ summary.routers }} routers connected,
-      {{ summary.peersUp }} of {{ summary.peers }} peers up,
-      about {{ summary.routes.toLocaleString() }} routes.
-    </p>
+    <PageHeader title="BGP Monitoring">
+      <template
+        v-if="summary"
+        #controls
+      >
+        <span
+          class="bmp-summary"
+          data-test="bmp-summary"
+        >
+          {{ summary.routersConnected }} of {{ summary.routers }} routers connected,
+          {{ summary.peersUp }} of {{ summary.peers }} peers up,
+          about {{ summary.routes.toLocaleString() }} routes
+        </span>
+      </template>
+    </PageHeader>
     <OnmsTabs v-model:value="activeTab">
       <OnmsTabList>
         <OnmsTab
@@ -224,7 +226,6 @@ onMounted(async () => {
   padding: 1.25rem;
 }
 
-.bmp-summary,
 .bmp-scope {
   margin: 0 0 1rem;
 }

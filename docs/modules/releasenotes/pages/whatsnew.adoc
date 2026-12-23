@@ -74,7 +74,7 @@ See xref:operation:deep-dive/events/sources/syslog.adoc[Syslog] for the configur
 === BGP Monitoring Protocol (BMP)
 The BMP persisting adapter now stores routers, peers, and routes in PostgreSQL without TimescaleDB, and route statistics go to the configured time series storage.
 EVPN routes and BGP-LS link-state data are stored as well.
-The new *BGP Monitoring (Preview)* page, the `/api/v2/bmp` REST API, and the *BGP Peering* and *Link State (BGP-LS)* topologies show this data.
+The new *BGP Monitoring* page, the `/api/v2/bmp` REST API, and the *BGP Peering* and *Link State (BGP-LS)* topologies show this data.
 The upgrade drops the previous BMP tables; the data is rebuilt as routers reconnect.
 See xref:reference:telemetryd/protocols/bmp/bmp.adoc[BMP] for details.
 
