@@ -278,6 +278,67 @@ public class BmpParserSessionTest {
     }
 
     @Test
+    public void sessionOfGoBgpWithLinkState() throws Exception {
+        // GoBGP 4.12 monitoring a peer that announces two IS-IS nodes, the link between them in both
+        // directions and a prefix, and then withdraws the second node
+        final byte[] capture = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(getClass().getResource("/gobgp-4.12-link-state.raw").toURI()));
+        receive(io.netty.buffer.Unpooled.wrappedBuffer(capture));
+
+        final List<Transport.RouteMonitoringPacket> updates = this.dispatched.stream()
+                .filter(Transport.Message::hasRouteMonitoring).map(Transport.Message::getRouteMonitoring)
+                .filter(r -> r.getPeer().getPeerFlags().getPolicy() == Transport.Peer.PeerFlags.Policy.PRE_POLICY)
+                .collect(Collectors.toList());
+
+        final java.util.Map<String, Transport.RouteMonitoringPacket.PathAttribute.LinkState> attributes = new java.util.HashMap<>();
+        final java.util.Map<String, Transport.RouteMonitoringPacket.LinkStateNlri> announced = new java.util.HashMap<>();
+        final List<Transport.RouteMonitoringPacket.LinkStateNlri> withdrawn = new java.util.ArrayList<>();
+        final com.google.common.io.BaseEncoding hex = com.google.common.io.BaseEncoding.base16().lowerCase();
+        for (final Transport.RouteMonitoringPacket update : updates) {
+            final Transport.RouteMonitoringPacket.PathAttribute.LinkState linkState = update.getAttributesList().stream()
+                    .filter(Transport.RouteMonitoringPacket.PathAttribute::hasLinkState).map(Transport.RouteMonitoringPacket.PathAttribute::getLinkState)
+                    .findFirst().orElse(null);
+            for (final Transport.RouteMonitoringPacket.PathAttribute attribute : update.getAttributesList()) {
+                for (final Transport.RouteMonitoringPacket.LinkStateNlri nlri : attribute.getMpReachNrli().getLinkStateAdvertisedList()) {
+                    final String name = nlri.getType() + ":" + hex.encode(nlri.getLocalNode().getIgpRouterId().toByteArray());
+                    announced.put(name, nlri);
+                    attributes.put(name, linkState);
+                }
+                withdrawn.addAll(attribute.getMpUnreachNrli().getLinkStateWithdrawnList());
+            }
+        }
+        assertThat(announced.keySet(), is(new java.util.HashSet<>(java.util.Arrays.asList(
+                "1:000000000001", "1:000000000002", "2:000000000001", "2:000000000002", "4:000000000001"))));
+
+        final Transport.RouteMonitoringPacket.LinkStateNlri node = announced.get("1:000000000001");
+        assertThat(node.getProtocol(), is(2));
+        assertThat(node.getIdentifier(), is(7L));
+        assertThat(node.getLocalNode().getAsn(), is(65001));
+        assertThat(attributes.get("1:000000000001").getNodeName(), is("pe1"));
+        assertThat(hex.encode(attributes.get("1:000000000001").getIsisAreaId().toByteArray()), is("490001"));
+
+        final Transport.RouteMonitoringPacket.LinkStateNlri link = announced.get("2:000000000001");
+        assertThat(hex.encode(link.getRemoteNode().getIgpRouterId().toByteArray()), is("000000000002"));
+        assertThat(link.getInterfaceAddress(), is(BmpParser.address(ip("10.1.2.1"))));
+        assertThat(link.getNeighborAddress(), is(BmpParser.address(ip("10.1.2.2"))));
+        assertThat(link.hasLocalLinkId(), is(false));
+        assertThat(attributes.get("2:000000000001").getIgpMetric(), is(10));
+        assertThat(attributes.get("2:000000000001").getTeMetric(), is(50));
+        assertThat(attributes.get("2:000000000001").getMaxLinkBandwidth(), is(125_000_000f));
+
+        final Transport.RouteMonitoringPacket.LinkStateNlri reverse = announced.get("2:000000000002");
+        assertThat(reverse.getLocalLinkId(), is(1));
+        assertThat(reverse.getRemoteLinkId(), is(2));
+
+        final Transport.RouteMonitoringPacket.LinkStateNlri prefix = announced.get("4:000000000001");
+        assertThat(prefix.getPrefix(), is(BmpParser.address(ip("fc00:b100:1::"))));
+        assertThat(prefix.getLength(), is(64));
+
+        // The withdrawal names the node that was announced
+        assertThat(withdrawn.stream().map(Transport.RouteMonitoringPacket.LinkStateNlri::getKey).collect(Collectors.toSet()),
+                is(java.util.Collections.singleton(announced.get("1:000000000002").getKey())));
+    }
+
+    @Test
     public void messagesStayInOrderWhenLookupsCompleteOutOfOrder() throws Exception {
         this.parser.setDnsLookupsEnabled(true);
 
