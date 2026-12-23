@@ -43,6 +43,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
@@ -309,8 +310,12 @@ public class QueueFileOffHeapDispatchQueue<T> implements DispatchQueue<T> {
     public Map.Entry<String, T> dequeue() throws InterruptedException {
         LOG.debug("Dequeueing an entry from queue with current size {}", getSize());
 
-        // If off-heap queueing is enabled we need to first check if there is anything to read off-heap
-        if (offHeapQueue != null) {
+        if (offHeapQueue == null) {
+            return inMemoryQueue.take();
+        }
+
+        while (true) {
+            // First check if there is anything to read off-heap
             offHeapLock.lock();
             try {
                 // Try to move a batch from the off-heap queue to the in-memory queue
@@ -354,11 +359,16 @@ public class QueueFileOffHeapDispatchQueue<T> implements DispatchQueue<T> {
             } finally {
                 offHeapLock.unlock();
             }
+
+            LOG.trace("Waiting for an entry from in-memory queue...");
+
+            // Do not block here without a timeout. A full batch is in neither queue while enqueue() writes it to disk.
+            // All later messages then go off-heap too, so nothing would wake up this thread.
+            final Map.Entry<String, T> entry = inMemoryQueue.poll(100, TimeUnit.MILLISECONDS);
+            if (entry != null) {
+                return entry;
+            }
         }
-
-        LOG.trace("Waiting for an entry from in-memory queue...");
-
-        return inMemoryQueue.take();
     }
 
     @Override
