@@ -154,6 +154,9 @@ export interface BmpFamilyEntry {
   updated: number | null
   /** The fields of the entry, by the names its family gives them */
   data: Record<string, string | number | boolean>
+  /** The node the entry itself is about, when the query asked for it */
+  entryNodeId: number | null
+  entryNodeLabel: string | null
   origin: string | null
   asPath: string | null
   nextHop: string | null
@@ -169,6 +172,8 @@ export interface BmpFamilyQuery {
   routerId?: number
   nodeId?: number
   rib?: string
+  /** Fields that may hold an address of the device an entry is about, separated by commas */
+  nodeBy?: string
   limit?: number
   offset?: number
   /** Any other name is a field the entries must have with this value */

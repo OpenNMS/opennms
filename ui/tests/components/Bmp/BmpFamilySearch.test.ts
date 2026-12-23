@@ -35,14 +35,14 @@ vi.mock('@/services/bmpService', () => ({
 
 const entry = (family: string, data: Record<string, string | number>) => ({
   peerId: 7, peerAddress: '192.0.2.2', peerAsn: 65002, routerId: 1, routerName: 'leaf1', nodeId: null,
-  rib: 'adj-rib-in-post-policy', family, pathId: 0, updated: 1700000000000, data, nextHop: '192.0.2.9'
+  rib: 'adj-rib-in-post-policy', family, pathId: 0, updated: 1700000000000, data, entryNodeId: null, entryNodeLabel: null, nextHop: '192.0.2.9'
 } as BmpFamilyEntry)
 
 const views = (tab: string) => BMP_FAMILY_TABS.find(candidate => candidate.value === tab)!.views
 
 const mountSearch = (tab: string) => mount(BmpFamilySearch, {
   props: { views: views(tab) },
-  global: { plugins: [PrimeVue] }
+  global: { plugins: [PrimeVue], stubs: { 'router-link': { template: '<a><slot /></a>' }}}
 })
 
 describe('BmpFamilySearch.vue', () => {
@@ -81,10 +81,16 @@ describe('BmpFamilySearch.vue', () => {
   })
 
   it('offers the kinds of entries a tab has more than one of', async () => {
+    vi.mocked(getBmpFamilyEntries).mockResolvedValue([
+      { ...entry('ls-node', { igpRouterId: '0000.0000.0001', routerId: '10.0.0.1' }), entryNodeId: 201, entryNodeLabel: 'pe1.example.org' }
+    ])
+
     const wrapper = mountSearch('link-state')
     await flushPromises()
 
-    expect(getBmpFamilyEntries).toHaveBeenCalledWith('ls-node', expect.anything())
+    // Asks for the node of each router, by the fields that may hold one of its addresses
+    expect(getBmpFamilyEntries).toHaveBeenCalledWith('ls-node', expect.objectContaining({ nodeBy: 'routerId,routerIdV6,igpRouterId' }))
+    expect(wrapper.find('[data-test="bmp-family-node"]').text()).toBe('pe1.example.org')
     expect(wrapper.find('[data-test="bmp-family-view"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="bmp-family-filter-igpRouterId"]').exists()).toBe(true)
   })

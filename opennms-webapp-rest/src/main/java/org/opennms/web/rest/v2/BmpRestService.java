@@ -74,7 +74,7 @@ public class BmpRestService {
     private static final int MAX_CHURN_WINDOW_SECONDS = 86_400;
 
     // The query parameters of the entries of a family that are not names of fields
-    private static final List<String> FAMILY_PARAMETERS = Arrays.asList("peerId", "routerId", "nodeId", "rib", "limit", "offset");
+    private static final List<String> FAMILY_PARAMETERS = Arrays.asList("peerId", "routerId", "nodeId", "rib", "nodeBy", "limit", "offset");
 
     private static final List<String> RIBS = Arrays.asList("adj-rib-in-pre-policy", "adj-rib-in-post-policy", "adj-rib-out-pre-policy", "adj-rib-out-post-policy", "loc-rib");
 
@@ -193,6 +193,9 @@ public class BmpRestService {
             @Parameter(description = "Only entries of this RIB.",
                     schema = @Schema(allowableValues = {"adj-rib-in-pre-policy", "adj-rib-in-post-policy", "adj-rib-out-pre-policy", "adj-rib-out-post-policy", "loc-rib"}))
             @QueryParam("rib") final String rib,
+            @Parameter(description = "Names of fields that may hold an address of the device an entry is about, separated by commas. The first one that is an address of an interface of a node, at the location of the router, gives the entry its entryNodeId and entryNodeLabel.",
+                    example = "routerId,routerIdV6,igpRouterId")
+            @QueryParam("nodeBy") final String nodeBy,
             @QueryParam("limit") final Integer limit,
             @QueryParam("offset") final Integer offset,
             @Context final UriInfo uriInfo) {
@@ -207,6 +210,9 @@ public class BmpRestService {
                 throw badRequest("Unknown rib: " + rib);
             }
             filter.rib = index;
+        }
+        if (nodeBy != null && !nodeBy.trim().isEmpty()) {
+            filter.nodeAddressFields = Arrays.asList(nodeBy.trim().split("\\s*,\\s*"));
         }
         filter.limit = limit(limit);
         filter.offset = offset(offset);

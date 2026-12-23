@@ -109,7 +109,8 @@ public class BmpRestServiceTest {
         final javax.ws.rs.core.UriInfo uriInfo = mock(javax.ws.rs.core.UriInfo.class);
         when(uriInfo.getQueryParameters()).thenReturn(parameters);
 
-        this.service.getFamilyEntries("evpn", 7L, null, null, "loc-rib", 5, null, uriInfo);
+        parameters.add("nodeBy", "routerId, igpRouterId");
+        this.service.getFamilyEntries("evpn", 7L, null, null, "loc-rib", "routerId, igpRouterId", 5, null, uriInfo);
 
         final ArgumentCaptor<BmpRibQuery.NlriFilter> captor = ArgumentCaptor.forClass(BmpRibQuery.NlriFilter.class);
         verify(this.query).findNlri(captor.capture());
@@ -121,8 +122,9 @@ public class BmpRestServiceTest {
         assertThat(filter.match.size(), is(2));
         assertThat(filter.match.get("mac"), is("00:1b:21:3c:4d:5e"));
         assertThat(filter.match.get("vni"), is("10100"));
+        assertThat(filter.nodeAddressFields, is(java.util.Arrays.asList("routerId", "igpRouterId")));
 
-        assertThat(status(() -> this.service.getFamilyEntries("evpn", null, null, null, "rib-in", null, null, null)), is(400));
+        assertThat(status(() -> this.service.getFamilyEntries("evpn", null, null, null, "rib-in", null, null, null, null)), is(400));
     }
 
     @Test

@@ -33,6 +33,8 @@ export interface BmpFamilyView {
   label: string
   columns: { field: string, header: string }[]
   filters: { field: string, label: string, placeholder?: string }[]
+  /** The fields that may hold an address of the device an entry is about, to show its node */
+  nodeBy?: string[]
   empty: string
 }
 
@@ -85,6 +87,7 @@ const linkStateNodes: BmpFamilyView = {
     { field: 'name', label: 'Name' },
     { field: 'igpRouterId', label: 'IGP router ID', placeholder: '0000.0000.0001' }
   ],
+  nodeBy: ['routerId', 'routerIdV6', 'igpRouterId'],
   empty: 'No nodes were found.'
 }
 

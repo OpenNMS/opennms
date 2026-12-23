@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.persistence.api;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +67,11 @@ public interface BmpRibQuery {
         public Integer rib;
         /** Fields the entries must have with exactly these values */
         public Map<String, String> match = new LinkedHashMap<>();
+        /**
+         * Fields that may hold an address of the device an entry is about. The first one that is an
+         * address of an interface of a node, at the location of the router, gives the entry its node.
+         */
+        public List<String> nodeAddressFields = new ArrayList<>();
         public int limit = 100;
         public int offset = 0;
     }

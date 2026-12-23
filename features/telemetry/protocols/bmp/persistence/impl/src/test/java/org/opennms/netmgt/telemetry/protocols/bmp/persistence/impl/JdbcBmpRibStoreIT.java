@@ -476,4 +476,29 @@ public class JdbcBmpRibStoreIT {
         apply(new BmpRibOperation.PeerDown(NOW, PEER, "gone"));
         assertThat(this.query.countNlri().isEmpty(), is(true));
     }
+
+    @Test
+    public void entriesFindTheNodeTheyAreAbout() {
+        this.jdbc.update("INSERT INTO node (nodeid, nodecreatetime, nodelabel, location) VALUES (201, now(), 'pe1', 'Default'), (202, now(), 'pe2', 'Default'), (203, now(), 'elsewhere', 'Default')");
+        this.jdbc.update("INSERT INTO ipinterface (id, nodeid, ipaddr) VALUES (2001, 201, '10.0.0.1'), (2002, 202, '2001:0db8:0000:0000:0000:0000:0000:0002'), (2003, 203, '10.0.0.3')");
+
+        apply(entry("ls-node", 1, fields("igpRouterId", "0000.0000.0001", "routerId", "10.0.0.1")),
+                entry("ls-node", 2, fields("igpRouterId", "0000.0000.0002", "routerIdV6", "2001:db8::2")),
+                // An OSPF router is identified by an address, a network by two
+                entry("ls-node", 3, fields("igpRouterId", "10.0.0.3")),
+                entry("ls-node", 4, fields("igpRouterId", "10.0.0.3:10.1.2.2")),
+                entry("ls-node", 5, fields("igpRouterId", "0000.0000.0005", "routerId", "10.0.0.99")));
+
+        final BmpRibQuery.NlriFilter filter = new BmpRibQuery.NlriFilter();
+        filter.family = "ls-node";
+        filter.nodeAddressFields = Arrays.asList("routerId", "routerIdV6", "igpRouterId");
+        final List<BmpNlriState> nodes = this.query.findNlri(filter);
+
+        assertThat(nodes.stream().map(n -> n.entryNodeLabel).collect(java.util.stream.Collectors.toList()),
+                contains("pe1", "pe2", "elsewhere", null, null));
+        assertThat(nodes.get(0).entryNodeId, is(201));
+
+        // Not looked for unless asked
+        assertThat(entries("ls-node").get(0).entryNodeId, is(org.hamcrest.Matchers.nullValue()));
+    }
 }

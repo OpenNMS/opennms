@@ -40,6 +40,9 @@ public class BmpNlriState {
     public Long updated;
     /** Values are strings, numbers or booleans */
     public Map<String, Object> data;
+    /** The node the entry itself is about, if the query was asked to find it. Not the node of the router that reports it. */
+    public Integer entryNodeId;
+    public String entryNodeLabel;
     public String origin;
     public String asPath;
     public String nextHop;

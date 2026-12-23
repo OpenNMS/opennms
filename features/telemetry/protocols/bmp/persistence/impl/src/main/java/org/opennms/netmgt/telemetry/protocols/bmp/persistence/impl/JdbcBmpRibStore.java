@@ -1219,6 +1219,13 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 parameters, resultSet -> route(resultSet, false));
     }
 
+    // A field as an address, or null: fields also hold identifiers that only look like one. An
+    // IPv6 address is written in its short form here, which opennms_safe_inet() does not take.
+    private static final String FIELD_ADDRESS = "(SELECT CASE"
+            + " WHEN v ~ '^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$' THEN v::inet"
+            + " WHEN v ~ '^[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){2,7}$' THEN v::inet END"
+            + " FROM (SELECT t.data ->> f.field AS v) field)";
+
     @Override
     public List<BmpNlriState> findNlri(final NlriFilter filter) {
         final List<Object> parameters = new ArrayList<>();
@@ -1261,17 +1268,32 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 parameters.add(text);
             }
         }
+        // The node an entry is about has one of its addresses as an interface, at the location of the router
+        String entryNode = "";
+        final List<Object> joinParameters = new ArrayList<>();
+        if (!filter.nodeAddressFields.isEmpty()) {
+            entryNode = " LEFT JOIN LATERAL (SELECT x.nodeid, x.nodelabel FROM unnest(?::text[]) WITH ORDINALITY AS f(field, position)"
+                    + " JOIN ipinterface ip ON opennms_safe_inet(ip.ipaddr) = " + FIELD_ADDRESS
+                    + " JOIN node x ON x.nodeid = ip.nodeid AND x.location = r.location"
+                    + " ORDER BY f.position, x.nodeid LIMIT 1) en ON true";
+            joinParameters.add(filter.nodeAddressFields.toArray(new String[0]));
+        }
+        joinParameters.addAll(parameters);
+        parameters.clear();
+        parameters.addAll(joinParameters);
         parameters.add(filter.limit);
         parameters.add(filter.offset);
 
+        final boolean withEntryNode = !entryNode.isEmpty();
         return this.query("SELECT t.peer_id, t.rib, t.family, t.path_id, t.updated,"
+                        + (withEntryNode ? " en.nodeid AS entry_node_id, en.nodelabel AS entry_node_label," : " NULL::integer AS entry_node_id, NULL::text AS entry_node_label,")
                         + " host(p.address) AS peer_address, p.peer_type, p.asn AS peer_asn, p.router_id, r.name AS router_name, r.node_id,"
                         + " a.origin, a.as_path, host(a.next_hop) AS next_hop, a.med, a.local_pref, a.communities, a.ext_communities,"
                         + " a.large_communities, a.cluster_list, host(a.originator_id) AS originator_id,"
                         + " ARRAY(SELECT e.key FROM jsonb_each(t.data) e ORDER BY e.key) AS data_keys,"
                         + " ARRAY(SELECT e.value #>> '{}' FROM jsonb_each(t.data) e ORDER BY e.key) AS data_values,"
                         + " ARRAY(SELECT jsonb_typeof(e.value) FROM jsonb_each(t.data) e ORDER BY e.key) AS data_types"
-                        + " FROM bmp_nlri t" + ROUTE_JOINS
+                        + " FROM bmp_nlri t" + ROUTE_JOINS + entryNode
                         + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions))
                         + " ORDER BY t.family, t.peer_id, t.rib, t.key LIMIT ? OFFSET ?",
                 parameters, JdbcBmpRibStore::nlri);
@@ -1300,6 +1322,8 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         nlri.largeCommunities = resultSet.getString("large_communities");
         nlri.clusterList = resultSet.getString("cluster_list");
         nlri.originatorId = resultSet.getString("originator_id");
+        nlri.entryNodeId = integer(resultSet, "entry_node_id");
+        nlri.entryNodeLabel = resultSet.getString("entry_node_label");
 
         final String[] keys = (String[]) resultSet.getArray("data_keys").getArray();
         final String[] values = (String[]) resultSet.getArray("data_values").getArray();

@@ -189,6 +189,8 @@ The API is described in full in the OpenAPI document of {page-component-title}.
 
 A field is present only if the router reports it.
 The *Link State (BGP-LS)* topology shows the nodes and links, each once, however many peers report them.
+A router of the IGP is shown as a node of {page-component-title} if its router ID, or its OSPF router ID, is the address of an interface of that node at the location of the router that reports it.
+The ReST API returns this node as `entryNodeId` when `nodeBy` names the fields to look in, for example `nodeBy=routerId,routerIdV6,igpRouterId`.
 
 [[run-bmp-sentinel]]
 == Run the persisting adapter on Sentinel

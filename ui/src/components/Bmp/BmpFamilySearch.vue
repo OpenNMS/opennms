@@ -60,6 +60,18 @@
       >
         <template #body="{ data }">{{ data.data[column.field] ?? '' }}</template>
       </OnmsColumn>
+      <OnmsColumn
+        v-if="view.nodeBy"
+        header="Node"
+      >
+        <template #body="{ data }">
+          <router-link
+            v-if="data.entryNodeId"
+            :to="nodeDetailsRoute(String(data.entryNodeId))"
+            data-test="bmp-family-node"
+          >{{ data.entryNodeLabel }}</router-link>
+        </template>
+      </OnmsColumn>
       <OnmsColumn header="Next hop">
         <template #body="{ data }">{{ data.nextHop ?? '' }}</template>
       </OnmsColumn>
@@ -107,6 +119,7 @@ import { OnmsButton, OnmsColumn, OnmsInputText, OnmsSelect, OnmsTable } from '@o
 
 import { BMP_RIBS, bmpErrorMessage, formatBmpTime, ribLabel } from '@/lib/bmp'
 import { BmpFamilyView } from '@/lib/bmpFamilies'
+import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import { getBmpFamilyEntries } from '@/services/bmpService'
 import { BmpFamilyEntry, BmpFamilyQuery } from '@/types/bmp'
 
@@ -140,7 +153,7 @@ const search = async (from: number) => {
   error.value = ''
 
   try {
-    const query: BmpFamilyQuery = { rib: rib.value, limit: PAGE_SIZE, offset: from }
+    const query: BmpFamilyQuery = { rib: rib.value, nodeBy: view.value.nodeBy?.join(','), limit: PAGE_SIZE, offset: from }
 
     for (const filter of view.value.filters) {
       query[filter.field] = values[filter.field]?.trim()

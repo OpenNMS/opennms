@@ -22,6 +22,7 @@
 package org.opennms.netmgt.graph.provider.bgp;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +42,8 @@ import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibQuery;
 /**
  * Builds a read-only graph of the link-state databases reported with BGP-LS over BMP: the routers
  * of the IGP as vertices and their adjacencies as edges. A node or link is usually reported by
- * more than one peer and RIB, and a link by both of its ends; each is shown once.
+ * more than one peer and RIB, and a link by both of its ends; each is shown once. A router that
+ * reports an address a node has as an interface is a vertex backed by that node.
  *
  * <p>Registered as a bare {@link GraphProvider}; the graph service wraps it in a single-graph
  * container whose id defaults to the namespace, so it is served at {@code /api/v2/graphs/bgp-ls/bgp-ls}.</p>
@@ -58,6 +60,10 @@ public class LinkStateGraphProvider implements GraphProvider {
 
     private static final String LABEL = "Link State (BGP-LS)";
     private static final String DESCRIPTION = "The IGP topology that routers monitored with BMP report with BGP-LS.";
+
+    // Where a router of the IGP may give an address of its own: its router identifiers, and the
+    // identifier OSPF knows it by, which is an address as well
+    private static final List<String> NODE_ADDRESS_FIELDS = Arrays.asList("routerId", "routerIdV6", "igpRouterId");
 
     private static final int PAGE = 1000;
 
@@ -87,6 +93,7 @@ public class LinkStateGraphProvider implements GraphProvider {
         for (int offset = 0; offset < MAX_ENTRIES; offset += PAGE) {
             final BmpRibQuery.NlriFilter filter = new BmpRibQuery.NlriFilter();
             filter.family = family;
+            filter.nodeAddressFields = NODE_ADDRESS_FIELDS;
             filter.limit = PAGE;
             filter.offset = offset;
             final List<BmpNlriState> page = this.query.findNlri(filter);
@@ -109,12 +116,15 @@ public class LinkStateGraphProvider implements GraphProvider {
         return routerId == null ? null : Objects.toString(text(entry, "identifier"), "0") + ":" + routerId;
     }
 
-    private static GenericVertex vertex(final String id, final String label, final String routerId, final String protocol) {
+    private static GenericVertex vertex(final String id, final String label, final String routerId, final String protocol, final Integer nodeId) {
         final GenericVertex.GenericVertexBuilder vertex = GenericVertex.builder()
                 .namespace(NAMESPACE)
                 .id(id)
                 .property(GenericProperties.LABEL, label)
                 .property(IGP_ROUTER_ID, routerId);
+        if (nodeId != null) {
+            vertex.property(GenericProperties.NODE_ID, String.valueOf(nodeId));
+        }
         if (protocol != null) {
             vertex.property(PROTOCOL, protocol);
         }
@@ -125,7 +135,9 @@ public class LinkStateGraphProvider implements GraphProvider {
     public ImmutableGraph<?, ?> loadGraph() {
         final GenericGraph.GenericGraphBuilder builder = GenericGraph.builder()
                 .graphInfo(getGraphInfo())
-                .id(NAMESPACE);
+                .id(NAMESPACE)
+                .property(GenericProperties.Enrichment.RESOLVE_NODES, true)
+                .property(GenericProperties.Enrichment.DEFAULT_STATUS, true);
 
         final Map<String, GenericVertex> vertices = new LinkedHashMap<>();
         for (final BmpNlriState node : this.entries("ls-node")) {
@@ -135,7 +147,12 @@ public class LinkStateGraphProvider implements GraphProvider {
             }
             final String routerId = text(node, "igpRouterId");
             final String name = text(node, "name");
-            vertices.putIfAbsent(id, vertex(id, name != null ? name : routerId, routerId, text(node, "protocol")));
+            final String label = name != null ? name : node.entryNodeLabel != null ? node.entryNodeLabel : routerId;
+            // Of the peers that report the node, any may be the one whose location has it as a node
+            final GenericVertex known = vertices.get(id);
+            if (known == null || (known.getNodeRef() == null && node.entryNodeId != null)) {
+                vertices.put(id, vertex(id, label, routerId, text(node, "protocol"), node.entryNodeId));
+            }
         }
 
         final Map<String, Link> links = new LinkedHashMap<>();
@@ -148,7 +165,7 @@ public class LinkStateGraphProvider implements GraphProvider {
             // A link may be known before, or without, the nodes at its ends
             for (final String[] end : new String[][]{{local, "localIgpRouterId"}, {remote, "remoteIgpRouterId"}}) {
                 final String routerId = text(entry, end[1]);
-                vertices.computeIfAbsent(end[0], id -> vertex(id, routerId, routerId, text(entry, "protocol")));
+                vertices.computeIfAbsent(end[0], id -> vertex(id, routerId, routerId, text(entry, "protocol"), null));
             }
 
             // Both directions of an adjacency are one edge, parallel adjacencies are not

@@ -56,13 +56,19 @@ public class LinkStateGraphProviderTest {
         return entry("localIgpRouterId", from, "remoteIgpRouterId", to, "interfaceAddress", address, "neighborAddress", neighbor, "igpMetric", metric);
     }
 
+    private static BmpNlriState node(final BmpNlriState entry, final int nodeId) {
+        entry.entryNodeId = nodeId;
+        entry.entryNodeLabel = "node-" + nodeId;
+        return entry;
+    }
+
     @Test
     public void nodesAndAdjacenciesOfTheIgp() {
         final BmpRibQuery query = mock(BmpRibQuery.class);
         when(query.findNlri(argThat(filter -> filter != null && "ls-node".equals(filter.family)))).thenReturn(Arrays.asList(
                 entry("igpRouterId", "0000.0000.0001", "name", "pe1"),
-                // The same node, as another peer reports it
-                entry("igpRouterId", "0000.0000.0001", "name", "pe1"),
+                // The same node, as another peer reports it, from a location where it is a node
+                node(entry("igpRouterId", "0000.0000.0001", "name", "pe1"), 201),
                 entry("igpRouterId", "0000.0000.0002")));
         when(query.findNlri(argThat(filter -> filter != null && "ls-link".equals(filter.family)))).thenReturn(Arrays.asList(
                 // Both directions of one adjacency, with different metrics
@@ -78,6 +84,8 @@ public class LinkStateGraphProviderTest {
         assertThat(graph.getVertices().stream().map(GenericVertex::getId).collect(Collectors.toList()),
                 containsInAnyOrder("7:0000.0000.0001", "7:0000.0000.0002", "7:0000.0000.0003"));
         assertThat(graph.getVertex("7:0000.0000.0001").getProperty(GenericProperties.LABEL), is("pe1"));
+        assertThat(graph.getVertex("7:0000.0000.0001").getProperty(GenericProperties.NODE_ID), is("201"));
+        assertThat(graph.getVertex("7:0000.0000.0002").getNodeRef(), is(org.hamcrest.Matchers.nullValue()));
         assertThat(graph.getVertex("7:0000.0000.0002").getProperty(GenericProperties.LABEL), is("0000.0000.0002"));
         assertThat(graph.getVertex("7:0000.0000.0003").getProperty(LinkStateGraphProvider.PROTOCOL), is("isis-l2"));
 
