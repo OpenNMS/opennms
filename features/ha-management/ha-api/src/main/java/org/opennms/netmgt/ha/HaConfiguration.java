@@ -122,11 +122,6 @@ public class HaConfiguration implements Serializable {
     private String syncPassword;
 
     /**
-     * Per-node files that sync must never overwrite or delete, as paths
-     * relative to {@code $OPENNMS_HOME/etc}. A trailing {@code /} excludes a
-     * subtree. {@code ha-configuration.xml} is always excluded regardless.
-     */
-    /**
      * Directories under {@code $OPENNMS_HOME} to synchronize. Defaults to
      * {@code etc} alone; add {@code deploy} to replicate installed plugins.
      * {@code data} must never be listed — it is each node's own Karaf cache.
@@ -135,6 +130,11 @@ public class HaConfiguration implements Serializable {
     @XmlElement(name = "root")
     private List<String> syncRoots;
 
+    /**
+     * Per-node files that sync must never overwrite or delete, as paths
+     * relative to a sync root. A trailing {@code /} excludes a
+     * subtree. {@code ha-configuration.xml} is always excluded regardless.
+     */
     @XmlElementWrapper(name = "sync-excludes")
     @XmlElement(name = "exclude")
     private List<String> syncExcludes = new ArrayList<>();

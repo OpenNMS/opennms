@@ -282,12 +282,13 @@ public class HaRestServiceImpl implements HaRestService {
         try {
             List<String> excludes = coord.getConfig().getSyncExcludes();
             List<String> roots = coord.getConfig().getSyncRoots();
-            List<HaSyncFiles.Entry> manifest = HaSyncFiles.buildManifest(roots, excludes);
+            List<String> unreadable = new ArrayList<>();
+            List<HaSyncFiles.Entry> manifest = HaSyncFiles.buildManifest(roots, excludes, unreadable);
             return Response.ok(HaSyncFiles.toManifestText(
-                    manifest, excludes, HaSyncFiles.localVersion(), roots)).build();
+                    manifest, excludes, HaSyncFiles.localVersion(), roots, unreadable)).build();
         } catch (Exception e) {
             LOG.error("HA sync: failed to build manifest", e);
-            return Response.serverError().entity("Failed to build manifest: " + e.getMessage()).build();
+            return Response.serverError().entity("Failed to build manifest: " + HaSyncFiles.describe(e)).build();
         }
     }
 

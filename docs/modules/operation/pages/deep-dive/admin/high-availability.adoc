@@ -179,12 +179,17 @@ opennms-secondary | SECONDARY | STANDBY | 2s ago        | no
 
 Config sync
 ===========
-  opennms-secondary  last success 45s ago
-  opennms-primary    NEVER SUCCEEDED — credentials not available
+  opennms-primary    never run
+  opennms-secondary  NEVER SUCCEEDED — credentials not available
 ----
 
 `STALE` means only that a heartbeat is older than the failover threshold; role and state are reported as they are, so a completed failover (a SECONDARY holding ACTIVE) is not a fault.
 `NEVER SUCCEEDED` is the line to act on: nothing is being replicated, and a promotion would start from divergent configuration.
+An ACTIVE node does not sync, so promotion clears its last sync error.
+
+If the active node cannot read a file, the standby keeps its own copy, syncs the other files, and reports `partner could not read <path>`.
+Correct the file permissions on the active node to clear the error.
+
 `GET /rest/ha/status` reports the same as `heartbeat-stale`, `last-sync-success`, `last-sync-error` and `restart-required`.
 
 == Client access

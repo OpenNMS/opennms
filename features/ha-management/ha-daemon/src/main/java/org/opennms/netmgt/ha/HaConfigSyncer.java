@@ -108,6 +108,8 @@ public class HaConfigSyncer {
     private static final List<String> BOOT_ONLY_FILES = List.of(
             "opennms.properties", "bootstrap.properties", "libraries.properties");
 
+    private static final int MAX_DETAIL_LENGTH = 200;
+
     private final Supplier<HaConfiguration> configSupplier;
     private final Supplier<HaInstanceState> stateSupplier;
     private final StatusRecorder recorder;
@@ -181,8 +183,8 @@ public class HaConfigSyncer {
         try {
             manifestText = fetchManifest(baseUrl, authHeader);
         } catch (Exception e) {
-            LOG.warn("HA sync: failed to fetch manifest from {}: {}", baseUrl, e.getMessage());
-            recorder.syncFailed("manifest fetch failed: " + e.getMessage());
+            LOG.warn("HA sync: failed to fetch manifest from {}: {}", baseUrl, HaSyncFiles.describe(e));
+            recorder.syncFailed("manifest fetch failed: " + HaSyncFiles.describe(e));
             return;
         }
         if (!HaSyncFiles.isManifest(manifestText)) {
@@ -269,7 +271,7 @@ public class HaConfigSyncer {
                     LOG.warn("HA sync: this instance became ACTIVE mid-cycle; aborting sync");
                     return;
                 }
-                LOG.warn("HA sync: failed to sync {}: {}", entry.relativePath(), e.getMessage());
+                LOG.warn("HA sync: failed to sync {}: {}", entry.relativePath(), HaSyncFiles.describe(e));
                 failed++;
             }
         }
@@ -285,7 +287,10 @@ public class HaConfigSyncer {
         // partner says it replicates, or one it simply does not serve would be
         // emptied here.
         List<String> prunableRoots = localRoots.stream().filter(advertisedRoots::contains).toList();
-        Deletions deletions = propagateDeletions(prunableRoots, manifestPaths, deletionExcludes);
+        List<String> partnerUnreadable = HaSyncFiles.parseManifestUnreadable(manifestText).stream()
+                .filter(path -> localRoots.contains(path.substring(0, Math.max(0, path.indexOf('/')))))
+                .toList();
+        Deletions deletions = propagateDeletions(prunableRoots, manifestPaths, deletionExcludes, partnerUnreadable);
         int deleted = deletions.count();
         bootConfigChanged |= deletions.bootConfigChanged();
 
@@ -310,6 +315,9 @@ public class HaConfigSyncer {
             recorder.syncFailed(failed + " file(s) failed to sync");
         } else if (deletions.failure() != null) {
             recorder.syncFailed(deletions.failure());
+        } else if (!partnerUnreadable.isEmpty()) {
+            LOG.warn("HA sync: partner could not read {}; this node keeps its own copies", partnerUnreadable);
+            recorder.syncFailed(abbreviate("partner could not read " + String.join(", ", partnerUnreadable)));
         } else {
             recorder.syncSucceeded();
         }
@@ -346,9 +354,16 @@ public class HaConfigSyncer {
         HttpResponse<String> response =
                 httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
-            throw new IOException("manifest request returned HTTP " + response.statusCode());
+            throw new IOException("manifest request returned HTTP " + response.statusCode()
+                    + ": " + abbreviate(response.body()));
         }
         return response.body();
+    }
+
+    /** Keeps text from the partner to one short line for logs and status. */
+    private static String abbreviate(String text) {
+        String line = text.replaceAll("\\s+", " ").trim();
+        return line.length() <= MAX_DETAIL_LENGTH ? line : line.substring(0, MAX_DETAIL_LENGTH) + "...";
     }
 
     private boolean localMatches(Path etcRoot, HaSyncFiles.Entry entry) throws IOException {
@@ -405,13 +420,18 @@ public class HaConfigSyncer {
     }
 
     /** Deletes local in-scope files that no longer exist on the partner.
-     * {@code excludes} must already be the union of both nodes' exclusions. */
-    private Deletions propagateDeletions(List<String> roots, Set<String> manifestPaths, List<String> excludes) {
+     * {@code excludes} must already be the union of both nodes' exclusions.
+     * Paths in {@code partnerUnreadable} still exist on the partner and are kept. */
+    private Deletions propagateDeletions(List<String> roots, Set<String> manifestPaths, List<String> excludes,
+                                         List<String> partnerUnreadable) {
         int deleted = 0;
         boolean bootConfigChanged = false;
         try {
-            for (HaSyncFiles.Entry local : HaSyncFiles.buildManifest(roots, excludes)) {
-                if (manifestPaths.contains(local.root() + '/' + local.relativePath())) {
+            List<String> localUnreadable = new ArrayList<>();
+            for (HaSyncFiles.Entry local : HaSyncFiles.buildManifest(roots, excludes, localUnreadable)) {
+                String path = local.root() + '/' + local.relativePath();
+                if (manifestPaths.contains(path) || partnerUnreadable.stream().anyMatch(
+                        u -> u.endsWith("/") ? path.startsWith(u) : path.equals(u))) {
                     continue;
                 }
                 Path etcRoot = HaSyncFiles.root(local.root());
@@ -429,9 +449,14 @@ public class HaConfigSyncer {
                 }
                 LOG.info("HA sync: deleted {} (removed on partner)", local.relativePath());
             }
+            if (!localUnreadable.isEmpty()) {
+                return new Deletions(deleted, bootConfigChanged,
+                        abbreviate("this node could not read " + String.join(", ", localUnreadable)));
+            }
         } catch (Exception e) {
-            LOG.warn("HA sync: deletion propagation failed: {}", e.getMessage());
-            return new Deletions(deleted, bootConfigChanged, "deletion propagation failed: " + e.getMessage());
+            LOG.warn("HA sync: deletion propagation failed: {}", HaSyncFiles.describe(e));
+            return new Deletions(deleted, bootConfigChanged,
+                    "deletion propagation failed: " + HaSyncFiles.describe(e));
         }
         return new Deletions(deleted, bootConfigChanged, null);
     }

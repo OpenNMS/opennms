@@ -21,18 +21,22 @@
  */
 package org.opennms.netmgt.ha;
 
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
+import java.util.ArrayList;
 import java.util.Map;
+import java.util.Set;
 import java.io.IOException;
 import org.junit.rules.TemporaryFolder;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 
 import static org.junit.Assert.*;
@@ -141,7 +145,7 @@ public class HaConfigSyncerTest {
         Files.createDirectories(etc.resolve("local"));
         Files.writeString(etc.resolve("local/keep.xml"), "<x/>");              // operator exclusion
 
-        List<HaSyncFiles.Entry> manifest = HaSyncFiles.buildManifest(List.of("etc"), List.of("local/"));
+        List<HaSyncFiles.Entry> manifest = HaSyncFiles.buildManifest(List.of("etc"), List.of("local/"), new ArrayList<>());
         assertEquals(1, manifest.size());
         assertEquals("scv.jce", manifest.get(0).relativePath());
         assertEquals(4, manifest.get(0).size());
@@ -218,7 +222,7 @@ public class HaConfigSyncerTest {
         Files.writeString(outside.resolve("secret.txt"), "s3cret");
         Files.createSymbolicLink(etc.resolve("leak.txt"), outside.resolve("secret.txt"));
 
-        List<HaSyncFiles.Entry> manifest = HaSyncFiles.buildManifest(List.of("etc"), null);
+        List<HaSyncFiles.Entry> manifest = HaSyncFiles.buildManifest(List.of("etc"), null, new ArrayList<>());
 
         assertEquals(1, manifest.size());
         assertEquals("real.xml", manifest.get(0).relativePath());
@@ -334,8 +338,11 @@ public class HaConfigSyncerTest {
     private static final class StubPartner implements AutoCloseable {
         private final HttpServer server;
         StubPartner(String manifest, Map<String, String> files) throws IOException {
+            this(200, manifest, files);
+        }
+        StubPartner(int manifestStatus, String manifest, Map<String, String> files) throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-            server.createContext("/opennms/rest/ha/sync/manifest", ex -> respond(ex, 200, manifest));
+            server.createContext("/opennms/rest/ha/sync/manifest", ex -> respond(ex, manifestStatus, manifest));
             server.createContext("/opennms/rest/ha/sync/file", ex -> {
                 String q = ex.getRequestURI().getQuery();
                 String body = files.get(q);
@@ -381,6 +388,7 @@ public class HaConfigSyncerTest {
         assertFalse("a cycle that never got a manifest is not a success", rec.succeeded);
         assertNotNull("the transport failure must be recorded", rec.failure);
         assertTrue(rec.failure, rec.failure.contains("manifest fetch failed"));
+        assertFalse("the reason must say what went wrong: " + rec.failure, rec.failure.contains("null"));
     }
 
     @Test
@@ -427,7 +435,7 @@ public class HaConfigSyncerTest {
         System.setProperty("opennms.home", home.toString());
         try {
             // The partner advertises only keep.xml, so the boot-only file is gone there.
-            List<HaSyncFiles.Entry> served = HaSyncFiles.buildManifest(List.of("etc"), null).stream()
+            List<HaSyncFiles.Entry> served = HaSyncFiles.buildManifest(List.of("etc"), null, new ArrayList<>()).stream()
                     .filter(e -> e.relativePath().equals("keep.xml"))
                     .toList();
             String manifest = HaSyncFiles.toManifestText(served, null, HaSyncFiles.localVersion());
@@ -512,7 +520,7 @@ public class HaConfigSyncerTest {
     public void manifestAdvertisesTheServingRootSet() {
         String text = HaSyncFiles.toManifestText(
                 List.of(new HaSyncFiles.Entry("etc", "ok.xml", "aa", 5L)),
-                null, "36.0.4", List.of("etc", "deploy"));
+                null, "36.0.4", List.of("etc", "deploy"), List.of());
         assertEquals(List.of("etc", "deploy"), HaSyncFiles.parseManifestRoots(text));
         assertNull("a manifest without the header must read as unknown, not empty",
                 HaSyncFiles.parseManifestRoots(
@@ -532,11 +540,11 @@ public class HaConfigSyncerTest {
 
         System.setProperty("opennms.home", home.toString());
         try {
-            List<HaSyncFiles.Entry> served = HaSyncFiles.buildManifest(List.of("etc"), null).stream()
+            List<HaSyncFiles.Entry> served = HaSyncFiles.buildManifest(List.of("etc"), null, new ArrayList<>()).stream()
                     .filter(e -> e.relativePath().equals("keep.xml"))
                     .toList();
             String manifest = HaSyncFiles.toManifestText(
-                    served, null, HaSyncFiles.localVersion(), List.of("etc", "deploy"));
+                    served, null, HaSyncFiles.localVersion(), List.of("etc", "deploy"), List.of());
             try (StubPartner partner = new StubPartner(manifest, Map.of())) {
                 HaConfiguration cfg = syncingConfig(partner.url());
                 cfg.setSyncRoots(List.of("etc", "deploy"));
@@ -563,7 +571,7 @@ public class HaConfigSyncerTest {
         String manifest = HaSyncFiles.toManifestText(
                 List.of(new HaSyncFiles.Entry("lib", "evil.jar",
                         HaSyncFiles.sha256(probe), payload.length())),
-                null, HaSyncFiles.localVersion(), List.of("etc", "lib"));
+                null, HaSyncFiles.localVersion(), List.of("etc", "lib"), List.of());
 
         System.setProperty("opennms.home", home.toString());
         try (StubPartner partner = new StubPartner(manifest, Map.of("root=lib&f=evil.jar", payload))) {
@@ -573,6 +581,72 @@ public class HaConfigSyncerTest {
 
             assertFalse("only locally configured roots may be written",
                     Files.exists(lib.resolve("evil.jar")));
+        } finally {
+            System.clearProperty("opennms.home");
+        }
+    }
+
+    @Test
+    public void manifestErrorBodyIsRecorded() throws Exception {
+        try (StubPartner partner = new StubPartner(500, "Failed to build manifest:\n disk error", Map.of())) {
+            Recording rec = runSync(syncingConfig(partner.url()));
+
+            assertFalse(rec.succeeded);
+            assertEquals("manifest fetch failed: manifest request returned HTTP 500: "
+                    + "Failed to build manifest: disk error", rec.failure);
+        }
+    }
+
+    @Test
+    public void unreadablePathsAreReportedAndDoNotStopTheManifest() throws Exception {
+        Path home = tmp.newFolder().toPath();
+        Path etc = Files.createDirectories(home.resolve("etc"));
+        Files.writeString(etc.resolve("ok.xml"), "ok");
+        Path file = Files.writeString(etc.resolve("secret.xml"), "secret");
+        Path dir = Files.createDirectories(etc.resolve("private"));
+        System.setProperty("opennms.home", home.toString());
+        try {
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("---------"));
+            Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("---------"));
+            Assume.assumeFalse("root can read every file", Files.isReadable(file));
+
+            List<String> unreadable = new ArrayList<>();
+            List<HaSyncFiles.Entry> manifest = HaSyncFiles.buildManifest(List.of("etc"), null, unreadable);
+
+            assertEquals(List.of("ok.xml"), manifest.stream().map(HaSyncFiles.Entry::relativePath).toList());
+            assertEquals(Set.of("etc/secret.xml", "etc/private/"), Set.copyOf(unreadable));
+        } finally {
+            Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
+            System.clearProperty("opennms.home");
+        }
+    }
+
+    @Test
+    public void filesThePartnerCannotReadAreKeptAndReported() throws Exception {
+        Path home = tmp.newFolder().toPath();
+        Path etc = Files.createDirectories(home.resolve("etc"));
+        Files.writeString(etc.resolve("keep.xml"), "keep");
+        Files.writeString(etc.resolve("secret.xml"), "secret");
+        Files.writeString(etc.resolve("stale.xml"), "stale");
+        Files.createDirectories(etc.resolve("private"));
+        Files.writeString(etc.resolve("private/a.xml"), "a");
+
+        System.setProperty("opennms.home", home.toString());
+        try {
+            List<HaSyncFiles.Entry> served = HaSyncFiles.buildManifest(List.of("etc"), null, new ArrayList<>()).stream()
+                    .filter(e -> e.relativePath().equals("keep.xml"))
+                    .toList();
+            String manifest = HaSyncFiles.toManifestText(served, null, HaSyncFiles.localVersion(),
+                    List.of("etc"), List.of("etc/secret.xml", "etc/private/"));
+            try (StubPartner partner = new StubPartner(manifest, Map.of())) {
+                Recording rec = runSync(syncingConfig(partner.url()));
+
+                assertTrue(Files.exists(etc.resolve("secret.xml")));
+                assertTrue(Files.exists(etc.resolve("private/a.xml")));
+                assertFalse("real deletions must still propagate", Files.exists(etc.resolve("stale.xml")));
+                assertFalse("an incomplete mirror is not a success", rec.succeeded);
+                assertEquals("partner could not read etc/secret.xml, etc/private/", rec.failure);
+            }
         } finally {
             System.clearProperty("opennms.home");
         }

@@ -22,18 +22,23 @@
 package org.opennms.netmgt.ha;
 
 import org.opennms.core.utils.SystemInfoUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.stream.Stream;
 
 /**
  * Shared helpers for HA config sync: manifest building, hashing, path
@@ -49,6 +54,8 @@ import java.util.stream.Stream;
  * without any JSON machinery.
  */
 public final class HaSyncFiles {
+
+    private static final Logger LOG = LoggerFactory.getLogger(HaSyncFiles.class);
 
     /** Files that are never synced regardless of configuration: each node's
      * own HA identity, and transient artifacts. */
@@ -129,31 +136,68 @@ public final class HaSyncFiles {
         return resolved;
     }
 
-    /** Walks {@code root} and builds manifest entries for every regular,
+    /** Walks each root and builds manifest entries for every regular,
      * non-excluded file. Symlinks are skipped: they are never advertised,
-     * served, or deleted — their targets live outside the sync contract. */
-    public static List<Entry> buildManifest(List<String> roots, List<String> configuredExcludes) throws IOException {
+     * served, or deleted — their targets live outside the sync contract.
+     *
+     * <p>A path that cannot be read is added to {@code unreadable} as
+     * {@code root/path} (trailing "/" for a directory) and the walk continues,
+     * so one bad file does not stop sync for all the others. */
+    public static List<Entry> buildManifest(List<String> roots, List<String> configuredExcludes,
+                                            List<String> unreadable) throws IOException {
         List<Entry> entries = new ArrayList<>();
         for (String rootName : roots) {
             Path root = root(rootName);
             if (!Files.isDirectory(root)) {
                 continue;
             }
-            try (Stream<Path> walk = Files.walk(root)) {
-                for (Path p : (Iterable<Path>) walk::iterator) {
-                    if (!Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)) {
-                        continue;
+            Files.walkFileTree(root, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult visitFile(Path p, BasicFileAttributes attrs) {
+                    String rel = relative(p);
+                    if (!attrs.isRegularFile() || isExcluded(rel, configuredExcludes)) {
+                        return FileVisitResult.CONTINUE;
                     }
-                    String rel = root.relativize(p).toString().replace('\\', '/');
-                    if (isExcluded(rel, configuredExcludes)) {
-                        continue;
+                    try {
+                        entries.add(new Entry(rootName, rel, sha256(p), Files.size(p)));
+                    } catch (IOException e) {
+                        skip(rel, e);
                     }
-                    entries.add(new Entry(rootName, rel, sha256(p), Files.size(p)));
+                    return FileVisitResult.CONTINUE;
                 }
-            }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path p, IOException e) throws IOException {
+                    if (p.equals(root)) {
+                        throw e;
+                    }
+                    skip(Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS) ? relative(p) + '/' : relative(p), e);
+                    return FileVisitResult.CONTINUE;
+                }
+
+                private String relative(Path p) {
+                    return root.relativize(p).toString().replace('\\', '/');
+                }
+
+                private void skip(String rel, IOException e) {
+                    // A file removed during the walk is a real deletion.
+                    // Exclusion rules match files, so test a directory by a name inside it.
+                    if (e instanceof NoSuchFileException
+                            || isExcluded(rel.endsWith("/") ? rel + "file" : rel, configuredExcludes)) {
+                        return;
+                    }
+                    LOG.warn("HA sync: skipping unreadable path: {}", describe(e));
+                    unreadable.add(rootName + '/' + rel);
+                }
+            });
         }
         return entries;
     }
+
+    /** Header line prefix naming a file ({@code root/path}) or directory
+     * (trailing "/") that the serving node could not read. The standby must
+     * keep its own copy: the path is missing from the manifest but not deleted. */
+    static final String UNREADABLE_HEADER_PREFIX = "#unreadable ";
 
     /** Header line prefix advertising one of the serving node's exclusion
      * patterns. The standby unions these with its own list for deletion
@@ -179,11 +223,12 @@ public final class HaSyncFiles {
     public static final String MANIFEST_MARKER = "#ha-manifest 1";
 
     public static String toManifestText(List<Entry> entries, List<String> configuredExcludes, String version) {
-        return toManifestText(entries, configuredExcludes, version, null);
+        return toManifestText(entries, configuredExcludes, version, null, List.of());
     }
 
     public static String toManifestText(List<Entry> entries, List<String> configuredExcludes,
-                                        String version, List<String> configuredRoots) {
+                                        String version, List<String> configuredRoots,
+                                        List<String> unreadable) {
         StringBuilder sb = new StringBuilder();
         sb.append(MANIFEST_MARKER).append('\n');
         if (version != null) {
@@ -198,6 +243,9 @@ public final class HaSyncFiles {
         }
         for (String exclude : all) {
             sb.append(EXCLUDE_HEADER_PREFIX).append(exclude).append('\n');
+        }
+        for (String path : unreadable) {
+            sb.append(UNREADABLE_HEADER_PREFIX).append(path).append('\n');
         }
         String currentRoot = null;
         for (Entry e : entries) {
@@ -260,7 +308,6 @@ public final class HaSyncFiles {
         return null;
     }
 
-    /** Parses the serving node's exclusion patterns from a manifest. */
     /** @return the roots the serving node replicates, or null when it did not
      * advertise them (a release predating the header). */
     public static List<String> parseManifestRoots(String text) {
@@ -278,14 +325,36 @@ public final class HaSyncFiles {
         return null;
     }
 
+    /** Parses the serving node's exclusion patterns from a manifest. */
     public static List<String> parseManifestExcludes(String text) {
-        List<String> excludes = new ArrayList<>();
+        return parseHeaders(text, EXCLUDE_HEADER_PREFIX);
+    }
+
+    /** Parses the paths that the serving node could not read. */
+    public static List<String> parseManifestUnreadable(String text) {
+        return parseHeaders(text, UNREADABLE_HEADER_PREFIX);
+    }
+
+    private static List<String> parseHeaders(String text, String prefix) {
+        List<String> values = new ArrayList<>();
         for (String line : text.split("\n")) {
-            if (line.startsWith(EXCLUDE_HEADER_PREFIX)) {
-                excludes.add(line.substring(EXCLUDE_HEADER_PREFIX.length()));
+            if (line.startsWith(prefix)) {
+                values.add(line.substring(prefix.length()));
             }
         }
-        return excludes;
+        return values;
+    }
+
+    /** Failure text for logs and status. File system exceptions carry only the
+     * path as their message, and connection failures can carry none, so the
+     * exception type is included. */
+    public static String describe(Throwable t) {
+        if (t.getMessage() == null) {
+            return t.getClass().getSimpleName();
+        }
+        return t.getClass() == IOException.class
+                ? t.getMessage()
+                : t.getClass().getSimpleName() + ": " + t.getMessage();
     }
 
     public static String sha256(Path file) throws IOException {
