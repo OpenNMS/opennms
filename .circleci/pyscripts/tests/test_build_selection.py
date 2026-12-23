@@ -1,7 +1,13 @@
+"""Tests for library/build_selection.py. Run: cd .circleci/pyscripts && python3 -m unittest discover -s tests -v"""
+
 import itertools
+import os
+import sys
 import unittest
 
-from library.build_selection import can_skip_java_build, classify_change
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from library.build_selection import can_skip_java_build, classify_change  # noqa: E402
 
 
 class TestCanSkipJavaBuild(unittest.TestCase):
@@ -39,7 +45,7 @@ class TestClassifyChange(unittest.TestCase):
 
     def test_docs_and_ui_match_only_top_level_folders(self):
         self.assert_classified("docs", "docs/modules/a.adoc")
-        self.assert_classified("ui", "ui/src/main.ts")
+        self.assert_classified("ui", "ui/src/main.ts", "e2e/tests/app-shell.spec.ts")
         self.assert_classified(
             "build",
             "core/api/src/main/java/RequisitionBuilder.java",

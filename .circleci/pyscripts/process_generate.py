@@ -8,8 +8,8 @@ incoming changes and the build-triggers override file (if available)
 import os
 import re
 import json
-from library import libgit
 from library.build_selection import can_skip_java_build, classify_change
+from library import libgit
 
 path_to_build_components = os.path.join("/tmp", "build-triggers.json")
 path_to_build_trigger_override = os.path.join(
@@ -206,16 +206,14 @@ if "trigger-build" in mappings:
         or "release-" in branch_name
         or "foundation-" in branch_name
     ) and "merge-foundation/" not in branch_name:
-         for item in What_to_build:
+        if What_to_build:
             if can_skip_java_build(What_to_build):
-              del mappings["trigger-build"]
-              What_to_build.clear()
-              break
+                del mappings["trigger-build"]
+                What_to_build.clear()
             else:
-              print("Executing workflow: build-publish")
-              build_mappings["build-publish"] = mappings["trigger-build"]
-              print()
-              break
+                print("Executing workflow: build-publish")
+                build_mappings["build-publish"] = mappings["trigger-build"]
+                print()
     elif "merge-foundation/" in branch_name and not build_trigger_override_found:
         print("Execute workflow: merge-foundation")
         print()
@@ -238,16 +236,14 @@ if "trigger-build" in mappings:
         What_to_build.clear()
         build_mappings["master-branch"] = True
     elif not build_trigger_override_found and "merge-foundation/" not in branch_name:
-        for item in What_to_build:
+        if What_to_build:
             if can_skip_java_build(What_to_build):
-              del mappings["trigger-build"]
-              What_to_build.clear()
-              break
-            else:        
-              print("Executing workflow: build-deploy")
-              print()
-              build_mappings["build-deploy"] = mappings["trigger-build"]
-              break
+                del mappings["trigger-build"]
+                What_to_build.clear()
+            else:
+                print("Executing workflow: build-deploy")
+                print()
+                build_mappings["build-deploy"] = mappings["trigger-build"]
 
 if "trigger-docs" in mappings:
     build_mappings["docs"] = mappings["trigger-docs"]

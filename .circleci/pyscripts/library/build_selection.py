@@ -21,7 +21,8 @@ def classify_change(change) -> str:
         return "circleci_configuration"
     if change.startswith("docs/"):
         return "docs"
-    if change.startswith("ui/"):
+    if change.startswith(("ui/", "e2e/")):
+        # e2e/ (on develop) holds the UI's Playwright tests: it needs no Java build
         return "ui"
     return "build"
 
