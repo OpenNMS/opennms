@@ -27,7 +27,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.opennms.features.apilayer.common.utils.InterfaceMapper;
 import org.opennms.features.topology.api.topo.BackendGraph;
 import org.opennms.features.topology.api.topo.Criteria;
 import org.opennms.features.topology.api.topo.DefaultStatus;
@@ -41,7 +40,7 @@ import org.opennms.netmgt.graph.provider.topology.LegacyVertex;
 import org.opennms.netmgt.model.OnmsSeverity;
 import org.osgi.framework.BundleContext;
 
-public class LegacyVertexStatusProviderManager extends InterfaceMapper<LegacyStatusProvider, org.opennms.features.topology.api.topo.StatusProvider> {
+public class LegacyVertexStatusProviderManager extends StatusProviderMapper<org.opennms.features.topology.api.topo.StatusProvider> {
 
     public LegacyVertexStatusProviderManager(final BundleContext bundleContext) {
         super(org.opennms.features.topology.api.topo.StatusProvider.class, bundleContext);

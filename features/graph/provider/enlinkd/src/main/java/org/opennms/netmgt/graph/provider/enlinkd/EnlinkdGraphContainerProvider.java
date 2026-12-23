@@ -24,6 +24,7 @@ package org.opennms.netmgt.graph.provider.enlinkd;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -62,7 +63,8 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Container id, namespaces, and vertex and edge properties match what the
  * topology map bridge used to produce. An edge that cannot be placed (no id, or
- * an endpoint its protocol did not report) is logged and left out.</p>
+ * an endpoint its protocol did not report) is left out, and each load logs one
+ * count of them per protocol.</p>
  */
 public class EnlinkdGraphContainerProvider implements GraphContainerProvider {
 
@@ -151,9 +153,17 @@ public class EnlinkdGraphContainerProvider implements GraphContainerProvider {
                 .id(CONTAINER_ID)
                 .label(LABEL)
                 .description(DESCRIPTION);
+        // Skipped edges per protocol: { without an id, with a missing endpoint }.
+        final Map<ProtocolSupported, int[]> skipped = new EnumMap<>(ProtocolSupported.class);
         for (final View view : VIEWS) {
-            builder.addGraph(loadGraph(view));
+            builder.addGraph(loadGraph(view, skipped));
         }
+        skipped.forEach((protocol, counts) -> {
+            if (counts[0] + counts[1] > 0) {
+                LOG.info("loadGraphContainer: {}: skipped {} edges without an id and {} edges with an endpoint missing from the topology",
+                        protocol, counts[0], counts[1]);
+            }
+        });
         return builder.build();
     }
 
@@ -168,7 +178,7 @@ public class EnlinkdGraphContainerProvider implements GraphContainerProvider {
         return info;
     }
 
-    private GenericGraph loadGraph(final View view) {
+    private GenericGraph loadGraph(final View view, final Map<ProtocolSupported, int[]> skipped) {
         // A vertex shared by several protocols keeps the attributes of the first
         // one that reported it. An edge id repeated by a later protocol replaces
         // the earlier edge in place.
@@ -186,6 +196,9 @@ public class EnlinkdGraphContainerProvider implements GraphContainerProvider {
                 LOG.info("loadGraph: {}: protocol not supported: {}", view.namespace, protocol);
                 continue;
             }
+            // A protocol is in several views; count its skipped edges once per load.
+            final int[] counts = new int[2];
+            skipped.putIfAbsent(protocol, counts);
             final Set<String> reported = new LinkedHashSet<>();
             for (final OnmsTopologyVertex vertex : topology.getVertices()) {
                 vertices.putIfAbsent(vertex.getId(), vertex);
@@ -197,13 +210,15 @@ public class EnlinkdGraphContainerProvider implements GraphContainerProvider {
                 final String targetId = edge.getTarget().getVertex().getId();
                 // One bad edge must not fail the load of every graph in the container.
                 if (edge.getId() == null) {
-                    LOG.warn("loadGraph: {}: {}: skipping edge without an id between {} and {}",
+                    LOG.debug("loadGraph: {}: {}: skipping edge without an id between {} and {}",
                             view.namespace, protocol, sourceId, targetId);
+                    counts[0]++;
                     continue;
                 }
                 if (!reported.contains(sourceId) || !reported.contains(targetId)) {
-                    LOG.warn("loadGraph: {}: {}: skipping edge {} with an endpoint missing from the topology",
+                    LOG.debug("loadGraph: {}: {}: skipping edge {} with an endpoint missing from the topology",
                             view.namespace, protocol, edge.getId());
+                    counts[1]++;
                     continue;
                 }
                 edges.put(edge.getId(), toEdge(view.namespace, edge, sourceId, targetId, protocol));

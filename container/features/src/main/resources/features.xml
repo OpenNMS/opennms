@@ -1723,7 +1723,7 @@
         <feature>opennms-model</feature>
         <feature>opennms-graph-service</feature>
         <feature>opennms-topology-api</feature>
-        <feature>opennms-api-layer</feature>
+        <feature version="${opennmsApiVersion}">opennms-integration-api</feature>
         <bundle>mvn:org.opennms.features.graph.provider/org.opennms.features.graph.provider.topology/${project.version}</bundle>
     </feature>
     <!-- For now it is only used for test purposes -->

@@ -25,7 +25,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.opennms.features.apilayer.common.utils.InterfaceMapper;
 import org.opennms.features.topology.api.topo.AbstractEdgeRef;
 import org.opennms.features.topology.api.topo.BackendGraph;
 import org.opennms.features.topology.api.topo.Criteria;
@@ -43,7 +42,7 @@ import org.opennms.netmgt.graph.provider.topology.LegacyEdge;
 import org.opennms.netmgt.model.OnmsSeverity;
 import org.osgi.framework.BundleContext;
 
-public class LegacyEdgeStatusProviderManager extends InterfaceMapper<LegacyStatusProvider, EdgeStatusProvider> {
+public class LegacyEdgeStatusProviderManager extends StatusProviderMapper<EdgeStatusProvider> {
 
     public LegacyEdgeStatusProviderManager(final BundleContext bundleContext) {
         super(org.opennms.features.topology.api.topo.EdgeStatusProvider.class, bundleContext);
