@@ -24,13 +24,19 @@ package org.opennms.netmgt.notifd;
 import java.net.InetAddress;
 import java.util.Map;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.opennms.core.mate.api.EntityScopeProvider;
+import org.opennms.core.mate.api.Interpolator;
 import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
+import org.opennms.features.scv.api.Credentials;
+import org.opennms.features.scv.api.SecureCredentialsVault;
 import org.opennms.netmgt.config.NotificationManager;
 import org.opennms.netmgt.config.notifications.Notification;
 import org.opennms.netmgt.dao.DatabasePopulator;
@@ -69,6 +75,15 @@ public class NotifdMetaDataIT {
     @Autowired
     protected BroadcastEventProcessor m_eventProcessor;
 
+    @Autowired
+    private EntityScopeProvider entityScopeProvider;
+
+    @Autowired
+    private SecureCredentialsVault secureCredentialsVault;
+
+    @Autowired
+    private SessionFactory sessionFactory;
+
     @Before
     public void setUp() {
         MockLogAppender.setupLogging();
@@ -79,7 +94,7 @@ public class NotifdMetaDataIT {
     @Transactional
     public void testMetaData() throws Exception {
         // get the entities
-        final OnmsNode node = databasePopulator.getNodeDao().get(1);
+        final OnmsNode node = databasePopulator.getNodeDao().get(databasePopulator.getNode1().getId());
         final OnmsIpInterface ipInterface = node.getInterfaceWithAddress(InetAddress.getByName("192.168.1.1"));
         final OnmsMonitoredService monitoredService = ipInterface.getMonitoredServiceByServiceType("ICMP");
 
@@ -92,6 +107,7 @@ public class NotifdMetaDataIT {
         node.addMetaData("test", "virtual", "awesome");
         ipInterface.addMetaData("test", "devjam", "text");
         monitoredService.addMetaData("test", "2020", "message");
+        databasePopulator.getNodeDao().flush();
 
         // create a dummy notification
         final Notification notification = new Notification();
@@ -108,5 +124,51 @@ public class NotifdMetaDataIT {
 
         // check for correct message
         Assert.assertEquals("This is an awesome text message.", map.get(NotificationManager.PARAM_TEXT_MSG));
+    }
+
+    @Test
+    @Transactional
+    public void testScopeForKeys() throws Exception {
+        final OnmsNode node = databasePopulator.getNodeDao().get(databasePopulator.getNode1().getId());
+        final InetAddress address = InetAddress.getByName("192.168.1.1");
+        final OnmsIpInterface ipInterface = node.getInterfaceWithAddress(address);
+        node.addMetaData("ctx", "key", "node");
+        node.addMetaData("ctx", "interfaceKey", "node");
+        node.addMetaData("ctx", "nodeKey", "node");
+        node.addMetaData("ctx", "nested", "${scv:alias:username}");
+        ipInterface.addMetaData("ctx", "key", "interface");
+        ipInterface.addMetaData("ctx", "interfaceKey", "interface");
+        ipInterface.getMonitoredServiceByServiceType("ICMP").addMetaData("ctx", "key", "service");
+        databasePopulator.getNodeDao().flush();
+        secureCredentialsVault.setCredentials("alias", new Credentials("horizon", "secret"));
+
+        // The service has priority over the interface, and the interface over the node
+        Assert.assertEquals("service interface node", interpolate(node.getId(), address, "ICMP", "${ctx:key} ${ctx:interfaceKey} ${ctx:nodeKey}"));
+        Assert.assertEquals("interface", interpolate(node.getId(), address, null, "${ctx:key}"));
+        Assert.assertEquals("node", interpolate(node.getId(), null, null, "${ctx:key}"));
+
+        Assert.assertEquals("horizon", interpolate(node.getId(), address, "ICMP", "${ctx:nested}"));
+        Assert.assertEquals("secret", interpolate(node.getId(), address, "ICMP", "${scv:alias:password}"));
+
+        // A node that does not exist gets no value, also not from the vault
+        Assert.assertEquals("none", interpolate(0, address, "ICMP", "${ctx:key|none}"));
+        Assert.assertEquals("none", interpolate(0, address, "ICMP", "${scv:alias:password|none}"));
+
+        // An alias that does not exist does not cause a second query
+        final Statistics statistics = sessionFactory.getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+            Assert.assertEquals("node", interpolate(node.getId(), address, "ICMP", "${scv:missing:password|ctx:nodeKey}"));
+            Assert.assertEquals(1, statistics.getPrepareStatementCount());
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+    }
+
+    private String interpolate(final int nodeId, final InetAddress address, final String serviceName, final String expression) {
+        final Map<String, Object> attributes = Map.of("value", expression);
+        return (String) Interpolator.interpolateObjects(attributes,
+                entityScopeProvider.getScopeForKeys(nodeId, address, serviceName, Interpolator.keysOf(attributes))).get("value");
     }
 }

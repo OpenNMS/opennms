@@ -34,7 +34,6 @@ import org.opennms.core.rpc.echo.EchoResponse;
 import org.opennms.core.rpc.echo.EchoRpcModule;
 import org.opennms.core.mate.api.MetadataConstants;
 import org.opennms.core.mate.api.EntityScopeProvider;
-import org.opennms.core.mate.api.FallbackScope;
 import org.opennms.core.mate.api.Interpolator;
 import org.opennms.core.spring.BeanUtils;
 import org.opennms.core.utils.InetAddressUtils;
@@ -64,11 +63,8 @@ public class MinionRpcMonitor extends AbstractServiceMonitor implements RpcExcep
         // Create the client
         final RpcClient<EchoRequest, EchoResponse> client = rpcClientFactory.get().getClient(EchoRpcModule.INSTANCE);
 
-        final Map<String, Object> interpolatedAttributes = Interpolator.interpolateObjects(parameters, new FallbackScope(
-                entityScopeProvider.get().getScopeForNode(svc.getNodeId()),
-                entityScopeProvider.get().getScopeForInterface(svc.getNodeId(), svc.getIpAddr()),
-                entityScopeProvider.get().getScopeForService(svc.getNodeId(), svc.getAddress(), svc.getSvcName())
-        ));
+        final Map<String, Object> interpolatedAttributes = Interpolator.interpolateObjects(parameters,
+                entityScopeProvider.get().getScopeForKeys(svc.getNodeId(), svc.getAddress(), svc.getSvcName(), Interpolator.keysOf(parameters)));
 
         Long ttlInMs = ParameterMap.getLongValue(MetadataConstants.TTL, interpolatedAttributes.get(MetadataConstants.TTL), null);
 

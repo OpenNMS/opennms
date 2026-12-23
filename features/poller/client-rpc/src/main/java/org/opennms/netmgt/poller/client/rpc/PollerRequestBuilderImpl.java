@@ -127,9 +127,7 @@ public class PollerRequestBuilderImpl implements PollerRequestBuilder {
         // execute() needs the scope twice and each build hits the database
         if (this.scope == null) {
             this.scope = new FallbackScope(
-                    this.client.getEntityScopeProvider().getScopeForNode(this.service.getNodeId()),
-                    this.client.getEntityScopeProvider().getScopeForInterface(this.service.getNodeId(), this.service.getIpAddr()),
-                    this.client.getEntityScopeProvider().getScopeForService(this.service.getNodeId(), this.service.getAddress(), this.service.getSvcName()),
+                    this.client.getEntityScopeProvider().getScopeForKeys(this.service.getNodeId(), this.service.getAddress(), this.service.getSvcName(), Interpolator.keysOf(this.attributes)),
                     MapScope.singleContext(Scope.ScopeName.SERVICE, "pattern", this.patternVariables)
             );
         }

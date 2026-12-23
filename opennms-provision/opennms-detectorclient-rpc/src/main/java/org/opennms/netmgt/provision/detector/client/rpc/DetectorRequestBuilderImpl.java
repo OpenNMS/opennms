@@ -26,7 +26,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-import org.opennms.core.mate.api.FallbackScope;
 import org.opennms.core.mate.api.Interpolator;
 import org.opennms.core.mate.api.MetadataConstants;
 import org.opennms.core.mate.api.Scope;
@@ -148,10 +147,7 @@ public class DetectorRequestBuilderImpl implements DetectorRequestBuilder {
             throw new IllegalArgumentException("Detector class name is required.");
         }
 
-        final Scope scope = new FallbackScope(
-                this.client.getEntityScopeProvider().getScopeForNode(nodeId),
-                this.client.getEntityScopeProvider().getScopeForInterface(nodeId, InetAddressUtils.toIpAddrString(address))
-        );
+        final Scope scope = this.client.getEntityScopeProvider().getScopeForKeys(nodeId, address, null, Interpolator.keysOf(attributes));
 
         final Map<String, String> interpolatedAttributes = Interpolator.interpolateStrings(attributes, scope);
 

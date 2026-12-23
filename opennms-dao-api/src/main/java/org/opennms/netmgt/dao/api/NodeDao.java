@@ -26,10 +26,12 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.model.OnmsIpInterface;
+import org.opennms.netmgt.model.OnmsMetaData;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.SurveillanceStatus;
 import org.springframework.stereotype.Repository;
@@ -291,6 +293,17 @@ public interface NodeDao extends LegacyOnmsDao<OnmsNode, Integer> {
     OnmsNode getDefaultFocusPoint();
 
     List<OnmsNode> findNodeWithMetaData(final String context, final String key, final String value);
+
+    /**
+     * Finds the meta-data of a node, one of its interfaces and one of its services, for the given keys only.
+     *
+     * @param ipAddress the interface address, or null to leave the interface and the service out
+     * @param serviceName the service name, or null to leave the service out
+     * @param keys the context and key pairs to find
+     * @return three lists in this order: the node, the interface and the service meta-data;
+     *         empty if the node does not exist
+     */
+    Optional<List<List<OnmsMetaData>>> findMetaData(int nodeId, InetAddress ipAddress, String serviceName, Collection<Map.Entry<String, String>> keys);
 
     /**
      * Returns all OnmsNodes that have a sysname that matches remSysName of an lldp link that is related to the given

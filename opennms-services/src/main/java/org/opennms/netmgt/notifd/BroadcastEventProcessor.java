@@ -388,23 +388,7 @@ public final class BroadcastEventProcessor implements EventListener {
             }
             final boolean wasAcked = wa;
 
-            final Integer nodeId = event.getNodeid() != null ? event.getNodeid().intValue() : null;
-
-            final Map<String, String> parmMap = new HashMap(Interpolator.interpolateStrings(
-                    rebuildParameterMap(notifId, resolutionPrefix, skipNumericPrefix),
-                    new FallbackScope(
-                            m_entityScopeProvider.getScopeForNode(nodeId),
-                            m_entityScopeProvider.getScopeForInterface(nodeId, event.getInterface()),
-                            m_entityScopeProvider.getScopeForService(nodeId, event.getInterfaceAddress(), event.getService()),
-                            MapScope.singleContext(Scope.ScopeName.SERVICE, "notification",
-                                    new ImmutableMap.Builder<String, String>()
-                                            .put("eventID", String.valueOf(event.getDbid()))
-                                            .put("eventUEI", event.getUei())
-                                            .put("noticeid", String.valueOf(notifId))
-                                            .build()
-                            )
-                    )
-            ));
+            final Map<String, String> parmMap = interpolate(rebuildParameterMap(notifId, resolutionPrefix, skipNumericPrefix), event, notifId);
 
             m_eventUtil.expandMapValues(parmMap,
                     getNotificationManager().getEvent(Integer.parseInt(parmMap.get("eventID"))));
@@ -774,25 +758,24 @@ public final class BroadcastEventProcessor implements EventListener {
         paramMap.put("eventID", String.valueOf(event.getDbid()));
         paramMap.put("eventUEI", event.getUei());
 
-        final Integer nodeId = event.getNodeid() != null ? event.getNodeid().intValue() : null;
-
-        paramMap = new HashMap(Interpolator.interpolateStrings(paramMap, new FallbackScope(
-            m_entityScopeProvider.getScopeForNode(nodeId),
-            m_entityScopeProvider.getScopeForInterface(nodeId, event.getInterface()),
-            m_entityScopeProvider.getScopeForService(nodeId, event.getInterfaceAddress(), event.getService()),
-            MapScope.singleContext(Scope.ScopeName.SERVICE, "notification",
-                    new ImmutableMap.Builder<String,String>()
-                            .put("eventID", String.valueOf(event.getDbid()))
-                            .put("eventUEI", event.getUei())
-                            .put("noticeid", String.valueOf(noticeId))
-                            .build())
-                    )
-            )
-        );
+        paramMap = interpolate(paramMap, event, noticeId);
 
         m_eventUtil.expandMapValues(paramMap, event);
 
         return Collections.unmodifiableMap(paramMap);
+    }
+
+    private Map<String, String> interpolate(final Map<String, String> params, final Event event, final int noticeId) {
+        final Integer nodeId = event.getNodeid() != null ? event.getNodeid().intValue() : null;
+
+        return new HashMap<>(Interpolator.interpolateStrings(params, new FallbackScope(
+                m_entityScopeProvider.getScopeForKeys(nodeId, event.getInterfaceAddress(), event.getService(), Interpolator.keysOf(params)),
+                MapScope.singleContext(Scope.ScopeName.SERVICE, "notification",
+                        new ImmutableMap.Builder<String, String>()
+                                .put("eventID", String.valueOf(event.getDbid()))
+                                .put("eventUEI", event.getUei())
+                                .put("noticeid", String.valueOf(noticeId))
+                                .build()))));
     }
 
     protected  Map<String, Map<String, String>> getVarbindsDecodeMap(String eventUei) {
