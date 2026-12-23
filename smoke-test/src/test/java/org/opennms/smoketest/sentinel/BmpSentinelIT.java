@@ -97,11 +97,20 @@ public class BmpSentinelIT {
 
             await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("peers").getList("type"), hasItem("loc-rib"));
             await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("routes?prefix=198.18.8.1").getList("prefix"), hasItem("198.18.8.0/24"));
-            assertThat(bmp("routes?prefix=2001:db8:3::1").getList("prefix"), hasItem("2001:db8:3::/48"));
+            await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("routes?prefix=2001:db8:3::1").getList("prefix"), hasItem("2001:db8:3::/48"));
         }
 
         // The end of the session ends what was known through it
         await().atMost(2, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("routers").getBoolean("[0].connected"), is(false));
         assertThat(bmp("routes?prefix=198.18.8.1").getList("prefix").size(), is(0));
+
+        // A session with EVPN routes: the address families that are not prefixes are stored on Sentinel as well
+        try (Socket session = new Socket(listener.getAddress(), listener.getPort())) {
+            final OutputStream out = session.getOutputStream();
+            out.write(Payload.resource("/payloads/telemetry/bmp-frr-evpn-session.raw").load());
+            out.flush();
+
+            await().atMost(3, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("families/evpn").getList("data.typeName"), hasItem("inclusive-multicast"));
+        }
     }
 }

@@ -150,6 +150,7 @@ Routes can also be selected by `peerId`, `routerId`, `nodeId`, `rib`, `originAs`
 | `GET /api/v2/bmp/families/\{family}`
 | The entries of one such family, optionally of one `peerId`, `routerId`, `nodeId`, or `rib`.
 Any other parameter is the name of a field that must have that value, for example `mac=00:1b:21:3c:4d:5e`.
+A field named like one of these parameters, such as `routerId` of `ls-node`, cannot be searched this way.
 
 | `GET /api/v2/bmp/routes/history`
 | The changes to routes, newest first, with the same parameters and a time range (`from`, `to`).
@@ -180,7 +181,7 @@ The API is described in full in the OpenAPI document of {page-component-title}.
 
 | `ls-link`
 | Adjacencies, one entry for each direction
-| `protocol`, `identifier`, `localIgpRouterId`, `remoteIgpRouterId`, `interfaceAddress`, `neighborAddress`, `localLinkId`, `remoteLinkId`, `igpMetric`, `teMetric`, `maxBandwidth` and `maxReservableBandwidth` (in bits per second), `adminGroup`, `srlg`, `adjacencySids`.
+| `protocol`, `identifier`, `localIgpRouterId`, `remoteIgpRouterId`, `interfaceAddress`, `neighborAddress`, `interfaceAddressV6`, `neighborAddressV6`, `localLinkId`, `remoteLinkId`, `igpMetric`, `teMetric`, `maxBandwidth` and `maxReservableBandwidth` (in bits per second), `adminGroup`, `srlg`, `adjacencySids`.
 
 | `ls-prefix`
 | Prefixes of an IGP

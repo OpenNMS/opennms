@@ -77,7 +77,9 @@ public class LinkStateGraphProviderTest {
                 // A second, parallel adjacency
                 link("0000.0000.0001", "0000.0000.0002", "10.9.2.1", "10.9.2.2", 10),
                 // To a router no node was reported for
-                link("0000.0000.0002", "0000.0000.0003", "10.2.3.2", "10.2.3.3", 10)));
+                link("0000.0000.0002", "0000.0000.0003", "10.2.3.2", "10.2.3.3", 10),
+                // The way back from that router, reported without addresses
+                entry("localIgpRouterId", "0000.0000.0003", "remoteIgpRouterId", "0000.0000.0002", "igpMetric", 0L)));
 
         final GenericGraph graph = (GenericGraph) new LinkStateGraphProvider(query).loadGraph();
 
@@ -95,6 +97,6 @@ public class LinkStateGraphProviderTest {
                 containsInAnyOrder(
                         "7:0000.0000.0001 7:0000.0000.0002 10.1.2.1 - 10.1.2.2 10/20",
                         "7:0000.0000.0001 7:0000.0000.0002 10.9.2.1 - 10.9.2.2 10",
-                        "7:0000.0000.0002 7:0000.0000.0003 10.2.3.2 - 10.2.3.3 10"));
+                        "7:0000.0000.0002 7:0000.0000.0003 10.2.3.2 - 10.2.3.3 10/0"));
     }
 }

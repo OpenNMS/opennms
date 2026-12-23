@@ -38,6 +38,8 @@ import org.opennms.netmgt.graph.api.info.GraphInfo;
 import org.opennms.netmgt.graph.api.service.GraphProvider;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpNlriState;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibQuery;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Builds a read-only graph of the link-state databases reported with BGP-LS over BMP: the routers
@@ -57,6 +59,8 @@ public class LinkStateGraphProvider implements GraphProvider {
     public static final String PROTOCOL = "protocol";
     /** Edge property: the IGP metrics of the link, in each direction that reported one */
     public static final String IGP_METRIC = "igpMetric";
+
+    private static final Logger LOG = LoggerFactory.getLogger(LinkStateGraphProvider.class);
 
     private static final String LABEL = "Link State (BGP-LS)";
     private static final String DESCRIPTION = "The IGP topology that routers monitored with BMP report with BGP-LS.";
@@ -99,9 +103,10 @@ public class LinkStateGraphProvider implements GraphProvider {
             final List<BmpNlriState> page = this.query.findNlri(filter);
             entries.addAll(page);
             if (page.size() < PAGE) {
-                break;
+                return entries;
             }
         }
+        LOG.warn("The link-state graph shows the first {} {} entries only", MAX_ENTRIES, family);
         return entries;
     }
 
@@ -131,6 +136,28 @@ public class LinkStateGraphProvider implements GraphProvider {
         return vertex.build();
     }
 
+    private static String pair(final String local, final String remote) {
+        return (local.compareTo(remote) < 0 ? local + "|" + remote : remote + "|" + local) + "|";
+    }
+
+    /** What tells the link apart at one of its ends: an address of either family, or the identifier of an unnumbered link. */
+    private static String address(final BmpNlriState entry, final String... fields) {
+        for (final String field : fields) {
+            final String value = text(entry, field);
+            if (value != null) {
+                return value;
+            }
+        }
+        return "";
+    }
+
+    private static void metric(final Link link, final BmpNlriState entry) {
+        final String metric = text(entry, "igpMetric");
+        if (metric != null && !link.metrics.contains(metric)) {
+            link.metrics.add(metric);
+        }
+    }
+
     @Override
     public ImmutableGraph<?, ?> loadGraph() {
         final GenericGraph.GenericGraphBuilder builder = GenericGraph.builder()
@@ -156,6 +183,7 @@ public class LinkStateGraphProvider implements GraphProvider {
         }
 
         final Map<String, Link> links = new LinkedHashMap<>();
+        final List<BmpNlriState> unaddressed = new ArrayList<>();
         for (final BmpNlriState entry : this.entries("ls-link")) {
             final String local = vertexId(entry, "localIgpRouterId");
             final String remote = vertexId(entry, "remoteIgpRouterId");
@@ -168,22 +196,37 @@ public class LinkStateGraphProvider implements GraphProvider {
                 vertices.computeIfAbsent(end[0], id -> vertex(id, routerId, routerId, text(entry, "protocol"), null));
             }
 
+            final String localAddress = address(entry, "interfaceAddress", "interfaceAddressV6", "localLinkId");
+            final String remoteAddress = address(entry, "neighborAddress", "neighborAddressV6", "remoteLinkId");
+            if (localAddress.isEmpty() && remoteAddress.isEmpty()) {
+                unaddressed.add(entry);
+                continue;
+            }
+
             // Both directions of an adjacency are one edge, parallel adjacencies are not
             final boolean ordered = local.compareTo(remote) < 0;
-            final String localAddress = Objects.toString(text(entry, "interfaceAddress"), Objects.toString(text(entry, "localLinkId"), ""));
-            final String remoteAddress = Objects.toString(text(entry, "neighborAddress"), Objects.toString(text(entry, "remoteLinkId"), ""));
-            final String key = (ordered ? local + "|" + remote : remote + "|" + local) + "|"
-                    + (ordered ? localAddress + "|" + remoteAddress : remoteAddress + "|" + localAddress);
-
+            final String key = pair(local, remote) + (ordered ? localAddress + "|" + remoteAddress : remoteAddress + "|" + localAddress);
             final Link link = links.computeIfAbsent(key, k -> new Link(ordered ? local : remote, ordered ? remote : local));
-            final String label = localAddress.isEmpty() ? "" : ordered ? localAddress + " - " + remoteAddress : remoteAddress + " - " + localAddress;
-            if (!label.isEmpty() && !link.labels.contains(label)) {
+            final String label = ordered ? localAddress + " - " + remoteAddress : remoteAddress + " - " + localAddress;
+            if (!link.labels.contains(label)) {
                 link.labels.add(label);
             }
-            final String metric = text(entry, "igpMetric");
-            if (metric != null && !link.metrics.contains(metric)) {
-                link.metrics.add(metric);
-            }
+            metric(link, entry);
+        }
+
+        // A direction reported without addresses, as that from the pseudonode of a network to its
+        // routers is, belongs to the adjacency the other direction made, if there is one
+        for (final BmpNlriState entry : unaddressed) {
+            final String local = vertexId(entry, "localIgpRouterId");
+            final String remote = vertexId(entry, "remoteIgpRouterId");
+            final String pair = pair(local, remote);
+            final boolean ordered = local.compareTo(remote) < 0;
+            final Link link = links.entrySet().stream()
+                    .filter(known -> known.getKey().startsWith(pair))
+                    .map(Map.Entry::getValue)
+                    .findFirst()
+                    .orElseGet(() -> links.computeIfAbsent(pair + "|", k -> new Link(ordered ? local : remote, ordered ? remote : local)));
+            metric(link, entry);
         }
 
         // Vertices first: an edge requires its endpoints to be present

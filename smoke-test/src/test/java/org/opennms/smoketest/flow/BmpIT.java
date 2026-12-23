@@ -164,7 +164,8 @@ public class BmpIT {
             assertThat(router.getBoolean("[0].connected"), is(true));
             assertThat(router.getString("[0].bgpId"), is("10.0.0.1"));
             assertThat(router.getString("[0].location"), is(stack.minion().getLocation()));
-            await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("routers").getInt("[0].nodeId"), is(nodeId));
+            // Absent until the node is found
+            await().atMost(1, MINUTES).pollInterval(5, SECONDS).ignoreExceptions().until(() -> bmp("routers").getInt("[0].nodeId"), is(nodeId));
 
             // Its peers: one over IPv4 with a four-octet AS, one over IPv6, and its own table
             await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("peers").getList("type"), hasItem("loc-rib"));
@@ -175,8 +176,9 @@ public class BmpIT {
 
             // Routes of both address families, found by an address they cover
             await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("routes?prefix=198.18.8.1").getList("prefix"), hasItem("198.18.8.0/24"));
-            assertThat(bmp("routes?prefix=2001:db8:3::1").getList("prefix"), hasItem("2001:db8:3::/48"));
-            assertThat(bmp("routes?prefix=198.18.0.0/16&match=more-specific&rib=loc-rib&limit=1000").getList("prefix").size(), greaterThan(30));
+            // The routes arrive message by message
+            await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("routes?prefix=2001:db8:3::1").getList("prefix"), hasItem("2001:db8:3::/48"));
+            await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("routes?prefix=198.18.0.0/16&match=more-specific&rib=loc-rib&limit=1000").getList("prefix").size(), greaterThan(30));
             assertThat(bmp("summary").getInt("routersConnected"), is(1));
 
             await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> events("uei.opennms.org/bmp/peerUp", nodeId), greaterThan(0));

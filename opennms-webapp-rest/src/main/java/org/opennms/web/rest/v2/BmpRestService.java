@@ -163,7 +163,7 @@ public class BmpRestService {
         try {
             return this.query().findRoutes(filter);
         } catch (final IllegalArgumentException e) {
-            throw badRequest("Not an address or prefix: " + prefix);
+            throw invalid(prefix);
         }
     }
 
@@ -219,11 +219,15 @@ public class BmpRestService {
         if (uriInfo != null) {
             uriInfo.getQueryParameters().forEach((name, values) -> {
                 if (!FAMILY_PARAMETERS.contains(name) && !values.isEmpty() && !values.get(0).isEmpty()) {
-                    filter.match.put(name, values.get(0));
+                    filter.match.put(text(name), text(values.get(0)));
                 }
             });
         }
-        return this.query().findNlri(filter);
+        try {
+            return this.query().findNlri(filter);
+        } catch (final IllegalArgumentException e) {
+            throw badRequest("The query is not valid: a field holds no value it can be compared with.");
+        }
     }
 
     @GET
@@ -248,12 +252,12 @@ public class BmpRestService {
             @QueryParam("limit") final Integer limit,
             @QueryParam("offset") final Integer offset) {
         final BmpRibQuery.RouteFilter filter = filter(prefix, match, peerId, routerId, nodeId, rib, originAs, pathAs, limit, offset);
-        filter.from = from;
-        filter.to = to;
+        filter.from = time("from", from);
+        filter.to = time("to", to);
         try {
             return this.query().findRouteHistory(filter);
         } catch (final IllegalArgumentException e) {
-            throw badRequest("Not an address or prefix: " + prefix);
+            throw invalid(prefix);
         }
     }
 
@@ -290,7 +294,7 @@ public class BmpRestService {
     private static BmpRibQuery.RouteFilter filter(final String prefix, final String match, final Long peerId, final Long routerId, final Integer nodeId,
                                                   final String rib, final Long originAs, final Long pathAs, final Integer limit, final Integer offset) {
         final BmpRibQuery.RouteFilter filter = new BmpRibQuery.RouteFilter();
-        filter.prefix = prefix;
+        filter.prefix = prefix == null ? null : text(prefix);
         switch (match == null ? "covering" : match.toLowerCase(Locale.ROOT)) {
             case "covering":
                 filter.match = BmpRibQuery.Match.COVERING;
@@ -342,6 +346,26 @@ public class BmpRestService {
 
     private static int offset(final Integer offset) {
         return offset == null ? 0 : Math.max(0, Math.min(offset, MAX_OFFSET));
+    }
+
+    private static WebApplicationException invalid(final String prefix) {
+        return badRequest(prefix == null || prefix.trim().isEmpty() ? "The query is not valid." : "Not an address or prefix: " + prefix);
+    }
+
+    /** Text that the database can hold. */
+    private static String text(final String value) {
+        if (value.indexOf('\u0000') >= 0) {
+            throw badRequest("The query is not valid.");
+        }
+        return value;
+    }
+
+    private static Long time(final String name, final Long millis) {
+        // Up to the year 3000, which is as far as a time in milliseconds is plausibly meant
+        if (millis != null && (millis < 0 || millis > 32_503_680_000_000L)) {
+            throw badRequest("Not a time in milliseconds since the epoch: " + name + "=" + millis);
+        }
+        return millis;
     }
 
     private static WebApplicationException badRequest(final String message) {
