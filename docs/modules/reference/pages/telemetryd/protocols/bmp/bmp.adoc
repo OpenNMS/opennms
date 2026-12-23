@@ -1,31 +1,44 @@
 
 = BGP Monitoring Protocol
-:description: Learn how the BGP Monitoring Protocol (BMP) integration in OpenNMS {page-component-title} helps you to see what the Border Gateway Protocol is doing.
+:description: Learn how the BGP Monitoring Protocol (BMP) integration in OpenNMS {page-component-title} receives the BGP peers, routes, and statistics of routers.
 
-The https://datatracker.ietf.org/doc/html/rfc7854[BGP Monitoring Protocol] (BMP) monitors Border Gateway Protocol (BGP) sessions and provides a convenient interface to monitor BGP routing information on the routing device.
+A router that supports the https://datatracker.ietf.org/doc/html/rfc7854[BGP Monitoring Protocol] (BMP) reports its BGP peers, the routes it learns from and announces to them, and statistics about each session.
+The router opens a TCP connection to {page-component-title} or to a Minion and keeps it open.
 
-The BMP integration in {page-component-title} lets you use these route views, status updates, and statistics for advanced monitoring and management, providing visibility into what BGP is doing.
-
-== {page-component-title} BMP integration
-
-{page-component-title} leverages https://www.snas.io/[OpenBMP], an application that was developed as a reference implementation for receiving BMP messages from network equipment and presenting the state of the BGP network to the user.
-
-BGP runs on routers and high-end switches.
-Those devices can send BMP data to {page-component-title} directly or through a {page-component-title} Minion collector.
+{page-component-title} accepts these connections with the xref:telemetryd/protocols/bmp/parser.adoc[BMP parser].
+Adapters turn the received messages into events, performance data, and stored routes.
 
 .BMP integration overview
 image::bmp/bmp_integration_overview_2.png[width=70%]
 
-The {page-component-title} BMP parser accepts BMP connections from router packets using a TCP listener.
-Two adapters in OpenNMS read BMP data, including an inventory list of connected routers and the peers they are established with, and stats and data about what is being exchanged over those peers:
+== Adapters
 
-* *BMP telemetry adapter:* Handles BMP statistics the BMP parser has received and parsed.
-Statistics received from the router are associated as performance data with that router.
-View metrics and statistics related to that peer and apply thresholding.
+Each adapter is enabled on its own in `telemetryd-configuration.xml`.
 
-* *BMP peer status adapter:* Handles BMP Peer Up and Down messages that the BMP parser receives and parses, and converts them to OpenNMS events.
-Allows alarm creation based on up/down status.
+[options="header", cols="1,3"]
+|===
+| Adapter
+| Result
 
-You can configure the parser and adapters in the `telemetryd-configuration.xml` file.
+| xref:telemetryd/protocols/bmp/peer-status.adoc[Peer status adapter]
+| Events and alarms for BGP sessions that go down or come up, and for the BMP session of the router itself.
 
-TIP: The https://github.com/OpenNMS-forge/bmp-playground[BMP Playground] provides a virtual lab that you can use to simulate BGP and BMP, and to see how the {page-component-title} components can be configured at runtime.
+| xref:telemetryd/protocols/bmp/adapter.adoc[Telemetry adapter]
+| Performance data for each peer: the number of routes in its tables, the rate of route changes, and the error counters the router reports.
+
+| xref:telemetryd/protocols/bmp/persisting-adapter.adoc[Persisting adapter]
+| The routers, peers, and routes in the {page-component-title} database, where the BGP Monitoring page, the ReST API, and the BGP Peering topology read them.
+
+| xref:telemetryd/protocols/bmp/integration-adapter.adoc[OpenBMP integration adapter]
+| Messages in the format of OpenBMP on a Kafka cluster, for installations that already consume that format.
+|===
+
+== What the parser understands
+
+* Monitored tables: Adj-RIB-In before and after inbound policy, Adj-RIB-Out (https://datatracker.ietf.org/doc/html/rfc8671[RFC 8671]), and Loc-RIB (https://datatracker.ietf.org/doc/html/rfc9069[RFC 9069]).
+* Address families: IPv4 and IPv6 unicast, labeled unicast, and VPN (VPNv4 and VPNv6) routes.
+Routes of other address families are skipped.
+* Four-octet AS numbers, including sessions that still use two-octet AS paths.
+* Additional paths (ADD-PATH), per address family.
+
+See xref:telemetryd/protocols/bmp/setup.adoc[] to enable BMP.
