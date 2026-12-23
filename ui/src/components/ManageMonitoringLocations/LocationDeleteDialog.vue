@@ -34,15 +34,15 @@
         </OnmsMessage>
 
         <OnmsMessage v-if="applications === null" severity="info" data-test="perspective-callout">
-          <strong>Applications could not be checked</strong> — any application that polls from this monitoring
+          <strong>Service groups could not be checked</strong> — any service group that polls from this monitoring
           location as a perspective stops doing so, and nothing asks you to replace it.
-          <router-link to="/admin/applications" data-test="applications-link">Open Manage Applications</router-link>
+          <router-link to="/admin/applications" data-test="applications-link">Open Manage Service Groups</router-link>
         </OnmsMessage>
         <OnmsMessage v-else-if="applications.length" severity="warn" data-test="perspective-callout">
-          <strong>Removed from {{ count(applications.length, 'application') }} as a perspective</strong> —
+          <strong>Removed from {{ count(applications.length, 'service group') }} as a perspective</strong> —
           {{ applicationNames }} {{ applications.length === 1 ? 'stops' : 'stop' }} being polled from this
           monitoring location, and nothing asks you to replace it.
-          <router-link to="/admin/applications" data-test="applications-link">Open Manage Applications</router-link>
+          <router-link to="/admin/applications" data-test="applications-link">Open Manage Service Groups</router-link>
         </OnmsMessage>
 
         <OnmsMessage v-if="outageCount === null" severity="info" data-test="outages-callout">

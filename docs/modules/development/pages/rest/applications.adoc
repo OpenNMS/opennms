@@ -1,7 +1,9 @@
 
 = Applications API
 
-The `/applications` endpoint manages applications (named groups of monitored services, optionally bound to perspective-poller locations). It produces and consumes `application/json` and `application/xml`.
+The `/applications` endpoint manages applications (named groups of monitored services, optionally bound to perspective-poller locations).
+The web UI calls them service groups (see xref:operation:deep-dive/service-assurance/perspective-polling/introduction.adoc[]); the API keeps the term `application`.
+The endpoint produces and consumes `application/json` and `application/xml`.
 
 An application is represented by the `OnmsApplication` model: `id`, `name`, `monitoredServices` (set of monitored-service IDs), and `perspectiveLocations` (set of monitoring-location IDs).
 

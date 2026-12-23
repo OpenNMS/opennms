@@ -107,11 +107,15 @@ These pages are new in the Vue UI:
 * *Administration -> Scheduled Outages*
 * *Administration -> Surveillance Categories*
 * *Distributed Monitoring -> Manage Minions and Locations*
-* *Distributed Monitoring -> Manage Applications*
+* *Distributed Monitoring -> Manage Service Groups* (previously Manage Applications)
 * *Inventory -> Search Inventory*
 * *Manage Inventory -> Manage WS-Man*
 
 The legacy pages for Minions, Locations, and Search Inventory are removed.
+
+=== Applications renamed to Service Groups
+The web UI and documentation now call applications service groups, and Application Perspective Monitoring is now xref:operation:deep-dive/service-assurance/perspective-polling/introduction.adoc[perspective polling].
+The ReST API, event UEIs, and event parameters keep the term `application`, so existing integrations are not affected.
 
 === Search improvements
 The central search now ranks results by relevance and matches all words of the input in any order.

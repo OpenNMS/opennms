@@ -22,9 +22,9 @@
 
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import ScheduledOutageEditor from '@/containers/ScheduledOutageEditor.vue'
-import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNodeLabels, getOutageApplicability, getScheduledOutage, saveScheduledOutage, scheduledOutageExists, setNotificationMembership, setPackageMembership } from '@/services/scheduledOutagesService'
 import { pageItemName } from '@/composables/usePageTitle'
 import { backLinkTo } from '../utils'
@@ -54,7 +54,6 @@ vi.mock('@/services/scheduledOutagesService', async importOriginal => ({
 }))
 
 // each editor adds a window beforeunload listener; unmount so they do not pile up
-enableAutoUnmount(afterEach)
 
 const EMPTY_APPLIES = { notifications: false, notificationCalendars: [], pollers: [], thresholders: [], collectors: [] }
 

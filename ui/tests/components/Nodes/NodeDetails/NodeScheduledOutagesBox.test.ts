@@ -23,7 +23,7 @@
 import NodeScheduledOutagesBox from '@/components/Nodes/NodeDetails/NodeScheduledOutagesBox.vue'
 import { useScheduledOutageStore } from '@/stores/scheduledOutageStore'
 import { createTestingPinia } from '@pinia/testing'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -40,7 +40,6 @@ vi.mock('@/composables/useRole', () => ({
   default: () => ({ adminRole: computed(() => isAdmin.value) })
 }))
 
-enableAutoUnmount(afterEach)
 
 const RouterLink = {
   name: 'RouterLink',

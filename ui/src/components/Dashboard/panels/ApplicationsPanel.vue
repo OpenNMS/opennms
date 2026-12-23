@@ -20,7 +20,7 @@ language governing permissions and limitations under the
 License.
 -->
 
-<!-- Dashboard panel replicating the legacy "Applications with Pending Alarms" box. -->
+<!-- Dashboard panel replicating the legacy "Service Groups with Pending Alarms" box. -->
 <template>
   <StatusListPanel
     empty-text="There are no pending alarms."

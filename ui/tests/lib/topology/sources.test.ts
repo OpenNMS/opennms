@@ -39,7 +39,7 @@ const graph = (namespace: string, label: string) => ({ namespace, label })
  * rather than invented ones.
  */
 const LIVE_CONTAINERS: GraphContainerMeta[] = [
-  { id: 'application', label: 'Application Graph', graphs: [graph('application', 'Application Graph')] },
+  { id: 'application', label: 'Service Group Graph', graphs: [graph('application', 'Service Group Graph')] },
   { id: 'bsm', label: 'Business Service Graph', graphs: [graph('bsm', 'Business Service Graph')] },
   {
     id: 'enlinkd',
@@ -126,7 +126,7 @@ describe('buildSources', () => {
 
   it('takes a derived label from the server unless overridden', () => {
     const sources = buildSources(LIVE_CONTAINERS)
-    expect(sourceForSlug(sources, 'application')?.label).toBe('Application Graph')
+    expect(sourceForSlug(sources, 'application')?.label).toBe('Service Group Graph')
     // "Topology Provider" is noise inside a topology menu.
     expect(sourceForSlug(sources, 'vmware')?.label).toBe('VMware')
   })

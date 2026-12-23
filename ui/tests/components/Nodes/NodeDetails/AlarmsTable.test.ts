@@ -26,7 +26,7 @@ import API from '@/services/index'
 import { useAlarmStore } from '@/stores/alarmStore'
 import { useMenuStore } from '@/stores/menuStore'
 import { createTestingPinia } from '@pinia/testing'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRoute } from 'vue-router'
@@ -50,7 +50,6 @@ vi.mock('@/lib/sanitizeHtml', () => ({
   sanitizeHtml: (html?: string | null) => `<span data-test="sanitized">${html ?? ''}</span>`
 }))
 
-enableAutoUnmount(afterEach)
 
 // 12 alarms, lastEventTime rising with the id, so the newest is id 12.
 const alarms = Array.from({ length: 12 }, (_, i) => ({

@@ -21,16 +21,15 @@
 ///
 ///
 
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import OnCallSchedulesTab from '@/components/OnCallRoles/OnCallSchedulesTab.vue'
 import { cardProblems, newCard } from '@/lib/onCallSchedule'
 import { pickDate } from '../../utils'
 
-enableAutoUnmount(afterEach)
 
 describe('OnCallSchedulesTab', () => {
   const mountTab = (cards = [newCard('bob', 'daily')], extra: Record<string, unknown> = {}) =>

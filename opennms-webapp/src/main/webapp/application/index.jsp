@@ -40,8 +40,8 @@
 <%@ page import="org.opennms.web.utils.Bootstrap" %>
 <%@ page import="org.opennms.web.api.ElementConstants" %>
 <% Bootstrap.with(pageContext)
-          .headTitle("Application Status")
-          .breadcrumb("Application Status")
+          .headTitle("Service Group Status")
+          .breadcrumb("Service Group Status")
           .build(request);
 %>
 <jsp:directive.include file="/includes/bootstrap.jsp" />

@@ -20,14 +20,13 @@
 /// License.
 ///
 
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { defineComponent, h, markRaw, nextTick } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import PageHelpDialog from '@/components/Layout/PageHelpDialog.vue'
 
-enableAutoUnmount(afterEach)
 
 const PageHelp = defineComponent({ render: () => h('p', { class: 'page-help' }, 'page help text') })
 const SectionHelp = defineComponent({ render: () => h('p', { class: 'section-help' }, 'section help text') })

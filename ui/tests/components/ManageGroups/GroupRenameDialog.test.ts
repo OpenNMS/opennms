@@ -1,13 +1,12 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import GroupRenameDialog from '@/components/ManageGroups/GroupRenameDialog.vue'
 
 vi.mock('@/stores/groupAdminStore', () => ({ useGroupAdminStore: () => ({}) }))
 
 // the dialog is teleported to the body
-enableAutoUnmount(afterEach)
 
 describe('GroupRenameDialog reserved names', () => {
   const mountDialog = () => mount(GroupRenameDialog, { props: { visible: true, groupName: 'Ops', version: 1 }, global: { plugins: [PrimeVue] }})

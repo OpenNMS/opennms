@@ -1,7 +1,7 @@
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { nextTick } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import GroupsAbout from '@/components/ManageGroups/GroupsAbout.vue'
 import GroupsTable from '@/components/ManageGroups/GroupsTable.vue'
@@ -22,7 +22,6 @@ vi.mock('@/stores/groupAdminStore', async () => {
 vi.mock('@/composables/useSnackbar', () => ({ default: () => ({ showSnackBar: vi.fn() }) }))
 vi.mock('@/composables/useSpinner', () => ({ default: () => ({ startSpinner: vi.fn(), stopSpinner: vi.fn() }) }))
 
-enableAutoUnmount(afterEach)
 
 const groups = [
   { name: 'ops/east', comments: 'East coast operators', users: ['alice'], version: 1 },

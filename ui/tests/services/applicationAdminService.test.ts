@@ -52,7 +52,7 @@ describe('applicationAdminService', () => {
     expect(vi.mocked(v2.get).mock.calls[0][0]).toBe('/applications/summaries')
 
     vi.mocked(v2.get).mockRejectedValue(http(500))
-    expect(await listApplicationSummaries()).toEqual({ success: false, message: 'Failed to load applications.', payload: undefined })
+    expect(await listApplicationSummaries()).toEqual({ success: false, message: 'Failed to load service groups.', payload: undefined })
     expect(consoleError).toHaveBeenCalled()
   })
 
@@ -64,17 +64,17 @@ describe('applicationAdminService', () => {
     vi.mocked(v2.post).mockResolvedValue({})
     expect(await createApplication('Web')).toEqual({ success: true, message: '', payload: undefined })
 
-    vi.mocked(v2.post).mockRejectedValue(http(400, 'An application named Web already exists.'))
-    expect(await createApplication('Web')).toEqual({ success: false, message: 'An application named Web already exists.' })
+    vi.mocked(v2.post).mockRejectedValue(http(400, 'A service group named Web already exists.'))
+    expect(await createApplication('Web')).toEqual({ success: false, message: 'A service group named Web already exists.' })
     expect(consoleError).toHaveBeenCalled()
   })
 
   it('hides a 500 body or markup behind the fallback message', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(v2.post).mockRejectedValue(http(500, 'could not execute statement; SQL [n/a]'))
-    expect((await createApplication('Web')).message).toBe('Failed to create application \'Web\'.')
+    expect((await createApplication('Web')).message).toBe('Failed to create service group \'Web\'.')
     vi.mocked(v2.delete).mockRejectedValue(http(404, '<html>nope</html>'))
-    expect((await deleteApplication(3, 'Web')).message).toBe('Failed to delete application \'Web\'.')
+    expect((await deleteApplication(3, 'Web')).message).toBe('Failed to delete service group \'Web\'.')
     expect(consoleError).toHaveBeenCalled()
   })
 
@@ -102,8 +102,8 @@ describe('applicationAdminService', () => {
     expect((await updateApplicationMembers(3, 'Web', update)).success).toBe(true)
     expect(v2.put).toHaveBeenCalledWith('/applications/3/members', update)
 
-    vi.mocked(v2.put).mockRejectedValue(http(409, 'Application Web was changed by someone else after you opened it. Reopen it to see the current members.'))
-    expect((await updateApplicationMembers(3, 'Web', update)).message).toBe('Application Web was changed by someone else after you opened it. Reopen it to see the current members.')
+    vi.mocked(v2.put).mockRejectedValue(http(409, 'Service group Web was changed by someone else after you opened it. Reopen it to see the current members.'))
+    expect((await updateApplicationMembers(3, 'Web', update)).message).toBe('Service group Web was changed by someone else after you opened it. Reopen it to see the current members.')
     expect(consoleError).toHaveBeenCalled()
   })
 

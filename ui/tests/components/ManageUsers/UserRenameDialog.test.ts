@@ -1,13 +1,12 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import UserRenameDialog from '@/components/ManageUsers/UserRenameDialog.vue'
 
 vi.mock('@/stores/userAdminStore', () => ({ useUserAdminStore: () => ({}) }))
 
 // the dialog is teleported to the body
-enableAutoUnmount(afterEach)
 
 describe('UserRenameDialog reserved names', () => {
   const mountDialog = () => mount(UserRenameDialog, { props: { visible: true, userId: 'jdoe', version: 1 }, global: { plugins: [PrimeVue] }})

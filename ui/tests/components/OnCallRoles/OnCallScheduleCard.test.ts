@@ -21,17 +21,16 @@
 ///
 ///
 
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { OnmsDatePicker, OnmsIconButton, OnmsSelect } from '@opennms/onms-ui'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
 import OnCallScheduleCard from '@/components/OnCallRoles/OnCallScheduleCard.vue'
 import { newCard, ScheduleCard, toCard, toSchedule } from '@/lib/onCallSchedule'
 import { datePicker, pickDate } from '../../utils'
 
-enableAutoUnmount(afterEach)
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 

@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,7 +41,6 @@ vi.mock('@vueuse/core', async importOriginal => ({
   }
 }))
 
-enableAutoUnmount(afterEach)
 afterEach(() => {
   vi.restoreAllMocks()
 })
