@@ -1,0 +1,35 @@
+<blueprint xmlns="http://www.osgi.org/xmlns/blueprint/v1.0.0"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xmlns:cm="http://aries.apache.org/blueprint/xmlns/blueprint-cm/v1.3.0"
+           xsi:schemaLocation="
+        http://www.osgi.org/xmlns/blueprint/v1.0.0
+        https://osgi.org/xmlns/blueprint/v1.0.0/blueprint.xsd
+        http://aries.apache.org/blueprint/xmlns/blueprint-cm/v1.3.0
+        http://aries.apache.org/schemas/blueprint-cm/blueprint-cm-1.3.0.xsd
+">
+
+    <!-- The PID and key predate this bundle; kept so an existing cfg file still applies. -->
+    <cm:property-placeholder id="vmwareConfiguration" persistent-id="org.opennms.features.graph.provider.legacy" update-strategy="reload">
+        <cm:default-properties>
+            <cm:property name="vmware.cacheInvalidateInterval" value="300" /> <!-- Seconds -->
+        </cm:default-properties>
+    </cm:property-placeholder>
+
+    <reference id="nodeDao" interface="org.opennms.netmgt.dao.api.NodeDao" availability="mandatory"/>
+    <reference id="ipInterfaceDao" interface="org.opennms.netmgt.dao.api.IpInterfaceDao" availability="mandatory"/>
+    <reference id="sessionUtils" interface="org.opennms.netmgt.dao.api.SessionUtils" availability="mandatory"/>
+
+    <bean id="vmwareGraphProvider" class="org.opennms.netmgt.graph.provider.vmware.VmwareGraphProvider">
+        <argument ref="nodeDao"/>
+        <argument ref="ipInterfaceDao"/>
+        <argument ref="sessionUtils"/>
+    </bean>
+
+    <!-- A bare GraphProvider: the graph service wraps it into a single-graph
+         container whose id defaults to the namespace ("vmware"). -->
+    <service interface="org.opennms.netmgt.graph.api.service.GraphProvider" ref="vmwareGraphProvider">
+        <service-properties>
+            <entry key="cacheInvalidateInterval" value="${vmware.cacheInvalidateInterval}" />
+        </service-properties>
+    </service>
+</blueprint>

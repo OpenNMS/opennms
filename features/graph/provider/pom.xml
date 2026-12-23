@@ -14,10 +14,11 @@
     <modules>
         <module>application</module>
         <module>bsm</module>
+        <module>enlinkd</module>
         <module>graphml</module>
-        <module>legacy</module>
         <module>pathoutage</module>
         <module>persistence-test</module>
         <module>topology</module>
+        <module>vmware</module>
     </modules>
 </project>

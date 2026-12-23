@@ -22,4 +22,18 @@
     <reference-list interface="org.opennms.netmgt.graph.api.service.osgi.GraphContainerProviderRegistration" availability="optional">
         <reference-listener bind-method="onBind" unbind-method="onUnbind" ref="graphContainerProviderManager" />
     </reference-list>
+
+    <!-- Status from integration API plugins, for the graphs shown in the topology map. -->
+    <bean id="legacyVertexStatusProviderManager" class="org.opennms.netmgt.graph.provider.topology.apilayer.LegacyVertexStatusProviderManager">
+        <argument ref="blueprintBundleContext"/>
+    </bean>
+    <reference-list interface="org.opennms.integration.api.v1.graph.status.LegacyStatusProvider" availability="optional">
+        <reference-listener bind-method="onBind" unbind-method="onUnbind" ref="legacyVertexStatusProviderManager" />
+    </reference-list>
+    <bean id="legacyEdgeStatusProviderManager" class="org.opennms.netmgt.graph.provider.topology.apilayer.LegacyEdgeStatusProviderManager">
+        <argument ref="blueprintBundleContext"/>
+    </bean>
+    <reference-list interface="org.opennms.integration.api.v1.graph.status.LegacyStatusProvider" availability="optional">
+        <reference-listener bind-method="onBind" unbind-method="onUnbind" ref="legacyEdgeStatusProviderManager" />
+    </reference-list>
 </blueprint>

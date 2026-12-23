@@ -1317,6 +1317,7 @@
         <details>Base runtime and plugins for the OpenNMS topology web app.</details>
         <feature>opennms-core</feature>
         <feature>opennms-topology-api</feature>
+        <feature>opennms-graph-provider-topology</feature>
         <feature>geolocation</feature>
         <feature>commons-collections4</feature>
         <feature>commons-lang3</feature>
@@ -1639,9 +1640,9 @@
         <feature>opennms-graph-provider-graphml</feature>
         <feature>opennms-graph-provider-bsm</feature>
         <feature>opennms-graph-provider-application</feature>
-        <feature>opennms-graph-provider-legacy</feature>
+        <feature>opennms-graph-provider-enlinkd</feature>
+        <feature>opennms-graph-provider-vmware</feature>
         <feature>opennms-graph-provider-pathoutage</feature>
-        <feature>opennms-graph-provider-topology</feature>
     </feature>
     <feature name="opennms-graph-api" description="OpenNMS :: Features :: Graph :: API" version="${project.version}">
         <feature version="${guavaOsgiVersion}">guava</feature>
@@ -1697,21 +1698,32 @@
         <feature>opennms-model</feature>
         <bundle>mvn:org.opennms.features.graph.provider/org.opennms.features.graph.provider.application/${project.version}</bundle>
     </feature>
-    <feature name="opennms-graph-provider-legacy" description="OpenNMS :: Features :: Graph :: Provider :: VMware + Enlinkd" version="${project.version}">
+    <feature name="opennms-graph-provider-enlinkd" description="OpenNMS :: Features :: Graph :: Provider :: Enlinkd" version="${project.version}">
         <feature>opennms-graph-service</feature>
         <feature>opennms-model</feature>
-        <feature>opennms-topology-api</feature>
-        <bundle>mvn:org.opennms.features.graph.provider/org.opennms.features.graph.provider.legacy/${project.version}</bundle>
+        <bundle>mvn:org.opennms.features.graph.provider/org.opennms.features.graph.provider.enlinkd/${project.version}</bundle>
+    </feature>
+    <feature name="opennms-graph-provider-vmware" description="OpenNMS :: Features :: Graph :: Provider :: VMware" version="${project.version}">
+        <feature>opennms-graph-service</feature>
+        <feature>opennms-model</feature>
+        <bundle>mvn:org.opennms.features.graph.provider/org.opennms.features.graph.provider.vmware/${project.version}</bundle>
+    </feature>
+    <!-- Former name of the two features above. -->
+    <feature name="opennms-graph-provider-legacy" description="OpenNMS :: Features :: Graph :: Provider :: VMware + Enlinkd" version="${project.version}">
+        <feature>opennms-graph-provider-enlinkd</feature>
+        <feature>opennms-graph-provider-vmware</feature>
     </feature>
     <feature name="opennms-graph-provider-pathoutage" description="OpenNMS :: Features :: Graph :: Provider :: Path Outage" version="${project.version}">
         <feature>opennms-graph-service</feature>
         <feature>opennms-model</feature>
         <bundle>mvn:org.opennms.features.graph.provider/org.opennms.features.graph.provider.pathoutage/${project.version}</bundle>
     </feature>
+    <!-- Shows the graph service's containers in the topology map; installed with it. -->
     <feature name="opennms-graph-provider-topology" description="OpenNMS :: Features :: Graph :: Provider :: Topology" version="${project.version}">
         <feature>opennms-model</feature>
         <feature>opennms-graph-service</feature>
-        <bundle>mvn:org.opennms.features.topology/org.opennms.features.topology.api/${project.version}</bundle>
+        <feature>opennms-topology-api</feature>
+        <feature version="${opennmsApiVersion}">opennms-integration-api</feature>
         <bundle>mvn:org.opennms.features.graph.provider/org.opennms.features.graph.provider.topology/${project.version}</bundle>
     </feature>
     <!-- For now it is only used for test purposes -->
