@@ -168,6 +168,34 @@ public class BmpRouteMappingTest {
     }
 
     @Test
+    public void l3VpnRecordFollowsTheOpenBmpFieldOrder() {
+        final Transport.RouteMonitoringPacket.Builder routeMonitoring = Transport.RouteMonitoringPacket.newBuilder()
+                .setPeer(peer());
+        routeMonitoring.addAttributesBuilder().getLargeCommunitiesBuilder().addLargeCommunitiesBuilder()
+                .setGlobalAdministrator(65000).setLocalDataPart1(1).setLocalDataPart2(2);
+        routeMonitoring.addAttributesBuilder().getMpReachNrliBuilder()
+                .setAfi(1).setSafi(128)
+                .setNextHop(address("192.0.2.1"))
+                .addVpnAdvertised(route("10.2.3.0", 24).toBuilder().setLabels("100").setDistinguisher(0x0000FDE800000001L));
+
+        final Message message = map(routeMonitoring).stream().filter(m -> m.getType() == Type.L3VPN).findFirst().get();
+        final StringBuffer buffer = new StringBuffer();
+        message.serialize(buffer);
+
+        final String[] parts = buffer.toString().split("\n\n", 2);
+        assertThat(parts[0].contains("T: l3vpn"), is(true));
+
+        // 34 fields: those of a unicast prefix up to isAdjIn, the distinguisher, its type, the large communities
+        final String[] fields = parts[1].split("\n")[0].split("\t", -1);
+        assertThat(fields.length, is(34));
+        assertThat(fields[10], is("10.2.3.0"));
+        assertThat(fields[28], is("100"));
+        assertThat(fields[31], is("65000:1"));
+        assertThat(fields[32], is("0"));
+        assertThat(fields[33], is("65000:1:2"));
+    }
+
+    @Test
     public void ribViewsOfAPeerDoNotCollide() {
         final Transport.RouteMonitoringPacket.Builder prePolicy = Transport.RouteMonitoringPacket.newBuilder()
                 .setPeer(peer())

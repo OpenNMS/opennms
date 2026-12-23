@@ -38,10 +38,13 @@ public class L3VpnPrefix extends UnicastPrefix {
 
     @Override
     protected String[] fields() {
+        // The fields of a unicast prefix, with the route distinguisher and its type ahead of the
+        // large community list, which was appended to both record types later
         final String[] unicast = super.fields();
         final String[] fields = Arrays.copyOf(unicast, unicast.length + 2);
-        fields[unicast.length] = this.vpnRd;
-        fields[unicast.length + 1] = nullSafeStr(this.vpnRdType);
+        fields[unicast.length - 1] = this.vpnRd;
+        fields[unicast.length] = nullSafeStr(this.vpnRdType);
+        fields[unicast.length + 1] = unicast[unicast.length - 1];
         return fields;
     }
 }

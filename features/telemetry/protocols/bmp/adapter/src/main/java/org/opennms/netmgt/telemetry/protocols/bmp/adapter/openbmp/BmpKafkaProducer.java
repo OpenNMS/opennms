@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.adapter.openbmp;
 
+import java.time.Duration;
 import java.util.Map;
 
 import org.apache.kafka.clients.producer.KafkaProducer;
@@ -31,8 +32,15 @@ import org.opennms.netmgt.telemetry.protocols.bmp.adapter.openbmp.proto.Message;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.swrve.ratelimitedlogger.RateLimitedLog;
+
 public class BmpKafkaProducer implements BmpMessageHandler {
     private static final Logger LOG = LoggerFactory.getLogger(BmpKafkaProducer.class);
+
+    private static final RateLimitedLog RATE_LIMITED_LOG = RateLimitedLog
+            .withRateLimit(LOG)
+            .maxRate(5).every(Duration.ofSeconds(30))
+            .build();
 
     private final String topicPrefix;
     private final KafkaProducer<String, String> producer;
@@ -49,11 +57,9 @@ public class BmpKafkaProducer implements BmpMessageHandler {
     }
 
     private static KafkaProducer<String, String> buildProducer(final Map<String, Object> kafkaConfig) {
-        // Apply some defaults
-        kafkaConfig.putIfAbsent(ProducerConfig.BATCH_SIZE_CONFIG, 100);
-        kafkaConfig.putIfAbsent(ProducerConfig.MAX_REQUEST_SIZE_CONFIG, 1000000);
-        kafkaConfig.putIfAbsent(ProducerConfig.RETRIES_CONFIG, 2);
-        kafkaConfig.putIfAbsent(ProducerConfig.RETRY_BACKOFF_MS_CONFIG, 100);
+        // Everything else is left to the client's defaults or the adapter's kafka.* parameters,
+        // which is also where the settings for TLS and SASL go
+        kafkaConfig.putIfAbsent(ProducerConfig.CLIENT_ID_CONFIG, "opennms-bmp");
 
         return new KafkaProducer<>(kafkaConfig, new StringSerializer(), new StringSerializer());
     }
@@ -68,7 +74,7 @@ public class BmpKafkaProducer implements BmpMessageHandler {
 
         this.producer.send(record, (meta, err) -> {
             if (err != null) {
-                LOG.warn("Failed to send OpenBMP message", err);
+                RATE_LIMITED_LOG.warn("Failed to send OpenBMP message to {}: {}", topic, err.toString());
             } else {
                 LOG.trace("Send OpenBMP message: {} = {}@{}", meta.topic(), meta.offset(), meta.partition());
             }
