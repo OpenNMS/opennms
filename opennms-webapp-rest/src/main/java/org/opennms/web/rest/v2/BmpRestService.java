@@ -24,6 +24,7 @@ package org.opennms.web.rest.v2;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import javax.ws.rs.GET;
 import javax.ws.rs.Path;
@@ -31,10 +32,13 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.QueryParam;
 import javax.ws.rs.WebApplicationException;
+import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
 
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpChurn;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpNlriState;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpPeerState;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibQuery;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouteState;
@@ -68,6 +72,9 @@ public class BmpRestService {
 
     private static final int DEFAULT_CHURN_WINDOW_SECONDS = 3600;
     private static final int MAX_CHURN_WINDOW_SECONDS = 86_400;
+
+    // The query parameters of the entries of a family that are not names of fields
+    private static final List<String> FAMILY_PARAMETERS = Arrays.asList("peerId", "routerId", "nodeId", "rib", "limit", "offset");
 
     private static final List<String> RIBS = Arrays.asList("adj-rib-in-pre-policy", "adj-rib-in-post-policy", "adj-rib-out-pre-policy", "adj-rib-out-post-policy", "loc-rib");
 
@@ -158,6 +165,59 @@ public class BmpRestService {
         } catch (final IllegalArgumentException e) {
             throw badRequest("Not an address or prefix: " + prefix);
         }
+    }
+
+    @GET
+    @Path("families")
+    @Operation(summary = "Count the entries of the address families that are not made of prefixes",
+            description = "Such as evpn for EVPN routes, and ls-node, ls-link and ls-prefix for what BGP-LS reports of link-state databases.",
+            operationId = "BmpFamiliesList", tags = {"BMP"})
+    @ApiResponse(responseCode = "200", description = "The number of entries by the name of their address family.")
+    public Map<String, Long> getFamilies() {
+        return this.query().countNlri();
+    }
+
+    @GET
+    @Path("families/{family}")
+    @Operation(summary = "Find the entries of an address family that is not made of prefixes",
+            description = "Any query parameter other than those listed is the name of a field the entries must have with exactly that value, such as mac=00:1b:21:3c:4d:5e or vni=10100 for evpn, and igpRouterId=0000.0000.0001 for ls-node.",
+            operationId = "BmpFamilyEntriesList", tags = {"BMP"})
+    @ApiResponse(responseCode = "200", description = "The entries, each with its fields in data and the path attributes it was announced with.",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, array = @ArraySchema(schema = @Schema(implementation = BmpNlriState.class))))
+    @ApiResponse(responseCode = "400", description = "The rib is not valid.")
+    public List<BmpNlriState> getFamilyEntries(
+            @Parameter(description = "The name of the address family.", example = "evpn") @PathParam("family") final String family,
+            @QueryParam("peerId") final Long peerId,
+            @QueryParam("routerId") final Long routerId,
+            @QueryParam("nodeId") final Integer nodeId,
+            @Parameter(description = "Only entries of this RIB.",
+                    schema = @Schema(allowableValues = {"adj-rib-in-pre-policy", "adj-rib-in-post-policy", "adj-rib-out-pre-policy", "adj-rib-out-post-policy", "loc-rib"}))
+            @QueryParam("rib") final String rib,
+            @QueryParam("limit") final Integer limit,
+            @QueryParam("offset") final Integer offset,
+            @Context final UriInfo uriInfo) {
+        final BmpRibQuery.NlriFilter filter = new BmpRibQuery.NlriFilter();
+        filter.family = family;
+        filter.peerId = peerId;
+        filter.routerId = routerId;
+        filter.nodeId = nodeId;
+        if (rib != null) {
+            final int index = RIBS.indexOf(rib.toLowerCase(Locale.ROOT));
+            if (index < 0) {
+                throw badRequest("Unknown rib: " + rib);
+            }
+            filter.rib = index;
+        }
+        filter.limit = limit(limit);
+        filter.offset = offset(offset);
+        if (uriInfo != null) {
+            uriInfo.getQueryParameters().forEach((name, values) -> {
+                if (!FAMILY_PARAMETERS.contains(name) && !values.isEmpty() && !values.get(0).isEmpty()) {
+                    filter.match.put(name, values.get(0));
+                }
+            });
+        }
+        return this.query().findNlri(filter);
     }
 
     @GET

@@ -99,6 +99,33 @@ public class BmpRestServiceTest {
     }
 
     @Test
+    public void otherQueryParametersOfAFamilyAreFields() {
+        final javax.ws.rs.core.MultivaluedMap<String, String> parameters = new javax.ws.rs.core.MultivaluedHashMap<>();
+        parameters.add("mac", "00:1b:21:3c:4d:5e");
+        parameters.add("vni", "10100");
+        parameters.add("limit", "5");
+        parameters.add("peerId", "7");
+        parameters.add("ip", "");
+        final javax.ws.rs.core.UriInfo uriInfo = mock(javax.ws.rs.core.UriInfo.class);
+        when(uriInfo.getQueryParameters()).thenReturn(parameters);
+
+        this.service.getFamilyEntries("evpn", 7L, null, null, "loc-rib", 5, null, uriInfo);
+
+        final ArgumentCaptor<BmpRibQuery.NlriFilter> captor = ArgumentCaptor.forClass(BmpRibQuery.NlriFilter.class);
+        verify(this.query).findNlri(captor.capture());
+        final BmpRibQuery.NlriFilter filter = captor.getValue();
+        assertThat(filter.family, is("evpn"));
+        assertThat(filter.peerId, is(7L));
+        assertThat(filter.rib, is(4));
+        assertThat(filter.limit, is(5));
+        assertThat(filter.match.size(), is(2));
+        assertThat(filter.match.get("mac"), is("00:1b:21:3c:4d:5e"));
+        assertThat(filter.match.get("vni"), is("10100"));
+
+        assertThat(status(() -> this.service.getFamilyEntries("evpn", null, null, null, "rib-in", null, null, null)), is(400));
+    }
+
+    @Test
     public void missingEntitiesAndStore() {
         assertThat(status(() -> this.service.getRouter(1)), is(404));
         assertThat(status(() -> this.service.getPeer(1)), is(404));
