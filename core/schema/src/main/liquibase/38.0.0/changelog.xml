@@ -152,4 +152,120 @@
         </sql>
     </changeSet>
 
+    <!-- The reduction key of the BMP peer events told peers apart by AS and BGP identifier, which
+         is the same for the sessions of a neighbor in several VRFs. The instance parameter is
+         unique per session. The description referred to a parameter that was never sent. Only
+         rows still carrying the shipped text are changed, so a definition the user edited by hand
+         is left alone. -->
+    <changeSet author="mmassengill" id="38.0.0-bmp-peer-events-reduction-key">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="eventconf_events"/>
+        </preConditions>
+        <sql><![CDATA[
+            UPDATE eventconf_events
+            SET xml_content = REPLACE(REPLACE(xml_content,
+                    ':%nodeid%:%interface%:%parm[as]%:%parm[id]%"', ':%nodeid%:%parm[instance]%"'),
+                    'Reason: %parm[type]%. Error: %parm[error]%.', 'Reason: %parm[error]%.'),
+                description = REPLACE(description,
+                    'Reason: %parm[type]%. Error: %parm[error]%.', 'Reason: %parm[error]%.'),
+                last_modified = NOW()
+            WHERE uei IN ('uei.opennms.org/bmp/peerDown', 'uei.opennms.org/bmp/peerUp')
+            AND POSITION(':%nodeid%:%interface%:%parm[as]%:%parm[id]%"' IN xml_content) > 0;
+            UPDATE eventconf_sources SET last_modified = NOW()
+            WHERE id IN (SELECT source_id FROM eventconf_events
+                         WHERE uei IN ('uei.opennms.org/bmp/peerDown', 'uei.opennms.org/bmp/peerUp')
+                         AND last_modified = NOW());
+        ]]></sql>
+    </changeSet>
+
+    <changeSet author="mmassengill" id="38.0.0-bmp-routerDown-event">
+        <preConditions onFail="MARK_RAN">
+            <and>
+                <tableExists tableName="eventconf_events"/>
+                <sqlCheck expectedResult="1">
+                    SELECT COUNT(*) FROM eventconf_sources WHERE name = 'opennms.bmp.events'
+                </sqlCheck>
+                <sqlCheck expectedResult="0">
+                    SELECT COUNT(*) FROM eventconf_events WHERE uei = 'uei.opennms.org/bmp/routerDown'
+                </sqlCheck>
+            </and>
+        </preConditions>
+        <sql><![CDATA[
+            INSERT INTO eventconf_events
+                (id, source_id, uei, event_label, description, enabled, xml_content,
+                 created_time, last_modified, modified_by, severity, event_order)
+            SELECT nextval('eventconf_events_id_seq'), s.id,
+                   'uei.opennms.org/bmp/routerDown',
+                   'BMP: Router Session Down',
+                   '<p>The BMP session of the router at %parm[sourceAddress]% ended: %parm[reason]%. Its peers and routes are not monitored until the router connects again.</p>',
+                   TRUE,
+                   '<event xmlns="http://xmlns.opennms.org/xsd/eventconf">
+   <uei>uei.opennms.org/bmp/routerDown</uei>
+   <event-label>BMP: Router Session Down</event-label>
+   <descr>&lt;p>The BMP session of the router at %parm[sourceAddress]% ended: %parm[reason]%. Its peers and routes are not monitored until the router connects again.&lt;/p></descr>
+   <logmsg dest="logndisplay">The BMP session of the router at %parm[sourceAddress]% ended: %parm[reason]%.</logmsg>
+   <severity>Minor</severity>
+   <alarm-data reduction-key="%uei%:%nodeid%:%parm[sourceAddress]%" alarm-type="1" auto-clean="false"/>
+</event>',
+                   CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system-migration', 'Minor',
+                   (SELECT COALESCE(MAX(e.event_order), 0) + 1 FROM eventconf_events e WHERE e.source_id = s.id)
+            FROM eventconf_sources s
+            WHERE s.name = 'opennms.bmp.events';
+
+            UPDATE eventconf_sources SET event_count = event_count + 1, last_modified = CURRENT_TIMESTAMP
+            WHERE name = 'opennms.bmp.events';
+        ]]></sql>
+        <rollback>
+            <sql>
+                DELETE FROM eventconf_events WHERE uei = 'uei.opennms.org/bmp/routerDown';
+                UPDATE eventconf_sources SET event_count = event_count - 1 WHERE name = 'opennms.bmp.events';
+            </sql>
+        </rollback>
+    </changeSet>
+
+    <changeSet author="mmassengill" id="38.0.0-bmp-routerUp-event">
+        <preConditions onFail="MARK_RAN">
+            <and>
+                <tableExists tableName="eventconf_events"/>
+                <sqlCheck expectedResult="1">
+                    SELECT COUNT(*) FROM eventconf_sources WHERE name = 'opennms.bmp.events'
+                </sqlCheck>
+                <sqlCheck expectedResult="0">
+                    SELECT COUNT(*) FROM eventconf_events WHERE uei = 'uei.opennms.org/bmp/routerUp'
+                </sqlCheck>
+            </and>
+        </preConditions>
+        <sql><![CDATA[
+            INSERT INTO eventconf_events
+                (id, source_id, uei, event_label, description, enabled, xml_content,
+                 created_time, last_modified, modified_by, severity, event_order)
+            SELECT nextval('eventconf_events_id_seq'), s.id,
+                   'uei.opennms.org/bmp/routerUp',
+                   'BMP: Router Session Up',
+                   '<p>The router at %parm[sourceAddress]% established its BMP session.</p>',
+                   TRUE,
+                   '<event xmlns="http://xmlns.opennms.org/xsd/eventconf">
+   <uei>uei.opennms.org/bmp/routerUp</uei>
+   <event-label>BMP: Router Session Up</event-label>
+   <descr>&lt;p>The router at %parm[sourceAddress]% established its BMP session.&lt;/p></descr>
+   <logmsg dest="logndisplay">The router at %parm[sourceAddress]% established its BMP session.</logmsg>
+   <severity>Normal</severity>
+   <alarm-data reduction-key="%uei%:%nodeid%:%parm[sourceAddress]%" alarm-type="2" clear-key="uei.opennms.org/bmp/routerDown:%nodeid%:%parm[sourceAddress]%" auto-clean="false"/>
+</event>',
+                   CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system-migration', 'Normal',
+                   (SELECT COALESCE(MAX(e.event_order), 0) + 1 FROM eventconf_events e WHERE e.source_id = s.id)
+            FROM eventconf_sources s
+            WHERE s.name = 'opennms.bmp.events';
+
+            UPDATE eventconf_sources SET event_count = event_count + 1, last_modified = CURRENT_TIMESTAMP
+            WHERE name = 'opennms.bmp.events';
+        ]]></sql>
+        <rollback>
+            <sql>
+                DELETE FROM eventconf_events WHERE uei = 'uei.opennms.org/bmp/routerUp';
+                UPDATE eventconf_sources SET event_count = event_count - 1 WHERE name = 'opennms.bmp.events';
+            </sql>
+        </rollback>
+    </changeSet>
+
 </databaseChangeLog>
