@@ -25,8 +25,13 @@ import static org.opennms.netmgt.telemetry.protocols.bmp.adapter.BmpAdapterTools
 import static org.opennms.netmgt.telemetry.protocols.bmp.adapter.BmpAdapterTools.timestamp;
 
 import java.net.InetAddress;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -73,6 +78,12 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
     private BmpRouterResolver routerResolver;
     private String metaDataNodeLookup;
 
+    // Route changes are reported as rates over this interval. Rates survive a restart, which a
+    // counter kept in memory would not.
+    private long routeChangeIntervalMs = 60_000;
+
+    private final Map<String, RouterActivity> activity = new ConcurrentHashMap<>();
+
     public BmpTelemetryAdapter(final AdapterDefinition adapterConfig,
                                final MetricRegistry metricRegistry,
                                final NodeDao nodeDao,
@@ -95,13 +106,27 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
             return Stream.empty();
         }
 
-        // This adapter only cares about statistic packets
-        if (!message.hasStatisticsReport()) {
-            return Stream.empty();
+        final RouterActivity activity = this.activity.computeIfAbsent(messageLog.getLocation() + "/" + messageLog.getSourceAddress(),
+                k -> new RouterActivity(messageLogEntry.getTimestamp()));
+
+        switch (message.getPacketCase()) {
+            case ROUTE_MONITORING:
+                activity.count(message.getRouteMonitoring());
+                break;
+            case PEER_DOWN:
+                activity.forget(message.getPeerDown().getPeer());
+                break;
+            case STATISTICS_REPORT:
+                break;
+            default:
+                return Stream.empty();
         }
 
-        final Transport.StatisticsReportPacket stats = message.getStatisticsReport();
-        final Transport.Peer peer = stats.getPeer();
+        // The rates of all peers are due together, so that a peer without any route change reports zero
+        final List<PeerActivity> due = activity.takeIfDue(messageLogEntry.getTimestamp(), this.routeChangeIntervalMs);
+        if (due.isEmpty() && !message.hasStatisticsReport()) {
+            return Stream.empty();
+        }
 
         // Find the node for the router who has exported the stats and build a collection agent for it
         final Optional<BmpRouterResolver.Router> router = this.routerResolver.resolve(messageLog.getLocation(),
@@ -113,6 +138,38 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
 
         final CollectionAgent agent = this.collectionAgentFactory.createCollectionAgent(Integer.toString(router.get().nodeId), router.get().address);
 
+        final List<CollectionSetWithAgent> collectionSets = new ArrayList<>(due.size() + 1);
+        for (final PeerActivity peerActivity : due) {
+            final String instance = instance(peerActivity.peer);
+            final DeferredGenericTypeResource peerResource = new DeferredGenericTypeResource(new NodeLevelResource(agent.getNodeId()), RESOURCE_TYPE, instance);
+
+            final CollectionSetBuilder builder = new CollectionSetBuilder(agent);
+            builder.withTimestamp(new Date(messageLogEntry.getTimestamp()));
+            this.describe(builder, peerResource, peerActivity.peer);
+            builder.withIdentifiedNumericAttribute(peerResource, GROUP, "route_announce", peerActivity.announcedPerSecond, AttributeType.GAUGE, String.format("bmp_%s_route_announce", instance));
+            builder.withIdentifiedNumericAttribute(peerResource, GROUP, "route_withdraw", peerActivity.withdrawnPerSecond, AttributeType.GAUGE, String.format("bmp_%s_route_withdraw", instance));
+            collectionSets.add(new CollectionSetWithAgent(agent, builder.build()));
+        }
+
+        if (message.hasStatisticsReport()) {
+            collectionSets.add(new CollectionSetWithAgent(agent, this.statistics(agent, message.getStatisticsReport()).build()));
+        }
+        return collectionSets.stream();
+    }
+
+    private void describe(final CollectionSetBuilder builder, final DeferredGenericTypeResource peerResource, final Transport.Peer peer) {
+        builder.withStringAttribute(peerResource, GROUP, "address", InetAddressUtils.str(BmpAdapterCommon.peerAddress(peer)));
+        builder.withStringAttribute(peerResource, GROUP, "as", Integer.toUnsignedString(peer.getAs()));
+        builder.withStringAttribute(peerResource, GROUP, "id", BmpAdapterTools.addressAsStr(peer.getId()));
+        builder.withStringAttribute(peerResource, GROUP, "type", peer.getType().name());
+        if (peer.getDistinguisher() != 0) {
+            builder.withStringAttribute(peerResource, GROUP, "distinguisher", BmpAdapterCommon.distinguisher(peer.getDistinguisher()));
+        }
+    }
+
+    private CollectionSetBuilder statistics(final CollectionAgent agent, final Transport.StatisticsReportPacket stats) {
+        final Transport.Peer peer = stats.getPeer();
+
         // Build resource for the peer
         final String instance = instance(peer);
         final NodeLevelResource nodeResource = new NodeLevelResource(agent.getNodeId());
@@ -121,13 +178,7 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
         // Build the collection set for the peer
         final CollectionSetBuilder builder = new CollectionSetBuilder(agent);
         builder.withTimestamp(Date.from(timestamp(peer.getTimestamp())));
-        builder.withStringAttribute(peerResource, GROUP, "address", InetAddressUtils.str(BmpAdapterCommon.peerAddress(peer)));
-        builder.withStringAttribute(peerResource, GROUP, "as", Integer.toUnsignedString(peer.getAs()));
-        builder.withStringAttribute(peerResource, GROUP, "id", BmpAdapterTools.addressAsStr(peer.getId()));
-        builder.withStringAttribute(peerResource, GROUP, "type", peer.getType().name());
-        if (peer.getDistinguisher() != 0) {
-            builder.withStringAttribute(peerResource, GROUP, "distinguisher", BmpAdapterCommon.distinguisher(peer.getDistinguisher()));
-        }
+        this.describe(builder, peerResource, peer);
 
         final Metrics metrics = new Metrics(builder, peerResource, instance);
 
@@ -154,7 +205,68 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
         metrics.gauges("loc_r_", stats.getPerAfiLocalRibMap());
         metrics.gauges("exp_r_", stats.getPerAfiExportRibMap());
 
-        return Stream.of(new CollectionSetWithAgent(agent, builder.build()));
+        return builder;
+    }
+
+    /**
+     * The route changes a router reported per peer since they were last taken.
+     */
+    private static class RouterActivity {
+        private final Map<String, PeerActivity> peers = new HashMap<>();
+        private long since;
+
+        private RouterActivity(final long since) {
+            this.since = since;
+        }
+
+        private synchronized void count(final Transport.RouteMonitoringPacket routeMonitoring) {
+            long announced = routeMonitoring.getReachablesCount();
+            long withdrawn = routeMonitoring.getWithdrawsCount();
+            for (final Transport.RouteMonitoringPacket.PathAttribute attribute : routeMonitoring.getAttributesList()) {
+                if (attribute.hasMpReachNrli()) {
+                    announced += attribute.getMpReachNrli().getAdvertisedCount() + attribute.getMpReachNrli().getVpnAdvertisedCount();
+                } else if (attribute.hasMpUnreachNrli()) {
+                    withdrawn += attribute.getMpUnreachNrli().getWithdrawnCount() + attribute.getMpUnreachNrli().getVpnWithdrawnCount();
+                }
+            }
+            final PeerActivity activity = this.peers.computeIfAbsent(instance(routeMonitoring.getPeer()), k -> new PeerActivity(routeMonitoring.getPeer()));
+            activity.announced += announced;
+            activity.withdrawn += withdrawn;
+        }
+
+        private synchronized void forget(final Transport.Peer peer) {
+            this.peers.remove(instance(peer));
+        }
+
+        private synchronized List<PeerActivity> takeIfDue(final long now, final long intervalMs) {
+            final long elapsed = now - this.since;
+            if (elapsed < intervalMs) {
+                return Collections.emptyList();
+            }
+            final List<PeerActivity> taken = new ArrayList<>(this.peers.size());
+            for (final PeerActivity activity : this.peers.values()) {
+                final PeerActivity snapshot = new PeerActivity(activity.peer);
+                snapshot.announcedPerSecond = activity.announced * 1000.0 / elapsed;
+                snapshot.withdrawnPerSecond = activity.withdrawn * 1000.0 / elapsed;
+                taken.add(snapshot);
+                activity.announced = 0;
+                activity.withdrawn = 0;
+            }
+            this.since = now;
+            return taken;
+        }
+    }
+
+    private static class PeerActivity {
+        private final Transport.Peer peer;
+        private long announced;
+        private long withdrawn;
+        private double announcedPerSecond;
+        private double withdrawnPerSecond;
+
+        private PeerActivity(final Transport.Peer peer) {
+            this.peer = peer;
+        }
     }
 
     /**
@@ -208,6 +320,14 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
     public void setInterfaceToNodeCache(final InterfaceToNodeCache interfaceToNodeCache) {
         this.routerResolver = new BmpRouterResolver(interfaceToNodeCache, this.nodeDao, this.transactionOperations);
         this.routerResolver.setMetaDataNodeLookup(this.metaDataNodeLookup);
+    }
+
+    public long getRouteChangeIntervalMs() {
+        return this.routeChangeIntervalMs;
+    }
+
+    public void setRouteChangeIntervalMs(final long routeChangeIntervalMs) {
+        this.routeChangeIntervalMs = routeChangeIntervalMs;
     }
 
     public String getMetaDataNodeLookup() {
