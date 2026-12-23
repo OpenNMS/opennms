@@ -52,7 +52,8 @@ import io.grpc.netty.shaded.io.grpc.netty.NegotiationType;
 import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder;
 import io.grpc.netty.shaded.io.netty.handler.ssl.SslContextBuilder;
 import io.grpc.netty.shaded.io.netty.handler.ssl.util.InsecureTrustManagerFactory;
-import io.grpc.stub.StreamObserver;
+import io.grpc.stub.ClientCallStreamObserver;
+import io.grpc.stub.ClientResponseObserver;
 
 /**
  * One gNMI Subscribe call to a device, carried over the byte stream of a dial-out tunnel.
@@ -78,7 +79,7 @@ public class TunnelSession implements Closeable {
 
     private final String target;
     private final InetSocketAddress source;
-    private final Gnmi.SubscribeRequest request;
+    private volatile Gnmi.SubscribeRequest request;
     private final Settings settings;
     private final Consumer<byte[]> toDevice;
     private final Runnable onClosed;
@@ -89,6 +90,8 @@ public class TunnelSession implements Closeable {
     private final Object writeLock = new Object();
     private ServerSocket serverSocket;
     private ManagedChannel channel;
+    // The Subscribe call in use, calls it replaced are ignored when they end
+    private volatile ClientCallStreamObserver<Gnmi.SubscribeRequest> call;
 
     TunnelSession(final String target, final InetSocketAddress source, final Gnmi.SubscribeRequest request,
                   final Settings settings, final Consumer<byte[]> toDevice, final Runnable onClosed, final Sink sink) {
@@ -116,14 +119,53 @@ public class TunnelSession implements Closeable {
         pump.start();
 
         channel = buildChannel(serverSocket.getLocalPort());
-        final StreamObserver<Gnmi.SubscribeRequest> requests = gNMIGrpc.newStub(channel).subscribe(new StreamObserver<>() {
+        subscribe();
+    }
+
+    /** Replaces the subscription with the given one. The tunnel and the gRPC channel inside it stay open. */
+    synchronized void resubscribe(final Gnmi.SubscribeRequest newRequest) {
+        request = Objects.requireNonNull(newRequest);
+        // A session that is not started yet subscribes with the new request
+        if (closed.get() || channel == null) {
+            return;
+        }
+        final ClientCallStreamObserver<Gnmi.SubscribeRequest> replaced = call;
+        call = null;
+        if (replaced != null) {
+            replaced.cancel("The subscription changed", null);
+        }
+        subscribe();
+        LOG.debug("gNMI subscription to {} ({}) was replaced", target, source);
+    }
+
+    private boolean isCurrent(final ClientCallStreamObserver<Gnmi.SubscribeRequest> stream) {
+        return call == stream;
+    }
+
+    // The caller holds the lock of the session
+    private void subscribe() {
+        gNMIGrpc.newStub(channel).subscribe(new ClientResponseObserver<Gnmi.SubscribeRequest, Gnmi.SubscribeResponse>() {
+            private ClientCallStreamObserver<Gnmi.SubscribeRequest> stream;
+
+            @Override
+            public void beforeStart(final ClientCallStreamObserver<Gnmi.SubscribeRequest> requestStream) {
+                stream = requestStream;
+                call = requestStream;
+            }
+
             @Override
             public void onNext(final Gnmi.SubscribeResponse response) {
+                if (!isCurrent(stream)) {
+                    return;
+                }
                 sink.accept(source, stampTarget(response, target).toByteArray());
             }
 
             @Override
             public void onError(final Throwable t) {
+                if (!isCurrent(stream)) {
+                    return;
+                }
                 if (!closed.get()) {
                     LOG.warn("gNMI subscription to {} ({}) failed: {}", target, source, t.getMessage());
                 }
@@ -132,11 +174,13 @@ public class TunnelSession implements Closeable {
 
             @Override
             public void onCompleted() {
+                if (!isCurrent(stream)) {
+                    return;
+                }
                 LOG.info("gNMI subscription to {} ({}) was completed by the device", target, source);
                 close();
             }
-        });
-        requests.onNext(request);
+        }).onNext(request);
     }
 
     private ManagedChannel buildChannel(final int port) throws IOException {

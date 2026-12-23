@@ -35,4 +35,13 @@ public interface SessionFactory {
      */
     Optional<TunnelSession> open(String target, InetSocketAddress source, Gnmi.SubscribeRequest request,
                                  Consumer<byte[]> toDevice, Runnable onClosed);
+
+    /**
+     * Creates and starts a session that subscribes to the paths of the listener. The session is
+     * subscribed again when the paths or their frequency change.
+     *
+     * @return empty if the session cannot be opened or no path is set
+     */
+    Optional<TunnelSession> openForPaths(String target, InetSocketAddress source,
+                                         Consumer<byte[]> toDevice, Runnable onClosed);
 }

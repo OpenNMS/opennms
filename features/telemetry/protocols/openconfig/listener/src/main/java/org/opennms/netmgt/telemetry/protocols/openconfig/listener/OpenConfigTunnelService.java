@@ -32,7 +32,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.opennms.features.openconfig.proto.gnmi.Gnmi;
 import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.Data;
 import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.RegisterOp;
 import org.opennms.features.openconfig.proto.tunnel.GrpcTunnel.Session;
@@ -73,7 +72,7 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
 
     private final SessionFactory sessions;
     private final ScheduledExecutorService scheduler;
-    private final Optional<Gnmi.SubscribeRequest> subscription;
+    private final TunnelProtocol.Environment environment;
     private final long retrySeconds;
     private final int maxTargets;
 
@@ -96,7 +95,7 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
     OpenConfigTunnelService(final TunnelProtocol.Environment environment) {
         this.sessions = Objects.requireNonNull(environment.sessions());
         this.scheduler = Objects.requireNonNull(environment.scheduler());
-        this.subscription = environment.pathSubscription();
+        this.environment = environment;
         this.retrySeconds = environment.retrySeconds();
         this.maxTargets = environment.maxSessions();
     }
@@ -220,7 +219,7 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
                         reply(target, null);
                         final TargetState state = new TargetState();
                         targets.put(name, state);
-                        if (subscription.isPresent()) {
+                        if (environment.pathSubscription().isPresent()) {
                             requestSession(name, state);
                         } else {
                             LOG.warn("Not subscribing to target '{}' of device {}: no paths are configured", name, peer);
@@ -298,11 +297,11 @@ class OpenConfigTunnelService extends TunnelGrpc.TunnelImplBase {
             final String target = request.target();
             final TargetState state = request.state();
             state.tag = 0;
-            if (closed || targets.get(target) != state || subscription.isEmpty()) {
+            if (closed || targets.get(target) != state || environment.pathSubscription().isEmpty()) {
                 return Optional.empty();
             }
             state.active = true;
-            final Optional<TunnelSession> opened = sessions.open(target, peer, subscription.get(),
+            final Optional<TunnelSession> opened = sessions.openForPaths(target, peer,
                     bytes -> tunnel.send(Data.newBuilder().setData(ByteString.copyFrom(bytes)).build()),
                     () -> {
                         tunnel.send(Data.newBuilder().setClose(true).build());

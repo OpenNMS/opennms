@@ -29,12 +29,14 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.Assert.assertThrows;
 
 import java.io.File;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ScheduledExecutorService;
@@ -182,6 +184,72 @@ public class GnmiDialOutListenerTest {
 
         await().atMost(15, TimeUnit.SECONDS).until(() -> router.getRequests().size() == 2);
         await().atMost(15, TimeUnit.SECONDS).until(() -> sessionsActive() == 1L);
+    }
+
+    @Test
+    public void changedPathsAreSubscribedInTheOpenTunnel() throws Exception {
+        listener = newListener();
+        listener.setPaths("/interfaces");
+        listener.setFrequency(300);
+        listener.setRetryInterval(1);
+        listener.start();
+        final DialOutTargetSimulator router = simulator(Mode.GRPCTUNNEL, "router-1", null);
+        router.connect("127.0.0.1", listener.getBoundPort(), null);
+        await().atMost(15, TimeUnit.SECONDS).until(() -> router.getRequests().size() == 1);
+
+        assertThat(listener.reconfigure(
+                Map.of("port", "0", "paths", "/interfaces", "frequency", "300"),
+                Map.of("port", "0", "paths", "/interfaces,/components", "frequency", "30")), is(true));
+
+        await().atMost(15, TimeUnit.SECONDS).until(() -> router.getRequests().size() == 2);
+        final Gnmi.SubscriptionList subscribed = router.getRequests().get(1).getSubscribe();
+        assertThat(subscribed.getSubscriptionCount(), equalTo(2));
+        assertThat(subscribed.getSubscription(1).getSampleInterval(), equalTo(TimeUnit.SECONDS.toNanos(30)));
+        assertThat(listener.getFrequency(), equalTo(30));
+
+        // The replaced subscription does not end the session, so the device is not asked for another tunnel
+        Thread.sleep(2500);
+        assertThat(sessionRequests(router), hasSize(1));
+        assertThat(router.getRequests(), hasSize(2));
+        assertThat(router.getTunnelError(), nullValue());
+        assertThat(sessionsActive(), equalTo(1L));
+
+        // Telemetry of the new subscription is received
+        final int received = parser.messages.size();
+        router.emit(DialOutTargetSimulator.interfaceCounter("eth1", "ifInOctets", 5000));
+        await().atMost(15, TimeUnit.SECONDS).until(() -> parser.messages.size() > received);
+    }
+
+    @Test
+    public void calixSessionIsNotTouchedWhenThePathsChange() throws Exception {
+        listener = newListener();
+        listener.setPaths("/interfaces");
+        listener.start();
+        final DialOutTargetSimulator olt = simulator(Mode.CALIX, "olt-1", "192.0.2.10");
+        olt.connect("127.0.0.1", listener.getBoundPort(), null);
+        await().atMost(15, TimeUnit.SECONDS).until(() -> olt.getRequests().size() == 1);
+
+        assertThat(listener.reconfigure(Map.of("paths", "/interfaces"), Map.of("paths", "/components")), is(true));
+
+        Thread.sleep(1000);
+        assertThat(olt.getRequests(), hasSize(1));
+        assertThat(olt.getTunnelError(), nullValue());
+        assertThat(sessionsActive(), equalTo(1L));
+    }
+
+    @Test
+    public void otherParametersNeedARestart() throws Exception {
+        listener = newListener();
+        listener.setPaths("/interfaces");
+        listener.start();
+
+        // The server socket and the tunnels depend on these
+        assertThat(listener.reconfigure(Map.of("paths", "/interfaces"), Map.of("paths", "/interfaces", "keepAliveTime", "30")), is(false));
+        assertThat(listener.reconfigure(Map.of("paths", "/interfaces", "port", "1"), Map.of("paths", "/components", "port", "2")), is(false));
+        // Targets are only asked for a session while paths are set
+        assertThat(listener.reconfigure(Map.of("paths", "/interfaces"), Map.of()), is(false));
+        assertThat(listener.reconfigure(Map.of("paths", "/interfaces"), Map.of("paths", "/interfaces", "frequency", "often")), is(false));
+        assertThat(listener.getPaths(), equalTo("/interfaces"));
     }
 
     @Test

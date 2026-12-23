@@ -29,10 +29,12 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -47,6 +49,7 @@ import org.opennms.features.openconfig.proto.gnmi.Gnmi;
 import org.opennms.features.openconfig.telemetry.OpenConfigClientImpl;
 import org.opennms.netmgt.telemetry.api.receiver.GracefulShutdownListener;
 import org.opennms.netmgt.telemetry.api.receiver.Parser;
+import org.opennms.netmgt.telemetry.api.receiver.ReconfigurableListener;
 import org.opennms.netmgt.telemetry.listeners.UdpParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -75,10 +78,13 @@ import io.netty.buffer.Unpooled;
  * subscribed to through a tunnel the device opens. The tunnel protocols that are enabled
  * are served on the same port.
  */
-public class GnmiDialOutListener implements GracefulShutdownListener, SessionFactory, TunnelSession.Sink {
+public class GnmiDialOutListener implements GracefulShutdownListener, ReconfigurableListener, SessionFactory, TunnelSession.Sink {
     private static final Logger LOG = LoggerFactory.getLogger(GnmiDialOutListener.class);
 
     private static final long KEEP_ALIVE_TIMEOUT_SECONDS = 20;
+    private static final int DEFAULT_FREQUENCY = 300;
+    // Parameters that only shape the subscription, which can be replaced in the open tunnels
+    private static final Set<String> SUBSCRIPTION_PARAMETERS = Set.of("paths", "frequency", "origin");
 
     private final String name;
     private final UdpParser parser;
@@ -99,12 +105,16 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
     private boolean allowInsecureCredentials;
 
     private String paths;
-    private int frequency = 300;
+    private int frequency = DEFAULT_FREQUENCY;
     private String origin;
     private int retryInterval = 30;
     private final TunnelSession.Settings targetSettings = new TunnelSession.Settings();
 
     private final Set<TunnelSession> sessions = ConcurrentHashMap.newKeySet();
+    // Sessions that follow the configured paths
+    private final Set<TunnelSession> pathSessions = ConcurrentHashMap.newKeySet();
+    private final Object subscriptionLock = new Object();
+    private volatile Optional<Gnmi.SubscribeRequest> pathSubscription = Optional.empty();
     private ScheduledExecutorService scheduler;
     private Server server;
     private InetSocketAddress localAddress;
@@ -138,6 +148,7 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
     public void start() throws InterruptedException {
         final List<TunnelProtocol> enabled = enabledProtocols();
         checkCredentialsAreProtected();
+        pathSubscription = Optional.ofNullable(pathRequest(paths, frequency, origin));
         scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             final Thread thread = new Thread(r, "telemetryd-gnmi-dialout-" + name);
             thread.setDaemon(true);
@@ -223,7 +234,6 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
     }
 
     private TunnelProtocol.Environment environment(final ScheduledExecutorService executor) {
-        final Optional<Gnmi.SubscribeRequest> pathSubscription = Optional.ofNullable(pathRequest());
         return new TunnelProtocol.Environment() {
             @Override
             public SessionFactory sessions() {
@@ -280,12 +290,90 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
     }
 
     @Override
+    public boolean reconfigure(final Map<String, String> oldParameters, final Map<String, String> newParameters) {
+        final Set<String> changed = new TreeSet<>(oldParameters.keySet());
+        changed.addAll(newParameters.keySet());
+        changed.removeIf(key -> Objects.equals(oldParameters.get(key), newParameters.get(key)));
+        if (!SUBSCRIPTION_PARAMETERS.containsAll(changed)) {
+            LOG.info("gNMI dial-out listener {} has to restart for the changed parameters {}", name, changed);
+            return false;
+        }
+        if (changed.isEmpty()) {
+            return true;
+        }
+        final String newPaths = newParameters.get("paths");
+        final String newOrigin = newParameters.get("origin");
+        final Optional<Gnmi.SubscribeRequest> updated;
+        final int newFrequency;
+        try {
+            newFrequency = newParameters.containsKey("frequency")
+                    ? Integer.parseInt(newParameters.get("frequency").trim()) : DEFAULT_FREQUENCY;
+            updated = Optional.ofNullable(pathRequest(newPaths, newFrequency, newOrigin));
+        } catch (final RuntimeException e) {
+            // The restart reports the invalid value like a start does
+            return false;
+        }
+        synchronized (subscriptionLock) {
+            // Targets are only asked for a session while paths are set, so the first and the last path need a restart
+            if (server == null || pathSubscription.isEmpty() || updated.isEmpty()) {
+                return false;
+            }
+            paths = newPaths;
+            frequency = newFrequency;
+            origin = newOrigin;
+            pathSubscription = updated;
+            for (final TunnelSession session : pathSessions) {
+                try {
+                    session.resubscribe(updated.get());
+                } catch (final RuntimeException e) {
+                    // The target is asked for a new session, which uses the new paths
+                    LOG.warn("Cannot replace the gNMI subscription to target '{}' at {}: {}",
+                            session.getTarget(), session.getSource(), e.getMessage());
+                    session.close();
+                }
+            }
+            LOG.info("gNMI dial-out listener {} subscribed {} sessions to the changed paths '{}' at {} seconds",
+                    name, pathSessions.size(), paths, frequency);
+        }
+        return true;
+    }
+
+    @Override
+    public Optional<TunnelSession> openForPaths(final String target, final InetSocketAddress source,
+                                                final Consumer<byte[]> toDevice, final Runnable onClosed) {
+        final TunnelSession[] holder = new TunnelSession[1];
+        // Not while the paths change, or the session could keep the previous ones
+        synchronized (subscriptionLock) {
+            final Optional<Gnmi.SubscribeRequest> request = pathSubscription;
+            if (request.isEmpty()) {
+                return Optional.empty();
+            }
+            holder[0] = create(target, source, request.get(), toDevice, () -> {
+                pathSessions.remove(holder[0]);
+                onClosed.run();
+            });
+            if (holder[0] == null) {
+                return Optional.empty();
+            }
+            pathSessions.add(holder[0]);
+        }
+        return startSession(holder[0]);
+    }
+
+    @Override
     public Optional<TunnelSession> open(final String target, final InetSocketAddress source, final Gnmi.SubscribeRequest request,
                                         final Consumer<byte[]> toDevice, final Runnable onClosed) {
+        final TunnelSession session = create(target, source, request, toDevice, onClosed);
+        return session == null ? Optional.empty() : startSession(session);
+    }
+
+    /** @return null if the limit of sessions is reached */
+    private TunnelSession create(final String target, final InetSocketAddress source, final Gnmi.SubscribeRequest request,
+                                 final Consumer<byte[]> toDevice, final Runnable onClosed) {
         if (sessions.size() >= maxSessions) {
             LOG.warn("Not subscribing to target '{}' at {}: the listener {} has reached its limit of {} sessions",
                     target, source, name, maxSessions);
-            return Optional.empty();
+            return null;
         }
         final TunnelSession[] holder = new TunnelSession[1];
         final TunnelSession session = new TunnelSession(target, source, request, targetSettings, toDevice, () -> {
@@ -297,10 +385,14 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
         holder[0] = session;
         sessions.add(session);
         sessionsActive.inc();
+        return session;
+    }
+
+    private Optional<TunnelSession> startSession(final TunnelSession session) {
         try {
             session.start();
         } catch (final IOException | RuntimeException e) {
-            LOG.warn("Cannot open a gNMI session to target '{}' at {}: {}", target, source, e.getMessage());
+            LOG.warn("Cannot open a gNMI session to target '{}' at {}: {}", session.getTarget(), session.getSource(), e.getMessage());
             session.close();
             return Optional.empty();
         }
@@ -317,7 +409,7 @@ public class GnmiDialOutListener implements GracefulShutdownListener, SessionFac
         }
     }
 
-    private Gnmi.SubscribeRequest pathRequest() {
+    private static Gnmi.SubscribeRequest pathRequest(final String paths, final int frequency, final String origin) {
         if (Strings.isNullOrEmpty(paths)) {
             return null;
         }

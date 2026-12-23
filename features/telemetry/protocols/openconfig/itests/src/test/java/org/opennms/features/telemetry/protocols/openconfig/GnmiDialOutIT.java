@@ -22,6 +22,11 @@
 package org.opennms.features.telemetry.protocols.openconfig;
 
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -57,6 +62,10 @@ import org.opennms.netmgt.telemetry.config.model.ParserConfig;
 import org.opennms.netmgt.telemetry.config.model.QueueConfig;
 import org.opennms.netmgt.telemetry.config.model.TelemetrydConfig;
 import org.opennms.netmgt.telemetry.daemon.Telemetryd;
+import org.opennms.netmgt.events.api.EventConstants;
+import org.opennms.netmgt.events.api.model.ImmutableMapper;
+import org.opennms.netmgt.model.events.EventBuilder;
+import org.opennms.netmgt.telemetry.api.receiver.Listener;
 import org.opennms.netmgt.telemetry.protocols.common.parser.ForwardParser;
 import org.opennms.netmgt.telemetry.protocols.openconfig.adapter.OpenConfigAdapter;
 import org.opennms.netmgt.telemetry.protocols.openconfig.listener.GnmiDialOutListener;
@@ -158,6 +167,47 @@ public class GnmiDialOutIT {
         awaitRrd(routerNodeId);
     }
 
+    @Test
+    public void changedFrequencyIsAppliedByAReloadWithoutDroppingTheDevice() throws Exception {
+        telemetryd.start();
+        connect(Mode.GRPCTUNNEL, "router-1", null);
+        await().atMost(30, TimeUnit.SECONDS).until(() -> simulator.getRequests().size() == 1);
+        final Listener running = telemetryd.getListeners().get(0);
+
+        final TelemetrydConfig changed = getConfig();
+        changed.getListeners().get(0).getParameters().add(new Parameter("frequency", "30"));
+        updateDaoWithConfig(changed);
+        telemetryd.handleReloadEvent(ImmutableMapper.fromMutableEvent(
+                new EventBuilder(EventConstants.RELOAD_DAEMON_CONFIG_UEI, "test")
+                        .addParam(EventConstants.PARM_DAEMON_NAME, Telemetryd.NAME).getEvent()));
+
+        await().atMost(30, TimeUnit.SECONDS).until(() -> simulator.getRequests().size() == 2);
+        assertThat(simulator.getRequests().get(1).getSubscribe().getSubscription(0).getSampleInterval(),
+                equalTo(TimeUnit.SECONDS.toNanos(30)));
+        // The listener was not restarted and the device kept its connection
+        assertThat(telemetryd.getListeners().get(0), sameInstance(running));
+        assertThat(simulator.getTunnelError(), nullValue());
+    }
+
+    @Test
+    public void otherChangesRestartTheListenerOnReload() throws Exception {
+        telemetryd.start();
+        connect(Mode.GRPCTUNNEL, "router-1", null);
+        await().atMost(30, TimeUnit.SECONDS).until(() -> simulator.getRequests().size() == 1);
+        final Listener running = telemetryd.getListeners().get(0);
+
+        final TelemetrydConfig changed = getConfig();
+        changed.getListeners().get(0).getParameters().add(new Parameter("frequency", "30"));
+        changed.getListeners().get(0).getParameters().add(new Parameter("keepAliveTime", "30"));
+        updateDaoWithConfig(changed);
+        telemetryd.handleReloadEvent(ImmutableMapper.fromMutableEvent(
+                new EventBuilder(EventConstants.RELOAD_DAEMON_CONFIG_UEI, "test")
+                        .addParam(EventConstants.PARM_DAEMON_NAME, Telemetryd.NAME).getEvent()));
+
+        assertThat(telemetryd.getListeners().get(0), not(sameInstance(running)));
+        await().atMost(30, TimeUnit.SECONDS).until(() -> simulator.getTunnelError() != null);
+    }
+
     private void connect(final Mode mode, final String target, final String sourceAddress) throws IOException {
         simulator = new DialOutTargetSimulator(mode, target, sourceAddress);
         simulator.setResponses(List.of(DialOutTargetSimulator.interfaceCounter("eth1", "ifInOctets", 4000)));
@@ -215,7 +265,7 @@ public class GnmiDialOutIT {
         parser.setQueue(queue);
         listener.getParsers().add(parser);
 
-        final File scriptFile = tempFolder.newFile("script-file.groovy");
+        final File scriptFile = new File(tempFolder.getRoot(), "script-file.groovy");
         Files.copy(Paths.get(System.getProperty("opennms.home"), "etc", "telemetryd-adapters", "openconfig-gnmi-telemetry.groovy"),
                 scriptFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
         assertTrue("Can't read: " + scriptFile.getAbsolutePath(), scriptFile.canRead());

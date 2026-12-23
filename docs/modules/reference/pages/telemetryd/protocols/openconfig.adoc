@@ -420,6 +420,10 @@ parsers.0.name = gNMI-DialOut
 parsers.0.class-name = org.opennms.netmgt.telemetry.protocols.common.parser.ForwardParser
 ----
 
+A change to `paths`, `frequency`, or `origin` is applied to connected devices without closing their tunnels, as long as paths were set before and remain set.
+On {page-component-title} Core, this applies when a reload of telemetryd changes only these parameters.
+A change to any other parameter restarts the listener, and devices have to connect again.
+
 [[gnmi-dial-out-credentials]]
 === Credentials
 

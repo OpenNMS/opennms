@@ -22,7 +22,9 @@
 package org.opennms.netmgt.telemetry.daemon;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -44,6 +46,7 @@ import org.opennms.netmgt.events.api.annotations.EventHandler;
 import org.opennms.netmgt.events.api.annotations.EventListener;
 import org.opennms.netmgt.telemetry.api.adapter.Adapter;
 import org.opennms.netmgt.telemetry.api.receiver.Listener;
+import org.opennms.netmgt.telemetry.api.receiver.ReconfigurableListener;
 import org.opennms.netmgt.telemetry.api.receiver.TelemetryMessage;
 import org.opennms.netmgt.telemetry.common.ipc.TelemetrySinkModule;
 import org.opennms.netmgt.telemetry.config.dao.TelemetrydConfigDao;
@@ -94,6 +97,7 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
 
     private List<TelemetryMessageConsumer> consumers = new ArrayList<>();
     private List<Listener> listeners = new ArrayList<>();
+    private TelemetrydConfig activeConfig;
 
     @Override
     public synchronized void start() throws Exception {
@@ -164,6 +168,7 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
             connectorManager.start(config);
         }
 
+        activeConfig = config;
         LOG.info("{} is started.", NAME);
     }
 
@@ -191,6 +196,7 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
             }
         }
         listeners.clear();
+        activeConfig = null;
 
         // wait for 60s (overridable by property)
         try {
@@ -272,12 +278,73 @@ public class Telemetryd implements SpringServiceDaemon, TelemetryManager {
     }
 
     private synchronized void handleConfigurationChanged() {
+        final TelemetrydConfig config = telemetrydConfigDao.getContainer().getObject();
+        if (reconfigureListeners(activeConfig, config)) {
+            activeConfig = config;
+            return;
+        }
         destroy();
         try {
             start();
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * Applies the new configuration to the running listeners when it only differs in the parameters
+     * of listeners that can take them while running.
+     *
+     * @return false if telemetryd has to restart for the new configuration
+     */
+    private boolean reconfigureListeners(final TelemetrydConfig current, final TelemetrydConfig updated) {
+        if (current == null
+                || !Objects.equals(current.getQueues(), updated.getQueues())
+                || !Objects.equals(current.getConnectors(), updated.getConnectors())
+                || current.getListeners().size() != updated.getListeners().size()) {
+            return false;
+        }
+        final Map<ReconfigurableListener, ListenerConfig[]> changed = new LinkedHashMap<>();
+        for (int i = 0; i < current.getListeners().size(); i++) {
+            final ListenerConfig before = current.getListeners().get(i);
+            final ListenerConfig after = updated.getListeners().get(i);
+            if (!Objects.equals(before.getName(), after.getName())
+                    || !Objects.equals(before.getClassName(), after.getClassName())
+                    || before.isEnabled() != after.isEnabled()
+                    || !Objects.equals(before.getParsers(), after.getParsers())) {
+                return false;
+            }
+            if (Objects.equals(before.getParameters(), after.getParameters())) {
+                continue;
+            }
+            final Listener listener = listeners.stream()
+                    .filter(candidate -> Objects.equals(candidate.getName(), before.getName()))
+                    .findFirst().orElse(null);
+            if (!(listener instanceof ReconfigurableListener)) {
+                // Covers disabled listeners as well, which are picked up by the restart
+                return false;
+            }
+            changed.put((ReconfigurableListener) listener, new ListenerConfig[]{before, after});
+        }
+        if (changed.isEmpty()) {
+            // A reload without such a change restarts telemetryd as it always did
+            return false;
+        }
+        for (final Map.Entry<ReconfigurableListener, ListenerConfig[]> entry : changed.entrySet()) {
+            final ReconfigurableListener listener = entry.getKey();
+            boolean applied = false;
+            try {
+                applied = listener.reconfigure(entry.getValue()[0].getParameterMap(), entry.getValue()[1].getParameterMap());
+            } catch (final RuntimeException e) {
+                LOG.warn("Listener {} failed to apply its changed parameters.", listener.getName(), e);
+            }
+            if (!applied) {
+                LOG.info("Listener {} cannot apply its changed parameters while running.", listener.getName());
+                return false;
+            }
+            LOG.info("Listener {} applied its changed parameters without a restart.", listener.getName());
+        }
+        return true;
     }
 
     @EventHandler(uei = EventConstants.RELOAD_DAEMON_CONFIG_UEI)
