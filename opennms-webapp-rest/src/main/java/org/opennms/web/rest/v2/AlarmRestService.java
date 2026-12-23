@@ -189,12 +189,9 @@ public class AlarmRestService extends AbstractDaoRestServiceWithDTO<OnmsAlarm,Al
 
         // Root alias
         map.putAll(CriteriaBehaviors.ALARM_BEHAVIORS);
-        // Allow iplike queries on ipAddr
-        map.put("ipAddr", new IpAddressFilterCriteriaBehavior("ipAddr", "ipAddr"));
 
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.alarm, CriteriaBehaviors.ALARM_BEHAVIORS));
-        // Allow iplike queries on alarm.ipAddr
-        map.put(Aliases.alarm.prop("ipAddr"), new IpAddressFilterCriteriaBehavior("ipAddr", "ipAddr"));
+        map.put("lastEvent.ipAddr", new IpAddressFilterCriteriaBehavior());
 
         // 1st level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.distPoller, CriteriaBehaviors.DIST_POLLER_BEHAVIORS));

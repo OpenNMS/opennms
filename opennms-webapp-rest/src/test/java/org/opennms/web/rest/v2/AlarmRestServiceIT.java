@@ -446,6 +446,9 @@ public class AlarmRestServiceIT extends AbstractSpringJerseyRestTestCase {
         executeQueryAndVerify("_s=ipInterface.ipAddress==192.168.1.2", 4);
         executeQueryAndVerify("_s=ipInterface.ipAddress==127.0.0.1", 0);
         executeQueryAndVerify("_s=ipInterface.ipAddress!=127.0.0.1", 10);
+        executeQueryAndVerify("_s=ipInterface.ipAddress==192.168.1.1-2", 8);
+        executeQueryAndVerify("_s=ipInterface.ipAddress==127.*.*.*", 0);
+        executeQueryAndVerify("_s=lastEvent.ipAddr==127.*.*.*", 0);
     }
 
     /**

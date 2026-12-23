@@ -41,7 +41,6 @@ import org.opennms.netmgt.model.OnmsNotificationCollection;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
-import org.opennms.web.rest.support.IpAddressFilterCriteriaBehavior;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,7 +107,7 @@ public class NotificationRestService extends AbstractDaoRestService<OnmsNotifica
         builder.alias(Aliases.event.prop("distPoller"), Aliases.distPoller.toString(), JoinType.LEFT_JOIN);
         builder.alias(Aliases.node.prop("assetRecord"), Aliases.assetRecord.toString(), JoinType.LEFT_JOIN);
         // Left joins on a toMany relationship need a join condition so that only one row is returned
-        builder.alias(Aliases.node.prop("ipInterfaces"), Aliases.ipInterface.toString(), JoinType.LEFT_JOIN, Restrictions.or(Restrictions.eq(Aliases.ipInterface.prop("ipAddress"), Aliases.notification.prop("ipAddress")), Restrictions.isNull(Aliases.ipInterface.prop("ipAddress"))));
+        builder.alias(Aliases.node.prop("ipInterfaces"), Aliases.ipInterface.toString(), JoinType.LEFT_JOIN, Restrictions.or(Restrictions.eqProperty(Aliases.ipInterface.prop("ipAddress"), Aliases.notification.prop("ipAddress")), Restrictions.isNull(Aliases.ipInterface.prop("ipAddress"))));
         builder.alias(Aliases.node.prop("location"), Aliases.location.toString(), JoinType.LEFT_JOIN);
         // Left joins on a toMany relationship need a join condition so that only one row is returned
         builder.alias(Aliases.node.prop("snmpInterfaces"), Aliases.snmpInterface.toString(), JoinType.LEFT_JOIN, Restrictions.or(Restrictions.eqProperty(Aliases.snmpInterface.prop("ifIndex"), Aliases.event.prop("ifIndex")), Restrictions.isNull(Aliases.snmpInterface.prop("ifIndex"))));
@@ -130,12 +129,8 @@ public class NotificationRestService extends AbstractDaoRestService<OnmsNotifica
 
         // Root alias
         map.putAll(CriteriaBehaviors.NOTIFICATION_BEHAVIORS);
-        // Allow iplike queries on ipAddress
-        map.put("ipAddress", new IpAddressFilterCriteriaBehavior("ipAddress", "interfaceId"));
 
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.notification, CriteriaBehaviors.NOTIFICATION_BEHAVIORS));
-        // Allow iplike queries on notification.ipAddress
-        map.put(Aliases.notification.prop("ipAddress"), new IpAddressFilterCriteriaBehavior("ipAddress", "interfaceId"));
 
         // 1st level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.event, CriteriaBehaviors.EVENT_BEHAVIORS));

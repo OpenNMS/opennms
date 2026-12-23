@@ -22,11 +22,20 @@
 package org.opennms.web.rest.support;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
+import java.util.List;
+
+import org.apache.cxf.jaxrs.ext.search.ConditionType;
 import org.apache.cxf.jaxrs.ext.search.SearchUtils;
 import org.junit.Test;
+import org.opennms.core.criteria.CriteriaBuilder;
+import org.opennms.core.criteria.restrictions.Restrictions;
 import org.opennms.core.utils.InetAddressUtils;
+import org.opennms.netmgt.model.OnmsIpInterface;
 
 public class IpAddressFilterCriteriaBehaviorTest {
 
@@ -57,7 +66,7 @@ public class IpAddressFilterCriteriaBehaviorTest {
     }
 
     @Test
-    public void onlyALiteralWithNoWildcardIsComparedExactly() {
+    public void onlyALiteralWithNoWildcardIsAnAddress() {
         assertEquals(InetAddressUtils.addr("fe80:0000:0000:0000:0000:0000:0000:0001%5"), IpAddressFilterCriteriaBehavior.literal("fe80::1%5", false));
         assertEquals(InetAddressUtils.addr("192.168.1.1"), IpAddressFilterCriteriaBehavior.literal("192.168.1.1", false));
         assertNull(IpAddressFilterCriteriaBehavior.literal("192.168.1.1-5", false));
@@ -65,5 +74,28 @@ public class IpAddressFilterCriteriaBehaviorTest {
         assertNull(IpAddressFilterCriteriaBehavior.literal("fe80::1%eth0", false));
         // Never resolved through DNS
         assertNull(IpAddressFilterCriteriaBehavior.literal("localhost", false));
+    }
+
+    @Test
+    public void anIpv6LiteralWithoutAScopeIsARuleForEveryScope() {
+        for (final String literal : new String[] { "fe80::1", "FE80::1", "fe80::1%0", "fe80:0:0:0:0:0:0:1" }) {
+            assertFalse(literal, IpAddressFilterCriteriaBehavior.isExactLiteral(literal, false));
+            assertEquals("fe80:0000:0000:0000:0000:0000:0000:0001", IpAddressFilterCriteriaBehavior.iplikeRule(literal, false));
+        }
+        assertTrue(IpAddressFilterCriteriaBehavior.isExactLiteral("fe80::1%5", false));
+        assertEquals("fe80:0000:0000:0000:0000:0000:0000:0001%5", IpAddressFilterCriteriaBehavior.iplikeRule("fe80::1%5", false));
+        assertTrue(IpAddressFilterCriteriaBehavior.isExactLiteral("192.168.1.1", false));
+        assertFalse(IpAddressFilterCriteriaBehavior.isExactLiteral("192.168.1.1-5", false));
+        assertFalse(IpAddressFilterCriteriaBehavior.isExactLiteral("localhost", false));
+    }
+
+    @Test
+    public void anOrderingOperatorNeedsALiteral() {
+        final CriteriaBuilder builder = new CriteriaBuilder(OnmsIpInterface.class);
+        new IpAddressFilterCriteriaBehavior().beforeVisit(builder, "ipAddress", "10.0.0.1", ConditionType.GREATER_THAN, false);
+        assertEquals(List.of(Restrictions.gt("ipAddress", InetAddressUtils.addr("10.0.0.1"))), List.copyOf(builder.toCriteria().getRestrictions()));
+
+        assertThrows(IllegalArgumentException.class, () -> new IpAddressFilterCriteriaBehavior()
+                .beforeVisit(builder, "ipAddress", "10.0.0.%", ConditionType.GREATER_THAN, true));
     }
 }

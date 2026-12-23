@@ -60,6 +60,7 @@ import org.opennms.web.rest.v2.model.NodeOutageTimelineEntryDto;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
+import org.opennms.web.rest.support.IpAddressFilterCriteriaBehavior;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -178,6 +179,8 @@ public class OutageRestService extends AbstractDaoRestService<OnmsOutage,SearchB
         // 2nd level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.distPoller, CriteriaBehaviors.DIST_POLLER_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.ipInterface, CriteriaBehaviors.IP_INTERFACE_BEHAVIORS));
+        map.put("serviceLostEvent.ipAddr", new IpAddressFilterCriteriaBehavior());
+        map.put("serviceRegainedEvent.ipAddr", new IpAddressFilterCriteriaBehavior());
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.serviceType, CriteriaBehaviors.SERVICE_TYPE_BEHAVIORS));
 
         // 3rd level JOINs

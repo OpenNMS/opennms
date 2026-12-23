@@ -37,6 +37,7 @@ import org.opennms.core.criteria.restrictions.GeRestriction;
 import org.opennms.core.criteria.restrictions.GtRestriction;
 import org.opennms.core.criteria.restrictions.IlikeRestriction;
 import org.opennms.core.criteria.restrictions.InRestriction;
+import org.opennms.core.criteria.restrictions.IplikePropertyRestriction;
 import org.opennms.core.criteria.restrictions.IplikeRestriction;
 import org.opennms.core.criteria.restrictions.LeRestriction;
 import org.opennms.core.criteria.restrictions.LikeRestriction;
@@ -311,6 +312,9 @@ final class BeanWrapperRestrictionVisitor extends BaseRestrictionVisitor {
         throw new UnsupportedOperationException("Not Yet Implemented!");
     }
     @Override public void visitIplikeComplete(final IplikeRestriction restriction) {}
+    @Override public void visitIplikeProperty(final IplikePropertyRestriction restriction) {
+        throw new UnsupportedOperationException("Not Yet Implemented!");
+    }
 
     @Override public void visitRegExp(final RegExpRestriction restriction) {
         throw new UnsupportedOperationException("Not Yet Implemented!");

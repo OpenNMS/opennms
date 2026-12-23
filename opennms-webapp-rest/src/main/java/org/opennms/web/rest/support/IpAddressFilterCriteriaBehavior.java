@@ -21,78 +21,109 @@
  */
 package org.opennms.web.rest.support;
 
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.util.function.Function;
 
+import org.apache.cxf.jaxrs.ext.search.ConditionType;
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.core.criteria.restrictions.Restrictions;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.web.api.InterfaceAddresses;
 
 /**
- * {@link CriteriaBehavior} for a FIQL filter on an IP address property of the root alias.
+ * {@link CriteriaBehavior} for a FIQL filter on an IP address property, of the root alias or of a joined
+ * one. It applies to the property its query term names, so one instance serves any of them.
  * <ul>
- * <li>A literal address (IPv4, or IPv6 in any textual form with an optional numeric scope) follows
- * the rule of {@link IpAddressRestrictions}: {@code fe80::1%5} matches only scope 5, and
- * {@code fe80::1} matches every scope.</li>
- * <li>Anything else is an {@code iplike} pattern on the SQL column, as before: {@code 192.168.*.*},
- * {@code 10.0.0.1-5}, or {@code fe80:*:*:*:*:*:*:1}, which matches every scope.</li>
+ * <li>A literal IPv6 address with a numeric scope matches only that scope: {@code fe80::1%5}. Without a
+ * scope, or with {@code %0}, which Java reads as none, it matches every scope: {@code fe80::1} also finds
+ * {@code fe80::1%5}. Any textual form works.</li>
+ * <li>A literal IPv4 address is compared exactly.</li>
+ * <li>Anything else is an {@code iplike} pattern: {@code 192.168.*.*}, {@code 10.0.0.1-5} or
+ * {@code fe80:*:*:*:*:*:*:1%5}. A host name is one that matches nothing.</li>
  * </ul>
- * With {@code !=}, rows that have no address are kept, for a literal as for a pattern.
- * <p>
- * The {@code iplike} restriction names the column of the root alias directly (see
- * {@link CriteriaBuilder#iplike}), so this behaviour works only on root-alias properties.
+ * With {@code !=}, rows that have no address are kept. The ordering operators take a literal, and compare
+ * the address as the text it is stored as.
  */
 public class IpAddressFilterCriteriaBehavior extends CriteriaBehavior<String> {
 
-    /**
-     * @param property the property of the root alias, compared to a literal address
-     * @param column the SQL column of that property, for {@code iplike}
-     */
-    public IpAddressFilterCriteriaBehavior(final String property, final String column) {
-        super(property, Function.identity(), (b, v, c, w) -> {
-            final String value = (String) v;
-            final InetAddress literal = value == null ? null : literal(value, w);
-            switch (c) {
-                case EQUALS:
-                    if (value == null) {
-                        b.isNull(property);
-                    } else if (literal != null && IpAddressRestrictions.matchesEveryScope(literal)) {
-                        // iplike ignores a stored scope when the rule has none, and in full form it
-                        // becomes a native inet comparison that an index on the column answers
-                        b.iplike(column, InetAddressUtils.str(literal));
-                    } else if (literal != null) {
-                        b.eq(property, literal);
-                    } else {
-                        b.iplike(column, iplikePattern(value, w));
-                    }
-                    break;
-                case NOT_EQUALS:
-                    if (value == null) {
-                        b.isNotNull(property);
-                    } else if (literal != null && IpAddressRestrictions.matchesEveryScope(literal)) {
-                        b.not().iplike(column, InetAddressUtils.str(literal));
-                    } else if (literal != null) {
-                        // As NOT iplike() does, and as the search visitor's != does: rows with no
-                        // address are kept.
-                        b.or(Restrictions.ne(property, literal), Restrictions.isNull(property));
-                    } else {
-                        b.not().iplike(column, iplikePattern(value, w));
-                    }
-                    break;
-                default:
-                    throw new IllegalArgumentException("Illegal condition type for an IP address expression: " + c);
-            }
-        });
+    public IpAddressFilterCriteriaBehavior() {
+        super(Function.identity());
         // The restriction is added in beforeVisit, never as the default property restriction.
         setSkipPropertyByDefault(true);
+    }
+
+    @Override
+    public void beforeVisit(final CriteriaBuilder b, final String property, final Object v, final ConditionType c, final boolean w) {
+        final String value = (String) v;
+        switch (c) {
+            case EQUALS:
+                if (value == null) {
+                    b.isNull(property);
+                } else if (isExactLiteral(value, w)) {
+                    b.eq(property, literal(value, w));
+                } else {
+                    b.iplikeProperty(property, iplikeRule(value, w));
+                }
+                break;
+            case NOT_EQUALS:
+                if (value == null) {
+                    b.isNotNull(property);
+                } else {
+                    b.or(isExactLiteral(value, w)
+                                    ? Restrictions.ne(property, literal(value, w))
+                                    : Restrictions.not(Restrictions.iplikeProperty(property, iplikeRule(value, w))),
+                            Restrictions.isNull(property));
+                }
+                break;
+            case LESS_THAN:
+                b.lt(property, orderedLiteral(value, w, c));
+                break;
+            case LESS_OR_EQUALS:
+                b.le(property, orderedLiteral(value, w, c));
+                break;
+            case GREATER_THAN:
+                b.gt(property, orderedLiteral(value, w, c));
+                break;
+            case GREATER_OR_EQUALS:
+                b.ge(property, orderedLiteral(value, w, c));
+                break;
+            default:
+                throw new IllegalArgumentException("Illegal condition type for an IP address expression: " + c);
+        }
+    }
+
+    private static InetAddress orderedLiteral(final String value, final boolean wildcard, final ConditionType c) {
+        final InetAddress literal = value == null ? null : literal(value, wildcard);
+        if (literal == null) {
+            throw new IllegalArgumentException(c + " needs a literal IP address: " + value);
+        }
+        return literal;
+    }
+
+    /**
+     * Whether a value names one stored address, to compare for equality: an IPv4 address, or an IPv6 one
+     * with a scope. An IPv6 address without a scope is not one, as it matches every scope.
+     */
+    public static boolean isExactLiteral(final String value, final boolean wildcard) {
+        final InetAddress literal = literal(value, wildcard);
+        return literal != null && !(literal instanceof Inet6Address a6 && a6.getScopeId() == 0);
+    }
+
+    /**
+     * The {@code iplike} rule that matches what a value does. A literal is put in full form, as
+     * {@code iplike} needs; one without a scope matches every scope there.
+     */
+    public static String iplikeRule(final String value, final boolean wildcard) {
+        final InetAddress literal = literal(value, wildcard);
+        return literal != null ? InetAddressUtils.str(literal) : iplikePattern(value, wildcard);
     }
 
     /**
      * The address a value names, or null when it is a pattern. A value with a FIQL wildcard is always
      * a pattern. A host name is a pattern too: it is never resolved through DNS.
      */
-    static InetAddress literal(final String value, final boolean wildcard) {
+    public static InetAddress literal(final String value, final boolean wildcard) {
         if (wildcard) {
             return null;
         }

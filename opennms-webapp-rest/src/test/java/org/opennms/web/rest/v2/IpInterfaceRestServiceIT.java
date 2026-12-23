@@ -97,6 +97,10 @@ public class IpInterfaceRestServiceIT extends AbstractSpringJerseyRestTestCase {
         assertEquals(1, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress==10.10.10.*,ipHostName==*nomatch*"), 200)).getInt("count"));
         assertEquals(1, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress!=10.10.*.*"), 200)).getInt("count"));
         sendRequest(GET, url, parseParamData("_s=ipAddress==10.10.11.*"), 204);
+
+        // the ordering operators compare the stored text of a literal
+        assertEquals(1, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress=ge=10.10.10.10;ipAddress=lt=11.0.0.0"), 200)).getInt("count"));
+        sendRequest(GET, url, parseParamData("_s=ipAddress=gt=10.10.10.10;ipAddress=le=11.0.0.0"), 204);
     }
 
     /**

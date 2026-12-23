@@ -122,7 +122,17 @@ public class NotificationRestServiceIT extends AbstractSpringJerseyRestTestCase 
         executeQueryAndVerify("_s=notification.ipAddress==192.168.1.1-2", 1);
         executeQueryAndVerify("_s=notification.ipAddress==127.0.0.1", 0);
         executeQueryAndVerify("_s=notification.ipAddress!=127.0.0.1", 1);
-}
+    }
+
+    /** The node's interface that the notification is for, and the address of its event. */
+    @Test
+    public void testJoinedAddressFiltering() throws Exception {
+        executeQueryAndVerify("_s=ipInterface.ipAddress==192.168.1.1", 1);
+        executeQueryAndVerify("_s=ipInterface.ipAddress==192.168.1.*", 1);
+        executeQueryAndVerify("_s=ipInterface.ipAddress==192.168.1.2", 0);
+        executeQueryAndVerify("_s=ipInterface.ipAddress!=192.168.1.*", 0);
+        executeQueryAndVerify("_s=event.ipAddr==10.*.*.*", 0);
+    }
 
     /**
      * A literal address with a scope matches only that scope, and one without matches every scope; a

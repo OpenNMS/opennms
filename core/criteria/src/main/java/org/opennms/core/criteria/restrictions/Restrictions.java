@@ -81,6 +81,11 @@ public abstract class Restrictions {
         return new IplikeRestriction(attribute, comparator);
     }
 
+    /** An iplike rule on a mapped property, which may be one of a joined alias. */
+    public static IplikePropertyRestriction iplikeProperty(final String property, final String rule) {
+        return new IplikePropertyRestriction(property, rule);
+    }
+
     public static InRestriction in(final String attribute, final Collection<?> collection) {
         return new InRestriction(attribute, collection);
     }

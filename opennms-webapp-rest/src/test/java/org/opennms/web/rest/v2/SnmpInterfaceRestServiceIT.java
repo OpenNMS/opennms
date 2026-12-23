@@ -31,9 +31,11 @@ import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.test.rest.AbstractSpringJerseyRestTestCase;
+import org.opennms.netmgt.dao.DatabasePopulator;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.web.WebAppConfiguration;
 
@@ -56,6 +58,9 @@ import org.springframework.test.context.web.WebAppConfiguration;
 @JUnitTemporaryDatabase
 public class SnmpInterfaceRestServiceIT extends AbstractSpringJerseyRestTestCase {
     private static final Logger LOG = LoggerFactory.getLogger(SnmpInterfaceRestServiceIT.class);
+
+    @Autowired
+    private DatabasePopulator m_databasePopulator;
 
     public SnmpInterfaceRestServiceIT() {
         super(CXF_REST_V2_CONTEXT_PATH);
@@ -191,7 +196,22 @@ public class SnmpInterfaceRestServiceIT extends AbstractSpringJerseyRestTestCase
 
         JSONObject response = new JSONObject(sendRequest(GET, "/snmpinterfaces", 200));
         assertEquals(1, response.getInt("count"));
+    }
 
+    /** The joined address of an SNMP interface's IP interfaces takes a literal or an IPLIKE pattern. */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testFilteredByIpInterfaceAddress() throws Exception {
+        m_databasePopulator.populateDatabase();
+
+        assertEquals(1, countOf("_s=node.label==node1;ipInterface.ipAddress==192.168.1.1"));
+        assertEquals(2, countOf("_s=node.label==node1;ipInterface.ipAddress==192.168.1.1-2"));
+        assertEquals(1, countOf("_s=node.label==node1;ipInterface.ipAddress==192.168.1.1-2;ipInterface.ipAddress!=192.168.1.2-9"));
+        sendRequest(GET, "/snmpinterfaces", parseParamData("_s=ipInterface.ipAddress==localhost"), 204);
+    }
+
+    private int countOf(final String query) throws Exception {
+        return new JSONObject(sendRequest(GET, "/snmpinterfaces", parseParamData(query), 200)).getInt("count");
     }
 
     @Test
