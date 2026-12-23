@@ -64,6 +64,8 @@ public class BmpPeerStatusAdapterTest {
         final InterfaceToNodeCache interfaceToNodeCache = mock(InterfaceToNodeCache.class);
         when(interfaceToNodeCache.getFirstNodeId(anyString(), any())).thenReturn(Optional.empty());
         when(interfaceToNodeCache.getFirstNodeId("Default", InetAddressUtils.addr(SOURCE))).thenReturn(Optional.of(1));
+        // A router that connects from an address no node has, and is known by its BGP identifier
+        when(interfaceToNodeCache.getFirstNodeId("Default", InetAddressUtils.addr("10.0.0.7"))).thenReturn(Optional.of(7));
 
         final EventForwarder eventForwarder = mock(EventForwarder.class);
         doAnswer(invocation -> this.events.add(invocation.getArgument(0))).when(eventForwarder).sendNow(any(Event.class));
@@ -83,13 +85,17 @@ public class BmpPeerStatusAdapterTest {
     }
 
     private void receive(final Transport.Message.Builder message) {
+        receive(message, SOURCE);
+    }
+
+    private void receive(final Transport.Message.Builder message, final String source) {
         final TelemetryMessageLogEntry entry = mock(TelemetryMessageLogEntry.class);
         when(entry.getByteArray()).thenReturn(message.build().toByteArray());
         when(entry.getTimestamp()).thenReturn(1700000000000L);
 
         final TelemetryMessageLog log = mock(TelemetryMessageLog.class);
         when(log.getLocation()).thenReturn("Default");
-        when(log.getSourceAddress()).thenReturn(SOURCE);
+        when(log.getSourceAddress()).thenReturn(source);
 
         this.adapter.handleMessage(entry, log);
     }
@@ -181,5 +187,62 @@ public class BmpPeerStatusAdapterTest {
         assertThat(this.events.get(0).getUei(), is(EventConstants.BMP_ROUTER_UP));
         assertThat(this.events.get(1).getUei(), is(EventConstants.BMP_ROUTER_DOWN));
         assertThat(parm(this.events.get(1), "reason"), containsString("out of resources"));
+    }
+
+    @Test
+    public void sessionEndIsReportedOnce() {
+        final Transport.Message.Builder initiation = Transport.Message.newBuilder();
+        initiation.getInitiationBuilder().setSysName("router1");
+        receive(initiation);
+
+        final Transport.Message.Builder termination = Transport.Message.newBuilder();
+        termination.getTerminationBuilder().setReason(0);
+        receive(termination);
+
+        // The listener reports the closed connection after the router announced the end itself
+        final Transport.Message.Builder closed = Transport.Message.newBuilder();
+        closed.getHeartbeatBuilder().setMode(Transport.Heartbeat.Mode.CHANGE);
+        receive(closed);
+
+        assertThat(this.events.stream().map(Event::getUei).collect(java.util.stream.Collectors.toList()),
+                is(java.util.Arrays.asList(EventConstants.BMP_ROUTER_UP, EventConstants.BMP_ROUTER_DOWN)));
+        assertThat(parm(this.events.get(1), "reason"), containsString("administratively closed"));
+    }
+
+    @Test
+    public void routerKnownByItsBgpIdentifierOnly() {
+        final String source = "198.51.100.9";
+
+        // Nothing tells which node this is yet
+        final Transport.Message.Builder initiation = Transport.Message.newBuilder();
+        initiation.getInitiationBuilder().setSysName("router7");
+        receive(initiation, source);
+        assertThat(this.events, is(empty()));
+
+        // From the first Peer Up on, messages carry the BGP identifier of the router
+        final Transport.Message.Builder peerUp = Transport.Message.newBuilder().setBgpId(address("10.0.0.7"));
+        peerUp.getPeerUpBuilder().setPeer(peer());
+        receive(peerUp, source);
+
+        assertThat(this.events, hasSize(2));
+        assertThat(this.events.get(0).getUei(), is(EventConstants.BMP_ROUTER_UP));
+        assertThat(this.events.get(0).getNodeid(), is(7L));
+        assertThat(parm(this.events.get(0), "sysName"), is("router7"));
+        assertThat(this.events.get(1).getUei(), is(EventConstants.BMP_PEER_UP));
+
+        // The loss of the connection is reported without the identifier
+        final Transport.Message.Builder closed = Transport.Message.newBuilder();
+        closed.getHeartbeatBuilder().setMode(Transport.Heartbeat.Mode.CHANGE);
+        receive(closed, source);
+
+        assertThat(this.events, hasSize(3));
+        assertThat(this.events.get(2).getUei(), is(EventConstants.BMP_ROUTER_DOWN));
+        assertThat(this.events.get(2).getNodeid(), is(7L));
+
+        // And so is the start of the next session
+        receive(initiation, source);
+        assertThat(this.events, hasSize(4));
+        assertThat(this.events.get(3).getUei(), is(EventConstants.BMP_ROUTER_UP));
+        assertThat(this.events.get(3).getNodeid(), is(7L));
     }
 }

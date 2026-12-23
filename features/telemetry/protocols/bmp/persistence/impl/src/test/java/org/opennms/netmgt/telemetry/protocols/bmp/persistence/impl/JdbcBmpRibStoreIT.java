@@ -501,4 +501,58 @@ public class JdbcBmpRibStoreIT {
         // Not looked for unless asked
         assertThat(entries("ls-node").get(0).entryNodeId, is(org.hamcrest.Matchers.nullValue()));
     }
+
+    @Test
+    public void prefixesThatDifferInTheirHostBitsOnlyAreOneRoute() {
+        apply(announce(PEER, "10.1.0.9", 16, attributes(65002)),
+                announce(PEER, "10.1.0.0", 16, attributes(65002, 65005)));
+
+        assertThat(routes(), contains("10.1.0.0/16"));
+        assertThat(this.jdbc.queryForObject("SELECT origin_as FROM bmp_routes", Long.class), is(65005L));
+    }
+
+    @Test
+    public void ipv6PrefixOfMappedIpv4Addresses() throws Exception {
+        // Java knows the address ::ffff:10.0.0.0 as the IPv4 address 10.0.0.0
+        final java.net.InetAddress mapped = java.net.InetAddress.getByAddress(new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 0xff, (byte) 0xff, 10, 0, 0, 0});
+        apply(new BmpRibOperation.RouteAnnounced(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, 0, mapped, 104, 0, null, attributes(65002)));
+
+        assertThat(this.jdbc.queryForObject("SELECT family(prefix) || '/' || masklen(prefix) FROM bmp_routes", String.class), is("6/104"));
+
+        apply(new BmpRibOperation.RouteWithdrawn(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, 0, mapped, 104, 0));
+        assertThat(routes(), is(Collections.emptyList()));
+    }
+
+    @Test
+    public void withdrawalIsRecordedWithWhatWasWithdrawn() {
+        apply(announce(PEER, "10.1.0.0", 16, attributes(65002, 65003)));
+        apply(withdraw(PEER, "10.1.0.0", 16));
+
+        assertThat(this.jdbc.queryForObject("SELECT origin_as FROM bmp_route_history WHERE withdrawn", Long.class), is(65003L));
+        assertThat(this.jdbc.queryForObject("SELECT count(*) FROM bmp_route_history WHERE withdrawn AND attributes IS NOT NULL", Integer.class), is(1));
+
+        final BmpChurn churn = this.query.findChurn(BmpRibQuery.ChurnBy.ORIGIN_AS, 0, 10).get(0);
+        assertThat(churn.key, is("65003"));
+        assertThat(churn.changes, is(2L));
+        assertThat(churn.withdrawals, is(1L));
+    }
+
+    @Test
+    public void fieldsThatOnlyLookLikeAddressesFindNoNode() {
+        apply(entry("evpn", 1, fields("mac", "00:1b:21:3c:4d:5e", "name", "1:2:3:4:5:6:7:8:9", "other", "::1::2")));
+
+        final BmpRibQuery.NlriFilter filter = new BmpRibQuery.NlriFilter();
+        filter.family = "evpn";
+        filter.nodeAddressFields = Arrays.asList("mac", "name", "other");
+        assertThat(this.query.findNlri(filter).get(0).entryNodeId, is(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    public void firstReportOfTheEndOfASessionSaysWhy() {
+        apply(new BmpRibOperation.RouterConnected(NOW, ROUTER, "system", "router1", null),
+                new BmpRibOperation.RouterDisconnected(NOW, ROUTER, "Terminated by the router: out of resources"),
+                new BmpRibOperation.RouterDisconnected(NOW.plusSeconds(1), ROUTER, "Connection closed"));
+
+        assertThat(this.jdbc.queryForObject("SELECT term_reason FROM bmp_routers", String.class), is("Terminated by the router: out of resources"));
+    }
 }

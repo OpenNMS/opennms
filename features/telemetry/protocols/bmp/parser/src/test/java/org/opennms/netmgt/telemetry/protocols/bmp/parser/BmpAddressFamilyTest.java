@@ -266,4 +266,45 @@ public class BmpAddressFamilyTest {
                 buf(attr(ATTR_MP_UNREACH, u16(16388), buf(71), node)), none()));
         assertThat(attribute(update, MultiprotocolUnreachableNlri.class).linkStateWithdrawn.get(0).key, is(announced.key));
     }
+
+    @Test
+    public void linkStateLinkWithAddressesOfBothFamilies() throws Exception {
+        final ByteBuf link = buf(2, u64(0), isisNode(256, 0, 0, 0, 0, 0, 1), isisNode(257, 0, 0, 0, 0, 0, 2),
+                tlv(259, buf(ip("10.1.2.1"))), tlv(260, buf(ip("10.1.2.2"))),
+                tlv(261, buf(ip("2001:db8:12::1"))), tlv(262, buf(ip("2001:db8:12::2"))));
+
+        final LinkStateNlri nlri = attribute(linkState(tlv(2, link), none()), MultiprotocolReachableNlri.class).linkStateAdvertised.get(0);
+        assertThat(nlri.interfaceAddress, is(ip("10.1.2.1")));
+        assertThat(nlri.neighborAddress, is(ip("10.1.2.2")));
+        assertThat(nlri.interfaceAddressV6, is(ip("2001:db8:12::1")));
+        assertThat(nlri.neighborAddressV6, is(ip("2001:db8:12::2")));
+    }
+
+    @Test
+    public void withdrawnLabeledRouteHasOneFieldInPlaceOfItsLabels() throws Exception {
+        // RFC 8277: the field of a withdrawal means nothing, whatever it holds
+        final UpdatePacket update = update(globalPeer(0), BmpPackets.update(none(),
+                buf(attr(ATTR_MP_UNREACH, u16(1), buf(4),
+                        buf(24 + 24), u24(0x123450), buf(10, 2, 3),
+                        buf(24 + 24), u24(0x800000), buf(10, 2, 4))),
+                none()));
+
+        final MultiprotocolUnreachableNlri mpUnreach = attribute(update, MultiprotocolUnreachableNlri.class);
+        assertThat(mpUnreach.withdrawn, hasSize(2));
+        assertThat(mpUnreach.withdrawn.get(0).prefix, is(ip("10.2.3.0")));
+        assertThat(mpUnreach.withdrawn.get(0).labels, is(""));
+        assertThat(mpUnreach.withdrawn.get(1).prefix, is(ip("10.2.4.0")));
+    }
+
+    @Test
+    public void announcedLabelStackMayStartWithLabelZero() throws Exception {
+        final UpdatePacket update = update(globalPeer(0), BmpPackets.update(none(),
+                buf(attr(ATTR_MP_REACH, u16(1), buf(4, 4, ip("192.0.2.1"), 0),
+                        buf(24 + 24 + 24), u24(0), u24((100 << 4) | 1), buf(10, 2, 3))),
+                none()));
+
+        final UpdatePacket.Prefix prefix = attribute(update, MultiprotocolReachableNlri.class).advertised.get(0);
+        assertThat(prefix.labels, is("0,100"));
+        assertThat(prefix.prefix, is(ip("10.2.3.0")));
+    }
 }

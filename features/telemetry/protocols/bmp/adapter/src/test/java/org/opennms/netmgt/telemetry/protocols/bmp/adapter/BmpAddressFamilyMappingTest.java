@@ -135,6 +135,18 @@ public class BmpAddressFamilyMappingTest {
     }
 
     @Test
+    public void evpnRouteOverMplsInGreHasLabels() {
+        final Transport.RouteMonitoringPacket.Builder update = update();
+        update.addAttributesBuilder().getExtendedCommunitiesBuilder().addExtendedCommunitiesBuilder().setType("encap").setValue("11");
+        update.addAttributesBuilder().getMpReachNrliBuilder().setAfi(25).setSafi(70).addEvpnAdvertised(macRoute().clearLabels().addLabels(1000 << 4 | 1));
+
+        final BmpRibOperation.NlriAnnounced route = (BmpRibOperation.NlriAnnounced) map(update).get(0);
+        assertThat(route.data.get("encapsulation"), is("mpls-gre"));
+        assertThat(route.data.get("label"), is(1000));
+        assertThat(route.data.get("vni"), is(nullValue()));
+    }
+
+    @Test
     public void evpnPrefixRoute() {
         final Transport.RouteMonitoringPacket.Builder update = update();
         update.addAttributesBuilder().getExtendedCommunitiesBuilder().addExtendedCommunitiesBuilder().setType("encap").setValue("8");
