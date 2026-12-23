@@ -16,4 +16,15 @@
             <entry key="cacheInvalidateInterval" value="60"/> <!-- Seconds -->
         </service-properties>
     </service>
+
+    <bean id="linkStateGraphProvider" class="org.opennms.netmgt.graph.provider.bgp.LinkStateGraphProvider">
+        <argument ref="bmpRibQuery"/>
+    </bean>
+
+    <!-- Served as the graph "bgp-ls" -->
+    <service ref="linkStateGraphProvider" interface="org.opennms.netmgt.graph.api.service.GraphProvider">
+        <service-properties>
+            <entry key="cacheInvalidateInterval" value="60"/> <!-- Seconds -->
+        </service-properties>
+    </service>
 </blueprint>
