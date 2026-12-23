@@ -45,4 +45,11 @@ public class NodeResourceTypeLinkTest {
         assertEquals("ui/index.html#/node/SmokeTests:TestMachine1", linkFor("SmokeTests:TestMachine1"));
         assertEquals("ui/index.html#/node/My%20Source:a%2Fb%23c", linkFor("My Source:a/b#c"));
     }
+
+    /** Code outside this repository may still use this name, public since 37.0.0. */
+    @Test
+    @SuppressWarnings("removal")
+    public void deprecatedNodeDetailsUriKeepsItsValue() {
+        assertEquals("ui/index.html#/node/", NodeResourceType.NODE_DETAILS_URI);
+    }
 }

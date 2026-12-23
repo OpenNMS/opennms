@@ -25,8 +25,10 @@ import com.google.common.net.UrlEscapers;
 
 /**
  * Links to the Vue web UI's node and IP interface pages, relative to the webapp context root (the
- * pages' {@code <base href>}). They live here so that the resource types in opennms-dao and the web
- * modules (through {@code org.opennms.web.api.ElementConstants}) build the same links.
+ * pages' {@code <base href>}). They are in opennms-model, although they are about the UI, because
+ * opennms-dao and opennms-web-api both depend on it and opennms-dao cannot depend on opennms-web-api.
+ * So the resource types in opennms-dao and the web modules (through
+ * {@code org.opennms.web.api.ElementConstants}) build the same links.
  * <p>
  * Each part a caller passes in is one path segment of the hash route, so reserved characters are
  * escaped: a scoped IPv6 address's {@code %} becomes {@code %25}, which the Vue router decodes back,

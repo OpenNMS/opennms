@@ -54,6 +54,10 @@ public final class NodeResourceType extends AbstractTopLevelResourceType {
 
     public static final String RESOURCE_TYPE_NAME = "node";
 
+    /** @deprecated use {@link WebUiUrls#NODE_DETAILS_URI} */
+    @Deprecated(since = "38", forRemoval = true)
+    public static final String NODE_DETAILS_URI = WebUiUrls.NODE_DETAILS_URI;
+
     /** Constant <code>s_emptyAttributeSet</code> */
     private static final Set<OnmsAttribute> s_emptyAttributeSet = Collections.unmodifiableSet(new HashSet<OnmsAttribute>());
 
