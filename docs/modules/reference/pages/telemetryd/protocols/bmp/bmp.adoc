@@ -37,6 +37,8 @@ Each adapter is enabled on its own in `telemetryd-configuration.xml`.
 
 * Monitored tables: Adj-RIB-In before and after inbound policy, Adj-RIB-Out (https://datatracker.ietf.org/doc/html/rfc8671[RFC 8671]), and Loc-RIB (https://datatracker.ietf.org/doc/html/rfc9069[RFC 9069]).
 * Address families: IPv4 and IPv6 unicast, labeled unicast, and VPN (VPNv4 and VPNv6) routes.
+* EVPN routes of types 1 to 5 (https://datatracker.ietf.org/doc/html/rfc7432[RFC 7432], https://datatracker.ietf.org/doc/html/rfc9136[RFC 9136]).
+* BGP-LS nodes, links, and prefixes (https://datatracker.ietf.org/doc/html/rfc9552[RFC 9552]), with the segment routing attributes of https://datatracker.ietf.org/doc/html/rfc9085[RFC 9085].
 Routes of other address families are skipped.
 * Four-octet AS numbers, including sessions that still use two-octet AS paths.
 * Additional paths (ADD-PATH), per address family.

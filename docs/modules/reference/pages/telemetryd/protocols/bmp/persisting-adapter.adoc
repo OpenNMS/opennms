@@ -6,7 +6,7 @@
 The BMP persisting adapter stores the routers that report over BMP, their BGP peers, and the routes in their tables in the {page-component-title} PostgreSQL database.
 No extension of PostgreSQL is needed.
 
-The stored data is shown on the *BGP Monitoring* page, served by the ReST API at `/api/v2/bmp`, and is the source of the *BGP Peering* topology.
+The stored data is shown on the *BGP Monitoring* page, served by the ReST API at `/api/v2/bmp`, and is the source of the *BGP Peering* and *Link State (BGP-LS)* topologies.
 
 == What is stored
 
@@ -17,6 +17,9 @@ See xref:telemetryd/protocols/bmp/setup.adoc#bmp-router-node[Associate routers w
 * *Routes:* The routes currently in each monitored table.
 A route that the router withdraws is removed.
 The routes of a peer are removed when its session ends, and those of a router when its BMP session does.
+* *EVPN and BGP-LS:* The entries of the address families that are not made of prefixes, each with the fields its family has.
+See <<bmp-families>>.
+They are removed like routes are, and are not part of the route history.
 * *Route history:* Every announcement and withdrawal, if the adapter is set to keep it.
 
 Each route is stored with its path attributes and the state of its RPKI origin validation, if ROAs are loaded.
@@ -141,6 +144,13 @@ Files have to be placed there, as none are downloaded.
 `match` is `covering` (the routes that cover it, most specific first), `exact`, or `more-specific`.
 Routes can also be selected by `peerId`, `routerId`, `nodeId`, `rib`, `originAs`, and `pathAs`.
 
+| `GET /api/v2/bmp/families`
+| The number of entries of each address family that is not made of prefixes.
+
+| `GET /api/v2/bmp/families/\{family}`
+| The entries of one such family, optionally of one `peerId`, `routerId`, `nodeId`, or `rib`.
+Any other parameter is the name of a field that must have that value, for example `mac=00:1b:21:3c:4d:5e`.
+
 | `GET /api/v2/bmp/routes/history`
 | The changes to routes, newest first, with the same parameters and a time range (`from`, `to`).
 
@@ -150,6 +160,35 @@ Routes can also be selected by `peerId`, `routerId`, `nodeId`, `rib`, `originAs`
 
 Lists are returned in pages of up to 1000 entries (`limit`, `offset`).
 The API is described in full in the OpenAPI document of {page-component-title}.
+
+[[bmp-families]]
+== EVPN and BGP-LS
+
+[options="header", cols="1,2,4"]
+|===
+| Family
+| Entries
+| Fields
+
+| `evpn`
+| EVPN routes
+| `type`, `typeName` (`ethernet-ad`, `mac-ip`, `inclusive-multicast`, `ethernet-segment`, `ip-prefix`), `rd`, `esi`, `ethernetTag`, `mac`, `ip`, `prefix`, `gateway`, `originator`, `encapsulation`, and `vni` and `l3vni`, or `label` and `l3label` for MPLS.
+
+| `ls-node`
+| Routers of an IGP
+| `protocol`, `identifier`, `asn`, `igpRouterId`, `name`, `routerId`, `routerIdV6`, `isisAreaId`, `ospfAreaId`, `srgbBase`, `srgbRange`.
+
+| `ls-link`
+| Adjacencies, one entry for each direction
+| `protocol`, `identifier`, `localIgpRouterId`, `remoteIgpRouterId`, `interfaceAddress`, `neighborAddress`, `localLinkId`, `remoteLinkId`, `igpMetric`, `teMetric`, `maxBandwidth` and `maxReservableBandwidth` (in bits per second), `adminGroup`, `srlg`, `adjacencySids`.
+
+| `ls-prefix`
+| Prefixes of an IGP
+| `protocol`, `identifier`, `igpRouterId`, `prefix`, `metric`, `ospfRouteType`, `prefixSids`, `routeTags`.
+|===
+
+A field is present only if the router reports it.
+The *Link State (BGP-LS)* topology shows the nodes and links, each once, however many peers report them.
 
 [[run-bmp-sentinel]]
 == Run the persisting adapter on Sentinel
