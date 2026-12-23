@@ -257,6 +257,27 @@ public class OpenMetricsTextV1Test {
         }
     }
 
+    /**
+     * OpenMetrics names an info family without the suffix. A family declared with the suffix
+     * is collected as well, whatever the order of its HELP and TYPE lines.
+     */
+    @Test
+    public void testInfoFamilyDeclaredWithSuffix() throws IOException {
+        final String sample = "kube_x_info{version=\"1\"} 1\n";
+        final List<String> inputs = List.of(
+                "# HELP kube_x_info Build info\n# TYPE kube_x_info info\n" + sample,
+                "# TYPE kube_x_info info\n# HELP kube_x_info Build info\n" + sample,
+                "# TYPE kube_x_info info\n" + sample,
+                "# TYPE kube_x info\n" + sample);
+        for (String input : inputs) {
+            List<MetricFamily> families = parseAll(input);
+            assertEquals(input, 1, families.size());
+            assertEquals(input, MetricType.GAUGE, families.get(0).getType());
+            assertEquals(input, 1, families.get(0).getMetrics().size());
+            assertEquals(input, "kube_x_info", families.get(0).getMetrics().get(0).getName());
+        }
+    }
+
     /** Families of a type that is not collected yield no metrics and do not stop the parse. */
     @Test
     public void testGaugeHistogramIsNotCollected() throws IOException {

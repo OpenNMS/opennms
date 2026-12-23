@@ -103,6 +103,8 @@ public class TextPrometheusMetricDataParser extends PrometheusMetricDataParser<M
                 case "info":
                     type = MetricType.GAUGE;
                     allowedNames.add(name + "_info");
+                    // some exporters name the family with the suffix
+                    allowedNames.add(name);
                     break;
                 case "summary":
                     type = MetricType.SUMMARY;
