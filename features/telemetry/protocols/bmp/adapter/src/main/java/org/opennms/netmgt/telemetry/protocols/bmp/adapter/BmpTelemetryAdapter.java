@@ -225,9 +225,11 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
             long withdrawn = routeMonitoring.getWithdrawsCount();
             for (final Transport.RouteMonitoringPacket.PathAttribute attribute : routeMonitoring.getAttributesList()) {
                 if (attribute.hasMpReachNrli()) {
-                    announced += attribute.getMpReachNrli().getAdvertisedCount() + attribute.getMpReachNrli().getVpnAdvertisedCount();
+                    final Transport.RouteMonitoringPacket.PathAttribute.MultiprotocolReachableNrli reach = attribute.getMpReachNrli();
+                    announced += reach.getAdvertisedCount() + reach.getVpnAdvertisedCount() + reach.getEvpnAdvertisedCount() + reach.getLinkStateAdvertisedCount();
                 } else if (attribute.hasMpUnreachNrli()) {
-                    withdrawn += attribute.getMpUnreachNrli().getWithdrawnCount() + attribute.getMpUnreachNrli().getVpnWithdrawnCount();
+                    final Transport.RouteMonitoringPacket.PathAttribute.MultiprotocolUnreachableNrli unreach = attribute.getMpUnreachNrli();
+                    withdrawn += unreach.getWithdrawnCount() + unreach.getVpnWithdrawnCount() + unreach.getEvpnWithdrawnCount() + unreach.getLinkStateWithdrawnCount();
                 }
             }
             final PeerActivity activity = this.peers.computeIfAbsent(instance(routeMonitoring.getPeer()), k -> new PeerActivity(routeMonitoring.getPeer()));
