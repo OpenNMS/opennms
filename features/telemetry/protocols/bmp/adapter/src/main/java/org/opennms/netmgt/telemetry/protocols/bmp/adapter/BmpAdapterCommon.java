@@ -784,7 +784,7 @@ public class BmpAdapterCommon {
         }
     }
 
-    private static String generateCapabilityMessage(final int code, final ByteString byteString) {
+    static String generateCapabilityMessage(final int code, final ByteString byteString) {
         final ByteBuf value = Unpooled.wrappedBuffer(byteString.toByteArray());
         if (code == 72 || (code >= 10 && code <= 63) || (code >= 74 && code <= 127)) {
             return String.format("Unassigned (%d)", code);

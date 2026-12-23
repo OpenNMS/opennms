@@ -62,14 +62,6 @@ public class BmpPeerStatusAdapter extends AbstractAdapter {
                                 final InterfaceToNodeCache interfaceToNodeCache,
                                 final EventForwarder eventForwarder,
                                 final MetricRegistry metricRegistry,
-                                final NodeDao nodeDao) {
-        this(adapterConfig, interfaceToNodeCache, eventForwarder, metricRegistry, nodeDao, null);
-    }
-
-    public BmpPeerStatusAdapter(final AdapterDefinition adapterConfig,
-                                final InterfaceToNodeCache interfaceToNodeCache,
-                                final EventForwarder eventForwarder,
-                                final MetricRegistry metricRegistry,
                                 final NodeDao nodeDao,
                                 final TransactionOperations transactionOperations) {
         super(adapterConfig, metricRegistry);
@@ -200,7 +192,7 @@ public class BmpPeerStatusAdapter extends AbstractAdapter {
         return String.format("%s (%d/%d)", BmpAdapterCommon.Error.from(code.getCode(), code.getSubcode()).getErrorText(), code.getCode(), code.getSubcode());
     }
 
-    private static String terminationReason(final int reason) {
+    static String terminationReason(final int reason) {
         switch (reason) {
             case 0: return "administratively closed";
             case 1: return "unspecified reason";

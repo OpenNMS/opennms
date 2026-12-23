@@ -169,7 +169,7 @@ public class JdbcBmpRibStoreIT {
     public void peerAndRouterStateEndRoutes() {
         final BmpPeerKey other = new BmpPeerKey(ROUTER, BmpPeerKey.TYPE_GLOBAL, 0, InetAddressUtils.addr("192.0.2.3"), 65003, InetAddressUtils.addr("192.0.2.3"));
         apply(new BmpRibOperation.RouterConnected(NOW, ROUTER, "system", "router1", "description"),
-                new BmpRibOperation.RouterIdentified(NOW, ROUTER, InetAddressUtils.addr("10.0.0.1"), null),
+                new BmpRibOperation.RouterIdentified(NOW, ROUTER, "system", InetAddressUtils.addr("10.0.0.1"), null),
                 new BmpRibOperation.PeerUp(NOW, PEER, "peer.example.org", "", InetAddressUtils.addr("192.0.2.1"), 179, 40000, 65001L, InetAddressUtils.addr("10.0.0.1"), 180, 90, "caps", "caps"),
                 announce(PEER, "10.1.0.0", 16, attributes(65002)),
                 announce(other, "10.1.0.0", 16, attributes(65003)));

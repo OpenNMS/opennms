@@ -71,7 +71,7 @@ public class BmpPeerStatusAdapterTest {
         final AdapterDefinition adapterDefinition = mock(AdapterDefinition.class);
         when(adapterDefinition.getFullName()).thenReturn("BMP.BMP-Peer-Status-Adapter");
 
-        this.adapter = new BmpPeerStatusAdapter(adapterDefinition, interfaceToNodeCache, eventForwarder, new MetricRegistry(), null);
+        this.adapter = new BmpPeerStatusAdapter(adapterDefinition, interfaceToNodeCache, eventForwarder, new MetricRegistry(), null, null);
     }
 
     private static Transport.IpAddress address(final String address) {

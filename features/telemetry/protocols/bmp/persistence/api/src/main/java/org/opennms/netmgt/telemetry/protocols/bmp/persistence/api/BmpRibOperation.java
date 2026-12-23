@@ -82,15 +82,20 @@ public abstract class BmpRibOperation {
         }
     }
 
-    /** What was learned about a router along the way: its BGP identifier and the node it resolves to. */
+    /**
+     * What is known about a router that sends messages: the system holding its session, its BGP
+     * identifier and the node it resolves to. Values that are null leave what is stored untouched.
+     */
     public static final class RouterIdentified extends BmpRibOperation {
         public final BmpRouterKey router;
+        public final String systemId;
         public final InetAddress bgpId;
         public final Integer nodeId;
 
-        public RouterIdentified(final Instant timestamp, final BmpRouterKey router, final InetAddress bgpId, final Integer nodeId) {
+        public RouterIdentified(final Instant timestamp, final BmpRouterKey router, final String systemId, final InetAddress bgpId, final Integer nodeId) {
             super(timestamp);
             this.router = Objects.requireNonNull(router);
+            this.systemId = systemId;
             this.bgpId = bgpId;
             this.nodeId = nodeId;
         }

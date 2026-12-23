@@ -21,28 +21,32 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.adapter;
 
+import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.telemetry.api.adapter.Adapter;
 import org.opennms.netmgt.telemetry.config.api.AdapterDefinition;
-import org.opennms.netmgt.telemetry.protocols.bmp.adapter.openbmp.BmpMessageHandler;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibStore;
 import org.opennms.netmgt.telemetry.protocols.collection.AbstractAdapterFactory;
 import org.osgi.framework.BundleContext;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionOperations;
 
 public class BmpPersistingAdapterFactory extends AbstractAdapterFactory {
 
-    private static final Logger LOG = LoggerFactory.getLogger(BmpPersistingAdapterFactory.class);
+    @Autowired
+    private BmpRibStore ribStore;
 
-    private final BmpMessageHandler bmpMessageHandler;
+    @Autowired
+    private NodeDao nodeDao;
 
-    public BmpPersistingAdapterFactory(BmpMessageHandler bmpMessageHandler) {
+    @Autowired(required = false)
+    private TransactionOperations transactionOperations;
+
+    public BmpPersistingAdapterFactory() {
         super(null);
-        this.bmpMessageHandler = bmpMessageHandler;
     }
 
-    public BmpPersistingAdapterFactory(BundleContext bundleContext, BmpMessageHandler bmpMessageHandler) {
+    public BmpPersistingAdapterFactory(final BundleContext bundleContext) {
         super(bundleContext);
-        this.bmpMessageHandler = bmpMessageHandler;
     }
 
     @Override
@@ -51,11 +55,22 @@ public class BmpPersistingAdapterFactory extends AbstractAdapterFactory {
     }
 
     @Override
-    public Adapter createBean(AdapterDefinition adapterConfig) {
-
+    public Adapter createBean(final AdapterDefinition adapterConfig) {
         return new BmpPersistingAdapter(adapterConfig,
                 this.getTelemetryRegistry().getMetricRegistry(),
-                bmpMessageHandler);
+                this.ribStore,
+                new BmpRouterResolver(this.getInterfaceToNodeCache(), this.nodeDao, this.transactionOperations));
     }
 
+    public void setRibStore(final BmpRibStore ribStore) {
+        this.ribStore = ribStore;
+    }
+
+    public void setNodeDao(final NodeDao nodeDao) {
+        this.nodeDao = nodeDao;
+    }
+
+    public void setTransactionOperations(final TransactionOperations transactionOperations) {
+        this.transactionOperations = transactionOperations;
+    }
 }

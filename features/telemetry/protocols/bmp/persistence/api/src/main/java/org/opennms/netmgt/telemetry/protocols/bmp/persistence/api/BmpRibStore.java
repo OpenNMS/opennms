@@ -43,6 +43,11 @@ public interface BmpRibStore {
     void disconnectRouters(String systemId, String reason);
 
     /**
+     * The origin AS numbers of stored routes that bmp_asn_info has no entry for.
+     */
+    List<Long> findOriginAsnsWithoutInfo(int limit);
+
+    /**
      * Removes path attributes no route refers to any more.
      *
      * @return the number of removed attribute sets

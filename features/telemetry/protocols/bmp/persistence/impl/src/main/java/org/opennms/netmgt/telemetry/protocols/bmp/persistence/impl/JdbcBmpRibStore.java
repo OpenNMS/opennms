@@ -333,14 +333,20 @@ public class JdbcBmpRibStore implements BmpRibStore {
 
         private void routerIdentified(final BmpRibOperation.RouterIdentified operation) throws SQLException {
             try (PreparedStatement statement = this.connection.prepareStatement(
-                    "UPDATE bmp_routers SET bgp_id = COALESCE(?::inet, bgp_id), node_id = COALESCE(?, node_id) WHERE id = ?")) {
+                    // A router that sends messages is connected, whether its initiation message was seen or not
+                    "UPDATE bmp_routers SET bgp_id = COALESCE(?::inet, bgp_id), node_id = COALESCE(?, node_id),"
+                            + " system_id = COALESCE(?, system_id), connected = true,"
+                            + " connected_at = CASE WHEN connected THEN connected_at ELSE ? END,"
+                            + " disconnected_at = NULL, term_reason = NULL WHERE id = ?")) {
                 statement.setString(1, address(operation.bgpId));
                 if (operation.nodeId != null) {
                     statement.setInt(2, operation.nodeId);
                 } else {
                     statement.setNull(2, Types.INTEGER);
                 }
-                statement.setLong(3, this.routerId(operation.router, operation.timestamp));
+                statement.setString(3, operation.systemId);
+                statement.setTimestamp(4, Timestamp.from(operation.timestamp));
+                statement.setLong(5, this.routerId(operation.router, operation.timestamp));
                 statement.executeUpdate();
             }
         }
@@ -594,6 +600,25 @@ public class JdbcBmpRibStore implements BmpRibStore {
             }
         } catch (final SQLException e) {
             throw new IllegalStateException("Failed to mark the routers of " + systemId + " as disconnected", e);
+        }
+    }
+
+    @Override
+    public List<Long> findOriginAsnsWithoutInfo(final int limit) {
+        try (Connection connection = this.dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT DISTINCT a.origin_as FROM bmp_path_attributes a WHERE a.origin_as IS NOT NULL"
+                             + " AND NOT EXISTS (SELECT 1 FROM bmp_asn_info i WHERE i.asn = a.origin_as) LIMIT ?")) {
+            statement.setInt(1, limit);
+            final List<Long> asns = new ArrayList<>();
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    asns.add(resultSet.getLong(1));
+                }
+            }
+            return asns;
+        } catch (final SQLException e) {
+            throw new IllegalStateException("Failed to find origin AS numbers without info", e);
         }
     }
 

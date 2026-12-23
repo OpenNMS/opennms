@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
@@ -36,7 +37,7 @@ import java.util.concurrent.TimeUnit;
 import org.opennms.netmgt.dao.api.SessionUtils;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpAsnInfo;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpAsnInfoDao;
-import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpGlobalIpRibDao;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +50,8 @@ public class AsnInfoClient {
 
     private static final Integer DEFAULT_HOUR_OF_THE_DAY = 2;
 
+    private static final int MAX_LOOKUPS_PER_RUN = 5000;
+
     private final ThreadFactory threadFactory = new ThreadFactoryBuilder()
             .setNameFormat("UpdateAsnInfo-%d")
             .build();
@@ -60,7 +63,7 @@ public class AsnInfoClient {
     private BmpAsnInfoDao bmpAsnInfoDao;
 
     @Autowired
-    private BmpGlobalIpRibDao bmpGlobalIpRibDao;
+    private BmpRibStore ribStore;
 
     @Autowired
     private SessionUtils sessionUtils;
@@ -79,7 +82,8 @@ public class AsnInfoClient {
 
     private void updateAsnInfo() {
         LOG.debug("Updating AsnInfo ++");
-        List<BigInteger> asnList = bmpGlobalIpRibDao.getAsnsNotExistInAsnInfo();
+        // Bounded: every AS number is a query to a registry
+        final List<BigInteger> asnList = ribStore.findOriginAsnsWithoutInfo(MAX_LOOKUPS_PER_RUN).stream().map(BigInteger::valueOf).collect(Collectors.toList());
         LOG.debug("Fetched `{}` asn elements", asnList.size());
         saveOrUpdateInDB(asnList);
         LOG.debug("Updating AsnInfo --");
@@ -152,8 +156,8 @@ public class AsnInfoClient {
         this.bmpAsnInfoDao = bmpAsnInfoDao;
     }
 
-    public void setBmpGlobalIpRibDao(BmpGlobalIpRibDao bmpGlobalIpRibDao) {
-        this.bmpGlobalIpRibDao = bmpGlobalIpRibDao;
+    public void setRibStore(BmpRibStore ribStore) {
+        this.ribStore = ribStore;
     }
 
     public void setSessionUtils(SessionUtils sessionUtils) {
