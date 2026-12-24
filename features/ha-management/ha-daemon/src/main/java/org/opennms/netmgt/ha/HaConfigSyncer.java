@@ -290,6 +290,10 @@ public class HaConfigSyncer {
         List<String> partnerUnreadable = HaSyncFiles.parseManifestUnreadable(manifestText).stream()
                 .filter(path -> localRoots.contains(path.substring(0, Math.max(0, path.indexOf('/')))))
                 .toList();
+        // A path that this node excludes is not part of its mirror, so do not report it.
+        List<String> missingFromMirror = partnerUnreadable.stream()
+                .filter(path -> !HaSyncFiles.isUnreadableExcluded(path.substring(path.indexOf('/') + 1), excludes))
+                .toList();
         Deletions deletions = propagateDeletions(prunableRoots, manifestPaths, deletionExcludes, partnerUnreadable);
         int deleted = deletions.count();
         bootConfigChanged |= deletions.bootConfigChanged();
@@ -315,9 +319,9 @@ public class HaConfigSyncer {
             recorder.syncFailed(failed + " file(s) failed to sync");
         } else if (deletions.failure() != null) {
             recorder.syncFailed(deletions.failure());
-        } else if (!partnerUnreadable.isEmpty()) {
-            LOG.warn("HA sync: partner could not read {}; this node keeps its own copies", partnerUnreadable);
-            recorder.syncFailed(abbreviate("partner could not read " + String.join(", ", partnerUnreadable)));
+        } else if (!missingFromMirror.isEmpty()) {
+            LOG.warn("HA sync: partner could not read {}; this node keeps its own copies", missingFromMirror);
+            recorder.syncFailed(abbreviate("partner could not read " + String.join(", ", missingFromMirror)));
         } else {
             recorder.syncSucceeded();
         }
@@ -390,7 +394,8 @@ public class HaConfigSyncer {
         HttpResponse<byte[]> response =
                 httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
         if (response.statusCode() != 200) {
-            throw new IOException("HTTP " + response.statusCode() + " for " + entry.relativePath());
+            throw new IOException("file request returned HTTP " + response.statusCode()
+                    + ": " + abbreviate(new String(response.body(), StandardCharsets.UTF_8)));
         }
 
         Files.createDirectories(target.getParent());
@@ -421,7 +426,8 @@ public class HaConfigSyncer {
 
     /** Deletes local in-scope files that no longer exist on the partner.
      * {@code excludes} must already be the union of both nodes' exclusions.
-     * Paths in {@code partnerUnreadable} still exist on the partner and are kept. */
+     * Paths in {@code partnerUnreadable} still exist on the partner and are kept.
+     * Each one can be a directory, with or without a trailing "/". */
     private Deletions propagateDeletions(List<String> roots, Set<String> manifestPaths, List<String> excludes,
                                          List<String> partnerUnreadable) {
         int deleted = 0;
@@ -431,7 +437,7 @@ public class HaConfigSyncer {
             for (HaSyncFiles.Entry local : HaSyncFiles.buildManifest(roots, excludes, localUnreadable)) {
                 String path = local.root() + '/' + local.relativePath();
                 if (manifestPaths.contains(path) || partnerUnreadable.stream().anyMatch(
-                        u -> u.endsWith("/") ? path.startsWith(u) : path.equals(u))) {
+                        u -> path.equals(u) || path.startsWith(u.endsWith("/") ? u : u + '/'))) {
                     continue;
                 }
                 Path etcRoot = HaSyncFiles.root(local.root());

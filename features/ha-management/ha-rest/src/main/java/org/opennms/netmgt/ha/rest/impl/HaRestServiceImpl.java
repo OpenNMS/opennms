@@ -321,8 +321,8 @@ public class HaRestServiceImpl implements HaRestService {
             return Response.ok(Files.readAllBytes(file)).build();
         } catch (IOException e) {
             // resolveSafe rejects traversal with IOException — treat as client error
-            LOG.warn("HA sync: rejected file request '{}': {}", relativePath, e.getMessage());
-            return Response.status(Response.Status.BAD_REQUEST).entity(e.getMessage()).build();
+            LOG.warn("HA sync: rejected file request '{}': {}", relativePath, HaSyncFiles.describe(e));
+            return Response.status(Response.Status.BAD_REQUEST).entity(HaSyncFiles.describe(e)).build();
         }
     }
 

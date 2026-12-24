@@ -30,7 +30,9 @@ import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.Set;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import org.junit.rules.TemporaryFolder;
 
 import java.nio.charset.StandardCharsets;
@@ -412,6 +414,9 @@ public class HaConfigSyncerTest {
         String manifest = HaSyncFiles.toManifestText(
                 List.of(new HaSyncFiles.Entry("etc", "wanted.xml", "aa", 5L)),
                 null, HaSyncFiles.localVersion());
+        PrintStream stderr = System.err;
+        ByteArrayOutputStream log = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(log, true, StandardCharsets.UTF_8));
         System.setProperty("opennms.home", home.toString());
         try (StubPartner partner = new StubPartner(manifest, Map.of())) { // serves 500 for the file
             Recording rec = runSync(syncingConfig(partner.url()));
@@ -419,7 +424,10 @@ public class HaConfigSyncerTest {
             assertFalse("a partially mirrored node must not report success", rec.succeeded);
             assertNotNull(rec.failure);
             assertTrue(rec.failure, rec.failure.contains("failed to sync"));
+            assertTrue("the log must carry the partner's reason",
+                    log.toString(StandardCharsets.UTF_8).contains("HTTP 500: no such file"));
         } finally {
+            System.setErr(stderr);
             System.clearProperty("opennms.home");
         }
     }
@@ -646,6 +654,69 @@ public class HaConfigSyncerTest {
                 assertFalse("real deletions must still propagate", Files.exists(etc.resolve("stale.xml")));
                 assertFalse("an incomplete mirror is not a success", rec.succeeded);
                 assertEquals("partner could not read etc/secret.xml, etc/private/", rec.failure);
+            }
+        } finally {
+            System.clearProperty("opennms.home");
+        }
+    }
+
+    @Test
+    public void filesBelowADirectoryThePartnerCannotSearchAreKept() throws Exception {
+        Path active = tmp.newFolder().toPath();
+        Path standby = tmp.newFolder().toPath();
+        for (Path home : List.of(active, standby)) {
+            Files.createDirectories(home.resolve("etc/alarmd/drools-rules.d"));
+            Files.writeString(home.resolve("etc/ok.xml"), "ok");
+            Files.writeString(home.resolve("etc/alarmd/drools-rules.d/alarmd.drl"), "rule");
+        }
+        Path alarmd = active.resolve("etc/alarmd");
+        try {
+            // Readable but not searchable: the names are visible, their type is not.
+            Files.setPosixFilePermissions(alarmd, PosixFilePermissions.fromString("rw-r--r--"));
+            Assume.assumeFalse("root can search every directory", Files.exists(alarmd.resolve("drools-rules.d")));
+
+            System.setProperty("opennms.home", active.toString());
+            List<String> unreadable = new ArrayList<>();
+            String manifest = HaSyncFiles.toManifestText(HaSyncFiles.buildManifest(List.of("etc"), null, unreadable),
+                    null, HaSyncFiles.localVersion(), List.of("etc"), unreadable);
+
+            System.setProperty("opennms.home", standby.toString());
+            try (StubPartner partner = new StubPartner(manifest, Map.of())) {
+                Recording rec = runSync(syncingConfig(partner.url()));
+
+                assertTrue(Files.exists(standby.resolve("etc/alarmd/drools-rules.d/alarmd.drl")));
+                assertFalse(rec.succeeded);
+                assertEquals("partner could not read etc/alarmd/drools-rules.d", rec.failure);
+            }
+
+            System.setProperty("opennms.home", active.toString());
+            List<String> excludedUnreadable = new ArrayList<>();
+            HaSyncFiles.buildManifest(List.of("etc"), List.of("alarmd/drools-rules.d/"), excludedUnreadable);
+            assertEquals("an excluded directory is not reported", List.of(), excludedUnreadable);
+        } finally {
+            Files.setPosixFilePermissions(alarmd, PosixFilePermissions.fromString("rwxr-xr-x"));
+            System.clearProperty("opennms.home");
+        }
+    }
+
+    @Test
+    public void unreadablePathsThatThisNodeExcludesDoNotFailTheCycle() throws Exception {
+        Path home = tmp.newFolder().toPath();
+        Path etc = Files.createDirectories(home.resolve("etc"));
+        Files.writeString(etc.resolve("ok.xml"), "ok");
+        System.setProperty("opennms.home", home.toString());
+        try {
+            String manifest = HaSyncFiles.toManifestText(
+                    HaSyncFiles.buildManifest(List.of("etc"), null, new ArrayList<>()), null,
+                    HaSyncFiles.localVersion(), List.of("etc"),
+                    List.of("etc/secret.xml", "etc/private/", "etc/local/rules.d"));
+            try (StubPartner partner = new StubPartner(manifest, Map.of())) {
+                HaConfiguration cfg = syncingConfig(partner.url());
+                cfg.setSyncExcludes(List.of("secret.xml", "private/", "local/rules.d/"));
+                Recording rec = runSync(cfg);
+
+                assertNull(rec.failure);
+                assertTrue(rec.succeeded);
             }
         } finally {
             System.clearProperty("opennms.home");

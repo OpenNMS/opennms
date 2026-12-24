@@ -104,6 +104,14 @@ public final class HaSyncFiles {
                 e.endsWith("/") ? normalized.startsWith(e) : normalized.equals(e));
     }
 
+    /** Exclusion test for an unreadable path. It can be a directory even without
+     * a trailing "/", because a directory that cannot be examined looks like a
+     * file. Exclusion rules match files, so also test a name inside it. */
+    static boolean isUnreadableExcluded(String relativePath, List<String> configuredExcludes) {
+        return isExcluded(relativePath + "/file", configuredExcludes)
+                || (!relativePath.endsWith("/") && isExcluded(relativePath, configuredExcludes));
+    }
+
     /** Canonical, forward-slash form of a manifest-relative path ({@code ./},
      * {@code ..} segments collapsed). Escapes are not decided here — that is
      * {@link #resolveSafe}'s job. */
@@ -141,7 +149,7 @@ public final class HaSyncFiles {
      * served, or deleted — their targets live outside the sync contract.
      *
      * <p>A path that cannot be read is added to {@code unreadable} as
-     * {@code root/path} (trailing "/" for a directory) and the walk continues,
+     * {@code root/path} (trailing "/" for a known directory) and the walk continues,
      * so one bad file does not stop sync for all the others. */
     public static List<Entry> buildManifest(List<String> roots, List<String> configuredExcludes,
                                             List<String> unreadable) throws IOException {
@@ -181,9 +189,7 @@ public final class HaSyncFiles {
 
                 private void skip(String rel, IOException e) {
                     // A file removed during the walk is a real deletion.
-                    // Exclusion rules match files, so test a directory by a name inside it.
-                    if (e instanceof NoSuchFileException
-                            || isExcluded(rel.endsWith("/") ? rel + "file" : rel, configuredExcludes)) {
+                    if (e instanceof NoSuchFileException || isUnreadableExcluded(rel, configuredExcludes)) {
                         return;
                     }
                     LOG.warn("HA sync: skipping unreadable path: {}", describe(e));
@@ -195,8 +201,9 @@ public final class HaSyncFiles {
     }
 
     /** Header line prefix naming a file ({@code root/path}) or directory
-     * (trailing "/") that the serving node could not read. The standby must
-     * keep its own copy: the path is missing from the manifest but not deleted. */
+     * that the serving node could not read. A directory has a trailing "/" only
+     * when the serving node could identify it as one. The standby must keep its
+     * own copy: the path is missing from the manifest but not deleted. */
     static final String UNREADABLE_HEADER_PREFIX = "#unreadable ";
 
     /** Header line prefix advertising one of the serving node's exclusion
