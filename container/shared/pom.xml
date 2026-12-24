@@ -231,47 +231,19 @@
                 <artifactId>maven-dependency-plugin</artifactId>
                 <executions>
                     <execution>
-                        <!-- The pax-url-aether uber-bundle that Karaf's framework feature puts
-                             into system/ shades a plexus-utils affected by CVE-2025-67030.
-                             Replace it with the rebuilt one from
-                             container/pax-url-aether-patch. The "compile" phase is after
-                             karaf:assembly (process-resources) has written system/ and before
-                             karaf:archive (package) turns it into the tarball. -->
-                        <id>replace-vulnerable-pax-url-aether</id>
-                        <phase>compile</phase>
-                        <goals>
-                            <goal>copy</goal>
-                        </goals>
-                        <configuration>
-                            <overWriteReleases>true</overWriteReleases>
-                            <overWriteSnapshots>true</overWriteSnapshots>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.opennms.container</groupId>
-                                    <artifactId>org.opennms.container.pax-url-aether-patch</artifactId>
-                                    <version>${project.version}</version>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/assembly/system/org/ops4j/pax/url/pax-url-aether/${paxUrlAetherVersion}</outputDirectory>
-                                    <destFileName>pax-url-aether-${paxUrlAetherVersion}.jar</destFileName>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                    <execution>
                         <!-- org.apache.karaf.features.core needs two fixes Karaf does not
                              ship yet, so replace it with the patched jar from
-                             container/karaf-features-core-patch, the same way as the
-                             pax-url-aether replacement above:
+                             container/karaf-features-core-patch. The "compile" phase is after
+                             karaf:assembly (process-resources) and before karaf:archive
+                             (package).
                              - NMS-19841 (filed upstream as apache/karaf#2808): its
                                SimpleDownloadTask stages wrap:/blueprint:/spring: bundle URLs
                                (e.g. wrap:mvn:.../protobuf-java/...) via an unsynchronized
                                delete-then-renameTo, so two overlapping resolutions of the
                                same URL can delete the file out from under a reader that is
                                mid-open, raising FileNotFoundException at runtime.
-                             - it embeds a private copy of Jackson affected by
-                               CVE-2026-68494, CVE-2026-89425, CVE-2026-54512,
-                               CVE-2026-54513, CVE-2026-68497, CVE-2026-91776 and
-                               CVE-2026-91777. -->
+                             - it embeds a private copy of Jackson. The patched jar embeds
+                               ${jackson2Version}. -->
                         <id>replace-patched-karaf-features-core</id>
                         <phase>compile</phase>
                         <goals>
@@ -367,17 +339,10 @@
             <type>pom</type>
             <scope>provided</scope>
         </dependency>
-        <!-- build-order only: makes the reactor (and -am) build the patch modules whose
-             JARs the replace-* dependency:copy executions put into system/.
+        <!-- build-order only: makes the reactor (and -am) build the patch module whose
+             JAR the replace-patched-karaf-features-core execution puts into system/.
              test scope, because karaf-maven-plugin turns compile/runtime/provided
              dependencies into startup/boot/installed bundles and ignores test. -->
-        <dependency>
-            <groupId>org.opennms.container</groupId>
-            <artifactId>org.opennms.container.pax-url-aether-patch</artifactId>
-            <version>${project.version}</version>
-            <type>jar</type>
-            <scope>test</scope>
-        </dependency>
         <dependency>
             <groupId>org.opennms.container</groupId>
             <artifactId>org.opennms.container.karaf-features-core-patch</artifactId>

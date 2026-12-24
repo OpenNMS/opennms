@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.opennms.netmgt.config.UserFactory;
 import org.opennms.netmgt.config.UserManager;
@@ -69,7 +70,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
     private Map<String,List<GrantedAuthority>> m_roles = null;
 
     /** The authorities map. */
-    private Map<String,GrantedAuthority> m_authorities = new HashMap<>();
+    private final Map<String,GrantedAuthority> m_authorities = new ConcurrentHashMap<>();
 
     /**
      * Instantiates a new spring security user DAO implementation.
@@ -81,15 +82,15 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
      * Parses the users.
      * 
      * <p>Convenience method for parsing the users.xml file.</p>
-     * <p>This method is synchronized so only one thread at a time
-     * can parse the users.xml file and create the <code>principal</code>
-     * instance variable.</p>
+     * <p>The caller must hold the lock on this object.</p>
      *
      * @throws DataRetrievalFailureException the data retrieval failure exception
      */
     private void parseUsers() throws DataRetrievalFailureException {
         final HashMap<String, OnmsUser> users = new HashMap<String, OnmsUser>();
         final Map<String, List<GrantedAuthority>> roles = new HashMap<String, List<GrantedAuthority>>();
+        // Read the timestamp before the users. If a reload occurs in between, the next check parses again.
+        final long lastModified = m_userManager.getLastModified();
 
         try {
             for (final OnmsUser user : m_userManager.getOnmsUserList()) {
@@ -113,7 +114,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
 
         LOG.debug("Loaded the users.xml file with {} users", users.size());
 
-        m_usersLastModified = m_userManager.getLastModified();
+        m_usersLastModified = lastModified;
         m_users = users;
         m_roles = roles;
     }
@@ -125,10 +126,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
      * @return the authority
      */
     protected GrantedAuthority getAuthority(final String role) {
-        if (!m_authorities.containsKey(role)) {
-            m_authorities.put(role, new SimpleGrantedAuthority(role));
-        }
-        return m_authorities.get(role);
+        return m_authorities.computeIfAbsent(role, SimpleGrantedAuthority::new);
     }
 
     /**
@@ -202,7 +200,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
      * @see org.opennms.web.springframework.security.SpringSecurityUserDao#getByUsername(java.lang.String)
      */
     @Override
-    public SpringSecurityUser getByUsername(String username) {
+    public synchronized SpringSecurityUser getByUsername(String username) {
         reloadIfNecessary();
 
         final OnmsUser user = m_users.get(username);
