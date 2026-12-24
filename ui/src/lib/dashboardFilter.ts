@@ -21,6 +21,7 @@
 ///
 
 import type { DashboardFilter } from '@/types/dashboard'
+import { encodeFiqlPattern } from '@/lib/fiql'
 
 // Shared dashboard filter (NMS-10507): surveillance categories + IP match,
 // translated into FIQL for the node-scoped panels (alarms / situations /
@@ -42,7 +43,7 @@ export const filterFiqlClauses = (filter: DashboardFilter, nodeIds: number[] | n
   const clauses: string[] = []
   const ip = filter.ipMatch?.trim()
   if (ip) {
-    clauses.push(`ipInterface.ipAddress==${ip}`)
+    clauses.push(`ipInterface.ipAddress==${encodeFiqlPattern(ip)}`)
   }
   if (nodeIds) {
     // a category selected but matching no nodes must return nothing, not everything

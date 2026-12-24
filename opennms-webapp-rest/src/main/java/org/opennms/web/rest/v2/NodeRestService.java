@@ -61,6 +61,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.apache.cxf.jaxrs.ext.search.ConditionType;
 import org.apache.cxf.jaxrs.ext.search.SearchBean;
 import org.apache.cxf.jaxrs.ext.search.SearchContext;
 import org.opennms.core.config.api.JaxbListWrapper;
@@ -91,6 +92,7 @@ import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
+import org.opennms.web.rest.support.IpAddressFilterCriteriaBehavior;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.SearchProperties;
@@ -249,6 +251,58 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
         return behavior;
     }
 
+    /**
+     * Adds an iplike rule over an address column of the node's IP interfaces, as a subquery: a join would
+     * return the node once for each interface that matches.
+     */
+    private static void filterByInterfaceAddress(final CriteriaBuilder b, final String column, final String rule, final ConditionType c) {
+        final String in;
+        switch (c) {
+        case EQUALS:
+            in = "in";
+            break;
+        case NOT_EQUALS:
+            in = "not in";
+            break;
+        default:
+            throw new IllegalArgumentException("Illegal condition type for iplike expression: " + c);
+        }
+        // translatable rules become native-inet range predicates the
+        // database answers through an expression index; the rest keep iplike()
+        final String nativePredicate = IplikeSqlTranslator.toSqlPredicate(rule, column);
+        final String sql = "{alias}.nodeid " + in + " (select nodeid from ipinterface where "
+                + (nativePredicate != null ? nativePredicate : "iplike(" + column + ", ?)") + ")";
+        if (nativePredicate != null) {
+            b.sql(sql);
+        } else {
+            b.sql(sql, rule, Type.STRING);
+        }
+    }
+
+    /**
+     * An address property of the node's IP interfaces. A literal that is compared for equality joins the
+     * interface, so that other ipInterface terms in the search apply to the same one. A pattern, or an IPv6
+     * address without a scope, can match several interfaces of a node, and so uses a subquery.
+     */
+    private static final class InterfaceAddressBehavior extends IpAddressFilterCriteriaBehavior {
+        private final String m_column;
+
+        InterfaceAddressBehavior(final String column) {
+            m_column = column;
+        }
+
+        @Override
+        public void beforeVisit(final CriteriaBuilder b, final String property, final Object v, final ConditionType c, final boolean w) {
+            if (v != null && !isExactLiteral((String) v, w)) {
+                filterByInterfaceAddress(b, m_column, iplikeRule((String) v, w), c);
+                return;
+            }
+            b.alias("ipInterfaces", Aliases.ipInterface.toString(), JoinType.LEFT_JOIN,
+                    Restrictions.or(Restrictions.eq(property, v == null ? null : literal((String) v, w)), Restrictions.isNull(property)));
+            super.beforeVisit(b, property, v, c, w);
+        }
+    }
+
     @Override
     protected Map<String,CriteriaBehavior<?>> getCriteriaBehaviors() {
         Map<String,CriteriaBehavior<?>> map = new HashMap<>();
@@ -280,6 +334,8 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
                 );
             }));
         }
+        map.put(Aliases.ipInterface.prop("ipAddress"), new InterfaceAddressBehavior("ipaddr"));
+        map.put(Aliases.ipInterface.prop("netMask"), new InterfaceAddressBehavior("netmask"));
         // Also add behaviors for the String properties (which is not normally necessary
         // but is necessary here because they add BeforeVisit operations to add JOINs)
         for (String prop : new String[] { "ipHostName", "isManaged" } ) {
@@ -353,36 +409,11 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
 
         // TODO: Figure out if it makes sense to search/orderBy on 2nd-level and greater JOINed properties
 
-        // iplike: PostgreSQL iplike() pattern filter over all IP interfaces of the node.
-        // Uses a SQL subquery because IpLikeCriteriaBehavior.b.iplike() only works against the
-        // root alias; the ipinterface table is a child association and cannot be aliased there.
-        // FIQL delivers '*' wildcards as '%' by the time the lambda fires — reverse with replaceAll().
+        // iplike: a filter over all IP interfaces of the node. It takes the same literals and patterns as
+        // ipInterface.ipAddress, but never joins the interfaces.
         CriteriaBehavior<?> iplikeBehavior = new CriteriaBehavior<>((String)null, String::new, (b, v, c, w) -> {
-            if (v == null) {
-                return;
-            }
-            final String pattern = ((String)v).replaceAll("%", "*");
-            // translatable patterns become native-inet range predicates the
-            // database answers through an expression index; the rest keep iplike()
-            final String nativePredicate = IplikeSqlTranslator.toSqlPredicate(pattern, "ipaddr");
-            final String match = nativePredicate != null ? nativePredicate : "iplike(ipaddr, ?)";
-            switch (c) {
-            case EQUALS:
-                if (nativePredicate != null) {
-                    b.sql("{alias}.nodeid in (select nodeid from ipinterface where " + match + ")");
-                } else {
-                    b.sql("{alias}.nodeid in (select nodeid from ipinterface where " + match + ")", pattern, Type.STRING);
-                }
-                break;
-            case NOT_EQUALS:
-                if (nativePredicate != null) {
-                    b.sql("{alias}.nodeid not in (select nodeid from ipinterface where " + match + ")");
-                } else {
-                    b.sql("{alias}.nodeid not in (select nodeid from ipinterface where " + match + ")", pattern, Type.STRING);
-                }
-                break;
-            default:
-                throw new IllegalArgumentException("Illegal condition type for iplike expression: " + c);
+            if (v != null) {
+                filterByInterfaceAddress(b, "ipaddr", IpAddressFilterCriteriaBehavior.iplikeRule((String) v, w), c);
             }
         });
         iplikeBehavior.setSkipPropertyByDefault(true);

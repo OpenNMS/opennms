@@ -144,7 +144,7 @@ public class CriteriaBuilderSearchVisitor<T,Q> extends AbstractSearchConditionVi
 
 					// Execute any beforeVisit() actions for this query term such as adding
 					// additional JOIN aliases
-					behavior.beforeVisit(m_criteriaBuilder, value, sc.getConditionType(), isWildcard);
+					behavior.beforeVisit(m_criteriaBuilder, name, value, sc.getConditionType(), isWildcard);
 
 					// If the behavior indicates that we should skip this search term, then return
 					if (behavior.shouldSkipProperty(sc.getConditionType(), isWildcard)) {

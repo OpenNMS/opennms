@@ -97,6 +97,40 @@ public class IpInterfaceRestServiceIT extends AbstractSpringJerseyRestTestCase {
         assertEquals(1, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress==10.10.10.*,ipHostName==*nomatch*"), 200)).getInt("count"));
         assertEquals(1, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress!=10.10.*.*"), 200)).getInt("count"));
         sendRequest(GET, url, parseParamData("_s=ipAddress==10.10.11.*"), 204);
+
+        // the ordering operators compare the stored text of a literal
+        assertEquals(1, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress=ge=10.10.10.10;ipAddress=lt=11.0.0.0"), 200)).getInt("count"));
+        sendRequest(GET, url, parseParamData("_s=ipAddress=gt=10.10.10.10;ipAddress=le=11.0.0.0"), 204);
+    }
+
+    /**
+     * A literal address with a scope matches only that scope, and one without matches every scope; a
+     * pattern still goes through IPLIKE.
+     * The scope's '%' is FIQL-encoded (%25) and the query string encodes it again (%2525).
+     */
+    @Test
+    @JUnitTemporaryDatabase(plpgsqlIplike = true)
+    public void testFiqlSearchByScopedIpv6() throws Exception {
+        // Not createNode(): its expected id counts the nodes of earlier tests, but each test has a fresh database.
+        sendPost("/nodes", "<node type=\"A\" label=\"ScopedMachine\"><location>Default</location></node>", 201);
+        for (final String scope : new String[] { "5", "6" }) {
+            sendPost("/nodes/1/ipinterfaces", "<ipInterface isManaged=\"M\" snmpPrimary=\"N\">" +
+                    "<ipAddress>fe80::aaaa:bbbb:cccc:dddd%" + scope + "</ipAddress>" +
+                    "<ipStatus>1</ipStatus>" +
+                    "</ipInterface>", 201);
+        }
+        final String url = "/ipinterfaces";
+
+        final JSONObject scoped = new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd%25255"), 200));
+        assertEquals(1, scoped.getInt("count"));
+        assertEquals("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", scoped.getJSONArray("ipInterface").getJSONObject(0).getString("ipAddress"));
+        sendRequest(GET, url, parseParamData("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd%25257"), 204);
+        assertEquals(2, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress==fe80::aaaa:bbbb:cccc:dddd"), 200)).getInt("count"));
+        sendRequest(GET, url, parseParamData("_s=ipAddress!=fe80::aaaa:bbbb:cccc:dddd"), 204);
+        assertEquals(1, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress!=fe80::aaaa:bbbb:cccc:dddd%25255"), 200)).getInt("count"));
+
+        assertEquals(2, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress==fe80:*:*:*:*:*:*:dddd"), 200)).getInt("count"));
+        assertEquals(1, new JSONObject(sendRequest(GET, url, parseParamData("_s=ipAddress==fe80:*:*:*:*:*:*:dddd%25256"), 200)).getInt("count"));
     }
 
     @Test

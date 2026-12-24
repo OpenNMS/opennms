@@ -39,6 +39,11 @@ describe('dashboard filter helper', () => {
     expect(filterFiqlClauses(filter({ ipMatch: '10.1.*.*' }), null)).toEqual(['ipInterface.ipAddress==10.1.*.*'])
   })
 
+  it('encodes the IP pattern, so its comma is not a FIQL OR and its scope keeps its %', () => {
+    expect(filterFiqlClauses(filter({ ipMatch: '10.1.*.1,2' }), null)).toEqual(['ipInterface.ipAddress==10.1.*.1%252C2'])
+    expect(filterFiqlClauses(filter({ ipMatch: 'fe80::1%5' }), null)).toEqual(['ipInterface.ipAddress==fe80%253A%253A1%25255'])
+  })
+
   it('groups the resolved node ids as an OR set', () => {
     expect(filterFiqlClauses(filter(), [1, 2, 3])).toEqual(['(node.id==1,node.id==2,node.id==3)'])
   })

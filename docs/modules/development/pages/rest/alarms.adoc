@@ -74,6 +74,10 @@ Examples:
 * `/api/v2/alarms?_s=alarm.ipAddr==127.0.0.1`
 * `/api/v2/alarms?_s=node.label==localhost`
 
+`alarm.ipAddr` takes a literal address, or an IPLIKE pattern such as `+192.168.*.*+`.
+An IPv6 address with a scope, such as `fe80::1%5`, matches only that scope; without one, it matches every scope.
+Send a scope's `%` double percent-escaped: `/api/v2/alarms?_s=alarm.ipAddr==fe80::1%25255`.
+
 NOTE: If your query string includes a FIQL reserved character like a comma (,) or a semicolon (;) you need to double percent-escape it.
 
 Suppose you have a service with a comma in the name, like `COMMA,SERVICE` and you want to retrieve all the alarms for its failure.

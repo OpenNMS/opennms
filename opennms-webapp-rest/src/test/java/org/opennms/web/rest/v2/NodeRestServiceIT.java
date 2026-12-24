@@ -31,9 +31,12 @@ import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 import javax.ws.rs.core.MediaType;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Assert;
 import org.junit.Test;
@@ -463,6 +466,65 @@ public class NodeRestServiceIT extends AbstractSpringJerseyRestTestCase {
 
         // Wrong IPv6 prefix — no match
         sendRequest(GET, url, parseParamData("_s=iplike==fe80:*:*:*:*:*:*:*"), 204);
+    }
+
+    /** ipInterface.ipAddress on nodes: a literal with a scope matches only that scope, one without matches every scope. */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testNodesFilteredByIpv6InterfaceAddress() throws Exception {
+        final String[] addresses = { "fe80::1%5", "fe80::1%6", "2001:db8::1" };
+        for (int i = 0; i < addresses.length; i++) {
+            sendPost("/nodes", "<node type=\"A\" label=\"ScopedNode" + i + "\" foreignSource=\"JUnit\" foreignId=\"ScopedNode" + i + "\">" +
+                    "<location>Default</location><labelSource>H</labelSource></node>", 201);
+            sendPost("/nodes/" + (i + 1) + "/ipinterfaces", "<ipInterface snmpPrimary=\"P\"><ipAddress>" + addresses[i] + "</ipAddress></ipInterface>", 201);
+        }
+
+        assertEquals(Set.of("ScopedNode0"), nodeLabels("_s=ipInterface.ipAddress==fe80::1%25255"));
+        assertEquals(Set.of("ScopedNode0", "ScopedNode1"), nodeLabels("_s=ipInterface.ipAddress==fe80::1"));
+        assertEquals(Set.of("ScopedNode2"), nodeLabels("_s=ipInterface.ipAddress==2001:db8::1"));
+        assertEquals(Set.of("ScopedNode1", "ScopedNode2"), nodeLabels("_s=ipInterface.ipAddress!=fe80::1%25255"));
+        assertEquals(Set.of("ScopedNode2"), nodeLabels("_s=ipInterface.ipAddress!=fe80::1"));
+    }
+
+    /**
+     * Patterns on ipInterface.ipAddress, and the scopes of the iplike filter. A node is listed and counted
+     * once, however many of its interfaces match, and a host name is never resolved.
+     */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testNodesFilteredByInterfaceAddressPattern() throws Exception {
+        final String[][] addresses = { { "fe80::1%5", "fe80::1%6", "10.0.0.1", "10.0.0.2" }, { "10.0.1.1", "127.0.0.1" } };
+        for (int i = 0; i < addresses.length; i++) {
+            sendPost("/nodes", "<node type=\"A\" label=\"PatternNode" + i + "\" foreignSource=\"JUnit\" foreignId=\"PatternNode" + i + "\">" +
+                    "<location>Default</location><labelSource>H</labelSource></node>", 201);
+            for (final String address : addresses[i]) {
+                sendPost("/nodes/" + (i + 1) + "/ipinterfaces", "<ipInterface snmpPrimary=\"N\"><ipAddress>" + address + "</ipAddress></ipInterface>", 201);
+            }
+        }
+
+        for (final String property : new String[] { "ipInterface.ipAddress", "iplike" }) {
+            assertEquals(Set.of("PatternNode0"), nodeLabels("_s=" + property + "==10.0.0.*"));
+            assertEquals(Set.of("PatternNode0"), nodeLabels("_s=" + property + "==10.0.0.1-2"));
+            assertEquals(Set.of("PatternNode0", "PatternNode1"), nodeLabels("_s=" + property + "==10.0.*.*"));
+            assertEquals(Set.of("PatternNode1"), nodeLabels("_s=" + property + "!=10.0.0.*"));
+            assertEquals(Set.of("PatternNode0"), nodeLabels("_s=" + property + "==fe80::1"));
+            assertEquals(Set.of("PatternNode0"), nodeLabels("_s=" + property + "==fe80::1%25256"));
+            assertEquals(Set.of("PatternNode0"), nodeLabels("_s=" + property + "==fe80:*:*:*:*:*:*:1%25256"));
+            sendRequest(GET, "/nodes", parseParamData("_s=" + property + "==fe80:*:*:*:*:*:*:1%25257"), 204);
+            sendRequest(GET, "/nodes", parseParamData("_s=" + property + "==localhost"), 204);
+        }
+    }
+
+    private Set<String> nodeLabels(final String query) throws Exception {
+        final JSONObject page = new JSONObject(sendRequest(GET, "/nodes", parseParamData(query), 200));
+        final JSONArray nodes = page.getJSONArray("node");
+        final Set<String> labels = new TreeSet<>();
+        for (int i = 0; i < nodes.length(); i++) {
+            labels.add(nodes.getJSONObject(i).getString("label"));
+        }
+        assertEquals("each node is listed once: " + query, labels.size(), nodes.length());
+        assertEquals("each node is counted once: " + query, labels.size(), page.getInt("totalCount"));
+        return labels;
     }
 
     @Test

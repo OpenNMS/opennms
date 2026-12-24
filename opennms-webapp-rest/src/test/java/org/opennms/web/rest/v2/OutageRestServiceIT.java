@@ -370,6 +370,44 @@ public class OutageRestServiceIT extends AbstractSpringJerseyRestTestCase {
                 parseParamData("_s=node.id==" + m_nodeId + ";ipInterface.ipAddress==fe80::aaaa:bbbb:cccc:dddd%25256"), 204);
     }
 
+    /** A joined address follows the root property's rule: a literal without a scope matches every scope. */
+    @Test
+    public void testOutagesFilteredByUnscopedIpv6Interface() throws Exception {
+        addOutageOn("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", "ICMP");
+
+        final JSONArray rows = new JSONObject(sendRequest(GET, "/outages",
+                parseParamData("_s=node.id==" + m_nodeId + ";ipInterface.ipAddress==fe80::aaaa:bbbb:cccc:dddd"), 200)).getJSONArray("outage");
+        assertEquals(1, rows.length());
+        assertEquals("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", rows.getJSONObject(0).getString("ipAddress"));
+
+        sendRequest(GET, "/outages",
+                parseParamData("_s=node.id==" + m_nodeId + ";ipInterface.ipAddress==fe80::aaaa:bbbb:cccc:ddd"), 204);
+
+        final JSONArray others = new JSONObject(sendRequest(GET, "/outages",
+                parseParamData("_s=node.id==" + m_nodeId + ";ipInterface.ipAddress!=fe80::aaaa:bbbb:cccc:dddd"), 200)).getJSONArray("outage");
+        assertTrue(others.length() > 0);
+        assertFalse(addressesOf(others).contains("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5"));
+    }
+
+    /** A joined address takes IPLIKE patterns, as the root properties do, and never resolves a host name. */
+    @Test
+    public void testOutagesFilteredByInterfaceAddressPattern() throws Exception {
+        addOutageOn("192.168.1.2", "ICMP");
+        addOutageOn("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", "ICMP");
+        final String property = "_s=node.id==" + m_nodeId + ";ipInterface.ipAddress";
+
+        assertEquals(Set.of("192.168.1.1", "192.168.1.2"), outageAddresses(property + "==192.168.1.*"));
+        assertEquals(Set.of("192.168.1.2"), outageAddresses(property + "==192.168.1.2-9"));
+        assertEquals(Set.of("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5"), outageAddresses(property + "!=192.168.1.*"));
+        assertEquals(Set.of("fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5"), outageAddresses(property + "==fe80:*:*:*:*:*:*:dddd%25255"));
+        sendRequest(GET, "/outages", parseParamData(property + "==fe80:*:*:*:*:*:*:dddd%25256"), 204);
+        sendRequest(GET, "/outages", parseParamData(property + "==localhost"), 204);
+    }
+
+    private Set<String> outageAddresses(final String query) throws Exception {
+        return addressesOf(new JSONObject(sendRequest(GET, "/outages", parseParamData(query), 200)).getJSONArray("outage"));
+    }
+
     // TODO Needs some work
     @Test
     public void testOutages() throws Exception {

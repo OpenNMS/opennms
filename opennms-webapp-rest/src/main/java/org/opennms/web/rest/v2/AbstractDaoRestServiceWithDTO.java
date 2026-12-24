@@ -154,6 +154,12 @@ public abstract class AbstractDaoRestServiceWithDTO<T,D,Q,K extends Serializable
             ISO-8601, for example `2026-08-01T00:00:00.000-0400`, even though they are returned \
             as epoch milliseconds in JSON.
 
+            An IP address property takes a literal address, or an IPLIKE pattern such as \
+            `192.168.*.*`, `10.0.0.1-5` or `fe80:*:*:*:*:*:*:1`. An IPv6 address with a scope matches \
+            only that scope, and one without matches every scope: `fe80::1` also finds `fe80::1%5`. \
+            Send the scope's `%` FIQL-encoded, as `%25` (`%2525` once the query string is encoded). \
+            A host name is not resolved, and matches nothing.
+
             An expression that cannot be parsed, or that names a property the underlying query \
             cannot resolve, is answered with 500 and a `text/plain` message.""";
 

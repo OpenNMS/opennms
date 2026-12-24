@@ -21,11 +21,9 @@
  */
 package org.opennms.web.rest.support;
 
-import java.net.InetAddress;
 import java.util.Date;
 import java.util.function.Function;
 
-import org.opennms.core.utils.InetAddressUtils;
 
 /**
  * This class is used to override {@link #toString()} on several
@@ -92,22 +90,6 @@ public abstract class CriteriaValueConverters {
         @Override
         public String toString() {
             return "FLOAT_CONVERTER";
-        }
-    };
-
-    public static final Function<String,InetAddress> INET_ADDRESS_CONVERTER = new Function<String,InetAddress>() {
-        @Override
-        public InetAddress apply(String t) {
-            return InetAddressUtils.addr(t);
-        }
-
-        /**
-         * Override {@link #toString()} on this functional interface
-         * to make it identifiable inside a debugger.
-         */
-        @Override
-        public String toString() {
-            return "INET_ADDRESS_CONVERTER";
         }
     };
 
