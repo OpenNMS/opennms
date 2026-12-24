@@ -183,6 +183,21 @@ public class HaStartupCoordinatorTest {
     }
 
     @Test
+    public void configReloadAppliesAddedSyncRoot() throws Exception {
+        HaConfiguration original = primaryConfig();
+        original.setSyncRoots(List.of("etc"));
+        HaStartupCoordinator coord = createCoordinator(original, mockDbFactory);
+
+        HaConfiguration updated = copyOf(original);
+        updated.setSyncRoots(List.of("etc", "deploy"));
+
+        coord.applyConfigReload(updated);
+
+        assertEquals("an added sync root must take effect without a restart",
+                List.of("etc", "deploy"), coord.getConfig().getSyncRoots());
+    }
+
+    @Test
     public void configReloadAppliesHeartbeatIntervalChange() throws Exception {
         HaConfiguration original = primaryConfig();
         original.setHeartbeatIntervalSeconds(10);
@@ -940,6 +955,20 @@ public class HaStartupCoordinatorTest {
     }
 
     @Test
+    public void promotionClearsTheLastSyncError() throws Exception {
+        when(mockRs.next()).thenReturn(true);
+        when(mockRs.getString(1)).thenReturn(HaInstanceState.STANDBY.name());
+
+        HaStartupCoordinator coord = createCoordinator(secondaryConfig(), mockDbFactory);
+        setStaticInstance(coord);
+
+        assertTrue(coord.doAwaitReadyToStart());
+
+        verify(mockConn).prepareStatement(matches(
+                "UPDATE ha_instance_status SET current_state = .*last_sync_error = NULL.*"));
+    }
+
+    @Test
     public void promotionRequiresThePersistedActiveWrite() throws Exception {
         // The PRIMARY is provably stale, but the ACTIVE state write fails —
         // first with an exception, then matching zero rows. Neither may start
@@ -1372,6 +1401,8 @@ public class HaStartupCoordinatorTest {
         c.setPartnerRestUrl(src.getPartnerRestUrl());
         c.setSyncUsername(src.getSyncUsername());
         c.setSyncPassword(src.getSyncPassword());
+        c.setSyncRoots(src.getSyncRoots());
+        c.setSyncExcludes(src.getSyncExcludes());
         return c;
     }
 
