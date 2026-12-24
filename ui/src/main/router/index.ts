@@ -127,10 +127,10 @@ const router = createRouter({
     },
     {
       path: '/admin/applications',
-      name: 'Manage Applications',
-      meta: { title: 'Manage Applications' },
+      name: 'Manage Service Groups',
+      meta: { title: 'Manage Service Groups' },
       component: () => import('@/containers/ManageApplications.vue'),
-      beforeEnter: requireRole('adminRole', 'Must be admin to manage applications.')
+      beforeEnter: requireRole('adminRole', 'Must be admin to manage service groups.')
     },
     // redirects from the old page routes
     {

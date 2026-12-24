@@ -37,7 +37,7 @@ const emit = defineEmits<{
 const perspectiveLine = computed(() => {
   const apps = props.summary?.applications
   if (apps === null || apps === undefined) {
-    return 'Removed as a perspective from any application that used it.'
+    return 'Removed as a perspective from any service group that used it.'
   }
   return apps.length ? `Removed as a perspective from: ${apps.map(app => app.name).join(', ')}` : 'Was not used as a perspective.'
 })

@@ -1,7 +1,7 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { nextTick } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import GroupsTable from '@/components/ManageGroups/GroupsTable.vue'
 import GroupEditorPanel from '@/components/ManageGroups/GroupEditorPanel.vue'
@@ -34,7 +34,6 @@ const spinner = vi.hoisted(() => ({ startSpinner: vi.fn(), stopSpinner: vi.fn() 
 vi.mock('@/composables/useSpinner', () => ({ default: () => spinner }))
 
 // the dialogs are teleported to the body; unmount each one, or a later test can find an earlier test's dialog
-enableAutoUnmount(afterEach)
 
 const group = { name: 'Ops', users: [], version: 3 }
 

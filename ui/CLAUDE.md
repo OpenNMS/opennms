@@ -141,6 +141,10 @@ Vitest + Happy-DOM + `@vue/test-utils` + `@pinia/testing`. Tests live in `tests/
 - When the code under test is expected to log (a failure path), spy on it in that test, not in a `beforeEach` that mutes the whole file, and assert it: `const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})` … `expect(consoleError).toHaveBeenCalled()`, with `afterEach(() => { vi.restoreAllMocks() })` in the file, so a failed assertion can't leave the console muted. For an expected `console.warn` from app code, use `muteAppWarnings()` from `tests/vueWarnings.ts`, not `mockImplementation`: a bare mock replaces the setup file's wrapper and turns the Vue-warning check off for that test.
 - Vitest 4.1+ detects when an AI agent runs it and hides console output from passing tests, so a plain `pnpm test` looks quiet even when it isn't. Check with `pnpm test --reporter=default --silent=false`.
 
+### End-to-end tests
+
+Playwright tests for these pages live in `/e2e`, outside this workspace; see `e2e/README.md`. They run in a real browser against a real OpenNMS in Docker, so they catch what Vitest can't: routing, PrimeVue behaviour in a browser, and the contract with the REST API. Test a component's logic and states in Vitest; add an e2e test when the behaviour depends on the browser or the backend. Both find elements by the same `data-test` attributes, so keep them stable.
+
 ### Key directories
 
 - `src/components/` — reusable components (organized by feature)

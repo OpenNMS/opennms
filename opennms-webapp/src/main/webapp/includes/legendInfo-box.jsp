@@ -34,10 +34,10 @@
 <jsp:directive.include file="/includes/bootstrap.jsp" />
 
 <p>
-Each status cell is an intersection of a Location and Application
+Each status cell is an intersection of a Location and Service Group
 </p>
 <p>
-An Application is defined by a subset of the set of IP based services created in OpenNMS
+A Service Group is defined by a subset of the set of IP based services created in OpenNMS
 </p>
 <p>
 A Location is an arbitrary entity defined through configuration by the OpenNMS user

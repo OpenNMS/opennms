@@ -20,17 +20,16 @@
 /// License.
 ///
 
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { OnmsSelect } from '@opennms/onms-ui'
 import PrimeVue from 'primevue/config'
 import { nextTick } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import OnCallDayEntryDialog from '@/components/OnCallRoles/OnCallDayEntryDialog.vue'
 import { datePicker, pickDate } from '../../utils'
 
 // the dialog is teleported to the body
-enableAutoUnmount(afterEach)
 
 describe('OnCallDayEntryDialog', () => {
   const mountDialog = () => mount(OnCallDayEntryDialog, {

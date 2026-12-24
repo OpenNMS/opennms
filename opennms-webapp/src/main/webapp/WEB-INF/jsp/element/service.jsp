@@ -364,7 +364,7 @@ function doDelete() {
               if (!util.getAllPerspectives().isEmpty()) {
             %>
             <div class="card">
-              <div class="card-header"><span>Application Perspective Monitoring</span></div>
+              <div class="card-header"><span>Perspective Polling</span></div>
               <table class="table table-sm severity">
                 <tr>
                   <th>Perspective</th>

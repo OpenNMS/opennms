@@ -21,11 +21,10 @@
 ///
 
 import useVisiblePolling from '@/composables/useVisiblePolling'
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
 
-enableAutoUnmount(afterEach)
 
 const INTERVAL = 60_000
 

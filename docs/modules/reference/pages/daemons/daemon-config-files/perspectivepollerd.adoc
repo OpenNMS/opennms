@@ -1,9 +1,9 @@
 
 [[ref-daemon-config-files-perspectivepoller]]
 = PerspectivePoller
-:description: Learn about the PerspectivePoller in OpenNMS {page-component-title}, which queries aggregated percentage availability for a given specific application and its services.
+:description: Learn about the PerspectivePoller in OpenNMS {page-component-title}, which queries aggregated percentage availability for a given service group and its services.
 
-Queries aggregated percentage availability for a given specific application and its services, as part of xref:operation:deep-dive/service-assurance/application-perspective-monitoring/introduction.adoc[Application Perspective Monitoring].
+Queries aggregated percentage availability for a given service group and its services, as part of xref:operation:deep-dive/service-assurance/perspective-polling/introduction.adoc[perspective polling].
 
 .PerspectivePoller log file overview
 [options="header"]

@@ -26,7 +26,7 @@ overrides:
 
 patchedDependencies:
   primevue@4.5.5:
-    hash: b57f20c9405bdd95bd746bb0510722f26934054eccdd7f0ac11d1936ba90c6e6
+    hash: 39005aaeb0aa4a420bf68509f0451fb71829090fbcafa47503cb1f01d6a7e14e
     path: patches/primevue@4.5.5.patch
 
 importers:
@@ -134,7 +134,7 @@ importers:
         version: 7.0.0
       primevue:
         specifier: ^4.5.4
-        version: 4.5.5(patch_hash=b57f20c9405bdd95bd746bb0510722f26934054eccdd7f0ac11d1936ba90c6e6)(vue@3.5.46(typescript@5.9.3))
+        version: 4.5.5(patch_hash=39005aaeb0aa4a420bf68509f0451fb71829090fbcafa47503cb1f01d6a7e14e)(vue@3.5.46(typescript@5.9.3))
       rapidoc:
         specifier: ^15.0.0
         version: 15.0.0
@@ -252,7 +252,7 @@ importers:
     dependencies:
       primevue:
         specifier: ^4.5.0
-        version: 4.5.5(patch_hash=b57f20c9405bdd95bd746bb0510722f26934054eccdd7f0ac11d1936ba90c6e6)(vue@3.5.46(typescript@5.9.3))
+        version: 4.5.5(patch_hash=39005aaeb0aa4a420bf68509f0451fb71829090fbcafa47503cb1f01d6a7e14e)(vue@3.5.46(typescript@5.9.3))
       vue:
         specifier: ^3.5.0
         version: 3.5.46(typescript@5.9.3)
@@ -4399,7 +4399,7 @@ snapshots:
 
   primeicons@7.0.0: {}
 
-  primevue@4.5.5(patch_hash=b57f20c9405bdd95bd746bb0510722f26934054eccdd7f0ac11d1936ba90c6e6)(vue@3.5.46(typescript@5.9.3)):
+  primevue@4.5.5(patch_hash=39005aaeb0aa4a420bf68509f0451fb71829090fbcafa47503cb1f01d6a7e14e)(vue@3.5.46(typescript@5.9.3)):
     dependencies:
       '@primeuix/styled': 0.7.4
       '@primeuix/styles': 2.0.3

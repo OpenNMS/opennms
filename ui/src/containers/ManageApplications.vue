@@ -1,8 +1,8 @@
 <template>
   <div class="manage-applications-container">
     <PageHeader
-      title="Manage Applications"
-      subtitle="Group monitored services into applications and choose where the perspective poller checks them from."
+      title="Manage Service Groups"
+      subtitle="Group monitored services into service groups and choose where the perspective poller checks them from."
       flush
     />
     <ApplicationsTable />
@@ -20,7 +20,7 @@ import { useApplicationAdminStore } from '@/stores/applicationAdminStore'
 
 const store = useApplicationAdminStore()
 
-providePageHelp({ title: 'Applications', component: markRaw(ApplicationsAbout) })
+providePageHelp({ title: 'Service Groups', component: markRaw(ApplicationsAbout) })
 
 onMounted(() => {
   store.getApplications()

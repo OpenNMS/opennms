@@ -28,7 +28,7 @@ import Group from '@opennms/onms-ui/icons/action/Group.vue'
 import Person from '@opennms/onms-ui/icons/action/Person.vue'
 import ViewDetails from '@opennms/onms-ui/icons/action/ViewDetails.vue'
 import { createTestingPinia } from '@pinia/testing'
-import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw, nextTick } from 'vue'
@@ -45,7 +45,6 @@ const counts = (overrides: Partial<NodeNotificationStatus> = {}): NodeNotificati
   ({ user: 'admin', yourOutstanding: 2, allOutstanding: 5, total: 40, ...overrides })
 
 // Every test moves the one shared route; a box left mounted from an earlier test would follow it.
-enableAutoUnmount(afterEach)
 
 const links = [
   ['your-outstanding-notifications-link', 'yourOutstanding', 'View your outstanding notifications for this node', Person, '2'],

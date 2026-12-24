@@ -73,7 +73,7 @@ Many of the properties here are documented with much greater detail in their rel
 
 | `opennms.applicationsWithProblems.show`
 | true
-| If `true` display the "Applications with Pending Alarms" box on the front page in the OpenNMS web UI
+| If `true` display the "Service Groups with Pending Alarms" box on the front page in the OpenNMS web UI
 
 | `opennms.assets.allowHtmlFields`
 | `null`

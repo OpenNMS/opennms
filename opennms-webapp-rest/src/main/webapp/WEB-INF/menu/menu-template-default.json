@@ -100,7 +100,7 @@
         },
         {
           "id": "applications",
-          "name": "Applications",
+          "name": "Service Groups",
           "url": "application/index.jsp",
           "roles": null
         },
@@ -290,7 +290,7 @@
         },
         {
           "id": "manageApplications",
-          "name": "Manage Applications",
+          "name": "Manage Service Groups",
           "url": "ui/index.html#/admin/applications",
           "roles": ["ROLE_ADMIN"]
         }

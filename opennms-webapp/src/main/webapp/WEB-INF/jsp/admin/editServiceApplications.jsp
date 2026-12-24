@@ -30,7 +30,7 @@
 <% Bootstrap.with(pageContext)
           .headTitle("Category")
           .breadcrumb("Admin", "admin/index.jsp")
-          .breadcrumb("Application", "admin/applications.htm")
+          .breadcrumb("Service Groups", "admin/applications.htm")
           .breadcrumb("Show")
           .build(request);
 %>
@@ -44,18 +44,18 @@
   <div class="col-md-12">
     <div class="card">
       <div class="card-header">
-        <span>Edit applications on ${fn:escapeXml(model.service.serviceName)}</span>
+        <span>Edit service groups on ${fn:escapeXml(model.service.serviceName)}</span>
       </div>
       <div class="card-body">
         <p>
         Service <a href="<c:url value='element/service.jsp?ifserviceid=${model.service.id}'/>">${fn:escapeXml(model.service.serviceName)}</a>
         on interface <a href="<c:url value='${ElementConstants.IP_INTERFACE_BY_ID_URI}${model.service.ipInterface.id}'/>">${model.service.ipAddressAsString}</a>
         of node <a href="<c:url value='${ElementConstants.NODE_DETAILS_URI}${model.service.ipInterface.node.id}'/>">${fn:escapeXml(model.service.ipInterface.node.label)}</a>
-        (node ID: ${model.service.ipInterface.node.id}) has ${fn:length(model.service.applications)} applications.
+        (node ID: ${model.service.ipInterface.node.id}) has ${fn:length(model.service.applications)} service groups.
         </p>
         <div class="row">
           <div class="col-md-5">
-            <label>Available applications</label>
+            <label>Available service groups</label>
             <select name="toAdd" size="20" class="form-control" multiple>
               <c:forEach items="${model.applications}" var="application">
                 <option value="${application.id}">${fn:escapeXml(application.name)}</option>
@@ -67,7 +67,7 @@
             <input type="submit" name="action" class="btn btn-secondary" value="Add &#155;&#155;"/>
           </div> <!-- column -->
           <div class="col-md-5">
-            <label>Applications on service</label>
+            <label>Service groups on service</label>
             <select name="toDelete" size="20" class="form-control" multiple>
               <c:forEach items="${model.sortedApplications}" var="application">
                 <option value="${application.id}">${fn:escapeXml(application.name)}</option>

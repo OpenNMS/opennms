@@ -1,0 +1,35 @@
+{
+  "name": "@opennms/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Playwright end-to-end tests for the OpenNMS Vue UI",
+  "scripts": {
+    "preinstall": "npx only-allow pnpm",
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "stack:up": "scripts/stack.sh up",
+    "stack:down": "scripts/stack.sh down",
+    "stack:status": "scripts/stack.sh status",
+    "stack:logs": "scripts/stack.sh logs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.1",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@types/node": "^22",
+    "eslint": "^10.4.1",
+    "eslint-plugin-playwright": "^2.12.3",
+    "globals": "^17.6.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.61.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "packageManager": "pnpm@10.33.0"
+}

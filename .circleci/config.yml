@@ -84,12 +84,17 @@ workflows:
       - trigger-path-filtering:
           base-revision: << pipeline.git.branch >>
           mapping: |
-            ((?!docs/).)*     trigger-build       true
+            (?!docs/).*       trigger-build       true
             docs/.*           trigger-docs        true
             ui/.*             trigger-ui          true
+            e2e/.*            trigger-ui          true
             .circleci/.*      trigger-build       true
             .circleci/main/jobs/build/build-docs.yml trigger-docs        true
             .circleci/main/jobs/build/build-ui.yml trigger-ui        true
+            .circleci/main/jobs/tests/e2e/.* trigger-ui        true
+            .circleci/main/commands/executions/run-e2e-tests.yml trigger-ui        true
+            .circleci/scripts/e2e.sh trigger-ui        true
+            .circleci/pyscripts/library/e2e_selection.py trigger-ui        true
             antora-playbook-local.yml      trigger-docs        true
             Makefile                       trigger-docs        true
 
@@ -167,6 +172,11 @@ jobs:
             echo Coverage API: << pipeline.parameters.trigger-coverage-api >>
             echo Prebuild: << pipeline.parameters.trigger-prebuild >>
             echo Automation: << pipeline.parameters.trigger-automation >>
+      - run:
+          name: Test the CI scripts
+          command: |
+            .circleci/scripts/e2e.sh self-test
+            cd .circleci/pyscripts && python3 -m unittest discover -s tests
       - run:
           name: Process Generate
           environment:

@@ -183,13 +183,13 @@ public class ApplicationRestService extends AbstractDaoRestService<OnmsApplicati
     public Response doCreate(final SecurityContext securityContext, final UriInfo uriInfo, final OnmsApplication object) {
         final String name = object == null || object.getName() == null ? "" : object.getName().trim();
         if (name.isEmpty()) {
-            return badRequest("An application name is required.");
+            return badRequest("A service group name is required.");
         }
         if (name.length() > MAX_NAME_LENGTH) {
-            return badRequest("The application name cannot be longer than " + MAX_NAME_LENGTH + " characters.");
+            return badRequest("The service group name cannot be longer than " + MAX_NAME_LENGTH + " characters.");
         }
         if (getDao().findByName(name) != null) {
-            return badRequest("An application named " + name + " already exists.");
+            return badRequest("A service group named " + name + " already exists.");
         }
         object.setName(name);
         final Integer id = getDao().save(object);
@@ -402,7 +402,7 @@ public class ApplicationRestService extends AbstractDaoRestService<OnmsApplicati
                     The name is missing, longer than 32 characters, or already taken. The body is a `text/plain` message saying which.""",
                     content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = """
-                            An application named Review Reporting already exists.""")))
+                            A service group named Review Reporting already exists.""")))
     })
     public Response create(final SecurityContext securityContext, final UriInfo uriInfo,
             @RequestBody(description = """
@@ -652,7 +652,7 @@ public class ApplicationRestService extends AbstractDaoRestService<OnmsApplicati
             }
             if (update.getRevision() != null && !update.getRevision().equals(revision(application))) {
                 return Response.status(Response.Status.CONFLICT).type(MediaType.TEXT_PLAIN)
-                        .entity("Application " + application.getName() + " was changed by someone else after you opened it. Reopen it to see the current members.")
+                        .entity("Service group " + application.getName() + " was changed by someone else after you opened it. Reopen it to see the current members.")
                         .build();
             }
 
@@ -832,6 +832,6 @@ public class ApplicationRestService extends AbstractDaoRestService<OnmsApplicati
     }
 
     private static Response notFound(final Integer id) {
-        return Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_PLAIN).entity("Application " + id + " was not found.").build();
+        return Response.status(Response.Status.NOT_FOUND).type(MediaType.TEXT_PLAIN).entity("Service group " + id + " was not found.").build();
     }
 }
