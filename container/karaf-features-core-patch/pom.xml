@@ -41,17 +41,15 @@
         Filed upstream as https://github.com/apache/karaf/issues/2808 . Should Apache
         Karaf fix this, this patch can be dropped once that fixed version is picked up.
 
-        2) org.apache.karaf.features.core embeds its own, unrelocated private copy of
-        jackson-core, jackson-databind and jackson-annotations (2.20.1 in Karaf 4.4.9). That
-        copy is affected by CVE-2026-68494, CVE-2026-89425 (jackson-core) and CVE-2026-54512,
-        CVE-2026-54513, CVE-2026-68497, CVE-2026-91776, CVE-2026-91777 (jackson-databind),
-        which are only fixed as of Jackson 2.22.3. Since the classes are embedded in the
-        bundle, neither jackson2Version, blacklisting nor etc/overrides.properties reach
-        them; Karaf 4.4.11 (2.21.2) and 4.4.12 (2.22.2) still embed affected versions.
+        2) org.apache.karaf.features.core embeds a private copy of jackson-core,
+        jackson-databind and jackson-annotations. Karaf 4.4.13 embeds Jackson 2.23.0. That
+        version is affected by CVE-2026-142547 (jackson-core) and by CVE-2026-142546,
+        CVE-2026-142548 and CVE-2026-150521 (jackson-databind). Jackson 2.23.1 fixes them.
+        The jackson2Version property, blacklisting and etc/overrides.properties have no
+        effect on classes that are embedded in the bundle.
 
-        So the embedded Jackson classes are replaced by ${jackson2Version}. This patch can
-        be dropped once karafVersion points to a release whose features.core embeds
-        Jackson 2.22.3 or newer (Karaf 4.4.13 embeds 2.23.0).
+        So the embedded Jackson classes are replaced by ${jackson2Version}. Drop this patch
+        when Karaf embeds a Jackson version equal to or later than jackson2Version.
 
         The module can be deleted once both patches are obsolete. Note that the patched
         bundle is deliberately NOT installed over
