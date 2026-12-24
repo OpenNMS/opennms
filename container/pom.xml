@@ -10,7 +10,7 @@
   <packaging>pom</packaging>
   <name>OpenNMS :: OSGi Container</name>
   <modules>
-    <!-- these must come before "karaf" and "shared": they patch Karaf bundles
+    <!-- must come before "karaf" and "shared": it patches a Karaf bundle that
          both assemblies pull into their system/ directory -->
     <module>branding</module>
     <module>features</module>

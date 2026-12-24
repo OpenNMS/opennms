@@ -1902,7 +1902,7 @@
     <jnaVersion>5.16.0</jnaVersion>
     <jnrVersion>3.1.17</jnrVersion>
     <jodaTimeVersion>2.12.5</jodaTimeVersion>
-    <jolokiaVersion>1.7.2</jolokiaVersion>
+    <jolokiaVersion>1.7.3</jolokiaVersion>
     <jose4jVersion>0.9.6</jose4jVersion>
     <jqwikVersion>1.6.5</jqwikVersion>
     <jrrdVersion>1.1.0</jrrdVersion>
