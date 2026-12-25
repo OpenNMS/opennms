@@ -92,6 +92,7 @@
                         <bundle>mvn:org.ops4j.pax.logging/pax-logging-logback/${paxLoggingVersion}</bundle>
 
                         <!-- override for security (see etc/overrides.properties) -->
+                        <bundle>mvn:org.apache.felix/org.apache.felix.fileinstall/${felixFileinstallVersion}</bundle>
                         <bundle>mvn:com.fasterxml.jackson.core/jackson-annotations/${jackson2AnnotationsVersion}</bundle>
                         <bundle>mvn:com.fasterxml.jackson.core/jackson-core/${jackson2Version}</bundle>
                         <bundle>mvn:com.fasterxml.jackson.core/jackson-databind/${jackson2Version}</bundle>
