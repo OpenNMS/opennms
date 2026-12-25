@@ -21,6 +21,10 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.adapter;
 
+import org.opennms.netmgt.telemetry.protocols.bmp.adapter.openbmp.proto.records.L3VpnPrefix;
+import com.google.common.primitives.Ints;
+import java.net.InetAddress;
+import java.net.Inet4Address;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.repeatRemaining;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.skip;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint16;
@@ -188,7 +192,8 @@ public class BmpAdapterCommon {
         }
 
         final String collectorHashId = Record.hash(messageLog.getSystemId());
-        final String routerHashId = Record.hash(messageLog.getSourceAddress());
+        // The same address may be in use at several locations
+        final String routerHashId = Record.hash(messageLog.getLocation(), messageLog.getSourceAddress());
         final Context context = new Context(messageLog.getSystemId(),
                 collectorHashId,
                 routerHashId,
@@ -263,7 +268,7 @@ public class BmpAdapterCommon {
         final Router router = new Router();
         router.action = Router.Action.INIT;
         router.sequence = sequence.getAndIncrement();
-        router.name = initiation.getSysName() != null
+        router.name = !Strings.isNullOrEmpty(initiation.getSysName())
                 ? initiation.getSysName()
                 : initiation.getHostname();
         router.hash = context.routerHashId;
@@ -331,17 +336,15 @@ public class BmpAdapterCommon {
         peer.sequence = sequence.getAndIncrement();
         peer.name = !Strings.isNullOrEmpty(bgpPeer.getHostname())
                 ? bgpPeer.getHostname()
-                : addressAsStr(bgpPeer.getAddress());
-        peer.hash = Record.hash(bgpPeer.getAddress(),
-                bgpPeer.getDistinguisher(),
-                context.routerHashId);
+                : InetAddressUtils.str(peerAddress(bgpPeer));
+        peer.hash = peerHash(bgpPeer, context.getRouterHash());
         peer.routerHash = context.routerHashId;
         peer.remoteBgpId = address(peerUp.getRecvMsg().getId());
         peer.routerIp = context.sourceAddress;
         peer.timestamp = timestamp(bgpPeer.getTimestamp());
         peer.remoteAsn = uint32(peerUp.getRecvMsg().getAs());
-        peer.remoteIp = address(bgpPeer.getAddress());
-        peer.peerRd = asAttr((int) bgpPeer.getDistinguisher());
+        peer.remoteIp = peerAddress(bgpPeer);
+        peer.peerRd = distinguisher(bgpPeer.getDistinguisher());
         peer.remotePort = peerUp.getRemotePort();
         peer.localAsn = uint32(peerUp.getSendMsg().getAs());
         peer.localIp = address(peerUp.getLocalAddress());
@@ -358,7 +361,7 @@ public class BmpAdapterCommon {
         peer.errorText = null;
         peer.l3vpn = bgpPeer.getType() == Transport.Peer.Type.RD_INSTANCE;
         peer.prePolicy = bgpPeer.hasPeerFlags() && bgpPeer.getPeerFlags().getPolicy() == Transport.Peer.PeerFlags.Policy.PRE_POLICY;
-        peer.ipv4 = isV4(bgpPeer.getAddress());
+        peer.ipv4 = (peerAddress(bgpPeer) instanceof Inet4Address);
         peer.locRib = bgpPeer.getType() == Transport.Peer.Type.LOC_RIB_INSTANCE;
         peer.locRibFiltered = bgpPeer.hasLocRibFlags() && bgpPeer.getLocRibFlags().getFiltered();
         peer.tableName = peerUp.getTableName();
@@ -378,17 +381,15 @@ public class BmpAdapterCommon {
         peer.sequence = sequence.getAndIncrement();
         peer.name = !Strings.isNullOrEmpty(bgpPeer.getHostname())
                 ? bgpPeer.getHostname()
-                : addressAsStr(bgpPeer.getAddress());
-        peer.hash = Record.hash(bgpPeer.getAddress(),
-                bgpPeer.getDistinguisher(),
-                context.routerHashId);
+                : InetAddressUtils.str(peerAddress(bgpPeer));
+        peer.hash = peerHash(bgpPeer, context.getRouterHash());
         peer.routerHash = context.routerHashId;
         peer.remoteBgpId = address(bgpPeer.getId());
         peer.routerIp = context.sourceAddress;
         peer.timestamp = timestamp(bgpPeer.getTimestamp());
         peer.remoteAsn = uint32(bgpPeer.getAs());
-        peer.remoteIp = address(bgpPeer.getAddress());
-        peer.peerRd = asAttr((int) bgpPeer.getDistinguisher());
+        peer.remoteIp = peerAddress(bgpPeer);
+        peer.peerRd = distinguisher(bgpPeer.getDistinguisher());
         peer.remotePort = null;
         peer.localAsn = null;
         peer.localIp = null;
@@ -399,14 +400,14 @@ public class BmpAdapterCommon {
         peer.receivedCapabilities = null;
         peer.remoteHolddown = null;
         peer.advertisedHolddown = null;
-        peer.bmpReason = peerDown.getReasonCase().getNumber() - 1;
+        peer.bmpReason = bmpReason(peerDown.getReasonCase());
 
-        switch (peerDown.getReasonCase().getNumber()) {
-            case 2:
+        switch (peerDown.getReasonCase()) {
+            case LOCAL_BGP_NOTIFICATION:
                 peer.bgpErrorCode = peerDown.getLocalBgpNotification().getCode();
                 peer.bgpErrorSubcode = peerDown.getLocalBgpNotification().getSubcode();
                 break;
-            case 4:
+            case REMOTE_BGP_NOTIFICATION:
                 peer.bgpErrorCode = peerDown.getRemoteBgpNotification().getCode();
                 peer.bgpErrorSubcode = peerDown.getRemoteBgpNotification().getSubcode();
                 break;
@@ -421,7 +422,7 @@ public class BmpAdapterCommon {
 
         peer.l3vpn = bgpPeer.getType() == Transport.Peer.Type.RD_INSTANCE;
         peer.prePolicy = bgpPeer.hasPeerFlags() && bgpPeer.getPeerFlags().getPolicy() == Transport.Peer.PeerFlags.Policy.PRE_POLICY;
-        peer.ipv4 = isV4(bgpPeer.getAddress());
+        peer.ipv4 = (peerAddress(bgpPeer) instanceof Inet4Address);
         peer.locRib = bgpPeer.getType() == Transport.Peer.Type.LOC_RIB_INSTANCE;
         peer.locRibFiltered = bgpPeer.hasLocRibFlags() && bgpPeer.getLocRibFlags().getFiltered();
         peer.tableName = "";
@@ -439,10 +440,10 @@ public class BmpAdapterCommon {
         final Stat stat = new Stat();
         stat.action = Stat.Action.ADD;
         stat.sequence = sequence.getAndIncrement();
-        stat.routerHash = Record.hash(context.sourceAddress.getHostAddress(), context.collectorHashId);
+        stat.routerHash = context.getRouterHash();
         stat.routerIp = context.sourceAddress;
-        stat.peerHash = Record.hash(peer.getAddress(), peer.getDistinguisher(), stat.routerHash);
-        stat.peerIp = address(peer.getAddress());
+        stat.peerHash = peerHash(peer, stat.routerHash);
+        stat.peerIp = peerAddress(peer);
         stat.peerAsn = uint32(peer.getAs());
         stat.timestamp = timestamp(peer.getTimestamp());
         stat.prefixesRejected = statisticsReport.getRejected().getCount();
@@ -468,8 +469,8 @@ public class BmpAdapterCommon {
         baseAttr.sequence = sequence.getAndIncrement();
         baseAttr.routerHash = context.getRouterHash();
         baseAttr.routerIp = context.sourceAddress;
-        baseAttr.peerHash = Record.hash(peer.getAddress(), peer.getDistinguisher(), baseAttr.routerHash);
-        baseAttr.peerIp = address(peer.getAddress());
+        baseAttr.peerHash = peerHash(peer, baseAttr.routerHash);
+        baseAttr.peerIp = peerAddress(peer);
         baseAttr.peerAsn = uint32(peer.getAs());
         baseAttr.timestamp = context.timestamp;
 
@@ -486,20 +487,34 @@ public class BmpAdapterCommon {
                     final StringBuilder asPath = new StringBuilder();
 
                     asPathAttr.getAsPath().getSegmentsList().forEach(segment -> {
-                        if (Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.AS_SET.equals(segment.getType())) {
-                            asPath.append("{");
+                        final boolean confederation;
+                        final String open, close;
+                        switch (segment.getType()) {
+                            case AS_SET:
+                                confederation = false; open = "{"; close = "}";
+                                break;
+                            case AS_CONFED_SEQUENCE:
+                                confederation = true; open = "("; close = ")";
+                                break;
+                            case AS_CONFED_SET:
+                                confederation = true; open = "["; close = "]";
+                                break;
+                            default:
+                                confederation = false; open = ""; close = "";
+                                break;
                         }
+                        asPath.append(open);
                         segment.getPathsList().forEach(segmentPath -> {
-                            asPath.append(segmentPath);
+                            asPath.append(uint32(segmentPath));
                             asPath.append(" ");
-                            baseAttr.asPathCount++;
-                            baseAttr.originAs = uint32(segmentPath);
+                            // Confederation members are neither part of the path length nor an origin
+                            if (!confederation) {
+                                baseAttr.asPathCount++;
+                                baseAttr.originAs = uint32(segmentPath);
+                            }
                         });
-                        if (Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.AS_SET.equals(segment.getType())) {
-                            asPath.append("}");
-                        }
+                        asPath.append(close);
                     });
-
                     return asPath.toString();
                 })
                 .orElse("");
@@ -511,6 +526,17 @@ public class BmpAdapterCommon {
                     baseAttr.nextHop = address(nextHop);
                     baseAttr.nextHopIpv4 = isV4(nextHop);
                 });
+        if (baseAttr.nextHop == null) {
+            // Routes of other families than IPv4 unicast carry their next hop in MP_REACH
+            routeMonitoring.getAttributesList().stream()
+                    .filter(attr -> attr.hasMpReachNrli() && attr.getMpReachNrli().hasNextHop())
+                    .map(attr -> attr.getMpReachNrli().getNextHop())
+                    .findFirst()
+                    .ifPresent(nextHop -> {
+                        baseAttr.nextHop = address(nextHop);
+                        baseAttr.nextHopIpv4 = isV4(nextHop);
+                    });
+        }
 
         // Derive the Multi Exit Discriminator (MED) from the path attributes (lower values are preferred)
         getPathAttributeOfType(routeMonitoring, Transport.RouteMonitoringPacket.PathAttribute.ValueCase.MULTI_EXIT_DISC)
@@ -531,12 +557,12 @@ public class BmpAdapterCommon {
         getPathAttributeOfType(routeMonitoring, Transport.RouteMonitoringPacket.PathAttribute.ValueCase.AGGREGATOR)
                 .map(Transport.RouteMonitoringPacket.PathAttribute::getAggregator)
                 .ifPresent(agg -> {
-                    baseAttr.aggregator = String.format("%d %s", agg.getAs(), BmpAdapterTools.addressAsStr(agg.getAddress()));
+                    baseAttr.aggregator = String.format("%d %s", uint32(agg.getAs()), BmpAdapterTools.addressAsStr(agg.getAddress()));
                 });
 
         // Derive the community list from the path attributes
-        baseAttr.communityList = getPathAttributesOfType(routeMonitoring, Transport.RouteMonitoringPacket.PathAttribute.ValueCase.COMMUNITY)
-                .map(Transport.RouteMonitoringPacket.PathAttribute::getCommunity)
+        baseAttr.communityList = getPathAttributesOfType(routeMonitoring, Transport.RouteMonitoringPacket.PathAttribute.ValueCase.COMMUNITIES)
+                .flatMap(attr -> attr.getCommunities().getCommunitiesList().stream())
                 .map(BmpAdapterTools::asAttr)
                 .collect(Collectors.joining(" "));
 
@@ -579,7 +605,7 @@ public class BmpAdapterCommon {
         getPathAttributeOfType(routeMonitoring, Transport.RouteMonitoringPacket.PathAttribute.ValueCase.ORIGINATOR_ID)
                 .map(Transport.RouteMonitoringPacket.PathAttribute::getOriginatorId)
                 .ifPresent(originatorId -> {
-                    baseAttr.originatorId = Long.toString(uint32(originatorId));
+                    baseAttr.originatorId = InetAddressUtils.str(InetAddressUtils.getInetAddress(Ints.toByteArray(originatorId)));
                 });
 
         // Set the atomic flag is the atomic aggregate path attribute is present
@@ -603,16 +629,25 @@ public class BmpAdapterCommon {
     private static UnicastPrefix toUnicastPrefixRecord(final Transport.RouteMonitoringPacket routeMonitoring,
                                                 final Transport.RouteMonitoringPacket.Route route,
                                                 final BaseAttribute baseAttr,
+                                                final boolean vpn,
                                                 final Context context,
                                                 final AtomicLong sequence) {
         final Transport.Peer peer = routeMonitoring.getPeer();
 
-        final UnicastPrefix unicastPrefix = new UnicastPrefix();
+        final UnicastPrefix unicastPrefix;
+        if (vpn) {
+            final L3VpnPrefix l3VpnPrefix = new L3VpnPrefix();
+            l3VpnPrefix.vpnRd = distinguisher(route.getDistinguisher());
+            l3VpnPrefix.vpnRdType = (int) (route.getDistinguisher() >>> 48);
+            unicastPrefix = l3VpnPrefix;
+        } else {
+            unicastPrefix = new UnicastPrefix();
+        }
         unicastPrefix.sequence = sequence.incrementAndGet();
         unicastPrefix.routerHash = context.getRouterHash();
         unicastPrefix.routerIp = context.sourceAddress;
-        unicastPrefix.peerHash = Record.hash(peer.getAddress(), peer.getDistinguisher(), unicastPrefix.routerHash);
-        unicastPrefix.peerIp = address(peer.getAddress());
+        unicastPrefix.peerHash = peerHash(peer, unicastPrefix.routerHash);
+        unicastPrefix.peerIp = peerAddress(peer);
         unicastPrefix.peerAsn = uint32(peer.getAs());
         unicastPrefix.timestamp = context.timestamp;
         unicastPrefix.prefix = address(route.getPrefix());
@@ -623,6 +658,7 @@ public class BmpAdapterCommon {
         unicastPrefix.labels = route.getLabels();
         unicastPrefix.prePolicy = peer.hasPeerFlags() && peer.getPeerFlags().getPolicy() == Transport.Peer.PeerFlags.Policy.PRE_POLICY;
         unicastPrefix.adjIn = peer.hasPeerFlags() && peer.getPeerFlags().getAdjIn();
+        unicastPrefix.locRib = peer.getType() == Transport.Peer.Type.LOC_RIB_INSTANCE;
 
         // Augment with base attributes if present
         if (baseAttr != null) {
@@ -644,71 +680,124 @@ public class BmpAdapterCommon {
             unicastPrefix.largeCommunityList = baseAttr.largeCommunityList;
         }
 
-        //  Hash of fields [ prefix, prefix length, peer hash, path_id, 1 if has label(s) ]
+        // The RIB view and the route distinguisher are part of the identity: a peer reports the same
+        // prefix once per monitored view, and VPNs may reuse prefixes
         unicastPrefix.hash = Record.hash(InetAddressUtils.str(unicastPrefix.prefix),
                 Integer.toString(unicastPrefix.length),
                 unicastPrefix.peerHash,
+                // Not the labels: a withdrawal carries none, and has to name the route it ends
                 Long.toString(unicastPrefix.pathId),
-                Strings.isNullOrEmpty(unicastPrefix.labels) ? "0" : "1");
+                unicastPrefix.prePolicy ? "pre" : "post",
+                unicastPrefix.locRib ? "loc" : unicastPrefix.adjIn ? "in" : "out",
+                vpn ? Long.toUnsignedString(route.getDistinguisher()) : "");
 
         return unicastPrefix;
+    }
+
+    /** The reason of a Peer Down message as RFC 7854 and RFC 9069 number it. */
+    static int bmpReason(final Transport.PeerDownPacket.ReasonCase reason) {
+        switch (reason) {
+            case LOCAL_BGP_NOTIFICATION: return 1;
+            case LOCAL_NO_NOTIFICATION: return 2;
+            case REMOTE_BGP_NOTIFICATION: return 3;
+            case REMOTE_NO_NOTIFICATION: return 4;
+            case PEER_DECONFIGURED: return 5;
+            case LOCAL_SYSTEM_CLOSED: return 6;
+            default: return 0;
+        }
     }
 
     static void handleRouteMonitoringMessage(final BmpMessageHandler messageHandler, final Transport.Message message,
                                               final Transport.RouteMonitoringPacket routeMonitoring,
                                               final Context context, final AtomicLong sequence) {
-        final List<Record> unicastPrefixRecords = new ArrayList<>(routeMonitoring.getWithdrawsCount() + routeMonitoring.getReachablesCount());
+        // IPv4 unicast routes are carried in the message itself, every other family in MP_REACH and MP_UNREACH
+        final List<Transport.RouteMonitoringPacket.Route> withdrawn = new ArrayList<>(routeMonitoring.getWithdrawsList());
+        final List<Transport.RouteMonitoringPacket.Route> advertised = new ArrayList<>(routeMonitoring.getReachablesList());
+        final List<Transport.RouteMonitoringPacket.Route> vpnWithdrawn = new ArrayList<>();
+        final List<Transport.RouteMonitoringPacket.Route> vpnAdvertised = new ArrayList<>();
+        for (final Transport.RouteMonitoringPacket.PathAttribute attribute : routeMonitoring.getAttributesList()) {
+            if (attribute.hasMpReachNrli()) {
+                advertised.addAll(attribute.getMpReachNrli().getAdvertisedList());
+                vpnAdvertised.addAll(attribute.getMpReachNrli().getVpnAdvertisedList());
+            } else if (attribute.hasMpUnreachNrli()) {
+                withdrawn.addAll(attribute.getMpUnreachNrli().getWithdrawnList());
+                vpnWithdrawn.addAll(attribute.getMpUnreachNrli().getVpnWithdrawnList());
+            }
+        }
 
-        // Handle withdraws
-        for (org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.RouteMonitoringPacket.Route route : routeMonitoring.getWithdrawsList()) {
-            final UnicastPrefix unicastPrefix = toUnicastPrefixRecord(routeMonitoring, route, null, context, sequence);
+        // The same attributes apply to all routes advertised by the message
+        final BaseAttribute baseAttr = advertised.isEmpty() && vpnAdvertised.isEmpty()
+                ? null
+                : toBaseAttributeRecord(routeMonitoring, context, sequence);
+
+        final List<Record> unicastPrefixRecords = new ArrayList<>(withdrawn.size() + advertised.size());
+        for (final Transport.RouteMonitoringPacket.Route route : withdrawn) {
+            final UnicastPrefix unicastPrefix = toUnicastPrefixRecord(routeMonitoring, route, null, false, context, sequence);
             unicastPrefix.action = UnicastPrefix.Action.DELETE;
-
+            unicastPrefixRecords.add(unicastPrefix);
+        }
+        for (final Transport.RouteMonitoringPacket.Route route : advertised) {
+            final UnicastPrefix unicastPrefix = toUnicastPrefixRecord(routeMonitoring, route, baseAttr, false, context, sequence);
+            unicastPrefix.action = UnicastPrefix.Action.ADD;
             unicastPrefixRecords.add(unicastPrefix);
         }
 
-        final BaseAttribute baseAttr ;
-        if (routeMonitoring.getReachablesCount() > 0) {
-            // Generate base attribute record - the same attributes apply to all reachables in the packet
-            baseAttr = toBaseAttributeRecord(routeMonitoring, context, sequence);
-
-            // Handle reachables
-            for (final org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.RouteMonitoringPacket.Route route : routeMonitoring.getReachablesList()) {
-                final UnicastPrefix unicastPrefix = toUnicastPrefixRecord(routeMonitoring, route, baseAttr, context, sequence);
-                unicastPrefix.action = UnicastPrefix.Action.ADD;
-                unicastPrefixRecords.add(unicastPrefix);
-            }
-
-            final List<Transport.RouteMonitoringPacket.PathAttribute.MultiprotocolReachableNrli> mpReachNlriList = routeMonitoring.getAttributesList().stream()
-                    .filter(a -> a.hasMpReachNrli())
-                    .map(a -> a.getMpReachNrli())
-                    .collect(Collectors.toList());
-
-            for(final Transport.RouteMonitoringPacket.PathAttribute.MultiprotocolReachableNrli multiprotocolReachableNrli : mpReachNlriList) {
-                for (final org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.RouteMonitoringPacket.Route route : multiprotocolReachableNrli.getAdvertisedList()) {
-                    final UnicastPrefix unicastPrefix = toUnicastPrefixRecord(routeMonitoring, route, baseAttr, context, sequence);
-                    unicastPrefix.action = UnicastPrefix.Action.ADD;
-                    unicastPrefixRecords.add(unicastPrefix);
-                }
-                for (final org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.RouteMonitoringPacket.Route route : multiprotocolReachableNrli.getVpnAdvertisedList()) {
-                    final UnicastPrefix unicastPrefix = toUnicastPrefixRecord(routeMonitoring, route, baseAttr, context, sequence);
-                    unicastPrefix.action = UnicastPrefix.Action.ADD;
-                    unicastPrefixRecords.add(unicastPrefix);
-                }
-            }
-        } else {
-            baseAttr = null;
+        final List<Record> l3VpnRecords = new ArrayList<>(vpnWithdrawn.size() + vpnAdvertised.size());
+        for (final Transport.RouteMonitoringPacket.Route route : vpnWithdrawn) {
+            final UnicastPrefix l3VpnPrefix = toUnicastPrefixRecord(routeMonitoring, route, null, true, context, sequence);
+            l3VpnPrefix.action = UnicastPrefix.Action.DELETE;
+            l3VpnRecords.add(l3VpnPrefix);
+        }
+        for (final Transport.RouteMonitoringPacket.Route route : vpnAdvertised) {
+            final UnicastPrefix l3VpnPrefix = toUnicastPrefixRecord(routeMonitoring, route, baseAttr, true, context, sequence);
+            l3VpnPrefix.action = UnicastPrefix.Action.ADD;
+            l3VpnRecords.add(l3VpnPrefix);
         }
 
         // Forward the messages to the handler
         if (baseAttr != null) {
             messageHandler.handle(new Message(context.collectorHashId, Type.BASE_ATTRIBUTE, ImmutableList.of(baseAttr)), context);
         }
-
-        messageHandler.handle(new Message(context.collectorHashId, Type.UNICAST_PREFIX, unicastPrefixRecords), context);
+        if (!unicastPrefixRecords.isEmpty()) {
+            messageHandler.handle(new Message(context.collectorHashId, Type.UNICAST_PREFIX, unicastPrefixRecords), context);
+        }
+        if (!l3VpnRecords.isEmpty()) {
+            messageHandler.handle(new Message(context.collectorHashId, Type.L3VPN, l3VpnRecords), context);
+        }
     }
 
-    private static String generateCapabilityMessage(final int code, final ByteString byteString) {
+    /**
+     * The address a peer is known by. The Loc-RIB instance has none, its address field is zero-filled.
+     */
+    public static InetAddress peerAddress(final Transport.Peer peer) {
+        return peer.hasAddress() ? address(peer.getAddress()) : InetAddressUtils.addr("0.0.0.0");
+    }
+
+    public static String peerHash(final Transport.Peer peer, final String routerHash) {
+        return Record.hash(InetAddressUtils.str(peerAddress(peer)),
+                Long.toUnsignedString(peer.getDistinguisher()),
+                peer.getType().name(),
+                routerHash);
+    }
+
+    /**
+     * Formats a route distinguisher the way routers display it (RFC 4364, section 4.2).
+     */
+    public static String distinguisher(final long distinguisher) {
+        final int type = (int) (distinguisher >>> 48);
+        switch (type) {
+            case 0:
+                return String.format("%d:%d", (distinguisher >>> 32) & 0xFFFF, distinguisher & 0xFFFFFFFFL);
+            case 1:
+                return String.format("%s:%d", InetAddressUtils.str(InetAddressUtils.getInetAddress(Ints.toByteArray((int) (distinguisher >>> 16)))), distinguisher & 0xFFFF);
+            case 2:
+                return String.format("%d:%d", (distinguisher >>> 16) & 0xFFFFFFFFL, distinguisher & 0xFFFF);
+            default:
+                return Long.toUnsignedString(distinguisher);
+        }
+    }
+
+    static String generateCapabilityMessage(final int code, final ByteString byteString) {
         final ByteBuf value = Unpooled.wrappedBuffer(byteString.toByteArray());
         if (code == 72 || (code >= 10 && code <= 63) || (code >= 74 && code <= 127)) {
             return String.format("Unassigned (%d)", code);
@@ -726,7 +815,6 @@ public class BmpAdapterCommon {
                 int safi = uint8(value);
 
                 return String.format("Multiprotocol Extensions for BGP-4 (1): afi=%d safi=%d: %s %s",
-                        code,
                         afi,
                         safi,
                         AddressFamilyIdentifier.from(afi).getDescription(),

@@ -109,6 +109,7 @@ message PeerUpPacket {
     string sys_desc = 8;
     string message = 9;
     string table_name = 10;
+    repeated string admin_label = 11;
 }
 
 message PeerDownPacket {
@@ -125,6 +126,8 @@ message PeerDownPacket {
         Code remote_bgp_notification = 4;
         google.protobuf.Empty remote_no_notification = 5;
         google.protobuf.Empty unknown = 6;
+        google.protobuf.Empty peer_deconfigured = 7;
+        google.protobuf.Empty local_system_closed = 8;
     }
 }
 
@@ -134,6 +137,65 @@ message RouteMonitoringPacket {
         uint32 length = 2;
         uint64 pathId = 3;
         string labels = 4;
+        // Route distinguisher of a VPN route, type in the upper 16 bits
+        fixed64 distinguisher = 5;
+    }
+
+    // An EVPN route, see RFC 7432 and RFC 9136. Fields a route type does not have are left unset.
+    message EvpnRoute {
+        uint32 route_type = 1;
+        uint64 pathId = 2;
+        fixed64 distinguisher = 3;
+        // Ethernet segment identifier, 10 octets
+        bytes esi = 4;
+        uint32 ethernet_tag = 5;
+        bytes mac = 6;
+        // The host address (type 2), the originating router (types 3 and 4) or the prefix (type 5)
+        IpAddress address = 7;
+        // Prefix length of a type 5 route
+        uint32 length = 8;
+        IpAddress gateway = 9;
+        // The 24 bit label fields as sent: an MPLS label in the upper 20 bits, or a VNI
+        repeated uint32 labels = 10;
+        // The route as sent, which identifies it
+        bytes key = 11;
+    }
+
+    // A BGP-LS NLRI, see RFC 9552. Fields an NLRI type does not have are left unset.
+    message LinkStateNlri {
+        message NodeDescriptor {
+            optional fixed32 asn = 1;
+            optional fixed32 bgp_ls_id = 2;
+            optional fixed32 ospf_area_id = 3;
+            // 4 to 8 octets, depending on the protocol
+            bytes igp_router_id = 4;
+        }
+
+        // 1: node, 2: link, 3: IPv4 prefix, 4: IPv6 prefix
+        uint32 type = 1;
+        uint64 pathId = 2;
+        fixed64 distinguisher = 3;
+        uint32 protocol = 4;
+        fixed64 identifier = 5;
+        NodeDescriptor local_node = 6;
+        NodeDescriptor remote_node = 7;
+
+        optional fixed32 local_link_id = 8;
+        optional fixed32 remote_link_id = 9;
+        IpAddress interface_address = 10;
+        IpAddress neighbor_address = 11;
+        optional uint32 multi_topology_id = 12;
+
+        optional uint32 ospf_route_type = 13;
+        IpAddress prefix = 14;
+        uint32 length = 15;
+
+        // The NLRI as sent, which identifies it
+        bytes key = 16;
+
+        // A link may have addresses of both families
+        IpAddress interface_address_v6 = 17;
+        IpAddress neighbor_address_v6 = 18;
     }
 
     message PathAttribute {
@@ -148,6 +210,8 @@ message RouteMonitoringPacket {
                 enum Type {
                     AS_SET = 0;
                     AS_SEQUENCE = 1;
+                    AS_CONFED_SEQUENCE = 2;
+                    AS_CONFED_SET = 3;
                 }
 
                 Type type = 1;
@@ -209,6 +273,10 @@ message RouteMonitoringPacket {
             repeated LargeCommunity large_communities = 1;
         }
 
+        message Communities {
+            repeated fixed32 communities = 1;
+        }
+
         message LargeCommunity {
             uint32 global_administrator = 1;
             uint32 local_data_part_1 = 2;
@@ -226,6 +294,8 @@ message RouteMonitoringPacket {
             IpAddress nextHop = 3;
             repeated Route advertised = 4;
             repeated Route vpnAdvertised = 5;
+            repeated EvpnRoute evpnAdvertised = 6;
+            repeated LinkStateNlri linkStateAdvertised = 7;
         }
 
         message MultiprotocolUnreachableNrli {
@@ -233,7 +303,42 @@ message RouteMonitoringPacket {
             uint32 safi = 2;
             repeated Route withdrawn = 3;
             repeated Route vpnWithdrawn = 4;
+            repeated EvpnRoute evpnWithdrawn = 5;
+            repeated LinkStateNlri linkStateWithdrawn = 6;
         }
+
+        // The BGP-LS attribute, see RFC 9552 and RFC 9085. Describes the node, link or prefix of the NLRI.
+        message LinkState {
+            string node_name = 1;
+            bytes isis_area_id = 2;
+            IpAddress local_router_id = 3;
+            IpAddress local_router_id_v6 = 4;
+            IpAddress remote_router_id = 5;
+            IpAddress remote_router_id_v6 = 6;
+            optional uint32 node_flags = 7;
+
+            optional fixed32 admin_group = 8;
+            // Bandwidths in bytes per second
+            optional float max_link_bandwidth = 9;
+            optional float max_reservable_bandwidth = 10;
+            repeated float unreserved_bandwidth = 11;
+            optional uint32 te_metric = 12;
+            optional uint32 igp_metric = 13;
+            repeated fixed32 srlg = 14;
+            string link_name = 15;
+            repeated uint32 adjacency_sid = 16;
+
+            optional uint32 igp_flags = 17;
+            repeated fixed32 route_tag = 18;
+            optional uint32 prefix_metric = 19;
+            repeated uint32 prefix_sid = 20;
+
+            // First label and size of the segment routing global block
+            optional uint32 srgb_base = 21;
+            optional uint32 srgb_range = 22;
+        }
+
+        reserved 12;
 
         bool optional = 1;
         bool transitive = 2;
@@ -248,7 +353,6 @@ message RouteMonitoringPacket {
             LocalPref local_pref = 9;
             AtomicAggregate atomic_aggregate = 10;
             Aggregator aggregator = 11;
-            uint32 community = 12;
             uint32 originator_id = 13;
             ClusterList cluster_list = 14;
             ExtendedCommunities extended_communities = 15;
@@ -259,6 +363,8 @@ message RouteMonitoringPacket {
             ExtendedV6Communities extended_v6_communities = 20;
             MultiprotocolReachableNrli mpReachNrli = 21;
             MultiprotocolUnreachableNrli mpUnreachNrli = 22;
+            Communities communities = 23;
+            LinkState link_state = 24;
         }
     }
 

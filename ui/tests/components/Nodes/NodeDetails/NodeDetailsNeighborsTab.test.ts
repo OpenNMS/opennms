@@ -32,9 +32,11 @@ vi.mock('vue-router', async () => {
   const { reactive } = await import('vue')
   const route = reactive({ params: { id: '144' }})
 
-  return { useRoute: () => route }
+  return { useRoute: () => route, useRouter: () => ({ push: vi.fn() }) }
 })
 
+// The BGP peers panel has its own tests: here the node reports none
+vi.mock('@/services/bmpService', () => ({ getBmpPeers: vi.fn(async () => []) }))
 
 const all = {
   lldp: { lldpChassisId: 'c1', lldpSysName: 'sw1', lldpLastPollTime: 'T1' },

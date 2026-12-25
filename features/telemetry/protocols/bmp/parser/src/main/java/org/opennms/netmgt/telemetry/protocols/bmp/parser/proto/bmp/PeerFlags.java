@@ -56,13 +56,29 @@ public class PeerFlags {
     public final AddressVersion addressVersion;  // uint8 x0000000
     public final Policy policy;                  // ..... 0x000000
     public final boolean legacyASPath;           // ..... 00x00000
-    public final boolean adjIn;                  // ..... 000x0000
+    public final boolean adjOut;                 // ..... 000x0000 (RFC 8671, set for Adj-RIB-Out)
+    public final boolean adjIn;
+    public final boolean locRib;
 
     public PeerFlags(final int flags) {
+        this(flags, false);
+    }
+
+    private PeerFlags(final int flags, final boolean locRib) {
         this.addressVersion = ((flags >> 7 & 0x01) == 1) ? AddressVersion.IP_V6 : AddressVersion.IP_V4;
         this.policy = ((flags >> 6 & 0x01) == 1) ? Policy.POST_POLICY : Policy.PRE_POLICY;
         this.legacyASPath = (flags >> 5 & 0x01) == 1;
-        this.adjIn = (flags >> 4 & 0x01) == 1;
+        this.adjOut = !locRib && (flags >> 4 & 0x01) == 1;
+        this.adjIn = !locRib && !this.adjOut;
+        this.locRib = locRib;
+    }
+
+    /**
+     * Parse context for a Loc-RIB instance peer (RFC 9069): the per-peer flags do not apply, the
+     * peer address is zero-filled and AS numbers are always four octets.
+     */
+    public static PeerFlags locRib() {
+        return new PeerFlags(0, true);
     }
 
     @Override
@@ -72,6 +88,8 @@ public class PeerFlags {
                 .add("policy", this.policy)
                 .add("legacyASPath", this.legacyASPath)
                 .add("adjIn", this.adjIn)
+                .add("adjOut", this.adjOut)
+                .add("locRib", this.locRib)
                 .toString();
     }
 

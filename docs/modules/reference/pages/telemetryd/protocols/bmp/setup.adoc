@@ -1,55 +1,139 @@
-
 = BMP Setup
-:description: Learn how to set up a BGP Monitoring Protocol (BMP) integration (core, Minions, and Sentinel) in OpenNMS Horizon/Meridian.
+:description: Learn how to set up the BGP Monitoring Protocol (BMP) in OpenNMS {page-component-title} on the core, on Minions, and on Sentinel.
 
-This section describes how to set up BMP integration for advanced monitoring of the Border Gateway Protocol, with the core, Minions, and Sentinel.
+NOTE: The router examples on this page may use syntax that has changed and should be checked against the documentation of the router.
 
-== Requirements
+== Enable BMP on the core
 
-* BMP-enabled router
-
-== Configure BMP in telemetryd
-
-To configure BMP, enable the BMP-TCP-5000 listener and the various BMP adapters in the `telemetryd-configuration.xml` file, as in the following example for the BMP peer status adapter:
+The listener and the adapters ship disabled in `$\{OPENNMS_HOME}/etc/telemetryd-configuration.xml`.
+The listener `BMP-TCP-5000` and each adapter that is wanted can be enabled by setting `enabled="true"`:
 
 [source, xml]
 ----
-     <queue name="BMP">
-        <adapter name="BMP-Peer-Status-Adapter" class-name="org.opennms.netmgt.telemetry.protocols.bmp.adapter.BmpPeerStatusAdapter" enabled="true">
-        </adapter>
+<listener name="BMP-TCP-5000" class-name="org.opennms.netmgt.telemetry.listeners.TcpListener" enabled="true">
+    <parameter key="port" value="5000"/>
+    <parser name="BMP-TCP-Parser" class-name="org.opennms.netmgt.telemetry.protocols.bmp.parser.BmpParser" queue="BMP" />
+</listener>
+
+<queue name="BMP">
+    <adapter name="BMP-Peer-Status-Adapter" class-name="org.opennms.netmgt.telemetry.protocols.bmp.adapter.BmpPeerStatusAdapter" enabled="true">
+    </adapter>
+    ...
+    <adapter name="BMP-Persisting-Adapter" class-name="org.opennms.netmgt.telemetry.protocols.bmp.adapter.BmpPersistingAdapter" enabled="true">
+    </adapter>
+</queue>
 ----
 
-The adapters you choose to enable depend on the use case.
-For example, if you want to know the status of peers, you would enable the BMP peer status adapter.
-If you want to know all the BGP updates, enable the BGP persisting adapter.
+The configuration is reloaded with the following event:
 
-In addition to enabling the listener and adapters, you can configure various parameters for the parser and adapters.
-See subsequent chapters in this section for details on these optional parameters.
+[source, console]
+----
+${OPENNMS_HOME}/bin/send-event.pl -p 'daemonName Telemetryd' uei.opennms.org/internal/reloadDaemonConfig
+----
 
-== Configure BMP Listener on a Minion
+The listener on the core is only needed if routers connect to the core directly.
+The adapters are needed in either case.
 
-To enable and configure a TCP listener for BMP on Minion, connect to the Karaf Console and set the following properties:
+== Enable the BMP listener on a Minion
 
-NOTE: You must also enable the protocol on {page-component-title} for the messages to be processed.
+A listener is configured with a file in the `etc` directory of the Minion, for example `org.opennms.features.telemetry.listeners-bmp.cfg`:
 
-.From the Minion Karaf console
+[source, properties]
+----
+name = BMP-Listener
+class-name = org.opennms.netmgt.telemetry.listeners.TcpListener
+parameters.port = 5000
+parsers.0.name = BMP
+parsers.0.class-name = org.opennms.netmgt.telemetry.protocols.bmp.parser.BmpParser
+----
+
+The name of the parser is the name of the queue that the core reads, which is `BMP` in the default configuration.
+
+The Minion container writes such a file, `org.opennms.features.telemetry.listeners-tcp-5000-bmp.cfg`, when it is started with `BMP_LISTENER_ENABLED=true`.
+The port can be changed with `BMP_PORT`, and has to be published from the container.
+The container removes a file of that name when the variable is not set, so a file of your own needs another name.
+
+[[bmp-router-node]]
+== Associate routers with nodes
+
+The adapters need to know which node a router is.
+A router is matched in this order:
+
+. The source address of its BMP connection is an interface of a node at the location the connection arrived at.
+. The BGP identifier of the router is an interface of a node at that location.
+This is often a loopback address, and covers connections that arrive through NAT or from an address that is not managed.
+. The node has the BGP identifier in its metadata.
+This step is used if the adapter has the parameter `metaDataNodeLookup` set to a metadata key in the form `context:key`.
+The value of the key may list more than one BGP identifier, separated by commas.
+
+The messages of a router that matches no node are ignored by the peer status and telemetry adapters.
+The persisting adapter stores them without a node.
+
+TIP: The BGP identifier of a router becomes known with the first peer it reports, so a router that is only matched by its BGP identifier is associated with its node from then on.
+
+[source, xml]
+----
+<adapter name="BMP-Peer-Status-Adapter" class-name="org.opennms.netmgt.telemetry.protocols.bmp.adapter.BmpPeerStatusAdapter" enabled="true">
+    <parameter key="metaDataNodeLookup" value="requisition:bgpId"/>
+</adapter>
+----
+
+== Configure the router
+
+The router connects to the address and port of the listener.
+
+.FRRouting, with `bgpd` started with the `bmp` module
+[source]
+----
+router bgp 65001
+ bmp targets opennms
+  bmp connect 192.0.2.100 port 5000 min-retry 1000 max-retry 10000
+  bmp monitor ipv4 unicast pre-policy
+  bmp monitor ipv4 unicast post-policy
+  bmp monitor ipv6 unicast pre-policy
+  bmp stats interval 60000
+----
+
+.Junos
+[source]
+----
+set routing-options bmp station opennms station-address 192.0.2.100
+set routing-options bmp station opennms station-port 5000
+set routing-options bmp station opennms connection-mode active
+set routing-options bmp station opennms route-monitoring pre-policy
+set routing-options bmp station opennms statistics-timeout 60
+----
+
+.IOS XR
+[source]
+----
+bmp server 1
+ host 192.0.2.100 port 5000
+ update-source Loopback0
+ stats-reporting-period 60
+!
+router bgp 65001
+ neighbor 198.51.100.1
+  bmp-activate server 1
+----
+
+A statistics interval is what makes the router report the number of routes in its tables, which the xref:telemetryd/protocols/bmp/adapter.adoc[telemetry adapter] stores.
+
+== Verify
+
+The routers that are connected to a listener are listed in the Karaf shell of the system that runs it.
+The listener is named `BMP-TCP-5000` on the core, and by the `name` in its configuration file on a Minion:
+
 [source, karaf]
 ----
-config:edit --alias tcp-5000 --factory org.opennms.features.telemetry.listeners
-config:property-set name BMP
-config:property-set class-name org.opennms.netmgt.telemetry.listeners.TcpListener
-config:property-set parameters.port 5000
-config:property-set parsers.0.name BMP
-config:property-set parsers.0.class-name org.opennms.netmgt.telemetry.protocols.bmp.parser.BmpParser
-config:update
+opennms:telemetry-parsers BMP-TCP-5000 -s
 ----
 
-If you do not specify the queue name, the fallback is the name of the parser.
+With the persisting adapter enabled, the routers and their peers are listed on the *BGP Monitoring* page.
+With the peer status adapter enabled, a router that is associated with a node sends a `uei.opennms.org/bmp/routerUp` event when it connects.
 
-== Distributed BMP processing with Sentinel
+== Process BMP on Sentinel
 
-You can use Sentinel to process BMP statistics ingested by one or more Minions in order to alleviate load on the core.
-All of the BMP-related adapters can run on Sentinel, allowing you to generate events and metrics, and ingest route changes.
-In this mode, events are sent back to the message broker for the core to process and metrics are persisted directly to the time series database.
-
-For an example of how to set up BMP with Sentinel, see xref:reference:telemetryd/protocols/bmp/persisting-adapter.adoc#run-bmp-sentinel[Run BMP adapter on Sentinel].
+The adapters can run on Sentinel in place of the core.
+The feature `sentinel-telemetry-bmp` contains all of them, and is installed with the features that connect Sentinel to the database and the message broker.
+See xref:telemetryd/protocols/bmp/persisting-adapter.adoc#run-bmp-sentinel[Run the persisting adapter on Sentinel] for an example.

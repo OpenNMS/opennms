@@ -17,6 +17,7 @@
         <module>graphml</module>
         <module>legacy</module>
         <module>pathoutage</module>
+        <module>bgp</module>
         <module>persistence-test</module>
         <module>topology</module>
     </modules>

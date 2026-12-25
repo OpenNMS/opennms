@@ -27,7 +27,5 @@ public interface BmpRpkiInfoDao extends OnmsDao<BmpRpkiInfo, Long> {
 
     BmpRpkiInfo findBmpRpkiInfoWith(String prefix, Integer prefixLenMax, Long originAs);
 
-    BmpRpkiInfo findMatchingRpkiInfoForGlobalRIb(String prefix, Integer prefixLen);
-
 }
 

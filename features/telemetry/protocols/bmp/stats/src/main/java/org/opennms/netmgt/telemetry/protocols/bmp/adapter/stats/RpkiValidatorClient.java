@@ -26,6 +26,7 @@ import static org.opennms.netmgt.telemetry.protocols.bmp.adapter.stats.RouteInfo
 import java.net.URL;
 import java.sql.Date;
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -67,7 +68,6 @@ public class RpkiValidatorClient {
 
     private final String rpkiUrl;
 
-    private String authorizationHeader;
 
     private BmpRpkiInfoDao bmpRpkiInfoDao;
 
@@ -88,12 +88,13 @@ public class RpkiValidatorClient {
 
     public RpkiValidatorClient(String rpkiUrl) {
         this.rpkiUrl = rpkiUrl;
-        if (!Strings.isNullOrEmpty(rpkiUsername) && !Strings.isNullOrEmpty(rpkiPassword)) {
-            this.authorizationHeader = "Basic " + Base64.getEncoder().encodeToString((rpkiPassword + ":" + rpkiPassword).getBytes());
-        }
     }
 
     public void init() {
+        if (Strings.isNullOrEmpty(rpkiUrl)) {
+            LOG.info("No RPKI validator is configured, routes are stored without ROAs to validate their origin against.");
+            return;
+        }
         Long hourOfTheDayInMinutes = Utils.getHourOfTheDayInMinutes(hourOfTheDay);
         // An exception escaping the task permanently cancels the scheduleAtFixedRate schedule
         // (e.g. a constraint violation surfacing at transaction commit), so catch everything
@@ -204,8 +205,9 @@ public class RpkiValidatorClient {
             final Client client = ClientBuilder.newClient();
             WebTarget target = client.target(url.toString());
             Invocation.Builder builder = target.request();
-            if (!Strings.isNullOrEmpty(authorizationHeader)) {
-                builder.header("Authorization", authorizationHeader);
+            // Built per request: the credentials are set after construction and may be reconfigured
+            if (!Strings.isNullOrEmpty(rpkiUsername) && !Strings.isNullOrEmpty(rpkiPassword)) {
+                builder.header("Authorization", "Basic " + Base64.getEncoder().encodeToString((rpkiUsername + ":" + rpkiPassword).getBytes(StandardCharsets.UTF_8)));
             }
             Response response = builder.get();
             return response.readEntity(String.class);

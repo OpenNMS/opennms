@@ -44,5 +44,6 @@ public interface Attribute {
         void visit(final Unknown unknown);
         void visit(final MultiprotocolReachableNlri multiprotocolReachableNlri);
         void visit(final MultiprotocolUnreachableNlri multiprotocolUnreachableNlri);
+        void visit(final LinkState linkState);
     }
 }

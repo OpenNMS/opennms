@@ -176,7 +176,7 @@ public class BmpAdapterIT {
         final MetricRegistry metricRegistry = mock(MetricRegistry.class);
         final EventForwarder eventForwarder = mock(EventForwarder.class);
 
-        final BmpPeerStatusAdapter adapter = new BmpPeerStatusAdapter(adapterDef, interfaceToNodeCache, eventForwarder, metricRegistry, nodeDao);
+        final BmpPeerStatusAdapter adapter = new BmpPeerStatusAdapter(adapterDef, interfaceToNodeCache, eventForwarder, metricRegistry, nodeDao, transactionTemplate);
         adapter.setMetaDataNodeLookup("myContext:myKey");
 
         final Transport.PeerUpPacket.Builder peerUpPacket = Transport.PeerUpPacket.newBuilder();

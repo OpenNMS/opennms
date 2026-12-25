@@ -21,33 +21,36 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr;
 
+import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.bytes;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint16;
+import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint32;
 
 import java.net.InetAddress;
-import java.net.UnknownHostException;
 
+import org.opennms.core.utils.InetAddressUtils;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.InvalidPacketException;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerFlags;
-import org.opennms.netmgt.telemetry.listeners.utils.BufferUtils;
 
 import com.google.common.base.MoreObjects;
 
 import io.netty.buffer.ByteBuf;
 
-
 public class Aggregator implements Attribute {
-    public final int as;              // uint16
+    public final long as;             // uint16 or uint32, told apart by the attribute length
     public final InetAddress address; // uint32
 
-    public Aggregator(final ByteBuf buffer, final PeerFlags flags) {
-        if (buffer.readableBytes() < 6) {
-            throw new IllegalArgumentException("Insufficient bytes for Aggregator attribute: expected at least 6 bytes, got " + buffer.readableBytes());
+    public Aggregator(final ByteBuf buffer, final PeerFlags flags) throws InvalidPacketException {
+        switch (buffer.readableBytes()) {
+            case 6:
+                this.as = uint16(buffer);
+                break;
+            case 8:
+                this.as = uint32(buffer);
+                break;
+            default:
+                throw new InvalidPacketException(buffer, "Invalid AGGREGATOR length: %d", buffer.readableBytes());
         }
-        this.as = uint16(buffer);
-        try {
-            this.address = InetAddress.getByAddress(BufferUtils.bytes(buffer, 4));
-        } catch (UnknownHostException e) {
-            throw new IllegalArgumentException("Invalid IP address in Aggregator attribute", e);
-        }
+        this.address = InetAddressUtils.getInetAddress(bytes(buffer, 4));
     }
 
     @Override

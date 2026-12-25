@@ -35,4 +35,305 @@
         </sql>
     </changeSet>
 
+    <!-- The BMP tables of 27.1.0 are replaced, not migrated: their content is
+         rebuilt from the routers as soon as the BMP sessions are established
+         again. The reference data (bmp_asn_info, bmp_route_info, bmp_rpki_info)
+         stays. -->
+    <changeSet author="mmassengill" id="38.0.0-bmp-drop-legacy-tables">
+        <sql>
+            DROP VIEW IF EXISTS bmp_v_ip_routes_history;
+            DROP VIEW IF EXISTS bmp_v_ip_routes;
+            DROP VIEW IF EXISTS bmp_v_peers;
+
+            DROP TABLE IF EXISTS bmp_stats_by_peer, bmp_stats_by_asn, bmp_stats_by_prefix, bmp_stats_peer_rib,
+                bmp_stats_ip_origins, bmp_ip_rib_log, bmp_global_ip_ribs, bmp_asn_path_analysis, bmp_ip_ribs,
+                bmp_base_attributes, bmp_peers, bmp_routers, bmp_collectors CASCADE;
+
+            DROP SEQUENCE IF EXISTS bmpcollectornxtid, bmprouternxtid, bmppeernxtid, baseattrsnxtid, bmpunicastnxtid,
+                bmpglobalipribsnxtid, bmpasnpathnxtid, bmpipriblognxtid;
+        </sql>
+    </changeSet>
+
+    <changeSet author="mmassengill" id="38.0.0-bmp-routers">
+        <sql>
+            -- A monitored router, identified by where its BMP session comes from
+            CREATE TABLE bmp_routers (
+                id              bigserial PRIMARY KEY,
+                location        text NOT NULL,
+                source_address  inet NOT NULL,
+                bgp_id          inet,
+                node_id         integer REFERENCES node (nodeid) ON DELETE SET NULL,
+                name            text,
+                description     text,
+                system_id       text,
+                connected       boolean NOT NULL DEFAULT false,
+                connected_at    timestamptz,
+                disconnected_at timestamptz,
+                term_reason     text,
+                last_seen       timestamptz NOT NULL,
+                CONSTRAINT bmp_routers_source_key UNIQUE (location, source_address)
+            );
+            CREATE INDEX bmp_routers_node_id_idx ON bmp_routers (node_id);
+        </sql>
+    </changeSet>
+
+    <changeSet author="mmassengill" id="38.0.0-bmp-peers">
+        <sql>
+            -- A BGP session of a monitored router, or its own table (Loc-RIB, peer_type 3)
+            CREATE TABLE bmp_peers (
+                id                    bigserial PRIMARY KEY,
+                router_id             bigint NOT NULL REFERENCES bmp_routers (id) ON DELETE CASCADE,
+                peer_type             smallint NOT NULL,
+                distinguisher         bigint NOT NULL DEFAULT 0,
+                address               inet NOT NULL,
+                asn                   bigint,
+                bgp_id                inet,
+                hostname              text,
+                table_name            text,
+                local_address         inet,
+                local_port            integer,
+                remote_port           integer,
+                local_asn             bigint,
+                local_bgp_id          inet,
+                hold_time_sent        integer,
+                hold_time_received    integer,
+                capabilities_sent     text,
+                capabilities_received text,
+                up                    boolean NOT NULL DEFAULT false,
+                last_up               timestamptz,
+                last_down             timestamptz,
+                down_reason           text,
+                CONSTRAINT bmp_peers_session_key UNIQUE (router_id, peer_type, distinguisher, address)
+            );
+            CREATE INDEX bmp_peers_address_idx ON bmp_peers (address);
+            CREATE INDEX bmp_peers_asn_idx ON bmp_peers (asn);
+        </sql>
+    </changeSet>
+
+    <changeSet author="mmassengill" id="38.0.0-bmp-path-attributes">
+        <sql>
+            -- The attributes shared by the routes of an UPDATE, stored once per distinct set
+            CREATE TABLE bmp_path_attributes (
+                hash              uuid PRIMARY KEY,
+                origin            text,
+                as_path           text,
+                as_path_asns      bigint[],
+                as_path_length    integer,
+                origin_as         bigint,
+                next_hop          inet,
+                med               bigint,
+                local_pref        bigint,
+                aggregator        text,
+                communities       text,
+                ext_communities   text,
+                large_communities text,
+                cluster_list      text,
+                originator_id     inet,
+                atomic_aggregate  boolean NOT NULL DEFAULT false,
+                last_seen         timestamptz NOT NULL
+            );
+            CREATE INDEX bmp_path_attributes_asns_idx ON bmp_path_attributes USING gin (as_path_asns);
+            CREATE INDEX bmp_path_attributes_last_seen_idx ON bmp_path_attributes (last_seen);
+        </sql>
+    </changeSet>
+
+    <changeSet author="mmassengill" id="38.0.0-bmp-routes">
+        <sql>
+            -- The routes currently held in each monitored RIB. A withdrawn route is deleted.
+            -- rib: 0 Adj-RIB-In pre-policy, 1 Adj-RIB-In post-policy, 2 Adj-RIB-Out pre-policy,
+            --      3 Adj-RIB-Out post-policy, 4 Loc-RIB
+            CREATE TABLE bmp_routes (
+                peer_id       bigint NOT NULL REFERENCES bmp_peers (id) ON DELETE CASCADE,
+                rib           smallint NOT NULL,
+                distinguisher bigint NOT NULL DEFAULT 0,
+                prefix        cidr NOT NULL,
+                path_id       bigint NOT NULL DEFAULT 0,
+                labels        text,
+                attributes    uuid NOT NULL,
+                origin_as     bigint,
+                updated       timestamptz NOT NULL,
+                PRIMARY KEY (peer_id, rib, distinguisher, prefix, path_id)
+            );
+            -- A btree answers every lookup by prefix: exact, the prefixes covering an address (one
+            -- probe per prefix length) and the more specifics of a prefix (a range, as subnets sort
+            -- after their supernet). A GiST index costs far more on each route change.
+            CREATE INDEX bmp_routes_prefix_idx ON bmp_routes (prefix, peer_id);
+            CREATE INDEX bmp_routes_origin_as_idx ON bmp_routes (origin_as);
+        </sql>
+    </changeSet>
+
+    <changeSet author="mmassengill" id="38.0.0-bmp-nlri">
+        <sql>
+            -- What monitored RIBs hold of the address families that are not made of prefixes, such
+            -- as EVPN routes and the nodes, links and prefixes of BGP-LS. An entry is identified by
+            -- the key its family gives it, and its fields are kept as its family names them, so
+            -- that another family needs no table of its own. A withdrawn entry is deleted.
+            CREATE TABLE bmp_nlri (
+                peer_id    bigint NOT NULL REFERENCES bmp_peers (id) ON DELETE CASCADE,
+                rib        smallint NOT NULL,
+                family     text NOT NULL,
+                key        bytea NOT NULL,
+                path_id    bigint NOT NULL DEFAULT 0,
+                data       jsonb NOT NULL,
+                attributes uuid NOT NULL,
+                updated    timestamptz NOT NULL,
+                PRIMARY KEY (peer_id, rib, family, key, path_id)
+            );
+            CREATE INDEX bmp_nlri_family_idx ON bmp_nlri (family);
+            -- Finds entries by the value of any of their fields
+            CREATE INDEX bmp_nlri_data_idx ON bmp_nlri USING gin (data jsonb_path_ops);
+        </sql>
+    </changeSet>
+
+    <changeSet author="mmassengill" id="38.0.0-bmp-route-history">
+        <sql>
+            -- Every change to bmp_routes, when the persisting adapter is set to keep history.
+            -- Partitioned by day: retention drops whole partitions.
+            CREATE TABLE bmp_route_history (
+                changed       timestamptz NOT NULL,
+                peer_id       bigint NOT NULL,
+                rib           smallint NOT NULL,
+                distinguisher bigint NOT NULL DEFAULT 0,
+                prefix        cidr NOT NULL,
+                path_id       bigint NOT NULL DEFAULT 0,
+                withdrawn     boolean NOT NULL,
+                attributes    uuid,
+                origin_as     bigint
+            ) PARTITION BY RANGE (changed);
+            CREATE TABLE bmp_route_history_default PARTITION OF bmp_route_history DEFAULT;
+            CREATE INDEX bmp_route_history_prefix_idx ON bmp_route_history (prefix, changed);
+            CREATE INDEX bmp_route_history_peer_idx ON bmp_route_history (peer_id, changed);
+            -- The latest changes, whatever they are of
+            CREATE INDEX bmp_route_history_changed_idx ON bmp_route_history (changed);
+        </sql>
+    </changeSet>
+
+    <!-- The reduction key of the BMP peer events told peers apart by AS and BGP identifier, which
+         is the same for the sessions of a neighbor in several VRFs. The instance parameter is
+         unique per session. The description referred to a parameter that was never sent. Only
+         rows still carrying the shipped text are changed, so a definition the user edited by hand
+         is left alone. -->
+    <changeSet author="mmassengill" id="38.0.0-bmp-peer-events-reduction-key">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="eventconf_events"/>
+        </preConditions>
+        <sql><![CDATA[
+            UPDATE eventconf_events
+            SET xml_content = REPLACE(REPLACE(xml_content,
+                    ':%nodeid%:%interface%:%parm[as]%:%parm[id]%"', ':%nodeid%:%parm[instance]%"'),
+                    'Reason: %parm[type]%. Error: %parm[error]%.', 'Reason: %parm[error]%.'),
+                description = REPLACE(description,
+                    'Reason: %parm[type]%. Error: %parm[error]%.', 'Reason: %parm[error]%.'),
+                last_modified = NOW()
+            WHERE uei IN ('uei.opennms.org/bmp/peerDown', 'uei.opennms.org/bmp/peerUp')
+            AND POSITION(':%nodeid%:%interface%:%parm[as]%:%parm[id]%"' IN xml_content) > 0;
+            UPDATE eventconf_sources SET last_modified = NOW()
+            WHERE id IN (SELECT source_id FROM eventconf_events
+                         WHERE uei IN ('uei.opennms.org/bmp/peerDown', 'uei.opennms.org/bmp/peerUp')
+                         AND last_modified = NOW());
+        ]]></sql>
+    </changeSet>
+
+    <changeSet author="mmassengill" id="38.0.0-bmp-routerDown-event">
+        <preConditions onFail="MARK_RAN">
+            <and>
+                <tableExists tableName="eventconf_events"/>
+                <sqlCheck expectedResult="1">
+                    SELECT COUNT(*) FROM eventconf_sources WHERE name = 'opennms.bmp.events'
+                </sqlCheck>
+                <sqlCheck expectedResult="0">
+                    SELECT COUNT(*) FROM eventconf_events WHERE uei = 'uei.opennms.org/bmp/routerDown'
+                </sqlCheck>
+            </and>
+        </preConditions>
+        <sql><![CDATA[
+            INSERT INTO eventconf_events
+                (id, source_id, uei, event_label, description, enabled, xml_content,
+                 created_time, last_modified, modified_by, severity, event_order)
+            SELECT nextval('eventconf_events_id_seq'), s.id,
+                   'uei.opennms.org/bmp/routerDown',
+                   'BMP: Router Session Down',
+                   '<p>The BMP session of the router at %parm[sourceAddress]% ended: %parm[reason]%. Its peers and routes are not monitored until the router connects again.</p>',
+                   TRUE,
+                   '<event xmlns="http://xmlns.opennms.org/xsd/eventconf">
+   <uei>uei.opennms.org/bmp/routerDown</uei>
+   <event-label>BMP: Router Session Down</event-label>
+   <descr>&lt;p>The BMP session of the router at %parm[sourceAddress]% ended: %parm[reason]%. Its peers and routes are not monitored until the router connects again.&lt;/p></descr>
+   <logmsg dest="logndisplay">The BMP session of the router at %parm[sourceAddress]% ended: %parm[reason]%.</logmsg>
+   <severity>Minor</severity>
+   <alarm-data reduction-key="%uei%:%nodeid%:%parm[sourceAddress]%" alarm-type="1" auto-clean="false"/>
+</event>',
+                   CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system-migration', 'Minor',
+                   (SELECT COALESCE(MAX(e.event_order), 0) + 1 FROM eventconf_events e WHERE e.source_id = s.id)
+            FROM eventconf_sources s
+            WHERE s.name = 'opennms.bmp.events';
+
+            UPDATE eventconf_sources SET event_count = event_count + 1, last_modified = CURRENT_TIMESTAMP
+            WHERE name = 'opennms.bmp.events';
+        ]]></sql>
+        <rollback>
+            <sql>
+                DELETE FROM eventconf_events WHERE uei = 'uei.opennms.org/bmp/routerDown';
+                UPDATE eventconf_sources SET event_count = event_count - 1 WHERE name = 'opennms.bmp.events';
+            </sql>
+        </rollback>
+    </changeSet>
+
+    <changeSet author="mmassengill" id="38.0.0-bmp-routerUp-event">
+        <preConditions onFail="MARK_RAN">
+            <and>
+                <tableExists tableName="eventconf_events"/>
+                <sqlCheck expectedResult="1">
+                    SELECT COUNT(*) FROM eventconf_sources WHERE name = 'opennms.bmp.events'
+                </sqlCheck>
+                <sqlCheck expectedResult="0">
+                    SELECT COUNT(*) FROM eventconf_events WHERE uei = 'uei.opennms.org/bmp/routerUp'
+                </sqlCheck>
+            </and>
+        </preConditions>
+        <sql><![CDATA[
+            INSERT INTO eventconf_events
+                (id, source_id, uei, event_label, description, enabled, xml_content,
+                 created_time, last_modified, modified_by, severity, event_order)
+            SELECT nextval('eventconf_events_id_seq'), s.id,
+                   'uei.opennms.org/bmp/routerUp',
+                   'BMP: Router Session Up',
+                   '<p>The router at %parm[sourceAddress]% established its BMP session.</p>',
+                   TRUE,
+                   '<event xmlns="http://xmlns.opennms.org/xsd/eventconf">
+   <uei>uei.opennms.org/bmp/routerUp</uei>
+   <event-label>BMP: Router Session Up</event-label>
+   <descr>&lt;p>The router at %parm[sourceAddress]% established its BMP session.&lt;/p></descr>
+   <logmsg dest="logndisplay">The router at %parm[sourceAddress]% established its BMP session.</logmsg>
+   <severity>Normal</severity>
+   <alarm-data reduction-key="%uei%:%nodeid%:%parm[sourceAddress]%" alarm-type="2" clear-key="uei.opennms.org/bmp/routerDown:%nodeid%:%parm[sourceAddress]%" auto-clean="false"/>
+</event>',
+                   CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system-migration', 'Normal',
+                   (SELECT COALESCE(MAX(e.event_order), 0) + 1 FROM eventconf_events e WHERE e.source_id = s.id)
+            FROM eventconf_sources s
+            WHERE s.name = 'opennms.bmp.events';
+
+            UPDATE eventconf_sources SET event_count = event_count + 1, last_modified = CURRENT_TIMESTAMP
+            WHERE name = 'opennms.bmp.events';
+        ]]></sql>
+        <rollback>
+            <sql>
+                DELETE FROM eventconf_events WHERE uei = 'uei.opennms.org/bmp/routerUp';
+                UPDATE eventconf_sources SET event_count = event_count - 1 WHERE name = 'opennms.bmp.events';
+            </sql>
+        </rollback>
+    </changeSet>
+
+    <!-- A ROA is matched against routes by the prefixes covering the route, which needs the ROA
+         prefix as an indexed network instead of as text and a length. -->
+    <changeSet author="mmassengill" id="38.0.0-bmp-rpki-info-network">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="bmp_rpki_info"/>
+        </preConditions>
+        <sql>
+            ALTER TABLE bmp_rpki_info ADD COLUMN network cidr GENERATED ALWAYS AS (network(set_masklen(prefix::inet, prefix_len))) STORED;
+            CREATE INDEX bmp_rpki_info_network_idx ON bmp_rpki_info (network);
+        </sql>
+    </changeSet>
+
 </databaseChangeLog>

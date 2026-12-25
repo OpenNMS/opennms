@@ -27,6 +27,7 @@ import org.opennms.netmgt.telemetry.api.adapter.Adapter;
 import org.opennms.netmgt.telemetry.config.api.AdapterDefinition;
 import org.opennms.netmgt.telemetry.protocols.collection.AbstractAdapterFactory;
 import org.osgi.framework.BundleContext;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.beans.factory.annotation.Autowired;
 
 public class BmpPeerStatusAdapterFactory extends AbstractAdapterFactory {
@@ -36,6 +37,9 @@ public class BmpPeerStatusAdapterFactory extends AbstractAdapterFactory {
 
     @Autowired
     private NodeDao nodeDao;
+
+    @Autowired(required = false)
+    private TransactionOperations transactionOperations;
 
     public BmpPeerStatusAdapterFactory() {
         super(null);
@@ -56,7 +60,16 @@ public class BmpPeerStatusAdapterFactory extends AbstractAdapterFactory {
                                         this.getInterfaceToNodeCache(),
                                         this.eventForwarder,
                                         this.getTelemetryRegistry().getMetricRegistry(),
-                                        this.nodeDao);
+                                        this.nodeDao,
+                                        this.transactionOperations);
+    }
+
+    public void setNodeDao(final NodeDao nodeDao) {
+        this.nodeDao = nodeDao;
+    }
+
+    public void setTransactionOperations(final TransactionOperations transactionOperations) {
+        this.transactionOperations = transactionOperations;
     }
 
     public EventForwarder getEventForwarder() {

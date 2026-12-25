@@ -9,8 +9,9 @@ The following telemetry listener configs are **not enabled by default**. Set the
 | `JTI_LISTENER_ENABLED`   | JTI (Juniper)     | 50001        | `org.opennms.features.telemetry.listeners-udp-50001-jti.cfg`         |
 | `NXOS_LISTENER_ENABLED`  | NX-OS (Cisco)     | 50002        | `org.opennms.features.telemetry.listeners-udp-50002-nxos.cfg`        |
 | `FLOWS_LISTENER_ENABLED` | Single-port flows | 50000         | `org.opennms.features.telemetry.listeners-single-port-flows.cfg`     |
+| `BMP_LISTENER_ENABLED`   | BMP               | 5000 (TCP)   | `org.opennms.features.telemetry.listeners-tcp-5000-bmp.cfg`          |
 
-The listener port can be overridden independently via `JTI_PORT`, `NXOS_PORT`, and `FLOWS_PORT`.
+The listener port can be overridden independently via `JTI_PORT`, `NXOS_PORT`, `FLOWS_PORT`, and `BMP_PORT`.
 
 If you place a file with the same name in the etc overlay (`/opt/minion-etc-overlay`), that file always wins regardless of the environment variable — the overlay is applied after the template is copied.
 

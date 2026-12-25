@@ -21,24 +21,26 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets;
 
-import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.slice;
+import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.bytes;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint8;
 
 import com.google.protobuf.ByteString;
-import com.google.protobuf.UnsafeByteOperations;
 
 import io.netty.buffer.ByteBuf;
 
 public class Capability {
+    public static final int FOUR_OCTET_AS = 65; // See RFC6793
+    public static final int ADD_PATH = 69;      // See RFC7911
 
     private final int code;
     private final int length;
-    private final ByteBuf value;
+    private final byte[] value;
 
     public Capability(final ByteBuf buffer) {
         this.code = uint8(buffer);
         this.length = uint8(buffer);
-        this.value = slice(buffer, this.length);
+        // Copied, as the capability outlives the receive buffer
+        this.value = bytes(buffer, this.length);
     }
 
     public int getCode() {
@@ -50,6 +52,10 @@ public class Capability {
     }
 
     public ByteString getValue() {
-        return UnsafeByteOperations.unsafeWrap(value.nioBuffer());
+        return ByteString.copyFrom(value);
+    }
+
+    public byte[] getBytes() {
+        return value;
     }
 }

@@ -23,20 +23,18 @@ package org.opennms.netmgt.telemetry.protocols.bmp.adapter.openbmp;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Stream;
 
 import org.opennms.netmgt.telemetry.api.adapter.TelemetryMessageLog;
 import org.opennms.netmgt.telemetry.api.adapter.TelemetryMessageLogEntry;
 import org.opennms.netmgt.telemetry.config.api.AdapterDefinition;
 import org.opennms.netmgt.telemetry.protocols.bmp.adapter.BmpAdapterCommon;
-import org.opennms.netmgt.telemetry.protocols.collection.AbstractCollectionAdapter;
-import org.opennms.netmgt.telemetry.protocols.collection.CollectionSetWithAgent;
+import org.opennms.netmgt.telemetry.protocols.collection.AbstractAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.codahale.metrics.MetricRegistry;
 
-public class BmpIntegrationAdapter extends AbstractCollectionAdapter {
+public class BmpIntegrationAdapter extends AbstractAdapter {
 
     private static final Logger LOG = LoggerFactory.getLogger(BmpIntegrationAdapter.class);
 
@@ -52,9 +50,8 @@ public class BmpIntegrationAdapter extends AbstractCollectionAdapter {
     }
     
     @Override
-    public Stream<CollectionSetWithAgent> handleCollectionMessage(TelemetryMessageLogEntry messageLogEntry, TelemetryMessageLog messageLog) {
+    public void handleMessage(final TelemetryMessageLogEntry messageLogEntry, final TelemetryMessageLog messageLog) {
         BmpAdapterCommon.handleBmpMessage(messageLogEntry, messageLog, messageHandler, sequence);
-        return Stream.empty();
     }
 
 

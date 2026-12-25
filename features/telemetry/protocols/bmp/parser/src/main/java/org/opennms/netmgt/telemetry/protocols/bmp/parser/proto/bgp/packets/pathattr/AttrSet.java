@@ -52,12 +52,26 @@ import io.netty.buffer.ByteBuf;
  *
  */
 public class AttrSet implements Attribute {
+    private static final int MAX_DEPTH = 4;
+    private static final ThreadLocal<Integer> DEPTH = ThreadLocal.withInitial(() -> 0);
+
     public final long originAs;
     public final List<UpdatePacket.PathAttribute> pathAttributes;
 
     public AttrSet(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
         this.originAs = uint32(buffer);
-        this.pathAttributes = repeatRemaining(buffer, pathAttributeBuffer -> new UpdatePacket.PathAttribute(pathAttributeBuffer, flags, peerInfo));
+
+        // An attribute set holds the attributes of a route, not further sets within sets
+        final int depth = DEPTH.get();
+        if (depth >= MAX_DEPTH) {
+            throw new InvalidPacketException(buffer, "Attribute sets nested more than %d deep", MAX_DEPTH);
+        }
+        DEPTH.set(depth + 1);
+        try {
+            this.pathAttributes = repeatRemaining(buffer, pathAttributeBuffer -> new UpdatePacket.PathAttribute(pathAttributeBuffer, flags, peerInfo));
+        } finally {
+            DEPTH.set(depth);
+        }
     }
 
     @Override

@@ -315,9 +315,9 @@ public class BmpIntegrationAdapterTest implements BmpMessageHandler {
                                         .setType(Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.AS_SET)
                                         .addPaths(64514))))
                 .addAttributes(Transport.RouteMonitoringPacket.PathAttribute.newBuilder()
-                        .setCommunity(0x02B202B3))
-                .addAttributes(Transport.RouteMonitoringPacket.PathAttribute.newBuilder()
-                        .setCommunity(0x02B2FFFF));
+                        .setCommunities(Transport.RouteMonitoringPacket.PathAttribute.Communities.newBuilder()
+                                .addCommunities(0x02B202B3)
+                                .addCommunities(0x02B2FFFF)));
         Transport.Message message = Transport.Message.newBuilder()
                 .setVersion(3)
                 .setRouteMonitoring(updatePacket)

@@ -1,16 +1,43 @@
-
 [[telemetryd-bmp-statistics-adapter]]
 = BMP Telemetry Adapter
-:description: Learn about the BMP telemetry adapter in OpenNMS {page-component-title} that handles BMP statistics that the BMP parser receives and parses.
+:description: Learn about the BMP telemetry adapter in OpenNMS {page-component-title} that stores performance data for the BGP peers of a router.
 
-The BMP telemetry adapter handles BMP statistics that the xref:telemetryd/protocols/bmp/parser.adoc[BMP parser] receives and parses.
-Statistics received from the router are associated as performance data with that router.
-The router must exist as a regular node in {page-component-title}.
+The BMP telemetry adapter stores performance data for each BGP peer of a router.
+The data is stored on the node of the router, as resources of the type *BGP Peers*, with whichever time series storage {page-component-title} is set up to use.
+See xref:telemetryd/protocols/bmp/setup.adoc#bmp-router-node[Associate routers with nodes] for how the node is found.
 
-{page-component-title} uses the IP address exported in BMP messages to associate a router with the appropriate {page-component-title} node.
-In addition, you can use the node's metadata to specify a BGP ID to associate routers.
-If the parameter `metaDataNodeLookup` is not empty, it will be interpreted as a `context:key` metadata name, used to look up a node that has stored the queried BGP ID as a value in the specified key.
-It is also possible to specify more than one association by providing a comma-separated list of BGP IDs.
+A peer is one resource.
+Sessions to the same address in different VRFs are separate resources, and the Loc-RIB of the router is a resource named `loc-rib`.
+
+== Metrics
+
+[options="header", cols="2,4"]
+|===
+| Metric
+| Description
+
+| `route_announce`, `route_withdraw`
+| The routes announced and withdrawn per second.
+These are counted from the route monitoring messages of the router and need no statistics from it.
+
+| `adj_rib_in`, `adj_rib_out`, `local_rib`, `export_rib`
+| The number of routes in each table, as the router reports it.
+
+| `adj_r_in_<afi>_<safi>`, `adj_r_out_<afi>_<safi>`, `loc_r_<afi>_<safi>`, `exp_r_<afi>_<safi>`
+| The number of routes in each table per address family, for example `adj_r_in_1_1` for IPv4 unicast and `adj_r_in_2_1` for IPv6 unicast.
+
+| `rejected`, `duplicate_prefix`, `duplicate_withdraw`, `duplicate_update`
+| Prefixes rejected by inbound policy, and duplicates received.
+
+| `inv_cl_loop`, `inv_as_path_loop`, `inv_originator_id`, `inv_as_confed_loop`
+| Updates invalidated by a loop in the cluster list, the AS path, the originator ID, or the AS confederation.
+
+| `update_withdraw`, `prefix_withdraw`
+| Updates and prefixes that were treated as withdrawn because of an error.
+|===
+
+Apart from the rates of route changes, a metric is only stored if the router reports it.
+Routers differ in the statistics they support, and send them only if a statistics interval is configured.
 
 == Facts
 
@@ -29,6 +56,10 @@ It is also possible to specify more than one association by providing a comma-se
 | Default
 
 | metaDataNodeLookup
-| Enables lookup using BGP IDs.
+| The metadata key, as `context:key`, that holds the BGP identifiers of a node.
 | n/a
+
+| routeChangeIntervalMs
+| The interval over which the rates of route changes are calculated and stored (in milliseconds).
+| 60000
 |===

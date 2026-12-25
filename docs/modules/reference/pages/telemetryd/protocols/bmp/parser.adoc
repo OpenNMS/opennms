@@ -1,10 +1,13 @@
-
 [[telemetryd-bmp-parser]]
 
 = BMP TCP Parser
-:description: Learn about the BMP parser in OpenNMS {page-component-title} that accepts BMP connections from router packets using a TCP listener.
+:description: Learn about the BMP parser in OpenNMS {page-component-title} that accepts BMP connections from routers using a TCP listener.
 
-The BMP parser accepts BMP connections from router packets using a <<telemetryd/listeners/tcp.adoc#telemetryd-listener-tcp, TCP Listener>>.
+The BMP parser accepts BMP connections from routers using a <<telemetryd/listeners/tcp.adoc#telemetryd-listener-tcp, TCP Listener>>.
+
+A message that cannot be decoded is skipped and counted in the `invalidMessages` metric of the parser.
+The connection is kept, as each message states its own length.
+The messages of a connection are passed on in the order they arrived.
 
 == Facts
 
@@ -27,10 +30,12 @@ The BMP parser accepts BMP connections from router packets using a <<telemetryd/
 | true
 
 | bulkhead.maxConcurrentCalls
-| Limit the number of parallel parsing operations.
+| Limit the number of DNS lookups that are in progress at the same time.
 | 1000
 
 | bulkhead.maxWaitDurationMs
-| Limit the amount of time to wait for a saturated bulkhead (in milliseconds).
+| Limit the amount of time to wait when that number is reached (in milliseconds).
 | 5 minutes
 |===
+
+TIP: A router sends its whole routing table after it connects. With DNS resolution enabled, each of these messages waits for the lookup of its peer, so it can be left off where peer hostnames are not needed.

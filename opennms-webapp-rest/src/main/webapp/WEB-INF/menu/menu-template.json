@@ -177,6 +177,12 @@
           "roles": null
         },
         {
+          "id": "bgpMonitoring",
+          "name": "BGP Monitoring",
+          "url": "ui/index.html#/bgp-monitoring",
+          "roles": null
+        },
+        {
           "id": "adhocGraphs",
           "name": "Custom Performance Graphs (Preview)",
           "url": "ui/index.html#/adhoc-graphs",

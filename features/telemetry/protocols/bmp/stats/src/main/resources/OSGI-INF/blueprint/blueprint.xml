@@ -17,46 +17,23 @@
   <cm:property-placeholder id="bmp-external-properties" persistent-id="org.opennms.features.telemetry.protocols.bmp.adapter.persist"
                            update-strategy="reload">
     <cm:default-properties>
-      <cm:property name="rpkiUrl" value="http://localhost:8080/api/export.json"/>
+      <!-- Nothing is fetched from a validator or looked up at the registries unless set up here -->
+      <cm:property name="rpkiUrl" value=""/>
       <cm:property name="rpkiUsername" value=""/>
       <cm:property name="rpkiPassword" value=""/>
       <cm:property name="routeInfoDbPath" value="$[karaf.etc]/routeinfo"/>
       <cm:property name="hourOfTheDayForRouteInfo" value="1"/>
       <cm:property name="hourOfTheDayForAsnInfo" value="2"/>
       <cm:property name="hourOfTheDayForRpki" value="3"/>
+      <cm:property name="asnInfoEnabled" value="false"/>
     </cm:default-properties>
   </cm:property-placeholder>
 
-  <reference id="bmpUnicastPrefixDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpUnicastPrefixDao" />
-  <reference id="bmpIpRibLogDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpIpRibLogDao" />
-  <reference id="bmpStatsByPeerDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpStatsByPeerDao" />
-  <reference id="bmpStatsByAsnDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpStatsByAsnDao" />
-  <reference id="bmpStatsByPrefixDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpStatsByPrefixDao" />
-  <reference id="bmpStatsPeerRibDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpStatsPeerRibDao" />
-  <reference id="bmpGlobalIpRibDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpGlobalIpRibDao" />
+  <reference id="bmpRibStore" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibStore" />
   <reference id="bmpAsnInfoDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpAsnInfoDao" />
   <reference id="bmpRouteInfoDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouteInfoDao" />
-  <reference id="bmpStatsIpOriginsDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpStatsIpOriginsDao" />
   <reference id="bmpRpkiInfoDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRpkiInfoDao" />
   <reference id="sessionUtils" interface="org.opennms.netmgt.dao.api.SessionUtils" />
-
-  <!-- BMP Stats Aggregator that should only run on OpenNMS -->
-  <bean id="bmpStatsAggregator" class="org.opennms.netmgt.telemetry.protocols.bmp.adapter.stats.BmpStatsAggregator"
-        init-method="init" destroy-method="destroy">
-    <property name="sessionUtils" ref="sessionUtils"/>
-    <property name="bmpUnicastPrefixDao" ref="bmpUnicastPrefixDao"/>
-    <property name="bmpIpRibLogDao" ref="bmpIpRibLogDao"/>
-    <property name="bmpStatsByPeerDao" ref="bmpStatsByPeerDao"/>
-    <property name="bmpStatsByAsnDao" ref="bmpStatsByAsnDao"/>
-    <property name="bmpStatsByPrefixDao" ref="bmpStatsByPrefixDao"/>
-    <property name="bmpStatsPeerRibDao" ref="bmpStatsPeerRibDao"/>
-    <property name="bmpGlobalIpRibDao" ref="bmpGlobalIpRibDao"/>
-    <property name="bmpAsnInfoDao" ref="bmpAsnInfoDao"/>
-    <property name="bmpRouteInfoDao" ref="bmpRouteInfoDao"/>
-    <property name="bmpStatsIpOriginsDao" ref="bmpStatsIpOriginsDao"/>
-    <property name="bmpRpkiInfoDao" ref="bmpRpkiInfoDao"/>
-  </bean>
-
 
   <reference id="configAdmin" interface="org.osgi.service.cm.ConfigurationAdmin" />
 
@@ -80,9 +57,10 @@
 
   <bean id="asnInfoClient" class="org.opennms.netmgt.telemetry.protocols.bmp.adapter.stats.AsnInfoClient"
         init-method="init" destroy-method="destroy">
-    <property name="bmpGlobalIpRibDao" ref="bmpGlobalIpRibDao"/>
+    <property name="ribStore" ref="bmpRibStore"/>
     <property name="bmpAsnInfoDao" ref="bmpAsnInfoDao"/>
     <property name="sessionUtils" ref="sessionUtils"/>
     <property name="hourOfTheDay" value="${hourOfTheDayForAsnInfo}"/>
+    <property name="enabled" value="${asnInfoEnabled}"/>
   </bean>
 </blueprint>

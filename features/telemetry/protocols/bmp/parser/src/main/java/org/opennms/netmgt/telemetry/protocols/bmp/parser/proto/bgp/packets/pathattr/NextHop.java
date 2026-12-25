@@ -21,8 +21,12 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bgp.packets.pathattr;
 
+import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.bytes;
+
 import java.net.InetAddress;
 
+import org.opennms.core.utils.InetAddressUtils;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.InvalidPacketException;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerFlags;
 
 import com.google.common.base.MoreObjects;
@@ -32,8 +36,13 @@ import io.netty.buffer.ByteBuf;
 public class NextHop implements Attribute {
     public final InetAddress address;
 
-    public NextHop(final ByteBuf buffer, final PeerFlags flags) {
-        this.address = flags.parseAddress(buffer);
+    public NextHop(final ByteBuf buffer, final PeerFlags flags) throws InvalidPacketException {
+        // The address family is given by the attribute length, not by the address family of the session
+        final int length = buffer.readableBytes();
+        if (length != 4 && length != 16) {
+            throw new InvalidPacketException(buffer, "Invalid NEXT_HOP length: %d", length);
+        }
+        this.address = InetAddressUtils.getInetAddress(bytes(buffer, length));
     }
 
     @Override
