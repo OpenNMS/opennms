@@ -22,6 +22,7 @@
 package org.opennms.core.utils;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -77,6 +78,18 @@ public class IplikeSqlTranslatorTest {
             // rules (not a bounded union of ranges) may fall back
             assertTrue("unexpected untranslatable rule: " + rule,
                     rule.contains("%") || rule.matches(".*\\*.*:.*[0-9a-f].*"));
+        }
+    }
+
+    @Test
+    public void testCanMatch() {
+        for (final String pattern : new String[] { "*.*.*.*", "10.0.0.1", "10.0.0.1-300", "1,2,3-5.*.*.0", "*:*:*:*:*:*:*:*",
+                "fe80:*:*:*:*:*:*:1%5", "2001:db8:0:0:0:0:0:0-ffff", "*:*:*:*:*:*:*:1" }) {
+            assertTrue(pattern, IplikeSqlTranslator.canMatch(pattern));
+        }
+        for (final String pattern : new String[] { null, "", "core-router", "10.0.0.300", "10.0.0.5-1", "10.0.*", "10.0.0.0/8", "10.0.0.-1",
+                "10.0.0.1%5", "fe80::*", "fe80:*:*:*:*:*:*:1%eth0", "fe80:*:*:*:*:*:*:1%0", "fe80:*:*:*:*:*:*:1%", "g:*:*:*:*:*:*:*" }) {
+            assertFalse(pattern, IplikeSqlTranslator.canMatch(pattern));
         }
     }
 

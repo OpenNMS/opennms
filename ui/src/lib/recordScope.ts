@@ -38,8 +38,8 @@ export const recordScopeKey = (scope: RecordScope): string =>
 
 /**
  * The v2 /events filter for a scope. The address is the interface's stored form, scope included,
- * encoded as a FIQL value. (`ipAddr` goes through IPLIKE on the server, which does not match a
- * scoped IPv6 address: a known gap, see the IP Interface design.)
+ * encoded as a FIQL value. The server matches a scoped IPv6 address to that scope only, and one
+ * without a scope to every scope.
  */
 export const eventScopeFilter = (scope: RecordScope): string => {
   const clauses = [`node.id==${scope.nodeId}`]

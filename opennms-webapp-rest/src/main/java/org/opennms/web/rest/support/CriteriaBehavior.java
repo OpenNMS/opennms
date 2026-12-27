@@ -84,6 +84,16 @@ public class CriteriaBehavior<T> {
         m_beforeVisit.accept(builder, value, c, isWildcard);
     }
 
+    /**
+     * As {@link #beforeVisit(CriteriaBuilder, Object, ConditionType, boolean)}, for a behavior that adds its
+     * own restriction and is shared between properties.
+     *
+     * @param property The Criteria property that the query term resolved to, its alias included
+     */
+    public void beforeVisit(CriteriaBuilder builder, String property, Object value, ConditionType c, boolean isWildcard) {
+        beforeVisit(builder, value, c, isWildcard);
+    }
+
     public T convert(String value) {
         return m_converter.apply(value);
     }

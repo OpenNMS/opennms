@@ -599,6 +599,18 @@ describe('Nodes useNodeQuery test', () => {
       // inside the guard's mandatory parens so the OR branch can't escape it.
       expect(params._s).toBe('(label==*192.168.1.1*,ipInterface.ipAddress==192.168.1.1);node.type!=D')
     })
+
+    test('encodes the scope of an IPv6 searchTerm', () => {
+      const filter = { ...getDefaultNodeQueryFilter(), searchTerm: 'fe80::1%5' }
+      const params = buildUpdatedNodeListQueryParameters({ limit: 10 }, filter)
+      expect(params._s).toBe('(label==*fe80%253A%253A1%25255*,ipInterface.ipAddress==fe80%253A%253A1%25255);node.type!=D')
+    })
+
+    test('searches only the label for an address that the server refuses', () => {
+      const filter = { ...getDefaultNodeQueryFilter(), searchTerm: 'fe80::1%eth0' }
+      const params = buildUpdatedNodeListQueryParameters({ limit: 10 }, filter)
+      expect(params._s).toBe('(label==*fe80%253A%253A1%2525eth0*);node.type!=D')
+    })
   })
 
   describe('buildUpdatedNodeListQueryParameters: search term double-encoding (NMS-20125 PR review)', () => {
@@ -1019,15 +1031,30 @@ describe('Nodes useNodeQuery test', () => {
     test('emits iplike== for an IPv6 wildcard pattern', () => {
       const filter = { ...getDefaultNodeQueryFilter(), ipAddress: '2001:db8:*:*:*:*:*:*' }
       const params = buildUpdatedNodeListQueryParameters({ limit: 25, offset: 0 }, filter)
-      expect(params._s).toContain('iplike==2001:db8:*:*:*:*:*:*')
+      expect(params._s).toContain('iplike==2001%253Adb8%253A*%253A*%253A*%253A*%253A*%253A*')
       expect(params._s).not.toContain('ipInterface.ipAddress==')
     })
 
     test('emits ipInterface.ipAddress== for an exact IPv6 address', () => {
       const filter = { ...getDefaultNodeQueryFilter(), ipAddress: 'FE80:0000:0000:0000:0202:B3FF:FE1E:8329' }
       const params = buildUpdatedNodeListQueryParameters({ limit: 25, offset: 0 }, filter)
-      expect(params._s).toContain('ipInterface.ipAddress==FE80:0000:0000:0000:0202:B3FF:FE1E:8329')
+      expect(params._s).toContain('ipInterface.ipAddress==FE80%253A0000%253A0000%253A0000%253A0202%253AB3FF%253AFE1E%253A8329')
       expect(params._s).not.toContain('iplike==')
+    })
+
+    test.each([
+      ['fe80::1%5', 'ipInterface.ipAddress==fe80%253A%253A1%25255'],
+      ['fe80:*:*:*:*:*:*:1%5', 'iplike==fe80%253A*%253A*%253A*%253A*%253A*%253A*%253A1%25255']
+    ])('encodes the scope of %s', (ipAddress, expected) => {
+      const filter = { ...getDefaultNodeQueryFilter(), ipAddress }
+      const params = buildUpdatedNodeListQueryParameters({ limit: 25, offset: 0 }, filter)
+      expect(params._s).toBe(`(${expected});node.type!=D`)
+    })
+
+    test('omits IP query for a scope that is not a number', () => {
+      const filter = { ...getDefaultNodeQueryFilter(), ipAddress: 'fe80::1%eth0' }
+      const params = buildUpdatedNodeListQueryParameters({ limit: 25, offset: 0 }, filter)
+      expect(params._s).toBe('node.type!=D')
     })
   })
 

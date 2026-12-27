@@ -24,12 +24,10 @@ package org.opennms.web.rest.support;
 import static org.opennms.web.rest.support.CriteriaValueConverters.CHARACTER_CONVERTER;
 import static org.opennms.web.rest.support.CriteriaValueConverters.DATE_CONVERTER;
 import static org.opennms.web.rest.support.CriteriaValueConverters.FLOAT_CONVERTER;
-import static org.opennms.web.rest.support.CriteriaValueConverters.INET_ADDRESS_CONVERTER;
 import static org.opennms.web.rest.support.CriteriaValueConverters.INT_CONVERTER;
 import static org.opennms.web.rest.support.CriteriaValueConverters.LONG_CONVERTER;
 import static org.opennms.web.rest.support.CriteriaValueConverters.STRING_CONVERTER;
 
-import java.net.InetAddress;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -186,7 +184,7 @@ public abstract class CriteriaBehaviors {
         ALARM_BEHAVIORS.put("firstAutomationTime", new CriteriaBehavior<Date>(DATE_CONVERTER));
         ALARM_BEHAVIORS.put("firstEventTime", new CriteriaBehavior<Date>(DATE_CONVERTER));
         ALARM_BEHAVIORS.put("ifIndex", new CriteriaBehavior<Integer>(INT_CONVERTER));
-        ALARM_BEHAVIORS.put("ipAddr", new CriteriaBehavior<InetAddress>(INET_ADDRESS_CONVERTER));
+        ALARM_BEHAVIORS.put("ipAddr", new IpAddressFilterCriteriaBehavior());
         ALARM_BEHAVIORS.put("lastAutomationTime", new CriteriaBehavior<Date>(DATE_CONVERTER));
         ALARM_BEHAVIORS.put("lastEventTime", new CriteriaBehavior<Date>(DATE_CONVERTER));
         ALARM_BEHAVIORS.put("severity", new CriteriaBehavior<OnmsSeverity>(OnmsSeverity::get));
@@ -280,7 +278,7 @@ public abstract class CriteriaBehaviors {
         EVENT_BEHAVIORS.put("eventTTicketState", new CriteriaBehavior<Integer>(INT_CONVERTER));
         EVENT_BEHAVIORS.put("id", new CriteriaBehavior<Long>(LONG_CONVERTER));
         EVENT_BEHAVIORS.put("ifIndex", new CriteriaBehavior<Integer>(INT_CONVERTER));
-        EVENT_BEHAVIORS.put("ipAddr", new CriteriaBehavior<InetAddress>(INET_ADDRESS_CONVERTER));
+        EVENT_BEHAVIORS.put("ipAddr", new IpAddressFilterCriteriaBehavior());
 
         EVENT_PARAMETER_BEHAVIORS.put("name", new EventParameterBehavior(Aliases.event.prop("eventParameters"), "eventid", "name"));
         EVENT_PARAMETER_BEHAVIORS.put("value", new EventParameterBehavior(Aliases.event.prop("eventParameters"), "eventid", "value"));
@@ -288,8 +286,8 @@ public abstract class CriteriaBehaviors {
 
         IP_INTERFACE_BEHAVIORS.put("id", new CriteriaBehavior<Integer>(INT_CONVERTER));
         IP_INTERFACE_BEHAVIORS.put("ipLastCapsdPoll", new CriteriaBehavior<Date>(DATE_CONVERTER));
-        IP_INTERFACE_BEHAVIORS.put("ipAddress", new CriteriaBehavior<InetAddress>(INET_ADDRESS_CONVERTER));
-        IP_INTERFACE_BEHAVIORS.put("netMask", new CriteriaBehavior<InetAddress>(INET_ADDRESS_CONVERTER));
+        IP_INTERFACE_BEHAVIORS.put("ipAddress", new IpAddressFilterCriteriaBehavior());
+        IP_INTERFACE_BEHAVIORS.put("netMask", new IpAddressFilterCriteriaBehavior());
         IP_INTERFACE_BEHAVIORS.put("snmpPrimary", new CriteriaBehavior<Character>(CHARACTER_CONVERTER));
 
         MONITORED_SERVICE_BEHAVIORS.put("id", new CriteriaBehavior<Integer>(INT_CONVERTER));
@@ -373,6 +371,7 @@ public abstract class CriteriaBehaviors {
         categoryDescription.setSkipPropertyByDefault(true);
         NODE_CATEGORY_BEHAVIORS.put("description", categoryDescription);
 
+        NOTIFICATION_BEHAVIORS.put("ipAddress", new IpAddressFilterCriteriaBehavior());
         NOTIFICATION_BEHAVIORS.put("notifyId", new CriteriaBehavior<Integer>(INT_CONVERTER));
         NOTIFICATION_BEHAVIORS.put("pageTime", new CriteriaBehavior<Date>(DATE_CONVERTER));
         NOTIFICATION_BEHAVIORS.put("respondTime", new CriteriaBehavior<Date>(DATE_CONVERTER));

@@ -280,6 +280,12 @@ public class CriteriaBuilder {
         return this;
     }
 
+    /** An iplike rule on a mapped property, which may be one of a joined alias; {@link #iplike} names a root column. */
+    public CriteriaBuilder iplikeProperty(final String property, final String rule) {
+        addRestriction(Restrictions.iplikeProperty(property, rule));
+        return this;
+    }
+
     public CriteriaBuilder contains(final String attribute, final Object comparator) {
         addRestriction(Restrictions.ilike(attribute, "%" + comparator + "%"));
         return this;

@@ -49,7 +49,7 @@ import {
   parseDownAggregateStatus,
   parseFlows,
   parseForeignSource,
-  isIplikePattern,
+  isValidIpMatch,
   parseIplike,
   parseMaclike,
   parseMib2Params,
@@ -407,7 +407,8 @@ const buildNodeListQuery = (filter: NodeQueryFilter) => {
     const ipQuery = buildIpAddressQuery(searchTerm)
     const separator = getFiqlSetOperator(SetOperator.Union)
 
-    finalQuery = `${query}${separator}${ipQuery}`
+    // no IP term for a value that the server refuses, such as fe80::1%eth0
+    finalQuery = [query, ipQuery].filter(s => s.length > 0).join(separator)
   }
 
   // Always exclude deleted nodes, mirroring the legacy node list's node.type != 'D' filter.
@@ -435,19 +436,10 @@ const buildIpAddressQuery = (ipAddress?: string) => {
   // Normalize spaces around commas (users naturally type "1, 2, 3" but iplike has no spaces)
   const normalized = ipAddress.replace(/\s*,\s*/g, ',')
 
-  if (isIplikePattern(normalized)) {
-    // Commas in iplike patterns must survive HTTP URL-decoding intact so that FIQL's parser
-    // does not treat them as OR operators.  queryParametersHandler emits the URL verbatim
-    // (no encoding), so the servlet container performs exactly one URL-decode on the query
-    // string.  Double-encoding (%252C) means the server receives %2C after that decode;
-    // CXF's FIQL parser sees %2C as a literal (not a comma), and search.decode.values=true
-    // then decodes %2C → , before the value reaches our CriteriaBehavior lambda.
-    const encoded = normalized.replace(/,/g, '%252C')
-    return `iplike==${encoded}`
-  }
-
-  if (isIP(normalized)) {
-    return `ipInterface.ipAddress==${normalized}`
+  if (isValidIpMatch(normalized)) {
+    // Encoded, so that a pattern's comma is not a FIQL OR and an IPv6 scope keeps its '%'
+    const property = isIP(normalized) ? 'ipInterface.ipAddress' : 'iplike'
+    return `${property}==${encodeFiqlPattern(normalized)}`
   }
 
   // if it's not a valid IP or iplike pattern, don't include it in the query at all

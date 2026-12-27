@@ -38,10 +38,12 @@ import org.junit.runner.RunWith;
 import org.opennms.core.criteria.Alias.JoinType;
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.core.criteria.Fetch.FetchType;
+import org.opennms.core.criteria.restrictions.Restrictions;
 import org.opennms.core.spring.BeanUtils;
 import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
+import org.opennms.core.utils.IPLike;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.DatabasePopulator;
 import org.opennms.netmgt.dao.api.AlarmDao;
@@ -335,5 +337,37 @@ public class HibernateCriteriaConverterIT implements InitializingBean {
         cb = new CriteriaBuilder(OnmsIpInterface.class);
         cb.iplike("ipAddr", "fe80:*:*:*:*:*:*:*%99");
         assertEquals(0, m_ipInterfaceDao.findMatching(cb.toCriteria()).size());
+    }
+
+    /**
+     * iplikeProperty names a mapped property, so it also works on a joined alias and in a join condition,
+     * with the native-inet predicate and with the iplike() stored procedure, in both polarities.
+     */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testIplikePropertyOnAJoinedAlias() {
+        // node1 of the populator has 192.168.1.1 to .3 and fe80:...%5
+        for (final String rule : new String[] { "192.168.1.1", "192.168.1.1-9", "fe80:*:*:*:*:*:*:*", "fe80:*:*:*:*:*:*:*%5" }) {
+            final long expected = m_ipInterfaceDao.findAll().stream()
+                    .filter(iface -> IPLike.matches(iface.getIpAddress(), rule))
+                    .map(iface -> iface.getNode().getId())
+                    .distinct().count();
+            assertTrue(rule, expected > 0);
+
+            CriteriaBuilder cb = new CriteriaBuilder(OnmsNode.class, "node").distinct();
+            cb.alias("ipInterfaces", "ipInterface", JoinType.INNER_JOIN);
+            cb.iplikeProperty("ipInterface.ipAddress", rule);
+            assertEquals(rule, expected, m_nodeDao.findMatching(cb.toCriteria()).size());
+
+            // the nodes with no such interface
+            cb = new CriteriaBuilder(OnmsNode.class, "node").distinct();
+            cb.alias("ipInterfaces", "ipInterface", JoinType.LEFT_JOIN, Restrictions.iplikeProperty("ipInterface.ipAddress", rule));
+            cb.isNull("ipInterface.id");
+            assertEquals(rule, m_nodeDao.countAll() - expected, m_nodeDao.findMatching(cb.toCriteria()).size());
+
+            final int matching = m_ipInterfaceDao.findMatching(new CriteriaBuilder(OnmsIpInterface.class).iplikeProperty("ipAddress", rule).toCriteria()).size();
+            final int others = m_ipInterfaceDao.findMatching(new CriteriaBuilder(OnmsIpInterface.class).not().iplikeProperty("ipAddress", rule).toCriteria()).size();
+            assertEquals(rule, m_ipInterfaceDao.countAll(), matching + others);
+        }
     }
 }

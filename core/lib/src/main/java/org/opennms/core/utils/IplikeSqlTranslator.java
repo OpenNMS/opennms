@@ -140,6 +140,26 @@ public abstract class IplikeSqlTranslator {
                 + " IS NOT NULL AND " + ranges + "))";
     }
 
+    /**
+     * Whether a pattern is well formed and some address can match it. {@code iplike} evaluates any other
+     * pattern to false, so its negation matches every row. An IPv6 pattern may end in a numeric zone id.
+     */
+    public static boolean canMatch(final String pattern) {
+        if (pattern == null) {
+            return false;
+        }
+        final int zone = pattern.indexOf('%');
+        if (zone >= 0 && (pattern.indexOf(':') < 0 || !pattern.substring(zone + 1).matches("[1-9][0-9]*"))) {
+            return false;
+        }
+        try {
+            parse(zone >= 0 ? pattern.substring(0, zone) : pattern);
+            return true;
+        } catch (final Untranslatable e) {
+            return false;
+        }
+    }
+
     private static boolean isEnabled() {
         return Boolean.parseBoolean(System.getProperty(ENABLED_PROPERTY, "true"));
     }

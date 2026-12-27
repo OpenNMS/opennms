@@ -35,12 +35,14 @@ import org.hibernate.HibernateException;
 import org.hibernate.LockMode;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
+import org.hibernate.criterion.CriteriaQuery;
 import org.hibernate.criterion.Criterion;
 import org.hibernate.criterion.DetachedCriteria;
 import org.hibernate.criterion.Junction;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.SimpleExpression;
 import org.hibernate.criterion.Subqueries;
+import org.hibernate.engine.spi.TypedValue;
 import org.hibernate.metadata.ClassMetadata;
 import org.hibernate.type.StandardBasicTypes;
 import org.hibernate.type.Type;
@@ -61,6 +63,7 @@ import org.opennms.core.criteria.restrictions.GeRestriction;
 import org.opennms.core.criteria.restrictions.GtRestriction;
 import org.opennms.core.criteria.restrictions.IlikeRestriction;
 import org.opennms.core.criteria.restrictions.InRestriction;
+import org.opennms.core.criteria.restrictions.IplikePropertyRestriction;
 import org.opennms.core.criteria.restrictions.IplikeRestriction;
 import org.opennms.core.criteria.restrictions.LeRestriction;
 import org.opennms.core.criteria.restrictions.LikeRestriction;
@@ -411,6 +414,54 @@ public class HibernateCriteriaConverter implements CriteriaConverter<DetachedCri
 
         private static final org.hibernate.type.Type STRING_TYPE = StandardBasicTypes.STRING;
 
+        /**
+         * An iplike rule on a property of the root entity or of a joined alias, which Hibernate resolves to
+         * its column. As for a root column, a rule with a native inet translation uses it, and the rest call
+         * iplike().
+         */
+        static final class IplikeProperty implements Criterion {
+            private static final long serialVersionUID = 1L;
+
+            private final String m_property;
+            private final String m_rule;
+            private final boolean m_negated;
+
+            IplikeProperty(final String property, final String rule, final boolean negated) {
+                m_property = property;
+                m_rule = rule;
+                m_negated = negated;
+            }
+
+            private String nativePredicate(final String column) {
+                return m_negated
+                        ? org.opennms.core.utils.IplikeSqlTranslator.toNegatedSqlPredicate(m_rule, column)
+                        : org.opennms.core.utils.IplikeSqlTranslator.toSqlPredicate(m_rule, column);
+            }
+
+            @Override
+            public String toSqlString(final org.hibernate.Criteria criteria, final CriteriaQuery criteriaQuery) {
+                final String column = criteriaQuery.findColumns(m_property, criteria)[0];
+                final String nativePredicate = nativePredicate(column);
+                if (nativePredicate != null) {
+                    return nativePredicate;
+                }
+                return (m_negated ? "not " : "") + "iplike(" + column + ", ?)";
+            }
+
+            @Override
+            public TypedValue[] getTypedValues(final org.hibernate.Criteria criteria, final CriteriaQuery criteriaQuery) {
+                // Whether a rule translates does not depend on the column.
+                return nativePredicate(m_property) != null
+                        ? new TypedValue[0]
+                        : new TypedValue[] { new TypedValue(STRING_TYPE, m_rule) };
+            }
+
+            @Override
+            public String toString() {
+                return (m_negated ? "not " : "") + "iplike(" + m_property + ", " + m_rule + ")";
+            }
+        }
+
         private List<Criterion> m_criterions = new ArrayList<>();
 
         public List<Criterion> getCriterions() {
@@ -526,6 +577,11 @@ public class HibernateCriteriaConverter implements CriteriaConverter<DetachedCri
                     return;
                 }
             }
+            if (restriction.getRestriction() instanceof IplikePropertyRestriction) {
+                final IplikePropertyRestriction iplike = (IplikePropertyRestriction) restriction.getRestriction();
+                m_criterions.add(new IplikeProperty(iplike.getAttribute(), iplike.getRule(), true));
+                return;
+            }
             m_criterions.add(org.hibernate.criterion.Restrictions.not(criterion));
         }
 
@@ -563,6 +619,11 @@ public class HibernateCriteriaConverter implements CriteriaConverter<DetachedCri
             } else {
                 m_criterions.add(org.hibernate.criterion.Restrictions.sqlRestriction(restriction.getAttribute()));
             }
+        }
+
+        @Override
+        public void visitIplikeProperty(final IplikePropertyRestriction restriction) {
+            m_criterions.add(new IplikeProperty(restriction.getAttribute(), restriction.getRule(), false));
         }
 
         private static String iplikeAttribute(final IplikeRestriction restriction) {

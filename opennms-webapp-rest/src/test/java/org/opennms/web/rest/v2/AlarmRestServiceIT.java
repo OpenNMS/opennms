@@ -50,6 +50,7 @@ import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.test.rest.AbstractSpringJerseyRestTestCase;
+import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.DatabasePopulator;
 import org.opennms.netmgt.dao.api.AlarmDao;
 import org.opennms.netmgt.dao.mock.MockEventIpcManager;
@@ -445,6 +446,9 @@ public class AlarmRestServiceIT extends AbstractSpringJerseyRestTestCase {
         executeQueryAndVerify("_s=ipInterface.ipAddress==192.168.1.2", 4);
         executeQueryAndVerify("_s=ipInterface.ipAddress==127.0.0.1", 0);
         executeQueryAndVerify("_s=ipInterface.ipAddress!=127.0.0.1", 10);
+        executeQueryAndVerify("_s=ipInterface.ipAddress==192.168.1.1-2", 8);
+        executeQueryAndVerify("_s=ipInterface.ipAddress==127.*.*.*", 0);
+        executeQueryAndVerify("_s=lastEvent.ipAddr==127.*.*.*", 0);
     }
 
     /**
@@ -692,6 +696,30 @@ public class AlarmRestServiceIT extends AbstractSpringJerseyRestTestCase {
         executeQueryAndVerify("_s=alarm.situationAlarmCount==0", 9);
         executeQueryAndVerify("_s=alarm.situationAlarmCount!=0", 1);
         executeQueryAndVerify("_s=alarm.situationAlarmCount==2", 1);
+    }
+
+    /**
+     * A literal address with a scope matches only that scope, and one without matches every scope; a
+     * pattern still goes through IPLIKE.
+     * The scope's '%' is FIQL-encoded (%25) and the query string encodes it again (%2525).
+     */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testScopedIpv6Filters() throws Exception {
+        for (final String address : new String[] { "fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%5", "fe80:0000:0000:0000:aaaa:bbbb:cccc:dddd%6" }) {
+            final OnmsAlarm alarm = createAlarm(node3, "uei.opennms.org/test/scoped" + address.charAt(address.length() - 1), OnmsSeverity.MINOR, 40);
+            alarm.setIpAddr(InetAddressUtils.addr(address));
+            m_databasePopulator.getAlarmDao().saveOrUpdate(alarm);
+            m_databasePopulator.getAlarmDao().flush();
+        }
+
+        executeQueryAndVerify("_s=ipAddr==fe80::aaaa:bbbb:cccc:dddd%25255", 1);
+        executeQueryAndVerify("_s=alarm.ipAddr==fe80::aaaa:bbbb:cccc:dddd%25256", 1);
+        executeQueryAndVerify("_s=ipAddr==fe80::aaaa:bbbb:cccc:dddd%25257", 0);
+        executeQueryAndVerify("_s=ipAddr==fe80::aaaa:bbbb:cccc:dddd", 2);
+        executeQueryAndVerify("_s=ipAddr==fe80:*:*:*:*:*:*:dddd", 2);
+        executeQueryAndVerify("_s=ipAddr==fe80:*:*:*:*:*:*:dddd;ipAddr!=fe80::aaaa:bbbb:cccc:dddd%25255", 1);
+        executeQueryAndVerify("_s=ipAddr==fe80:*:*:*:*:*:*:dddd%25256", 1);
     }
 
     @Test

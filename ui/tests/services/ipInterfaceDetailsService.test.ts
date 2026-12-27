@@ -117,13 +117,13 @@ describe('ipInterfaceDetailsService', () => {
   })
 
   describe('getIpInterfaceServices', () => {
-    it('asks for the interface services that are not deleted, by its stored address', async () => {
+    it('asks for the interface services that are not deleted, by the interface id', async () => {
       get.mockResolvedValue({ status: 200, data: { service: [] }})
 
-      await getIpInterfaceServices('5', SCOPED)
+      await getIpInterfaceServices('77')
 
       expect(get).toHaveBeenCalledWith(
-        '/ifservices?limit=0&_s=node.id==5;ipInterface.ipAddress==fe80%253A%253A1%25255;status!=D')
+        '/ifservices?limit=0&_s=ipInterface.id==77;status!=D')
     })
 
     it('answers the service names, whether each is polled and whether it is down, sorted by name', async () => {
@@ -138,7 +138,7 @@ describe('ipInterfaceDetailsService', () => {
         }
       })
 
-      expect((await getIpInterfaceServices('5', '10.0.0.44')).payload).toEqual([
+      expect((await getIpInterfaceServices('77')).payload).toEqual([
         { name: 'HTTP', polled: true, down: true },
         { name: 'ICMP', polled: true, down: false },
         { name: 'SSH', polled: true, down: false }
@@ -148,13 +148,13 @@ describe('ipInterfaceDetailsService', () => {
     it.each(['U', 'F', 'N', 'S', 'R', undefined])('answers a service of status %s as not polled', async (status) => {
       get.mockResolvedValue({ status: 200, data: { service: [{ serviceType: { name: 'HTTP' }, status, down: false }] }})
 
-      expect((await getIpInterfaceServices('5', '10.0.0.44')).payload).toEqual([{ name: 'HTTP', polled: false, down: false }])
+      expect((await getIpInterfaceServices('77')).payload).toEqual([{ name: 'HTTP', polled: false, down: false }])
     })
 
     it('answers no content as no services', async () => {
       get.mockResolvedValue({ status: 204, data: '' })
 
-      const result = await getIpInterfaceServices('5', '10.0.0.44')
+      const result = await getIpInterfaceServices('77')
 
       expect(result.success).toBe(true)
       expect(result.payload).toEqual([])
@@ -163,7 +163,7 @@ describe('ipInterfaceDetailsService', () => {
     it('answers false when the request fails', async () => {
       get.mockRejectedValue(httpError(500))
 
-      expect((await getIpInterfaceServices('5', '10.0.0.44')).success).toBe(false)
+      expect((await getIpInterfaceServices('77')).success).toBe(false)
     })
   })
 
