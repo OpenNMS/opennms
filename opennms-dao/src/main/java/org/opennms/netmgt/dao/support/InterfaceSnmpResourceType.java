@@ -46,6 +46,7 @@ import org.opennms.netmgt.model.OnmsResourceType;
 import org.opennms.netmgt.model.OnmsSnmpInterface;
 import org.opennms.netmgt.model.ResourcePath;
 import org.opennms.netmgt.model.ResourceTypeUtils;
+import org.opennms.netmgt.model.WebUiUrls;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -274,7 +275,7 @@ public class InterfaceSnmpResourceType implements OnmsResourceType {
                 Set<OnmsIpInterface> ipInterfaces = snmpInterface.getIpInterfaces();
                 if (ipInterfaces.size() > 0) {
                     int id = ipInterfaces.iterator().next().getId();
-                    resource.setLink(NodeResourceType.IP_INTERFACE_BY_ID_URI + id);
+                    resource.setLink(WebUiUrls.ipInterfaceByIdUri(String.valueOf(id)));
                 } else {
                     int ifIndex = snmpInterface.getIfIndex();
                     if(ifIndex > -1) {

@@ -39,6 +39,7 @@ import org.opennms.netmgt.model.OnmsResource;
 import org.opennms.netmgt.model.OnmsResourceType;
 import org.opennms.netmgt.model.ResourcePath;
 import org.opennms.netmgt.model.ResourceTypeUtils;
+import org.opennms.netmgt.model.WebUiUrls;
 import org.springframework.orm.ObjectRetrievalFailureException;
 
 public abstract class ServiceResourceType implements OnmsResourceType {
@@ -56,7 +57,7 @@ public abstract class ServiceResourceType implements OnmsResourceType {
     /** {@inheritDoc} */
     @Override
     public String getLinkForResource(final OnmsResource resource) {
-        return NodeResourceType.ipInterfaceLink(resource.getParent().getName(), resource.getName());
+        return WebUiUrls.ipInterfaceUri(resource.getParent().getName(), resource.getName());
     }
 
     @Override
