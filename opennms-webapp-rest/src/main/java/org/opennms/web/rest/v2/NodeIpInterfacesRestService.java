@@ -23,7 +23,9 @@ package org.opennms.web.rest.v2;
 
 import java.io.IOException;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -56,6 +58,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 
+import org.apache.cxf.jaxrs.ext.search.SearchBean;
 import org.apache.cxf.jaxrs.ext.search.SearchContext;
 import org.opennms.core.config.api.JaxbListWrapper;
 import org.opennms.core.criteria.Alias.JoinType;
@@ -74,6 +77,8 @@ import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.api.Authentication;
 import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.Aliases;
+import org.opennms.web.rest.support.CriteriaBehavior;
+import org.opennms.web.rest.support.CriteriaBehaviors;
 import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.RedirectHelper;
@@ -93,7 +98,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @Transactional
-public class NodeIpInterfacesRestService extends AbstractNodeDependentRestService<OnmsIpInterface,OnmsIpInterface,Integer,String> {
+public class NodeIpInterfacesRestService extends AbstractNodeDependentRestService<OnmsIpInterface,SearchBean,Integer,String> {
 
     @Autowired
     private IpInterfaceDao m_dao;
@@ -109,8 +114,8 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     }
 
     @Override
-    protected Class<OnmsIpInterface> getQueryBeanClass() {
-        return OnmsIpInterface.class;
+    protected Class<SearchBean> getQueryBeanClass() {
+        return SearchBean.class;
     }
 
     @Override
@@ -136,7 +141,31 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
 
         updateCriteria(uriInfo, builder);
 
+        // JOINs on the node, which updateCriteria() joins
+        builder.alias(Aliases.node.prop("assetRecord"), Aliases.assetRecord.toString(), JoinType.LEFT_JOIN);
+        builder.alias(Aliases.node.prop("location"), Aliases.location.toString(), JoinType.LEFT_JOIN);
+
         return builder;
+    }
+
+    @Override
+    protected Map<String,CriteriaBehavior<?>> getCriteriaBehaviors() {
+        final Map<String,CriteriaBehavior<?>> map = new HashMap<>();
+
+        // Root alias
+        map.putAll(CriteriaBehaviors.IP_INTERFACE_BEHAVIORS);
+
+        // 1st level JOINs
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.node, CriteriaBehaviors.NODE_BEHAVIORS));
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.snmpInterface, CriteriaBehaviors.SNMP_INTERFACE_BEHAVIORS));
+
+        // 2nd level JOINs
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.assetRecord, CriteriaBehaviors.ASSET_RECORD_BEHAVIORS));
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.location, CriteriaBehaviors.MONITORING_LOCATION_BEHAVIORS));
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.serviceType, CriteriaBehaviors.SERVICE_TYPE_BEHAVIORS));
+
+        return map;
     }
 
     @Override
@@ -215,10 +244,9 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
 
         `isDown` and `monitoredServiceCount` are derived, not stored. In JSON `id` is a string while
         `nodeId` is a number, and `lastIngressFlow` and `lastEgressFlow` are epoch milliseconds rather
-        than the `string/date-time` the derived schema shows. A FIQL term on `ipAddress` is answered
-        with 500, while `ipHostName` and `isManaged` resolve.
+        than the `string/date-time` the derived schema shows.
 
-        Example query: `_s=isManaged==M&orderBy=ipHostName`.""",
+        Example query: `_s=ipAddress==192.0.2.*;isManaged==M&orderBy=ipHostName`.""",
             operationId = "NodeIpInterfacesRestServiceGETIpInterfaces",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`. A value that is neither is answered with 500.", example = "257"))

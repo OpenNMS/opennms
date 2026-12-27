@@ -248,6 +248,7 @@ WARNING: The bulk `PUT` and `DELETE` requests on a collection use the same `_s` 
 * For joined properties, a pattern was answered with `500` on most endpoints. On `/api/v2/snmpinterfaces`, `ipInterface.ipAddress` took a `*` in place of any text, such as `+192.168.*+`. Now it needs a full IPLIKE pattern, such as `+192.168.*.*+`.
 * On `/api/v2/nodes`, all `ipInterface` terms combined with AND apply to the same interface, and each node is returned and counted once. The ordering operators and a wildcard in `ipInterface.ipHostName` found nothing before. `!=` excludes a node when any of its interfaces has the value. Sorting by an `ipInterface` property worked only together with a filter on one, and is now always answered with `500`.
 * On `/api/v2/notifications`, the `ipInterface` properties never matched. Now they are those of the interface that the notification is for.
+* On `+/api/v2/nodes/{node}/ipinterfaces+`, a filter on `ipAddress`, `netMask`, or a service type, asset, category or location property was answered with `500`. Now these work, for the bulk `PUT` and `DELETE` requests too.
 
 === Node links point to the new node details page
 The `link` field of node resources in `/rest/resources` and `/rest/graphs`, and the `baseNodeUrl` field of `/api/v2/menu`, now point to `ui/index.html#/node/<node>`.
