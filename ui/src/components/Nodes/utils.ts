@@ -26,6 +26,7 @@ import {
   SnmpIfStatus,
   SnmpInterface
 } from '@/types'
+import type { OnmsTagSeverity } from '@opennms/onms-ui'
 import { RouteLocationNamedRaw } from 'vue-router'
 import { encodeFiqlPattern } from '@/lib/fiql'
 import { ipInterfaceByIdRoute, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
@@ -173,6 +174,31 @@ export const snmpInterfaceStatus = (snmpInterface: SnmpInterface): SnmpInterface
   }
 
   return ifOperStatus === SnmpIfStatus.UP ? 'UP' : 'DOWN'
+}
+
+// DISABLED is a warning rather than a danger: the interface is down because somebody turned it
+// off, which is not a fault. TESTING is informational for the same reason -- mid-change.
+export const snmpInterfaceStatusSeverity: Record<SnmpInterfaceStatus, OnmsTagSeverity> = {
+  UP: 'success',
+  DOWN: 'danger',
+  DISABLED: 'warn',
+  TESTING: 'info',
+  UNKNOWN: 'info'
+}
+
+/**
+ * The snmpinterface.snmpPollFlag codes, as the legacy SNMP interface page words them. A code other
+ * than 'P' or 'I', or none, is an interface that SNMP polling does not cover.
+ */
+export const snmpPollingStatus = (pollFlag?: string | null): string => {
+  switch (pollFlag) {
+    case 'P':
+      return 'Polled'
+    case 'I':
+      return 'Not Polled'
+    default:
+      return 'Not Monitored'
+  }
 }
 
 /**

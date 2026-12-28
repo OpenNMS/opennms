@@ -36,7 +36,7 @@
           <OnmsTag
             v-onms-tooltip.top="snmpInterfaceStatusTooltip(data)"
             :value="data.status"
-            :severity="statusSeverity[data.status as SnmpInterfaceStatus]"
+            :severity="snmpInterfaceStatusSeverity[data.status as SnmpInterfaceStatus]"
             class="tooltip-target"
             data-test="status-tag"
           />
@@ -90,7 +90,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { OnmsColumn, OnmsIconButton, OnmsSearchInput, OnmsTable, OnmsTag, type OnmsTablePageEvent, type OnmsTagSeverity } from '@opennms/onms-ui'
+import { OnmsColumn, OnmsIconButton, OnmsSearchInput, OnmsTable, OnmsTag, type OnmsTablePageEvent } from '@opennms/onms-ui'
 import ViewDetails from '@opennms/onms-ui/icons/action/ViewDetails.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import { useMenuStore } from '@/stores/menuStore'
@@ -107,6 +107,7 @@ import {
   snmpInterfaceFlows,
   snmpInterfaceFlowsTooltip,
   snmpInterfaceStatus,
+  snmpInterfaceStatusSeverity,
   snmpInterfaceStatusTooltip,
   type SnmpInterfaceStatus
 } from '@/components/Nodes/utils'
@@ -137,16 +138,6 @@ const emptyListContent = { msg: 'No results found.' }
 
 const { searchTerm, appliedTerm, onSearch, clearSearch } = useDebouncedSearch()
 const { isFetching, showSpinner, start: startLoading, stop: stopLoading } = useDelayedLoading()
-
-// DISABLED is a warning rather than a danger: the interface is down because somebody turned it
-// off, which is not a fault. TESTING is informational for the same reason -- mid-change.
-const statusSeverity: Record<SnmpInterfaceStatus, OnmsTagSeverity> = {
-  UP: 'success',
-  DOWN: 'danger',
-  DISABLED: 'warn',
-  TESTING: 'info',
-  UNKNOWN: 'info'
-}
 
 // Every interface for the node in one request (limit 0 is "no limit"), the way the legacy
 // interfaces page fetched them. Sorting and filtering are client-side, and neither can be

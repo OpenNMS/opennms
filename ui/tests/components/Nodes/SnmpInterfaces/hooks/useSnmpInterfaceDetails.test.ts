@@ -123,6 +123,35 @@ describe('useSnmpInterfaceDetails', () => {
     expect(result.snmpInterface.value?.ifIndex).toBe(2)
   })
 
+  it('drops an answer for a node the page has left', async () => {
+    const first = deferred<ReturnType<typeof found>>()
+    getInterface.mockReturnValueOnce(first.promise)
+    getInterface.mockResolvedValueOnce({ kind: 'found', snmpInterface: { id: 2, ifIndex: 1 } as any })
+    const { id, result } = run('5', '1')
+
+    id.value = '6'
+    await flushPromises()
+    first.resolve(found(1))
+    await flushPromises()
+
+    expect(getInterface).toHaveBeenLastCalledWith('6', 1)
+    expect(result.snmpInterface.value?.id).toBe(2)
+  })
+
+  it('stays invalid when an answer comes after the ifIndex became invalid', async () => {
+    const first = deferred<ReturnType<typeof found>>()
+    getInterface.mockReturnValueOnce(first.promise)
+    const { ifIndex, result } = run('5', '1')
+
+    ifIndex.value = 'abc'
+    await flushPromises()
+    first.resolve(found(1))
+    await flushPromises()
+
+    expect(result.state.value).toBe('invalid')
+    expect(result.snmpInterface.value).toBeUndefined()
+  })
+
   it('asks again on reload', async () => {
     getInterface.mockResolvedValueOnce({ kind: 'failed' })
     getInterface.mockResolvedValueOnce(found(11))

@@ -21,12 +21,11 @@
 ///
 
 import { v2 } from './axiosInstances'
+import { statusOf } from './serviceHelpers'
 import { IpInterface, SnmpInterface } from '@/types'
 import { createResultWithPayload, ValidationResultWithPayload } from '@/types/validation'
 
 // The REST calls of the SNMP Interface page. Each names the interface by its node and ifIndex.
-
-const statusOf = (err: unknown): number => Number((err as { response?: { status?: number }})?.response?.status ?? 0)
 
 const interfacePath = (nodeId: string, ifIndex: number) => `/nodes/${nodeId}/snmpinterfaces/${ifIndex}`
 

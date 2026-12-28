@@ -21,14 +21,12 @@
 ///
 
 import { rest, v2 } from './axiosInstances'
-import { serverErrorMessage } from './serviceHelpers'
+import { serverErrorMessage, statusOf } from './serviceHelpers'
 import { IpInterface, IpInterfaceService, PollingPackagesResult } from '@/types'
 import { createResultWithPayload, ValidationResultWithPayload } from '@/types/validation'
 
 // The REST calls of the IP Interface page. Each takes the interface's stored address (scope
 // included) and encodes it here as one path segment, or its database id.
-
-const statusOf = (err: unknown): number => Number((err as { response?: { status?: number }})?.response?.status ?? 0)
 
 const interfacePath = (nodeId: string, ipAddress: string) => `/nodes/${nodeId}/ipinterfaces/${encodeURIComponent(ipAddress)}`
 
