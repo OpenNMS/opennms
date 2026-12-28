@@ -26,17 +26,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PrimeVue from 'primevue/config'
 import ManagementIPTooltipCell from '@/components/Nodes/NodeList/ManagementIPTooltipCell.vue'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { useMenuStore } from '@/stores/menuStore'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { IpInterface, Node } from '@/types/index'
 
-// The cell builds its own link off menuStore now, rather than taking a computeNodeIpInterfaceLink
+// The cell builds its own link, rather than taking a computeNodeIpInterfaceLink
 // prop from NodesTable — so the link is exercised here, at the component that renders it.
 const node = { id: '42', label: 'srv-42' } as unknown as Node
 
 const mountCell = (ipInterfaces: Partial<IpInterface>[]) => {
   const pinia = createTestingPinia({ createSpy: vi.fn })
-  useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as never
-
   return mount(ManagementIPTooltipCell, {
     props: {
       node,
@@ -75,10 +73,10 @@ describe('ManagementIPTooltipCell.vue', () => {
   it('links a 0.0.0.0 interface to its SNMP interface page by ifIndex', () => {
     const wrapper = mountCell([{ ...managedPrimary('0.0.0.0'), ifIndex: '7' }])
 
-    const link = wrapper.get('[data-test="management-ip-snmp-link"]')
+    const link = wrapper.getComponent(RouterLinkStub)
+    expect(link.attributes('data-test')).toBe('management-ip-snmp-link')
     expect(link.text()).toBe('0.0.0.0')
-    expect(link.attributes('href')).toBe('/opennms/element/snmpinterface.jsp?node=42&ifindex=7')
-    expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+    expect(link.props('to')).toEqual(snmpInterfaceRoute('42', 7))
   })
 
   it('shows a 0.0.0.0 interface without an ifIndex as text', () => {

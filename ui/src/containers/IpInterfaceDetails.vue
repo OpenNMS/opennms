@@ -70,7 +70,6 @@
           class="ip-interface-info"
           :node="nodeStore.node"
           :ipInterface="shown"
-          :baseHref="baseHref"
         />
         <IpInterfaceStatusBanner
           :interfaceId="String(shown.id)"

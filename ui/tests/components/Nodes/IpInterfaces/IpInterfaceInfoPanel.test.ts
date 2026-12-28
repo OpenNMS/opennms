@@ -21,6 +21,7 @@
 ///
 
 import IpInterfaceInfoPanel from '@/components/Nodes/IpInterfaces/IpInterfaceInfoPanel.vue'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import { useAuthStore } from '@/stores/authStore'
 import { createTestingPinia } from '@pinia/testing'
@@ -60,7 +61,7 @@ const ipInterface = (over: Record<string, unknown> = {}) => ({
 
 const mountPanel = (over: Record<string, unknown> = {}) =>
   mount(IpInterfaceInfoPanel, {
-    props: { node, ipInterface: ipInterface(over), baseHref: '/opennms/' },
+    props: { node, ipInterface: ipInterface(over) },
     global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub }}
   })
 
@@ -105,7 +106,7 @@ describe('IpInterfaceInfoPanel.vue', () => {
     })
     expect(field(wrapper, 'ifName')!.text()).toContain('eth0')
     expect(field(wrapper, 'physAddr')!.text()).toContain('0050568d1234')
-    expect(field(wrapper, 'SNMP Interface')!.get('a').attributes('href')).toBe('/opennms/element/snmpinterface.jsp?node=5&ifindex=3')
+    expect(field(wrapper, 'SNMP Interface')!.getComponent(RouterLinkStub).props('to')).toEqual(snmpInterfaceRoute(5, 3))
   })
 
   it('lists packages sorted', async () => {

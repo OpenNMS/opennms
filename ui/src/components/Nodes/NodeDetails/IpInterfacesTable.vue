@@ -25,11 +25,11 @@
     >
       <OnmsColumn style="min-width: 150px" field="ipAddress" header="IP Address" sortable>
         <template #body="{ data }">
-          <a
+          <router-link
             v-if="data.snmpIfIndex !== undefined"
-            :href="snmpInterfaceLink(baseHref, nodeId, data.snmpIfIndex)"
+            :to="snmpInterfaceRoute(nodeId, data.snmpIfIndex)"
             data-test="ip-address-snmp-link"
-          >{{ data.ipAddress }}</a>
+          >{{ data.ipAddress }}</router-link>
           <router-link
             v-else-if="data.ipAddress && data.ipAddress !== NO_ADDRESS"
             :to="ipInterfaceRoute(nodeId, data.ipAddress)"
@@ -64,10 +64,9 @@
 import { computed, ref, watch } from 'vue'
 import { OnmsColumn, OnmsSearchInput, OnmsTable, OnmsTag, type OnmsTablePageEvent, type OnmsTagSeverity } from '@opennms/onms-ui'
 import EmptyList from '@/components/Common/EmptyList.vue'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { snmpInterfaceLink } from '@/lib/linkUtils'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useDebouncedSearch } from './hooks/useDebouncedSearch'
 import { useDelayedLoading } from '@/components/Nodes/hooks/useDelayedLoading'
 import { ipInterfaceStatus, matchesSearchTerm, NO_ADDRESS, noAddressIfIndex } from '@/components/Nodes/utils'
@@ -79,12 +78,9 @@ const props = withDefaults(defineProps<{
   active?: boolean
 }>(), { active: true })
 
-const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
 
 const nodeId = useActiveNodeId()
-const baseHref = computed(() => menuStore.mainMenu.baseHref)
-
 
 const DEFAULT_PAGE_SIZE = 5
 

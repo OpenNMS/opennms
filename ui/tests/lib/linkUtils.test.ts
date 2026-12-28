@@ -30,12 +30,10 @@ import {
   OUTAGE_LIST_PATH,
   OUTAGE_LIST_TYPE_BOTH,
   SERVICE_PATH,
-  SNMP_INTERFACE_PATH,
   nodeAndInterfaceQuery,
   nodeOutageListLink,
   outageDetailLink,
-  serviceLink,
-  snmpInterfaceLink
+  serviceLink
 } from '@/lib/linkUtils'
 
 const BASE = '/opennms/'
@@ -63,12 +61,6 @@ describe('linkUtils', () => {
 
     test('takes the node id as a string or a number', () => {
       expect(nodeAndInterfaceQuery('42', IPV4)).toBe(nodeAndInterfaceQuery(42, IPV4))
-    })
-  })
-
-  describe('snmpInterfaceLink', () => {
-    test('addresses the SNMP interface page by node and ifIndex', () => {
-      expect(snmpInterfaceLink(BASE, 9, 22)).toBe('/opennms/element/snmpinterface.jsp?node=9&ifindex=22')
     })
   })
 
@@ -117,7 +109,6 @@ describe('linkUtils', () => {
   // The paths are exported so callers never re-spell them; pin the spellings the legacy app uses.
   describe('paths', () => {
     test.each([
-      [SNMP_INTERFACE_PATH, 'element/snmpinterface.jsp'],
       [SERVICE_PATH, 'element/service.jsp'],
       [OUTAGE_LIST_PATH, 'outage/list.htm'],
       [OUTAGE_DETAIL_PATH, 'outage/detail.htm']

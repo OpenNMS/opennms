@@ -66,7 +66,7 @@ const stub = (name: string, props: string[]) => ({ name, props, template: `<div 
 const STUBS = {
   IpInterfaceBadges: stub('IpInterfaceBadges', ['ipInterface']),
   DetailsLinks: stub('DetailsLinks', ['baseHref', 'groups', 'availableWidth', 'label']),
-  IpInterfaceInfoPanel: stub('IpInterfaceInfoPanel', ['node', 'ipInterface', 'baseHref']),
+  IpInterfaceInfoPanel: stub('IpInterfaceInfoPanel', ['node', 'ipInterface']),
   IpInterfaceStatusBanner: stub('IpInterfaceStatusBanner', ['interfaceId', 'isManaged']),
   IpInterfaceAvailabilityPanel: stub('IpInterfaceAvailabilityPanel', ['nodeId', 'ipAddress', 'baseHref']),
   OutagesTable: stub('OutagesTable', ['ipAddress', 'title']),

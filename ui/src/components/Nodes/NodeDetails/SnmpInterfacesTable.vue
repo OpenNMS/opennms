@@ -25,7 +25,7 @@
     >
       <OnmsColumn style="min-width: 90px" field="ifIndex" header="Index" sortable>
         <template #body="{ data }">
-          <a :href="snmpInterfaceLink(baseHref, nodeId, data.ifIndex)" data-test="if-index-link">{{ data.ifIndex }}</a>
+          <router-link :to="snmpInterfaceRoute(nodeId, data.ifIndex)" data-test="if-index-link">{{ data.ifIndex }}</router-link>
         </template>
       </OnmsColumn>
       <OnmsColumn style="min-width: 110px" field="ifName" header="Name" sortable>
@@ -93,9 +93,8 @@ import { computed, ref, watch } from 'vue'
 import { OnmsColumn, OnmsIconButton, OnmsSearchInput, OnmsTable, OnmsTag, type OnmsTablePageEvent } from '@opennms/onms-ui'
 import ViewDetails from '@opennms/onms-ui/icons/action/ViewDetails.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { snmpInterfaceLink } from '@/lib/linkUtils'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useDebouncedSearch } from './hooks/useDebouncedSearch'
 import { useDelayedLoading } from '@/components/Nodes/hooks/useDelayedLoading'
 import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
@@ -118,12 +117,10 @@ const props = withDefaults(defineProps<{
   active?: boolean
 }>(), { active: true })
 
-const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
 const { pendingIfIndex, openFlowGraphs } = useOpenFlowGraphs()
 
 const nodeId = useActiveNodeId()
-const baseHref = computed(() => menuStore.mainMenu.baseHref)
 
 const DEFAULT_PAGE_SIZE = 5
 

@@ -26,7 +26,7 @@
           :to="ipInterfaceRoute(nodeId, ipInterface.ipAddress)"
         >{{ ipInterface.ipAddress }}</router-link>
         <span>{{ ipInterfaceStatus(ipInterface.isManaged) }}</span>
-        <span>{{ snmpRole(ipInterface) }}</span>
+        <span>{{ getSnmpRoleLabel(ipInterface.snmpPrimary) }}</span>
       </li>
     </ul>
   </NodeDetailsPanel>
@@ -37,7 +37,7 @@ import { ref, watch } from 'vue'
 import { OnmsButton, OnmsMessage } from '@opennms/onms-ui'
 import API from '@/services/index'
 import NodeDetailsPanel from '@/components/Nodes/NodeDetailsPanel.vue'
-import { getSnmpPrimaryLabel } from '@/components/Nodes/hooks/useIpInterfaceQuery'
+import { getSnmpRoleLabel } from '@/components/Nodes/hooks/useIpInterfaceQuery'
 import { ipInterfaceStatus, NO_ADDRESS } from '@/components/Nodes/utils'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { IpInterface } from '@/types'
@@ -52,10 +52,6 @@ const props = defineProps<{
 const ipInterfaces = ref<IpInterface[]>()
 const failure = ref<string>()
 let requestId = 0
-
-// Only a primary or secondary is worth a word; 'N' (not eligible) is most interfaces.
-const snmpRole = ({ snmpPrimary }: IpInterface): string =>
-  (snmpPrimary === 'P' || snmpPrimary === 'S' ? getSnmpPrimaryLabel(snmpPrimary) : '')
 
 const fetchIpInterfaces = async () => {
   const id = ++requestId

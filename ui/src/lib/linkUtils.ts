@@ -33,7 +33,6 @@
 // Will need to replace with the Vue pages once they are implemented.
 export const OUTAGE_LIST_PATH = 'outage/list.htm'
 export const OUTAGE_DETAIL_PATH = 'outage/detail.htm'
-export const SNMP_INTERFACE_PATH = 'element/snmpinterface.jsp'
 export const SERVICE_PATH = 'element/service.jsp'
 
 // outtype=both makes the legacy outage list show current AND resolved outages, matching what
@@ -48,10 +47,6 @@ export const OUTAGE_LIST_TYPE_BOTH = 'both'
  */
 export const nodeAndInterfaceQuery = (nodeId: string | number, ipAddress: string) =>
   `?node=${nodeId}&intf=${encodeURIComponent(ipAddress)}`
-
-/** The SNMP interface page, which takes an ifIndex rather than an address. */
-export const snmpInterfaceLink = (baseHref: string, nodeId: string | number, ifIndex: string | number) =>
-  `${baseHref}${SNMP_INTERFACE_PATH}?node=${nodeId}&ifindex=${ifIndex}`
 
 /** The service page for one service on one address of a node. */
 export const serviceLink = (

@@ -23,6 +23,7 @@
 import IpInterfacesTable from '@/components/Nodes/NodeDetails/IpInterfacesTable.vue'
 import { LOADING_DELAY_MS } from '@/components/Nodes/hooks/useDelayedLoading'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { createTestingPinia } from '@pinia/testing'
@@ -199,8 +200,9 @@ describe('IpInterfacesTable.vue', () => {
       await mountRows([{ id: '1', ipAddress: '0.0.0.0', ifIndex: '9' }])
 
       expect(links()).toHaveLength(0)
-      expect(wrapper.get('[data-test="ip-address-snmp-link"]').attributes('href'))
-        .toBe('/opennms/element/snmpinterface.jsp?node=42&ifindex=9')
+      const link = wrapper.getComponent(RouterLinkStub)
+      expect(link.attributes('data-test')).toBe('ip-address-snmp-link')
+      expect(link.props('to')).toEqual(snmpInterfaceRoute('42', 9))
     })
 
     it('shows a 0.0.0.0 interface without an ifIndex as text', async () => {

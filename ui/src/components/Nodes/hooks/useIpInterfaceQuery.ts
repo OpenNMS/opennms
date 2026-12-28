@@ -71,6 +71,10 @@ export const useIpInterfaceQuery = () => {
   }
 }
 
+/** The word for a primary or secondary only: 'N' (not eligible) is most interfaces. */
+export const getSnmpRoleLabel = (snmpPrimary?: string | null) =>
+  (snmpPrimary === 'P' || snmpPrimary === 'S' ? getSnmpPrimaryLabel(snmpPrimary) : '')
+
 export const getSnmpPrimaryLabel = (primaryType: string) => {
   switch (primaryType) {
     case 'P': return 'Primary'

@@ -22,10 +22,11 @@
 
 import SnmpInterfacesTable from '@/components/Nodes/NodeDetails/SnmpInterfacesTable.vue'
 import { LOADING_DELAY_MS } from '@/components/Nodes/hooks/useDelayedLoading'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SEARCH_DEBOUNCE_MS } from '@/components/Nodes/NodeDetails/hooks/useDebouncedSearch'
@@ -65,7 +66,8 @@ describe('SnmpInterfacesTable.vue', () => {
 
     return mount(SnmpInterfacesTable, {
       global: {
-        plugins: [pinia, PrimeVue]
+        plugins: [pinia, PrimeVue],
+        stubs: { RouterLink: RouterLinkStub }
       }
     })
   }
@@ -190,6 +192,8 @@ describe('SnmpInterfacesTable.vue', () => {
   })
 
   describe('ifIndex links', () => {
+    const indexLinks = () => wrapper.findAllComponents(RouterLinkStub).filter(l => l.attributes('data-test') === 'if-index-link')
+
     const mountRows = async (snmpInterfaces: Record<string, unknown>[]) => {
       nodeStore.snmpInterfaces = snmpInterfaces as any
       nodeStore.snmpInterfacesTotalCount = snmpInterfaces.length
@@ -199,20 +203,16 @@ describe('SnmpInterfacesTable.vue', () => {
     it('links the ifIndex to the SNMP interface page for this node', async () => {
       await mountRows([{ id: 1, ifIndex: 14 }])
 
-      const link = wrapper.find('[data-test="if-index-link"]')
+      const [link] = indexLinks()
       expect(link.text()).toBe('14')
-      expect(link.attributes('href'))
-        .toBe(`/opennms/element/snmpinterface.jsp?node=${mockNodeId}&ifindex=14`)
+      expect(link.props('to')).toEqual(snmpInterfaceRoute(mockNodeId, 14))
     })
 
     it('links each row to its own ifIndex', async () => {
       await mountRows([{ id: 1, ifIndex: 1 }, { id: 2, ifIndex: 14 }])
 
-      expect(wrapper.findAll('[data-test="if-index-link"]').map(l => l.attributes('href')))
-        .toEqual([
-          `/opennms/element/snmpinterface.jsp?node=${mockNodeId}&ifindex=1`,
-          `/opennms/element/snmpinterface.jsp?node=${mockNodeId}&ifindex=14`
-        ])
+      expect(indexLinks().map(l => l.props('to')))
+        .toEqual([snmpInterfaceRoute(mockNodeId, 1), snmpInterfaceRoute(mockNodeId, 14)])
     })
 
     // Follows the node the user navigates to, the same way the fetch does.
@@ -221,8 +221,7 @@ describe('SnmpInterfacesTable.vue', () => {
       await flushPromises()
       await mountRows([{ id: 1, ifIndex: 14 }])
 
-      expect(wrapper.find('[data-test="if-index-link"]').attributes('href'))
-        .toBe('/opennms/element/snmpinterface.jsp?node=99&ifindex=14')
+      expect(indexLinks()[0].props('to')).toEqual(snmpInterfaceRoute('99', 14))
       ;(useRoute() as any).params.id = '42'
     })
   })
@@ -576,7 +575,7 @@ describe('SnmpInterfacesTable.vue', () => {
 
       return mount(SnmpInterfacesTable, {
         props: { active: false },
-        global: { plugins: [pinia, PrimeVue] }
+        global: { plugins: [pinia, PrimeVue], stubs: { RouterLink: RouterLinkStub }}
       })
     }
 
@@ -656,7 +655,7 @@ describe('SnmpInterfacesTable.vue', () => {
       useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as any
 
       const w = mount(SnmpInterfacesTable, {
-        global: { plugins: [pinia, PrimeVue] }
+        global: { plugins: [pinia, PrimeVue], stubs: { RouterLink: RouterLinkStub }}
       })
 
       return { wrapper: w, release }

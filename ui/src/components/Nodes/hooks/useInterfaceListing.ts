@@ -32,7 +32,7 @@
 import { normalizeMacSearch } from '@/lib/macAddress'
 import { RouteLocationRaw } from 'vue-router'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { snmpInterfaceLink } from '@/lib/linkUtils'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { NO_ADDRESS } from '@/components/Nodes/utils'
 import { IpInterface, MatchType, NodeQueryFilter, SnmpInterface } from '@/types'
 
@@ -40,10 +40,8 @@ export interface InterfaceListRow {
   key: string // stable unique key for v-for
   label: string // link text
   suffix?: string // rendered after the link as " : {suffix}"
-  // Where the row links: a Vue page (an IP interface), or a legacy page (an SNMP interface with no
-  // IP), absolute from baseHref. One or the other.
-  to?: RouteLocationRaw
-  href?: string
+  // The interface's page: the IP interface's, or the SNMP interface's for one with no IP.
+  to: RouteLocationRaw
 }
 
 export type InterfaceListMode =
@@ -299,7 +297,7 @@ const findAssociatedIpInterface = (snmpInterface: SnmpInterface, ipInterfaces: I
 
 /**
  * Build the row for an SNMP interface shared by the maclike and snmpParm modes: label falls back
- * from the associated IP interface's address, to ifName, to ifDescr, to a formatted ifIndex; href
+ * from the associated IP interface's address, to ifName, to ifDescr, to a formatted ifIndex; the row
  * links to the associated IP interface when found, otherwise to the SNMP interface itself. An
  * associated 0.0.0.0 interface counts as none: its address names neither it nor the row, and an
  * address URL cannot tell it from the node's other 0.0.0.0 interfaces.
@@ -308,7 +306,6 @@ const buildSnmpInterfaceRow = (
   nodeId: string,
   snmpInterface: SnmpInterface,
   ipInterfaces: IpInterface[],
-  baseHref: string,
   suffix: string,
   formatIfIndexFallback: (ifIndex: number) => string
 ): InterfaceListRow => {
@@ -323,15 +320,13 @@ const buildSnmpInterfaceRow = (
         ? String(snmpInterface.ifDescr)
         : formatIfIndexFallback(snmpInterface.ifIndex)
 
-  const target = associatedIp
-    ? { to: ipInterfaceRoute(nodeId, associatedIp.ipAddress) }
-    : { href: snmpInterfaceLink(baseHref, nodeId, snmpInterface.ifIndex) }
-
   return {
     key: `snmp-${snmpInterface.id}`,
     label,
     suffix,
-    ...target
+    to: associatedIp
+      ? ipInterfaceRoute(nodeId, associatedIp.ipAddress)
+      : snmpInterfaceRoute(nodeId, snmpInterface.ifIndex)
   }
 }
 
@@ -369,14 +364,13 @@ const getMaclikeModeRows = (
   nodeId: string,
   mac: string,
   ipInterfaces: IpInterface[],
-  snmpInterfaces: SnmpInterface[],
-  baseHref: string
+  snmpInterfaces: SnmpInterface[]
 ): InterfaceListRow[] => {
   // No .slice() needed before .sort(): filterMaclikeModeSnmp's .filter() already returns a fresh
   // array.
   return filterMaclikeModeSnmp(mac, snmpInterfaces)
     .sort(compareSnmpInterfaces)
-    .map(snmp => buildSnmpInterfaceRow(nodeId, snmp, ipInterfaces, baseHref, String(snmp.physAddr), ifIndex => `ifIndex:${ifIndex}`))
+    .map(snmp => buildSnmpInterfaceRow(nodeId, snmp, ipInterfaces, String(snmp.physAddr), ifIndex => `ifIndex:${ifIndex}`))
 }
 
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -427,14 +421,13 @@ const getSnmpParmModeRows = (
   nodeId: string,
   mode: { attr: 'ifAlias' | 'ifName' | 'ifDescr'; value: string; matchType: 'contains' | 'equals' },
   ipInterfaces: IpInterface[],
-  snmpInterfaces: SnmpInterface[],
-  baseHref: string
+  snmpInterfaces: SnmpInterface[]
 ): InterfaceListRow[] => {
   // No .slice() needed before .sort(): filterSnmpParmModeSnmp's .filter() already returns a fresh
   // array.
   return filterSnmpParmModeSnmp(mode, snmpInterfaces)
     .sort(compareSnmpInterfaces)
-    .map(snmp => buildSnmpInterfaceRow(nodeId, snmp, ipInterfaces, baseHref, String(snmp[mode.attr]), ifIndex => `ifIndex ${ifIndex}`))
+    .map(snmp => buildSnmpInterfaceRow(nodeId, snmp, ipInterfaces, String(snmp[mode.attr]), ifIndex => `ifIndex ${ifIndex}`))
 }
 
 /**
@@ -444,14 +437,13 @@ export const getInterfaceRowsForNode = (
   nodeId: string,
   mode: InterfaceListMode,
   ipInterfaces: IpInterface[], // this node's IP interfaces
-  snmpInterfaces: SnmpInterface[], // this node's SNMP interfaces (empty in default mode)
-  baseHref: string
+  snmpInterfaces: SnmpInterface[] // this node's SNMP interfaces (empty in default mode)
 ): InterfaceListRow[] => {
   switch (mode.mode) {
     case 'maclike':
-      return getMaclikeModeRows(nodeId, mode.mac, ipInterfaces, snmpInterfaces, baseHref)
+      return getMaclikeModeRows(nodeId, mode.mac, ipInterfaces, snmpInterfaces)
     case 'snmpParm':
-      return getSnmpParmModeRows(nodeId, mode, ipInterfaces, snmpInterfaces, baseHref)
+      return getSnmpParmModeRows(nodeId, mode, ipInterfaces, snmpInterfaces)
     case 'default':
     default:
       return getDefaultModeRows(nodeId, ipInterfaces)
@@ -460,7 +452,7 @@ export const getInterfaceRowsForNode = (
 
 /**
  * Count the interface-listing rows for a single node, for the given mode — same filter
- * predicates as getInterfaceRowsForNode, but skips sorting and row-building (label/href), which
+ * predicates as getInterfaceRowsForNode, but skips sorting and row-building (label/link), which
  * are irrelevant to a count. Use this instead of getInterfaceRowsForNode(...).length when only
  * the count is needed (e.g. per-row expandability, footer totals) to avoid rebuilding/sorting the
  * full row list just to throw the ordering away.

@@ -47,8 +47,8 @@ import NodeDetailsPanel from '@/components/Nodes/NodeDetailsPanel.vue'
 import NodeDetailsFieldList from '@/components/Nodes/NodeDetailsFieldList.vue'
 import { NodeDetailsField } from '@/components/Nodes/nodeDetailsField'
 import { formatInDisplayZone } from '@/lib/displayTimeZone'
-import { snmpInterfaceLink } from '@/lib/linkUtils'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { compareBy } from '@/lib/sorting'
 import { IpInterface, Node, PollingPackage } from '@/types'
 
@@ -57,7 +57,6 @@ import { IpInterface, Node, PollingPackage } from '@/types'
 const props = defineProps<{
   node: Node
   ipInterface: IpInterface
-  baseHref: string
 }>()
 
 const { adminRole } = useRole()
@@ -90,7 +89,7 @@ const snmpFields = computed<NodeDetailsField[] | undefined>(() => {
     {
       label: 'SNMP Interface',
       text: show(snmp.ifName ?? snmp.ifIndex),
-      href: snmpInterfaceLink(props.baseHref, props.node.id, snmp.ifIndex)
+      to: snmpInterfaceRoute(props.node.id, snmp.ifIndex)
     }
   ]
 })
