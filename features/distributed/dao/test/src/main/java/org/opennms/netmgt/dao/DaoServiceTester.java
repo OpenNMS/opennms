@@ -50,6 +50,8 @@ import org.opennms.netmgt.enlinkd.persistence.api.TopologyEntityCache;
 import org.opennms.netmgt.enlinkd.persistence.api.TopologyEntityDao;
 import org.opennms.netmgt.filter.api.FilterDao;
 import org.opennms.netmgt.model.OnmsNode;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibQuery;
+import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibStore;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceReference;
@@ -112,6 +114,12 @@ public class DaoServiceTester {
             })
             .withTest(StatisticsService.class, bean -> {
                 bean.getTotalCount(new CriteriaBuilder(OnmsNode.class).toCriteria());
+            })
+            .withTest(BmpRibStore.class, bean -> {
+                bean.findOriginAsnsWithoutInfo(1);
+            })
+            .withTest(BmpRibQuery.class, bean -> {
+                bean.getSummary();
             })
             .withTest(NodeLabel.class, bean -> {
                 try {

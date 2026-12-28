@@ -85,6 +85,13 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- Same reason: BmpRestService uses the query types of the BMP persistence API. -->
+        <dependency>
+            <groupId>org.opennms.features.telemetry.protocols.bmp.persistence</groupId>
+            <artifactId>org.opennms.features.telemetry.protocols.bmp.persistence.api</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <!-- Same reason: ThreshdConfigRestService uses the exception and the
              service interfaces of the thresholding API. -->
         <dependency>
