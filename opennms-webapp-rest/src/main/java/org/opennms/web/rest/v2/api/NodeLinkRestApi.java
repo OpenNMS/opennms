@@ -64,7 +64,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
         Every operation is addressed by a node criteria and returns the link-discovery rows enlinkd has
         persisted for that node. The response fields are display strings, not raw table columns: a port
         reads `GigabitEthernet0/1(ifindex:1)(interfaceName:Gi0/1)`, and the `*Url` fields are web UI paths
-        (`ui/index.html#/node/2/snmpinterface/1`) relative to the OpenNMS web root.
+        relative to the OpenNMS web root: a link to an interface has the form
+        `ui/index.html#/node/2/snmpinterface/1`, a link to a node `element/linkednode.jsp?node=1`.
 
         The create and last-poll timestamps arrive pre-formatted as locale-dependent strings such as
         `8/17/26, 5:20:39 PM` rather than as epoch milliseconds or ISO-8601. On this instance the
