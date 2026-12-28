@@ -274,7 +274,7 @@ const LOCAL_PORT_HINT = 'localport'
 // URL it builds ("ui/index.html#/node/1/snmpinterface/2", or the older
 // "...snmpinterface.jsp?node=1&ifindex=2"), never as its own field. Either form
 // identifies the interface an operator would go and look at.
-const IFINDEX_RE = /(?:ifindex[:=]|\/snmpinterface\/)(\d+)/i
+const IFINDEX_RE = /(?:ifindex[:=](\d+)|\/snmpinterface\/(\d+)(?=$|[/?#&)]))/i
 
 const parseIfIndex = (link: Record<string, unknown>): number | undefined => {
   for (const [key, value] of Object.entries(link)) {
@@ -283,7 +283,7 @@ const parseIfIndex = (link: Record<string, unknown>): number | undefined => {
     }
     const match = IFINDEX_RE.exec(value)
     if (match) {
-      return Number(match[1])
+      return Number(match[1] ?? match[2])
     }
   }
   // IS-IS has no local port string at all: it reports isisCircIfIndex as a

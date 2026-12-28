@@ -796,6 +796,18 @@ describe('parseEnlinkdNeighbors interface detail', () => {
     expect(n.localIfIndex).toBe(7)
   })
 
+  it.each([
+    ['ui/index.html#/node/1/snmpinterface/7abc', undefined],
+    ['ui/index.html#/node/1/snmpinterface/7?from=map', 7]
+  ])('reads only a whole path segment of %s as the ifIndex', (lldpLocalPortUrl, ifIndex) => {
+    const [n] = parseEnlinkdNeighbors(response({
+      ...base,
+      lldpLocalPort: 'GigabitEthernet0/2',
+      lldpLocalPortUrl
+    }), 1)
+    expect(n.localIfIndex).toBe(ifIndex)
+  })
+
   it('reads no ifIndex out of an IP interface url', () => {
     const [n] = parseEnlinkdNeighbors(response({
       ...base,

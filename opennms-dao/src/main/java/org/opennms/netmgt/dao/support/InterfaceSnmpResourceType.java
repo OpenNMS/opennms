@@ -277,8 +277,8 @@ public class InterfaceSnmpResourceType implements OnmsResourceType {
                     int id = ipInterfaces.iterator().next().getId();
                     resource.setLink(WebUiUrls.ipInterfaceByIdUri(String.valueOf(id)));
                 } else {
-                    int ifIndex = snmpInterface.getIfIndex();
-                    if(ifIndex > -1) {
+                    Integer ifIndex = snmpInterface.getIfIndex();
+                    if (ifIndex != null && ifIndex > -1) {
                         resource.setLink(WebUiUrls.snmpInterfaceUri(String.valueOf(node.getNodeId()), String.valueOf(ifIndex)));
                     }
                 }
