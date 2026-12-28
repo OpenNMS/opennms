@@ -39,7 +39,8 @@ message Peer {
         IpVersion ip_version = 1;
         Policy policy = 2;
         bool legacy_as_path = 3;
-        bool adjIn = 4;
+        // Set for Adj-RIB-Out (RFC 8671). Releases before 38 named this field adjIn and set it the same way.
+        bool adj_rib_out = 4;
     }
 
     Type type = 1;
@@ -424,6 +425,10 @@ message Message {
     uint32 version = 1;
     IpAddress bgpId = 2;
     reserved 3, 4;
+
+    // When the BMP session the message belongs to was accepted, in milliseconds since the epoch.
+    // Tells the sessions of a router apart and orders them. Not set by releases before 38.
+    fixed64 session = 16;
 
     oneof packet {
         InitiationPacket initiation = 5;

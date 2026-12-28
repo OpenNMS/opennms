@@ -57,36 +57,44 @@ public class AsPath implements Attribute {
      * Rebuilds the path of a two-octet session from AS_PATH and AS4_PATH (RFC 6793, section 4.2.3).
      */
     public static AsPath merge(final AsPath asPath, final AsPath as4Path) {
+        // AS4_PATH must not carry confederation segments, and those it does carry are discarded (section 6)
+        final List<Segment> as4Segments = new ArrayList<>();
+        for (final Segment segment : as4Path.segments) {
+            if (!segment.isConfederation()) {
+                as4Segments.add(segment);
+            }
+        }
         final int length = asPath.length();
-        final int as4Length = as4Path.length();
+        final int as4Length = new AsPath(as4Segments).length();
         if (length < as4Length) {
             return asPath;
         }
 
+        // As many AS numbers are taken from the head of AS_PATH as AS4_PATH is short of
         final List<Segment> merged = new ArrayList<>();
         int remaining = length - as4Length;
+        // Whether everything up to here was taken whole
+        boolean adjacent = true;
         for (final Segment segment : asPath.segments) {
-            if (remaining <= 0) {
-                break;
-            }
-            switch (segment.type) {
-                case AS_SEQUENCE: {
-                    final int count = Math.min(remaining, segment.path.size());
-                    merged.add(new Segment(segment.type, new ArrayList<>(segment.path.subList(0, count))));
-                    remaining -= count;
+            if (segment.isConfederation()) {
+                // Not counted, and taken when leading or next to a segment that is taken
+                if (!adjacent) {
                     break;
                 }
-                case AS_SET:
-                    merged.add(segment);
-                    remaining -= 1;
-                    break;
-                default:
-                    // Confederation segments do not count towards the path length
-                    merged.add(segment);
-                    break;
+                merged.add(segment);
+            } else if (remaining <= 0) {
+                break;
+            } else if (segment.type == Segment.Type.AS_SET) {
+                merged.add(segment);
+                remaining -= 1;
+            } else {
+                final int count = Math.min(remaining, segment.path.size());
+                merged.add(new Segment(segment.type, new ArrayList<>(segment.path.subList(0, count))));
+                remaining -= count;
+                adjacent = count == segment.path.size();
             }
         }
-        merged.addAll(as4Path.segments);
+        merged.addAll(as4Segments);
         return new AsPath(merged);
     }
 
@@ -114,6 +122,10 @@ public class AsPath implements Attribute {
         public Segment(final ByteBuf buffer, final boolean fourOctet) throws InvalidPacketException {
             this.type = Type.from(uint8(buffer));
             this.path = repeatCount(buffer, uint8(buffer), fourOctet ? BufferUtils::uint32 : b -> (long) BufferUtils.uint16(b));
+        }
+
+        public boolean isConfederation() {
+            return this.type == Type.AS_CONFED_SEQUENCE || this.type == Type.AS_CONFED_SET;
         }
 
         public Segment(final Type type, final List<Long> path) {

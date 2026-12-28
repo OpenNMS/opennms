@@ -57,6 +57,8 @@ public class BmpParserSessionTest {
     private BmpParser parser;
     private TcpParser.Handler session;
 
+    private final MetricRegistry metrics = new MetricRegistry();
+
     @Before
     public void setUp() {
         final AsyncDispatcher<TelemetryMessage> dispatcher = new AsyncDispatcher<TelemetryMessage>() {
@@ -94,7 +96,7 @@ public class BmpParserSessionTest {
             }
         };
 
-        this.parser = new BmpParser("BMP", dispatcher, dnsResolver, Bulkhead.ofDefaults("bmp"), new MetricRegistry());
+        this.parser = new BmpParser("BMP", dispatcher, dnsResolver, Bulkhead.ofDefaults("bmp"), this.metrics);
         this.parser.setDnsLookupsEnabled(false);
         this.session = this.parser.accept(new InetSocketAddress("192.0.2.1", 40000), new InetSocketAddress("192.0.2.100", 5000));
     }
@@ -142,6 +144,51 @@ public class BmpParserSessionTest {
         receive(bmp(6, peer()));
 
         assertThat(this.dispatched, is(empty()));
+        // Left out, not failed to decode
+        assertThat(this.metrics.meter("parsers.BMP.invalidMessages").getCount(), is(0L));
+    }
+
+    @Test
+    public void undecodablePeerUpEndsTheSession() throws Exception {
+        // Without it, the routes of the peer may be read wrong
+        try {
+            receive(initiation("first"), bmp(PEER_UP, peer(), buf(1, 2, 3)));
+            org.junit.Assert.fail("The session goes on");
+        } catch (final InvalidPacketException e) {
+            assertThat(e.getMessage(), org.hamcrest.Matchers.containsString("PEER_UP_NOTIFICATION"));
+        }
+        assertThat(this.metrics.meter("parsers.BMP.invalidMessages").getCount(), is(1L));
+    }
+
+    @Test
+    public void undecodablePeerDownEndsTheSession() throws Exception {
+        // Without it, the peer and its routes stay
+        try {
+            receive(bmp(PEER_DOWN, peer()));
+            org.junit.Assert.fail("The session goes on");
+        } catch (final InvalidPacketException e) {
+            assertThat(e.getMessage(), org.hamcrest.Matchers.containsString("PEER_DOWN_NOTIFICATION"));
+        }
+    }
+
+    @Test
+    public void messagesCarryTheirSession() throws Exception {
+        receive(initiation("first"), statistics(peer()));
+        final long first = this.dispatched.get(0).getSession();
+        assertThat(first > 0, is(true));
+        assertThat(this.dispatched.get(1).getSession(), is(first));
+
+        // The next session of the router, although no time has passed
+        this.session = this.parser.accept(new InetSocketAddress("192.0.2.1", 40001), new InetSocketAddress("192.0.2.100", 5000));
+        receive(initiation("second"));
+        assertThat(this.dispatched.get(2).getSession() > first, is(true));
+
+        // A session reports its end with its number
+        this.session.active();
+        this.session.inactive();
+        final Transport.Message closed = this.dispatched.get(this.dispatched.size() - 1);
+        assertThat(closed.getHeartbeat().getMode(), is(Transport.Heartbeat.Mode.CHANGE));
+        assertThat(closed.getSession(), is(this.dispatched.get(2).getSession()));
     }
 
     @Test
@@ -191,13 +238,14 @@ public class BmpParserSessionTest {
     public void addPathStateEndsWithThePeer() throws Exception {
         final ByteBuf sent = open(65001, "10.0.0.1", capability(69, u16(2), buf(1, 1)));
         final ByteBuf received = open(65002, "192.0.2.2", capability(69, u16(2), buf(1, 2)));
+        // No Peer Up after the Peer Down: the route is read without what the ended session negotiated
         receive(peerUp(peer(), ip("192.0.2.1"), sent, received),
                 bmp(PEER_DOWN, peer(), buf(4)),
-                peerUp(peer(), ip("192.0.2.1"), open(65001, "10.0.0.1"), open(65002, "192.0.2.2")),
                 bmp(ROUTE_MONITORING, peer(), update(none(),
                         buf(attr(ATTR_MP_REACH, u16(2), buf(1, 16, ip("2001:db8::1"), 0, 32, new byte[]{0x20, 0x01, 0x0d, (byte) 0xb8}))), none())));
 
-        final Transport.RouteMonitoringPacket.Route route = this.dispatched.get(3).getRouteMonitoring()
+        assertThat(this.dispatched, hasSize(3));
+        final Transport.RouteMonitoringPacket.Route route = this.dispatched.get(2).getRouteMonitoring()
                 .getAttributes(0).getMpReachNrli().getAdvertised(0);
         assertThat(route.getPathId(), is(0L));
         assertThat(route.getLength(), is(32));

@@ -28,6 +28,7 @@ import java.util.List;
 
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.telemetry.listeners.utils.BufferUtils;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.BmpParser;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.InvalidPacketException;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerFlags;
 
@@ -65,6 +66,22 @@ public class LinkState implements Attribute {
 
     public Long srgbBase;
     public Long srgbRange;
+
+    private LinkState() {
+    }
+
+    /**
+     * A malformed attribute is discarded (RFC 9552, section 8.2.2): the message keeps what else it
+     * carries, such as withdrawals, and the entries it announces are without these properties.
+     */
+    public static LinkState parseOrDiscard(final ByteBuf buffer, final PeerFlags flags) {
+        try {
+            return new LinkState(buffer, flags);
+        } catch (final InvalidPacketException e) {
+            BmpParser.RATE_LIMITED_LOG.warn("Discarding malformed BGP-LS attribute: {}", e.getMessage());
+            return new LinkState();
+        }
+    }
 
     public LinkState(final ByteBuf buffer, final PeerFlags flags) throws InvalidPacketException {
         try {

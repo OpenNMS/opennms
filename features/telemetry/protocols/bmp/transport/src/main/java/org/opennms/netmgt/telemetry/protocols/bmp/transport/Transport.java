@@ -1510,10 +1510,14 @@ public final class Transport {
       boolean getLegacyAsPath();
 
       /**
-       * <code>bool adjIn = 4;</code>
-       * @return The adjIn.
+       * <pre>
+       * Set for Adj-RIB-Out (RFC 8671). Releases before 38 named this field adjIn and set it the same way.
+       * </pre>
+       *
+       * <code>bool adj_rib_out = 4;</code>
+       * @return The adjRibOut.
        */
-      boolean getAdjIn();
+      boolean getAdjRibOut();
     }
     /**
      * Protobuf type {@code Peer.PeerFlags}
@@ -1815,15 +1819,19 @@ public final class Transport {
         return legacyAsPath_;
       }
 
-      public static final int ADJIN_FIELD_NUMBER = 4;
-      private boolean adjIn_ = false;
+      public static final int ADJ_RIB_OUT_FIELD_NUMBER = 4;
+      private boolean adjRibOut_ = false;
       /**
-       * <code>bool adjIn = 4;</code>
-       * @return The adjIn.
+       * <pre>
+       * Set for Adj-RIB-Out (RFC 8671). Releases before 38 named this field adjIn and set it the same way.
+       * </pre>
+       *
+       * <code>bool adj_rib_out = 4;</code>
+       * @return The adjRibOut.
        */
       @java.lang.Override
-      public boolean getAdjIn() {
-        return adjIn_;
+      public boolean getAdjRibOut() {
+        return adjRibOut_;
       }
 
       private byte memoizedIsInitialized = -1;
@@ -1849,8 +1857,8 @@ public final class Transport {
         if (legacyAsPath_ != false) {
           output.writeBool(3, legacyAsPath_);
         }
-        if (adjIn_ != false) {
-          output.writeBool(4, adjIn_);
+        if (adjRibOut_ != false) {
+          output.writeBool(4, adjRibOut_);
         }
         getUnknownFields().writeTo(output);
       }
@@ -1873,9 +1881,9 @@ public final class Transport {
           size += com.google.protobuf.CodedOutputStream
             .computeBoolSize(3, legacyAsPath_);
         }
-        if (adjIn_ != false) {
+        if (adjRibOut_ != false) {
           size += com.google.protobuf.CodedOutputStream
-            .computeBoolSize(4, adjIn_);
+            .computeBoolSize(4, adjRibOut_);
         }
         size += getUnknownFields().getSerializedSize();
         memoizedSize = size;
@@ -1896,8 +1904,8 @@ public final class Transport {
         if (policy_ != other.policy_) return false;
         if (getLegacyAsPath()
             != other.getLegacyAsPath()) return false;
-        if (getAdjIn()
-            != other.getAdjIn()) return false;
+        if (getAdjRibOut()
+            != other.getAdjRibOut()) return false;
         if (!getUnknownFields().equals(other.getUnknownFields())) return false;
         return true;
       }
@@ -1916,9 +1924,9 @@ public final class Transport {
         hash = (37 * hash) + LEGACY_AS_PATH_FIELD_NUMBER;
         hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
             getLegacyAsPath());
-        hash = (37 * hash) + ADJIN_FIELD_NUMBER;
+        hash = (37 * hash) + ADJ_RIB_OUT_FIELD_NUMBER;
         hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
-            getAdjIn());
+            getAdjRibOut());
         hash = (29 * hash) + getUnknownFields().hashCode();
         memoizedHashCode = hash;
         return hash;
@@ -2053,7 +2061,7 @@ public final class Transport {
           ipVersion_ = 0;
           policy_ = 0;
           legacyAsPath_ = false;
-          adjIn_ = false;
+          adjRibOut_ = false;
           return this;
         }
 
@@ -2097,7 +2105,7 @@ public final class Transport {
             result.legacyAsPath_ = legacyAsPath_;
           }
           if (((from_bitField0_ & 0x00000008) != 0)) {
-            result.adjIn_ = adjIn_;
+            result.adjRibOut_ = adjRibOut_;
           }
         }
 
@@ -2154,8 +2162,8 @@ public final class Transport {
           if (other.getLegacyAsPath() != false) {
             setLegacyAsPath(other.getLegacyAsPath());
           }
-          if (other.getAdjIn() != false) {
-            setAdjIn(other.getAdjIn());
+          if (other.getAdjRibOut() != false) {
+            setAdjRibOut(other.getAdjRibOut());
           }
           this.mergeUnknownFields(other.getUnknownFields());
           onChanged();
@@ -2199,7 +2207,7 @@ public final class Transport {
                   break;
                 } // case 24
                 case 32: {
-                  adjIn_ = input.readBool();
+                  adjRibOut_ = input.readBool();
                   bitField0_ |= 0x00000008;
                   break;
                 } // case 32
@@ -2358,34 +2366,46 @@ public final class Transport {
           return this;
         }
 
-        private boolean adjIn_ ;
+        private boolean adjRibOut_ ;
         /**
-         * <code>bool adjIn = 4;</code>
-         * @return The adjIn.
+         * <pre>
+         * Set for Adj-RIB-Out (RFC 8671). Releases before 38 named this field adjIn and set it the same way.
+         * </pre>
+         *
+         * <code>bool adj_rib_out = 4;</code>
+         * @return The adjRibOut.
          */
         @java.lang.Override
-        public boolean getAdjIn() {
-          return adjIn_;
+        public boolean getAdjRibOut() {
+          return adjRibOut_;
         }
         /**
-         * <code>bool adjIn = 4;</code>
-         * @param value The adjIn to set.
+         * <pre>
+         * Set for Adj-RIB-Out (RFC 8671). Releases before 38 named this field adjIn and set it the same way.
+         * </pre>
+         *
+         * <code>bool adj_rib_out = 4;</code>
+         * @param value The adjRibOut to set.
          * @return This builder for chaining.
          */
-        public Builder setAdjIn(boolean value) {
+        public Builder setAdjRibOut(boolean value) {
 
-          adjIn_ = value;
+          adjRibOut_ = value;
           bitField0_ |= 0x00000008;
           onChanged();
           return this;
         }
         /**
-         * <code>bool adjIn = 4;</code>
+         * <pre>
+         * Set for Adj-RIB-Out (RFC 8671). Releases before 38 named this field adjIn and set it the same way.
+         * </pre>
+         *
+         * <code>bool adj_rib_out = 4;</code>
          * @return This builder for chaining.
          */
-        public Builder clearAdjIn() {
+        public Builder clearAdjRibOut() {
           bitField0_ = (bitField0_ & ~0x00000008);
-          adjIn_ = false;
+          adjRibOut_ = false;
           onChanged();
           return this;
         }
@@ -52483,6 +52503,17 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
     org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.IpAddressOrBuilder getBgpIdOrBuilder();
 
     /**
+     * <pre>
+     * When the BMP session the message belongs to was accepted, in milliseconds since the epoch.
+     * Tells the sessions of a router apart and orders them. Not set by releases before 38.
+     * </pre>
+     *
+     * <code>fixed64 session = 16;</code>
+     * @return The session.
+     */
+    long getSession();
+
+    /**
      * <code>.InitiationPacket initiation = 5;</code>
      * @return Whether the initiation field is set.
      */
@@ -52712,6 +52743,22 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
     @java.lang.Override
     public org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.IpAddressOrBuilder getBgpIdOrBuilder() {
       return bgpId_ == null ? org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.IpAddress.getDefaultInstance() : bgpId_;
+    }
+
+    public static final int SESSION_FIELD_NUMBER = 16;
+    private long session_ = 0L;
+    /**
+     * <pre>
+     * When the BMP session the message belongs to was accepted, in milliseconds since the epoch.
+     * Tells the sessions of a router apart and orders them. Not set by releases before 38.
+     * </pre>
+     *
+     * <code>fixed64 session = 16;</code>
+     * @return The session.
+     */
+    @java.lang.Override
+    public long getSession() {
+      return session_;
     }
 
     public static final int INITIATION_FIELD_NUMBER = 5;
@@ -52972,6 +53019,9 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
       if (packetCase_ == 15) {
         output.writeMessage(15, (org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.Heartbeat) packet_);
       }
+      if (session_ != 0L) {
+        output.writeFixed64(16, session_);
+      }
       getUnknownFields().writeTo(output);
     }
 
@@ -53017,6 +53067,10 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
         size += com.google.protobuf.CodedOutputStream
           .computeMessageSize(15, (org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.Heartbeat) packet_);
       }
+      if (session_ != 0L) {
+        size += com.google.protobuf.CodedOutputStream
+          .computeFixed64Size(16, session_);
+      }
       size += getUnknownFields().getSerializedSize();
       memoizedSize = size;
       return size;
@@ -53039,6 +53093,8 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
         if (!getBgpId()
             .equals(other.getBgpId())) return false;
       }
+      if (getSession()
+          != other.getSession()) return false;
       if (!getPacketCase().equals(other.getPacketCase())) return false;
       switch (packetCase_) {
         case 5:
@@ -53089,6 +53145,9 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
         hash = (37 * hash) + BGPID_FIELD_NUMBER;
         hash = (53 * hash) + getBgpId().hashCode();
       }
+      hash = (37 * hash) + SESSION_FIELD_NUMBER;
+      hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
+          getSession());
       switch (packetCase_) {
         case 5:
           hash = (37 * hash) + INITIATION_FIELD_NUMBER;
@@ -53264,6 +53323,7 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
           bgpIdBuilder_.dispose();
           bgpIdBuilder_ = null;
         }
+        session_ = 0L;
         if (initiationBuilder_ != null) {
           initiationBuilder_.clear();
         }
@@ -53330,6 +53390,9 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
               ? bgpId_
               : bgpIdBuilder_.build();
           to_bitField0_ |= 0x00000001;
+        }
+        if (((from_bitField0_ & 0x00000004) != 0)) {
+          result.session_ = session_;
         }
         result.bitField0_ |= to_bitField0_;
       }
@@ -53416,6 +53479,9 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
         }
         if (other.hasBgpId()) {
           mergeBgpId(other.getBgpId());
+        }
+        if (other.getSession() != 0L) {
+          setSession(other.getSession());
         }
         switch (other.getPacketCase()) {
           case INITIATION: {
@@ -53537,6 +53603,11 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
                 packetCase_ = 15;
                 break;
               } // case 122
+              case 129: {
+                session_ = input.readFixed64();
+                bitField0_ |= 0x00000004;
+                break;
+              } // case 129
               default: {
                 if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                   done = true; // was an endgroup tag
@@ -53720,6 +53791,53 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
           bgpId_ = null;
         }
         return bgpIdBuilder_;
+      }
+
+      private long session_ ;
+      /**
+       * <pre>
+       * When the BMP session the message belongs to was accepted, in milliseconds since the epoch.
+       * Tells the sessions of a router apart and orders them. Not set by releases before 38.
+       * </pre>
+       *
+       * <code>fixed64 session = 16;</code>
+       * @return The session.
+       */
+      @java.lang.Override
+      public long getSession() {
+        return session_;
+      }
+      /**
+       * <pre>
+       * When the BMP session the message belongs to was accepted, in milliseconds since the epoch.
+       * Tells the sessions of a router apart and orders them. Not set by releases before 38.
+       * </pre>
+       *
+       * <code>fixed64 session = 16;</code>
+       * @param value The session to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSession(long value) {
+
+        session_ = value;
+        bitField0_ |= 0x00000004;
+        onChanged();
+        return this;
+      }
+      /**
+       * <pre>
+       * When the BMP session the message belongs to was accepted, in milliseconds since the epoch.
+       * Tells the sessions of a router apart and orders them. Not set by releases before 38.
+       * </pre>
+       *
+       * <code>fixed64 session = 16;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearSession() {
+        bitField0_ = (bitField0_ & ~0x00000004);
+        session_ = 0L;
+        onChanged();
+        return this;
       }
 
       private com.google.protobuf.SingleFieldBuilderV3<
@@ -55021,246 +55139,246 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
       "\n\017transport.proto\032\033google/protobuf/empty" +
       ".proto\032\037google/protobuf/timestamp.proto\"" +
       "2\n\tIpAddress\022\014\n\002v4\030\001 \001(\014H\000\022\014\n\002v6\030\002 \001(\014H\000" +
-      "B\t\n\007address\"\345\004\n\004Peer\022\030\n\004type\030\001 \001(\0162\n.Pee" +
+      "B\t\n\007address\"\353\004\n\004Peer\022\030\n\004type\030\001 \001(\0162\n.Pee" +
       "r.Type\022$\n\tpeerFlags\030\002 \001(\0132\017.Peer.PeerFla" +
       "gsH\000\022(\n\013locRibFlags\030\003 \001(\0132\021.Peer.LocRibF" +
       "lagsH\000\022\025\n\rdistinguisher\030\004 \001(\006\022\033\n\007address" +
       "\030\005 \001(\0132\n.IpAddress\022\n\n\002as\030\006 \001(\007\022\026\n\002id\030\007 \001" +
       "(\0132\n.IpAddress\022-\n\ttimestamp\030\010 \001(\0132\032.goog" +
       "le.protobuf.Timestamp\022\020\n\010hostname\030\017 \001(\t\032" +
-      "\037\n\013LocRibFlags\022\020\n\010filtered\030\001 \001(\010\032\327\001\n\tPee" +
+      "\037\n\013LocRibFlags\022\020\n\010filtered\030\001 \001(\010\032\335\001\n\tPee" +
       "rFlags\022-\n\nip_version\030\001 \001(\0162\031.Peer.PeerFl" +
       "ags.IpVersion\022&\n\006policy\030\002 \001(\0162\026.Peer.Pee" +
-      "rFlags.Policy\022\026\n\016legacy_as_path\030\003 \001(\010\022\r\n" +
-      "\005adjIn\030\004 \001(\010\"!\n\tIpVersion\022\t\n\005IP_V4\020\000\022\t\n\005" +
-      "IP_V6\020\001\")\n\006Policy\022\016\n\nPRE_POLICY\020\000\022\017\n\013POS" +
-      "T_POLICY\020\001\"V\n\004Type\022\023\n\017GLOBAL_INSTANCE\020\000\022" +
-      "\017\n\013RD_INSTANCE\020\001\022\022\n\016LOCAL_INSTANCE\020\002\022\024\n\020" +
-      "LOC_RIB_INSTANCE\020\003B\007\n\005flags\"\215\001\n\020Initiati" +
-      "onPacket\022\020\n\010sys_name\030\001 \001(\t\022\020\n\010sys_desc\030\002" +
-      " \003(\t\022\017\n\007message\030\003 \003(\t\022\023\n\013admin_label\030\004 \003" +
-      "(\t\022\033\n\005bgpId\030\373\377\003 \001(\0132\n.IpAddress\022\022\n\010hostn" +
-      "ame\030\377\377\003 \001(\t\"]\n\021TerminationPacket\022\017\n\007mess" +
-      "age\030\001 \003(\t\022\016\n\006reason\030\002 \001(\r\022\'\n\007unknown\030\003 \001" +
-      "(\0132\026.google.protobuf.Empty\"\256\004\n\014PeerUpPac" +
-      "ket\022\023\n\004peer\030\001 \001(\0132\005.Peer\022!\n\rlocal_addres" +
-      "s\030\002 \001(\0132\n.IpAddress\022\022\n\nlocal_port\030\003 \001(\r\022" +
-      "\023\n\013remote_port\030\004 \001(\r\022+\n\010send_msg\030\005 \001(\0132\031" +
-      ".PeerUpPacket.OpenMessage\022+\n\010recv_msg\030\006 " +
-      "\001(\0132\031.PeerUpPacket.OpenMessage\022\020\n\010sys_na" +
-      "me\030\007 \001(\t\022\020\n\010sys_desc\030\010 \001(\t\022\017\n\007message\030\t " +
-      "\001(\t\022\022\n\ntable_name\030\n \001(\t\022\023\n\013admin_label\030\013" +
-      " \003(\t\0329\n\nCapability\022\014\n\004code\030\001 \001(\r\022\016\n\006leng" +
-      "th\030\002 \001(\r\022\r\n\005value\030\003 \001(\014\032>\n\016CapabilityLis" +
-      "t\022,\n\ncapability\030\001 \003(\0132\030.PeerUpPacket.Cap" +
-      "ability\032\211\001\n\013OpenMessage\022\017\n\007version\030\001 \001(\r" +
-      "\022\n\n\002as\030\002 \001(\007\022\021\n\thold_time\030\003 \001(\r\022\026\n\002id\030\004 " +
-      "\001(\0132\n.IpAddress\0222\n\014capabilities\030\005 \001(\0132\034." +
-      "PeerUpPacket.CapabilityList\"\271\003\n\016PeerDown" +
-      "Packet\022\023\n\004peer\030\001 \001(\0132\005.Peer\0226\n\026local_bgp" +
-      "_notification\030\002 \001(\0132\024.PeerDownPacket.Cod" +
-      "eH\000\022\037\n\025local_no_notification\030\003 \001(\rH\000\0227\n\027" +
-      "remote_bgp_notification\030\004 \001(\0132\024.PeerDown" +
-      "Packet.CodeH\000\0228\n\026remote_no_notification\030" +
-      "\005 \001(\0132\026.google.protobuf.EmptyH\000\022)\n\007unkno" +
-      "wn\030\006 \001(\0132\026.google.protobuf.EmptyH\000\0223\n\021pe" +
-      "er_deconfigured\030\007 \001(\0132\026.google.protobuf." +
-      "EmptyH\000\0225\n\023local_system_closed\030\010 \001(\0132\026.g" +
-      "oogle.protobuf.EmptyH\000\032%\n\004Code\022\014\n\004code\030\001" +
-      " \001(\r\022\017\n\007subcode\030\002 \001(\rB\010\n\006reason\"\322*\n\025Rout" +
-      "eMonitoringPacket\022\023\n\004peer\030\001 \001(\0132\005.Peer\022/" +
-      "\n\twithdraws\030\002 \003(\0132\034.RouteMonitoringPacke" +
-      "t.Route\0220\n\nreachables\030\003 \003(\0132\034.RouteMonit" +
-      "oringPacket.Route\0228\n\nattributes\030\004 \003(\0132$." +
-      "RouteMonitoringPacket.PathAttribute\032j\n\005R" +
-      "oute\022\032\n\006prefix\030\001 \001(\0132\n.IpAddress\022\016\n\006leng" +
-      "th\030\002 \001(\r\022\016\n\006pathId\030\003 \001(\004\022\016\n\006labels\030\004 \001(\t" +
-      "\022\025\n\rdistinguisher\030\005 \001(\006\032\335\001\n\tEvpnRoute\022\022\n" +
-      "\nroute_type\030\001 \001(\r\022\016\n\006pathId\030\002 \001(\004\022\025\n\rdis" +
-      "tinguisher\030\003 \001(\006\022\013\n\003esi\030\004 \001(\014\022\024\n\014etherne" +
-      "t_tag\030\005 \001(\r\022\013\n\003mac\030\006 \001(\014\022\033\n\007address\030\007 \001(" +
-      "\0132\n.IpAddress\022\016\n\006length\030\010 \001(\r\022\033\n\007gateway" +
-      "\030\t \001(\0132\n.IpAddress\022\016\n\006labels\030\n \003(\r\022\013\n\003ke" +
-      "y\030\013 \001(\014\032\262\006\n\rLinkStateNlri\022\014\n\004type\030\001 \001(\r\022" +
-      "\016\n\006pathId\030\002 \001(\004\022\025\n\rdistinguisher\030\003 \001(\006\022\020" +
-      "\n\010protocol\030\004 \001(\r\022\022\n\nidentifier\030\005 \001(\006\022G\n\n" +
-      "local_node\030\006 \001(\01323.RouteMonitoringPacket" +
-      ".LinkStateNlri.NodeDescriptor\022H\n\013remote_" +
-      "node\030\007 \001(\01323.RouteMonitoringPacket.LinkS" +
-      "tateNlri.NodeDescriptor\022\032\n\rlocal_link_id" +
-      "\030\010 \001(\007H\000\210\001\001\022\033\n\016remote_link_id\030\t \001(\007H\001\210\001\001" +
-      "\022%\n\021interface_address\030\n \001(\0132\n.IpAddress\022" +
-      "$\n\020neighbor_address\030\013 \001(\0132\n.IpAddress\022\036\n" +
-      "\021multi_topology_id\030\014 \001(\rH\002\210\001\001\022\034\n\017ospf_ro" +
-      "ute_type\030\r \001(\rH\003\210\001\001\022\032\n\006prefix\030\016 \001(\0132\n.Ip" +
-      "Address\022\016\n\006length\030\017 \001(\r\022\013\n\003key\030\020 \001(\014\022(\n\024" +
-      "interface_address_v6\030\021 \001(\0132\n.IpAddress\022\'" +
-      "\n\023neighbor_address_v6\030\022 \001(\0132\n.IpAddress\032" +
-      "\223\001\n\016NodeDescriptor\022\020\n\003asn\030\001 \001(\007H\000\210\001\001\022\026\n\t" +
-      "bgp_ls_id\030\002 \001(\007H\001\210\001\001\022\031\n\014ospf_area_id\030\003 \001" +
-      "(\007H\002\210\001\001\022\025\n\rigp_router_id\030\004 \001(\014B\006\n\004_asnB\014" +
-      "\n\n_bgp_ls_idB\017\n\r_ospf_area_idB\020\n\016_local_" +
-      "link_idB\021\n\017_remote_link_idB\024\n\022_multi_top" +
-      "ology_idB\022\n\020_ospf_route_type\032\205 \n\rPathAtt" +
-      "ribute\022\020\n\010optional\030\001 \001(\010\022\022\n\ntransitive\030\002" +
-      " \001(\010\022\017\n\007partial\030\003 \001(\010\022\020\n\010extended\030\004 \001(\010\022" +
-      "=\n\006origin\030\005 \001(\0162+.RouteMonitoringPacket." +
-      "PathAttribute.OriginH\000\022>\n\007as_path\030\006 \001(\0132" +
-      "+.RouteMonitoringPacket.PathAttribute.As" +
-      "PathH\000\022@\n\010next_hop\030\007 \001(\0132,.RouteMonitori" +
-      "ngPacket.PathAttribute.NextHopH\000\022M\n\017mult" +
-      "i_exit_disc\030\010 \001(\01322.RouteMonitoringPacke" +
-      "t.PathAttribute.MultiExitDiscH\000\022D\n\nlocal" +
-      "_pref\030\t \001(\0132..RouteMonitoringPacket.Path" +
-      "Attribute.LocalPrefH\000\022P\n\020atomic_aggregat" +
-      "e\030\n \001(\01324.RouteMonitoringPacket.PathAttr" +
-      "ibute.AtomicAggregateH\000\022E\n\naggregator\030\013 " +
-      "\001(\0132/.RouteMonitoringPacket.PathAttribut" +
-      "e.AggregatorH\000\022\027\n\roriginator_id\030\r \001(\rH\000\022" +
-      "H\n\014cluster_list\030\016 \001(\01320.RouteMonitoringP" +
-      "acket.PathAttribute.ClusterListH\000\022X\n\024ext" +
-      "ended_communities\030\017 \001(\01328.RouteMonitorin" +
-      "gPacket.PathAttribute.ExtendedCommunitie" +
-      "sH\000\022\023\n\tconnector\030\020 \001(\007H\000\022I\n\ras_path_limi" +
-      "t\030\021 \001(\01320.RouteMonitoringPacket.PathAttr" +
-      "ibute.AsPathLimitH\000\022R\n\021large_communities" +
-      "\030\022 \001(\01325.RouteMonitoringPacket.PathAttri" +
-      "bute.LargeCommunitiesH\000\022@\n\010attr_set\030\023 \001(" +
-      "\0132,.RouteMonitoringPacket.PathAttribute." +
-      "AttrSetH\000\022]\n\027extended_v6_communities\030\024 \001" +
-      "(\0132:.RouteMonitoringPacket.PathAttribute" +
-      ".ExtendedV6CommunitiesH\000\022V\n\013mpReachNrli\030" +
-      "\025 \001(\0132?.RouteMonitoringPacket.PathAttrib" +
-      "ute.MultiprotocolReachableNrliH\000\022Z\n\rmpUn" +
-      "reachNrli\030\026 \001(\0132A.RouteMonitoringPacket." +
-      "PathAttribute.MultiprotocolUnreachableNr" +
-      "liH\000\022G\n\013communities\030\027 \001(\01320.RouteMonitor" +
-      "ingPacket.PathAttribute.CommunitiesH\000\022D\n" +
-      "\nlink_state\030\030 \001(\0132..RouteMonitoringPacke" +
-      "t.PathAttribute.LinkStateH\000\032\202\002\n\006AsPath\022E" +
-      "\n\010segments\030\001 \003(\01323.RouteMonitoringPacket" +
-      ".PathAttribute.AsPath.Segment\032\260\001\n\007Segmen" +
-      "t\022F\n\004type\030\001 \001(\01628.RouteMonitoringPacket." +
-      "PathAttribute.AsPath.Segment.Type\022\r\n\005pat" +
-      "hs\030\002 \003(\007\"N\n\004Type\022\n\n\006AS_SET\020\000\022\017\n\013AS_SEQUE" +
-      "NCE\020\001\022\026\n\022AS_CONFED_SEQUENCE\020\002\022\021\n\rAS_CONF" +
-      "ED_SET\020\003\032&\n\007NextHop\022\033\n\007address\030\001 \001(\0132\n.I" +
-      "pAddress\032&\n\rMultiExitDisc\022\025\n\rdiscriminat" +
-      "or\030\001 \001(\r\032\037\n\tLocalPref\022\022\n\npreference\030\001 \001(" +
-      "\r\032\021\n\017AtomicAggregate\0325\n\nAggregator\022\n\n\002as" +
-      "\030\001 \001(\007\022\033\n\007address\030\002 \001(\0132\n.IpAddress\032-\n\013C" +
-      "lusterList\022\036\n\ncluster_id\030\001 \003(\0132\n.IpAddre" +
-      "ss\032k\n\023ExtendedCommunities\022T\n\024extended_co" +
-      "mmunities\030\001 \003(\01326.RouteMonitoringPacket." +
-      "PathAttribute.ExtendedCommunity\032m\n\025Exten" +
-      "dedV6Communities\022T\n\024extended_communities" +
-      "\030\001 \003(\01326.RouteMonitoringPacket.PathAttri" +
-      "bute.ExtendedCommunity\032\200\001\n\021ExtendedCommu" +
-      "nity\022\021\n\thigh_type\030\001 \001(\r\022\020\n\010low_type\030\002 \001(" +
-      "\r\022\025\n\rauthoritative\030\003 \001(\010\022\022\n\ntransitive\030\004" +
-      " \001(\010\022\014\n\004type\030\005 \001(\t\022\r\n\005value\030\006 \001(\t\032.\n\013AsP" +
-      "athLimit\022\023\n\013upper_bound\030\001 \001(\007\022\n\n\002as\030\002 \001(" +
-      "\r\032b\n\020LargeCommunities\022N\n\021large_communiti" +
-      "es\030\001 \003(\01323.RouteMonitoringPacket.PathAtt" +
-      "ribute.LargeCommunity\032\"\n\013Communities\022\023\n\013" +
-      "communities\030\001 \003(\007\032d\n\016LargeCommunity\022\034\n\024g" +
-      "lobal_administrator\030\001 \001(\r\022\031\n\021local_data_" +
-      "part_1\030\002 \001(\r\022\031\n\021local_data_part_2\030\003 \001(\r\032" +
-      "[\n\007AttrSet\022\021\n\torigin_as\030\001 \001(\r\022=\n\017path_at" +
-      "tributes\030\002 \003(\0132$.RouteMonitoringPacket.P" +
-      "athAttribute\032\270\002\n\032MultiprotocolReachableN" +
-      "rli\022\013\n\003afi\030\001 \001(\r\022\014\n\004safi\030\002 \001(\r\022\033\n\007nextHo" +
-      "p\030\003 \001(\0132\n.IpAddress\0220\n\nadvertised\030\004 \003(\0132" +
-      "\034.RouteMonitoringPacket.Route\0223\n\rvpnAdve" +
-      "rtised\030\005 \003(\0132\034.RouteMonitoringPacket.Rou" +
-      "te\0228\n\016evpnAdvertised\030\006 \003(\0132 .RouteMonito" +
-      "ringPacket.EvpnRoute\022A\n\023linkStateAdverti" +
-      "sed\030\007 \003(\0132$.RouteMonitoringPacket.LinkSt" +
-      "ateNlri\032\231\002\n\034MultiprotocolUnreachableNrli" +
-      "\022\013\n\003afi\030\001 \001(\r\022\014\n\004safi\030\002 \001(\r\022/\n\twithdrawn" +
-      "\030\003 \003(\0132\034.RouteMonitoringPacket.Route\0222\n\014" +
-      "vpnWithdrawn\030\004 \003(\0132\034.RouteMonitoringPack" +
-      "et.Route\0227\n\revpnWithdrawn\030\005 \003(\0132 .RouteM" +
-      "onitoringPacket.EvpnRoute\022@\n\022linkStateWi" +
-      "thdrawn\030\006 \003(\0132$.RouteMonitoringPacket.Li" +
-      "nkStateNlri\032\213\006\n\tLinkState\022\021\n\tnode_name\030\001" +
-      " \001(\t\022\024\n\014isis_area_id\030\002 \001(\014\022#\n\017local_rout" +
-      "er_id\030\003 \001(\0132\n.IpAddress\022&\n\022local_router_" +
-      "id_v6\030\004 \001(\0132\n.IpAddress\022$\n\020remote_router" +
-      "_id\030\005 \001(\0132\n.IpAddress\022\'\n\023remote_router_i" +
-      "d_v6\030\006 \001(\0132\n.IpAddress\022\027\n\nnode_flags\030\007 \001" +
-      "(\rH\000\210\001\001\022\030\n\013admin_group\030\010 \001(\007H\001\210\001\001\022\037\n\022max" +
-      "_link_bandwidth\030\t \001(\002H\002\210\001\001\022%\n\030max_reserv" +
-      "able_bandwidth\030\n \001(\002H\003\210\001\001\022\034\n\024unreserved_" +
-      "bandwidth\030\013 \003(\002\022\026\n\tte_metric\030\014 \001(\rH\004\210\001\001\022" +
-      "\027\n\nigp_metric\030\r \001(\rH\005\210\001\001\022\014\n\004srlg\030\016 \003(\007\022\021" +
-      "\n\tlink_name\030\017 \001(\t\022\025\n\radjacency_sid\030\020 \003(\r" +
-      "\022\026\n\tigp_flags\030\021 \001(\rH\006\210\001\001\022\021\n\troute_tag\030\022 " +
-      "\003(\007\022\032\n\rprefix_metric\030\023 \001(\rH\007\210\001\001\022\022\n\nprefi" +
-      "x_sid\030\024 \003(\r\022\026\n\tsrgb_base\030\025 \001(\rH\010\210\001\001\022\027\n\ns" +
-      "rgb_range\030\026 \001(\rH\t\210\001\001B\r\n\013_node_flagsB\016\n\014_" +
-      "admin_groupB\025\n\023_max_link_bandwidthB\033\n\031_m" +
-      "ax_reservable_bandwidthB\014\n\n_te_metricB\r\n" +
-      "\013_igp_metricB\014\n\n_igp_flagsB\020\n\016_prefix_me" +
-      "tricB\014\n\n_srgb_baseB\r\n\013_srgb_range\"*\n\006Ori" +
-      "gin\022\007\n\003IGP\020\000\022\007\n\003EGP\020\001\022\016\n\nINCOMPLETE\020\002B\007\n" +
-      "\005valueJ\004\010\014\020\r\"\323\014\n\026StatisticsReportPacket\022" +
-      "\023\n\004peer\030\001 \001(\0132\005.Peer\0221\n\010rejected\030d \001(\0132\037" +
-      ".StatisticsReportPacket.Counter\0229\n\020dupli" +
-      "cate_prefix\030e \001(\0132\037.StatisticsReportPack" +
-      "et.Counter\022;\n\022duplicate_withdraw\030f \001(\0132\037" +
-      ".StatisticsReportPacket.Counter\022M\n$inval" +
-      "id_update_due_to_as_confed_loop\030g \001(\0132\037." +
-      "StatisticsReportPacket.Counter\022K\n\"invali" +
-      "d_update_due_to_as_path_loop\030h \001(\0132\037.Sta" +
-      "tisticsReportPacket.Counter\022P\n\'invalid_u" +
-      "pdate_due_to_cluster_list_loop\030i \001(\0132\037.S" +
-      "tatisticsReportPacket.Counter\022L\n#invalid" +
-      "_update_due_to_originator_id\030j \001(\0132\037.Sta" +
-      "tisticsReportPacket.Counter\0221\n\nadj_rib_i" +
-      "n\030k \001(\0132\035.StatisticsReportPacket.Gauge\0222" +
-      "\n\013adj_rib_out\030l \001(\0132\035.StatisticsReportPa" +
-      "cket.Gauge\022G\n\022per_afi_adj_rib_in\030m \003(\0132+" +
-      ".StatisticsReportPacket.PerAfiAdjRibInEn" +
-      "try\022F\n\021per_afi_local_rib\030n \003(\0132+.Statist" +
-      "icsReportPacket.PerAfiLocalRibEntry\022A\n\030u" +
-      "pdate_treat_as_withdraw\030o \001(\0132\037.Statisti" +
-      "csReportPacket.Counter\022A\n\030prefix_treat_a" +
-      "s_withdraw\030p \001(\0132\037.StatisticsReportPacke" +
-      "t.Counter\0229\n\020duplicate_update\030q \001(\0132\037.St" +
-      "atisticsReportPacket.Counter\0220\n\tlocal_ri" +
-      "b\030r \001(\0132\035.StatisticsReportPacket.Gauge\0221" +
-      "\n\nexport_rib\030s \001(\0132\035.StatisticsReportPac" +
-      "ket.Gauge\022I\n\023per_afi_adj_rib_out\030t \003(\0132," +
-      ".StatisticsReportPacket.PerAfiAdjRibOutE" +
-      "ntry\022H\n\022per_afi_export_rib\030u \003(\0132,.Stati" +
-      "sticsReportPacket.PerAfiExportRibEntry\032\026" +
-      "\n\005Gauge\022\r\n\005value\030\001 \001(\004\032\030\n\007Counter\022\r\n\005cou" +
-      "nt\030\001 \001(\r\032T\n\023PerAfiAdjRibInEntry\022\013\n\003key\030\001" +
-      " \001(\t\022,\n\005value\030\002 \001(\0132\035.StatisticsReportPa" +
-      "cket.Gauge:\0028\001\032T\n\023PerAfiLocalRibEntry\022\013\n" +
+      "rFlags.Policy\022\026\n\016legacy_as_path\030\003 \001(\010\022\023\n" +
+      "\013adj_rib_out\030\004 \001(\010\"!\n\tIpVersion\022\t\n\005IP_V4" +
+      "\020\000\022\t\n\005IP_V6\020\001\")\n\006Policy\022\016\n\nPRE_POLICY\020\000\022" +
+      "\017\n\013POST_POLICY\020\001\"V\n\004Type\022\023\n\017GLOBAL_INSTA" +
+      "NCE\020\000\022\017\n\013RD_INSTANCE\020\001\022\022\n\016LOCAL_INSTANCE" +
+      "\020\002\022\024\n\020LOC_RIB_INSTANCE\020\003B\007\n\005flags\"\215\001\n\020In" +
+      "itiationPacket\022\020\n\010sys_name\030\001 \001(\t\022\020\n\010sys_" +
+      "desc\030\002 \003(\t\022\017\n\007message\030\003 \003(\t\022\023\n\013admin_lab" +
+      "el\030\004 \003(\t\022\033\n\005bgpId\030\373\377\003 \001(\0132\n.IpAddress\022\022\n" +
+      "\010hostname\030\377\377\003 \001(\t\"]\n\021TerminationPacket\022\017" +
+      "\n\007message\030\001 \003(\t\022\016\n\006reason\030\002 \001(\r\022\'\n\007unkno" +
+      "wn\030\003 \001(\0132\026.google.protobuf.Empty\"\256\004\n\014Pee" +
+      "rUpPacket\022\023\n\004peer\030\001 \001(\0132\005.Peer\022!\n\rlocal_" +
+      "address\030\002 \001(\0132\n.IpAddress\022\022\n\nlocal_port\030" +
+      "\003 \001(\r\022\023\n\013remote_port\030\004 \001(\r\022+\n\010send_msg\030\005" +
+      " \001(\0132\031.PeerUpPacket.OpenMessage\022+\n\010recv_" +
+      "msg\030\006 \001(\0132\031.PeerUpPacket.OpenMessage\022\020\n\010" +
+      "sys_name\030\007 \001(\t\022\020\n\010sys_desc\030\010 \001(\t\022\017\n\007mess" +
+      "age\030\t \001(\t\022\022\n\ntable_name\030\n \001(\t\022\023\n\013admin_l" +
+      "abel\030\013 \003(\t\0329\n\nCapability\022\014\n\004code\030\001 \001(\r\022\016" +
+      "\n\006length\030\002 \001(\r\022\r\n\005value\030\003 \001(\014\032>\n\016Capabil" +
+      "ityList\022,\n\ncapability\030\001 \003(\0132\030.PeerUpPack" +
+      "et.Capability\032\211\001\n\013OpenMessage\022\017\n\007version" +
+      "\030\001 \001(\r\022\n\n\002as\030\002 \001(\007\022\021\n\thold_time\030\003 \001(\r\022\026\n" +
+      "\002id\030\004 \001(\0132\n.IpAddress\0222\n\014capabilities\030\005 " +
+      "\001(\0132\034.PeerUpPacket.CapabilityList\"\271\003\n\016Pe" +
+      "erDownPacket\022\023\n\004peer\030\001 \001(\0132\005.Peer\0226\n\026loc" +
+      "al_bgp_notification\030\002 \001(\0132\024.PeerDownPack" +
+      "et.CodeH\000\022\037\n\025local_no_notification\030\003 \001(\r" +
+      "H\000\0227\n\027remote_bgp_notification\030\004 \001(\0132\024.Pe" +
+      "erDownPacket.CodeH\000\0228\n\026remote_no_notific" +
+      "ation\030\005 \001(\0132\026.google.protobuf.EmptyH\000\022)\n" +
+      "\007unknown\030\006 \001(\0132\026.google.protobuf.EmptyH\000" +
+      "\0223\n\021peer_deconfigured\030\007 \001(\0132\026.google.pro" +
+      "tobuf.EmptyH\000\0225\n\023local_system_closed\030\010 \001" +
+      "(\0132\026.google.protobuf.EmptyH\000\032%\n\004Code\022\014\n\004" +
+      "code\030\001 \001(\r\022\017\n\007subcode\030\002 \001(\rB\010\n\006reason\"\322*" +
+      "\n\025RouteMonitoringPacket\022\023\n\004peer\030\001 \001(\0132\005." +
+      "Peer\022/\n\twithdraws\030\002 \003(\0132\034.RouteMonitorin" +
+      "gPacket.Route\0220\n\nreachables\030\003 \003(\0132\034.Rout" +
+      "eMonitoringPacket.Route\0228\n\nattributes\030\004 " +
+      "\003(\0132$.RouteMonitoringPacket.PathAttribut" +
+      "e\032j\n\005Route\022\032\n\006prefix\030\001 \001(\0132\n.IpAddress\022\016" +
+      "\n\006length\030\002 \001(\r\022\016\n\006pathId\030\003 \001(\004\022\016\n\006labels" +
+      "\030\004 \001(\t\022\025\n\rdistinguisher\030\005 \001(\006\032\335\001\n\tEvpnRo" +
+      "ute\022\022\n\nroute_type\030\001 \001(\r\022\016\n\006pathId\030\002 \001(\004\022" +
+      "\025\n\rdistinguisher\030\003 \001(\006\022\013\n\003esi\030\004 \001(\014\022\024\n\014e" +
+      "thernet_tag\030\005 \001(\r\022\013\n\003mac\030\006 \001(\014\022\033\n\007addres" +
+      "s\030\007 \001(\0132\n.IpAddress\022\016\n\006length\030\010 \001(\r\022\033\n\007g" +
+      "ateway\030\t \001(\0132\n.IpAddress\022\016\n\006labels\030\n \003(\r" +
+      "\022\013\n\003key\030\013 \001(\014\032\262\006\n\rLinkStateNlri\022\014\n\004type\030" +
+      "\001 \001(\r\022\016\n\006pathId\030\002 \001(\004\022\025\n\rdistinguisher\030\003" +
+      " \001(\006\022\020\n\010protocol\030\004 \001(\r\022\022\n\nidentifier\030\005 \001" +
+      "(\006\022G\n\nlocal_node\030\006 \001(\01323.RouteMonitoring" +
+      "Packet.LinkStateNlri.NodeDescriptor\022H\n\013r" +
+      "emote_node\030\007 \001(\01323.RouteMonitoringPacket" +
+      ".LinkStateNlri.NodeDescriptor\022\032\n\rlocal_l" +
+      "ink_id\030\010 \001(\007H\000\210\001\001\022\033\n\016remote_link_id\030\t \001(" +
+      "\007H\001\210\001\001\022%\n\021interface_address\030\n \001(\0132\n.IpAd" +
+      "dress\022$\n\020neighbor_address\030\013 \001(\0132\n.IpAddr" +
+      "ess\022\036\n\021multi_topology_id\030\014 \001(\rH\002\210\001\001\022\034\n\017o" +
+      "spf_route_type\030\r \001(\rH\003\210\001\001\022\032\n\006prefix\030\016 \001(" +
+      "\0132\n.IpAddress\022\016\n\006length\030\017 \001(\r\022\013\n\003key\030\020 \001" +
+      "(\014\022(\n\024interface_address_v6\030\021 \001(\0132\n.IpAdd" +
+      "ress\022\'\n\023neighbor_address_v6\030\022 \001(\0132\n.IpAd" +
+      "dress\032\223\001\n\016NodeDescriptor\022\020\n\003asn\030\001 \001(\007H\000\210" +
+      "\001\001\022\026\n\tbgp_ls_id\030\002 \001(\007H\001\210\001\001\022\031\n\014ospf_area_" +
+      "id\030\003 \001(\007H\002\210\001\001\022\025\n\rigp_router_id\030\004 \001(\014B\006\n\004" +
+      "_asnB\014\n\n_bgp_ls_idB\017\n\r_ospf_area_idB\020\n\016_" +
+      "local_link_idB\021\n\017_remote_link_idB\024\n\022_mul" +
+      "ti_topology_idB\022\n\020_ospf_route_type\032\205 \n\rP" +
+      "athAttribute\022\020\n\010optional\030\001 \001(\010\022\022\n\ntransi" +
+      "tive\030\002 \001(\010\022\017\n\007partial\030\003 \001(\010\022\020\n\010extended\030" +
+      "\004 \001(\010\022=\n\006origin\030\005 \001(\0162+.RouteMonitoringP" +
+      "acket.PathAttribute.OriginH\000\022>\n\007as_path\030" +
+      "\006 \001(\0132+.RouteMonitoringPacket.PathAttrib" +
+      "ute.AsPathH\000\022@\n\010next_hop\030\007 \001(\0132,.RouteMo" +
+      "nitoringPacket.PathAttribute.NextHopH\000\022M" +
+      "\n\017multi_exit_disc\030\010 \001(\01322.RouteMonitorin" +
+      "gPacket.PathAttribute.MultiExitDiscH\000\022D\n" +
+      "\nlocal_pref\030\t \001(\0132..RouteMonitoringPacke" +
+      "t.PathAttribute.LocalPrefH\000\022P\n\020atomic_ag" +
+      "gregate\030\n \001(\01324.RouteMonitoringPacket.Pa" +
+      "thAttribute.AtomicAggregateH\000\022E\n\naggrega" +
+      "tor\030\013 \001(\0132/.RouteMonitoringPacket.PathAt" +
+      "tribute.AggregatorH\000\022\027\n\roriginator_id\030\r " +
+      "\001(\rH\000\022H\n\014cluster_list\030\016 \001(\01320.RouteMonit" +
+      "oringPacket.PathAttribute.ClusterListH\000\022" +
+      "X\n\024extended_communities\030\017 \001(\01328.RouteMon" +
+      "itoringPacket.PathAttribute.ExtendedComm" +
+      "unitiesH\000\022\023\n\tconnector\030\020 \001(\007H\000\022I\n\ras_pat" +
+      "h_limit\030\021 \001(\01320.RouteMonitoringPacket.Pa" +
+      "thAttribute.AsPathLimitH\000\022R\n\021large_commu" +
+      "nities\030\022 \001(\01325.RouteMonitoringPacket.Pat" +
+      "hAttribute.LargeCommunitiesH\000\022@\n\010attr_se" +
+      "t\030\023 \001(\0132,.RouteMonitoringPacket.PathAttr" +
+      "ibute.AttrSetH\000\022]\n\027extended_v6_communiti" +
+      "es\030\024 \001(\0132:.RouteMonitoringPacket.PathAtt" +
+      "ribute.ExtendedV6CommunitiesH\000\022V\n\013mpReac" +
+      "hNrli\030\025 \001(\0132?.RouteMonitoringPacket.Path" +
+      "Attribute.MultiprotocolReachableNrliH\000\022Z" +
+      "\n\rmpUnreachNrli\030\026 \001(\0132A.RouteMonitoringP" +
+      "acket.PathAttribute.MultiprotocolUnreach" +
+      "ableNrliH\000\022G\n\013communities\030\027 \001(\01320.RouteM" +
+      "onitoringPacket.PathAttribute.Communitie" +
+      "sH\000\022D\n\nlink_state\030\030 \001(\0132..RouteMonitorin" +
+      "gPacket.PathAttribute.LinkStateH\000\032\202\002\n\006As" +
+      "Path\022E\n\010segments\030\001 \003(\01323.RouteMonitoring" +
+      "Packet.PathAttribute.AsPath.Segment\032\260\001\n\007" +
+      "Segment\022F\n\004type\030\001 \001(\01628.RouteMonitoringP" +
+      "acket.PathAttribute.AsPath.Segment.Type\022" +
+      "\r\n\005paths\030\002 \003(\007\"N\n\004Type\022\n\n\006AS_SET\020\000\022\017\n\013AS" +
+      "_SEQUENCE\020\001\022\026\n\022AS_CONFED_SEQUENCE\020\002\022\021\n\rA" +
+      "S_CONFED_SET\020\003\032&\n\007NextHop\022\033\n\007address\030\001 \001" +
+      "(\0132\n.IpAddress\032&\n\rMultiExitDisc\022\025\n\rdiscr" +
+      "iminator\030\001 \001(\r\032\037\n\tLocalPref\022\022\n\npreferenc" +
+      "e\030\001 \001(\r\032\021\n\017AtomicAggregate\0325\n\nAggregator" +
+      "\022\n\n\002as\030\001 \001(\007\022\033\n\007address\030\002 \001(\0132\n.IpAddres" +
+      "s\032-\n\013ClusterList\022\036\n\ncluster_id\030\001 \003(\0132\n.I" +
+      "pAddress\032k\n\023ExtendedCommunities\022T\n\024exten" +
+      "ded_communities\030\001 \003(\01326.RouteMonitoringP" +
+      "acket.PathAttribute.ExtendedCommunity\032m\n" +
+      "\025ExtendedV6Communities\022T\n\024extended_commu" +
+      "nities\030\001 \003(\01326.RouteMonitoringPacket.Pat" +
+      "hAttribute.ExtendedCommunity\032\200\001\n\021Extende" +
+      "dCommunity\022\021\n\thigh_type\030\001 \001(\r\022\020\n\010low_typ" +
+      "e\030\002 \001(\r\022\025\n\rauthoritative\030\003 \001(\010\022\022\n\ntransi" +
+      "tive\030\004 \001(\010\022\014\n\004type\030\005 \001(\t\022\r\n\005value\030\006 \001(\t\032" +
+      ".\n\013AsPathLimit\022\023\n\013upper_bound\030\001 \001(\007\022\n\n\002a" +
+      "s\030\002 \001(\r\032b\n\020LargeCommunities\022N\n\021large_com" +
+      "munities\030\001 \003(\01323.RouteMonitoringPacket.P" +
+      "athAttribute.LargeCommunity\032\"\n\013Communiti" +
+      "es\022\023\n\013communities\030\001 \003(\007\032d\n\016LargeCommunit" +
+      "y\022\034\n\024global_administrator\030\001 \001(\r\022\031\n\021local" +
+      "_data_part_1\030\002 \001(\r\022\031\n\021local_data_part_2\030" +
+      "\003 \001(\r\032[\n\007AttrSet\022\021\n\torigin_as\030\001 \001(\r\022=\n\017p" +
+      "ath_attributes\030\002 \003(\0132$.RouteMonitoringPa" +
+      "cket.PathAttribute\032\270\002\n\032MultiprotocolReac" +
+      "hableNrli\022\013\n\003afi\030\001 \001(\r\022\014\n\004safi\030\002 \001(\r\022\033\n\007" +
+      "nextHop\030\003 \001(\0132\n.IpAddress\0220\n\nadvertised\030" +
+      "\004 \003(\0132\034.RouteMonitoringPacket.Route\0223\n\rv" +
+      "pnAdvertised\030\005 \003(\0132\034.RouteMonitoringPack" +
+      "et.Route\0228\n\016evpnAdvertised\030\006 \003(\0132 .Route" +
+      "MonitoringPacket.EvpnRoute\022A\n\023linkStateA" +
+      "dvertised\030\007 \003(\0132$.RouteMonitoringPacket." +
+      "LinkStateNlri\032\231\002\n\034MultiprotocolUnreachab" +
+      "leNrli\022\013\n\003afi\030\001 \001(\r\022\014\n\004safi\030\002 \001(\r\022/\n\twit" +
+      "hdrawn\030\003 \003(\0132\034.RouteMonitoringPacket.Rou" +
+      "te\0222\n\014vpnWithdrawn\030\004 \003(\0132\034.RouteMonitori" +
+      "ngPacket.Route\0227\n\revpnWithdrawn\030\005 \003(\0132 ." +
+      "RouteMonitoringPacket.EvpnRoute\022@\n\022linkS" +
+      "tateWithdrawn\030\006 \003(\0132$.RouteMonitoringPac" +
+      "ket.LinkStateNlri\032\213\006\n\tLinkState\022\021\n\tnode_" +
+      "name\030\001 \001(\t\022\024\n\014isis_area_id\030\002 \001(\014\022#\n\017loca" +
+      "l_router_id\030\003 \001(\0132\n.IpAddress\022&\n\022local_r" +
+      "outer_id_v6\030\004 \001(\0132\n.IpAddress\022$\n\020remote_" +
+      "router_id\030\005 \001(\0132\n.IpAddress\022\'\n\023remote_ro" +
+      "uter_id_v6\030\006 \001(\0132\n.IpAddress\022\027\n\nnode_fla" +
+      "gs\030\007 \001(\rH\000\210\001\001\022\030\n\013admin_group\030\010 \001(\007H\001\210\001\001\022" +
+      "\037\n\022max_link_bandwidth\030\t \001(\002H\002\210\001\001\022%\n\030max_" +
+      "reservable_bandwidth\030\n \001(\002H\003\210\001\001\022\034\n\024unres" +
+      "erved_bandwidth\030\013 \003(\002\022\026\n\tte_metric\030\014 \001(\r" +
+      "H\004\210\001\001\022\027\n\nigp_metric\030\r \001(\rH\005\210\001\001\022\014\n\004srlg\030\016" +
+      " \003(\007\022\021\n\tlink_name\030\017 \001(\t\022\025\n\radjacency_sid" +
+      "\030\020 \003(\r\022\026\n\tigp_flags\030\021 \001(\rH\006\210\001\001\022\021\n\troute_" +
+      "tag\030\022 \003(\007\022\032\n\rprefix_metric\030\023 \001(\rH\007\210\001\001\022\022\n" +
+      "\nprefix_sid\030\024 \003(\r\022\026\n\tsrgb_base\030\025 \001(\rH\010\210\001" +
+      "\001\022\027\n\nsrgb_range\030\026 \001(\rH\t\210\001\001B\r\n\013_node_flag" +
+      "sB\016\n\014_admin_groupB\025\n\023_max_link_bandwidth" +
+      "B\033\n\031_max_reservable_bandwidthB\014\n\n_te_met" +
+      "ricB\r\n\013_igp_metricB\014\n\n_igp_flagsB\020\n\016_pre" +
+      "fix_metricB\014\n\n_srgb_baseB\r\n\013_srgb_range\"" +
+      "*\n\006Origin\022\007\n\003IGP\020\000\022\007\n\003EGP\020\001\022\016\n\nINCOMPLET" +
+      "E\020\002B\007\n\005valueJ\004\010\014\020\r\"\323\014\n\026StatisticsReportP" +
+      "acket\022\023\n\004peer\030\001 \001(\0132\005.Peer\0221\n\010rejected\030d" +
+      " \001(\0132\037.StatisticsReportPacket.Counter\0229\n" +
+      "\020duplicate_prefix\030e \001(\0132\037.StatisticsRepo" +
+      "rtPacket.Counter\022;\n\022duplicate_withdraw\030f" +
+      " \001(\0132\037.StatisticsReportPacket.Counter\022M\n" +
+      "$invalid_update_due_to_as_confed_loop\030g " +
+      "\001(\0132\037.StatisticsReportPacket.Counter\022K\n\"" +
+      "invalid_update_due_to_as_path_loop\030h \001(\013" +
+      "2\037.StatisticsReportPacket.Counter\022P\n\'inv" +
+      "alid_update_due_to_cluster_list_loop\030i \001" +
+      "(\0132\037.StatisticsReportPacket.Counter\022L\n#i" +
+      "nvalid_update_due_to_originator_id\030j \001(\013" +
+      "2\037.StatisticsReportPacket.Counter\0221\n\nadj" +
+      "_rib_in\030k \001(\0132\035.StatisticsReportPacket.G" +
+      "auge\0222\n\013adj_rib_out\030l \001(\0132\035.StatisticsRe" +
+      "portPacket.Gauge\022G\n\022per_afi_adj_rib_in\030m" +
+      " \003(\0132+.StatisticsReportPacket.PerAfiAdjR" +
+      "ibInEntry\022F\n\021per_afi_local_rib\030n \003(\0132+.S" +
+      "tatisticsReportPacket.PerAfiLocalRibEntr" +
+      "y\022A\n\030update_treat_as_withdraw\030o \001(\0132\037.St" +
+      "atisticsReportPacket.Counter\022A\n\030prefix_t" +
+      "reat_as_withdraw\030p \001(\0132\037.StatisticsRepor" +
+      "tPacket.Counter\0229\n\020duplicate_update\030q \001(" +
+      "\0132\037.StatisticsReportPacket.Counter\0220\n\tlo" +
+      "cal_rib\030r \001(\0132\035.StatisticsReportPacket.G" +
+      "auge\0221\n\nexport_rib\030s \001(\0132\035.StatisticsRep" +
+      "ortPacket.Gauge\022I\n\023per_afi_adj_rib_out\030t" +
+      " \003(\0132,.StatisticsReportPacket.PerAfiAdjR" +
+      "ibOutEntry\022H\n\022per_afi_export_rib\030u \003(\0132," +
+      ".StatisticsReportPacket.PerAfiExportRibE" +
+      "ntry\032\026\n\005Gauge\022\r\n\005value\030\001 \001(\004\032\030\n\007Counter\022" +
+      "\r\n\005count\030\001 \001(\r\032T\n\023PerAfiAdjRibInEntry\022\013\n" +
       "\003key\030\001 \001(\t\022,\n\005value\030\002 \001(\0132\035.StatisticsRe" +
-      "portPacket.Gauge:\0028\001\032U\n\024PerAfiAdjRibOutE" +
-      "ntry\022\013\n\003key\030\001 \001(\t\022,\n\005value\030\002 \001(\0132\035.Stati" +
-      "sticsReportPacket.Gauge:\0028\001\032U\n\024PerAfiExp" +
-      "ortRibEntry\022\013\n\003key\030\001 \001(\t\022,\n\005value\030\002 \001(\0132" +
-      "\035.StatisticsReportPacket.Gauge:\0028\001\"\203\001\n\tH" +
-      "eartbeat\022\035\n\004mode\030\001 \001(\0162\017.Heartbeat.Mode\022" +
-      "\033\n\007routers\030\002 \003(\0132\n.IpAddress\":\n\004Mode\022\013\n\007" +
-      "STARTED\020\000\022\n\n\006CHANGE\020\001\022\014\n\010PERIODIC\020\002\022\013\n\007S" +
-      "TOPPED\020\003\"\212\003\n\007Message\022\017\n\007version\030\001 \001(\r\022\031\n" +
-      "\005bgpId\030\002 \001(\0132\n.IpAddress\022\'\n\ninitiation\030\005" +
-      " \001(\0132\021.InitiationPacketH\000\022)\n\013termination" +
-      "\030\006 \001(\0132\022.TerminationPacketH\000\022 \n\007peer_up\030" +
-      "\007 \001(\0132\r.PeerUpPacketH\000\022$\n\tpeer_down\030\010 \001(" +
-      "\0132\017.PeerDownPacketH\000\0222\n\020route_monitoring" +
-      "\030\t \001(\0132\026.RouteMonitoringPacketH\000\0224\n\021stat" +
-      "istics_report\030\n \001(\0132\027.StatisticsReportPa" +
-      "cketH\000\022\037\n\theartbeat\030\017 \001(\0132\n.HeartbeatH\000B" +
-      "\010\n\006packetJ\004\010\003\020\004J\004\010\004\020\005J\004\010\013\020\014J\004\010\014\020\rJ\004\010\r\020\016J" +
-      "\004\010\016\020\017BA\n4org.opennms.netmgt.telemetry.pr" +
-      "otocols.bmp.transportB\tTransportP\000P\001b\006pr" +
-      "oto3"
+      "portPacket.Gauge:\0028\001\032T\n\023PerAfiLocalRibEn" +
+      "try\022\013\n\003key\030\001 \001(\t\022,\n\005value\030\002 \001(\0132\035.Statis" +
+      "ticsReportPacket.Gauge:\0028\001\032U\n\024PerAfiAdjR" +
+      "ibOutEntry\022\013\n\003key\030\001 \001(\t\022,\n\005value\030\002 \001(\0132\035" +
+      ".StatisticsReportPacket.Gauge:\0028\001\032U\n\024Per" +
+      "AfiExportRibEntry\022\013\n\003key\030\001 \001(\t\022,\n\005value\030" +
+      "\002 \001(\0132\035.StatisticsReportPacket.Gauge:\0028\001" +
+      "\"\203\001\n\tHeartbeat\022\035\n\004mode\030\001 \001(\0162\017.Heartbeat" +
+      ".Mode\022\033\n\007routers\030\002 \003(\0132\n.IpAddress\":\n\004Mo" +
+      "de\022\013\n\007STARTED\020\000\022\n\n\006CHANGE\020\001\022\014\n\010PERIODIC\020" +
+      "\002\022\013\n\007STOPPED\020\003\"\233\003\n\007Message\022\017\n\007version\030\001 " +
+      "\001(\r\022\031\n\005bgpId\030\002 \001(\0132\n.IpAddress\022\017\n\007sessio" +
+      "n\030\020 \001(\006\022\'\n\ninitiation\030\005 \001(\0132\021.Initiation" +
+      "PacketH\000\022)\n\013termination\030\006 \001(\0132\022.Terminat" +
+      "ionPacketH\000\022 \n\007peer_up\030\007 \001(\0132\r.PeerUpPac" +
+      "ketH\000\022$\n\tpeer_down\030\010 \001(\0132\017.PeerDownPacke" +
+      "tH\000\0222\n\020route_monitoring\030\t \001(\0132\026.RouteMon" +
+      "itoringPacketH\000\0224\n\021statistics_report\030\n \001" +
+      "(\0132\027.StatisticsReportPacketH\000\022\037\n\theartbe" +
+      "at\030\017 \001(\0132\n.HeartbeatH\000B\010\n\006packetJ\004\010\003\020\004J\004" +
+      "\010\004\020\005J\004\010\013\020\014J\004\010\014\020\rJ\004\010\r\020\016J\004\010\016\020\017BA\n4org.open" +
+      "nms.netmgt.telemetry.protocols.bmp.trans" +
+      "portB\tTransportP\000P\001b\006proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,
@@ -55291,7 +55409,7 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
     internal_static_Peer_PeerFlags_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessageV3.FieldAccessorTable(
         internal_static_Peer_PeerFlags_descriptor,
-        new java.lang.String[] { "IpVersion", "Policy", "LegacyAsPath", "AdjIn", });
+        new java.lang.String[] { "IpVersion", "Policy", "LegacyAsPath", "AdjRibOut", });
     internal_static_InitiationPacket_descriptor =
       getDescriptor().getMessageTypes().get(2);
     internal_static_InitiationPacket_fieldAccessorTable = new
@@ -55543,7 +55661,7 @@ org.opennms.netmgt.telemetry.protocols.bmp.transport.Transport.StatisticsReportP
     internal_static_Message_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessageV3.FieldAccessorTable(
         internal_static_Message_descriptor,
-        new java.lang.String[] { "Version", "BgpId", "Initiation", "Termination", "PeerUp", "PeerDown", "RouteMonitoring", "StatisticsReport", "Heartbeat", "Packet", });
+        new java.lang.String[] { "Version", "BgpId", "Session", "Initiation", "Termination", "PeerUp", "PeerDown", "RouteMonitoring", "StatisticsReport", "Heartbeat", "Packet", });
     com.google.protobuf.EmptyProto.getDescriptor();
     com.google.protobuf.TimestampProto.getDescriptor();
   }

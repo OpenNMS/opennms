@@ -197,6 +197,20 @@ public class BmpAddressFamilyTest {
     }
 
     @Test
+    public void malformedLinkStateAttributeIsDiscardedAlone() throws Exception {
+        final ByteBuf node = buf(2, u64(0), isisNode(256, 0, 0, 0, 0, 0, 1));
+        // A router identifier of two octets
+        final UpdatePacket update = linkState(tlv(1, node), buf(
+                tlv(1026, buf("pe1".getBytes(StandardCharsets.UTF_8))),
+                tlv(1028, buf(10, 0))));
+
+        assertThat(attribute(update, MultiprotocolReachableNlri.class).linkStateAdvertised, hasSize(1));
+        final LinkState attributes = attribute(update, LinkState.class);
+        assertThat(attributes.nodeName, is(nullValue()));
+        assertThat(attributes.localRouterId, is(nullValue()));
+    }
+
+    @Test
     public void linkStateLink() throws Exception {
         final ByteBuf link = buf(2, u64(0), isisNode(256, 0, 0, 0, 0, 0, 1), isisNode(257, 0, 0, 0, 0, 0, 2),
                 tlv(259, buf(ip("10.1.2.1"))), tlv(260, buf(ip("10.1.2.2"))));

@@ -37,6 +37,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -168,6 +169,8 @@ public class BmpParser implements TcpParser {
     // Counted, as several sessions may arrive from one address
     private final Multiset<InetAddress> connections = ConcurrentHashMultiset.create();
 
+    private final AtomicLong lastSession = new AtomicLong();
+
     private final DnsResolver dnsResolver;
     private boolean dnsLookupsEnabled = true;
 
@@ -216,6 +219,9 @@ public class BmpParser implements TcpParser {
     public Handler accept(final InetSocketAddress remoteAddress,
                           final InetSocketAddress localAddress) {
         return new Handler() {
+            // Later sessions have the higher number, also when the clock stood still or stepped back
+            private final long session = BmpParser.this.lastSession.updateAndGet(last -> Math.max(last + 1, System.currentTimeMillis()));
+
             private InetAddress bgpId;
             private boolean bgpIdFromInitiation;
             private boolean active;
@@ -257,17 +263,27 @@ public class BmpParser implements TcpParser {
                 // Build the message from the received packet
                 final Packet packet;
                 final Transport.Message.Builder message = Transport.Message.newBuilder()
-                        .setVersion(header.version);
+                        .setVersion(header.version)
+                        .setSession(this.session);
                 try {
                     packet = header.parsePayload(payload, this.peerAccessor);
                     LOG.trace("Got packet: {}", packet);
 
                     packet.accept(new Serializer(message));
-                } catch (final Exception e) {
-                    // The message is framed by its header, so the session survives a message that can not be decoded
+                } catch (final InvalidPacketException | IndexOutOfBoundsException e) {
                     BmpParser.this.invalidMessages.mark();
+                    this.failOnPeerState(header, buffer, e);
+
+                    // The message is framed by its header, so the session survives a message that can not be decoded
                     RATE_LIMITED_LOG.warn("Skipping {} message from {} that can not be decoded: {}", header.type, remoteAddress, e.getMessage());
                     LOG.debug("Undecodable message", e);
+                    return Optional.empty();
+                } catch (final RuntimeException e) {
+                    // Not a malformed message but a defect, which the stack trace is needed for
+                    BmpParser.this.invalidMessages.mark();
+                    this.failOnPeerState(header, buffer, e);
+
+                    LOG.error("Skipping {} message from {} that failed to be handled", header.type, remoteAddress, e);
                     return Optional.empty();
                 }
 
@@ -332,6 +348,14 @@ public class BmpParser implements TcpParser {
 
             private final AtomicInteger waiting = new AtomicInteger();
 
+            // Without a Peer Up the ADD-PATH state of the peer is unknown and its routes decode wrong,
+            // without a Peer Down its routes stay. Closing the session makes the router send its state again.
+            private void failOnPeerState(final Header header, final ByteBuf buffer, final Exception cause) throws InvalidPacketException {
+                if (header.type == Header.Type.PEER_UP_NOTIFICATION || header.type == Header.Type.PEER_DOWN_NOTIFICATION) {
+                    throw new InvalidPacketException(buffer, String.format("Closing session after %s message that can not be decoded: %s", header.type, cause.getMessage()), cause);
+                }
+            }
+
             private void updateState(final Packet packet) {
                 packet.accept(new Packet.Visitor.Adapter() {
                     @Override
@@ -372,7 +396,7 @@ public class BmpParser implements TcpParser {
                 if (!this.active) {
                     this.active = true;
                     BmpParser.this.connections.add(remoteAddress.getAddress());
-                    BmpParser.this.sendHeartbeat(HeartbeatMode.CHANGE, remoteAddress);
+                    BmpParser.this.sendHeartbeat(HeartbeatMode.CHANGE, remoteAddress, this.session);
                 }
             }
 
@@ -381,7 +405,7 @@ public class BmpParser implements TcpParser {
                 if (this.active) {
                     this.active = false;
                     BmpParser.this.connections.remove(remoteAddress.getAddress());
-                    BmpParser.this.sendHeartbeat(HeartbeatMode.CHANGE, remoteAddress);
+                    BmpParser.this.sendHeartbeat(HeartbeatMode.CHANGE, remoteAddress, this.session);
                 }
             }
         };
@@ -475,7 +499,15 @@ public class BmpParser implements TcpParser {
     }
 
     private void sendHeartbeat(final HeartbeatMode mode, InetSocketAddress remoteAddress) {
-        final Transport.Message.Builder message = Transport.Message.newBuilder();
+        this.sendHeartbeat(mode, remoteAddress, 0);
+    }
+
+    /**
+     * @param session the session that opened or closed, 0 for a heartbeat that is not about one
+     */
+    private void sendHeartbeat(final HeartbeatMode mode, InetSocketAddress remoteAddress, final long session) {
+        final Transport.Message.Builder message = Transport.Message.newBuilder()
+                .setSession(session);
 
         message.getHeartbeatBuilder()
                 .setMode(mode.map(m -> {
@@ -543,7 +575,7 @@ public class BmpParser implements TcpParser {
                                 ? Transport.Peer.PeerFlags.Policy.POST_POLICY
                                 : Transport.Peer.PeerFlags.Policy.PRE_POLICY)
                         .setLegacyAsPath(peerHeader.flags.legacyASPath)
-                        .setAdjIn(peerHeader.flags.adjIn);
+                        .setAdjRibOut(peerHeader.flags.adjOut);
             }
 
             peer.setDistinguisher(peerHeader.distinguisher.longValue());

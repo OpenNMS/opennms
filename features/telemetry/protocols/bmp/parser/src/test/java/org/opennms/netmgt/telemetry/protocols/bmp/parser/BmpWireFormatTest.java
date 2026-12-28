@@ -203,6 +203,42 @@ public class BmpWireFormatTest {
         assertThat(path, contains(65001L, 4200000001L, 4200000002L));
     }
 
+    private static List<String> segments(final AsPath asPath) {
+        return asPath.segments.stream().map(s -> s.type + " " + s.path).collect(Collectors.toList());
+    }
+
+    @Test
+    public void as4PathOfTheSameLengthKeepsTheLeadingConfederation() throws Exception {
+        // RFC 6793, section 4.2.3: a leading confederation segment is taken although no AS number is
+        final UpdatePacket update = update(globalPeer(FLAG_LEGACY_AS), BmpPackets.update(none(),
+                buf(attr(ATTR_AS_PATH, buf(3, 1), u16(64512), buf(2, 2), u16(23456), u16(23456)),
+                        buf(0xC0, ATTR_AS4_PATH, 10, 2, 2, u32(4200000001L), u32(4200000002L))),
+                none()));
+
+        assertThat(segments(attribute(update, AsPath.class)),
+                contains("AS_CONFED_SEQUENCE [64512]", "AS_SEQUENCE [4200000001, 4200000002]"));
+    }
+
+    @Test
+    public void confederationSegmentsInAs4PathAreDiscarded() throws Exception {
+        final UpdatePacket update = update(globalPeer(FLAG_LEGACY_AS), BmpPackets.update(none(),
+                buf(attr(ATTR_AS_PATH, buf(2, 2), u16(65001), u16(23456)),
+                        buf(0xC0, ATTR_AS4_PATH, 12, 3, 1, u32(64512), 2, 1, u32(4200000002L))),
+                none()));
+
+        assertThat(segments(attribute(update, AsPath.class)), contains("AS_SEQUENCE [65001]", "AS_SEQUENCE [4200000002]"));
+    }
+
+    @Test
+    public void confederationSegmentAfterAPartOfASegmentIsNotTaken() throws Exception {
+        final UpdatePacket update = update(globalPeer(FLAG_LEGACY_AS), BmpPackets.update(none(),
+                buf(attr(ATTR_AS_PATH, buf(2, 2), u16(65001), u16(23456), buf(3, 1), u16(64512)),
+                        buf(0xC0, ATTR_AS4_PATH, 6, 2, 1, u32(4200000002L))),
+                none()));
+
+        assertThat(segments(attribute(update, AsPath.class)), contains("AS_SEQUENCE [65001]", "AS_SEQUENCE [4200000002]"));
+    }
+
     @Test
     public void confederationSegments() throws Exception {
         final UpdatePacket update = update(globalPeer(0), BmpPackets.update(none(),

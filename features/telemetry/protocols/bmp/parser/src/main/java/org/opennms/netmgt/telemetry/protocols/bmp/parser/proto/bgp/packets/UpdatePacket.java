@@ -348,7 +348,7 @@ public class UpdatePacket implements Packet {
             LINK_STATE {
                 @Override
                 public Attribute parse(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
-                    return new LinkState(buffer, flags);
+                    return LinkState.parseOrDiscard(buffer, flags);
                 }
             };
 
