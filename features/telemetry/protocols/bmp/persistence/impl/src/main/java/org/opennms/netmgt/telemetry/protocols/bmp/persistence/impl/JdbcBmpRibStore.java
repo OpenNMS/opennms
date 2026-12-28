@@ -35,6 +35,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -46,6 +48,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.Lock;
 import java.util.stream.Collectors;
 
@@ -117,58 +120,90 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         this.routerLocks.bulkGet(routers).forEach(locks::add);
         locks.forEach(Lock::lock);
         try {
-            for (int attempt = 1; ; attempt++) {
-                try {
-                    this.applyInTransaction(operations, history);
-                    break;
-                } catch (final SQLException e) {
-                    if (attempt == MAX_ATTEMPTS) {
-                        throw new IllegalStateException("Failed to store BMP data", e);
-                    }
-                    // The cached ids may refer to rows that were removed, i.e. by a deleted router, or
-                    // another writer was in the way: a deadlock is ended by failing one of the two
-                    LOG.debug("Applying {} operations failed, retrying without cached ids", operations.size(), e);
-                    this.routerIds.clear();
-                    this.peerIds.clear();
-                    this.storedAttributes.invalidateAll();
-                }
-            }
-        } finally {
-            locks.forEach(Lock::unlock);
-        }
-    }
-
-    private void applyInTransaction(final List<BmpRibOperation> operations, final boolean history) throws SQLException {
-        try (Connection connection = this.dataSource.getConnection()) {
-            final boolean autoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
-            try {
+            final Batch applied = this.transaction("store BMP data", connection -> {
                 final Batch batch = new Batch(connection, history);
                 for (final BmpRibOperation operation : operations) {
                     batch.add(operation);
                 }
                 batch.flush();
-                connection.commit();
-                batch.storedAttributes.forEach(hash -> this.storedAttributes.put(hash, Boolean.TRUE));
-            } catch (final SQLException | RuntimeException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(autoCommit);
+                return batch;
+            });
+            applied.storedAttributes.forEach(hash -> this.storedAttributes.put(hash, Boolean.TRUE));
+        } finally {
+            locks.forEach(Lock::unlock);
+        }
+    }
+
+    @FunctionalInterface
+    private interface Work<T> {
+        T run(Connection connection) throws SQLException;
+    }
+
+    /**
+     * Runs the work in a transaction. It is repeated only where that can help: when another
+     * writer was in the way, and once when a cached id turned out to refer to a removed row.
+     * Anything else, such as a value the database rejects, fails the same way each time.
+     */
+    private <T> T transaction(final String what, final Work<T> work) {
+        boolean withoutCachedIds = false;
+        for (int attempt = 1; ; attempt++) {
+            try (Connection connection = this.dataSource.getConnection()) {
+                final boolean autoCommit = connection.getAutoCommit();
+                connection.setAutoCommit(false);
+                try {
+                    final T result = work.run(connection);
+                    connection.commit();
+                    return result;
+                } catch (final SQLException | RuntimeException e) {
+                    connection.rollback();
+                    throw e;
+                } finally {
+                    connection.setAutoCommit(autoCommit);
+                }
+            } catch (final SQLException e) {
+                // Ids cached on the way may be of rows that were rolled back
+                this.routerIds.clear();
+                this.peerIds.clear();
+
+                // 40001 serialization_failure, 40P01 deadlock_detected
+                final boolean conflict = "40001".equals(e.getSQLState()) || "40P01".equals(e.getSQLState());
+                // 23503 foreign_key_violation
+                final boolean removedRow = "23503".equals(e.getSQLState()) && !withoutCachedIds;
+                if (attempt == MAX_ATTEMPTS || !(conflict || removedRow)) {
+                    throw new IllegalStateException("Failed to " + what, e);
+                }
+                LOG.debug("Failed to {}, trying again", what, e);
+                if (removedRow) {
+                    withoutCachedIds = true;
+                } else {
+                    try {
+                        Thread.sleep(ThreadLocalRandom.current().nextLong(20, 100L * attempt));
+                    } catch (final InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("Failed to " + what, e);
+                    }
+                }
             }
         }
+    }
+
+    /** Without the NUL characters some routers pad their strings with, which PostgreSQL does not store. */
+    static String text(final String value) {
+        return value == null || value.indexOf('\0') < 0 ? value : value.replace("\0", "");
     }
 
     private static final class RouteKey {
         private final long peerId;
         private final int rib;
+        private final int safi;
         private final long distinguisher;
         private final String prefix;
         private final long pathId;
 
-        private RouteKey(final long peerId, final int rib, final long distinguisher, final InetAddress prefix, final int length, final long pathId) {
+        private RouteKey(final long peerId, final int rib, final int safi, final long distinguisher, final InetAddress prefix, final int length, final long pathId) {
             this.peerId = peerId;
             this.rib = rib;
+            this.safi = safi;
             this.distinguisher = distinguisher;
             this.prefix = prefix(prefix, length);
             this.pathId = pathId;
@@ -179,13 +214,13 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             if (this == o) return true;
             if (!(o instanceof RouteKey)) return false;
             final RouteKey that = (RouteKey) o;
-            return this.peerId == that.peerId && this.rib == that.rib && this.distinguisher == that.distinguisher
+            return this.peerId == that.peerId && this.rib == that.rib && this.safi == that.safi && this.distinguisher == that.distinguisher
                     && this.pathId == that.pathId && this.prefix.equals(that.prefix);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(this.peerId, this.rib, this.distinguisher, this.prefix, this.pathId);
+            return Objects.hash(this.peerId, this.rib, this.safi, this.distinguisher, this.prefix, this.pathId);
         }
     }
 
@@ -334,19 +369,31 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         private final Set<Long> seenRouters = new LinkedHashSet<>();
         private Instant lastSeen = Instant.EPOCH;
 
+        // Routers whose operations are of a session that a later one replaced
+        private final Set<BmpRouterKey> replaced = new HashSet<>();
+
         private Batch(final Connection connection, final boolean history) {
             this.connection = connection;
             this.history = history;
         }
 
         private void add(final BmpRibOperation operation) throws SQLException {
+            if (operation instanceof BmpRibOperation.RouterSession) {
+                this.flush();
+                this.routerSession((BmpRibOperation.RouterSession) operation);
+                return;
+            }
+            if (this.replaced.contains(operation.router())) {
+                return;
+            }
+
             if (operation.timestamp.isAfter(this.lastSeen)) {
                 this.lastSeen = operation.timestamp;
             }
 
             if (operation instanceof BmpRibOperation.RouteAnnounced) {
                 final BmpRibOperation.RouteAnnounced route = (BmpRibOperation.RouteAnnounced) operation;
-                final RouteKey key = new RouteKey(this.peerId(route.peer, route.timestamp), route.rib, route.distinguisher, route.prefix, route.length, route.pathId);
+                final RouteKey key = new RouteKey(this.peerId(route.peer, route.timestamp), route.rib, route.safi, route.distinguisher, route.prefix, route.length, route.pathId);
                 this.route(new RouteChange(key, route.timestamp, route.labels, route.attributes));
                 if (JdbcBmpRibStore.this.storedAttributes.getIfPresent(route.attributes.hash) == null) {
                     this.attributes.put(route.attributes.hash, route.attributes);
@@ -354,7 +401,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
 
             } else if (operation instanceof BmpRibOperation.RouteWithdrawn) {
                 final BmpRibOperation.RouteWithdrawn route = (BmpRibOperation.RouteWithdrawn) operation;
-                final RouteKey key = new RouteKey(this.peerId(route.peer, route.timestamp), route.rib, route.distinguisher, route.prefix, route.length, route.pathId);
+                final RouteKey key = new RouteKey(this.peerId(route.peer, route.timestamp), route.rib, route.safi, route.distinguisher, route.prefix, route.length, route.pathId);
                 this.route(new RouteChange(key, route.timestamp, null, null));
 
             } else if (operation instanceof BmpRibOperation.NlriAnnounced) {
@@ -406,7 +453,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                         "INSERT INTO bmp_routers (location, source_address, last_seen) VALUES (?, ?::inet, ?)"
                                 + " ON CONFLICT (location, source_address) DO UPDATE SET last_seen = EXCLUDED.last_seen"
                                 + " RETURNING id")) {
-                    statement.setString(1, key.location);
+                    statement.setString(1, text(key.location));
                     statement.setString(2, key.sourceAddress.getHostAddress());
                     statement.setTimestamp(3, Timestamp.from(timestamp));
                     id = queryId(statement);
@@ -447,6 +494,44 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             return id;
         }
 
+        private void routerSession(final BmpRibOperation.RouterSession operation) throws SQLException {
+            final long routerId = this.routerId(operation.router, operation.timestamp);
+            this.replaced.remove(operation.router);
+
+            Long session = null;
+            boolean connected = false;
+            // Locked, as two sessions of a router may be written by different systems
+            try (PreparedStatement statement = this.connection.prepareStatement("SELECT session, connected FROM bmp_routers WHERE id = ? FOR UPDATE")) {
+                statement.setLong(1, routerId);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    if (resultSet.next()) {
+                        session = bigint(resultSet, "session");
+                        connected = resultSet.getBoolean("connected");
+                    }
+                }
+            }
+            if (session != null && session == operation.session) {
+                return;
+            }
+            // Sessions are ordered by the clock of the system that accepted them. One that seems to
+            // be older is taken when the router is not connected, so that a clock that is behind
+            // does not shut a router out.
+            if (session != null && operation.session < session && connected) {
+                this.replaced.add(operation.router);
+                return;
+            }
+            if (session != null) {
+                resetPeers(this.connection, "= ?", routerId, operation.timestamp, this.history);
+            }
+            try (PreparedStatement statement = this.connection.prepareStatement(
+                    "UPDATE bmp_routers SET session = ?, connected = true, connected_at = ?, disconnected_at = NULL, term_reason = NULL WHERE id = ?")) {
+                statement.setLong(1, operation.session);
+                statement.setTimestamp(2, Timestamp.from(operation.timestamp));
+                statement.setLong(3, routerId);
+                statement.executeUpdate();
+            }
+        }
+
         private void routerConnected(final BmpRibOperation.RouterConnected operation) throws SQLException {
             // Routers may repeat their initiation message during a session, so nothing is reset here
             try (PreparedStatement statement = this.connection.prepareStatement(
@@ -455,9 +540,9 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                             + " disconnected_at = NULL, term_reason = NULL, system_id = ?, name = ?, description = ?"
                             + " WHERE id = ?")) {
                 statement.setTimestamp(1, Timestamp.from(operation.timestamp));
-                statement.setString(2, operation.systemId);
-                statement.setString(3, operation.name);
-                statement.setString(4, operation.description);
+                statement.setString(2, text(operation.systemId));
+                statement.setString(3, text(operation.name));
+                statement.setString(4, text(operation.description));
                 statement.setLong(5, this.routerId(operation.router, operation.timestamp));
                 statement.executeUpdate();
             }
@@ -469,11 +554,11 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                     // The first report of the end of a session is the one that says why
                     "UPDATE bmp_routers SET connected = false, disconnected_at = ?, term_reason = ? WHERE id = ? AND connected")) {
                 statement.setTimestamp(1, Timestamp.from(operation.timestamp));
-                statement.setString(2, operation.reason);
+                statement.setString(2, text(operation.reason));
                 statement.setLong(3, routerId);
                 statement.executeUpdate();
             }
-            resetPeers(this.connection, "= ?", routerId, operation.timestamp);
+            resetPeers(this.connection, "= ?", routerId, operation.timestamp, this.history);
         }
 
         private void routerIdentified(final BmpRibOperation.RouterIdentified operation) throws SQLException {
@@ -489,7 +574,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 } else {
                     statement.setNull(2, Types.INTEGER);
                 }
-                statement.setString(3, operation.systemId);
+                statement.setString(3, text(operation.systemId));
                 statement.setTimestamp(4, Timestamp.from(operation.timestamp));
                 statement.setLong(5, this.routerId(operation.router, operation.timestamp));
                 statement.executeUpdate();
@@ -518,8 +603,8 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 statement.setString(4, key.address.getHostAddress());
                 statement.setLong(5, key.asn);
                 statement.setString(6, address(key.bgpId));
-                statement.setString(7, operation.hostname);
-                statement.setString(8, operation.tableName);
+                statement.setString(7, text(operation.hostname));
+                statement.setString(8, text(operation.tableName));
                 statement.setString(9, address(operation.localAddress));
                 statement.setObject(10, operation.localPort, Types.INTEGER);
                 statement.setObject(11, operation.remotePort, Types.INTEGER);
@@ -527,25 +612,20 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 statement.setString(13, address(operation.localBgpId));
                 statement.setObject(14, operation.holdTimeSent, Types.INTEGER);
                 statement.setObject(15, operation.holdTimeReceived, Types.INTEGER);
-                statement.setString(16, operation.capabilitiesSent);
-                statement.setString(17, operation.capabilitiesReceived);
+                statement.setString(16, text(operation.capabilitiesSent));
+                statement.setString(17, text(operation.capabilitiesReceived));
                 statement.setTimestamp(18, Timestamp.from(operation.timestamp));
                 id = queryId(statement);
             }
             JdbcBmpRibStore.this.peerIds.put(key, id);
 
             // The router sends the whole table again after a session was established
-            this.forget(id);
+            this.forget(id, operation.timestamp);
         }
 
         /** Removes what the RIBs of a peer were known to hold. */
-        private void forget(final long peerId) throws SQLException {
-            for (final String table : RIB_TABLES) {
-                try (PreparedStatement statement = this.connection.prepareStatement("DELETE FROM " + table + " WHERE peer_id = ?")) {
-                    statement.setLong(1, peerId);
-                    statement.executeUpdate();
-                }
-            }
+        private void forget(final long peerId, final Instant timestamp) throws SQLException {
+            forgetRoutes(this.connection, "= ?", peerId, timestamp, this.history);
         }
 
         private void peerDown(final BmpRibOperation.PeerDown operation) throws SQLException {
@@ -553,11 +633,11 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             try (PreparedStatement statement = this.connection.prepareStatement(
                     "UPDATE bmp_peers SET up = false, last_down = ?, down_reason = ? WHERE id = ?")) {
                 statement.setTimestamp(1, Timestamp.from(operation.timestamp));
-                statement.setString(2, operation.reason);
+                statement.setString(2, text(operation.reason));
                 statement.setLong(3, id);
                 statement.executeUpdate();
             }
-            this.forget(id);
+            this.forget(id, operation.timestamp);
         }
 
         private void flush() throws SQLException {
@@ -634,14 +714,15 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             if (!withdrawn.isEmpty()) {
                 try (PreparedStatement statement = this.connection.prepareStatement(
                         "DELETE FROM bmp_routes r"
-                                + " USING unnest(?::int8[], ?::int2[], ?::int8[], ?::text[], ?::int8[]) AS d(peer_id, rib, distinguisher, prefix, path_id)"
-                                + " WHERE r.peer_id = d.peer_id AND r.rib = d.rib AND r.distinguisher = d.distinguisher"
+                                + " USING unnest(?::int8[], ?::int2[], ?::int2[], ?::int8[], ?::text[], ?::int8[]) AS d(peer_id, rib, safi, distinguisher, prefix, path_id)"
+                                + " WHERE r.peer_id = d.peer_id AND r.rib = d.rib AND r.safi = d.safi AND r.distinguisher = d.distinguisher"
                                 + " AND r.prefix = network(d.prefix::inet) AND r.path_id = d.path_id")) {
                     statement.setArray(1, this.array("int8", withdrawn, c -> c.key.peerId));
                     statement.setArray(2, this.array("int2", withdrawn, c -> (short) c.key.rib));
-                    statement.setArray(3, this.array("int8", withdrawn, c -> c.key.distinguisher));
-                    statement.setArray(4, this.array("text", withdrawn, c -> c.key.prefix));
-                    statement.setArray(5, this.array("int8", withdrawn, c -> c.key.pathId));
+                    statement.setArray(3, this.array("int2", withdrawn, c -> (short) c.key.safi));
+                    statement.setArray(4, this.array("int8", withdrawn, c -> c.key.distinguisher));
+                    statement.setArray(5, this.array("text", withdrawn, c -> c.key.prefix));
+                    statement.setArray(6, this.array("int8", withdrawn, c -> c.key.pathId));
                     statement.executeUpdate();
                 }
             }
@@ -650,22 +731,23 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 this.markUp(announced.stream().map(c -> c.key.peerId).distinct().toArray());
 
                 try (PreparedStatement statement = this.connection.prepareStatement(
-                        "INSERT INTO bmp_routes (peer_id, rib, distinguisher, prefix, path_id, labels, attributes, origin_as, updated)"
+                        "INSERT INTO bmp_routes (peer_id, rib, safi, distinguisher, prefix, path_id, labels, attributes, origin_as, updated)"
                                 // network() clears bits beyond the prefix length, which the cidr type rejects
-                                + " SELECT r.peer_id, r.rib, r.distinguisher, network(r.prefix::inet), r.path_id, r.labels, r.attributes, r.origin_as, r.updated::timestamptz"
-                                + " FROM unnest(?::int8[], ?::int2[], ?::int8[], ?::text[], ?::int8[], ?::text[], ?::uuid[], ?::int8[], ?::text[])"
-                                + " AS r(peer_id, rib, distinguisher, prefix, path_id, labels, attributes, origin_as, updated)"
-                                + " ON CONFLICT (peer_id, rib, distinguisher, prefix, path_id) DO UPDATE SET"
+                                + " SELECT r.peer_id, r.rib, r.safi, r.distinguisher, network(r.prefix::inet), r.path_id, r.labels, r.attributes, r.origin_as, r.updated::timestamptz"
+                                + " FROM unnest(?::int8[], ?::int2[], ?::int2[], ?::int8[], ?::text[], ?::int8[], ?::text[], ?::uuid[], ?::int8[], ?::text[])"
+                                + " AS r(peer_id, rib, safi, distinguisher, prefix, path_id, labels, attributes, origin_as, updated)"
+                                + " ON CONFLICT (peer_id, rib, safi, distinguisher, prefix, path_id) DO UPDATE SET"
                                 + " labels = EXCLUDED.labels, attributes = EXCLUDED.attributes, origin_as = EXCLUDED.origin_as, updated = EXCLUDED.updated")) {
                     statement.setArray(1, this.array("int8", announced, c -> c.key.peerId));
                     statement.setArray(2, this.array("int2", announced, c -> (short) c.key.rib));
-                    statement.setArray(3, this.array("int8", announced, c -> c.key.distinguisher));
-                    statement.setArray(4, this.array("text", announced, c -> c.key.prefix));
-                    statement.setArray(5, this.array("int8", announced, c -> c.key.pathId));
-                    statement.setArray(6, this.array("text", announced, c -> c.labels));
-                    statement.setArray(7, this.array("uuid", announced, c -> c.attributes.hash));
-                    statement.setArray(8, this.array("int8", announced, c -> c.attributes.originAs));
-                    statement.setArray(9, this.array("text", announced, c -> c.timestamp.toString()));
+                    statement.setArray(3, this.array("int2", announced, c -> (short) c.key.safi));
+                    statement.setArray(4, this.array("int8", announced, c -> c.key.distinguisher));
+                    statement.setArray(5, this.array("text", announced, c -> c.key.prefix));
+                    statement.setArray(6, this.array("int8", announced, c -> c.key.pathId));
+                    statement.setArray(7, this.array("text", announced, c -> c.labels));
+                    statement.setArray(8, this.array("uuid", announced, c -> c.attributes.hash));
+                    statement.setArray(9, this.array("int8", announced, c -> c.attributes.originAs));
+                    statement.setArray(10, this.array("text", announced, c -> c.timestamp.toString()));
                     statement.executeUpdate();
                 }
             }
@@ -738,24 +820,32 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             if (this.changes.isEmpty()) {
                 return;
             }
+            final Instant now = Instant.now();
             try (PreparedStatement statement = this.connection.prepareStatement(
-                    "INSERT INTO bmp_route_history (changed, peer_id, rib, distinguisher, prefix, path_id, withdrawn, attributes, origin_as)"
-                            + " SELECT h.changed::timestamptz, h.peer_id, h.rib, h.distinguisher, network(h.prefix::inet), h.path_id, h.withdrawn,"
+                    "WITH h AS (INSERT INTO bmp_route_history (changed, peer_id, rib, safi, distinguisher, prefix, path_id, withdrawn, attributes, origin_as)"
+                            + " SELECT h.changed::timestamptz, h.peer_id, h.rib, h.safi, h.distinguisher, network(h.prefix::inet), h.path_id, h.withdrawn,"
                             + " COALESCE(h.attributes, r.attributes), COALESCE(h.origin_as, r.origin_as)"
-                            + " FROM unnest(?::text[], ?::int8[], ?::int2[], ?::int8[], ?::text[], ?::int8[], ?::bool[], ?::uuid[], ?::int8[])"
-                            + " AS h(changed, peer_id, rib, distinguisher, prefix, path_id, withdrawn, attributes, origin_as)"
+                            + " FROM unnest(?::text[], ?::int8[], ?::int2[], ?::int2[], ?::int8[], ?::text[], ?::int8[], ?::bool[], ?::uuid[], ?::int8[])"
+                            + " AS h(changed, peer_id, rib, safi, distinguisher, prefix, path_id, withdrawn, attributes, origin_as)"
                             // Only a withdrawal comes without attributes: it takes those of the route it ends
-                            + " LEFT JOIN bmp_routes r ON h.withdrawn AND r.peer_id = h.peer_id AND r.rib = h.rib AND r.distinguisher = h.distinguisher"
-                            + " AND r.prefix = network(h.prefix::inet) AND r.path_id = h.path_id")) {
+                            + " LEFT JOIN bmp_routes r ON h.withdrawn AND r.peer_id = h.peer_id AND r.rib = h.rib AND r.safi = h.safi AND r.distinguisher = h.distinguisher"
+                            + " AND r.prefix = network(h.prefix::inet) AND r.path_id = h.path_id"
+                            + " RETURNING withdrawn, attributes)"
+                            // No route refers to these any more: they are kept for as long as the history is, counted from here
+                            + " UPDATE bmp_path_attributes a SET last_seen = ? WHERE a.last_seen < ?"
+                            + " AND a.hash IN (SELECT h.attributes FROM h WHERE h.withdrawn AND h.attributes IS NOT NULL)")) {
                 statement.setArray(1, this.array("text", this.changes, c -> c.timestamp.toString()));
                 statement.setArray(2, this.array("int8", this.changes, c -> c.key.peerId));
                 statement.setArray(3, this.array("int2", this.changes, c -> (short) c.key.rib));
-                statement.setArray(4, this.array("int8", this.changes, c -> c.key.distinguisher));
-                statement.setArray(5, this.array("text", this.changes, c -> c.key.prefix));
-                statement.setArray(6, this.array("int8", this.changes, c -> c.key.pathId));
-                statement.setArray(7, this.array("bool", this.changes, c -> c.attributes == null));
-                statement.setArray(8, this.array("uuid", this.changes, c -> c.attributes == null ? null : c.attributes.hash));
-                statement.setArray(9, this.array("int8", this.changes, c -> c.attributes == null ? null : c.attributes.originAs));
+                statement.setArray(4, this.array("int2", this.changes, c -> (short) c.key.safi));
+                statement.setArray(5, this.array("int8", this.changes, c -> c.key.distinguisher));
+                statement.setArray(6, this.array("text", this.changes, c -> c.key.prefix));
+                statement.setArray(7, this.array("int8", this.changes, c -> c.key.pathId));
+                statement.setArray(8, this.array("bool", this.changes, c -> c.attributes == null));
+                statement.setArray(9, this.array("uuid", this.changes, c -> c.attributes == null ? null : c.attributes.hash));
+                statement.setArray(10, this.array("int8", this.changes, c -> c.attributes == null ? null : c.attributes.originAs));
+                statement.setTimestamp(11, Timestamp.from(now));
+                statement.setTimestamp(12, Timestamp.from(now.minus(ATTRIBUTES_REFRESH)));
                 statement.executeUpdate();
             }
             this.changes.clear();
@@ -764,9 +854,44 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         private <T> java.sql.Array array(final String type, final List<T> rows, final java.util.function.Function<T, Object> column) throws SQLException {
             final Object[] values = new Object[rows.size()];
             for (int i = 0; i < values.length; i++) {
-                values[i] = column.apply(rows.get(i));
+                final Object value = column.apply(rows.get(i));
+                values[i] = value instanceof String ? text((String) value) : value;
             }
             return this.connection.createArrayOf(type, values);
+        }
+    }
+
+    /**
+     * Removes what the RIBs of peers were known to hold. With history, each route is recorded as
+     * withdrawn first, as that is what became of it.
+     *
+     * @param peerCondition the condition on peer_id, with one parameter
+     */
+    private static void forgetRoutes(final Connection connection, final String peerCondition, final Object parameter, final Instant timestamp, final boolean history) throws SQLException {
+        if (history) {
+            final Instant now = Instant.now();
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE bmp_path_attributes a SET last_seen = ? WHERE a.last_seen < ?"
+                            + " AND a.hash IN (SELECT r.attributes FROM bmp_routes r WHERE r.peer_id " + peerCondition + ")")) {
+                statement.setTimestamp(1, Timestamp.from(now));
+                statement.setTimestamp(2, Timestamp.from(now.minus(ATTRIBUTES_REFRESH)));
+                statement.setObject(3, parameter);
+                statement.executeUpdate();
+            }
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "INSERT INTO bmp_route_history (changed, peer_id, rib, safi, distinguisher, prefix, path_id, withdrawn, attributes, origin_as)"
+                            + " SELECT ?, r.peer_id, r.rib, r.safi, r.distinguisher, r.prefix, r.path_id, true, r.attributes, r.origin_as"
+                            + " FROM bmp_routes r WHERE r.peer_id " + peerCondition)) {
+                statement.setTimestamp(1, Timestamp.from(timestamp));
+                statement.setObject(2, parameter);
+                statement.executeUpdate();
+            }
+        }
+        for (final String table : RIB_TABLES) {
+            try (PreparedStatement statement = connection.prepareStatement("DELETE FROM " + table + " WHERE peer_id " + peerCondition)) {
+                statement.setObject(1, parameter);
+                statement.executeUpdate();
+            }
         }
     }
 
@@ -775,14 +900,8 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
      *
      * @param routerCondition the condition on bmp_peers.router_id, with one parameter
      */
-    private static void resetPeers(final Connection connection, final String routerCondition, final Object routers, final Instant timestamp) throws SQLException {
-        for (final String table : RIB_TABLES) {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "DELETE FROM " + table + " WHERE peer_id IN (SELECT id FROM bmp_peers WHERE router_id " + routerCondition + ")")) {
-                statement.setObject(1, routers);
-                statement.executeUpdate();
-            }
-        }
+    private static void resetPeers(final Connection connection, final String routerCondition, final Object routers, final Instant timestamp, final boolean history) throws SQLException {
+        forgetRoutes(connection, "IN (SELECT id FROM bmp_peers WHERE router_id " + routerCondition + ")", routers, timestamp, history);
         try (PreparedStatement statement = connection.prepareStatement(
                 "UPDATE bmp_peers SET up = false, last_down = ?, down_reason = 'BMP session ended' WHERE up AND router_id " + routerCondition)) {
             statement.setTimestamp(1, Timestamp.from(timestamp));
@@ -792,37 +911,33 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
     }
 
     @Override
-    public void disconnectRouters(final String systemId, final String reason) {
+    public int disconnectRouters(final String systemId, final Collection<InetAddress> connected, final Instant before, final String reason, final boolean history) {
         final Instant now = Instant.now();
-        try (Connection connection = this.dataSource.getConnection()) {
-            final boolean autoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
-            try {
-                final List<Long> routers = new ArrayList<>();
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "UPDATE bmp_routers SET connected = false, disconnected_at = ?, term_reason = ? WHERE connected AND system_id = ? RETURNING id")) {
-                    statement.setTimestamp(1, Timestamp.from(now));
-                    statement.setString(2, reason);
-                    statement.setString(3, systemId);
-                    try (ResultSet resultSet = statement.executeQuery()) {
-                        while (resultSet.next()) {
-                            routers.add(resultSet.getLong(1));
-                        }
+        final Object[] addresses = connected.stream().map(InetAddress::getHostAddress).toArray();
+        return this.transaction("mark the routers of " + systemId + " as disconnected", connection -> {
+            final List<Long> routers = new ArrayList<>();
+            // The router first and its peers and routes after, the order apply() takes them in
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE bmp_routers SET connected = false, disconnected_at = ?, term_reason = ?"
+                            + " WHERE connected AND system_id = ? AND NOT (source_address = ANY(?::text[]::inet[]))"
+                            + " AND (?::timestamptz IS NULL OR connected_at IS NULL OR connected_at < ?::timestamptz) RETURNING id")) {
+                statement.setTimestamp(1, Timestamp.from(now));
+                statement.setString(2, text(reason));
+                statement.setString(3, text(systemId));
+                statement.setArray(4, connection.createArrayOf("text", addresses));
+                statement.setString(5, before == null ? null : before.toString());
+                statement.setString(6, before == null ? null : before.toString());
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next()) {
+                        routers.add(resultSet.getLong(1));
                     }
                 }
-                if (!routers.isEmpty()) {
-                    resetPeers(connection, "= ANY(?)", connection.createArrayOf("int8", routers.toArray()), now);
-                }
-                connection.commit();
-            } catch (final SQLException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(autoCommit);
             }
-        } catch (final SQLException e) {
-            throw new IllegalStateException("Failed to mark the routers of " + systemId + " as disconnected", e);
-        }
+            if (!routers.isEmpty()) {
+                resetPeers(connection, "= ANY(?)", connection.createArrayOf("int8", routers.toArray()), now, history);
+            }
+            return routers.size();
+        });
     }
 
     @Override
@@ -861,20 +976,41 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         }
     }
 
+    private static String midnight(final LocalDate day) {
+        // With the offset: a bare date is read in the time zone of the session
+        return "'" + day + " 00:00:00+00'";
+    }
+
+    private void createPartition(final Statement statement, final LocalDate day) throws SQLException {
+        final String name = PARTITION_PREFIX + PARTITION_SUFFIX.format(day);
+        final String bounds = "FOR VALUES FROM (" + midnight(day) + ") TO (" + midnight(day.plusDays(1)) + ")";
+        try {
+            statement.execute("CREATE TABLE IF NOT EXISTS " + name + " PARTITION OF bmp_route_history " + bounds);
+        } catch (final SQLException e) {
+            // 23514 check_violation: rows of that day were written before its partition existed and
+            // are in the default partition, which they have to leave first
+            if (!"23514".equals(e.getSQLState())) {
+                throw e;
+            }
+            this.transaction("move the route history of " + day + " to its partition", connection -> {
+                try (Statement move = connection.createStatement()) {
+                    move.execute("CREATE TABLE " + name + " (LIKE bmp_route_history INCLUDING DEFAULTS INCLUDING CONSTRAINTS)");
+                    move.execute("WITH moved AS (DELETE FROM bmp_route_history_default WHERE changed >= " + midnight(day)
+                            + " AND changed < " + midnight(day.plusDays(1)) + " RETURNING *) INSERT INTO " + name + " SELECT * FROM moved");
+                    move.execute("ALTER TABLE bmp_route_history ATTACH PARTITION " + name + " " + bounds);
+                }
+                return null;
+            });
+        }
+    }
+
     @Override
-    public void maintainRouteHistory(final Duration retention) {
+    public void maintainRouteHistory(final Duration retention, final boolean create) {
         final LocalDate today = LocalDate.now(ZoneOffset.UTC);
         final LocalDate oldest = today.minusDays(Math.max(1, retention.toDays()));
         try (Connection connection = this.dataSource.getConnection(); Statement statement = connection.createStatement()) {
-            for (int ahead = 0; ahead <= 2; ahead++) {
-                final LocalDate day = today.plusDays(ahead);
-                try {
-                    statement.execute(String.format("CREATE TABLE IF NOT EXISTS %s%s PARTITION OF bmp_route_history FOR VALUES FROM ('%s') TO ('%s')",
-                            PARTITION_PREFIX, PARTITION_SUFFIX.format(day), day, day.plusDays(1)));
-                } catch (final SQLException e) {
-                    // Rows of that day already went to the default partition, where they stay
-                    LOG.warn("Could not create the route history partition of {}: {}", day, e.getMessage());
-                }
+            for (int ahead = 0; create && ahead <= 2; ahead++) {
+                this.createPartition(statement, today.plusDays(ahead));
             }
 
             final List<String> expired = new ArrayList<>();
@@ -896,7 +1032,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                 statement.execute("DROP TABLE IF EXISTS " + name);
             }
 
-            statement.execute("DELETE FROM bmp_route_history_default WHERE changed < '" + oldest + "'");
+            statement.execute("DELETE FROM bmp_route_history_default WHERE changed < " + midnight(oldest));
         } catch (final SQLException e) {
             throw new IllegalStateException("Failed to maintain the route history", e);
         }
@@ -1142,7 +1278,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
             + " WHEN EXISTS (SELECT 1 FROM bmp_rpki_info k WHERE k.network = ANY (SELECT network(set_masklen(t.prefix::inet, g)) FROM generate_series(0, masklen(t.prefix)) g)) THEN 'invalid'"
             + " ELSE 'not-found' END AS rpki";
 
-    private static final String ROUTE_COLUMNS = " t.peer_id, t.rib, t.distinguisher, t.prefix::text AS route_prefix, t.path_id, t.origin_as,"
+    private static final String ROUTE_COLUMNS = " t.peer_id, t.rib, t.safi, t.distinguisher, t.prefix::text AS route_prefix, t.path_id, t.origin_as,"
             + " host(p.address) AS peer_address, p.peer_type, p.asn AS peer_asn, p.router_id, COALESCE(r.name, host(r.source_address)) AS router_name, r.node_id,"
             + " a.origin, a.as_path, a.as_path_length, host(a.next_hop) AS next_hop, a.med, a.local_pref, a.aggregator, a.communities,"
             + " a.ext_communities, a.large_communities, a.cluster_list, host(a.originator_id) AS originator_id, a.atomic_aggregate,"
@@ -1150,6 +1286,19 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
 
     private static final String ROUTE_JOINS = " JOIN bmp_peers p ON p.id = t.peer_id JOIN bmp_routers r ON r.id = p.router_id"
             + " LEFT JOIN bmp_path_attributes a ON a.hash = t.attributes";
+
+    private static String safi(final int safi) {
+        switch (safi) {
+            case BmpRibOperation.SAFI_UNICAST:
+                return "unicast";
+            case BmpRibOperation.SAFI_LABELED_UNICAST:
+                return "labeled-unicast";
+            case BmpRibOperation.SAFI_VPN:
+                return "vpn";
+            default:
+                return Integer.toString(safi);
+        }
+    }
 
     private static BmpRouteState route(final ResultSet resultSet, final boolean history) throws SQLException {
         final BmpRouteState route = new BmpRouteState();
@@ -1161,6 +1310,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
         route.nodeId = integer(resultSet, "node_id");
         final int rib = resultSet.getInt("rib");
         route.rib = rib >= 0 && rib < RIB_NAMES.length ? RIB_NAMES[rib] : Integer.toString(rib);
+        route.safi = safi(resultSet.getInt("safi"));
         route.distinguisher = distinguisher(resultSet.getLong("distinguisher"));
         route.prefix = resultSet.getString("route_prefix");
         route.pathId = resultSet.getLong("path_id");
@@ -1195,7 +1345,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
      * @return the order of the result, which follows the way the prefix is matched
      */
     private static String routeConditions(final RouteFilter filter, final List<String> conditions, final List<Object> parameters) {
-        String order = "t.prefix, t.peer_id, t.rib, t.distinguisher, t.path_id";
+        String order = "t.prefix, t.peer_id, t.rib, t.safi, t.distinguisher, t.path_id";
         if (filter.prefix != null && !filter.prefix.trim().isEmpty()) {
             final String prefix = filter.prefix.trim();
             switch (filter.match) {
@@ -1215,7 +1365,7 @@ public class JdbcBmpRibStore implements BmpRibStore, BmpRibQuery {
                     conditions.add("t.prefix = ANY (SELECT network(set_masklen(?::inet, g)) FROM generate_series(0, masklen(?::inet)) g)");
                     parameters.add(prefix);
                     parameters.add(prefix);
-                    order = "masklen(t.prefix) DESC, t.peer_id, t.rib, t.distinguisher, t.path_id";
+                    order = "masklen(t.prefix) DESC, t.peer_id, t.rib, t.safi, t.distinguisher, t.path_id";
                     break;
             }
         }

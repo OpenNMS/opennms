@@ -35,8 +35,10 @@ import static org.mockito.Mockito.when;
 
 import java.net.InetAddress;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -46,6 +48,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.api.InterfaceToNodeCache;
+import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.model.OnmsIpInterface;
+import org.opennms.netmgt.model.OnmsNode;
+import org.opennms.netmgt.model.monitoringLocations.OnmsMonitoringLocation;
 import org.opennms.netmgt.telemetry.api.adapter.TelemetryMessageLog;
 import org.opennms.netmgt.telemetry.api.adapter.TelemetryMessageLogEntry;
 import org.opennms.netmgt.telemetry.config.api.AdapterDefinition;
@@ -74,8 +80,9 @@ public class BmpPersistingAdapterTest {
             }
 
             @Override
-            public void disconnectRouters(final String systemId, final String reason) {
-                disconnected.add(systemId);
+            public int disconnectRouters(final String systemId, final Collection<InetAddress> connected, final Instant before, final String reason, final boolean history) {
+                disconnected.add(systemId + " " + connected + " " + reason);
+                return 0;
             }
 
             @Override
@@ -89,18 +96,33 @@ public class BmpPersistingAdapterTest {
             }
 
             @Override
-            public void maintainRouteHistory(final Duration retention) {
+            public void maintainRouteHistory(final Duration retention, final boolean create) {
             }
         };
 
         final InterfaceToNodeCache interfaceToNodeCache = mock(InterfaceToNodeCache.class);
         when(interfaceToNodeCache.getFirstNodeId(anyString(), any())).thenReturn(Optional.empty());
-        when(interfaceToNodeCache.getFirstNodeId("Default", InetAddressUtils.addr("10.0.0.1"))).thenReturn(Optional.of(7));
 
         final AdapterDefinition adapterDefinition = mock(AdapterDefinition.class);
         when(adapterDefinition.getFullName()).thenReturn("BMP.BMP-Persisting-Adapter");
 
-        this.adapter = new BmpPersistingAdapter(adapterDefinition, new MetricRegistry(), store, new BmpRouterResolver(interfaceToNodeCache, null, null));
+        this.adapter = new BmpPersistingAdapter(adapterDefinition, new MetricRegistry(), store, new BmpRouterResolver(interfaceToNodeCache, nodeWithBgpIdentifier(7, "10.0.0.1"), null));
+        this.adapter.setMetaDataNodeLookup("requisition:bgpId");
+    }
+
+    /** A node that has the BGP identifier in its meta-data, under requisition:bgpId. */
+    private static NodeDao nodeWithBgpIdentifier(final int nodeId, final String bgpId) {
+        final OnmsMonitoringLocation location = mock(OnmsMonitoringLocation.class);
+        when(location.getLocationName()).thenReturn("Default");
+        final OnmsIpInterface primary = mock(OnmsIpInterface.class);
+        when(primary.getIpAddress()).thenReturn(InetAddressUtils.addr("192.0.2.70"));
+        final OnmsNode node = mock(OnmsNode.class);
+        when(node.getId()).thenReturn(nodeId);
+        when(node.getLocation()).thenReturn(location);
+        when(node.getPrimaryInterface()).thenReturn(primary);
+        final NodeDao nodeDao = mock(NodeDao.class);
+        when(nodeDao.findNodeWithMetaData("requisition", "bgpId", bgpId, true)).thenReturn(Collections.singletonList(node));
+        return nodeDao;
     }
 
     private static Transport.IpAddress address(final String address) {
@@ -136,7 +158,7 @@ public class BmpPersistingAdapterTest {
                 .setAddress(address("2001:db8::2"))
                 .setAs((int) 4200000001L)
                 .setId(address("192.0.2.2"));
-        peer.getPeerFlagsBuilder().setAdjIn(true).setPolicy(policy);
+        peer.getPeerFlagsBuilder().setPolicy(policy);
         return peer;
     }
 
@@ -243,6 +265,74 @@ public class BmpPersistingAdapterTest {
         started.getHeartbeatBuilder().setMode(Transport.Heartbeat.Mode.STARTED);
         receive(started);
 
-        assertThat(this.disconnected, contains("minion-1"));
+        assertThat(this.disconnected, contains("minion-1 [] Listener started"));
+    }
+
+    @Test
+    public void messagesAreAnnouncedByTheirSession() {
+        final Transport.Message.Builder initiation = Transport.Message.newBuilder().setSession(1000);
+        initiation.getInitiationBuilder().setSysName("router1");
+        final Transport.Message.Builder update = Transport.Message.newBuilder().setSession(1000);
+        update.getRouteMonitoringBuilder().setPeer(peer(Transport.Peer.PeerFlags.Policy.PRE_POLICY)).addWithdraws(route("10.9.0.0", 16));
+
+        final List<BmpRibOperation> operations = receive(initiation, update);
+
+        assertThat(operations.stream().map(o -> o.getClass().getSimpleName()).collect(Collectors.toList()),
+                contains("RouterSession", "RouterIdentified", "RouterConnected", "RouteWithdrawn"));
+        assertThat(((BmpRibOperation.RouterSession) operations.get(0)).session, is(1000L));
+    }
+
+    @Test
+    public void endOfASessionIsAnnouncedByItsSession() {
+        final Transport.Message.Builder closed = Transport.Message.newBuilder().setSession(1000);
+        closed.getHeartbeatBuilder().setMode(Transport.Heartbeat.Mode.CHANGE);
+
+        assertThat(receive(closed).stream().map(o -> o.getClass().getSimpleName()).collect(Collectors.toList()),
+                contains("RouterSession", "RouterDisconnected"));
+    }
+
+    @Test
+    public void periodicHeartbeatCatchesUpOnSessionsThatEnded() {
+        final Transport.Message.Builder periodic = Transport.Message.newBuilder();
+        periodic.getHeartbeatBuilder().setMode(Transport.Heartbeat.Mode.PERIODIC).addRouters(address("192.0.2.1"));
+        receive(periodic);
+
+        assertThat(this.disconnected, contains("minion-1 [/192.0.2.1] Connection closed"));
+    }
+
+    @Test
+    public void messageOfAMinionOfAnEarlierReleaseIsRead() throws Exception {
+        // As such a Minion writes it: field 4 of the peer flags set for Adj-RIB-Out, no session,
+        // and a route without its address family
+        final Transport.Message.Builder update = Transport.Message.newBuilder();
+        final Transport.Peer.Builder peer = peer(Transport.Peer.PeerFlags.Policy.PRE_POLICY);
+        peer.setPeerFlags(Transport.Peer.PeerFlags.parseFrom(new byte[]{0x20, 0x01}));
+        final Transport.RouteMonitoringPacket.Builder routeMonitoring = update.getRouteMonitoringBuilder().setPeer(peer);
+        routeMonitoring.addAttributesBuilder().getMpReachNrliBuilder().setAfi(2).addAdvertised(route("2001:db8::", 32));
+
+        final List<BmpRibOperation> operations = receive(update);
+
+        assertThat(operations.stream().anyMatch(o -> o instanceof BmpRibOperation.RouterSession), is(false));
+        final BmpRibOperation.RouteAnnounced announced = (BmpRibOperation.RouteAnnounced) operations.get(operations.size() - 1);
+        assertThat(announced.rib, is(BmpRibOperation.RIB_ADJ_OUT_PRE_POLICY));
+        assertThat(announced.safi, is(BmpRibOperation.SAFI_UNICAST));
+    }
+
+    @Test
+    public void aPrefixInTwoAddressFamiliesIsTwoRoutes() {
+        final Transport.Message.Builder update = Transport.Message.newBuilder();
+        final Transport.RouteMonitoringPacket.Builder routeMonitoring = update.getRouteMonitoringBuilder()
+                .setPeer(peer(Transport.Peer.PeerFlags.Policy.PRE_POLICY))
+                .addReachables(route("10.0.0.1", 32));
+        routeMonitoring.addAttributesBuilder().getMpReachNrliBuilder().setAfi(1).setSafi(4)
+                .addAdvertised(Transport.RouteMonitoringPacket.Route.newBuilder().setPrefix(address("10.0.0.1")).setLength(32).setLabels("16001"));
+        routeMonitoring.addAttributesBuilder().getMpUnreachNrliBuilder().setAfi(1).setSafi(4).addWithdrawn(route("10.0.0.2", 32));
+
+        final List<BmpRibOperation> operations = receive(update);
+
+        assertThat(operations.stream().filter(o -> o instanceof BmpRibOperation.RouteAnnounced)
+                .map(o -> ((BmpRibOperation.RouteAnnounced) o).safi).collect(Collectors.toList()), contains(1, 4));
+        assertThat(operations.stream().filter(o -> o instanceof BmpRibOperation.RouteWithdrawn)
+                .map(o -> ((BmpRibOperation.RouteWithdrawn) o).safi).collect(Collectors.toList()), contains(4));
     }
 }

@@ -37,6 +37,11 @@ public abstract class BmpRibOperation {
     public static final int RIB_ADJ_OUT_POST_POLICY = 3;
     public static final int RIB_LOC = 4;
 
+    /** safi values of {@link RouteAnnounced} and {@link RouteWithdrawn}, as BGP numbers them */
+    public static final int SAFI_UNICAST = 1;
+    public static final int SAFI_LABELED_UNICAST = 4;
+    public static final int SAFI_VPN = 128;
+
     public final Instant timestamp;
 
     private BmpRibOperation(final Instant timestamp) {
@@ -58,6 +63,28 @@ public abstract class BmpRibOperation {
             this.systemId = systemId;
             this.name = name;
             this.description = description;
+        }
+
+        @Override
+        public BmpRouterKey router() {
+            return this.router;
+        }
+    }
+
+    /**
+     * The operations that follow for the router belong to this BMP session. A session that began
+     * after the one the router is known by replaces it, and what was known of its peers and routes
+     * is void. Operations of a session that was replaced are ignored.
+     */
+    public static final class RouterSession extends BmpRibOperation {
+        public final BmpRouterKey router;
+        /** When the session was accepted, in milliseconds since the epoch */
+        public final long session;
+
+        public RouterSession(final Instant timestamp, final BmpRouterKey router, final long session) {
+            super(timestamp);
+            this.router = Objects.requireNonNull(router);
+            this.session = session;
         }
 
         @Override
@@ -166,6 +193,7 @@ public abstract class BmpRibOperation {
     public static final class RouteAnnounced extends BmpRibOperation {
         public final BmpPeerKey peer;
         public final int rib;
+        public final int safi;
         public final long distinguisher;
         public final InetAddress prefix;
         public final int length;
@@ -173,12 +201,13 @@ public abstract class BmpRibOperation {
         public final String labels;
         public final BmpPathAttributes attributes;
 
-        public RouteAnnounced(final Instant timestamp, final BmpPeerKey peer, final int rib, final long distinguisher,
+        public RouteAnnounced(final Instant timestamp, final BmpPeerKey peer, final int rib, final int safi, final long distinguisher,
                               final InetAddress prefix, final int length, final long pathId, final String labels,
                               final BmpPathAttributes attributes) {
             super(timestamp);
             this.peer = Objects.requireNonNull(peer);
             this.rib = rib;
+            this.safi = safi;
             this.distinguisher = distinguisher;
             this.prefix = Objects.requireNonNull(prefix);
             this.length = length;
@@ -196,16 +225,18 @@ public abstract class BmpRibOperation {
     public static final class RouteWithdrawn extends BmpRibOperation {
         public final BmpPeerKey peer;
         public final int rib;
+        public final int safi;
         public final long distinguisher;
         public final InetAddress prefix;
         public final int length;
         public final long pathId;
 
-        public RouteWithdrawn(final Instant timestamp, final BmpPeerKey peer, final int rib, final long distinguisher,
+        public RouteWithdrawn(final Instant timestamp, final BmpPeerKey peer, final int rib, final int safi, final long distinguisher,
                               final InetAddress prefix, final int length, final long pathId) {
             super(timestamp);
             this.peer = Objects.requireNonNull(peer);
             this.rib = rib;
+            this.safi = safi;
             this.distinguisher = distinguisher;
             this.prefix = Objects.requireNonNull(prefix);
             this.length = length;

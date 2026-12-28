@@ -96,11 +96,11 @@ public class RibStoreThroughput {
     }
 
     private static BmpRibOperation announce(final BmpPeerKey peer, final String prefix, final int length, final BmpPathAttributes attributes) {
-        return new BmpRibOperation.RouteAnnounced(NOW, peer, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, 0, InetAddressUtils.addr(prefix), length, 0, null, attributes);
+        return new BmpRibOperation.RouteAnnounced(NOW, peer, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, BmpRibOperation.SAFI_UNICAST, 0, InetAddressUtils.addr(prefix), length, 0, null, attributes);
     }
 
     private static BmpRibOperation withdraw(final BmpPeerKey peer, final String prefix, final int length) {
-        return new BmpRibOperation.RouteWithdrawn(NOW, peer, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, 0, InetAddressUtils.addr(prefix), length, 0);
+        return new BmpRibOperation.RouteWithdrawn(NOW, peer, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, BmpRibOperation.SAFI_UNICAST, 0, InetAddressUtils.addr(prefix), length, 0);
     }
 
     @Test

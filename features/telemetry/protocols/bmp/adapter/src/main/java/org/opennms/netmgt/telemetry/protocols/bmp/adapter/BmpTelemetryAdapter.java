@@ -63,6 +63,9 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
 
     public static final String RESOURCE_TYPE = "bmp";
     public static final String GROUP = "bmp";
+    // Of its own: when metrics are stored by group, a group is one file with one list of data
+    // sources, and the route rates are written apart from the statistics a router reports
+    public static final String RATE_GROUP = "bmp-rates";
 
     @Override
     public String getAgentProtocol() {
@@ -152,8 +155,8 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
             final CollectionSetBuilder builder = new CollectionSetBuilder(agent);
             builder.withTimestamp(new Date(messageLogEntry.getTimestamp()));
             this.describe(builder, peerResource, peerActivity.peer);
-            builder.withIdentifiedNumericAttribute(peerResource, GROUP, "route_announce", peerActivity.announcedPerSecond, AttributeType.GAUGE, String.format("bmp_%s_route_announce", instance));
-            builder.withIdentifiedNumericAttribute(peerResource, GROUP, "route_withdraw", peerActivity.withdrawnPerSecond, AttributeType.GAUGE, String.format("bmp_%s_route_withdraw", instance));
+            builder.withIdentifiedNumericAttribute(peerResource, RATE_GROUP, "route_announce", peerActivity.announcedPerSecond, AttributeType.GAUGE, String.format("bmp_%s_route_announce", instance));
+            builder.withIdentifiedNumericAttribute(peerResource, RATE_GROUP, "route_withdraw", peerActivity.withdrawnPerSecond, AttributeType.GAUGE, String.format("bmp_%s_route_withdraw", instance));
             collectionSets.add(new CollectionSetWithAgent(agent, builder.build()));
         }
 

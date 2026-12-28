@@ -68,7 +68,7 @@ public class BmpAddressFamilyMappingTest {
                 .setType(Transport.Peer.Type.GLOBAL_INSTANCE)
                 .setAddress(address("192.0.2.2"))
                 .setAs(65002)
-                .getPeerFlagsBuilder().setAdjIn(true);
+                .getPeerFlagsBuilder();
         update.addAttributesBuilder().getLocalPrefBuilder().setPreference(100);
         return update;
     }

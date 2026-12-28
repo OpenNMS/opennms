@@ -74,7 +74,7 @@ public class BmpRouteMappingTest {
                 .setAddress(address("2001:db8::2"))
                 .setAs(65002)
                 .setId(address("192.0.2.2"));
-        peer.getPeerFlagsBuilder().setAdjIn(true);
+        peer.getPeerFlagsBuilder();
         return peer;
     }
 

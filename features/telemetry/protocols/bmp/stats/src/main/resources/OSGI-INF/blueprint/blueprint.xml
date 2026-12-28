@@ -21,8 +21,6 @@
       <cm:property name="rpkiUrl" value=""/>
       <cm:property name="rpkiUsername" value=""/>
       <cm:property name="rpkiPassword" value=""/>
-      <cm:property name="routeInfoDbPath" value="$[karaf.etc]/routeinfo"/>
-      <cm:property name="hourOfTheDayForRouteInfo" value="1"/>
       <cm:property name="hourOfTheDayForAsnInfo" value="2"/>
       <cm:property name="hourOfTheDayForRpki" value="3"/>
       <cm:property name="asnInfoEnabled" value="false"/>
@@ -31,7 +29,6 @@
 
   <reference id="bmpRibStore" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibStore" />
   <reference id="bmpAsnInfoDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpAsnInfoDao" />
-  <reference id="bmpRouteInfoDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouteInfoDao" />
   <reference id="bmpRpkiInfoDao" interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRpkiInfoDao" />
   <reference id="sessionUtils" interface="org.opennms.netmgt.dao.api.SessionUtils" />
 
@@ -45,14 +42,6 @@
     <property name="rpkiUsername" value="${rpkiUsername}"/>
     <property name="rpkiPassword" value="${rpkiPassword}"/>
     <property name="hourOfTheDay" value="${hourOfTheDayForRpki}"/>
-  </bean>
-
-  <bean id="routeInfoClient" class="org.opennms.netmgt.telemetry.protocols.bmp.adapter.stats.RouteInfoClient"
-        init-method="init" destroy-method="destroy">
-    <argument value="${routeInfoDbPath}"/>
-    <property name="bmpRouteInfoDao" ref="bmpRouteInfoDao"/>
-    <property name="sessionUtils" ref="sessionUtils"/>
-    <property name="hourOfTheDay" value="${hourOfTheDayForRouteInfo}"/>
   </bean>
 
   <bean id="asnInfoClient" class="org.opennms.netmgt.telemetry.protocols.bmp.adapter.stats.AsnInfoClient"

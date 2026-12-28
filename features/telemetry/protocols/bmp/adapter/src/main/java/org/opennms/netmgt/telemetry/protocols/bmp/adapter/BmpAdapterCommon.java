@@ -657,7 +657,7 @@ public class BmpAdapterCommon {
         unicastPrefix.pathId = route.getPathId();
         unicastPrefix.labels = route.getLabels();
         unicastPrefix.prePolicy = peer.hasPeerFlags() && peer.getPeerFlags().getPolicy() == Transport.Peer.PeerFlags.Policy.PRE_POLICY;
-        unicastPrefix.adjIn = peer.hasPeerFlags() && peer.getPeerFlags().getAdjIn();
+        unicastPrefix.adjIn = peer.hasPeerFlags() && !peer.getPeerFlags().getAdjRibOut();
         unicastPrefix.locRib = peer.getType() == Transport.Peer.Type.LOC_RIB_INSTANCE;
 
         // Augment with base attributes if present

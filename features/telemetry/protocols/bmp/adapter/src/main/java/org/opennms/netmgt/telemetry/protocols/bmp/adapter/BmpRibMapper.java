@@ -65,10 +65,10 @@ final class BmpRibMapper {
             return BmpRibOperation.RIB_LOC;
         }
         final boolean postPolicy = peer.getPeerFlags().getPolicy() == Transport.Peer.PeerFlags.Policy.POST_POLICY;
-        if (peer.getPeerFlags().getAdjIn()) {
-            return postPolicy ? BmpRibOperation.RIB_ADJ_IN_POST_POLICY : BmpRibOperation.RIB_ADJ_IN_PRE_POLICY;
+        if (peer.getPeerFlags().getAdjRibOut()) {
+            return postPolicy ? BmpRibOperation.RIB_ADJ_OUT_POST_POLICY : BmpRibOperation.RIB_ADJ_OUT_PRE_POLICY;
         }
-        return postPolicy ? BmpRibOperation.RIB_ADJ_OUT_POST_POLICY : BmpRibOperation.RIB_ADJ_OUT_PRE_POLICY;
+        return postPolicy ? BmpRibOperation.RIB_ADJ_IN_POST_POLICY : BmpRibOperation.RIB_ADJ_IN_PRE_POLICY;
     }
 
     /**
@@ -124,15 +124,19 @@ final class BmpRibMapper {
         final int rib = rib(routeMonitoring.getPeer());
 
         // IPv4 unicast routes are carried in the message itself, every other family in MP_REACH and MP_UNREACH
-        final List<Transport.RouteMonitoringPacket.Route> withdrawn = new ArrayList<>(routeMonitoring.getWithdrawsList());
-        final List<Transport.RouteMonitoringPacket.Route> announced = new ArrayList<>(routeMonitoring.getReachablesList());
+        final List<Route> withdrawn = new ArrayList<>();
+        final List<Route> announced = new ArrayList<>();
+        routeMonitoring.getWithdrawsList().forEach(route -> withdrawn.add(new Route(BmpRibOperation.SAFI_UNICAST, route)));
+        routeMonitoring.getReachablesList().forEach(route -> announced.add(new Route(BmpRibOperation.SAFI_UNICAST, route)));
         for (final Transport.RouteMonitoringPacket.PathAttribute attribute : routeMonitoring.getAttributesList()) {
             if (attribute.hasMpReachNrli()) {
-                announced.addAll(attribute.getMpReachNrli().getAdvertisedList());
-                announced.addAll(attribute.getMpReachNrli().getVpnAdvertisedList());
+                final int safi = attribute.getMpReachNrli().getSafi();
+                attribute.getMpReachNrli().getAdvertisedList().forEach(route -> announced.add(new Route(safi, route)));
+                attribute.getMpReachNrli().getVpnAdvertisedList().forEach(route -> announced.add(new Route(BmpRibOperation.SAFI_VPN, route)));
             } else if (attribute.hasMpUnreachNrli()) {
-                withdrawn.addAll(attribute.getMpUnreachNrli().getWithdrawnList());
-                withdrawn.addAll(attribute.getMpUnreachNrli().getVpnWithdrawnList());
+                final int safi = attribute.getMpUnreachNrli().getSafi();
+                attribute.getMpUnreachNrli().getWithdrawnList().forEach(route -> withdrawn.add(new Route(safi, route)));
+                attribute.getMpUnreachNrli().getVpnWithdrawnList().forEach(route -> withdrawn.add(new Route(BmpRibOperation.SAFI_VPN, route)));
             }
         }
 
@@ -164,16 +168,30 @@ final class BmpRibMapper {
         }
         operations.addAll(announcedEntries);
 
-        for (final Transport.RouteMonitoringPacket.Route route : withdrawn) {
-            operations.add(new BmpRibOperation.RouteWithdrawn(received, peer, rib, route.getDistinguisher(), address(route.getPrefix()), route.getLength(), route.getPathId()));
+        for (final Route withdrawal : withdrawn) {
+            final Transport.RouteMonitoringPacket.Route route = withdrawal.route;
+            operations.add(new BmpRibOperation.RouteWithdrawn(received, peer, rib, withdrawal.safi, route.getDistinguisher(), address(route.getPrefix()), route.getLength(), route.getPathId()));
         }
 
         if (!announced.isEmpty()) {
             final BmpPathAttributes attributes = attributes(routeMonitoring);
-            for (final Transport.RouteMonitoringPacket.Route route : announced) {
-                operations.add(new BmpRibOperation.RouteAnnounced(received, peer, rib, route.getDistinguisher(), address(route.getPrefix()), route.getLength(), route.getPathId(),
+            for (final Route announcement : announced) {
+                final Transport.RouteMonitoringPacket.Route route = announcement.route;
+                operations.add(new BmpRibOperation.RouteAnnounced(received, peer, rib, announcement.safi, route.getDistinguisher(), address(route.getPrefix()), route.getLength(), route.getPathId(),
                         Strings.emptyToNull(route.getLabels()), attributes));
             }
+        }
+    }
+
+    /** A prefix with the address family it was sent in: a peer may hold the same prefix in several. */
+    private static final class Route {
+        private final int safi;
+        private final Transport.RouteMonitoringPacket.Route route;
+
+        private Route(final int safi, final Transport.RouteMonitoringPacket.Route route) {
+            // Releases before 38 do not say which
+            this.safi = safi != 0 ? safi : BmpRibOperation.SAFI_UNICAST;
+            this.route = route;
         }
     }
 

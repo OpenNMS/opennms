@@ -37,20 +37,22 @@
 
     <!-- The BMP tables of 27.1.0 are replaced, not migrated: their content is
          rebuilt from the routers as soon as the BMP sessions are established
-         again. The reference data (bmp_asn_info, bmp_route_info, bmp_rpki_info)
-         stays. -->
+         again. The reference data (bmp_asn_info, bmp_rpki_info) stays, except
+         bmp_route_info, which nothing reads. -->
     <changeSet author="mmassengill" id="38.0.0-bmp-drop-legacy-tables">
         <sql>
-            DROP VIEW IF EXISTS bmp_v_ip_routes_history;
-            DROP VIEW IF EXISTS bmp_v_ip_routes;
-            DROP VIEW IF EXISTS bmp_v_peers;
+            -- With whatever was built on them, as the tables below go the same way
+            DROP VIEW IF EXISTS bmp_v_ip_routes_history CASCADE;
+            DROP VIEW IF EXISTS bmp_v_ip_routes CASCADE;
+            DROP VIEW IF EXISTS bmp_v_peers CASCADE;
 
             DROP TABLE IF EXISTS bmp_stats_by_peer, bmp_stats_by_asn, bmp_stats_by_prefix, bmp_stats_peer_rib,
                 bmp_stats_ip_origins, bmp_ip_rib_log, bmp_global_ip_ribs, bmp_asn_path_analysis, bmp_ip_ribs,
-                bmp_base_attributes, bmp_peers, bmp_routers, bmp_collectors CASCADE;
+                bmp_base_attributes, bmp_peers, bmp_routers, bmp_collectors, bmp_route_info CASCADE;
 
             DROP SEQUENCE IF EXISTS bmpcollectornxtid, bmprouternxtid, bmppeernxtid, baseattrsnxtid, bmpunicastnxtid,
-                bmpglobalipribsnxtid, bmpasnpathnxtid, bmpipriblognxtid;
+                bmpglobalipribsnxtid, bmpasnpathnxtid, bmpipriblognxtid, bmpstatsbypeernxtid, bmpstatsbyasnnxtid,
+                bmpstatsbyprefixnxtid, bmpstatspeerribnxtid, bmpstatsiporiginsnxtid, bmprouteinfonxtid;
         </sql>
     </changeSet>
 
@@ -66,6 +68,9 @@
                 name            text,
                 description     text,
                 system_id       text,
+                -- When the current BMP session was accepted, in milliseconds since the epoch. Tells
+                -- the sessions of a router apart and orders them.
+                session         bigint,
                 connected       boolean NOT NULL DEFAULT false,
                 connected_at    timestamptz,
                 disconnected_at timestamptz,
@@ -142,9 +147,11 @@
             -- The routes currently held in each monitored RIB. A withdrawn route is deleted.
             -- rib: 0 Adj-RIB-In pre-policy, 1 Adj-RIB-In post-policy, 2 Adj-RIB-Out pre-policy,
             --      3 Adj-RIB-Out post-policy, 4 Loc-RIB
+            -- safi: 1 unicast, 4 labeled unicast, 128 VPN. A peer may hold the same prefix in several.
             CREATE TABLE bmp_routes (
                 peer_id       bigint NOT NULL REFERENCES bmp_peers (id) ON DELETE CASCADE,
                 rib           smallint NOT NULL,
+                safi          smallint NOT NULL DEFAULT 1,
                 distinguisher bigint NOT NULL DEFAULT 0,
                 prefix        cidr NOT NULL,
                 path_id       bigint NOT NULL DEFAULT 0,
@@ -152,7 +159,7 @@
                 attributes    uuid NOT NULL,
                 origin_as     bigint,
                 updated       timestamptz NOT NULL,
-                PRIMARY KEY (peer_id, rib, distinguisher, prefix, path_id)
+                PRIMARY KEY (peer_id, rib, safi, distinguisher, prefix, path_id)
             );
             -- A btree answers every lookup by prefix: exact, the prefixes covering an address (one
             -- probe per prefix length) and the more specifics of a prefix (a range, as subnets sort
@@ -187,12 +194,14 @@
 
     <changeSet author="mmassengill" id="38.0.0-bmp-route-history">
         <sql>
-            -- Every change to bmp_routes, when the persisting adapter is set to keep history.
+            -- Every change to bmp_routes, when the persisting adapter is set to keep history. Routes
+            -- that are forgotten as their peer or router went away are recorded as withdrawn.
             -- Partitioned by day: retention drops whole partitions.
             CREATE TABLE bmp_route_history (
                 changed       timestamptz NOT NULL,
                 peer_id       bigint NOT NULL,
                 rib           smallint NOT NULL,
+                safi          smallint NOT NULL DEFAULT 1,
                 distinguisher bigint NOT NULL DEFAULT 0,
                 prefix        cidr NOT NULL,
                 path_id       bigint NOT NULL DEFAULT 0,
@@ -232,6 +241,19 @@
                          WHERE uei IN ('uei.opennms.org/bmp/peerDown', 'uei.opennms.org/bmp/peerUp')
                          AND last_modified = NOW());
         ]]></sql>
+    </changeSet>
+
+    <!-- An alarm raised with the previous reduction key is not matched by the clear key of the
+         new peerUp event and would stay for good. Cleared here, it is removed as any cleared
+         alarm is; a peer that is still down is not reported again until it changes state. -->
+    <changeSet author="mmassengill" id="38.0.0-bmp-clear-peer-alarms">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="alarms"/>
+        </preConditions>
+        <sql>
+            UPDATE alarms SET severity = 2
+            WHERE eventuei = 'uei.opennms.org/bmp/peerDown' AND severity &gt; 2;
+        </sql>
     </changeSet>
 
     <changeSet author="mmassengill" id="38.0.0-bmp-routerDown-event">
@@ -330,6 +352,21 @@
         <preConditions onFail="MARK_RAN">
             <tableExists tableName="bmp_rpki_info"/>
         </preConditions>
+        <sql splitStatements="false">
+            -- A row that is no prefix would fail the column, and with it the upgrade. It never matched a route.
+            DO $$
+            DECLARE
+                roa record;
+            BEGIN
+                FOR roa IN SELECT id, prefix, prefix_len FROM bmp_rpki_info LOOP
+                    BEGIN
+                        PERFORM network(set_masklen(roa.prefix::inet, roa.prefix_len));
+                    EXCEPTION WHEN others THEN
+                        DELETE FROM bmp_rpki_info WHERE id = roa.id;
+                    END;
+                END LOOP;
+            END $$;
+        </sql>
         <sql>
             ALTER TABLE bmp_rpki_info ADD COLUMN network cidr GENERATED ALWAYS AS (network(set_masklen(prefix::inet, prefix_len))) STORED;
             CREATE INDEX bmp_rpki_info_network_idx ON bmp_rpki_info (network);

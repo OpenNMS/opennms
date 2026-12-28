@@ -105,11 +105,11 @@ public class JdbcBmpRibStoreIT {
     }
 
     private static BmpRibOperation announce(final BmpPeerKey peer, final String prefix, final int length, final BmpPathAttributes attributes) {
-        return new BmpRibOperation.RouteAnnounced(NOW, peer, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, 0, InetAddressUtils.addr(prefix), length, 0, null, attributes);
+        return new BmpRibOperation.RouteAnnounced(NOW, peer, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, BmpRibOperation.SAFI_UNICAST, 0, InetAddressUtils.addr(prefix), length, 0, null, attributes);
     }
 
     private static BmpRibOperation withdraw(final BmpPeerKey peer, final String prefix, final int length) {
-        return new BmpRibOperation.RouteWithdrawn(NOW, peer, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, 0, InetAddressUtils.addr(prefix), length, 0);
+        return new BmpRibOperation.RouteWithdrawn(NOW, peer, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, BmpRibOperation.SAFI_UNICAST, 0, InetAddressUtils.addr(prefix), length, 0);
     }
 
     private List<String> routes() {
@@ -218,10 +218,10 @@ public class JdbcBmpRibStoreIT {
         apply(new BmpRibOperation.RouterConnected(NOW, ROUTER, "system", "router1", null),
                 announce(PEER, "10.1.0.0", 16, attributes(65002)));
 
-        this.store.disconnectRouters("other-system", "Listener started");
+        this.store.disconnectRouters("other-system", Collections.emptySet(), null, "Listener started", true);
         assertThat(this.jdbc.queryForObject("SELECT count(*) FROM bmp_routes", Integer.class), is(1));
 
-        this.store.disconnectRouters("system", "Listener started");
+        this.store.disconnectRouters("system", Collections.emptySet(), null, "Listener started", true);
         assertThat(this.jdbc.queryForObject("SELECT count(*) FROM bmp_routes", Integer.class), is(0));
         assertThat(this.jdbc.queryForObject("SELECT connected FROM bmp_routers", Boolean.class), is(false));
     }
@@ -411,14 +411,14 @@ public class JdbcBmpRibStoreIT {
 
     @Test
     public void routeHistoryPartitions() {
-        this.jdbc.execute("CREATE TABLE bmp_route_history_p20200101 PARTITION OF bmp_route_history FOR VALUES FROM ('2020-01-01') TO ('2020-01-02')");
+        this.jdbc.execute("CREATE TABLE bmp_route_history_p20200101 PARTITION OF bmp_route_history FOR VALUES FROM ('2020-01-01 00:00:00+00') TO ('2020-01-02 00:00:00+00')");
 
-        this.store.maintainRouteHistory(Duration.ofDays(7));
+        this.store.maintainRouteHistory(Duration.ofDays(7), true);
         final String partitions = "SELECT count(*) FROM pg_inherits i JOIN pg_class p ON p.oid = i.inhparent WHERE p.relname = 'bmp_route_history'";
         // Default, today and the two days ahead
         assertThat(this.jdbc.queryForObject(partitions, Integer.class), is(4));
 
-        this.store.maintainRouteHistory(Duration.ofDays(7));
+        this.store.maintainRouteHistory(Duration.ofDays(7), true);
         assertThat(this.jdbc.queryForObject(partitions, Integer.class), greaterThanOrEqualTo(4));
     }
 
@@ -515,11 +515,11 @@ public class JdbcBmpRibStoreIT {
     public void ipv6PrefixOfMappedIpv4Addresses() throws Exception {
         // Java knows the address ::ffff:10.0.0.0 as the IPv4 address 10.0.0.0
         final java.net.InetAddress mapped = java.net.InetAddress.getByAddress(new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 0xff, (byte) 0xff, 10, 0, 0, 0});
-        apply(new BmpRibOperation.RouteAnnounced(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, 0, mapped, 104, 0, null, attributes(65002)));
+        apply(new BmpRibOperation.RouteAnnounced(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, BmpRibOperation.SAFI_UNICAST, 0, mapped, 104, 0, null, attributes(65002)));
 
         assertThat(this.jdbc.queryForObject("SELECT family(prefix) || '/' || masklen(prefix) FROM bmp_routes", String.class), is("6/104"));
 
-        apply(new BmpRibOperation.RouteWithdrawn(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, 0, mapped, 104, 0));
+        apply(new BmpRibOperation.RouteWithdrawn(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, BmpRibOperation.SAFI_UNICAST, 0, mapped, 104, 0));
         assertThat(routes(), is(Collections.emptyList()));
     }
 
@@ -554,5 +554,137 @@ public class JdbcBmpRibStoreIT {
                 new BmpRibOperation.RouterDisconnected(NOW.plusSeconds(1), ROUTER, "Connection closed"));
 
         assertThat(this.jdbc.queryForObject("SELECT term_reason FROM bmp_routers", String.class), is("Terminated by the router: out of resources"));
+    }
+
+    private int count(final String table) {
+        return this.jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+    }
+
+    @Test
+    public void aPrefixInTwoAddressFamiliesIsTwoRoutes() {
+        final java.net.InetAddress prefix = InetAddressUtils.addr("10.0.0.1");
+        apply(new BmpRibOperation.RouteAnnounced(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, BmpRibOperation.SAFI_UNICAST, 0, prefix, 32, 0, null, attributes(65002)),
+                new BmpRibOperation.RouteAnnounced(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, BmpRibOperation.SAFI_LABELED_UNICAST, 0, prefix, 32, 0, "16001", attributes(65002)));
+        assertThat(count("bmp_routes"), is(2));
+
+        apply(new BmpRibOperation.RouteWithdrawn(NOW, PEER, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY, BmpRibOperation.SAFI_LABELED_UNICAST, 0, prefix, 32, 0));
+        assertThat(this.jdbc.queryForList("SELECT safi FROM bmp_routes", Integer.class), contains(1));
+
+        final BmpRibQuery.RouteFilter filter = new BmpRibQuery.RouteFilter();
+        filter.prefix = "10.0.0.1/32";
+        assertThat(this.query.findRoutes(filter).get(0).safi, is("unicast"));
+        assertThat(this.jdbc.queryForObject("SELECT count(*) FROM bmp_route_history WHERE safi = 4", Integer.class), is(2));
+    }
+
+    @Test
+    public void nulCharactersOfARouterAreLeftOut() {
+        // Some routers pad their strings, and PostgreSQL stores no NUL
+        apply(new BmpRibOperation.RouterConnected(NOW, ROUTER, "system", "router1\0\0", "An\0 OS"),
+                new BmpRibOperation.PeerUp(NOW, PEER, "peer\0", "table\0", null, null, null, null, null, null, null, "cap\0", null),
+                new BmpRibOperation.PeerDown(NOW, PEER, "gone\0"),
+                new BmpRibOperation.RouterDisconnected(NOW, ROUTER, "closed\0"));
+
+        assertThat(this.jdbc.queryForObject("SELECT name || '|' || description || '|' || term_reason FROM bmp_routers", String.class), is("router1|An OS|closed"));
+        assertThat(this.jdbc.queryForObject("SELECT hostname || '|' || table_name || '|' || capabilities_sent || '|' || down_reason FROM bmp_peers", String.class), is("peer|table|cap|gone"));
+    }
+
+    @Test
+    public void laterSessionOfARouterReplacesTheEarlierOne() {
+        apply(new BmpRibOperation.RouterSession(NOW, ROUTER, 1000), announce(PEER, "10.1.0.0", 16, attributes(65002)));
+        assertThat(this.jdbc.queryForObject("SELECT connected FROM bmp_routers", Boolean.class), is(true));
+
+        // The router connected again: what the session before it left is void
+        apply(new BmpRibOperation.RouterSession(NOW.plusSeconds(1), ROUTER, 2000));
+        assertThat(routes(), is(Collections.emptyList()));
+        assertThat(count("bmp_peers WHERE up"), is(0));
+
+        apply(new BmpRibOperation.RouterSession(NOW.plusSeconds(1), ROUTER, 2000), announce(PEER, "10.2.0.0", 16, attributes(65002)));
+
+        // What is left of the earlier session arrives late, its end included
+        apply(new BmpRibOperation.RouterSession(NOW.plusSeconds(2), ROUTER, 1000),
+                announce(PEER, "10.9.0.0", 16, attributes(65002)),
+                new BmpRibOperation.RouterDisconnected(NOW.plusSeconds(2), ROUTER, "Connection closed"));
+        assertThat(routes(), contains("10.2.0.0/16"));
+        assertThat(this.jdbc.queryForObject("SELECT connected FROM bmp_routers", Boolean.class), is(true));
+
+        // The end of the current session
+        apply(new BmpRibOperation.RouterSession(NOW.plusSeconds(3), ROUTER, 2000),
+                new BmpRibOperation.RouterDisconnected(NOW.plusSeconds(3), ROUTER, "Connection closed"));
+        assertThat(routes(), is(Collections.emptyList()));
+        assertThat(this.jdbc.queryForObject("SELECT connected FROM bmp_routers", Boolean.class), is(false));
+
+        // A session that seems older, as the clock of the system that took it is behind, is not shut out
+        apply(new BmpRibOperation.RouterSession(NOW.plusSeconds(4), ROUTER, 1500), announce(PEER, "10.3.0.0", 16, attributes(65002)));
+        assertThat(routes(), contains("10.3.0.0/16"));
+        assertThat(this.jdbc.queryForObject("SELECT session FROM bmp_routers WHERE connected", Long.class), is(1500L));
+    }
+
+    @Test
+    public void reportOfConnectedRoutersDisconnectsThoseThatLeftBeforeIt() {
+        apply(new BmpRibOperation.RouterConnected(NOW, ROUTER, "system", "router1", null),
+                announce(PEER, "10.1.0.0", 16, attributes(65002)));
+
+        // Listed as connected
+        assertThat(this.store.disconnectRouters("system", Collections.singleton(ROUTER.sourceAddress), NOW.plusSeconds(10), "Connection closed", true), is(0));
+        // Connected after the report was made
+        assertThat(this.store.disconnectRouters("system", Collections.emptySet(), NOW.minusSeconds(10), "Connection closed", true), is(0));
+        assertThat(routes(), contains("10.1.0.0/16"));
+
+        assertThat(this.store.disconnectRouters("system", Collections.emptySet(), NOW.plusSeconds(10), "Connection closed", true), is(1));
+        assertThat(routes(), is(Collections.emptyList()));
+        assertThat(this.jdbc.queryForObject("SELECT term_reason FROM bmp_routers WHERE NOT connected", String.class), is("Connection closed"));
+    }
+
+    @Test
+    public void routesForgottenWithTheirPeerOrRouterAreWithdrawnInTheHistory() {
+        apply(announce(PEER, "10.1.0.0", 16, attributes(65002)));
+        apply(new BmpRibOperation.PeerDown(NOW.plusSeconds(1), PEER, "Closed by the peer"));
+        assertThat(this.jdbc.queryForObject("SELECT origin_as FROM bmp_route_history WHERE withdrawn", Long.class), is(65002L));
+
+        apply(announce(PEER, "10.1.0.0", 16, attributes(65002)));
+        apply(new BmpRibOperation.RouterDisconnected(NOW.plusSeconds(2), ROUTER, "Connection closed"));
+        assertThat(count("bmp_route_history WHERE withdrawn"), is(2));
+
+        apply(announce(PEER, "10.1.0.0", 16, attributes(65002)));
+        apply(new BmpRibOperation.PeerUp(NOW.plusSeconds(3), PEER, null, "", null, null, null, null, null, null, null, null, null));
+        assertThat(count("bmp_route_history WHERE withdrawn"), is(3));
+
+        // Not without history
+        this.store.apply(Arrays.asList(announce(PEER, "10.1.0.0", 16, attributes(65002)), new BmpRibOperation.PeerDown(NOW.plusSeconds(4), PEER, "Closed by the peer")), false);
+        assertThat(count("bmp_route_history WHERE withdrawn"), is(3));
+    }
+
+    @Test
+    public void attributesOfAWithdrawalAreKeptForTheHistory() {
+        apply(announce(PEER, "10.1.0.0", 16, attributes(65002)), announce(PEER, "10.2.0.0", 16, attributes(65003)));
+        // Routes that stood for a long time
+        this.jdbc.update("UPDATE bmp_path_attributes SET last_seen = now() - interval '30 days'");
+
+        apply(withdraw(PEER, "10.1.0.0", 16));
+        apply(new BmpRibOperation.PeerDown(NOW, PEER, "Closed by the peer"));
+
+        assertThat(this.store.removeUnusedPathAttributes(Duration.ofDays(8)), is(0));
+        assertThat(count("bmp_route_history h JOIN bmp_path_attributes a ON a.hash = h.attributes WHERE h.withdrawn"), is(2));
+    }
+
+    @Test
+    public void historyWrittenBeforeItsPartitionExistsIsMovedThere() {
+        final Instant today = Instant.now();
+        this.store.apply(Collections.singletonList(new BmpRibOperation.RouteAnnounced(today, PEER, BmpRibOperation.RIB_ADJ_IN_PRE_POLICY,
+                BmpRibOperation.SAFI_UNICAST, 0, InetAddressUtils.addr("10.1.0.0"), 16, 0, null, attributes(65002))), true);
+        assertThat(count("bmp_route_history_default"), is(1));
+
+        this.store.maintainRouteHistory(Duration.ofDays(7), true);
+        assertThat(count("bmp_route_history_default"), is(0));
+        assertThat(count("bmp_route_history"), is(1));
+    }
+
+    @Test
+    public void historyIsRemovedButNotPreparedForWhenItIsOff() {
+        this.jdbc.execute("CREATE TABLE bmp_route_history_p20200101 PARTITION OF bmp_route_history FOR VALUES FROM ('2020-01-01 00:00:00+00') TO ('2020-01-02 00:00:00+00')");
+
+        this.store.maintainRouteHistory(Duration.ofDays(7), false);
+        // The default partition only
+        assertThat(count("pg_inherits i JOIN pg_class p ON p.oid = i.inhparent WHERE p.relname = 'bmp_route_history'"), is(1));
     }
 }

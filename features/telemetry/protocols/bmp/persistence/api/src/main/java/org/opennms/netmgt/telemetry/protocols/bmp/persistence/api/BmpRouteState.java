@@ -32,6 +32,8 @@ public class BmpRouteState {
     public String routerName;
     public Integer nodeId;
     public String rib;
+    /** unicast, labeled-unicast or vpn */
+    public String safi;
     public String distinguisher;
     public String prefix;
     public long pathId;

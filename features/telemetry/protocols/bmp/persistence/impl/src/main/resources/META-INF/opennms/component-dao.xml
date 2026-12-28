@@ -25,11 +25,6 @@
   </bean>
   <onmsgi:service interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpAsnInfoDao" ref="bmpAsnInfoDao" />
 
-  <bean id="bmpRouteInfoDao" class="org.opennms.netmgt.telemetry.protocols.bmp.persistence.impl.BmpRouteInfoDaoImpl">
-    <property name="sessionFactory" ref="sessionFactory" />
-  </bean>
-  <onmsgi:service interface="org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouteInfoDao" ref="bmpRouteInfoDao" />
-
   <bean id="bmpRpkiInfoDao" class="org.opennms.netmgt.telemetry.protocols.bmp.persistence.impl.BmpRpkiInfoImpl">
     <property name="sessionFactory" ref="sessionFactory" />
   </bean>

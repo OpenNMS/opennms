@@ -51,12 +51,4 @@ public class WhoIsClientTest {
 
     }
 
-    @Test
-    public void testWhoIsPrefix() throws IOException {
-
-        Optional<RouteInfo> output = BmpWhoIsClient.getRouteInfo("207.248.113.0");
-        assertTrue(output.isPresent());
-        assertEquals(263127L, output.get().getOriginAs().longValue());
-    }
-
 }

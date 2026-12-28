@@ -21,7 +21,10 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.persistence.api;
 
+import java.net.InetAddress;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -37,10 +40,17 @@ public interface BmpRibStore {
     void apply(List<BmpRibOperation> operations, boolean history);
 
     /**
-     * Marks every router as disconnected that the given system holds the session of. Used when a
-     * listener starts or stops, as it does not report the sessions it lost on the way.
+     * Marks the routers as disconnected that the given system held the session of and no longer
+     * does. Used when a listener starts or stops, and to catch up on a session whose end was not
+     * reported.
+     *
+     * @param connected the source addresses of the routers the system still holds a session of
+     * @param before    only routers that connected before this are touched, so that a session
+     *                  that began after the list was made is left alone
+     * @param history   whether the routes that are forgotten are appended to the route history
+     * @return the number of routers that were marked
      */
-    void disconnectRouters(String systemId, String reason);
+    int disconnectRouters(String systemId, Collection<InetAddress> connected, Instant before, String reason, boolean history);
 
     /**
      * The origin AS numbers of stored routes that bmp_asn_info has no entry for.
@@ -55,7 +65,10 @@ public interface BmpRibStore {
     int removeUnusedPathAttributes(Duration minimumAge);
 
     /**
-     * Creates the route history partitions of the coming days and drops those older than the retention.
+     * Drops the route history older than the retention.
+     *
+     * @param create whether the partitions of the coming days are created, which is of use only
+     *               while history is written
      */
-    void maintainRouteHistory(Duration retention);
+    void maintainRouteHistory(Duration retention, boolean create);
 }

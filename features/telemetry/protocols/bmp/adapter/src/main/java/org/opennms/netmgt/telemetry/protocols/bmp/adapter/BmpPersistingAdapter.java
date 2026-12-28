@@ -27,13 +27,16 @@ import java.net.InetAddress;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.telemetry.api.adapter.TelemetryMessageLog;
@@ -47,6 +50,7 @@ import org.opennms.netmgt.telemetry.protocols.collection.AbstractAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.codahale.metrics.Meter;
 import com.codahale.metrics.MetricRegistry;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.google.protobuf.InvalidProtocolBufferException;
@@ -89,6 +93,11 @@ public class BmpPersistingAdapter extends AbstractAdapter {
     // The messages of a log are collected and applied together
     private final ThreadLocal<List<BmpRibOperation>> pending = new ThreadLocal<>();
 
+    // The session the collected messages were last said to belong to
+    private final ThreadLocal<Long> pendingSession = new ThreadLocal<>();
+
+    private final Meter logsDropped;
+
     private ScheduledExecutorService maintenance;
 
     public BmpPersistingAdapter(final AdapterDefinition adapterConfig,
@@ -98,6 +107,7 @@ public class BmpPersistingAdapter extends AbstractAdapter {
         super(adapterConfig, metricRegistry);
         this.store = Objects.requireNonNull(store);
         this.routerResolver = Objects.requireNonNull(routerResolver);
+        this.logsDropped = metricRegistry.meter(MetricRegistry.name("adapters", adapterConfig.getFullName(), "logsDropped"));
     }
 
     @Override
@@ -110,6 +120,10 @@ public class BmpPersistingAdapter extends AbstractAdapter {
             super.handleMessageLog(messageLog);
             this.store.apply(operations, this.routeHistory);
         } catch (final RuntimeException e) {
+            this.logsDropped.mark();
+            LOG.warn("Dropping BMP messages of {} that could not be stored, what is stored of the router is incomplete until its session starts again: {}",
+                    messageLog.getSourceAddress(), e.toString());
+
             // What was to be stored of the router is lost, and has to be told again
             final InetAddress sourceAddress = InetAddressUtils.getInetAddress(messageLog.getSourceAddress());
             if (sourceAddress != null) {
@@ -118,6 +132,7 @@ public class BmpPersistingAdapter extends AbstractAdapter {
             throw e;
         } finally {
             this.pending.remove();
+            this.pendingSession.remove();
         }
     }
 
@@ -134,13 +149,20 @@ public class BmpPersistingAdapter extends AbstractAdapter {
         final List<BmpRibOperation> operations = this.pending.get();
         final Instant received = Instant.ofEpochMilli(messageLogEntry.getTimestamp());
 
+        final InetAddress sourceAddress = InetAddressUtils.getInetAddress(messageLog.getSourceAddress());
+        final BmpRouterKey router = sourceAddress == null ? null : new BmpRouterKey(messageLog.getLocation(), sourceAddress);
+
+        // Ahead of what the session has to say. Not sent by a release before 38, and not with a
+        // heartbeat that is about no session.
+        if (router != null && message.getSession() != 0 && !Objects.equals(this.pendingSession.get(), message.getSession())) {
+            this.pendingSession.set(message.getSession());
+            operations.add(new BmpRibOperation.RouterSession(received, router, message.getSession()));
+        }
+
         if (message.hasHeartbeat()) {
             this.handleHeartbeat(message.getHeartbeat(), messageLog, received, operations);
             return;
         }
-
-        final InetAddress sourceAddress = InetAddressUtils.getInetAddress(messageLog.getSourceAddress());
-        final BmpRouterKey router = new BmpRouterKey(messageLog.getLocation(), sourceAddress);
 
         // Stored ahead of the message, so that a router is known by its node as soon as it resolves.
         // The lookup is repeated when the BGP identifier becomes known and from time to time, not
@@ -173,10 +195,22 @@ public class BmpPersistingAdapter extends AbstractAdapter {
                 // A listener that starts or stops has no sessions, and does not report those it lost
                 this.store.apply(operations, this.routeHistory);
                 operations.clear();
-                this.store.disconnectRouters(messageLog.getSystemId(), heartbeat.getMode() == Transport.Heartbeat.Mode.STARTED ? "Listener started" : "Listener stopped");
+                this.store.disconnectRouters(messageLog.getSystemId(), Collections.emptySet(), null,
+                        heartbeat.getMode() == Transport.Heartbeat.Mode.STARTED ? "Listener started" : "Listener stopped", this.routeHistory);
                 this.identities.clear();
                 break;
 
+            case PERIODIC: {
+                // Catches up on a session whose end was not reported. A session that began after
+                // the list was made is not in it either, and is left alone.
+                this.store.apply(operations, this.routeHistory);
+                operations.clear();
+                final Set<InetAddress> connected = heartbeat.getRoutersList().stream().map(BmpAdapterTools::address).collect(Collectors.toSet());
+                if (this.store.disconnectRouters(messageLog.getSystemId(), connected, received, "Connection closed", this.routeHistory) > 0) {
+                    this.identities.clear();
+                }
+                break;
+            }
             case CHANGE:
                 // Sent with the address of the router whose session opened or closed
                 final InetAddress sourceAddress = InetAddressUtils.getInetAddress(messageLog.getSourceAddress());
@@ -200,14 +234,15 @@ public class BmpPersistingAdapter extends AbstractAdapter {
                 .setNameFormat("BMP-Maintenance-%d")
                 .setDaemon(true)
                 .build());
-        this.maintenance.scheduleWithFixedDelay(this::maintain, 0, 1, TimeUnit.HOURS);
+        // Once before anything is stored: the route history is written to the partition of its day
+        this.maintain();
+        this.maintenance.scheduleWithFixedDelay(this::maintain, 1, 1, TimeUnit.HOURS);
     }
 
     private void maintain() {
         try {
-            if (this.routeHistory) {
-                this.store.maintainRouteHistory(Duration.ofDays(this.routeHistoryRetentionDays));
-            }
+            // Also with the history switched off, for what was written while it was on
+            this.store.maintainRouteHistory(Duration.ofDays(this.routeHistoryRetentionDays), this.routeHistory);
             // The route history refers to attributes for as long as it is kept
             final Duration age = this.routeHistory ? UNUSED_ATTRIBUTES_AGE.plusDays(Math.max(1, this.routeHistoryRetentionDays)) : UNUSED_ATTRIBUTES_AGE;
             final int removed = this.store.removeUnusedPathAttributes(age);

@@ -34,6 +34,8 @@ import static org.mockito.Mockito.when;
 
 import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,6 +45,10 @@ import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.api.InterfaceToNodeCache;
 import org.opennms.netmgt.events.api.EventConstants;
 import org.opennms.netmgt.events.api.EventForwarder;
+import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.model.OnmsIpInterface;
+import org.opennms.netmgt.model.OnmsNode;
+import org.opennms.netmgt.model.monitoringLocations.OnmsMonitoringLocation;
 import org.opennms.netmgt.telemetry.api.adapter.TelemetryMessageLog;
 import org.opennms.netmgt.telemetry.api.adapter.TelemetryMessageLogEntry;
 import org.opennms.netmgt.telemetry.config.api.AdapterDefinition;
@@ -64,8 +70,6 @@ public class BmpPeerStatusAdapterTest {
         final InterfaceToNodeCache interfaceToNodeCache = mock(InterfaceToNodeCache.class);
         when(interfaceToNodeCache.getFirstNodeId(anyString(), any())).thenReturn(Optional.empty());
         when(interfaceToNodeCache.getFirstNodeId("Default", InetAddressUtils.addr(SOURCE))).thenReturn(Optional.of(1));
-        // A router that connects from an address no node has, and is known by its BGP identifier
-        when(interfaceToNodeCache.getFirstNodeId("Default", InetAddressUtils.addr("10.0.0.7"))).thenReturn(Optional.of(7));
 
         final EventForwarder eventForwarder = mock(EventForwarder.class);
         doAnswer(invocation -> this.events.add(invocation.getArgument(0))).when(eventForwarder).sendNow(any(Event.class));
@@ -73,7 +77,23 @@ public class BmpPeerStatusAdapterTest {
         final AdapterDefinition adapterDefinition = mock(AdapterDefinition.class);
         when(adapterDefinition.getFullName()).thenReturn("BMP.BMP-Peer-Status-Adapter");
 
-        this.adapter = new BmpPeerStatusAdapter(adapterDefinition, interfaceToNodeCache, eventForwarder, new MetricRegistry(), null, null);
+        this.adapter = new BmpPeerStatusAdapter(adapterDefinition, interfaceToNodeCache, eventForwarder, new MetricRegistry(), nodeWithBgpIdentifier(7, "10.0.0.7"), null);
+        this.adapter.setMetaDataNodeLookup("requisition:bgpId");
+    }
+
+    /** A node that has the BGP identifier in its meta-data, under requisition:bgpId. */
+    private static NodeDao nodeWithBgpIdentifier(final int nodeId, final String bgpId) {
+        final OnmsMonitoringLocation location = mock(OnmsMonitoringLocation.class);
+        when(location.getLocationName()).thenReturn("Default");
+        final OnmsIpInterface primary = mock(OnmsIpInterface.class);
+        when(primary.getIpAddress()).thenReturn(InetAddressUtils.addr("192.0.2.70"));
+        final OnmsNode node = mock(OnmsNode.class);
+        when(node.getId()).thenReturn(nodeId);
+        when(node.getLocation()).thenReturn(location);
+        when(node.getPrimaryInterface()).thenReturn(primary);
+        final NodeDao nodeDao = mock(NodeDao.class);
+        when(nodeDao.findNodeWithMetaData("requisition", "bgpId", bgpId, true)).thenReturn(Collections.singletonList(node));
+        return nodeDao;
     }
 
     private static Transport.IpAddress address(final String address) {
@@ -244,5 +264,67 @@ public class BmpPeerStatusAdapterTest {
         assertThat(this.events, hasSize(4));
         assertThat(this.events.get(3).getUei(), is(EventConstants.BMP_ROUTER_UP));
         assertThat(this.events.get(3).getNodeid(), is(7L));
+    }
+
+    private static Transport.Message.Builder heartbeat(final Transport.Heartbeat.Mode mode, final long session, final String... routers) {
+        final Transport.Message.Builder message = Transport.Message.newBuilder().setSession(session);
+        message.getHeartbeatBuilder().setMode(mode);
+        Arrays.stream(routers).forEach(router -> message.getHeartbeatBuilder().addRouters(address(router)));
+        return message;
+    }
+
+    private void connect(final long session) {
+        final Transport.Message.Builder initiation = Transport.Message.newBuilder().setSession(session);
+        initiation.getInitiationBuilder().setSysName("router1");
+        receive(initiation);
+        this.events.clear();
+    }
+
+    @Test
+    public void listenerThatStartsHasLostItsRouters() {
+        connect(1000);
+        receive(heartbeat(Transport.Heartbeat.Mode.STARTED, 0), "0.0.0.0");
+
+        assertThat(this.events, hasSize(1));
+        assertThat(this.events.get(0).getUei(), is(EventConstants.BMP_ROUTER_DOWN));
+        assertThat(parm(this.events.get(0), "reason"), is("Listener started"));
+        assertThat(parm(this.events.get(0), "sourceAddress"), is(SOURCE));
+    }
+
+    @Test
+    public void periodicHeartbeatCatchesUpOnASessionThatEnded() {
+        connect(1000);
+
+        // Still connected
+        receive(heartbeat(Transport.Heartbeat.Mode.PERIODIC, 0, SOURCE), "0.0.0.0");
+        assertThat(this.events, hasSize(0));
+
+        receive(heartbeat(Transport.Heartbeat.Mode.PERIODIC, 0), "0.0.0.0");
+        assertThat(this.events, hasSize(1));
+        assertThat(this.events.get(0).getUei(), is(EventConstants.BMP_ROUTER_DOWN));
+
+        // Told once
+        receive(heartbeat(Transport.Heartbeat.Mode.PERIODIC, 0), "0.0.0.0");
+        assertThat(this.events, hasSize(1));
+    }
+
+    @Test
+    public void periodicHeartbeatLeavesASessionAloneThatBeganAfterIt() {
+        // The heartbeat is of 1700000000000, as every message of this test
+        connect(1700000000001L);
+        receive(heartbeat(Transport.Heartbeat.Mode.PERIODIC, 0), "0.0.0.0");
+
+        assertThat(this.events, hasSize(0));
+    }
+
+    @Test
+    public void endOfAnEarlierSessionIsNotTheEndOfTheCurrentOne() {
+        connect(2000);
+        receive(heartbeat(Transport.Heartbeat.Mode.CHANGE, 1000));
+        assertThat(this.events, hasSize(0));
+
+        receive(heartbeat(Transport.Heartbeat.Mode.CHANGE, 2000));
+        assertThat(this.events, hasSize(1));
+        assertThat(this.events.get(0).getUei(), is(EventConstants.BMP_ROUTER_DOWN));
     }
 }

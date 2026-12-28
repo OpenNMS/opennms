@@ -43,6 +43,7 @@ import org.opennms.netmgt.dao.api.InterfaceToNodeCache;
 import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsNode;
+import org.opennms.netmgt.model.monitoringLocations.OnmsMonitoringLocation;
 
 public class BmpRouterResolverTest {
     private static final InetAddress SOURCE = InetAddressUtils.addr("198.51.100.7");
@@ -72,13 +73,25 @@ public class BmpRouterResolverTest {
     }
 
     @Test
-    public void bgpIdentifierAsInterfaceNeedsNoConfiguration() {
+    public void bgpIdentifierIsNotTakenForAnInterface() {
+        // Another node may have the address the identifier looks like
         when(this.interfaceToNodeCache.getFirstNodeId("Default", BGP_ID)).thenReturn(Optional.of(2));
 
-        final BmpRouterResolver.Router router = this.resolver.resolve("Default", SOURCE, BGP_ID).get();
-        assertThat(router.nodeId, is(2));
-        assertThat(router.address, is(BGP_ID));
-        verify(this.nodeDao, never()).findNodeWithMetaData(anyString(), anyString(), anyString(), anyBoolean());
+        assertThat(this.resolver.resolve("Default", SOURCE, BGP_ID).isPresent(), is(false));
+    }
+
+    @Test
+    public void metaDataOfANodeAtAnotherLocationDoesNotMatch() {
+        final OnmsMonitoringLocation elsewhere = mock(OnmsMonitoringLocation.class);
+        when(elsewhere.getLocationName()).thenReturn("Elsewhere");
+        final OnmsNode node = mock(OnmsNode.class);
+        when(node.getId()).thenReturn(3);
+        when(node.getLocation()).thenReturn(elsewhere);
+        when(this.nodeDao.findNodeWithMetaData("requisition", "bgpId", "10.0.0.1", true)).thenReturn(Collections.singletonList(node));
+
+        this.resolver.setMetaDataNodeLookup("requisition:bgpId");
+
+        assertThat(this.resolver.resolve("Default", SOURCE, BGP_ID).isPresent(), is(false));
     }
 
     @Test
@@ -95,6 +108,9 @@ public class BmpRouterResolverTest {
         final OnmsNode node = mock(OnmsNode.class);
         when(node.getId()).thenReturn(3);
         when(node.getPrimaryInterface()).thenReturn(primary);
+        final OnmsMonitoringLocation location = mock(OnmsMonitoringLocation.class);
+        when(location.getLocationName()).thenReturn("Default");
+        when(node.getLocation()).thenReturn(location);
         when(this.nodeDao.findNodeWithMetaData("requisition", "bgpId", "10.0.0.1", true)).thenReturn(Collections.singletonList(node));
 
         this.resolver.setMetaDataNodeLookup("requisition:bgpId");

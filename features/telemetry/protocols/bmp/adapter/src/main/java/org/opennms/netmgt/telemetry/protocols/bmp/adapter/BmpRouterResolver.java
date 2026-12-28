@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
+import java.util.stream.Collectors;
 
 import org.opennms.core.mate.api.ContextKey;
 import org.opennms.core.utils.InetAddressUtils;
@@ -103,11 +104,8 @@ public class BmpRouterResolver {
             return Optional.empty();
         }
 
-        final Optional<Integer> byBgpId = this.interfaceToNodeCache.getFirstNodeId(location, bgpId);
-        if (byBgpId.isPresent()) {
-            return Optional.of(new Router(byBgpId.get(), bgpId));
-        }
-
+        // A BGP identifier is a number that only looks like an address. The node that happens to
+        // have it as an interface need not be the router, so it is matched where it was assigned.
         final ContextKey contextKey = this.contextKey;
         if (contextKey == null || this.nodeDao == null) {
             LOG.debug("No node for router {} with BGP identifier {} at location {}", sourceAddress, bgpId, location);
@@ -139,12 +137,16 @@ public class BmpRouterResolver {
         }
 
         // Identifiers are not unique across locations
-        final OnmsNode node = nodes.stream()
+        final List<OnmsNode> atLocation = nodes.stream()
                 .filter(n -> n.getLocation() != null && Objects.equals(n.getLocation().getLocationName(), location))
-                .findFirst()
-                .orElse(nodes.get(0));
-        if (nodes.size() > 1) {
-            LOG.warn("More than one node matches BGP identifier {}, using node {}", bgpId, node.getId());
+                .collect(Collectors.toList());
+        if (atLocation.isEmpty()) {
+            LOG.warn("No node for router {} with BGP identifier {} at location {}, only at other locations: its messages are ignored", sourceAddress, bgpId, location);
+            return Optional.empty();
+        }
+        final OnmsNode node = atLocation.get(0);
+        if (atLocation.size() > 1) {
+            LOG.warn("More than one node at location {} matches BGP identifier {}, using node {}", location, bgpId, node.getId());
         }
 
         if (node.containsInterface(bgpId)) {

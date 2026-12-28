@@ -66,7 +66,8 @@ public class AdapterThroughput {
             }
 
             @Override
-            public void disconnectRouters(final String systemId, final String reason) {
+            public int disconnectRouters(final String systemId, final java.util.Collection<java.net.InetAddress> connected, final java.time.Instant before, final String reason, final boolean history) {
+                return 0;
             }
 
             @Override
@@ -80,7 +81,7 @@ public class AdapterThroughput {
             }
 
             @Override
-            public void maintainRouteHistory(final Duration retention) {
+            public void maintainRouteHistory(final Duration retention, final boolean create) {
             }
         };
 
@@ -100,7 +101,7 @@ public class AdapterThroughput {
                     .setAddress(Transport.IpAddress.newBuilder().setV4(ByteString.copyFrom(InetAddressUtils.addr("192.0.2.2").getAddress())))
                     .setAs(65002)
                     .setId(Transport.IpAddress.newBuilder().setV4(ByteString.copyFrom(InetAddressUtils.addr("192.0.2.2").getAddress())))
-                    .getPeerFlagsBuilder().setAdjIn(true);
+                    .getPeerFlagsBuilder();
             routeMonitoring.addAttributesBuilder().setOrigin(Transport.RouteMonitoringPacket.PathAttribute.Origin.IGP);
             routeMonitoring.addAttributesBuilder().getAsPathBuilder().addSegmentsBuilder()
                     .setType(Transport.RouteMonitoringPacket.PathAttribute.AsPath.Segment.Type.AS_SEQUENCE)
