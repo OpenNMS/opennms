@@ -56,21 +56,24 @@ public class IpInterfacePage {
 
     /** Opens a menu of the links row (Inventory, Monitoring, Graphs, Admin) and clicks one of its items. */
     public void clickLink(final String menu, final String item) {
-        final By root = By.xpath(menuXpath(menu));
+        clickLink(testCase, LINKS, menu, item);
+    }
+
+    /** Shared with the other pages whose links row is the same menubar, each under its own nav. */
+    static void clickLink(final AbstractOpenNMSSeleniumHelper testCase, final String links, final String menu,
+            final String item) {
+        final String menuXpath = links + "//ul[@role='menubar']/li[@role='menuitem' and @aria-label='" + menu + "']";
+        final By root = By.xpath(menuXpath);
         testCase.waitForElement(root);
         if (!"true".equals(testCase.getDriver().findElement(root).getAttribute("aria-expanded"))) {
-            testCase.clickElement(By.xpath(menuXpath(menu) + "/div"));
+            testCase.clickElement(By.xpath(menuXpath + "/div"));
         }
         testCase.wait.until(ExpectedConditions.attributeToBe(root, "aria-expanded", "true"));
-        testCase.clickElement(By.xpath(menuXpath(menu) + "//ul//li[@aria-label='" + item + "']/div"));
+        testCase.clickElement(By.xpath(menuXpath + "//ul//li[@aria-label='" + item + "']/div"));
     }
 
     /** The address as a path segment, as vue-router writes it: a scoped IPv6 address's '%' as '%25'. */
     public static String encode(final String ipAddress) {
         return URLEncoder.encode(ipAddress, StandardCharsets.UTF_8).replace("%3A", ":");
-    }
-
-    private static String menuXpath(final String menu) {
-        return LINKS + "//ul[@role='menubar']/li[@role='menuitem' and @aria-label='" + menu + "']";
     }
 }

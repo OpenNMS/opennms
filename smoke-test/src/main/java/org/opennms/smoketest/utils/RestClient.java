@@ -219,6 +219,18 @@ public class RestClient {
         return getBuilder(target).delete();
     }
 
+    /** Takes the XML itself: a marshalled OnmsSnmpInterface carries attributes which can't be set. */
+    public Response addSnmpInterface(String nodeCriteria, String snmpInterfaceXml) {
+        final WebTarget target = getTarget().path("nodes").path(nodeCriteria).path("snmpinterfaces");
+        return getBuilder(target).post(Entity.entity(snmpInterfaceXml, MediaType.APPLICATION_XML));
+    }
+
+    public Response getResponseForSnmpInterface(String nodeCriteria, int ifIndex) {
+        final WebTarget target = getTargetV2().path("nodes").path(nodeCriteria).path("snmpinterfaces")
+                .path(String.valueOf(ifIndex));
+        return getBuilder(target).get();
+    }
+
     public Response addService(String nodeCriteria, String ipAddress, OnmsMonitoredService service) {
         final WebTarget target = getTarget().path("nodes").path(nodeCriteria).path("ipinterfaces").path(ipAddress)
                 .path("services");

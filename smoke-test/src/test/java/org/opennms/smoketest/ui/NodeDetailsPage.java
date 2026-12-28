@@ -128,6 +128,11 @@ public class NodeDetailsPage {
         testCase.waitForElement(By.cssSelector("[data-test='snmp-interfaces-table']"));
     }
 
+    /** Clicks an ifIndex in the SNMP Interfaces table, which opens that interface's page. */
+    public void clickSnmpInterface(final int ifIndex) {
+        testCase.clickElement(By.xpath("//*[@data-test='snmp-interfaces-table']//a[@data-test='if-index-link' and normalize-space(.)='" + ifIndex + "']"));
+    }
+
     /**
      * The cell texts of a table's first row: the IP or SNMP interfaces table. Waits until the table
      * has a row, so the "No results found" row of a table still loading does not count.
