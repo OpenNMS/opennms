@@ -322,11 +322,15 @@ They have the form `ui/index.html#/node/<node>/interface/<address>` or `ui/index
 === New SNMP interface page
 An SNMP interface now has its own page, `ui/index.html#/node/<node>/snmpinterface/<ifIndex>`, with its details, its IP addresses and its recent events.
 The page for `ifIndex` 0 does not show events.
-All links to an SNMP interface on the node pages open it.
+It replaces the legacy page, `element/snmpinterface.jsp`, whose URL `?node=<node>&ifindex=<ifIndex>` redirects to it.
+Links to an SNMP interface in the web UI open it.
 *Delete* on the new page needs `ROLE_ADMIN`.
 It removes the SNMP interface at once through the REST API and keeps the node's IP interfaces.
 It sends no event.
 The interface comes back at the next rescan if the device still reports it.
+The `/admin/deleteInterface` URL is removed; use `+DELETE /api/v2/nodes/{node}/snmpinterfaces/{ifIndex}+` to delete an SNMP interface.
+Links to an SNMP interface in API answers have the new form too: the `*PortUrl` fields of `/api/v2/enlinkd`, and the `link` of SNMP interface resources without an IP address in the resources API.
+Clients that parse these links must change.
 
 === Legacy navigation bar removed
 The legacy navigation bar and the `?oldmenu=true` switch are removed.

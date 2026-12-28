@@ -72,7 +72,7 @@ public class CdpLinkNodeDTO {
 
     @XmlElement(name="cdpLocalPortUrl")
     @JsonProperty("cdpLocalPortUrl")
-    @Schema(description = "Relative URL of the local SNMP interface page. Omitted when the ifIndex could not be resolved.", example = "element/snmpinterface.jsp?node=1&ifindex=2")
+    @Schema(description = "Relative URL of the local SNMP interface page. Omitted when the ifIndex could not be resolved.", example = "ui/index.html#/node/1/snmpinterface/2")
     public String getCdpLocalPortUrl() {
         return cdpLocalPortUrl;
     }
@@ -136,7 +136,7 @@ public class CdpLinkNodeDTO {
 
     @XmlElement(name="cdpCacheDevicePortUrl")
     @JsonProperty("cdpCacheDevicePortUrl")
-    @Schema(description = "Relative URL of the neighbour's SNMP interface page. Omitted when the remote ifIndex could not be resolved.", example = "element/snmpinterface.jsp?node=7&ifindex=24")
+    @Schema(description = "Relative URL of the neighbour's SNMP interface page. Omitted when the remote ifIndex could not be resolved.", example = "ui/index.html#/node/7/snmpinterface/24")
     public String getCdpCacheDevicePortUrl() {
         return cdpCacheDevicePortUrl;
     }

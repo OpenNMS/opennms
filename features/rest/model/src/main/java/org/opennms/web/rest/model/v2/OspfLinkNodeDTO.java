@@ -72,7 +72,7 @@ public class OspfLinkNodeDTO {
 
     @XmlElement(name="ospfLocalPortUrl")
     @JsonProperty("ospfLocalPortUrl")
-    @Schema(description = "Relative URL of the local SNMP interface page, or of the IP interface page when the link is addressed rather than address-less.", example = "element/snmpinterface.jsp?node=1&ifindex=2")
+    @Schema(description = "Relative URL of the local SNMP interface page, or of the IP interface page when the link is addressed rather than address-less.", example = "ui/index.html#/node/1/snmpinterface/2")
     public String getOspfLocalPortUrl() {
         return ospfLocalPortUrl;
     }
