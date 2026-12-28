@@ -174,6 +174,45 @@ public class NodeSnmpInterfaceFilterIT extends AbstractSpringJerseyRestTestCase 
     }
 
     @Test
+    public void testNullValue() throws Exception {
+        m_transactionTemplate.execute(status -> {
+            m_databasePopulator.getNodeDao().get(m_node1).getIpInterfaceByIpAddress("192.168.1.2").setIpHostName("router");
+            m_databasePopulator.getIpInterfaceDao().flush();
+            return null;
+        });
+        // ifIndex 5 has no IP interface, so it has none without a host name either
+        assertEquals(Set.of(1, 3, 4), find("ipInterface.ipHostName==%00"));
+        assertEquals(Set.of(2), find("ipInterface.ipHostName!=%00"));
+    }
+
+    @Test
+    public void testNotEqualsAndAnotherIpInterfaceTerm() throws Exception {
+        // ifIndex 1 has an interface that is not primary, 192.168.1.11, but also has the excluded address
+        assertEquals(Set.of(3, 4), find("ipInterface.ipAddress!=192.168.1.1;ipInterface.snmpPrimary==N"));
+    }
+
+    @Test
+    public void testOrInsideAndAppliesToOneIpInterface() throws Exception {
+        // ifIndex 1 has 192.168.1.1, which is primary, and another interface which is not
+        assertEquals(Set.of(3), find("(ipInterface.ipAddress==192.168.1.1,ipInterface.ipAddress==192.168.1.3);ipInterface.snmpPrimary==N"));
+    }
+
+    @Test
+    public void testParentNodeId() throws Exception {
+        m_transactionTemplate.execute(status -> {
+            m_databasePopulator.getNodeDao().get(m_node1).setParent(m_databasePopulator.getNodeDao().get(m_node2));
+            m_databasePopulator.getNodeDao().flush();
+            return null;
+        });
+        for (final String property : List.of("node.parent.id", "node.nodeParentId")) {
+            assertEquals(Set.of(1, 2, 3, 4, 5), find(property + "==" + m_node2));
+            assertEquals(Set.of(1, 2, 3, 4, 5), find(property + "!=" + m_node1));
+            sendRequest(GET, url(m_node1), parseParamData("_s=" + property + "!=" + m_node2), 204);
+            assertEquals("0", sendRequest(GET, url(m_node1) + "/count", parseParamData("_s=" + property + "!=" + m_node2), 200));
+        }
+    }
+
+    @Test
     public void testOwnProperties() throws Exception {
         assertEquals(Set.of(2), find("ifIndex==2"));
         // A wildcard ignores case, as on /snmpinterfaces, and an exact match does not
