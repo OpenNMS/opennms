@@ -110,6 +110,13 @@ export const useNodeStore = defineStore('nodeStore', () => {
     ipInterfaceInfoExpanded.value = expanded
   }
 
+  // And for the SNMP Interface page's.
+  const snmpInterfaceInfoExpanded = ref(false)
+
+  const setSnmpInterfaceInfoExpanded = (expanded: boolean) => {
+    snmpInterfaceInfoExpanded.value = expanded
+  }
+
   // map of nodeId to IpInterfaces associated with that node
   const nodeToIpInterfaceMap = ref<Map<string, IpInterface[]>>(new Map<string, IpInterface[]>())
 
@@ -451,6 +458,8 @@ export const useNodeStore = defineStore('nodeStore', () => {
     nodeSystemInfoExpanded,
     ipInterfaceInfoExpanded,
     setIpInterfaceInfoExpanded,
+    snmpInterfaceInfoExpanded,
+    setSnmpInterfaceInfoExpanded,
     setNodeSystemInfoExpanded,
     nodeQueryParameters,
     getIpInterfacesForNodes,

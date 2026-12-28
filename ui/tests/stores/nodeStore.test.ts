@@ -68,7 +68,8 @@ const createMockSnmpInterface = (id: number, nodeId: number): SnmpInterface => (
   lastSnmpPoll: 0,
   nodeId,
   physAddr: null,
-  poll: true
+  poll: true,
+  pollFlag: 'P'
 })
 
 const createMockIpInterface = (id: string, nodeId: number, ipAddress: string): IpInterface => ({
@@ -866,5 +867,20 @@ describe('nodeStore ipInterfaceInfoExpanded', () => {
 
     store.setIpInterfaceInfoExpanded(true)
     expect(store.ipInterfaceInfoExpanded).toBe(true)
+  })
+})
+
+// The SNMP Interface page's Info panel stays open from one interface to the next too.
+describe('nodeStore snmpInterfaceInfoExpanded', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('starts closed and remembers being opened', () => {
+    const store = useNodeStore()
+    expect(store.snmpInterfaceInfoExpanded).toBe(false)
+
+    store.setSnmpInterfaceInfoExpanded(true)
+    expect(store.snmpInterfaceInfoExpanded).toBe(true)
   })
 })
