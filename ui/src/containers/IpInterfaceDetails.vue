@@ -140,6 +140,7 @@ import {
   IP_INTERFACE_INFO_ITEM
 } from '@/components/Nodes/IpInterfaces/ipInterfaceLinkGroups'
 import { useIpInterfaceDetails } from '@/components/Nodes/IpInterfaces/hooks/useIpInterfaceDetails'
+import { useNodeGraphResources } from '@/components/Nodes/hooks/useNodeGraphResources'
 import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
 import { NO_ADDRESS, validIfIndex } from '@/components/Nodes/utils'
 import useActionFeedback from '@/composables/useActionFeedback'
@@ -150,7 +151,7 @@ import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { IpInterface, Node, NodeGraphResources, PageCrumb } from '@/types'
+import { IpInterface, Node, PageCrumb } from '@/types'
 
 const props = defineProps({
   id: {
@@ -213,33 +214,10 @@ const ifIndex = computed<number | undefined>(() => validIfIndex(shown.value?.ifI
 
 const infoExpanded = computed<boolean>(() => nodeStore.ipInterfaceInfoExpanded)
 
-// The node's resource tree, for the Graphs menu: fetched once per node, since every interface's
-// resources are in it. A failure leaves the menu out, with no message, as a node with none would.
-const graphResources = ref<{ nodeId: string, resources: NodeGraphResources | null }>()
-let graphRequest = 0
+const graphResources = useNodeGraphResources(() => (pageState.value === 'node' ? nodeId.value : undefined))
 
-watch(() => (pageState.value === 'node' ? nodeId.value : undefined), async (id) => {
-  const request = ++graphRequest
-  graphResources.value = undefined
-
-  if (!id) {
-    return
-  }
-
-  const resources = await API.getGraphResourcesForNode(id)
-
-  if (request === graphRequest) {
-    graphResources.value = { nodeId: id, resources }
-  }
-}, { immediate: true })
-
-const interfaceGraphs = computed(() => {
-  const graphs = graphResources.value
-
-  return graphs?.resources && graphs.nodeId === nodeId.value
-    ? findInterfaceGraphResources(graphs.resources, address.value, ifIndex.value)
-    : {}
-})
+const interfaceGraphs = computed(() =>
+  (graphResources.value ? findInterfaceGraphResources(graphResources.value, address.value, ifIndex.value) : {}))
 
 const linkGroups = computed<DetailsLinkGroup[]>(() => createIpInterfaceLinkGroups({
   nodeId: nodeId.value,

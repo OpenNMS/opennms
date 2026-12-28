@@ -123,6 +123,7 @@ import {
   SNMP_INTERFACE_INFO_ITEM
 } from '@/components/Nodes/SnmpInterfaces/snmpInterfaceLinkGroups'
 import { useSnmpInterfaceDetails } from '@/components/Nodes/SnmpInterfaces/hooks/useSnmpInterfaceDetails'
+import { useNodeGraphResources } from '@/components/Nodes/hooks/useNodeGraphResources'
 import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
 import { useOpenFlowGraphs } from '@/components/Nodes/hooks/useOpenFlowGraphs'
 import { validIfIndex } from '@/components/Nodes/utils'
@@ -134,7 +135,7 @@ import { parseIfIndex, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { Node, NodeGraphResources, PageCrumb, SnmpInterface } from '@/types'
+import { Node, PageCrumb, SnmpInterface } from '@/types'
 
 const props = defineProps({
   id: {
@@ -177,7 +178,7 @@ const respelled = computed<boolean>(() => ifIndexText.value !== (props.ifIndex ?
 
 watch(() => pageState.value === 'node' && respelled.value, (replace) => {
   if (replace) {
-    router.replace(nodeRouteFor(nodeId.value))
+    router.replace({ ...nodeRouteFor(nodeId.value), query: router.currentRoute.value.query })
   }
 }, { immediate: true })
 
@@ -200,34 +201,14 @@ const name = computed<string>(() => shown.value?.ifName || shown.value?.ifDescr 
 
 const infoExpanded = computed<boolean>(() => nodeStore.snmpInterfaceInfoExpanded)
 
-// The node's resource tree, for the Graphs menu: fetched once per node, since every interface's
-// resources are in it, and only for an ifIndex that can have one. A failure leaves the item out,
-// with no message, as a node with none would.
-const graphResources = ref<{ nodeId: string, resources: NodeGraphResources | null }>()
-let graphRequest = 0
+// Asked only for an ifIndex that can have graphs.
+const graphResources = useNodeGraphResources(() =>
+  (pageState.value === 'node' && positiveIfIndex.value !== undefined ? nodeId.value : undefined))
 
-watch(() => (pageState.value === 'node' && positiveIfIndex.value !== undefined ? nodeId.value : undefined), async (id) => {
-  const request = ++graphRequest
-  graphResources.value = undefined
-
-  if (!id) {
-    return
-  }
-
-  const resources = await API.getGraphResourcesForNode(id)
-
-  if (request === graphRequest) {
-    graphResources.value = { nodeId: id, resources }
-  }
-}, { immediate: true })
-
-const snmpResourceId = computed<string | undefined>(() => {
-  const graphs = graphResources.value
-
-  return graphs?.resources && graphs.nodeId === nodeId.value
-    ? findInterfaceGraphResources(graphs.resources, undefined, positiveIfIndex.value).snmpResourceId
-    : undefined
-})
+const snmpResourceId = computed<string | undefined>(() =>
+  (graphResources.value
+    ? findInterfaceGraphResources(graphResources.value, undefined, positiveIfIndex.value).snmpResourceId
+    : undefined))
 
 const linkGroups = computed<DetailsLinkGroup[]>(() => createSnmpInterfaceLinkGroups({
   nodeId: nodeId.value,

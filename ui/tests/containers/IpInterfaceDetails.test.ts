@@ -156,6 +156,16 @@ describe('IpInterfaceDetails.vue', () => {
     }))
   })
 
+  it('fetches the graph resources once for the interfaces of a node', async () => {
+    const { router } = await mountPage('/node/5/interface/10.0.0.44')
+    getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ ipAddress: '10.0.0.45' }) })
+
+    await router.push(ipInterfaceRoute(5, '10.0.0.45'))
+    await flushPromises()
+
+    expect(getGraphResources).toHaveBeenCalledTimes(1)
+  })
+
   it('shows no Graphs menu when the lookup fails', async () => {
     const { wrapper } = await mountPage('/node/5/interface/10.0.0.44')
 

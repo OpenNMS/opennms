@@ -194,10 +194,10 @@ describe('SnmpInterfaceDetails.vue', () => {
 
   it('shows the page for ifIndex 0, without what needs a valid ifIndex', async () => {
     getInterface.mockResolvedValue(found({ ifIndex: 0, hasFlows: true }))
-    getGraphResources.mockResolvedValue(graphTree('5', 0))
     const { wrapper } = await mountPage('/node/5/snmpinterface/0')
 
     expect(getInterface).toHaveBeenCalledWith('5', 0)
+    expect(getGraphResources).not.toHaveBeenCalled()
     expect(panel(wrapper, 'SnmpInterfaceBadges').exists()).toBe(true)
     expect(panel(wrapper, 'SnmpInterfaceIpAddresses').props()).toEqual({ nodeId: '5', ifIndex: 0 })
     expect(panel(wrapper, 'EventsTable').exists()).toBe(false)
@@ -305,6 +305,12 @@ describe('SnmpInterfaceDetails.vue', () => {
       expect(router.currentRoute.value.params).toEqual({ id: '5', ifIndex: '11' })
       expect(getInterface).toHaveBeenCalledExactlyOnceWith('5', 11)
       expect(panel(wrapper, 'SnmpInterfaceIpAddresses').props('ifIndex')).toBe(11)
+    })
+
+    it('keeps the query when it replaces the ifIndex', async () => {
+      const { router } = await mountPage('/node/5/snmpinterface/011?from=map')
+
+      expect(router.currentRoute.value.fullPath).toBe('/node/5/snmpinterface/11?from=map')
     })
 
     it('replaces a foreign id and an ifIndex with leading zeros together', async () => {
@@ -444,6 +450,25 @@ describe('SnmpInterfaceDetails.vue', () => {
 
       expect(showSnackBar).toHaveBeenCalledTimes(1)
       expect(router.currentRoute.value.path).toBe('/')
+    })
+
+    it('leaves the user on another interface of the node they went to while the delete was pending', async () => {
+      const deletion = deferred<'deleted'>()
+      deleteInterface.mockReturnValue(deletion.promise)
+      const { wrapper, router } = await askToDelete()
+
+      dialog(wrapper).vm.$emit('ok')
+      await flushPromises()
+      getInterface.mockResolvedValue(found({ ifIndex: 12, ifName: 'en5' }))
+      await router.push(snmpInterfaceRoute(5, 12))
+      await flushPromises()
+      deletion.resolve('deleted')
+      await flushPromises()
+
+      expect(deleteInterface).toHaveBeenCalledExactlyOnceWith('5', 11)
+      expect(showSnackBar).toHaveBeenCalledExactlyOnceWith({ msg: 'SNMP interface en4 deleted.' })
+      expect(router.currentRoute.value.params).toEqual({ id: '5', ifIndex: '12' })
+      expect(heading(wrapper)).toBe('SNMP Interface: en5')
     })
   })
 })
