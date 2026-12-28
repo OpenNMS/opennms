@@ -437,6 +437,7 @@ public class HaStartupCoordinator {
             && Objects.equals(a.getPartnerRestUrl(),    b.getPartnerRestUrl())
             && Objects.equals(a.getSyncUsername(),      b.getSyncUsername())
             && Objects.equals(a.getSyncPassword(),      b.getSyncPassword())
+            && Objects.equals(a.getSyncRoots(),         b.getSyncRoots())
             && Objects.equals(a.getSyncExcludes(),      b.getSyncExcludes());
     }
 
@@ -731,7 +732,7 @@ public class HaStartupCoordinator {
             LOG.debug("HA: this instance is ACTIVE; not starting config sync");
             return;
         }
-        HaConfigSyncer syncer = new HaConfigSyncer(this::getConfig, this::getCurrentState);
+        HaConfigSyncer syncer = new HaConfigSyncer(this::getConfig, this::getCurrentState, syncStatusRecorder());
         LOG.info("HA: config sync started — partner {}, interval {}s",
                 cfg.getPartnerRestUrl(), cfg.getSyncIntervalSeconds());
         syncFuture = scheduler.scheduleAtFixedRate(() -> {
@@ -739,6 +740,42 @@ public class HaStartupCoordinator {
                 syncer.sync();
             }
         }, 0, cfg.getSyncIntervalSeconds(), TimeUnit.SECONDS);
+    }
+
+    /** Publishes each sync cycle's outcome into this node's own row, so a
+     * broken sync is visible from the partner instead of only in this node's
+     * log — a gated standby serves no REST and raises no events. */
+    private HaConfigSyncer.StatusRecorder syncStatusRecorder() {
+        return new HaConfigSyncer.StatusRecorder() {
+            @Override public void syncSucceeded() {
+                writeSyncStatus("last_sync_attempt = NOW(), last_sync_success = NOW(), last_sync_error = NULL", null);
+            }
+            @Override public void syncFailed(String reason) {
+                // A cycle still in flight at promotion must not leave an error
+                // on an ACTIVE node: sync has stopped, so nothing would clear it.
+                writeSyncStatus("last_sync_attempt = NOW(), "
+                        + "last_sync_error = CASE WHEN current_state = 'ACTIVE' THEN NULL ELSE ? END", reason);
+            }
+            @Override public void bootConfigChanged() {
+                writeSyncStatus("boot_config_changed_at = NOW()", null);
+            }
+        };
+    }
+
+    private void writeSyncStatus(String assignments, String errorParam) {
+        try (Connection conn = dbFactory.getConnection()) {
+            String sql = "UPDATE ha_instance_status SET " + assignments + " WHERE instance_id = ?";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                int idx = 1;
+                if (errorParam != null) {
+                    ps.setString(idx++, errorParam);
+                }
+                ps.setString(idx, config.getInstanceId());
+                ps.executeUpdate();
+            }
+        } catch (Exception e) {
+            LOG.debug("HA: could not record sync status", e);
+        }
     }
 
     private static boolean cancelIfActive(ScheduledFuture<?> f) {
@@ -832,6 +869,8 @@ public class HaStartupCoordinator {
                          "current_state = EXCLUDED.current_state, " +
                          "last_heartbeat = NOW(), " +
                          "hostname = EXCLUDED.hostname, " +
+                         "boot_config_changed_at = NULL, " +
+                         "last_sync_error = NULL, " +
                          "active_since = EXCLUDED.active_since";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, config.getInstanceId());
@@ -1217,8 +1256,9 @@ public class HaStartupCoordinator {
         // INTO ACTIVE we stamp it with the DB clock, but only on the actual edge — the
         // CASE guard leaves an existing active_since untouched if we are already ACTIVE, so
         // repeated ACTIVE writes never bump it. Any non-ACTIVE state clears it to NULL.
+        // An ACTIVE node does not sync, so its last sync error no longer applies.
         final String activeSinceClause = state == HaInstanceState.ACTIVE
-                ? "active_since = CASE WHEN current_state <> 'ACTIVE' THEN NOW() ELSE active_since END"
+                ? "active_since = CASE WHEN current_state <> 'ACTIVE' THEN NOW() ELSE active_since END, last_sync_error = NULL"
                 : "active_since = NULL";
         try (Connection conn = dbFactory.getConnection()) {
             String sql = "UPDATE ha_instance_status SET current_state = ?, last_heartbeat = NOW(), "
