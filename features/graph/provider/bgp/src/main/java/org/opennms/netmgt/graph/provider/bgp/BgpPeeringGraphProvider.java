@@ -79,9 +79,9 @@ public class BgpPeeringGraphProvider implements GraphProvider {
     private static final class Link {
         private final String source;
         private final String target;
-        private int sessions;
-        private int sessionsUp;
-        private final List<String> labels = new ArrayList<>();
+        // By what identifies a session, with whether it is up and how it is labelled
+        private final Map<String, Boolean> sessions = new LinkedHashMap<>();
+        private final Map<String, String> labels = new LinkedHashMap<>();
 
         private Link(final String source, final String target) {
             this.source = source;
@@ -161,11 +161,13 @@ public class BgpPeeringGraphProvider implements GraphProvider {
                 final String source = ordered ? routerVertex : peerVertex;
                 final String target = ordered ? peerVertex : routerVertex;
                 final Link link = links.computeIfAbsent(source + "|" + target, key -> new Link(source, target));
-                link.sessions++;
-                if (peer.up) {
-                    link.sessionsUp++;
-                }
-                link.labels.add(peer.address + (peer.distinguisher != null ? " (" + peer.distinguisher + ")" : "") + (peer.up ? "" : " down"));
+                // A session between two monitored routers is reported by both, each naming the address
+                // of the other as that of its peer. Counted once, and down if either says so.
+                final String session = peer.localAddress == null || peer.address == null ? "peer:" + peer.id
+                        : peer.localAddress.compareTo(peer.address) < 0 ? peer.localAddress + "|" + peer.address : peer.address + "|" + peer.localAddress;
+                final boolean up = link.sessions.merge(session, peer.up, Boolean::logicalAnd);
+                final String label = link.labels.getOrDefault(session, peer.address + (peer.distinguisher != null ? " (" + peer.distinguisher + ")" : ""));
+                link.labels.put(session, label.replace(" down", "") + (up ? "" : " down"));
             }
             if (peers.size() < PAGE) {
                 break;
@@ -175,14 +177,16 @@ public class BgpPeeringGraphProvider implements GraphProvider {
         // Vertices first: an edge requires its endpoints to be present
         vertices.values().forEach(builder::addVertex);
         for (final Link link : links.values()) {
+            final int sessions = link.sessions.size();
+            final int sessionsUp = (int) link.sessions.values().stream().filter(up -> up).count();
             builder.addEdge(GenericEdge.builder()
                     .namespace(NAMESPACE)
                     .source(NAMESPACE, link.source)
                     .target(NAMESPACE, link.target)
-                    .property(GenericProperties.LABEL, String.join(", ", link.labels))
-                    .property(SESSIONS, link.sessions)
-                    .property(SESSIONS_UP, link.sessionsUp)
-                    .property(STATE, link.sessionsUp == link.sessions ? "up" : link.sessionsUp == 0 ? "down" : "degraded")
+                    .property(GenericProperties.LABEL, String.join(", ", link.labels.values()))
+                    .property(SESSIONS, sessions)
+                    .property(SESSIONS_UP, sessionsUp)
+                    .property(STATE, sessionsUp == sessions ? "up" : sessionsUp == 0 ? "down" : "degraded")
                     .build());
         }
 

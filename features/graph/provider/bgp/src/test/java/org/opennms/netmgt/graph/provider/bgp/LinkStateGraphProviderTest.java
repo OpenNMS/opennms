@@ -99,4 +99,23 @@ public class LinkStateGraphProviderTest {
                         "7:0000.0000.0001 7:0000.0000.0002 10.9.2.1 - 10.9.2.2 10",
                         "7:0000.0000.0002 7:0000.0000.0003 10.2.3.2 - 10.2.3.3 10/0"));
     }
+
+    @Test
+    public void routersOfSeparateDomainsWithTheSameIdentifierAreSeparateVertices() {
+        final BmpRibQuery query = mock(BmpRibQuery.class);
+        when(query.findNlri(argThat(filter -> filter != null && "ls-node".equals(filter.family)))).thenReturn(Arrays.asList(
+                entry("igpRouterId", "10.0.0.1", "asn", 65001L, "bgpLsId", 1L),
+                entry("igpRouterId", "10.0.0.1", "asn", 65002L, "bgpLsId", 1L)));
+        when(query.findNlri(argThat(filter -> filter != null && "ls-link".equals(filter.family)))).thenReturn(Arrays.asList(
+                entry("localIgpRouterId", "10.0.0.1", "localAsn", 65002L, "localBgpLsId", 1L,
+                        "remoteIgpRouterId", "10.0.0.2", "remoteAsn", 65002L, "remoteBgpLsId", 1L,
+                        "interfaceAddress", "10.1.2.1", "neighborAddress", "10.1.2.2")));
+
+        final GenericGraph graph = (GenericGraph) new LinkStateGraphProvider(query).loadGraph();
+
+        assertThat(graph.getVertices().stream().map(GenericVertex::getId).collect(Collectors.toList()),
+                containsInAnyOrder("7:as65001:ls1:10.0.0.1", "7:as65002:ls1:10.0.0.1", "7:as65002:ls1:10.0.0.2"));
+        assertThat(graph.getEdges().stream().map(edge -> edge.getSource().getId() + " " + edge.getTarget().getId()).collect(Collectors.toList()),
+                containsInAnyOrder("7:as65002:ls1:10.0.0.1 7:as65002:ls1:10.0.0.2"));
+    }
 }

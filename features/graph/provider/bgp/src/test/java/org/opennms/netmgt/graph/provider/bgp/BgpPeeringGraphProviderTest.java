@@ -55,8 +55,16 @@ public class BgpPeeringGraphProviderTest {
         return router;
     }
 
+    private static long nextPeerId = 1;
+
     private static BmpPeerState peer(final long routerId, final String type, final String address, final long asn, final Integer peerNodeId, final boolean up) {
+        return peer(routerId, type, null, address, asn, peerNodeId, up);
+    }
+
+    private static BmpPeerState peer(final long routerId, final String type, final String localAddress, final String address, final long asn, final Integer peerNodeId, final boolean up) {
         final BmpPeerState peer = new BmpPeerState();
+        peer.id = nextPeerId++;
+        peer.localAddress = localAddress;
         peer.routerId = routerId;
         peer.type = type;
         peer.address = address;
@@ -74,8 +82,8 @@ public class BgpPeeringGraphProviderTest {
         when(query.findRouters(any(), anyInt(), eq(0))).thenReturn(Arrays.asList(router(1, 101, "border1"), router(2, 102, "border2"), router(3, null, "unmanaged")));
         when(query.findPeers(any(), any(), any(), any(), anyInt(), eq(0))).thenReturn(Arrays.asList(
                 // A session between two monitored routers, reported by both ends
-                peer(1, "global", "10.0.0.2", 65001, 102, true),
-                peer(2, "global", "10.0.0.1", 65001, 101, true),
+                peer(1, "global", "10.0.0.1", "10.0.0.2", 65001, 102, true),
+                peer(2, "global", "10.0.0.2", "10.0.0.1", 65001, 101, true),
                 // Two sessions to the same transit network, one of them down
                 peer(1, "global", "198.51.100.1", 3356, null, true),
                 peer(1, "global", "198.51.100.5", 3356, null, false),
@@ -96,7 +104,7 @@ public class BgpPeeringGraphProviderTest {
         assertThat(graph.getEdges().stream()
                         .map(edge -> edge.getSource().getId() + " " + edge.getTarget().getId() + " " + edge.getProperty(BgpPeeringGraphProvider.SESSIONS) + " " + edge.getProperty(BgpPeeringGraphProvider.STATE))
                         .collect(Collectors.toList()),
-                containsInAnyOrder("node:101 node:102 2 up", "as:3356 node:101 2 degraded", "node:102 node:109 1 down", "as:64500 router:3 1 up"));
+                containsInAnyOrder("node:101 node:102 1 up", "as:3356 node:101 2 degraded", "node:102 node:109 1 down", "as:64500 router:3 1 up"));
     }
 
     @Test

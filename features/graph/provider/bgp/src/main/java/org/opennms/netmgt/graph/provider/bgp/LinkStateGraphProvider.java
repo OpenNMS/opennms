@@ -115,10 +115,31 @@ public class LinkStateGraphProvider implements GraphProvider {
         return value == null ? null : value.toString();
     }
 
-    /** Routers of separate IGP instances may use the same identifier, so the instance is part of the vertex. */
-    private static String vertexId(final BmpNlriState entry, final String routerIdField) {
-        final String routerId = text(entry, routerIdField);
-        return routerId == null ? null : Objects.toString(text(entry, "identifier"), "0") + ":" + routerId;
+    private static String field(final String end, final String name) {
+        return end.isEmpty() ? name : end + Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
+    /**
+     * Routers of separate routing domains may use the same identifier, so what tells the domains
+     * apart is part of the vertex: the instance, the autonomous system and the BGP-LS identifier.
+     *
+     * @param end which node of the entry: none for a node, local or remote for a link
+     */
+    private static String vertexId(final BmpNlriState entry, final String end) {
+        final String routerId = text(entry, field(end, "igpRouterId"));
+        if (routerId == null) {
+            return null;
+        }
+        final StringBuilder id = new StringBuilder(Objects.toString(text(entry, "identifier"), "0"));
+        final String asn = text(entry, field(end, "asn"));
+        if (asn != null) {
+            id.append(":as").append(asn);
+        }
+        final String bgpLsId = text(entry, field(end, "bgpLsId"));
+        if (bgpLsId != null) {
+            id.append(":ls").append(bgpLsId);
+        }
+        return id.append(':').append(routerId).toString();
     }
 
     private static GenericVertex vertex(final String id, final String label, final String routerId, final String protocol, final Integer nodeId) {
@@ -168,7 +189,7 @@ public class LinkStateGraphProvider implements GraphProvider {
 
         final Map<String, GenericVertex> vertices = new LinkedHashMap<>();
         for (final BmpNlriState node : this.entries("ls-node")) {
-            final String id = vertexId(node, "igpRouterId");
+            final String id = vertexId(node, "");
             if (id == null) {
                 continue;
             }
@@ -185,8 +206,8 @@ public class LinkStateGraphProvider implements GraphProvider {
         final Map<String, Link> links = new LinkedHashMap<>();
         final List<BmpNlriState> unaddressed = new ArrayList<>();
         for (final BmpNlriState entry : this.entries("ls-link")) {
-            final String local = vertexId(entry, "localIgpRouterId");
-            final String remote = vertexId(entry, "remoteIgpRouterId");
+            final String local = vertexId(entry, "local");
+            final String remote = vertexId(entry, "remote");
             if (local == null || remote == null || local.equals(remote)) {
                 continue;
             }
@@ -217,8 +238,8 @@ public class LinkStateGraphProvider implements GraphProvider {
         // A direction reported without addresses, as that from the pseudonode of a network to its
         // routers is, belongs to the adjacency the other direction made, if there is one
         for (final BmpNlriState entry : unaddressed) {
-            final String local = vertexId(entry, "localIgpRouterId");
-            final String remote = vertexId(entry, "remoteIgpRouterId");
+            final String local = vertexId(entry, "local");
+            final String remote = vertexId(entry, "remote");
             final String pair = pair(local, remote);
             final boolean ordered = local.compareTo(remote) < 0;
             final Link link = links.entrySet().stream()
