@@ -210,6 +210,11 @@ public abstract class CriteriaBehaviors {
      */
     public static final Map<String,CriteriaBehavior<?>> SNMP_INTERFACE_ROOT_BEHAVIORS = new HashMap<>();
     public static final Map<String,CriteriaBehavior<?>> NODE_SERVICE_TYPE_BEHAVIORS = new HashMap<>();
+    /**
+     * The behaviors of a query on monitored services that joins the IP interface, service type, node,
+     * SNMP interface, asset record and location under their {@link Aliases}.
+     */
+    public static final Map<String,CriteriaBehavior<?>> IF_SERVICE_BEHAVIORS = new HashMap<>();
 
     static {
         ALARM_BEHAVIORS.put("id", new CriteriaBehavior<Integer>(INT_CONVERTER));
@@ -466,6 +471,15 @@ public abstract class CriteriaBehaviors {
         });
         serviceTypeName.setSkipPropertyByDefault(true);
         NODE_SERVICE_TYPE_BEHAVIORS.put("name", serviceTypeName);
+
+        // Last, as it copies the maps above
+        IF_SERVICE_BEHAVIORS.putAll(MONITORED_SERVICE_BEHAVIORS);
+        IF_SERVICE_BEHAVIORS.putAll(withAliasPrefix(Aliases.ipInterface, IP_INTERFACE_BEHAVIORS));
+        IF_SERVICE_BEHAVIORS.putAll(withAliasPrefix(Aliases.serviceType, SERVICE_TYPE_BEHAVIORS));
+        IF_SERVICE_BEHAVIORS.putAll(withAliasPrefix(Aliases.node, NODE_BEHAVIORS));
+        IF_SERVICE_BEHAVIORS.putAll(withAliasPrefix(Aliases.snmpInterface, SNMP_INTERFACE_BEHAVIORS));
+        IF_SERVICE_BEHAVIORS.putAll(withAliasPrefix(Aliases.assetRecord, ASSET_RECORD_BEHAVIORS));
+        IF_SERVICE_BEHAVIORS.putAll(withAliasPrefix(Aliases.location, MONITORING_LOCATION_BEHAVIORS));
     }
 
     /**

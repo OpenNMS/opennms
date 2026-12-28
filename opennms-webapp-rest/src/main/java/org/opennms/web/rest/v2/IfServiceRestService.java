@@ -22,7 +22,6 @@
 package org.opennms.web.rest.v2;
 
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -142,25 +141,7 @@ public class IfServiceRestService extends AbstractDaoRestServiceWithDTO<OnmsMoni
 
     @Override
     protected Map<String,CriteriaBehavior<?>> getCriteriaBehaviors() {
-        final Map<String,CriteriaBehavior<?>> map = new HashMap<>();
-
-        // Root alias
-        map.putAll(CriteriaBehaviors.MONITORED_SERVICE_BEHAVIORS);
-
-        // 1st level JOINs
-        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.ipInterface, CriteriaBehaviors.IP_INTERFACE_BEHAVIORS));
-        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.serviceType, CriteriaBehaviors.SERVICE_TYPE_BEHAVIORS));
-
-        // 2nd level JOINs
-        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.node, CriteriaBehaviors.NODE_BEHAVIORS));
-        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.snmpInterface, CriteriaBehaviors.SNMP_INTERFACE_BEHAVIORS));
-
-        // 3rd level JOINs
-        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.assetRecord, CriteriaBehaviors.ASSET_RECORD_BEHAVIORS));
-        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.location, CriteriaBehaviors.MONITORING_LOCATION_BEHAVIORS));
-        //map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
-
-        return map;
+        return CriteriaBehaviors.IF_SERVICE_BEHAVIORS;
     }
 
     @Override
