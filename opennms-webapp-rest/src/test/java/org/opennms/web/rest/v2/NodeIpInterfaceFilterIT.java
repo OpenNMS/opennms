@@ -195,6 +195,32 @@ public class NodeIpInterfaceFilterIT extends AbstractSpringJerseyRestTestCase {
     }
 
     @Test
+    public void testAssociationIds() throws Exception {
+        final int onlyServiceOf3 = m_transactionTemplate.execute(status -> {
+            final OnmsNode node = m_databasePopulator.getNodeDao().get(m_node1);
+            node.setParent(m_databasePopulator.getNodeDao().get(m_node2));
+            m_databasePopulator.getNodeDao().flush();
+            return node.getIpInterfaceByIpAddress("192.168.1.3").getMonitoredServices().iterator().next().getId();
+        });
+        for (final String property : new String[] { "node.parent.id", "node.nodeParentId" }) {
+            assertEquals(ALL, find(property + "==" + m_node2));
+            assertEquals(ALL, find(property + "!=" + m_node1));
+            findsNothing(property + "==" + m_node1);
+            findsNothing(property + "!=" + m_node2);
+        }
+        // The scope 6 address, added here, has no SNMP interface and no service
+        assertEquals(Set.of("192.168.1.1", "192.168.1.2", "192.168.1.3", SCOPE5), find("snmpInterface.node.id==" + m_node1));
+        assertEquals(Set.of(SCOPE6), find("snmpInterface.node.id!=" + m_node1));
+        assertEquals(Set.of("192.168.1.3"), find("monitoredServices.id==" + onlyServiceOf3));
+        assertEquals(Set.of("192.168.1.1", "192.168.1.2", SCOPE5, SCOPE6), find("monitoredServices.id!=" + onlyServiceOf3));
+    }
+
+    private void findsNothing(final String fiql) throws Exception {
+        sendRequest(GET, url(m_node1), parseParamData("_s=" + fiql), 204);
+        assertEquals("0", sendRequest(GET, url(m_node1) + "/count", parseParamData("_s=" + fiql), 200));
+    }
+
+    @Test
     public void testBulkUpdateAndDeleteStayWithinTheNodeAndTheFilter() throws Exception {
         final Set<String> node2 = addressesOf(m_node2);
 

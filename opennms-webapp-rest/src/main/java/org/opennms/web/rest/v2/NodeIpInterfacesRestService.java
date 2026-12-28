@@ -79,6 +79,7 @@ import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
+import org.opennms.web.rest.support.CriteriaValueConverters;
 import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.RedirectHelper;
@@ -164,6 +165,12 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.location, CriteriaBehaviors.MONITORING_LOCATION_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.serviceType, CriteriaBehaviors.SERVICE_TYPE_BEHAVIORS));
+
+        // Numbers on a path through an association, which are not in the behaviors above
+        map.put(Aliases.node.prop("parent.id"), new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
+        map.put(Aliases.node.prop("nodeParentId"), new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
+        map.put(Aliases.snmpInterface.prop("node.id"), new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
+        map.put("monitoredServices.id", new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
 
         return map;
     }
