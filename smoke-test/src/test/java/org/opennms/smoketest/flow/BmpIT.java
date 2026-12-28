@@ -27,6 +27,7 @@ import static java.util.concurrent.TimeUnit.MINUTES;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
@@ -42,6 +43,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Test;
+import org.junit.experimental.categories.Category;
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.model.OnmsNode;
@@ -49,6 +51,7 @@ import org.opennms.netmgt.model.PrimaryType;
 import org.opennms.netmgt.provision.persist.requisition.Requisition;
 import org.opennms.netmgt.provision.persist.requisition.RequisitionInterface;
 import org.opennms.netmgt.provision.persist.requisition.RequisitionNode;
+import org.opennms.smoketest.junit.MinionTests;
 import org.opennms.smoketest.stacks.NetworkProtocol;
 import org.opennms.smoketest.stacks.OpenNMSStack;
 import org.opennms.smoketest.stacks.StackModel;
@@ -68,6 +71,7 @@ import io.restassured.path.json.JsonPath;
  * verifies what the core makes of it: the router, its peers and routes over ReST, and the events.
  * The session is held open while the results are checked, as its end removes the routes.
  */
+@Category(MinionTests.class)
 public class BmpIT {
     private static final String FOREIGN_SOURCE = "SmokeTests";
     private static final String FOREIGN_ID = "BmpRouter";
@@ -182,6 +186,22 @@ public class BmpIT {
             assertThat(bmp("summary").getInt("routersConnected"), is(1));
 
             await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> events("uei.opennms.org/bmp/peerUp", nodeId), greaterThan(0));
+
+            // What follows the tables: the statistics of a peer, a route it withdraws and the end of its session
+            out.write(Payload.resource("/payloads/telemetry/bmp-frr-session-changes.raw").load());
+            out.flush();
+
+            await().atMost(2, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("routes/history?prefix=198.18.8.0/24&match=exact").getList("withdrawn"), hasItem(true));
+            assertThat(bmp("routes/churn?by=prefix&limit=100").getList("key"), hasItem("198.18.8.0/24"));
+
+            await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> events("uei.opennms.org/bmp/peerDown", nodeId), greaterThan(0));
+            await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> bmp("peers?up=false").getList("address"), hasItem("172.31.250.12"));
+            // The other sessions of the router are not touched
+            assertThat(bmp("routers").getBoolean("[0].connected"), is(true));
+
+            // The telemetry adapter keeps the statistics as a resource of the node
+            await().atMost(2, MINUTES).pollInterval(5, SECONDS).until(() -> given().accept(ContentType.JSON)
+                    .get("/rest/resources/fornode/" + nodeId).then().extract().asString(), containsString(".bmp["));
         }
 
         // The end of the session ends what was known through it
@@ -190,7 +210,7 @@ public class BmpIT {
         assertThat(bmp("summary").getInt("peersUp"), is(0));
         await().atMost(1, MINUTES).pollInterval(5, SECONDS).until(() -> events("uei.opennms.org/bmp/routerDown", nodeId), greaterThan(0));
 
-        // The history keeps what the routes were
-        assertThat(bmp("routes/history?prefix=198.18.8.0/24&match=exact").getList("prefix").size(), greaterThan(0));
+        // The history keeps what the routes were, and that they went with the session
+        assertThat(bmp("routes/history?prefix=198.18.9.0/24&match=exact").getList("withdrawn"), hasItem(true));
     }
 }

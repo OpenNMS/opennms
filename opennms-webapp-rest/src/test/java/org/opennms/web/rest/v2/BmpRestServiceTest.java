@@ -41,7 +41,6 @@ import org.mockito.ArgumentCaptor;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRibQuery;
 import org.opennms.netmgt.telemetry.protocols.bmp.persistence.api.BmpRouteState;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class BmpRestServiceTest {
     private BmpRibQuery query;
@@ -143,7 +142,8 @@ public class BmpRestServiceTest {
         route.originAs = 4200000001L;
         route.rpki = "valid";
 
-        final String json = new ObjectMapper().writeValueAsString(route);
+        // The mapper the ReST services answer with
+        final String json = new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(route);
         assertThat(json, containsString("\"prefix\":\"10.1.0.0/16\""));
         assertThat(json, containsString("\"originAs\":4200000001"));
         assertThat(json, containsString("\"rpki\":\"valid\""));
