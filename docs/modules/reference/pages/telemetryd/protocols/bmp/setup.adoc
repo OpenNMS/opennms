@@ -60,11 +60,12 @@ The adapters need to know which node a router is.
 A router is matched in this order:
 
 . The source address of its BMP connection is an interface of a node at the location the connection arrived at.
-. The BGP identifier of the router is an interface of a node at that location.
-This is often a loopback address, and covers connections that arrive through NAT or from an address that is not managed.
-. The node has the BGP identifier in its metadata.
-This step is used if the adapter has the parameter `metaDataNodeLookup` set to a metadata key in the form `context:key`.
+. A node at that location has the BGP identifier of the router in its metadata.
+This step is used if the adapter has the parameter `metaDataNodeLookup` set to a metadata key in the form `context:key`, and covers connections that arrive from an address that is not managed.
 The value of the key may list more than one BGP identifier, separated by commas.
+
+A router is identified by its location and the source address of its connection.
+Routers that connect through the same NAT address are taken for one router, so each router needs a source address of its own.
 
 The messages of a router that matches no node are ignored by the peer status and telemetry adapters.
 The persisting adapter stores them without a node.

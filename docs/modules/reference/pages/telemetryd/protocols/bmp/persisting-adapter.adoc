@@ -21,6 +21,7 @@ The routes of a peer are removed when its session ends, and those of a router wh
 See <<bmp-families>>.
 They are removed like routes are, and are not part of the route history.
 * *Route history:* Every announcement and withdrawal, if the adapter is set to keep it.
+The routes of a peer or router whose session ends are recorded as withdrawn.
 
 Each route is stored with its path attributes and the state of its RPKI origin validation, if ROAs are loaded.
 
@@ -56,6 +57,7 @@ NOTE: A router sends its whole table when it connects, so the load on the databa
 
 | routeHistoryRetentionDays
 | The number of days the route history is kept.
+History that was written before `routeHistory` was set to `false` is removed after this time as well.
 | 7
 
 | metaDataNodeLookup
@@ -110,14 +112,9 @@ With ROAs loaded, each route is shown as valid, invalid, or without a ROA.
 This sends queries to the Internet from the {page-component-title} core.
 | false
 
-| routeInfoDbPath
-| A directory with route objects of Internet routing registries.
-Files have to be placed there, as none are downloaded.
-| `$\{OPENNMS_HOME}/etc/routeinfo`
-
-| hourOfTheDayForRpki, hourOfTheDayForAsnInfo, hourOfTheDayForRouteInfo
+| hourOfTheDayForRpki, hourOfTheDayForAsnInfo
 | The hour of the day at which each kind of data is loaded.
-| 3, 2, 1
+| 3, 2
 |===
 
 == ReST API
