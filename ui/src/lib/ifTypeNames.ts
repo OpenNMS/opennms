@@ -20,8 +20,7 @@
 /// License.
 ///
 
-// The IANA ifType names, as the legacy pages show them (ElementUtil.IFTYPES), but with the names of
-// types 41, 49 and 123 corrected. The name of ifType n is at position n - 1: there is no type 0.
+// The IANA ifType names. The name of ifType n is at position n - 1: there is no type 0.
 const IF_TYPE_NAMES = [
   'other',
   'regular1822',

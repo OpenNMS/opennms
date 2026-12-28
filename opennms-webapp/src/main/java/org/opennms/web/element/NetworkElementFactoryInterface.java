@@ -157,15 +157,6 @@ public interface NetworkElementFactoryInterface {
 	Interface getInterface(int nodeId, String ipAddress);
 
 	/**
-	 * Get interface from snmpinterface table. Intended for use with non-ip interfaces.
-	 *
-	 * @return Interface
-	 * @param nodeId a int.
-	 * @param ifIndex a int.
-	 */
-	Interface getSnmpInterface(int nodeId, int ifIndex);
-
-	/**
 	 * <p>getInterfacesWithIpAddress</p>
 	 *
 	 * @param ipAddress a {@link java.lang.String} object.

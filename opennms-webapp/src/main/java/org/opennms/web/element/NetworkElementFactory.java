@@ -391,24 +391,6 @@ public class NetworkElementFactory implements InitializingBean, NetworkElementFa
     }
 
     /* (non-Javadoc)
-	 * @see org.opennms.web.element.NetworkElementFactoryInterface#getSnmpInterface(int, int)
-	 */
-    @Override
-    public Interface getSnmpInterface(int nodeId, int ifIndex) {
-        OnmsCriteria criteria  = new OnmsCriteria(OnmsSnmpInterface.class);
-        criteria.createAlias("node", "node");
-        criteria.add(Restrictions.eq("node.id", nodeId));
-        criteria.add(Restrictions.eq("ifIndex", ifIndex));
-        
-        List<OnmsSnmpInterface> snmpIfaces = m_snmpInterfaceDao.findMatching(criteria);
-        if(snmpIfaces.size() > 0) {
-            return new Interface(snmpIfaces.get(0));
-        }
-        return null;
-    }
-    
-
-    /* (non-Javadoc)
 	 * @see org.opennms.web.element.NetworkElementFactoryInterface#getInterfacesWithIpAddress(java.lang.String)
 	 */
     @Override
