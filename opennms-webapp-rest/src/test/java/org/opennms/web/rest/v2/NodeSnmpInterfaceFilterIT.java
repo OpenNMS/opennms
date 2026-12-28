@@ -24,6 +24,7 @@ package org.opennms.web.rest.v2;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -147,6 +148,10 @@ public class NodeSnmpInterfaceFilterIT extends AbstractSpringJerseyRestTestCase 
         assertEquals(Set.of(4), find("ipInterface.ipAddress==fe80::aaaa:bbbb:cccc:dddd"));
         sendRequest(GET, url(m_node1), parseParamData("_s=ipInterface.ipAddress==localhost"), 400);
         sendRequest(DELETE, url(m_node1), parseParamData("_s=ipInterface.ipAddress!=localhost"), 400);
+        final var unmatchable = parseParamData("_s=ipInterface.ipAddress==localhost");
+        assertEquals("Filtering by 'ipInterface.ipAddress' needs an IP address or a valid IPLIKE pattern.",
+                sendRequest(GET, url(m_node1) + "/count", unmatchable, 400));
+        sendRequest(PUT, url(m_node1), unmatchable, 400);
     }
 
     @Test
@@ -178,6 +183,8 @@ public class NodeSnmpInterfaceFilterIT extends AbstractSpringJerseyRestTestCase 
         // The stored flags, which JSON has as pollFlag and collectFlag. They are not in the properties list.
         assertEquals(Set.of(5), find("poll==P"));
         assertEquals(Set.of(1, 2), find("collect==C"));
+        sendRequest(GET, url(m_node1), parseParamData("_s=pollFlag==P"), 500);
+        sendRequest(GET, url(m_node1), parseParamData("_s=collectFlag==C"), 500);
     }
 
     @Test
@@ -195,6 +202,16 @@ public class NodeSnmpInterfaceFilterIT extends AbstractSpringJerseyRestTestCase 
         for (final String property : List.of("ifIndex", "node.label", "assetRecord.building", "location.locationName")) {
             sendRequest(GET, url(m_node1), parseParamData("orderBy=" + property), 200);
         }
+        final JSONArray descending = new JSONObject(sendRequest(GET, url(m_node1), parseParamData("orderBy=ifIndex&order=desc"), 200))
+                .getJSONArray("snmpInterface");
+        final List<Integer> ifIndexes = new ArrayList<>();
+        for (int i = 0; i < descending.length(); i++) {
+            ifIndexes.add(descending.getJSONObject(i).getInt("ifIndex"));
+        }
+        assertEquals(List.of(5, 4, 3, 2, 1), ifIndexes);
+        // Filtered in subqueries and not joined, so there is nothing to sort by
+        sendRequest(GET, url(m_node1), parseParamData("orderBy=ipInterface.ipAddress"), 500);
+        sendRequest(GET, url(m_node1), parseParamData("orderBy=category.name"), 500);
     }
 
     @Test

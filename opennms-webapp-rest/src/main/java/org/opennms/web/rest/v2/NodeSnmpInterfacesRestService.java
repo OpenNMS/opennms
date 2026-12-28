@@ -91,6 +91,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestService<OnmsSnmpInterface,SearchBean,Integer,Integer> {
 
+    private static final String DOC_ADDRESS_400 =
+            "`_s` filters `ipInterface.ipAddress` with a value that can match no address, such as a host name.";
+
+    private static final String DOC_ADDRESS_400_EXAMPLE =
+            "Filtering by 'ipInterface.ipAddress' needs an IP address or a valid IPLIKE pattern.";
+
     @Autowired
     private SnmpInterfaceDao m_ipInterfaceDao;
 
@@ -216,12 +222,15 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
 
         `_s` takes the properties of the SNMP interface and, under their prefixes, those of its IP
         interfaces and of the node and its asset record, categories and location; the `properties`
-        operation lists them. The stored flags are named `collect` and `poll`, for example `_s=poll==P`.
+        operation lists them, except `collect` and `poll`. `_s=collect` and `_s=poll` filter the stored
+        flags that the response shows as `collectFlag` and `pollFlag`, for example `_s=poll==P`; the
+        response's `collect` and `poll` are booleans, and the `Flag` names are not accepted.
         A `*` wildcard on `ifAlias`, `ifDescr`, `ifName` or `physAddr` ignores case.
 
         Terms on `ipInterface` properties combined with `;` apply to the same IP interface, and `!=`
-        excludes an SNMP interface that has any IP interface with the value. An `ipInterface` property
-        can be filtered on but not sorted by: `orderBy` with one is answered with 500.
+        excludes an SNMP interface that has any IP interface with the value. An `ipInterface` or
+        `category` property can be filtered on but not sorted by: `orderBy` with one is answered with
+        500.
 
         Example query: `_s=ipInterface.ipAddress==192.0.2.*;ifName==eth*&orderBy=ifIndex`.
 
@@ -296,6 +305,10 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
                     </snmpInterfaces>"""))
                     }),
             @ApiResponse(responseCode = "204", description = "The node has no matching SNMP interface, or no node has that id. No body is returned."),
+            @ApiResponse(responseCode = "400", description = "Returned when " + DOC_ADDRESS_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_ADDRESS_400_EXAMPLE))),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -328,6 +341,10 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "13"))),
+            @ApiResponse(responseCode = "400", description = "Returned when " + DOC_ADDRESS_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_ADDRESS_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "The request asked for a media type this operation does not produce. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -397,7 +414,7 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
                       "totalCount": 3,
                       "count": 3,
                       "offset": 0,
-                      "value": [ 1, 2, 3 ]
+                      "value": [ "eth0", "eth1", "lo" ]
                     }"""))),
             @ApiResponse(responseCode = "404", description = "No search property has that id. No body is returned.")
     })
@@ -591,10 +608,13 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
                     examples = @ExampleObject(value = "if-alias=ApiDoc11-bulk&collect=N")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "All selected interfaces were updated."),
-            @ApiResponse(responseCode = "400", description = "The body tried to change `ifIndex`.",
+            @ApiResponse(responseCode = "400", description = "The body tried to change `ifIndex`, or " + DOC_ADDRESS_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Cannot change ifIndex."))),
+                            examples = {
+                                    @ExampleObject(name = "ifIndex", value = "Cannot change ifIndex."),
+                                    @ExampleObject(name = "address", value = DOC_ADDRESS_400_EXAMPLE)
+                            })),
             @ApiResponse(responseCode = "404", description = "No interface matched. No body is returned."),
             @ApiResponse(responseCode = "415", description = "The body was not form-encoded. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
@@ -674,6 +694,10 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
                     description = "Node database id, or `foreignSource:foreignId`.", example = "274"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The selected interfaces were deleted."),
+            @ApiResponse(responseCode = "400", description = "Returned when " + DOC_ADDRESS_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_ADDRESS_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No interface matched. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,

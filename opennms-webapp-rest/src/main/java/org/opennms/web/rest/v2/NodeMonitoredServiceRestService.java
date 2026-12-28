@@ -24,6 +24,7 @@ package org.opennms.web.rest.v2;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -77,6 +78,7 @@ import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
+import org.opennms.web.rest.support.CriteriaValueConverters;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.opennms.web.rest.support.SearchPropertyCollection;
@@ -139,7 +141,11 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
     @Override
     protected Map<String,CriteriaBehavior<?>> getCriteriaBehaviors() {
-        return CriteriaBehaviors.IF_SERVICE_BEHAVIORS;
+        final Map<String,CriteriaBehavior<?>> map = new HashMap<>(CriteriaBehaviors.IF_SERVICE_BEHAVIORS);
+        // Numbers on a path through the interface, which this resource took before it parsed into SearchBean
+        map.put(Aliases.ipInterface.prop("node.id"), new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
+        map.put(Aliases.ipInterface.prop("snmpInterface.id"), new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
+        return map;
     }
 
     @Override

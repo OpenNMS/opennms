@@ -171,10 +171,22 @@ public class NodeMonitoredServiceRestServiceIT extends AbstractSpringJerseyRestT
         sendRequest(DELETE, servicesUrl(), unmatchable, 400);
     }
 
+    // Numbers on a path through the interface, which need a converter of their own
+    @Test
+    public void testServicesFilteredByIdsThroughTheInterface() throws Exception {
+        final int snmpInterfaceId = m_databasePopulator.getNode1().getSnmpInterfaceWithIfIndex(1).getId();
+        for (final String fiql : List.of("ipInterface.node.id==" + m_nodeId, "ipInterface.snmpInterface.id==" + snmpInterfaceId)) {
+            assertEquals(fiql, List.of("ICMP", "SNMP"), namesOf(getServices("_s=" + fiql)));
+            assertEquals(fiql, "2", sendRequest(GET, servicesUrl() + "/count", parseParamData("_s=" + fiql), 200));
+        }
+        getServices("_s=ipInterface.node.id!=" + m_nodeId, 204);
+    }
+
     @Test
     public void testServicesFilteredByOwnProperties() throws Exception {
         assertEquals(List.of("SNMP"), namesOf(getServices("_s=serviceType.name==SNMP")));
-        assertEquals(2, namesOf(getServices("_s=status!=D")).size());
+        assertEquals(2, namesOf(getServices("_s=status==A")).size());
+        getServices("_s=status!=A", 204);
     }
 
     @Test
