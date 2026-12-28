@@ -24,7 +24,7 @@ package org.opennms.netmgt.model;
 import com.google.common.net.UrlEscapers;
 
 /**
- * Links to the Vue web UI's node and IP interface pages, relative to the webapp context root (the
+ * Links to the Vue web UI's node, IP interface and SNMP interface pages, relative to the webapp context root (the
  * pages' {@code <base href>}). They are in opennms-model, although they are about the UI, because
  * opennms-dao and opennms-web-api both depend on it and opennms-dao cannot depend on opennms-web-api.
  * So the resource types in opennms-dao and the web modules (through
@@ -63,6 +63,16 @@ public final class WebUiUrls {
      */
     public static String ipInterfaceUri(final String node, final String ipAddress) {
         return nodeDetailsUri(node) + "/interface/" + segment(ipAddress);
+    }
+
+    /**
+     * The Vue SNMP interface page: {@code ui/index.html#/node/<node>/snmpinterface/<ifIndex>}.
+     *
+     * @param node the node id or {@code foreignSource:foreignId}; not null
+     * @param ifIndex not null
+     */
+    public static String snmpInterfaceUri(final String node, final String ifIndex) {
+        return nodeDetailsUri(node) + "/snmpinterface/" + segment(ifIndex);
     }
 
     /**

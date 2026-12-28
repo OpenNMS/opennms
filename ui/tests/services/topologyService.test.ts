@@ -786,6 +786,25 @@ describe('parseEnlinkdNeighbors interface detail', () => {
     expect(n.localIfIndex).toBe(7)
   })
 
+  it('reads it out of a Vue SNMP interface url, and the neighbor from the remote one', () => {
+    const [n] = parseEnlinkdNeighbors(response({
+      lldpLocalPort: 'GigabitEthernet0/2',
+      lldpLocalPortUrl: 'ui/index.html#/node/1/snmpinterface/7',
+      lldpRemPortUrl: 'ui/index.html#/node/2/snmpinterface/9'
+    }), 1)
+    expect(n.neighborNodeId).toBe(2)
+    expect(n.localIfIndex).toBe(7)
+  })
+
+  it('reads no ifIndex out of an IP interface url', () => {
+    const [n] = parseEnlinkdNeighbors(response({
+      ...base,
+      lldpLocalPort: 'GigabitEthernet0/2',
+      lldpLocalPortUrl: 'ui/index.html#/node/1/interface/10.0.0.1'
+    }), 1)
+    expect(n.localIfIndex).toBeUndefined()
+  })
+
   it('keeps when discovery last confirmed the link', () => {
     const [n] = parseEnlinkdNeighbors(response({
       ...base,

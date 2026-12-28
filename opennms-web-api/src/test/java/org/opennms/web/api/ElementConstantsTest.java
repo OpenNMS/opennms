@@ -35,6 +35,12 @@ public class ElementConstantsTest {
     }
 
     @Test
+    public void snmpInterfaceUriKeepsAForeignIdAsOneSegment() {
+        assertEquals("ui/index.html#/node/My%20Source:a%2Fb%23c/snmpinterface/11",
+                ElementConstants.snmpInterfaceUri("My Source:a/b#c", "11"));
+    }
+
+    @Test
     public void nodeDetailsUriKeepsAForeignIdAsOneSegment() {
         assertEquals("ui/index.html#/node/My%20Source:a%2Fb%23c%3F", ElementConstants.nodeDetailsUri("My Source:a/b#c?"));
     }

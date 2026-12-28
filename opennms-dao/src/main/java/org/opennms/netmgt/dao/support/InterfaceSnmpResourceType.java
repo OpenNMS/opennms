@@ -279,7 +279,7 @@ public class InterfaceSnmpResourceType implements OnmsResourceType {
                 } else {
                     int ifIndex = snmpInterface.getIfIndex();
                     if(ifIndex > -1) {
-                        resource.setLink("element/snmpinterface.jsp?node=" + node.getNodeId() + "&ifindex=" + ifIndex);
+                        resource.setLink(WebUiUrls.snmpInterfaceUri(String.valueOf(node.getNodeId()), String.valueOf(ifIndex)));
                     }
                 }
 

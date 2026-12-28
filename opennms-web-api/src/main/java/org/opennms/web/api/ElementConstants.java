@@ -66,6 +66,17 @@ public final class ElementConstants {
     }
 
     /**
+     * The Vue SNMP interface page: {@code ui/index.html#/node/<node>/snmpinterface/<ifIndex>},
+     * relative to the webapp context root. See {@link WebUiUrls#snmpInterfaceUri}.
+     *
+     * @param node the node id or {@code foreignSource:foreignId}; not null
+     * @param ifIndex not null
+     */
+    public static String snmpInterfaceUri(final String node, final String ifIndex) {
+        return WebUiUrls.snmpInterfaceUri(node, ifIndex);
+    }
+
+    /**
      * The Vue node page for a node id or {@code foreignSource:foreignId}. See
      * {@link WebUiUrls#nodeDetailsUri}.
      *

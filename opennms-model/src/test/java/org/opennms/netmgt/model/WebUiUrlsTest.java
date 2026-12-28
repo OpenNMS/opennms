@@ -45,6 +45,17 @@ public class WebUiUrlsTest {
     }
 
     @Test
+    public void snmpInterfaceUriForANodeIdAndAnIfIndex() {
+        assertEquals("ui/index.html#/node/5/snmpinterface/11", WebUiUrls.snmpInterfaceUri("5", "11"));
+    }
+
+    @Test
+    public void snmpInterfaceUriKeepsAForeignIdAsOneSegment() {
+        assertEquals("ui/index.html#/node/My%20Source:a%2Fb%23c/snmpinterface/11",
+                WebUiUrls.snmpInterfaceUri("My Source:a/b#c", "11"));
+    }
+
+    @Test
     public void nodeDetailsUriKeepsAForeignIdAsOneSegment() {
         assertEquals("ui/index.html#/node/5", WebUiUrls.nodeDetailsUri("5"));
         assertEquals("ui/index.html#/node/SmokeTests:TestMachine1", WebUiUrls.nodeDetailsUri("SmokeTests:TestMachine1"));
