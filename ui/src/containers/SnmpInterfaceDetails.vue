@@ -122,6 +122,7 @@ import {
   SNMP_INTERFACE_FLOWS_ITEM,
   SNMP_INTERFACE_INFO_ITEM
 } from '@/components/Nodes/SnmpInterfaces/snmpInterfaceLinkGroups'
+import { snmpInterfaceFlows } from '@/components/Nodes/utils'
 import { useSnmpInterfaceDetails } from '@/components/Nodes/SnmpInterfaces/hooks/useSnmpInterfaceDetails'
 import { useNodeGraphResources } from '@/components/Nodes/hooks/useNodeGraphResources'
 import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
@@ -213,7 +214,8 @@ const snmpResourceId = computed<string | undefined>(() =>
 const linkGroups = computed<DetailsLinkGroup[]>(() => createSnmpInterfaceLinkGroups({
   nodeId: nodeId.value,
   ifIndex: positiveIfIndex.value,
-  hasFlows: shown.value?.hasFlows ?? false,
+  // The SNMP Interfaces table's rule: the server's hasFlows can require both directions.
+  hasFlows: !!shown.value && snmpInterfaceFlows(shown.value) !== '',
   isAdmin: adminRole.value,
   snmpResourceId: snmpResourceId.value
 }))

@@ -49,7 +49,7 @@ vi.mock('vue-router', async () => {
   const { reactive } = await import('vue')
   const route = reactive({ params: { id: '42' }})
 
-  return { useRoute: () => route, useRouter: () => ({ push: vi.fn() }) }
+  return { useRoute: () => route, useRouter: () => ({ push: vi.fn(), currentRoute: { value: { fullPath: '/node/42' }}}) }
 })
 
 describe('SnmpInterfacesTable.vue', () => {

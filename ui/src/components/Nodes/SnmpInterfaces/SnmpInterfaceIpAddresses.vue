@@ -37,6 +37,7 @@ import { ref, watch } from 'vue'
 import { OnmsButton, OnmsMessage } from '@opennms/onms-ui'
 import API from '@/services/index'
 import NodeDetailsPanel from '@/components/Nodes/NodeDetailsPanel.vue'
+import { compareIpAddressBytes } from '@/components/Nodes/hooks/useInterfaceListing'
 import { getSnmpRoleLabel } from '@/components/Nodes/hooks/useIpInterfaceQuery'
 import { ipInterfaceStatus, NO_ADDRESS } from '@/components/Nodes/utils'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
@@ -66,7 +67,7 @@ const fetchIpInterfaces = async () => {
   }
 
   if (result.success) {
-    ipInterfaces.value = result.payload ?? []
+    ipInterfaces.value = [...(result.payload ?? [])].sort((a, b) => compareIpAddressBytes(a.ipAddress, b.ipAddress))
   } else {
     failure.value = result.message
   }

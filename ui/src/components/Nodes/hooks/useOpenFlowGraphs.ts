@@ -61,6 +61,7 @@ export const useOpenFlowGraphs = () => {
     }
 
     pendingIfIndex.value = ifIndex
+    const from = router.currentRoute.value.fullPath
 
     try {
       const url = await getFlowGraphUrl(nodeId, ifIndex)
@@ -69,10 +70,10 @@ export const useOpenFlowGraphs = () => {
         const hash = flowGraphsHash(nodeId, ifIndex)
 
         // With no tab (the browser blocked it), the page opens in this one: it is a page of this
-        // UI, so the router can go there.
+        // UI, so the router can go there, unless the user has gone elsewhere during the lookup.
         if (tab) {
           tab.location.href = `${menuStore.mainMenu.baseHref}ui/index.html${hash}`
-        } else {
+        } else if (router.currentRoute.value.fullPath === from) {
           router.push(hash.slice(1))
         }
 

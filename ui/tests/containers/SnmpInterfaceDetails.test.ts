@@ -193,7 +193,7 @@ describe('SnmpInterfaceDetails.vue', () => {
   })
 
   it('shows the page for ifIndex 0, without what needs a valid ifIndex', async () => {
-    getInterface.mockResolvedValue(found({ ifIndex: 0, hasFlows: true }))
+    getInterface.mockResolvedValue(found({ ifIndex: 0, hasIngressFlows: true }))
     const { wrapper } = await mountPage('/node/5/snmpinterface/0')
 
     expect(getInterface).toHaveBeenCalledWith('5', 0)
@@ -255,7 +255,7 @@ describe('SnmpInterfaceDetails.vue', () => {
     })
 
     it('leaves out only SNMP Interface Data when the graph resources cannot be loaded', async () => {
-      getInterface.mockResolvedValue(found({ hasFlows: true }))
+      getInterface.mockResolvedValue(found({ hasIngressFlows: true }))
       const { wrapper } = await mountPage('/node/5/snmpinterface/11')
 
       expect(panel(wrapper, 'DetailsLinks').props('groups')).toEqual(linkGroups({ hasFlows: true }))
@@ -280,12 +280,22 @@ describe('SnmpInterfaceDetails.vue', () => {
     })
 
     it('opens the flow graphs of the interface', async () => {
-      getInterface.mockResolvedValue(found({ hasFlows: true }))
+      getInterface.mockResolvedValue(found({ hasIngressFlows: true }))
       const { wrapper } = await mountPage('/node/5/snmpinterface/11')
 
       panel(wrapper, 'DetailsLinks').vm.$emit('action', 'flow-graphs')
 
       expect(openFlowGraphs).toHaveBeenCalledExactlyOnceWith('5', 11)
+    })
+  })
+
+  describe('Flows', () => {
+    // The server's hasFlows can require both directions; the SNMP Interfaces table needs either.
+    it.each(['hasIngressFlows', 'hasEgressFlows'])('offers Flow Graphs for an interface with %s only', async (direction) => {
+      getInterface.mockResolvedValue(found({ [direction]: true }))
+      const { wrapper } = await mountPage('/node/5/snmpinterface/11')
+
+      expect(panel(wrapper, 'DetailsLinks').props('groups')).toEqual(linkGroups({ hasFlows: true }))
     })
   })
 

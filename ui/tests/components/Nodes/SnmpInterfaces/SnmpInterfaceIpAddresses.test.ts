@@ -72,7 +72,7 @@ describe('SnmpInterfaceIpAddresses.vue', () => {
   })
 
   it('lists each address with its managed status and SNMP role', async () => {
-    getIpInterfaces.mockResolvedValue(loaded(ip(1, '10.0.0.5', 'M', 'P'), ip(2, 'fe80::1%5', 'U', 'S'), ip(3, '10.0.0.7')))
+    getIpInterfaces.mockResolvedValue(loaded(ip(1, '10.0.0.5', 'M', 'P'), ip(3, '10.0.0.7'), ip(2, 'fe80::1%5', 'U', 'S')))
     const wrapper = await mountPanel()
 
     expect(getIpInterfaces).toHaveBeenCalledWith('5', 11)
@@ -80,12 +80,19 @@ describe('SnmpInterfaceIpAddresses.vue', () => {
     expect(wrapper.get('.title').text()).toBe('IP Addresses')
     expect(rows(wrapper)).toEqual([
       ['10.0.0.5', 'Managed', 'Primary'],
-      ['fe80::1%5', 'Unmanaged', 'Secondary'],
-      ['10.0.0.7', 'Managed', '']
+      ['10.0.0.7', 'Managed', ''],
+      ['fe80::1%5', 'Unmanaged', 'Secondary']
     ])
     expect(wrapper.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
-      ipInterfaceRoute('5', '10.0.0.5'), ipInterfaceRoute('5', 'fe80::1%5'), ipInterfaceRoute('5', '10.0.0.7')
+      ipInterfaceRoute('5', '10.0.0.5'), ipInterfaceRoute('5', '10.0.0.7'), ipInterfaceRoute('5', 'fe80::1%5')
     ])
+  })
+
+  it('lists the addresses in address order', async () => {
+    getIpInterfaces.mockResolvedValue(loaded(ip(1, '10.0.0.10'), ip(2, '10.0.0.9')))
+    const wrapper = await mountPanel()
+
+    expect(rows(wrapper).map(([address]) => address)).toEqual(['10.0.0.9', '10.0.0.10'])
   })
 
   it('shows 0.0.0.0 as text', async () => {

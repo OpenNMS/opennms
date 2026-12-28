@@ -24,7 +24,6 @@ import IpInterfacesTable from '@/components/Nodes/NodeDetails/IpInterfacesTable.
 import { LOADING_DELAY_MS } from '@/components/Nodes/hooks/useDelayedLoading'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
@@ -55,7 +54,6 @@ describe('IpInterfacesTable.vue', () => {
     const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
     nodeStore = useNodeStore(pinia)
     nodeStore.getNodeIpInterfaces = vi.fn().mockResolvedValue(undefined)
-    useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as any
 
     return mount(IpInterfacesTable, {
       global: {
@@ -442,7 +440,6 @@ describe('IpInterfacesTable.vue', () => {
       const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
       nodeStore = useNodeStore(pinia)
       nodeStore.getNodeIpInterfaces = vi.fn().mockResolvedValue(undefined)
-      useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as any
 
       return mount(IpInterfacesTable, {
         props: { active: false },
@@ -523,7 +520,6 @@ describe('IpInterfacesTable.vue', () => {
       const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
       nodeStore = useNodeStore(pinia)
       nodeStore.getNodeIpInterfaces = vi.fn().mockReturnValue(pending)
-      useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as any
 
       const w = mount(IpInterfacesTable, {
         global: { plugins: [pinia, PrimeVue], stubs: { RouterLink: RouterLinkStub }}

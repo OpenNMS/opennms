@@ -208,7 +208,7 @@ describe('useInterfaceListing', () => {
       expect(rows.map(r => r.label)).toEqual(['192.168.1.1', '::1', 'fe80::1'])
     })
 
-    test('row shape: label = ipAddress, no suffix, href, key', () => {
+    test('row shape: label = ipAddress, no suffix, to, key', () => {
       const ips = [makeIp({ id: '42', ipAddress: '192.168.1.1' })]
       const rows = getInterfaceRowsForNode('9', mode, ips, [])
       expect(rows).toEqual([

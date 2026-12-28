@@ -27,8 +27,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Hoisted: vi.mock is lifted above these declarations, and useSnackbar is pulled in at module
 // init by services/index, so a plain const would be read before it exists.
-const { showSnackBar, getFlowGraphUrl, routerPush } = vi.hoisted(() => ({
+const { showSnackBar, getFlowGraphUrl, routerPush, currentRoute } = vi.hoisted(() => ({
   routerPush: vi.fn(),
+  currentRoute: { value: { fullPath: '' }},
   showSnackBar: vi.fn(),
   getFlowGraphUrl: vi.fn()
 }))
@@ -43,7 +44,7 @@ vi.mock('@/services/flowService', async importOriginal => ({
 }))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: routerPush })
+  useRouter: () => ({ push: routerPush, currentRoute })
 }))
 
 const GRAFANA_URL = 'https://grafana:3000/d/flows?node=42&interface=14'
@@ -55,6 +56,7 @@ describe('useOpenFlowGraphs', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
+    currentRoute.value = { fullPath: '/node/42' }
     useMenuStore(createTestingPinia({ createSpy: vi.fn })).mainMenu = { baseHref: '/opennms/' } as any
     tab = { location: { href: '' }, close: vi.fn(), opener: {}}
     vi.stubGlobal('open', vi.fn().mockReturnValue(tab))
@@ -107,6 +109,19 @@ describe('useOpenFlowGraphs', () => {
 
     expect(routerPush).toHaveBeenCalledWith('/flowgraphs/42?ifIndex=14')
     expect(showSnackBar).not.toHaveBeenCalled()
+  })
+
+  it('leaves a user who went elsewhere during the lookup where they are', async () => {
+    blockTab()
+    getFlowGraphUrl.mockImplementation(async () => {
+      currentRoute.value = { fullPath: '/nodes' }
+
+      return ''
+    })
+
+    await useOpenFlowGraphs().openFlowGraphs('42', 14)
+
+    expect(routerPush).not.toHaveBeenCalled()
   })
 
   // Nothing at all happens otherwise: the blank tab never appeared to explain itself.
