@@ -148,6 +148,7 @@ public class BmpAdapterIT {
 
         when(messageLog.getSystemId()).thenReturn("0xDEADBEEF");
         when(messageLog.getSourceAddress()).thenReturn("10.10.10.10");
+        when(messageLog.getLocation()).thenReturn("Default");
         when(messageLog.getSourcePort()).thenReturn(666);
 
         final TelemetryMessageLogEntry messageLogEntry = mock(TelemetryMessageLogEntry.class);
@@ -231,6 +232,7 @@ public class BmpAdapterIT {
         final TelemetryMessageLog messageLog = mock(TelemetryMessageLog.class);
         when(messageLog.getSystemId()).thenReturn("0xDEADBEEF");
         when(messageLog.getSourceAddress()).thenReturn("10.10.10.10");
+        when(messageLog.getLocation()).thenReturn("Default");
         when(messageLog.getSourcePort()).thenReturn(666);
 
         final TelemetryMessageLogEntry messageLogEntry = mock(TelemetryMessageLogEntry.class);
