@@ -96,7 +96,6 @@ public class EventController extends OnmsMultiActionController implements Initia
     private final RedirectRestricter redirectRestricter = RedirectRestricter.builder()
             .allowRedirect("detail.jsp")
             .allowRedirect("/element/interface.jsp")
-            .allowRedirect("/element/snmpinterface.jsp")
             .allowRedirect("/element/service.jsp")
             .allowRedirect("/element/service.htm")
             .build();

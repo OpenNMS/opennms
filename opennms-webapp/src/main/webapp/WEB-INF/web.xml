@@ -624,6 +624,15 @@
     <servlet-name>ipInterfaceRedirect</servlet-name>
     <url-pattern>/element/interface.jsp</url-pattern>
   </servlet-mapping>
+  <!-- The legacy SNMP interface page URL redirects to the Vue SNMP interface page, for the same reasons. -->
+  <servlet>
+    <servlet-name>snmpInterfaceRedirect</servlet-name>
+    <servlet-class>org.opennms.web.element.SnmpInterfaceRedirectServlet</servlet-class>
+  </servlet>
+  <servlet-mapping>
+    <servlet-name>snmpInterfaceRedirect</servlet-name>
+    <url-pattern>/element/snmpinterface.jsp</url-pattern>
+  </servlet-mapping>
 
   <!-- Servlet for modify Discovery configuration service -->
   <servlet>
