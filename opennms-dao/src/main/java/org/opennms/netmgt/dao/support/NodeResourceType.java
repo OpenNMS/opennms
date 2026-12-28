@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.google.common.net.UrlEscapers;
 import org.opennms.core.collections.LazyList;
 import org.opennms.netmgt.dao.api.NodeDao;
 import org.opennms.netmgt.dao.api.ResourceDao;
@@ -37,6 +36,7 @@ import org.opennms.netmgt.model.OnmsNode.NodeType;
 import org.opennms.netmgt.model.OnmsResource;
 import org.opennms.netmgt.model.ResourcePath;
 import org.opennms.netmgt.model.ResourceTypeUtils;
+import org.opennms.netmgt.model.WebUiUrls;
 import org.springframework.orm.ObjectRetrievalFailureException;
 
 /**
@@ -54,28 +54,9 @@ public final class NodeResourceType extends AbstractTopLevelResourceType {
 
     public static final String RESOURCE_TYPE_NAME = "node";
 
-    /**
-     * The Vue node detail page. This module cannot depend on opennms-web-api, so this value
-     * must match {@code org.opennms.web.api.ElementConstants.NODE_DETAILS_URI}
-     * (kept equal by NodeDetailsUriTest in opennms-webapp-rest).
-     */
-    public static final String NODE_DETAILS_URI = "ui/index.html#/node/";
-
-    /**
-     * The Vue page that finds an IP interface by its database id. Must match
-     * {@code org.opennms.web.api.ElementConstants.IP_INTERFACE_BY_ID_URI} (NodeDetailsUriTest).
-     */
-    public static final String IP_INTERFACE_BY_ID_URI = "ui/index.html#/interface/";
-
-    /**
-     * The Vue IP interface page for a node (id or foreignSource:foreignId) and an address as stored.
-     * Must build what {@code org.opennms.web.api.ElementConstants.ipInterfaceUri} builds
-     * (NodeDetailsUriTest): each part is one escaped path segment, so an IPv6 scope's '%' becomes %25.
-     */
-    public static String ipInterfaceLink(final String node, final String ipAddress) {
-        return NODE_DETAILS_URI + UrlEscapers.urlPathSegmentEscaper().escape(node)
-                + "/interface/" + UrlEscapers.urlPathSegmentEscaper().escape(ipAddress);
-    }
+    /** @deprecated use {@link WebUiUrls#NODE_DETAILS_URI} */
+    @Deprecated(since = "38", forRemoval = true)
+    public static final String NODE_DETAILS_URI = WebUiUrls.NODE_DETAILS_URI;
 
     /** Constant <code>s_emptyAttributeSet</code> */
     private static final Set<OnmsAttribute> s_emptyAttributeSet = Collections.unmodifiableSet(new HashSet<OnmsAttribute>());
@@ -116,9 +97,8 @@ public final class NodeResourceType extends AbstractTopLevelResourceType {
     /** {@inheritDoc} */
     @Override
     public String getLinkForResource(OnmsResource resource) {
-        // The Vue node detail page takes the db id or foreignSource:foreignId. The name is one path
-        // segment of a hash route, so reserved characters in a foreign id are escaped (':' is legal).
-        return NODE_DETAILS_URI + UrlEscapers.urlPathSegmentEscaper().escape(resource.getName());
+        // The Vue node detail page takes the db id or foreignSource:foreignId.
+        return WebUiUrls.nodeDetailsUri(resource.getName());
     }
 
     @Override

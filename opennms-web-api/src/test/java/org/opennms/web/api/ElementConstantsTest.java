@@ -25,35 +25,29 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
+/** ElementConstants hands on to WebUiUrls (tested in opennms-model); one case per method shows it. */
 public class ElementConstantsTest {
 
     @Test
-    public void ipInterfaceUriForIpv4() {
-        assertEquals("ui/index.html#/node/5/interface/10.0.0.1", ElementConstants.ipInterfaceUri("5", "10.0.0.1"));
-    }
-
-    @Test
-    public void ipInterfaceUriKeepsIpv6ColonsAndEncodesTheScopePercent() {
+    public void ipInterfaceUriEncodesTheScopePercent() {
         assertEquals("ui/index.html#/node/5/interface/fe80:0000:0000:0000:0000:0000:0000:0001%255",
                 ElementConstants.ipInterfaceUri("5", "fe80:0000:0000:0000:0000:0000:0000:0001%5"));
     }
 
     @Test
-    public void ipInterfaceUriKeepsAForeignIdAsOneSegment() {
-        assertEquals("ui/index.html#/node/My%20Source:a%2Fb%23c/interface/10.0.0.1",
-                ElementConstants.ipInterfaceUri("My Source:a/b#c", "10.0.0.1"));
-    }
-
-    @Test
     public void nodeDetailsUriKeepsAForeignIdAsOneSegment() {
-        assertEquals("ui/index.html#/node/5", ElementConstants.nodeDetailsUri("5"));
         assertEquals("ui/index.html#/node/My%20Source:a%2Fb%23c%3F", ElementConstants.nodeDetailsUri("My Source:a/b#c?"));
     }
 
     @Test
     public void ipInterfaceByIdUriEncodesTheId() {
-        assertEquals("ui/index.html#/interface/42", ElementConstants.ipInterfaceByIdUri("42"));
-        // Not a number: passed on for the Vue page's "invalid" message, still as one path segment.
         assertEquals("ui/index.html#/interface/a%2Fb%25", ElementConstants.ipInterfaceByIdUri("a/b%"));
+    }
+
+    @Test
+    public void pageUris() {
+        assertEquals("ui/index.html#/node/", ElementConstants.NODE_DETAILS_URI);
+        assertEquals("ui/index.html#/nodes", ElementConstants.NODE_LIST_URI);
+        assertEquals("ui/index.html#/interface/", ElementConstants.IP_INTERFACE_BY_ID_URI);
     }
 }

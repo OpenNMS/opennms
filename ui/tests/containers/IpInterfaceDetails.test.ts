@@ -66,7 +66,7 @@ const STUBS = {
   IpInterfaceBadges: stub('IpInterfaceBadges', ['ipInterface']),
   IpInterfaceLinks: stub('IpInterfaceLinks', ['baseHref', 'context', 'availableWidth']),
   IpInterfaceInfoPanel: stub('IpInterfaceInfoPanel', ['node', 'ipInterface', 'baseHref']),
-  IpInterfaceStatusBanner: stub('IpInterfaceStatusBanner', ['nodeId', 'ipAddress', 'isManaged']),
+  IpInterfaceStatusBanner: stub('IpInterfaceStatusBanner', ['interfaceId', 'isManaged']),
   IpInterfaceAvailabilityPanel: stub('IpInterfaceAvailabilityPanel', ['nodeId', 'ipAddress', 'baseHref']),
   OutagesTable: stub('OutagesTable', ['ipAddress', 'title']),
   EventsTable: stub('EventsTable', ['ipAddress', 'ifIndex', 'title']),
@@ -173,7 +173,7 @@ describe('IpInterfaceDetails.vue', () => {
 
     expect(panel(wrapper, 'IpInterfaceBadges').props('ipInterface').ipAddress).toBe('10.0.0.44')
     expect(panel(wrapper, 'IpInterfaceLinks').props('context')).toMatchObject({ nodeId: '5', ipAddress: '10.0.0.44', ifIndex: 3, isAdmin: true })
-    expect(panel(wrapper, 'IpInterfaceStatusBanner').props()).toEqual({ nodeId: '5', ipAddress: '10.0.0.44', isManaged: 'M' })
+    expect(panel(wrapper, 'IpInterfaceStatusBanner').props()).toEqual({ interfaceId: '10', isManaged: 'M' })
     expect(panel(wrapper, 'IpInterfaceAvailabilityPanel').props()).toEqual({ nodeId: '5', ipAddress: '10.0.0.44', baseHref: '/opennms/' })
     expect(panel(wrapper, 'OutagesTable').props()).toEqual({ ipAddress: '10.0.0.44', title: 'Recent Outages' })
     expect(panels(wrapper, 'EventsTable').map((p: any) => p.props())).toEqual([
@@ -215,7 +215,7 @@ describe('IpInterfaceDetails.vue', () => {
 
     next.resolve({ kind: 'found', ipInterface: ipInterface({ ipAddress: '10.0.0.45', hostName: null }) })
     await flushPromises()
-    expect(panel(wrapper, 'IpInterfaceStatusBanner').props('ipAddress')).toBe('10.0.0.45')
+    expect(panel(wrapper, 'IpInterfaceAvailabilityPanel').props('ipAddress')).toBe('10.0.0.45')
   })
 
   it('opens the info panel from the toggle and from Info', async () => {
@@ -253,7 +253,7 @@ describe('IpInterfaceDetails.vue', () => {
     expect(router.currentRoute.value.params).toEqual({ id: '5', ip: stored })
     expect(getInterface).toHaveBeenLastCalledWith('5', stored)
     expect(wrapper.find('[data-test="ip-interface-lookup-message"]').exists()).toBe(false)
-    expect(panel(wrapper, 'IpInterfaceStatusBanner').props('ipAddress')).toBe(stored)
+    expect(panel(wrapper, 'IpInterfaceAvailabilityPanel').props('ipAddress')).toBe(stored)
   })
 
   it('shows the interface-not-found message with a link to the node', async () => {

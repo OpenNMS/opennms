@@ -21,6 +21,7 @@
  */
 package org.opennms.web.rest.v2;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -39,6 +40,7 @@ import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.test.rest.AbstractSpringJerseyRestTestCase;
 import org.opennms.netmgt.dao.DatabasePopulator;
+import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -98,6 +100,20 @@ public class IfServicesRestServiceIT extends AbstractSpringJerseyRestTestCase {
         for (final Object jsonObject : serviceArray) {
             assertTrue(((JSONObject) jsonObject).getInt("ipInterfaceId") != 0);
             assertTrue(((JSONObject) jsonObject).getInt("id") != 0);
+        }
+    }
+
+    /** The Vue IP Interface page asks for one interface's services by its id. */
+    @Test
+    @Transactional
+    public void testFilteredByInterfaceId() throws Exception {
+        final OnmsIpInterface iface = m_databasePopulator.getNode1().getIpInterfaceByIpAddress("192.168.1.1");
+        final JSONObject response = new JSONObject(sendRequest(GET, "/ifservices",
+                parseParamData("limit=0&_s=ipInterface.id==" + iface.getId() + ";status!=D"), 200));
+        final JSONArray services = response.getJSONArray("service");
+        assertEquals(iface.getMonitoredServices().size(), services.length());
+        for (final Object service : services) {
+            assertEquals(iface.getId().intValue(), ((JSONObject) service).getInt("ipInterfaceId"));
         }
     }
 

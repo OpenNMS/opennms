@@ -50,12 +50,20 @@ License.
         class="dashboard-filter__field"
       />
 
-      <label class="dashboard-filter__label">IP address match</label>
-      <OnmsInputText
-        v-model="ipMatch"
-        placeholder="e.g. 10.1.*.*"
-        class="dashboard-filter__field"
-      />
+      <FormField
+        label="IP address match"
+        for="dashboard-filter-ip"
+        :error="ipMatchError"
+      >
+        <OnmsInputText
+          id="dashboard-filter-ip"
+          v-model="ipMatch"
+          placeholder="e.g. 10.1.*.*"
+          class="dashboard-filter__field"
+          data-test="dashboard-filter-ip"
+          :invalid="!!ipMatchError"
+        />
+      </FormField>
 
       <div class="dashboard-filter__actions">
         <OnmsButton
@@ -65,6 +73,7 @@ License.
         />
         <OnmsButton
           label="Apply"
+          :disabled="!!ipMatchError"
           @click="apply"
         />
       </div>
@@ -75,6 +84,8 @@ License.
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { OnmsButton, OnmsPopover, OnmsMultiSelect, OnmsInputText } from '@opennms/onms-ui'
+import FormField from '@/components/Common/FormField.vue'
+import { isValidIpMatch } from '@/lib/nodeQueryStringParser'
 import { getCategories } from '@/services/categoryService'
 import { useDashboardStore } from '@/stores/dashboardStore'
 
@@ -84,6 +95,12 @@ const op = ref()
 const categories = ref<string[]>([...store.layout.globalFilter.surveillanceCategories])
 const ipMatch = ref<string>(store.layout.globalFilter.ipMatch ?? '')
 const categoryOptions = ref<{ label: string; value: string }[]>([])
+
+// iplike takes no spaces, and people type "1, 2".
+const normalizedIpMatch = computed(() => ipMatch.value.trim().replace(/\s*,\s*/g, ','))
+const ipMatchError = computed(() => (normalizedIpMatch.value && !isValidIpMatch(normalizedIpMatch.value)
+  ? 'Enter a valid IPv4/IPv6 address or IPLIKE pattern (e.g. 10.1.*.*, 10.0.0.1-255)'
+  : undefined))
 
 const activeCount = computed(
   () =>
@@ -103,7 +120,7 @@ onMounted(async () => {
 const apply = (event: Event) => {
   store.setGlobalFilter({
     surveillanceCategories: [...categories.value],
-    ipMatch: ipMatch.value.trim() ? ipMatch.value.trim() : null
+    ipMatch: normalizedIpMatch.value || null
   })
   op.value?.toggle(event)
 }

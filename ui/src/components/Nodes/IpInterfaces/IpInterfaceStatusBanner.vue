@@ -42,46 +42,42 @@ const POLL_INTERVAL_MS = 60_000
 // The state of the interface's monitored services, refreshed while the page is in view. It comes
 // from outages, so it shows a service status, tinted with that status's severity color.
 const props = defineProps<{
-  nodeId: string
-  /** The address as stored, scope included. */
-  ipAddress: string
+  interfaceId: string
   isManaged: string | null
 }>()
 
-// For the address in `servicesFor`: a refresh replaces them only when it succeeds, so a failed
+// For the interface in `servicesFor`: a refresh replaces them only when it succeeds, so a failed
 // one keeps what is on screen.
 const services = ref<IpInterfaceService[]>()
 const servicesFor = ref<string>()
 const loadFailed = ref(false)
 let requestId = 0
 
-const key = () => `${props.nodeId}|${props.ipAddress}`
-
 const status = computed<IpInterfaceStatus | undefined>(() =>
-  computeIpInterfaceStatus(props.isManaged, servicesFor.value === key() ? services.value : undefined))
+  computeIpInterfaceStatus(props.isManaged, servicesFor.value === props.interfaceId ? services.value : undefined))
 
 const fetchStatus = async () => {
   const id = ++requestId
-  const forKey = key()
-  const result = await API.getIpInterfaceServices(props.nodeId, props.ipAddress)
+  const forInterface = props.interfaceId
+  const result = await API.getIpInterfaceServices(forInterface)
 
-  // An answer for an address the page has since left, or overtaken by a later request.
+  // An answer for an interface the page has since left, or overtaken by a later request.
   if (id !== requestId) {
     return
   }
 
   if (result.success && result.payload) {
     services.value = result.payload
-    servicesFor.value = forKey
+    servicesFor.value = forInterface
     loadFailed.value = false
-  } else if (servicesFor.value !== forKey) {
+  } else if (servicesFor.value !== forInterface) {
     loadFailed.value = true
   }
 }
 
 useVisiblePolling(fetchStatus, POLL_INTERVAL_MS)
 
-watch(key, () => {
+watch(() => props.interfaceId, () => {
   loadFailed.value = false
   fetchStatus()
 }, { immediate: true })

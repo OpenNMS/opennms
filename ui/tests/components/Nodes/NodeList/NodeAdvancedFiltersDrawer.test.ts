@@ -276,8 +276,14 @@ describe('NodeAdvancedFiltersDrawer.vue', () => {
       expect(ipField.find('.field-error').exists()).toBe(true)
     })
 
-    it('keeps Apply enabled for a valid IP', async () => {
-      wrapper.vm.selectedFilters.ipAddress = '192.168.1.1'
+    it('refuses an IPv6 scope that is not a number', async () => {
+      wrapper.vm.selectedFilters.ipAddress = 'fe80::1%eth0'
+      await nextTick()
+      expect(wrapper.vm.isApplyDisabled).toBe(true)
+    })
+
+    it.each(['192.168.1.1', 'fe80::1%5', 'fe80:*:*:*:*:*:*:1%5'])('keeps Apply enabled for %s', async (ip) => {
+      wrapper.vm.selectedFilters.ipAddress = ip
       await nextTick()
       expect(wrapper.vm.isApplyDisabled).toBe(false)
     })

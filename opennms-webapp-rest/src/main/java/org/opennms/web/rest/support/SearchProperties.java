@@ -288,8 +288,8 @@ public abstract class SearchProperties {
 
 	static final SortedSet<SearchProperty> IP_INTERFACE_PROPERTIES = new TreeSet<>(Arrays.asList(
 		new SearchProperty(OnmsIpInterface.class, "id", "ID", INTEGER),
-		new SearchProperty(OnmsIpInterface.class, "ipAddress", "IP Address", IP_ADDRESS),
-		new SearchProperty(OnmsIpInterface.class, "netMask", "Network Mask", IP_ADDRESS),
+		new SearchPropertyBuilder().entityClass(OnmsIpInterface.class).id("ipAddress").name("IP Address").type(IP_ADDRESS).iplike(true).build(),
+		new SearchPropertyBuilder().entityClass(OnmsIpInterface.class).id("netMask").name("Network Mask").type(IP_ADDRESS).iplike(true).build(),
 		new SearchProperty(OnmsIpInterface.class, "ipHostName", "Hostname", STRING),
 		new SearchProperty(OnmsIpInterface.class, "ipLastCapsdPoll", "Last Provisioning Scan", TIMESTAMP),
 		new SearchProperty(OnmsIpInterface.class, "isManaged", "Management Status", STRING),
@@ -436,10 +436,7 @@ public abstract class SearchProperties {
 			p.type,
 			// Don't apply DEFAULT_ORDER_BY to properties that are explicitly ORDER_BY==false.
 			p.orderBy && orderBy,
-			// IPLIKE queries are only valid on root aliases
-			// so always reset this value to 'false' when adding
-			// prefixes
-			SearchProperty.DEFAULT_IPLIKE,
+			p.iplike,
 			p.values
 		); }).collect(Collectors.toSet()));
 	}
@@ -460,10 +457,7 @@ public abstract class SearchProperties {
 			p.name,
 			p.type,
 			SearchProperty.DEFAULT_ORDER_BY,
-			// IPLIKE queries are only valid on root aliases
-			// so always reset this value to 'false' when adding
-			// prefixes
-			SearchProperty.DEFAULT_IPLIKE,
+			p.iplike,
 			p.values
 		); }).collect(Collectors.toSet());
 	}

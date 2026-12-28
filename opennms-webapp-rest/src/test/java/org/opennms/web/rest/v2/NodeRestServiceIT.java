@@ -31,9 +31,12 @@ import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 import javax.ws.rs.core.MediaType;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Assert;
 import org.junit.Test;
@@ -463,6 +466,176 @@ public class NodeRestServiceIT extends AbstractSpringJerseyRestTestCase {
 
         // Wrong IPv6 prefix — no match
         sendRequest(GET, url, parseParamData("_s=iplike==fe80:*:*:*:*:*:*:*"), 204);
+    }
+
+    /** ipInterface.ipAddress on nodes: a literal with a scope matches only that scope, one without matches every scope. */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testNodesFilteredByIpv6InterfaceAddress() throws Exception {
+        final String[] addresses = { "fe80::1%5", "fe80::1%6", "2001:db8::1" };
+        for (int i = 0; i < addresses.length; i++) {
+            sendPost("/nodes", "<node type=\"A\" label=\"ScopedNode" + i + "\" foreignSource=\"JUnit\" foreignId=\"ScopedNode" + i + "\">" +
+                    "<location>Default</location><labelSource>H</labelSource></node>", 201);
+            sendPost("/nodes/" + (i + 1) + "/ipinterfaces", "<ipInterface snmpPrimary=\"P\"><ipAddress>" + addresses[i] + "</ipAddress></ipInterface>", 201);
+        }
+
+        assertEquals(Set.of("ScopedNode0"), nodeLabels("_s=ipInterface.ipAddress==fe80::1%25255"));
+        assertEquals(Set.of("ScopedNode0", "ScopedNode1"), nodeLabels("_s=ipInterface.ipAddress==fe80::1"));
+        assertEquals(Set.of("ScopedNode2"), nodeLabels("_s=ipInterface.ipAddress==2001:db8::1"));
+        assertEquals(Set.of("ScopedNode1", "ScopedNode2"), nodeLabels("_s=ipInterface.ipAddress!=fe80::1%25255"));
+        assertEquals(Set.of("ScopedNode2"), nodeLabels("_s=ipInterface.ipAddress!=fe80::1"));
+    }
+
+    /**
+     * Patterns on ipInterface.ipAddress, and the scopes of the iplike filter. A node is listed and counted
+     * once, however many of its interfaces match, and a host name is never resolved.
+     */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testNodesFilteredByInterfaceAddressPattern() throws Exception {
+        final String[][] addresses = { { "fe80::1%5", "fe80::1%6", "10.0.0.1", "10.0.0.2" }, { "10.0.1.1", "127.0.0.1" } };
+        for (int i = 0; i < addresses.length; i++) {
+            sendPost("/nodes", "<node type=\"A\" label=\"PatternNode" + i + "\" foreignSource=\"JUnit\" foreignId=\"PatternNode" + i + "\">" +
+                    "<location>Default</location><labelSource>H</labelSource></node>", 201);
+            for (final String address : addresses[i]) {
+                sendPost("/nodes/" + (i + 1) + "/ipinterfaces", "<ipInterface snmpPrimary=\"N\"><ipAddress>" + address + "</ipAddress></ipInterface>", 201);
+            }
+        }
+
+        for (final String property : new String[] { "ipInterface.ipAddress", "iplike" }) {
+            assertEquals(Set.of("PatternNode0"), nodeLabels("_s=" + property + "==10.0.0.*"));
+            assertEquals(Set.of("PatternNode0"), nodeLabels("_s=" + property + "==10.0.0.1-2"));
+            assertEquals(Set.of("PatternNode0", "PatternNode1"), nodeLabels("_s=" + property + "==10.0.*.*"));
+            assertEquals(Set.of("PatternNode1"), nodeLabels("_s=" + property + "!=10.0.0.*"));
+            assertEquals(Set.of("PatternNode0"), nodeLabels("_s=" + property + "==fe80::1"));
+            assertEquals(Set.of("PatternNode0"), nodeLabels("_s=" + property + "==fe80::1%25256"));
+            assertEquals(Set.of("PatternNode0"), nodeLabels("_s=" + property + "==fe80:*:*:*:*:*:*:1%25256"));
+            sendRequest(GET, "/nodes", parseParamData("_s=" + property + "==fe80:*:*:*:*:*:*:1%25257"), 204);
+            sendRequest(GET, "/nodes", parseParamData("_s=" + property + "==localhost"), 400);
+        }
+    }
+
+    /** Terms on ipInterface properties joined with AND apply to one interface, and the node is listed once. */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testInterfaceTermsApplyToTheSameInterface() throws Exception {
+        createNodeWithInterfaces(1, "2001:db8::1", "hosta", "2001:db8::2", "hostb", "10.0.0.1", "hostc");
+        createNodeWithInterfaces(2, "10.0.0.2", "hosta");
+
+        for (final String address : new String[] { "2001:db8::1", "2001:db8:0:0:0:0:0:0-1" }) {
+            assertEquals(Set.of("Node1"), nodeLabels("_s=ipInterface.ipAddress==" + address + ";ipInterface.ipHostName==hosta"));
+            assertNoNodes("_s=ipInterface.ipAddress==" + address + ";ipInterface.ipHostName==hostb");
+        }
+        assertEquals(Set.of("Node1"), nodeLabels("_s=ipInterface.ipAddress==10.0.0.1;ipInterface.ipHostName==hostc"));
+        assertNoNodes("_s=ipInterface.ipAddress==10.0.0.1;ipInterface.ipHostName==hosta");
+        assertEquals(Set.of("Node1"), nodeLabels("_s=node.type==A;(ipInterface.ipAddress==10.0.0.1;ipInterface.snmpPrimary==N)"));
+        assertNoNodes("_s=ipInterface.ipAddress==10.0.0.1;ipInterface.snmpPrimary==P");
+
+        // An OR of interface terms still applies to the interface that the other terms name
+        final String either = "(ipInterface.ipAddress==2001:db8::1,ipInterface.ipAddress==2001:db8::2)";
+        assertEquals(Set.of("Node1"), nodeLabels("_s=" + either));
+        assertEquals(Set.of("Node1"), nodeLabels("_s=" + either + ";ipInterface.ipHostName==hostb"));
+        assertNoNodes("_s=" + either + ";ipInterface.ipHostName==hostc");
+        assertEquals(Set.of("Node1", "Node2"), nodeLabels("_s=ipInterface.ipAddress==2001:db8::1,ipInterface.ipAddress==10.0.0.2"));
+        assertEquals(Set.of("Node1", "Node2"), nodeLabels("_s=label==Node2,ipInterface.ipAddress==2001:db8::1"));
+
+        // != excludes a node with any such interface
+        assertEquals(Set.of("Node2"), nodeLabels("_s=ipInterface.ipHostName!=hostb"));
+        assertEquals(Set.of("Node2"), nodeLabels("_s=ipInterface.ipAddress==10.0.0.*;ipInterface.ipHostName!=hostb"));
+        assertNoNodes("_s=ipInterface.ipAddress==10.0.0.1;ipInterface.ipHostName!=hosta");
+
+        assertEquals(Set.of("Node1", "Node2"), nodeLabels("_s=ipInterface.ipHostName==host*"));
+        // Sorting on another joined table still works
+        assertEquals(Set.of("Node1"), nodeLabels("_s=ipInterface.ipAddress==2001:db8::1&orderBy=assetRecord.building&order=asc"));
+        assertEquals(Set.of("Node1"), nodeLabels("_s=ipInterface.ipAddress==2001:db8:*:*:*:*:*:*&orderBy=location.locationName"));
+    }
+
+    /** Every != term on the same property counts, for a bulk DELETE too: a lost one would delete too much. */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testSeveralNotEqualsTermsOnTheSameProperty() throws Exception {
+        createNodeWithInterfaces(1, "10.0.0.1", "hosta");
+        createNodeWithInterfaces(2, "10.0.0.2", "hostb");
+        createNodeWithInterfaces(3, "10.0.0.3", "hostc");
+        createNodeWithInterfaces(4, "10.0.0.4", "hostd");
+
+        for (final String query : new String[] {
+                "ipInterface.ipAddress!=10.0.0.1;ipInterface.ipAddress!=10.0.0.2",
+                "ipInterface.ipAddress!=10.0.0.0-1;ipInterface.ipAddress!=10.0.0.2",
+                "ipInterface.ipHostName!=hosta;ipInterface.ipHostName!=hostb",
+                "iplike!=10.0.0.1;iplike!=10.0.0.2" }) {
+            assertEquals(Set.of("Node3", "Node4"), nodeLabels("_s=" + query));
+            assertEquals(Set.of("Node3"), nodeLabels("_s=" + query + ";ipInterface.ipAddress==10.0.0.1-3"));
+            assertEquals(Set.of("Node1", "Node3", "Node4"), nodeLabels("_s=label==Node1,(" + query + ")"));
+        }
+
+        sendRequest(DELETE, "/nodes", parseParamData("_s=ipInterface.ipAddress!=10.0.0.1;ipInterface.ipAddress!=10.0.0.2;ipInterface.ipAddress!=10.0.0.3"), 204);
+        assertEquals(Set.of("Node1", "Node2", "Node3"), nodeLabels("limit=0"));
+    }
+
+    /** The ordering operators on ipInterface.ipAddress compare a literal with each address, as text. */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testNodesFilteredByInterfaceAddressOrder() throws Exception {
+        createNodeWithInterfaces(1, "10.0.0.1", "hosta");
+        createNodeWithInterfaces(2, "10.0.0.2", "hosta", "10.0.0.3", "hostb");
+        createNodeWithInterfaces(3, "2001:db8::1", "hosta");
+        createNodeWithInterfaces(4, "2001:db8::2", "hosta");
+
+        final String ipv4 = "ipInterface.ipAddress=lt=11.0.0.0;ipInterface.ipAddress";
+        assertEquals(Set.of("Node2"), nodeLabels("_s=" + ipv4 + "=gt=10.0.0.1"));
+        assertEquals(Set.of("Node1", "Node2"), nodeLabels("_s=" + ipv4 + "=ge=10.0.0.1"));
+        assertEquals(Set.of("Node1"), nodeLabels("_s=ipInterface.ipAddress=lt=10.0.0.2"));
+        assertEquals(Set.of("Node1", "Node2"), nodeLabels("_s=ipInterface.ipAddress=le=10.0.0.2"));
+        assertEquals(Set.of("Node4"), nodeLabels("_s=ipInterface.ipAddress=gt=2001:db8::1"));
+        assertEquals(Set.of("Node3", "Node4"), nodeLabels("_s=ipInterface.ipAddress=ge=2001:db8::1"));
+        // Both bounds are on the same interface
+        assertNoNodes("_s=ipInterface.ipAddress=gt=10.0.0.2;ipInterface.ipAddress=lt=10.0.0.3");
+        sendRequest(GET, "/nodes", parseParamData("_s=ipInterface.ipAddress=gt=10.0.0.*"), 400);
+    }
+
+    /** A value that can match no address is refused, for bulk writes too: != with it would match every node. */
+    @Test
+    @JUnitTemporaryDatabase
+    public void testImpossibleAddressIsRefused() throws Exception {
+        createNodeWithInterfaces(1, "10.0.0.1", "hosta");
+
+        for (final String property : new String[] { "ipInterface.ipAddress", "ipInterface.netMask", "iplike" }) {
+            for (final String value : new String[] { "10.0.0.300", "core-router", "10.0.*", "fe80::*", "fe80::1%2525eth0" }) {
+                for (final String operator : new String[] { "==", "!=" }) {
+                    final String query = "_s=label==Node1;" + property + operator + value;
+                    sendRequest(GET, "/nodes", parseParamData(query), 400);
+                    sendRequest(DELETE, "/nodes", parseParamData(query), 400);
+                }
+            }
+        }
+        assertEquals(Set.of("Node1"), nodeLabels("_s=ipInterface.ipAddress!=10.0.0.2"));
+    }
+
+    /** Creates a node labelled Node{id}, which must be the id it gets, with pairs of address and host name. */
+    private void createNodeWithInterfaces(final int id, final String... addressesAndHosts) throws Exception {
+        sendPost("/nodes", "<node type=\"A\" label=\"Node" + id + "\" foreignSource=\"JUnit\" foreignId=\"Node" + id + "\">" +
+                "<location>Default</location><labelSource>H</labelSource></node>", 201);
+        for (int i = 0; i < addressesAndHosts.length; i += 2) {
+            sendPost("/nodes/" + id + "/ipinterfaces", "<ipInterface snmpPrimary=\"N\"><ipAddress>" + addressesAndHosts[i] + "</ipAddress>" +
+                    "<hostName>" + addressesAndHosts[i + 1] + "</hostName></ipInterface>", 201);
+        }
+    }
+
+    private void assertNoNodes(final String query) throws Exception {
+        sendRequest(GET, "/nodes", parseParamData(query), 204);
+    }
+
+    private Set<String> nodeLabels(final String query) throws Exception {
+        final JSONObject page = new JSONObject(sendRequest(GET, "/nodes", parseParamData(query), 200));
+        final JSONArray nodes = page.getJSONArray("node");
+        final Set<String> labels = new TreeSet<>();
+        for (int i = 0; i < nodes.length(); i++) {
+            labels.add(nodes.getJSONObject(i).getString("label"));
+        }
+        assertEquals("each node is listed once: " + query, labels.size(), nodes.length());
+        assertEquals("each node is counted once: " + query, labels.size(), page.getInt("totalCount"));
+        return labels;
     }
 
     @Test

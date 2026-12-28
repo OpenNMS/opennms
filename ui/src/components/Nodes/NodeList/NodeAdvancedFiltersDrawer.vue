@@ -236,8 +236,7 @@
 
 <script lang="ts" setup>
 import { computed, markRaw, reactive, ref, watch, watchEffect } from 'vue'
-import { isIP } from 'is-ip'
-import { isIplikePattern } from '@/lib/nodeQueryStringParser'
+import { isValidIpMatch } from '@/lib/nodeQueryStringParser'
 import { IAutocompleteItemType, PageHelpEntry } from '@/types/index'
 import { OnmsButton, OnmsDrawer, OnmsIconButton, OnmsInputText, OnmsMultiSelect, OnmsToggleButton, OnmsToggleSwitch } from '@opennms/onms-ui'
 import AddIcon from '@opennms/onms-ui/icons/action/Add.vue'
@@ -327,7 +326,7 @@ const removeSecondCategories = () => {
 const validate = (): DrawerErrors => {
   const errs: DrawerErrors = {}
   const ip = selectedFilters.ipAddress
-  if (ip && !isIP(ip) && !isIplikePattern(ip)) {
+  if (ip && !isValidIpMatch(ip)) {
     errs.ipAddress = 'Enter a valid IPv4/IPv6 address or iplike pattern (e.g. 192.168.1.*, 10.0.0.1-255, 10.9.1-3.*, 192.168.0,1.*, 2001:db8:*:*:*:*:*:*)'
   }
   return errs

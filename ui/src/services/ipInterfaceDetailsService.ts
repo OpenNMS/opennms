@@ -21,13 +21,12 @@
 ///
 
 import { rest, v2 } from './axiosInstances'
-import { encodeFiqlValue } from '@/lib/fiql'
 import { serverErrorMessage } from './serviceHelpers'
 import { IpInterface, IpInterfaceService, PollingPackagesResult } from '@/types'
 import { createResultWithPayload, ValidationResultWithPayload } from '@/types/validation'
 
 // The REST calls of the IP Interface page. Each takes the interface's stored address (scope
-// included) and encodes it here: as one path segment, or as a FIQL value.
+// included) and encodes it here as one path segment, or its database id.
 
 const statusOf = (err: unknown): number => Number((err as { response?: { status?: number }})?.response?.status ?? 0)
 
@@ -102,11 +101,12 @@ export const getIpInterfaceById = async (id: string): Promise<ValidationResultWi
  * The interface's monitored services, by name: whether each is polled (status A; unmanaged, not
  * monitored and suspended ones are not) and whether it has an open outage, which only a polled
  * service can have. Deleted services (status D) are left out, as the polling packages endpoint
- * leaves them out.
+ * leaves them out. Asks by the interface's database id: a filter on an IPv6 address without a scope
+ * would add the services of the same address on every scope, and so show the wrong status.
  */
-export const getIpInterfaceServices = async (nodeId: string, ipAddress: string): Promise<ValidationResultWithPayload<IpInterfaceService[]>> => {
+export const getIpInterfaceServices = async (interfaceId: string): Promise<ValidationResultWithPayload<IpInterfaceService[]>> => {
   try {
-    const resp = await v2.get(`/ifservices?limit=0&_s=node.id==${nodeId};ipInterface.ipAddress==${encodeFiqlValue(ipAddress)};status!=D`)
+    const resp = await v2.get(`/ifservices?limit=0&_s=ipInterface.id==${interfaceId};status!=D`)
 
     if (resp.status === 204 || !resp.data) {
       return createResultWithPayload<IpInterfaceService[]>(true, '', [])
@@ -119,7 +119,7 @@ export const getIpInterfaceServices = async (nodeId: string, ipAddress: string):
 
     return createResultWithPayload(true, '', services)
   } catch (_err) {
-    return createResultWithPayload<IpInterfaceService[]>(false, `Unable to load the services of interface ${ipAddress}.`)
+    return createResultWithPayload<IpInterfaceService[]>(false, 'Unable to load the services of the interface.')
   }
 }
 

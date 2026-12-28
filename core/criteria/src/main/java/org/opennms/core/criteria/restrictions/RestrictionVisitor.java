@@ -58,5 +58,9 @@ public interface RestrictionVisitor {
     void visitSqlComplete(final SqlRestriction restriction);
     void visitIplike(final IplikeRestriction restriction);
     void visitIplikeComplete(final IplikeRestriction restriction);
+    /** A default, so that visitors outside this repository still compile. It throws, as skipping a filter would match too much. */
+    default void visitIplikeProperty(final IplikePropertyRestriction restriction) {
+        throw new UnsupportedOperationException(getClass().getName() + " does not support iplike on a mapped property");
+    }
     void visitRegExp(RegExpRestriction regExpRestriction);
 }

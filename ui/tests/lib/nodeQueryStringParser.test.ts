@@ -39,6 +39,7 @@ import {
   parseForeignSource,
   parseIplike,
   isIplikePattern,
+  isValidIpMatch,
   parseMaclike,
   parseMib2Params,
   parseMonitoredServices,
@@ -135,6 +136,10 @@ describe('Nodes queryStringParser test', () => {
       ['valid iplike IPv4 2', { iplike: '192.168.0.1' }, '192.168.0.1'],
       ['valid iplike IPv6', { iplike: 'FE80:0000:0000:0000:0202:B3FF:FE1E:8329' }, 'FE80:0000:0000:0000:0202:B3FF:FE1E:8329'],
 
+      ['scoped IPv6', { ipAddress: 'fe80::1%5' }, 'fe80::1%5'],
+      ['scoped IPv6 pattern', { iplike: 'fe80:*:*:*:*:*:*:1%5' }, 'fe80:*:*:*:*:*:*:1%5'],
+      ['IPv6 with a scope that is not a number', { ipAddress: 'fe80::1%eth0' }, null],
+
       ['empty ipAddress', { ipAddress: '' }, null],
       ['invalid ipAddress', { ipAddress: 'abc' }, null],
       ['invalid ipAddress localhost', { ipAddress: 'localhost' }, null],
@@ -160,6 +165,16 @@ describe('Nodes queryStringParser test', () => {
         expect(result).toEqual(expected)
       }
     )
+  })
+
+  describe('isValidIpMatch', () => {
+    test.each(['10.0.0.1', '10.1.*.*', '10.1.*.1, 2', 'fe80::1', 'fe80::1%5', 'fe80:*:*:*:*:*:*:1%5'])('accepts %s', (value) => {
+      expect(isValidIpMatch(value)).toBe(true)
+    })
+
+    test.each(['core-router', '10.0.*', '10.0.0.300', 'fe80::1%eth0', '10.0.0.1%5', 'fe80::*'])('rejects %s', (value) => {
+      expect(isValidIpMatch(value)).toBe(false)
+    })
   })
 
   describe('isIplikePattern', () => {
@@ -193,6 +208,13 @@ describe('Nodes queryStringParser test', () => {
       ['rejects exact IPv6, no * — handled by isIP() not isIplikePattern', '2001:db8::1', false],
       ['rejects invalid hex group gggg (g is not hex)', '2001:db8:gggg:*:*:*:*:*', false],
       ['rejects 9 groups (too many)', '2001:db8:*:*:*:*:*:*:extra', false],
+      // the server refuses these: no address can match them
+      ['rejects 192.168.* (too few octets)', '192.168.*', false],
+      ['rejects fe80:* (too few groups)', 'fe80:*', false],
+      ['rejects 10.0.300.* (octet above 255)', '10.0.300.*', false],
+      ['rejects 10.0.0.5-1 (reversed range)', '10.0.0.5-1', false],
+      ['rejects 2001:db8:f-a:*:*:*:*:* (reversed hex range)', '2001:db8:f-a:*:*:*:*:*', false],
+      ['accepts 10.0.0.1-300 (some address matches)', '10.0.0.1-300', true],
       ['rejects cross-octet range notation (not valid iplike)', '10.0.0.1-10.0.0.255', false]
     ]) (
       'isIplikePattern: %s',

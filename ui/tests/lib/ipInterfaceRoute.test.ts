@@ -67,7 +67,7 @@ describe('ipInterfaceRoute', () => {
     expect(router.currentRoute.value.params.ip).toBe('10.0.0.44')
   })
 
-  // The server builds this URL (ElementConstants.ipInterfaceUri, NodeResourceType.ipInterfaceLink),
+  // The server builds this URL (WebUiUrls.ipInterfaceUri, which ElementConstants hands on to),
   // for the legacy interface.jsp redirect and for JSP and Java links: the route must read it back.
   it('reads the URL the server builds for a scoped IPv6 address', async () => {
     const router = makeRouter()

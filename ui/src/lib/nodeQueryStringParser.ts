@@ -146,15 +146,24 @@ export const parseFlows = (queryObject: any): FlowFilter[] => {
   return []
 }
 
+// Whether some value up to `max` matches a well-formed iplike segment: one of its numbers or ranges, or *.
+const segmentCanMatch = (segment: string, radix: number, max: number): boolean =>
+  segment === '*' || segment.split(',').some((part) => {
+    const bounds = part.split('-').map(n => parseInt(n, radix))
+
+    return bounds[0] <= max && bounds[0] <= bounds[bounds.length - 1]
+  })
+
 /**
  * Returns true if value looks like an IPv4 or IPv6 iplike pattern (wildcard, range, or list).
  *
- * IPv4: 1-4 dot-separated segments, each being * | N | N-M | N,M | N-M,P-Q,...
+ * IPv4: 4 dot-separated segments, each being * | N | N-M | N,M | N-M,P-Q,...
  *   Examples: 192.168.1.*, 10.9.1-3.*, 10.0.0.1-255, 192.168.0,1,2.*
- * IPv6: 1-8 colon-separated hextets, each being * | H | H-H | H,H,...  (hex values)
+ * IPv6: 8 colon-separated hextets, each being * | H | H-H | H,H,...  (hex values)
  *   Examples: 2001:db8:*:*:*:*:*:*, fe80:*:*:*:*:*:*:*, 2001:0-ffff:*:*:*:*:*:*
  *
- * Returns false for plain exact IPs (use isIP() for those) and for garbage.
+ * Returns false for plain exact IPs (use isIP() for those), for garbage, and for a pattern with a segment
+ * that no value can match, such as 300 or 5-1: the server answers those with 400.
  * Compressed IPv6 notation (::) is not supported in patterns — only in exact addresses.
  * Ranges are per-segment only; cross-segment notation like 10.0.0.1-10.0.0.255 is invalid.
  */
@@ -168,19 +177,25 @@ export const isIplikePattern = (value: string): boolean => {
   if (v.includes('.')) {
     // IPv4: each octet is * | N | N-M | list of those
     const seg = '(\\*|\\d+(?:-\\d+)?(?:,\\d+(?:-\\d+)?)*)'
-    return new RegExp(`^${seg}(\\.${seg}){0,3}$`).test(v)
+    return new RegExp(`^${seg}(\\.${seg}){3}$`).test(v) && v.split('.').every(s => segmentCanMatch(s, 10, 255))
   }
   if (v.includes(':')) {
     // IPv6: each hextet is * | H | H-H | list of those (hex digits only)
     const seg = '(\\*|[0-9a-fA-F]{1,4}(?:-[0-9a-fA-F]{1,4})?(?:,[0-9a-fA-F]{1,4}(?:-[0-9a-fA-F]{1,4})?)*)'
-    return new RegExp(`^${seg}(:${seg}){0,7}$`).test(v)
+    return new RegExp(`^${seg}(:${seg}){7}$`).test(v) && v.split(':').every(s => segmentCanMatch(s, 16, 0xffff))
   }
   return false
 }
 
+// Whether the server takes this as an IP match: an address or an IPLIKE pattern, an IPv6 one optionally
+// with a numeric scope. It answers anything else with 400.
+export const isValidIpMatch = (ipMatch: string): boolean => {
+  const address = ipMatch.includes(':') ? ipMatch.replace(/%[1-9]\d{0,8}$/, '') : ipMatch
+  return !address.includes('%') && (isIP(address) || isIplikePattern(address))
+}
+
 /**
- * Parses an IP address or iplike pattern from a URL query object.
- * Accepts exact IPv4/IPv6 addresses and IPv4 iplike wildcard patterns like 192.168.1.*.
+ * Parses an IP address or iplike pattern from a URL query object. Accepts what isValidIpMatch does.
  * Priority: `iplike` param over `ipAddress` param.
  */
 export const parseIplike = (queryObject: any) => {
@@ -190,7 +205,7 @@ export const parseIplike = (queryObject: any) => {
     return null
   }
 
-  if (isIP(ip) || isIplikePattern(ip)) {
+  if (isValidIpMatch(ip)) {
     return ip
   }
 

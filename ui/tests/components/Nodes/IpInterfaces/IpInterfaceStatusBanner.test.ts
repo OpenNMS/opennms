@@ -45,7 +45,7 @@ const deferred = <T>() => {
 }
 
 const mountBanner = (props: Record<string, unknown> = {}) =>
-  mount(IpInterfaceStatusBanner, { props: { nodeId: '5', ipAddress: 'fe80::1%5', isManaged: 'M', ...props }})
+  mount(IpInterfaceStatusBanner, { props: { interfaceId: '77', isManaged: 'M', ...props }})
 
 const message = (wrapper: ReturnType<typeof mountBanner>) => wrapper.get('[data-test="ip-interface-status"]').text()
 
@@ -54,12 +54,12 @@ describe('IpInterfaceStatusBanner.vue', () => {
     vi.clearAllMocks()
   })
 
-  it('asks for the stored scoped address', async () => {
+  it('asks for the services by interface id', async () => {
     getServices.mockResolvedValue(ok([]))
     mountBanner()
     await flushPromises()
 
-    expect(getServices).toHaveBeenCalledWith('5', 'fe80::1%5')
+    expect(getServices).toHaveBeenCalledWith('77')
   })
 
   it('shows the services\' state, tinted by it', async () => {
@@ -87,13 +87,13 @@ describe('IpInterfaceStatusBanner.vue', () => {
     expect(wrapper.get('[data-test="ip-interface-status-icon"]').attributes('data-status')).toBe('up')
   })
 
-  it('drops a late answer for the previous address', async () => {
+  it('drops a late answer for the previous interface', async () => {
     const first = deferred<ReturnType<typeof ok>>()
     getServices.mockReturnValueOnce(first.promise as any)
     getServices.mockResolvedValueOnce(ok([{ name: 'SNMP', down: false }]))
-    const wrapper = mountBanner({ ipAddress: '10.0.0.1' })
+    const wrapper = mountBanner({ interfaceId: '77' })
 
-    await wrapper.setProps({ ipAddress: '10.0.0.2' })
+    await wrapper.setProps({ interfaceId: '78' })
     await flushPromises()
     first.resolve(ok([{ name: 'ICMP', down: true }]))
     await flushPromises()

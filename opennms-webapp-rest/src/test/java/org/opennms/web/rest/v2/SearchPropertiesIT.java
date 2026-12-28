@@ -108,6 +108,12 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
     }
 
     @Test
+    public void testNodeIpInterfaceSearchProperties() throws Exception {
+        // Filters only: the query is distinct(), which can't sort by a joined property (NMS-7830)
+        testAllSearchParameters("/nodes/1/ipinterfaces", SearchProperties.IP_INTERFACE_SERVICE_PROPERTIES, false);
+    }
+
+    @Test
     public void testNodesSearchProperties() throws Exception {
         testAllSearchParameters("/nodes", SearchProperties.NODE_SERVICE_PROPERTIES);
     }
@@ -123,6 +129,10 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
     }
 
     protected void testAllSearchParameters(String url, Set<SearchProperty> properties) throws Exception {
+        testAllSearchParameters(url, properties, true);
+    }
+
+    protected void testAllSearchParameters(String url, Set<SearchProperty> properties, boolean testOrderBy) throws Exception {
         for (SearchProperty prop : properties) {
             System.err.println("Testing " + prop.getId());
             switch(prop.type) {
@@ -156,7 +166,7 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
             default:
                 throw new IllegalArgumentException();
             }
-            if (prop.orderBy) {
+            if (testOrderBy && prop.orderBy) {
                 sendRequest(GET, url, parseParamData("orderBy=" + prop.getId()), 204);
             }
         }

@@ -71,8 +71,7 @@
           :baseHref="baseHref"
         />
         <IpInterfaceStatusBanner
-          :nodeId="nodeId"
-          :ipAddress="shown.ipAddress"
+          :interfaceId="String(shown.id)"
           :isManaged="shown.isManaged"
         />
         <div class="onms-row">

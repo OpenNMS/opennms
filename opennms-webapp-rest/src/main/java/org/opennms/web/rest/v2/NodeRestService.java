@@ -61,12 +61,13 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.apache.cxf.jaxrs.ext.search.ConditionType;
 import org.apache.cxf.jaxrs.ext.search.SearchBean;
 import org.apache.cxf.jaxrs.ext.search.SearchContext;
 import org.opennms.core.config.api.JaxbListWrapper;
 import org.opennms.core.criteria.Alias.JoinType;
+import org.opennms.core.criteria.Criteria;
 import org.opennms.core.criteria.CriteriaBuilder;
-import org.opennms.core.utils.IplikeSqlTranslator;
 import org.opennms.core.criteria.restrictions.Restrictions;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.api.AlarmDao;
@@ -92,6 +93,7 @@ import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
+import org.opennms.web.rest.support.NodeInterfaceFilter;
 import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
@@ -195,7 +197,7 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
         builder.alias("assetRecord", Aliases.assetRecord.toString(), JoinType.LEFT_JOIN);
         // Add this alias via a CriteriaBehavior so that we can specify a join condition
         //builder.alias("categories", Aliases.category.toString(), JoinType.LEFT_JOIN);
-        // Add this alias via a CriteriaBehavior so that we can specify a join condition
+        // Not joined: NodeInterfaceFilter filters on the interfaces in a subquery
         //builder.alias("ipInterfaces", Aliases.ipInterface.toString(), JoinType.LEFT_JOIN);
         builder.alias("location", Aliases.location.toString(), JoinType.LEFT_JOIN);
         // Add this alias via a CriteriaBehavior so that we can specify a join condition
@@ -250,6 +252,13 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
     }
 
     @Override
+    protected Criteria getCriteria(final UriInfo uriInfo, final SearchContext searchContext) {
+        final Criteria criteria = super.getCriteria(uriInfo, searchContext);
+        NodeInterfaceFilter.combineTerms(criteria);
+        return criteria;
+    }
+
+    @Override
     protected Map<String,CriteriaBehavior<?>> getCriteriaBehaviors() {
         Map<String,CriteriaBehavior<?>> map = new HashMap<>();
 
@@ -269,29 +278,8 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
         }
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
 
-        // Use join conditions for one-to-many aliases
-        for (Map.Entry<String,CriteriaBehavior<?>> entry : CriteriaBehaviors.IP_INTERFACE_BEHAVIORS.entrySet()) {
-            map.put(Aliases.ipInterface.prop(entry.getKey()), new CriteriaBehavior(entry.getValue().getPropertyName(), entry.getValue().getConverter(), (b,v,c,w)-> {
-                b.alias(
-                    "ipInterfaces",
-                    Aliases.ipInterface.toString(),
-                    JoinType.LEFT_JOIN,
-                    Restrictions.or(Restrictions.eq(Aliases.ipInterface.prop(entry.getKey()), v), Restrictions.isNull(Aliases.ipInterface.prop(entry.getKey())))
-                );
-            }));
-        }
-        // Also add behaviors for the String properties (which is not normally necessary
-        // but is necessary here because they add BeforeVisit operations to add JOINs)
-        for (String prop : new String[] { "ipHostName", "isManaged" } ) {
-            map.put(Aliases.ipInterface.prop(prop), new CriteriaBehavior<>((String)null, String::new, (b,v,c,w)-> {
-                b.alias(
-                    "ipInterfaces",
-                    Aliases.ipInterface.toString(),
-                    JoinType.LEFT_JOIN,
-                    Restrictions.or(Restrictions.eq(Aliases.ipInterface.prop(prop), v), Restrictions.isNull(Aliases.ipInterface.prop(prop)))
-                );
-            }));
-        }
+        // Subqueries, as a node has many interfaces
+        map.putAll(NodeInterfaceFilter.behaviors());
 
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.location, CriteriaBehaviors.MONITORING_LOCATION_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.serviceType, CriteriaBehaviors.NODE_SERVICE_TYPE_BEHAVIORS));
@@ -353,40 +341,8 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
 
         // TODO: Figure out if it makes sense to search/orderBy on 2nd-level and greater JOINed properties
 
-        // iplike: PostgreSQL iplike() pattern filter over all IP interfaces of the node.
-        // Uses a SQL subquery because IpLikeCriteriaBehavior.b.iplike() only works against the
-        // root alias; the ipinterface table is a child association and cannot be aliased there.
-        // FIQL delivers '*' wildcards as '%' by the time the lambda fires — reverse with replaceAll().
-        CriteriaBehavior<?> iplikeBehavior = new CriteriaBehavior<>((String)null, String::new, (b, v, c, w) -> {
-            if (v == null) {
-                return;
-            }
-            final String pattern = ((String)v).replaceAll("%", "*");
-            // translatable patterns become native-inet range predicates the
-            // database answers through an expression index; the rest keep iplike()
-            final String nativePredicate = IplikeSqlTranslator.toSqlPredicate(pattern, "ipaddr");
-            final String match = nativePredicate != null ? nativePredicate : "iplike(ipaddr, ?)";
-            switch (c) {
-            case EQUALS:
-                if (nativePredicate != null) {
-                    b.sql("{alias}.nodeid in (select nodeid from ipinterface where " + match + ")");
-                } else {
-                    b.sql("{alias}.nodeid in (select nodeid from ipinterface where " + match + ")", pattern, Type.STRING);
-                }
-                break;
-            case NOT_EQUALS:
-                if (nativePredicate != null) {
-                    b.sql("{alias}.nodeid not in (select nodeid from ipinterface where " + match + ")");
-                } else {
-                    b.sql("{alias}.nodeid not in (select nodeid from ipinterface where " + match + ")", pattern, Type.STRING);
-                }
-                break;
-            default:
-                throw new IllegalArgumentException("Illegal condition type for iplike expression: " + c);
-            }
-        });
-        iplikeBehavior.setSkipPropertyByDefault(true);
-        map.put("iplike", iplikeBehavior);
+        // iplike: a filter over the addresses of all of the node's IP interfaces
+        map.put("iplike", NodeInterfaceFilter.iplikeBehavior());
 
         // maclike: case-insensitive partial match on SNMP interface physical (MAC) address.
         // Mirrors the legacy node-list MAC-like search — colons and dashes are stripped,
