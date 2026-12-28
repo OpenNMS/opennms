@@ -20,14 +20,12 @@
 /// License.
 ///
 
-import { RouteLocationRaw } from 'vue-router'
+import { compactLinkGroups, DetailsLinkGroup } from '@/components/Nodes/detailsLinkGroups'
 import { NO_ADDRESS } from '@/components/Nodes/utils'
 import { eventListLink } from '@/lib/linkUtils'
 import { graphsLocation } from '@/lib/resourceGraphLinks'
 
-// The IP Interface page's menus, in the style of the node's (nodeActionLinks.ts): groups of named
-// items, each a legacy page (`link`, relative to baseHref), a Vue page (`to`), or neither, for the
-// page to handle itself (Info, Delete).
+// The IP Interface page's menus. Info and Delete have no target: the page handles them itself.
 
 export const IP_INTERFACE_INFO_ITEM = 'info'
 export const IP_INTERFACE_DELETE_ITEM = 'delete'
@@ -48,24 +46,12 @@ export interface IpInterfaceLinkContext {
   snmpResourceId?: string
 }
 
-export interface IpInterfaceLinkItem {
-  name: string
-  label: string
-  link?: string
-  to?: RouteLocationRaw
-}
-
-export interface IpInterfaceLinkGroup {
-  label: string
-  items: IpInterfaceLinkItem[]
-}
-
 /** The page's menus, in order, each with only the items this interface has; empty groups dropped. */
-export const createIpInterfaceLinkGroups = (context: IpInterfaceLinkContext): IpInterfaceLinkGroup[] => {
+export const createIpInterfaceLinkGroups = (context: IpInterfaceLinkContext): DetailsLinkGroup[] => {
   const { nodeId, ipAddress, ifIndex, isAdmin, responseTimeResourceId, snmpResourceId } = context
   const ip = encodeURIComponent(ipAddress)
 
-  const groups: { label: string, items: (IpInterfaceLinkItem | false)[] }[] = [
+  return compactLinkGroups([
     {
       label: 'Inventory',
       items: [
@@ -112,9 +98,5 @@ export const createIpInterfaceLinkGroups = (context: IpInterfaceLinkContext): Ip
         ]
         : []
     }
-  ]
-
-  return groups
-    .map(group => ({ label: group.label, items: group.items.filter((item): item is IpInterfaceLinkItem => !!item) }))
-    .filter(group => group.items.length > 0)
+  ])
 }

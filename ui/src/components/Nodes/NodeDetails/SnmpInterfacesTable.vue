@@ -74,9 +74,9 @@
               :icon="ViewDetails"
               iconSize="1.25rem"
               :tooltip="snmpInterfaceFlowGraphsTooltip(data)"
-              :disabled="pendingFlowsIfIndex === data.ifIndex"
+              :disabled="pendingIfIndex === data.ifIndex"
               data-test="flows-button"
-              @click="openFlowGraphs(data)"
+              @click="openFlowGraphs(nodeId, data.ifIndex)"
             />
           </span>
         </template>
@@ -90,19 +90,16 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { OnmsColumn, OnmsIconButton, OnmsSearchInput, OnmsTable, OnmsTag, type OnmsTablePageEvent, type OnmsTagSeverity } from '@opennms/onms-ui'
 import ViewDetails from '@opennms/onms-ui/icons/action/ViewDetails.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { snmpInterfaceLink } from '@/lib/linkUtils'
-import { getFlowGraphUrl } from '@/services/flowService'
-import { flowGraphsHash } from '@/lib/flowGraphs'
-import useSnackbar from '@/composables/useSnackbar'
 import { useDebouncedSearch } from './hooks/useDebouncedSearch'
 import { useDelayedLoading } from '@/components/Nodes/hooks/useDelayedLoading'
 import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
+import { useOpenFlowGraphs } from '@/components/Nodes/hooks/useOpenFlowGraphs'
 import {
   formatIfSpeed,
   matchesSearchTerm,
@@ -121,9 +118,8 @@ const props = withDefaults(defineProps<{
 }>(), { active: true })
 
 const menuStore = useMenuStore()
-const router = useRouter()
 const nodeStore = useNodeStore()
-const { showSnackBar } = useSnackbar()
+const { pendingIfIndex, openFlowGraphs } = useOpenFlowGraphs()
 
 const nodeId = useActiveNodeId()
 const baseHref = computed(() => menuStore.mainMenu.baseHref)
@@ -197,65 +193,6 @@ const fetchInterfaces = async () => {
   }
 }
 
-// Resolving a flow graph URL is one request per interface, and the server runs a flow count for
-// each one, so the URLs are fetched when a user asks for one rather than for every row up front.
-// Nothing is kept afterwards: this is the whole of the flows state.
-const pendingFlowsIfIndex = ref<number | undefined>(undefined)
-
-// The button opens the external tool when the server has a flowGraphUrl (Grafana, typically),
-// and the Flow Graphs page of this UI when it has none, which is the default.
-const openFlowGraphs = async (row: { ifIndex: number }) => {
-  if (pendingFlowsIfIndex.value !== undefined) {
-    return
-  }
-
-  // Opened here rather than once the URL arrives: by then the click that authorised it has
-  // expired and the browser blocks the tab. Deliberately without 'noopener', which would sever
-  // the handle needed to navigate it (window.open returns null with that flag) -- the opener is
-  // dropped below instead, while the tab is still about:blank and same-origin.
-  const tab = window.open('', '_blank')
-
-  if (tab) {
-    tab.opener = null
-  }
-
-  pendingFlowsIfIndex.value = row.ifIndex
-
-  try {
-    const url = await getFlowGraphUrl(nodeId.value, row.ifIndex)
-
-    if (!url) {
-      const hash = flowGraphsHash(nodeId.value, row.ifIndex)
-
-      // With no tab (the browser blocked it), the page opens in this one: it is a page of this
-      // UI, so the router can go there.
-      if (tab) {
-        tab.location.href = `${baseHref.value}ui/index.html${hash}`
-      } else {
-        router.push(hash.slice(1))
-      }
-
-      return
-    }
-
-    if (!tab) {
-      showSnackBar({
-        msg: 'The browser blocked the new tab. Allow pop-ups for this site to open flow graphs.',
-        error: true
-      })
-      return
-    }
-
-    // An absolute URL into a separate tool (Grafana, typically), not an OpenNMS page.
-    tab.location.href = url
-  } catch {
-    tab?.close()
-    showSnackBar({ msg: 'Could not look up the flow graph URL.', error: true })
-  } finally {
-    pendingFlowsIfIndex.value = undefined
-  }
-}
-
 const onPage = (event: OnmsTablePageEvent) => {
   first.value = event.first
   pageSize.value = event.rows
@@ -287,7 +224,7 @@ watch(nodeId, () => {
 
 watch([() => props.active, nodeId], fetchInterfacesIfShown, { immediate: true })
 
-defineExpose({ onPage, openFlowGraphs })
+defineExpose({ onPage })
 </script>
 
 <style lang="scss" scoped>

@@ -1,23 +1,23 @@
 <template>
-  <div class="ip-interface-lookup">
+  <div>
     <OnmsMessage
       :severity="failed ? 'error' : 'warn'"
-      data-test="ip-interface-lookup-message"
+      :data-test="`${testId}-lookup-message`"
     >
       <strong>{{ heading }}</strong>
       <div>{{ detail }}</div>
     </OnmsMessage>
-    <p class="ip-interface-lookup-actions">
+    <p class="interface-lookup-actions">
       <OnmsButton
         v-if="failed"
         label="Try Again"
-        data-test="ip-interface-retry"
+        :data-test="`${testId}-retry`"
         @click="emit('retry')"
       />
       <router-link
         v-if="nodeId"
         :to="nodeDetailsRoute(nodeId)"
-        data-test="ip-interface-node-link"
+        :data-test="`${testId}-node-link`"
       >Back to node {{ nodeLabel || nodeId }}</router-link>
     </p>
   </div>
@@ -27,11 +27,13 @@
 import { OnmsButton, OnmsMessage } from '@opennms/onms-ui'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 
-// Why the IP Interface page has no interface to show, with a way on: again after a failure, and
+// Why an interface page has no interface to show, with a way on: again after a failure, and
 // back to the node when there is one.
 withDefaults(defineProps<{
   heading: string
   detail: string
+  /** Starts the data-test values, which each page has its own of: 'ip-interface' gives 'ip-interface-retry'. */
+  testId: string
   /** A failure worth retrying, rather than an answer. */
   failed?: boolean
   nodeId?: string
@@ -46,7 +48,7 @@ const emit = defineEmits<{ retry: [] }>()
 </script>
 
 <style lang="scss" scoped>
-.ip-interface-lookup-actions {
+.interface-lookup-actions {
   display: flex;
   align-items: center;
   gap: 1rem;

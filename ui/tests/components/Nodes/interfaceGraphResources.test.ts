@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { findInterfaceGraphResources } from '@/components/Nodes/IpInterfaces/interfaceGraphResources'
+import { findInterfaceGraphResources } from '@/components/Nodes/interfaceGraphResources'
 import { GraphResource, NodeGraphResources } from '@/types'
 import { describe, expect, it } from 'vitest'
 
@@ -87,6 +87,11 @@ describe('findInterfaceGraphResources', () => {
     ])
 
     expect(findInterfaceGraphResources(noGraphs, '10.0.0.1', 2)).toEqual({})
+  })
+
+  // An SNMP interface may have no IP address at all.
+  it('finds only the SNMP resource without an address', () => {
+    expect(findInterfaceGraphResources(tree, undefined, 3)).toEqual({ snmpResourceId: 'node[FS:web-01].interfaceSnmp[eth1-0050568d5678]' })
   })
 
   it('finds nothing in a node with no children', () => {

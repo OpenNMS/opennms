@@ -24,8 +24,9 @@
       >
         Loading interface {{ address }}…
       </p>
-      <IpInterfaceLookupMessage
+      <InterfaceLookupMessage
         v-else-if="!shown"
+        testId="ip-interface"
         :heading="lookupMessage.heading"
         :detail="lookupMessage.detail"
         :failed="state === 'error'"
@@ -52,12 +53,13 @@
               <IpInterfaceBadges :ipInterface="shown" />
             </template>
             <template #menus="{ availableWidth }">
-              <IpInterfaceLinks
+              <DetailsLinks
                 :availableWidth="availableWidth"
                 :baseHref="baseHref"
-                :context="linkContext"
-                @info="nodeStore.setIpInterfaceInfoExpanded(true)"
-                @delete="onDelete"
+                :groups="linkGroups"
+                label="Interface links"
+                data-test="ip-interface-links"
+                @action="onLinkAction"
               />
             </template>
           </DetailsSummaryRow>
@@ -119,7 +121,9 @@ import { OnmsIconButton } from '@opennms/onms-ui'
 import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
 import ExpandLess from '@opennms/onms-ui/icons/navigation/ExpandLess.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
+import DetailsLinks from '@/components/Nodes/DetailsLinks.vue'
 import DetailsSummaryRow from '@/components/Nodes/DetailsSummaryRow.vue'
+import InterfaceLookupMessage from '@/components/Nodes/InterfaceLookupMessage.vue'
 import NodeLookupMessage from '@/components/Nodes/NodeLookupMessage.vue'
 import EventsTable from '@/components/Nodes/EventsTable.vue'
 import OutagesTable from '@/components/Nodes/OutagesTable.vue'
@@ -127,11 +131,14 @@ import IpInterfaceAvailabilityPanel from '@/components/Nodes/IpInterfaces/IpInte
 import IpInterfaceBadges from '@/components/Nodes/IpInterfaces/IpInterfaceBadges.vue'
 import IpInterfaceDeleteDialog from '@/components/Nodes/IpInterfaces/IpInterfaceDeleteDialog.vue'
 import IpInterfaceInfoPanel from '@/components/Nodes/IpInterfaces/IpInterfaceInfoPanel.vue'
-import IpInterfaceLinks from '@/components/Nodes/IpInterfaces/IpInterfaceLinks.vue'
-import IpInterfaceLookupMessage from '@/components/Nodes/IpInterfaces/IpInterfaceLookupMessage.vue'
 import IpInterfaceStatusBanner from '@/components/Nodes/IpInterfaces/IpInterfaceStatusBanner.vue'
-import { IpInterfaceLinkContext } from '@/components/Nodes/IpInterfaces/ipInterfaceLinkGroups'
-import { findInterfaceGraphResources } from '@/components/Nodes/IpInterfaces/interfaceGraphResources'
+import { DetailsLinkGroup } from '@/components/Nodes/detailsLinkGroups'
+import { findInterfaceGraphResources } from '@/components/Nodes/interfaceGraphResources'
+import {
+  createIpInterfaceLinkGroups,
+  IP_INTERFACE_DELETE_ITEM,
+  IP_INTERFACE_INFO_ITEM
+} from '@/components/Nodes/IpInterfaces/ipInterfaceLinkGroups'
 import { useIpInterfaceDetails } from '@/components/Nodes/IpInterfaces/hooks/useIpInterfaceDetails'
 import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
 import { NO_ADDRESS, validIfIndex } from '@/components/Nodes/utils'
@@ -234,7 +241,7 @@ const interfaceGraphs = computed(() => {
     : {}
 })
 
-const linkContext = computed<IpInterfaceLinkContext>(() => ({
+const linkGroups = computed<DetailsLinkGroup[]>(() => createIpInterfaceLinkGroups({
   nodeId: nodeId.value,
   ipAddress: address.value,
   ifIndex: ifIndex.value,
@@ -318,6 +325,15 @@ const onDeleteConfirmed = async () => {
   // Without a count (it failed) the page goes to Node Details, which says "Node not found" if this
   // was in fact the last interface: the dialog warned that it might be.
   router.push(target.lastInterface === 'yes' ? { name: 'Nodes' } : nodeDetailsRoute(targetNodeId))
+}
+
+// The menu items that are this page's own.
+const onLinkAction = (name: string) => {
+  if (name === IP_INTERFACE_INFO_ITEM) {
+    nodeStore.setIpInterfaceInfoExpanded(true)
+  } else if (name === IP_INTERFACE_DELETE_ITEM) {
+    onDelete()
+  }
 }
 
 usePageTitle(() => (pageState.value === 'node' && shown.value ? shown.value.ipAddress : null))

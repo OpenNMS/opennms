@@ -2,8 +2,9 @@
   <div class="onms-ip-interface-lookup">
     <PageHeader title="IP Interface" />
     <p v-if="state === 'loading'">Looking up IP interface {{ ipInterfaceId }}…</p>
-    <IpInterfaceLookupMessage
+    <InterfaceLookupMessage
       v-else
+      testId="ip-interface"
       :heading="message.heading"
       :detail="message.detail"
       :failed="state === 'error'"
@@ -17,7 +18,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { until } from '@vueuse/core'
 import PageHeader from '@/components/Layout/PageHeader.vue'
-import IpInterfaceLookupMessage from '@/components/Nodes/IpInterfaces/IpInterfaceLookupMessage.vue'
+import InterfaceLookupMessage from '@/components/Nodes/InterfaceLookupMessage.vue'
 import { noAddressIfIndex } from '@/components/Nodes/utils'
 import { parsePositiveIntegerId } from '@/lib/ids'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'

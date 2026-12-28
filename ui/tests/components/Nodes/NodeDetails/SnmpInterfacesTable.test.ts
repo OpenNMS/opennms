@@ -34,17 +34,8 @@ import { useRoute } from 'vue-router'
 
 const mockNodeId = '42'
 
-// Hoisted: vi.mock is lifted above these declarations, and useSnackbar is pulled in at module
-// init by services/index, so a plain const would be read before it exists.
-const { showSnackBar, getFlowGraphUrl, routerPush } = vi.hoisted(() => ({
-  routerPush: vi.fn(),
-  showSnackBar: vi.fn(),
-  getFlowGraphUrl: vi.fn()
-}))
-
-vi.mock('@/composables/useSnackbar', () => ({
-  default: () => ({ showSnackBar, hideSnackbar: vi.fn() })
-}))
+// Hoisted: vi.mock is lifted above this declaration, so a plain const would be read before it exists.
+const { getFlowGraphUrl } = vi.hoisted(() => ({ getFlowGraphUrl: vi.fn() }))
 
 vi.mock('@/services/flowService', async importOriginal => ({
   ...await importOriginal<typeof import('@/services/flowService')>(),
@@ -57,7 +48,7 @@ vi.mock('vue-router', async () => {
   const { reactive } = await import('vue')
   const route = reactive({ params: { id: '42' }})
 
-  return { useRoute: () => route, useRouter: () => ({ push: routerPush }) }
+  return { useRoute: () => route, useRouter: () => ({ push: vi.fn() }) }
 })
 
 describe('SnmpInterfacesTable.vue', () => {
@@ -794,13 +785,12 @@ describe('SnmpInterfacesTable.vue', () => {
         .toBe('View Egress flow graphs.')
     })
 
+    // What the button does with the answer is useOpenFlowGraphs' own.
     describe('opening the graphs', () => {
-      let tab: { location: { href: string }, close: ReturnType<typeof vi.fn>, opener: unknown }
+      const flowsButton = () => wrapper.find('[data-test="flows-button"]')
 
       beforeEach(async () => {
-        tab = { location: { href: '' }, close: vi.fn(), opener: {}}
-        vi.stubGlobal('open', vi.fn().mockReturnValue(tab))
-        showSnackBar.mockClear()
+        vi.stubGlobal('open', vi.fn().mockReturnValue({ location: { href: '' }, close: vi.fn(), opener: {}}))
         getFlowGraphUrl.mockReset()
         await mountRow({ hasIngressFlows: true, hasEgressFlows: true })
       })
@@ -809,100 +799,30 @@ describe('SnmpInterfacesTable.vue', () => {
         vi.unstubAllGlobals()
       })
 
-      const click = async () => {
-        await wrapper.find('[data-test="flows-button"]').trigger('click')
-        await flushPromises()
-      }
-
       // Resolved for the row that was clicked, on the node currently being shown.
       it('asks for the URL of that interface only when clicked', async () => {
         getFlowGraphUrl.mockResolvedValue('https://grafana:3000/d/flows?node=42&interface=14')
 
         expect(getFlowGraphUrl).not.toHaveBeenCalled()
 
-        await click()
+        await flowsButton().trigger('click')
+        await flushPromises()
 
         expect(getFlowGraphUrl).toHaveBeenCalledWith(mockNodeId, 14)
       })
 
-      // The tab is opened inside the click, before the await -- a tab opened afterwards is
-      // blocked, the user gesture having expired.
-      it('opens the tab on the click and navigates it once the URL arrives', async () => {
-        const url = 'https://grafana:3000/d/flows?node=42&interface=14'
-        getFlowGraphUrl.mockResolvedValue(url)
-
-        await click()
-
-        expect(window.open).toHaveBeenCalledWith('', '_blank')
-        expect(tab.opener).toBeNull()
-        expect(tab.location.href).toBe(url)
-        expect(tab.close).not.toHaveBeenCalled()
-      })
-
-      // flowGraphUrl is unset by default, and the endpoint then answers 204 with no body.
-      it('opens the Flow Graphs page of this UI for that interface when no flowGraphUrl is configured', async () => {
-        getFlowGraphUrl.mockResolvedValue('')
-
-        await click()
-
-        expect(tab.location.href).toBe(`/opennms/ui/index.html#/flowgraphs/${mockNodeId}?ifIndex=14`)
-        expect(tab.close).not.toHaveBeenCalled()
-        expect(showSnackBar).not.toHaveBeenCalled()
-      })
-
-      // The page is a route of this UI, so a blocked tab is not a dead end.
-      it('opens the Flow Graphs page in this tab when the new tab was blocked', async () => {
-        vi.stubGlobal('open', vi.fn().mockReturnValue(null))
-        routerPush.mockClear()
-        getFlowGraphUrl.mockResolvedValue('')
-
-        await click()
-
-        expect(routerPush).toHaveBeenCalledWith(`/flowgraphs/${mockNodeId}?ifIndex=14`)
-        expect(showSnackBar).not.toHaveBeenCalled()
-      })
-
-      // Distinct from the unconfigured case: the flows feature may be absent altogether.
-      it('reports a failed lookup and closes the tab', async () => {
-        getFlowGraphUrl.mockRejectedValue(new Error('404'))
-
-        await click()
-
-        expect(tab.close).toHaveBeenCalled()
-        expect(showSnackBar).toHaveBeenCalledWith({
-          msg: 'Could not look up the flow graph URL.',
-          error: true
-        })
-      })
-
-      // Nothing at all happens otherwise: the blank tab never appeared to explain itself.
-      it('reports a blocked pop-up', async () => {
-        vi.stubGlobal('open', vi.fn().mockReturnValue(null))
-        getFlowGraphUrl.mockResolvedValue('https://grafana:3000/d/flows')
-
-        await click()
-
-        expect(showSnackBar).toHaveBeenCalledWith({
-          msg: 'The browser blocked the new tab. Allow pop-ups for this site to open flow graphs.',
-          error: true
-        })
-      })
-
-      // A second click while the first is in flight would open a second tab.
-      it('ignores a click while a lookup is already running', async () => {
+      it('disables the button while its lookup is running', async () => {
         let resolve: (url: string) => void = () => undefined
         getFlowGraphUrl.mockReturnValue(new Promise<string>((r) => {
           resolve = r
         }))
 
-        await wrapper.find('[data-test="flows-button"]').trigger('click')
-        await nextTick()
-        await wrapper.find('[data-test="flows-button"]').trigger('click')
-
-        expect(getFlowGraphUrl).toHaveBeenCalledTimes(1)
+        await flowsButton().trigger('click')
+        expect(flowsButton().attributes('disabled')).toBeDefined()
 
         resolve('https://grafana:3000/d/flows')
         await flushPromises()
+        expect(flowsButton().attributes('disabled')).toBeUndefined()
       })
     })
   })

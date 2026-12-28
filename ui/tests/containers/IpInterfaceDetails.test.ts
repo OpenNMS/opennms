@@ -21,6 +21,7 @@
 ///
 
 import IpInterfaceDetails from '@/containers/IpInterfaceDetails.vue'
+import { createIpInterfaceLinkGroups, IpInterfaceLinkContext } from '@/components/Nodes/IpInterfaces/ipInterfaceLinkGroups'
 import { pageItemName } from '@/composables/usePageTitle'
 import { IP_INTERFACE_PATH, IP_INTERFACE_ROUTE_NAME, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import API from '@/services'
@@ -64,7 +65,7 @@ const stub = (name: string, props: string[]) => ({ name, props, template: `<div 
 
 const STUBS = {
   IpInterfaceBadges: stub('IpInterfaceBadges', ['ipInterface']),
-  IpInterfaceLinks: stub('IpInterfaceLinks', ['baseHref', 'context', 'availableWidth']),
+  DetailsLinks: stub('DetailsLinks', ['baseHref', 'groups', 'availableWidth', 'label']),
   IpInterfaceInfoPanel: stub('IpInterfaceInfoPanel', ['node', 'ipInterface', 'baseHref']),
   IpInterfaceStatusBanner: stub('IpInterfaceStatusBanner', ['interfaceId', 'isManaged']),
   IpInterfaceAvailabilityPanel: stub('IpInterfaceAvailabilityPanel', ['nodeId', 'ipAddress', 'baseHref']),
@@ -84,6 +85,10 @@ const ipInterface = (over: Record<string, unknown> = {}) => ({
   snmpPrimary: 'P',
   ...over
 }) as any
+
+// The menus of that interface, for an admin.
+const linkGroups = (over: Partial<IpInterfaceLinkContext> = {}) =>
+  createIpInterfaceLinkGroups({ nodeId: '5', ipAddress: '10.0.0.44', ifIndex: 3, isAdmin: true, ...over })
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void
@@ -145,18 +150,16 @@ describe('IpInterfaceDetails.vue', () => {
     const { wrapper } = await mountPage('/node/5/interface/10.0.0.44')
 
     expect(getGraphResources).toHaveBeenCalledWith('5')
-    expect(panel(wrapper, 'IpInterfaceLinks').props('context')).toMatchObject({
+    expect(panel(wrapper, 'DetailsLinks').props('groups')).toEqual(linkGroups({
       responseTimeResourceId: 'node[5].responseTime[10.0.0.44]',
       snmpResourceId: 'node[5].interfaceSnmp[eth0]'
-    })
+    }))
   })
 
   it('shows no Graphs menu when the lookup fails', async () => {
     const { wrapper } = await mountPage('/node/5/interface/10.0.0.44')
-    const context = panel(wrapper, 'IpInterfaceLinks').props('context')
 
-    expect(context.responseTimeResourceId).toBeUndefined()
-    expect(context.snmpResourceId).toBeUndefined()
+    expect(panel(wrapper, 'DetailsLinks').props('groups').map((group: any) => group.label)).toEqual(['Inventory', 'Monitoring', 'Admin'])
   })
 
   it('shows the interface page for a node and address', async () => {
@@ -172,7 +175,8 @@ describe('IpInterfaceDetails.vue', () => {
     expect(pageItemName.value).toBe('10.0.0.44')
 
     expect(panel(wrapper, 'IpInterfaceBadges').props('ipInterface').ipAddress).toBe('10.0.0.44')
-    expect(panel(wrapper, 'IpInterfaceLinks').props('context')).toMatchObject({ nodeId: '5', ipAddress: '10.0.0.44', ifIndex: 3, isAdmin: true })
+    expect(panel(wrapper, 'DetailsLinks').props()).toMatchObject({ baseHref: '/opennms/', label: 'Interface links', groups: linkGroups() })
+    expect(panel(wrapper, 'DetailsLinks').attributes('data-test')).toBe('ip-interface-links')
     expect(panel(wrapper, 'IpInterfaceStatusBanner').props()).toEqual({ interfaceId: '10', isManaged: 'M' })
     expect(panel(wrapper, 'IpInterfaceAvailabilityPanel').props()).toEqual({ nodeId: '5', ipAddress: '10.0.0.44', baseHref: '/opennms/' })
     expect(panel(wrapper, 'OutagesTable').props()).toEqual({ ipAddress: '10.0.0.44', title: 'Recent Outages' })
@@ -207,7 +211,7 @@ describe('IpInterfaceDetails.vue', () => {
     await router.push(ipInterfaceRoute(5, '10.0.0.45'))
     await flushPromises()
 
-    for (const name of ['IpInterfaceBadges', 'IpInterfaceLinks', 'IpInterfaceStatusBanner', 'IpInterfaceAvailabilityPanel', 'OutagesTable', 'EventsTable']) {
+    for (const name of ['IpInterfaceBadges', 'DetailsLinks', 'IpInterfaceStatusBanner', 'IpInterfaceAvailabilityPanel', 'OutagesTable', 'EventsTable']) {
       expect(panel(wrapper, name).exists()).toBe(false)
     }
     expect(wrapper.get('[data-test=page-title]').text()).toBe('Interface: 10.0.0.45')
@@ -227,7 +231,7 @@ describe('IpInterfaceDetails.vue', () => {
 
     nodeStore.setIpInterfaceInfoExpanded(false)
     await flushPromises()
-    panel(wrapper, 'IpInterfaceLinks').vm.$emit('info')
+    panel(wrapper, 'DetailsLinks').vm.$emit('action', 'info')
     await flushPromises()
     expect(panel(wrapper, 'IpInterfaceInfoPanel').exists()).toBe(true)
   })
@@ -312,7 +316,7 @@ describe('IpInterfaceDetails.vue', () => {
       getCount.mockResolvedValue(count === null ? { success: false, message: 'nope' } : { success: true, message: '', payload: count })
       const page = await mountPage('/node/5/interface/fe80::1%255')
       getInterface.mockClear()
-      panel(page.wrapper, 'IpInterfaceLinks').vm.$emit('delete')
+      panel(page.wrapper, 'DetailsLinks').vm.$emit('action', 'delete')
       await flushPromises()
 
       return page
@@ -387,7 +391,7 @@ describe('IpInterfaceDetails.vue', () => {
       const count = deferred<any>()
       getCount.mockReturnValue(count.promise)
       const { wrapper, router } = await mountPage('/node/5/interface/fe80::1%255')
-      panel(wrapper, 'IpInterfaceLinks').vm.$emit('delete')
+      panel(wrapper, 'DetailsLinks').vm.$emit('action', 'delete')
       await flushPromises()
 
       getInterface.mockResolvedValue({ kind: 'found', ipInterface: ipInterface({ ipAddress: '10.0.0.45' }) })
