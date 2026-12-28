@@ -137,7 +137,8 @@ public class IpAddressFilterCriteriaBehaviorTest {
     public void everyIpAddressPropertyTakesIplikePatterns() {
         for (final Set<SearchProperty> properties : List.of(SearchProperties.ALARM_SERVICE_PROPERTIES, SearchProperties.EVENT_SERVICE_PROPERTIES,
                 SearchProperties.IF_SERVICE_SERVICE_PROPERTIES, SearchProperties.IP_INTERFACE_SERVICE_PROPERTIES, SearchProperties.NODE_SERVICE_PROPERTIES,
-                SearchProperties.NOTIFICATION_SERVICE_PROPERTIES, SearchProperties.OUTAGE_SERVICE_PROPERTIES, SearchProperties.SNMP_INTERFACE_SERVICE_PROPERTIES)) {
+                SearchProperties.NOTIFICATION_SERVICE_PROPERTIES, SearchProperties.OUTAGE_SERVICE_PROPERTIES, SearchProperties.SNMP_INTERFACE_SERVICE_PROPERTIES,
+                SearchProperties.NODE_IP_INTERFACE_SERVICE_PROPERTIES, SearchProperties.NODE_SNMP_INTERFACE_SERVICE_PROPERTIES)) {
             for (final SearchProperty property : properties) {
                 assertEquals(property.getId(), property.type == SearchProperty.SearchPropertyType.IP_ADDRESS, property.iplike);
             }

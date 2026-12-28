@@ -249,6 +249,10 @@ WARNING: The bulk `PUT` and `DELETE` requests on a collection use the same `_s` 
 * On `/api/v2/nodes`, all `ipInterface` terms combined with AND apply to the same interface, and each node is returned and counted once. The ordering operators and a wildcard in `ipInterface.ipHostName` found nothing before. `!=` excludes a node when any of its interfaces has the value. Sorting by an `ipInterface` property worked only together with a filter on one, and is now always answered with `500`.
 * On `/api/v2/notifications`, the `ipInterface` properties never matched. Now they are those of the interface that the notification is for.
 * On `+/api/v2/nodes/{node}/ipinterfaces+`, a filter on `ipAddress`, `netMask`, or a service type, asset, category or location property was answered with `500`. Now these work, for the bulk `PUT` and `DELETE` requests too.
+* On `+/api/v2/nodes/{node}/snmpinterfaces+`, a filter on an `ipInterface`, asset, category or location property was answered with `500`. Now these work, for the bulk `PUT` and `DELETE` requests too, and `properties` lists them. `!=` excludes an SNMP interface when any of its IP interfaces has the value.
+* On `+/api/v2/nodes/{node}/snmpinterfaces+`, a `*` wildcard in `ifAlias`, `ifDescr`, `ifName` or `physAddr` now ignores case. A bulk `PUT` or `DELETE` request with one can select more interfaces than before.
+* On `+/api/v2/nodes/{node}/ipinterfaces/{ipAddress}/services+`, a filter on `ipInterface.ipAddress`, or on a node, asset, location or SNMP interface property such as `node.label`, was answered with `500`. Now these work, for the bulk `PUT` and `DELETE` requests too. The names are those of `/api/v2/ifservices`, and `properties` lists them. There is no category filter.
+* `+/api/v2/nodes/{node}/ipinterfaces/properties+` no longer lists joined properties as sortable. Sorting by them was answered with `500`, except by `node.id` and `snmpInterface.id`, which still work.
 
 === Node links point to the new node details page
 The `link` field of node resources in `/rest/resources` and `/rest/graphs`, and the `baseNodeUrl` field of `/api/v2/menu`, now point to `ui/index.html#/node/<node>`.

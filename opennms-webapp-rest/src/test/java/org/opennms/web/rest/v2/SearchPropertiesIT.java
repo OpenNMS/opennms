@@ -21,8 +21,13 @@
  */
 package org.opennms.web.rest.v2;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+
 import java.util.Set;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -109,8 +114,17 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
 
     @Test
     public void testNodeIpInterfaceSearchProperties() throws Exception {
-        // Filters only: the query is distinct(), which can't sort by a joined property (NMS-7830)
-        testAllSearchParameters("/nodes/1/ipinterfaces", SearchProperties.IP_INTERFACE_SERVICE_PROPERTIES, false);
+        testAllSearchParameters("/nodes/1/ipinterfaces", SearchProperties.NODE_IP_INTERFACE_SERVICE_PROPERTIES);
+        // No joined property is listed as sortable
+        final JSONArray listed = new JSONObject(sendRequest(GET, "/nodes/1/ipinterfaces/properties", parseParamData("limit=0"), 200))
+                .getJSONArray("searchProperty");
+        assertEquals(SearchProperties.NODE_IP_INTERFACE_SERVICE_PROPERTIES.size(), listed.length());
+        for (int i = 0; i < listed.length(); i++) {
+            final JSONObject property = listed.getJSONObject(i);
+            if (property.getString("id").contains(".")) {
+                assertFalse(property.getString("id"), property.getBoolean("orderBy"));
+            }
+        }
     }
 
     @Test
@@ -139,10 +153,6 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
     }
 
     protected void testAllSearchParameters(String url, Set<SearchProperty> properties) throws Exception {
-        testAllSearchParameters(url, properties, true);
-    }
-
-    protected void testAllSearchParameters(String url, Set<SearchProperty> properties, boolean testOrderBy) throws Exception {
         for (SearchProperty prop : properties) {
             System.err.println("Testing " + prop.getId());
             switch(prop.type) {
@@ -176,7 +186,7 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
             default:
                 throw new IllegalArgumentException();
             }
-            if (testOrderBy && prop.orderBy) {
+            if (prop.orderBy) {
                 sendRequest(GET, url, parseParamData("orderBy=" + prop.getId()), 204);
             }
         }

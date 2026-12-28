@@ -120,7 +120,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
 
     @Override
     protected Set<SearchProperty> getQueryProperties() {
-        return SearchProperties.IP_INTERFACE_SERVICE_PROPERTIES;
+        return SearchProperties.NODE_IP_INTERFACE_SERVICE_PROPERTIES;
     }
 
     @Override
@@ -331,8 +331,10 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     @Operation(
             summary = "Get IP interface search properties",
             description = """
-        List the properties that may appear in a `_s` expression or in `orderBy` for this resource. The
-        set spans the interface, its SNMP interface, its monitored services and the owning node.""",
+        List the properties that may appear in a `_s` expression for this resource. The set spans the
+        interface, its SNMP interface, its monitored services and the owning node. `orderBy` takes the
+        ones whose `orderBy` is true, which leaves out the joined properties, those with a `.` in
+        their id.""",
             operationId = "NodeIpInterfacesRestServiceGETIpInterfaceSearchProperties",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`. The property list does not depend on it.", example = "257"))
