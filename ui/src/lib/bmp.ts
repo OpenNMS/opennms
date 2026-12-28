@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { BmpPeer, BmpRouter } from '@/types/bmp'
+import { BmpPeer, BmpRoute, BmpRouter } from '@/types/bmp'
 
 const RIB_LABELS: Record<string, string> = {
   'adj-rib-in-pre-policy': 'Adj-RIB-In (pre-policy)',
@@ -33,6 +33,15 @@ const RIB_LABELS: Record<string, string> = {
 export const BMP_RIBS = Object.entries(RIB_LABELS).map(([value, label]) => ({ value, label }))
 
 export const ribLabel = (rib: string) => RIB_LABELS[rib] ?? rib
+
+const SAFI_LABELS: Record<string, string> = {
+  'labeled-unicast': 'labeled unicast',
+  vpn: 'VPN'
+}
+
+/** The RIB of a route, with its address family when that is not plain unicast. */
+export const routeRibLabel = (route: Pick<BmpRoute, 'rib' | 'safi'>) =>
+  !route.safi || route.safi === 'unicast' ? ribLabel(route.rib) : `${ribLabel(route.rib)}, ${SAFI_LABELS[route.safi] ?? route.safi}`
 
 export const routerLabel = (router: Pick<BmpRouter, 'nodeLabel' | 'name' | 'sourceAddress'>) =>
   router.nodeLabel || router.name || router.sourceAddress

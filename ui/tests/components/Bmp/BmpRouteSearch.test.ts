@@ -34,7 +34,7 @@ vi.mock('@/services/bmpService', () => ({
 
 const route = (prefix: string, extra: Partial<BmpRoute> = {}) => ({
   peerId: 7, peerAddress: '192.0.2.2', peerAsn: 65002, routerId: 1, routerName: 'border1', nodeId: null,
-  rib: 'adj-rib-in-pre-policy', distinguisher: null, prefix, pathId: 0, labels: null, updated: 1700000000000, withdrawn: null,
+  rib: 'adj-rib-in-pre-policy', safi: 'unicast', distinguisher: null, prefix, pathId: 0, labels: null, updated: 1700000000000, withdrawn: null,
   origin: 'igp', asPath: '65002 65010', asPathLength: 2, originAs: 65010, originAsName: 'EXAMPLE', nextHop: '192.0.2.2', med: null,
   localPref: 100, communities: null, extCommunities: null, largeCommunities: null, rpki: 'valid', ...extra
 } as BmpRoute)

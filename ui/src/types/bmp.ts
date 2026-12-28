@@ -92,6 +92,8 @@ export interface BmpRoute {
   routerName: string | null
   nodeId: number | null
   rib: string
+  /** The address family the route was sent in: unicast, labeled-unicast or vpn. */
+  safi: string
   distinguisher: string | null
   prefix: string
   pathId: number

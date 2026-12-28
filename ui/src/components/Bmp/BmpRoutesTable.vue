@@ -47,7 +47,7 @@
       field="rib"
       header="RIB"
     >
-      <template #body="{ data }">{{ ribLabel(data.rib) }}</template>
+      <template #body="{ data }">{{ routeRibLabel(data) }}</template>
     </OnmsColumn>
     <OnmsColumn
       field="nextHop"
@@ -101,7 +101,7 @@
 <script setup lang="ts">
 import { OnmsColumn, OnmsTable, OnmsTag } from '@opennms/onms-ui'
 
-import { asLabel, formatBmpTime, ribLabel } from '@/lib/bmp'
+import { asLabel, formatBmpTime, routeRibLabel } from '@/lib/bmp'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import { BmpRoute } from '@/types/bmp'
 

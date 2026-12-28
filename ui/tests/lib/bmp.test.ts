@@ -21,7 +21,7 @@
 ///
 
 import { describe, expect, it } from 'vitest'
-import { asLabel, bmpErrorMessage, peerLabel, ribLabel, routerLabel } from '@/lib/bmp'
+import { asLabel, bmpErrorMessage, peerLabel, ribLabel, routeRibLabel, routerLabel } from '@/lib/bmp'
 
 describe('bmp labels', () => {
   it('names a router by its node, then its own name, then its address', () => {
@@ -50,6 +50,8 @@ describe('bmp labels', () => {
     expect(ribLabel('adj-rib-out-post-policy')).toBe('Adj-RIB-Out (post-policy)')
     expect(ribLabel('loc-rib')).toBe('Loc-RIB')
     expect(ribLabel('7')).toBe('7')
+    expect(routeRibLabel({ rib: 'loc-rib', safi: 'unicast' })).toBe('Loc-RIB')
+    expect(routeRibLabel({ rib: 'loc-rib', safi: 'labeled-unicast' })).toBe('Loc-RIB, labeled unicast')
   })
 })
 
