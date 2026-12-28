@@ -21,13 +21,11 @@
  */
 package org.opennms.smoketest.ui;
 
-import static org.awaitility.Awaitility.await;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.TimeUnit;
 
 import javax.ws.rs.core.Response;
 
@@ -90,18 +88,6 @@ public class ResourceGraphsDeepLinkIT extends OpenNMSSeleniumIT {
         }
         // Leave nothing behind for the next test class.
         waitUntilNodeIsGone(CRITERIA);
-    }
-
-    /** The delete answers 202 and runs later, so poll (up to 30 s) until the node answers 404. */
-    private static void waitUntilNodeIsGone(final String nodeCriteria) {
-        final RestClient restClient = stack.opennms().getRestClient();
-        await().atMost(30, TimeUnit.SECONDS)
-                .pollInterval(500, TimeUnit.MILLISECONDS)
-                .until(() -> {
-                    try (Response response = restClient.getResponseForNode(nodeCriteria)) {
-                        return response.getStatus() == 404;
-                    }
-                });
     }
 
     private void openUi(final String path) {
