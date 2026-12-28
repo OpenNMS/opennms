@@ -43,13 +43,14 @@ import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.core.utils.IplikeSqlTranslator;
 
 /**
- * FIQL filters on a node by its IP interfaces. Each term is a subquery on the {@code ipinterface} table and
- * never a join, so a node is listed and counted once, however many of its interfaces match, and can still be
- * sorted by a joined property.
+ * FIQL filters on a node, or on an SNMP interface, by its IP interfaces. Each term is a subquery on the
+ * {@code ipinterface} table and never a join, so a node or SNMP interface is listed and counted once, however
+ * many of its IP interfaces match, and can still be sorted by a joined property.
  * <ul>
  * <li>Terms combined with AND apply to the same interface, once {@link #combineTerms} has run:
  * {@code ipInterface.ipAddress==10.0.0.1;ipInterface.ipHostName==router} needs one interface with both.</li>
- * <li>{@code !=} excludes a node that has any interface with the value, whatever the other terms are.</li>
+ * <li>{@code !=} excludes a node or SNMP interface that has any IP interface with the value, whatever the other
+ * terms are.</li>
  * <li>With a null value, {@code ==} needs an interface with no value, and {@code !=} one with a value.</li>
  * </ul>
  */
@@ -58,17 +59,26 @@ public final class NodeInterfaceFilter {
     private NodeInterfaceFilter() {
     }
 
-    /** The behaviors of the {@code ipInterface} properties, by query property. */
+    /** The behaviors of the {@code ipInterface} properties, by query property, for a query on nodes. */
     public static Map<String,CriteriaBehavior<?>> behaviors() {
+        return behaviors(Root.NODE);
+    }
+
+    /** As {@link #behaviors()}, for a query on SNMP interfaces. */
+    public static Map<String,CriteriaBehavior<?>> snmpInterfaceBehaviors() {
+        return behaviors(Root.SNMP_INTERFACE);
+    }
+
+    private static Map<String,CriteriaBehavior<?>> behaviors(final Root root) {
         final Map<String,CriteriaBehavior<?>> map = new HashMap<>();
         for (final CriteriaBehavior<?> behavior : List.of(
-                new AddressTerm("ipAddress", "ipaddr"),
-                new AddressTerm("netMask", "netmask"),
-                new ValueTerm("id", "id", Type.INTEGER, CriteriaValueConverters.INT_CONVERTER),
-                new ValueTerm("ipLastCapsdPoll", "iplastcapsdpoll", Type.TIMESTAMP, CriteriaValueConverters.DATE_CONVERTER),
-                new ValueTerm("snmpPrimary", "issnmpprimary", Type.STRING, CriteriaValueConverters.CHARACTER_CONVERTER.andThen(String::valueOf)),
-                new ValueTerm("ipHostName", "iphostname", Type.STRING, Function.identity()),
-                new ValueTerm("isManaged", "ismanaged", Type.STRING, Function.identity()))) {
+                new AddressTerm(root, "ipAddress", "ipaddr"),
+                new AddressTerm(root, "netMask", "netmask"),
+                new ValueTerm(root, "id", "id", Type.INTEGER, CriteriaValueConverters.INT_CONVERTER),
+                new ValueTerm(root, "ipLastCapsdPoll", "iplastcapsdpoll", Type.TIMESTAMP, CriteriaValueConverters.DATE_CONVERTER),
+                new ValueTerm(root, "snmpPrimary", "issnmpprimary", Type.STRING, CriteriaValueConverters.CHARACTER_CONVERTER.andThen(String::valueOf)),
+                new ValueTerm(root, "ipHostName", "iphostname", Type.STRING, Function.identity()),
+                new ValueTerm(root, "isManaged", "ismanaged", Type.STRING, Function.identity()))) {
             map.put(behavior.getPropertyName(), behavior);
         }
         return map;
@@ -87,7 +97,7 @@ public final class NodeInterfaceFilter {
                 throw IpAddressFilterCriteriaBehavior.badRequest("The 'iplike' filter takes only == and !=.");
             }
             final Condition condition = addressCondition("iplike", "ipaddr", (String) v, c, w);
-            b.sql(condition.nodeSql(c == ConditionType.NOT_EQUALS), condition.parameters, condition.types);
+            b.sql(Root.NODE.sql(condition, c == ConditionType.NOT_EQUALS), condition.parameters, condition.types);
         });
         behavior.setSkipPropertyByDefault(true);
         return behavior;
@@ -103,29 +113,29 @@ public final class NodeInterfaceFilter {
 
     private static List<Restriction> combineAll(final Collection<? extends Restriction> restrictions) {
         final List<Restriction> others = new ArrayList<>();
-        final List<Condition> conditions = new ArrayList<>();
-        addAll(restrictions, others, conditions);
-        if (!conditions.isEmpty()) {
-            others.add(new InterfaceRestriction(Condition.join(conditions, " and ")));
+        final List<InterfaceRestriction> terms = new ArrayList<>();
+        addAll(restrictions, others, terms);
+        if (!terms.isEmpty()) {
+            others.add(InterfaceRestriction.join(terms, " and "));
         }
         return others;
     }
 
-    private static void addAll(final Collection<? extends Restriction> restrictions, final List<Restriction> others, final List<Condition> conditions) {
+    private static void addAll(final Collection<? extends Restriction> restrictions, final List<Restriction> others, final List<InterfaceRestriction> terms) {
         for (final Restriction restriction : restrictions) {
             if (restriction instanceof AllRestriction all) {
-                addAll(all.getRestrictions(), others, conditions);
+                addAll(all.getRestrictions(), others, terms);
             } else if (restriction instanceof AnyRestriction any) {
-                add(combineAny(any), others, conditions);
+                add(combineAny(any), others, terms);
             } else {
-                add(restriction, others, conditions);
+                add(restriction, others, terms);
             }
         }
     }
 
-    private static void add(final Restriction restriction, final List<Restriction> others, final List<Condition> conditions) {
+    private static void add(final Restriction restriction, final List<Restriction> others, final List<InterfaceRestriction> terms) {
         if (restriction instanceof InterfaceRestriction term) {
-            conditions.add(term.m_condition);
+            terms.add(term);
         } else {
             others.add(restriction);
         }
@@ -139,8 +149,7 @@ public final class NodeInterfaceFilter {
             branches.add(combined.size() == 1 ? combined.get(0) : Restrictions.all(combined));
         }
         if (!branches.isEmpty() && branches.stream().allMatch(InterfaceRestriction.class::isInstance)) {
-            return new InterfaceRestriction(Condition.join(
-                    branches.stream().map(branch -> ((InterfaceRestriction) branch).m_condition).collect(Collectors.toList()), " or "));
+            return InterfaceRestriction.join(branches.stream().map(InterfaceRestriction.class::cast).collect(Collectors.toList()), " or ");
         }
         return Restrictions.any(branches.toArray(new Restriction[0]));
     }
@@ -166,7 +175,7 @@ public final class NodeInterfaceFilter {
         switch (c) {
         case EQUALS:
         case NOT_EQUALS:
-            // The subquery finds the value, and NOT_EQUALS excludes the nodes it finds
+            // The subquery finds the value, and NOT_EQUALS excludes the rows it finds
             return "=";
         case LESS_THAN:
             return "<";
@@ -207,27 +216,55 @@ public final class NodeInterfaceFilter {
                     conditions.stream().flatMap(condition -> Arrays.stream(condition.parameters)).toArray(),
                     conditions.stream().flatMap(condition -> Arrays.stream(condition.types)).toArray(Type[]::new));
         }
+    }
 
-        String nodeSql(final boolean exclude) {
-            return "{alias}.nodeid " + (exclude ? "not in" : "in") + " (select nodeid from ipinterface where " + sql + ")";
+    /** The entity a query lists, by its own column and the {@code ipinterface} column that refers to it. */
+    private enum Root {
+        NODE("nodeid", "nodeid", ""),
+        // An IP interface can have no SNMP interface, and a null in the subquery makes "not in" find nothing
+        SNMP_INTERFACE("id", "snmpinterfaceid", " and snmpinterfaceid is not null");
+
+        private final String m_column;
+        private final String m_interfaceColumn;
+        private final String m_notNull;
+
+        Root(final String column, final String interfaceColumn, final String notNull) {
+            m_column = column;
+            m_interfaceColumn = interfaceColumn;
+            m_notNull = notNull;
+        }
+
+        String sql(final Condition condition, final boolean exclude) {
+            return "{alias}." + m_column + (exclude ? " not in" : " in")
+                    + " (select " + m_interfaceColumn + " from ipinterface where " + condition.sql + m_notNull + ")";
         }
     }
 
-    /** Nodes with an interface that meets a condition. It works as it is; {@link #combineTerms} combines several. */
+    /** Rows of the root with an interface that meets a condition. It works as it is; {@link #combineTerms} combines several. */
     private static final class InterfaceRestriction extends SqlRestriction {
+        private final Root m_root;
         private final Condition m_condition;
 
-        InterfaceRestriction(final Condition condition) {
-            super(condition.nodeSql(false), condition.parameters, condition.types);
+        InterfaceRestriction(final Root root, final Condition condition) {
+            super(root.sql(condition, false), condition.parameters, condition.types);
+            m_root = root;
             m_condition = condition;
+        }
+
+        /** The terms of one query, which all have the same root. */
+        static InterfaceRestriction join(final List<InterfaceRestriction> terms, final String operator) {
+            return new InterfaceRestriction(terms.get(0).m_root,
+                    Condition.join(terms.stream().map(term -> term.m_condition).collect(Collectors.toList()), operator));
         }
     }
 
     private abstract static class InterfaceTerm<T> extends CriteriaBehavior<T> {
+        private final Root m_root;
         private final String m_column;
 
-        InterfaceTerm(final String property, final String column, final Function<String,T> converter) {
+        InterfaceTerm(final Root root, final String property, final String column, final Function<String,T> converter) {
             super(Aliases.ipInterface.prop(property), converter);
+            m_root = root;
             m_column = column;
             setSkipPropertyByDefault(true);
         }
@@ -237,21 +274,21 @@ public final class NodeInterfaceFilter {
         @Override
         public void beforeVisit(final CriteriaBuilder b, final Object v, final ConditionType c, final boolean w) {
             if (v == null) {
-                b.and(new InterfaceRestriction(new Condition(m_column + (c == ConditionType.NOT_EQUALS ? " is not null" : " is null"))));
+                b.and(new InterfaceRestriction(m_root, new Condition(m_column + (c == ConditionType.NOT_EQUALS ? " is not null" : " is null"))));
                 return;
             }
             final Condition condition = condition(m_column, v, c, w);
             if (c == ConditionType.NOT_EQUALS) {
-                b.sql(condition.nodeSql(true), condition.parameters, condition.types);
+                b.sql(m_root.sql(condition, true), condition.parameters, condition.types);
             } else {
-                b.and(new InterfaceRestriction(condition));
+                b.and(new InterfaceRestriction(m_root, condition));
             }
         }
     }
 
     private static final class AddressTerm extends InterfaceTerm<String> {
-        AddressTerm(final String property, final String column) {
-            super(property, column, Function.identity());
+        AddressTerm(final Root root, final String property, final String column) {
+            super(root, property, column, Function.identity());
         }
 
         @Override
@@ -263,8 +300,8 @@ public final class NodeInterfaceFilter {
     private static final class ValueTerm extends InterfaceTerm<Object> {
         private final Type m_type;
 
-        ValueTerm(final String property, final String column, final Type type, final Function<String,?> converter) {
-            super(property, column, converter::apply);
+        ValueTerm(final Root root, final String property, final String column, final Type type, final Function<String,?> converter) {
+            super(root, property, column, converter::apply);
             m_type = type;
         }
 

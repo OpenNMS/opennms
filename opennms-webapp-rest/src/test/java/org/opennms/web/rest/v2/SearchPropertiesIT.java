@@ -114,6 +114,11 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
     }
 
     @Test
+    public void testNodeSnmpInterfaceSearchProperties() throws Exception {
+        testAllSearchParameters("/nodes/1/snmpinterfaces", SearchProperties.NODE_SNMP_INTERFACE_SERVICE_PROPERTIES);
+    }
+
+    @Test
     public void testNodesSearchProperties() throws Exception {
         testAllSearchParameters("/nodes", SearchProperties.NODE_SERVICE_PROPERTIES);
     }

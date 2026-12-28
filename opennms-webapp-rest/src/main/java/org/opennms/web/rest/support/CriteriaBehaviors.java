@@ -152,6 +152,33 @@ public abstract class CriteriaBehaviors {
         }
     }
 
+    /**
+     * A wildcard ('*') EQUALS or NOT_EQUALS uses ilike instead of the default like. A search
+     * without a wildcard keeps the default exact (eq) match.
+     */
+    private static CriteriaBehavior<String> caseInsensitiveWildcard(final String property) {
+        return new CriteriaBehavior<String>((String)null, String::new, (b, v, c, w) -> {
+            if (!w) {
+                return;
+            }
+            switch (c) {
+            case EQUALS:
+                b.ilike(property, v);
+                break;
+            case NOT_EQUALS:
+                b.not().ilike(property, v);
+                break;
+            default:
+                break;
+            }
+        }) {
+            @Override
+            public boolean shouldSkipProperty(final ConditionType condition, final boolean wildcard) {
+                return wildcard && (condition == ConditionType.EQUALS || condition == ConditionType.NOT_EQUALS);
+            }
+        };
+    }
+
     public static final Map<String,CriteriaBehavior<?>> ALARM_BEHAVIORS = new HashMap<>();
     public static final Map<String,CriteriaBehavior<?>> ALARM_LASTEVENT_PARAMETER_BEHAVIORS = new HashMap<>();
     // TODO
@@ -174,6 +201,14 @@ public abstract class CriteriaBehaviors {
     public static final Map<String,CriteriaBehavior<?>> REDUCTION_KEY_MEMO_BEHAVIORS = new HashMap<>();
     public static final Map<String,CriteriaBehavior<?>> SERVICE_TYPE_BEHAVIORS = new HashMap<>();
     public static final Map<String,CriteriaBehavior<?>> SNMP_INTERFACE_BEHAVIORS = new HashMap<>();
+    /**
+     * {@link #SNMP_INTERFACE_BEHAVIORS} for a query that lists the SNMP interfaces themselves. Its
+     * String properties have a case-insensitive (ilike) wildcard search, the same as the
+     * snmpInterface.* searches on /nodes. The Vue node list uses /snmpinterfaces to get the
+     * interfaces that its case-insensitive SNMP and MAC searches found. A case-sensitive like
+     * there gave no interfaces for a node that the /nodes search found.
+     */
+    public static final Map<String,CriteriaBehavior<?>> SNMP_INTERFACE_ROOT_BEHAVIORS = new HashMap<>();
     public static final Map<String,CriteriaBehavior<?>> NODE_SERVICE_TYPE_BEHAVIORS = new HashMap<>();
 
     static {
@@ -397,6 +432,11 @@ public abstract class CriteriaBehaviors {
         SNMP_INTERFACE_BEHAVIORS.put("lastEgressFlow", new CriteriaBehavior<Date>(DATE_CONVERTER));
         SNMP_INTERFACE_BEHAVIORS.put("lastIngressFlow", new CriteriaBehavior<Date>(DATE_CONVERTER));
         SNMP_INTERFACE_BEHAVIORS.put("lastSnmpPoll", new CriteriaBehavior<Date>(DATE_CONVERTER));
+
+        SNMP_INTERFACE_ROOT_BEHAVIORS.putAll(SNMP_INTERFACE_BEHAVIORS);
+        for (final String property : new String[] { "ifAlias", "ifDescr", "ifName", "physAddr" }) {
+            SNMP_INTERFACE_ROOT_BEHAVIORS.put(property, caseInsensitiveWildcard(property));
+        }
 
         CriteriaBehavior<String> serviceTypeName = new StringCriteriaBehavior(Aliases.serviceType.prop("name"), (b, v, c, w) -> {
             switch (c) {
