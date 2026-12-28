@@ -42,6 +42,7 @@ import {
   IP_INTERFACE_PATH,
   IP_INTERFACE_ROUTE_NAME
 } from '@/lib/ipInterfaceRoute'
+import { SNMP_INTERFACE_PATH, SNMP_INTERFACE_ROUTE_NAME } from '@/lib/snmpInterfaceRoute'
 
 // any logged-in user may change graph collections except a read-only one, as on the legacy pages
 const READONLY_GRAPH_COLLECTIONS = 'Read-only users cannot change graph collections.'
@@ -293,6 +294,14 @@ const router = createRouter({
       meta: { title: 'IP Interface' },
       props: true,
       component: () => import('@/containers/IpInterfaceLookup.vue')
+    },
+    {
+      // The same id as Node Details, and the ifIndex, which is unique on a node.
+      path: SNMP_INTERFACE_PATH,
+      name: SNMP_INTERFACE_ROUTE_NAME,
+      meta: { title: 'SNMP Interface' },
+      props: true,
+      component: () => import('@/containers/SnmpInterfaceDetails.vue')
     },
     {
       // Flow graphs of one node. :id is the node id, as the flow REST API takes it. Without an

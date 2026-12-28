@@ -47,8 +47,8 @@ const typeOf = (resource: GraphResource): string | undefined => {
 
 /**
  * This interface's resources among the node's: its response time, named by the stored address, and
- * its SNMP interface data, by ifIndex (an external value, as a string). Each is given only when the
- * interface has a valid one, and its resource is left out when the node has none.
+ * its SNMP interface data, by ifIndex (an external value, as a string). Without an address or an
+ * ifIndex, the matching resource is not looked for; a resource the node does not have is left out.
  */
 export const findInterfaceGraphResources = (
   resources: NodeGraphResources,
