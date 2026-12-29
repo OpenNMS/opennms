@@ -260,7 +260,7 @@ WARNING: The bulk `PUT` and `DELETE` requests on a collection use the same `_s` 
 === v2 REST API searches check the format of values
 In an `_s` search on most v2 endpoints, a value that is not in the format of its property is now answered with `400` and a message that names the accepted format.
 Before, it was answered with `500`.
-This applies to numbers, timestamps, and coded properties such as `node.type`.
+This applies to numbers, timestamps, and the coded properties `node.type` and `node.labelSource`.
 
 On the `+properties/{propertyId}+` operations:
 

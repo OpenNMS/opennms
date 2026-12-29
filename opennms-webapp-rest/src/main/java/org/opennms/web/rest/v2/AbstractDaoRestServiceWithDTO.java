@@ -163,9 +163,10 @@ public abstract class AbstractDaoRestServiceWithDTO<T,D,Q,K extends Serializable
             A host name is not resolved. A value that can match no address, such as a host name or \
             `10.0.0.300`, is answered with 400, and so is an ordering operator without a literal address.
 
-            A number, a timestamp and a coded property such as `node.type` need a value in their own \
-            format. Any other value is answered with 400 and a message that names the format. A \
-            coded property takes the code, such as `A`, and a timestamp cannot be relative.
+            A number, a timestamp and the coded properties `node.type` and `node.labelSource` need a \
+            value in their own format. Any other value is answered with 400 and a message that names \
+            the format. These coded properties take the code, such as `A`, and a timestamp cannot be \
+            relative.
 
             An expression that cannot be parsed, or that names a property the underlying query \
             cannot resolve, is answered with 500 and a `text/plain` message.""";
