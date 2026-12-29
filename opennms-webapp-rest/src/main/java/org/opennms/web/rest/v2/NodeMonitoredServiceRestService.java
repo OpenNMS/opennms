@@ -25,6 +25,7 @@ import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -56,6 +57,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 
+import org.apache.cxf.jaxrs.ext.search.SearchBean;
 import org.apache.cxf.jaxrs.ext.search.SearchContext;
 import org.opennms.core.config.api.JaxbListWrapper;
 import org.opennms.core.criteria.Alias.JoinType;
@@ -74,9 +76,15 @@ import org.opennms.netmgt.model.events.EventUtils;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.Aliases;
+import org.opennms.web.rest.support.CriteriaBehavior;
+import org.opennms.web.rest.support.CriteriaBehaviors;
 import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.RedirectHelper;
+import org.opennms.web.rest.support.SearchProperties;
+import org.opennms.web.rest.support.SearchProperty;
+import org.opennms.web.rest.support.SearchPropertyCollection;
+import org.opennms.web.rest.support.StringCollection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,7 +101,7 @@ import com.google.common.collect.Sets;
  */
 @Component
 @Transactional
-public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestService<OnmsMonitoredService,OnmsMonitoredService,Integer,String> {
+public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestService<OnmsMonitoredService,SearchBean,Integer,String> {
 
     private static final Logger LOG = LoggerFactory.getLogger(NodeMonitoredServiceRestService.class);
 
@@ -120,8 +128,18 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
     }
 
     @Override
-    protected Class<OnmsMonitoredService> getQueryBeanClass() {
-        return OnmsMonitoredService.class;
+    protected Class<SearchBean> getQueryBeanClass() {
+        return SearchBean.class;
+    }
+
+    @Override
+    protected Set<SearchProperty> getQueryProperties() {
+        return SearchProperties.IF_SERVICE_SERVICE_PROPERTIES;
+    }
+
+    @Override
+    protected Map<String,CriteriaBehavior<?>> getCriteriaBehaviors() {
+        return CriteriaBehaviors.IF_SERVICE_BEHAVIORS;
     }
 
     @Override
@@ -141,9 +159,9 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
         builder.alias("node.location", Aliases.location.toString(), JoinType.LEFT_JOIN);
 
         // No join on the node's categories: it yielded one row per category, listing each service once per
-        // category of its node (NMS-14917). Nothing needs it: the search bean, OnmsMonitoredService, has no
-        // category property, so a category filter cannot be parsed. Every join here is to-one, so each
-        // service is one row, and any of them can be sorted on.
+        // category of its node (NMS-14917). There is no category filter either: the category subqueries
+        // need a nodeid column, which ifservices lacks. Every join here is to-one, so each service is one
+        // row, and any of them can be sorted on.
 
         builder.orderBy("id");
 
@@ -257,6 +275,9 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
             joined one, such as `serviceType.name`, `ipInterface.ipAddress` or `node.label`. It replaces \
             the default ordering by `id`. A name the query cannot resolve is answered with 500.""";
 
+    private static final String DOC_SERVICES_400 = IpAddressParam.MALFORMED_DESCRIPTION
+            + " Also returned when `_s` filters an IP address property with a value that can match no address, such as a host name, or another property with a value that is not in its format.";
+
     private static final String DOC_METADATA_400 = IpAddressParam.MALFORMED_DESCRIPTION
             + " Also returned when the service name is blank or the interface has no service with that name.";
 
@@ -300,6 +321,10 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
         Return the monitored services of the IP interface named in the path. The criteria are restricted
         to that node and address, so `_s` narrows within the interface. `limit` defaults to 10.
 
+        `_s` takes the properties of the service and, under their prefixes, those of its service type, IP
+        interface, SNMP interface, and node and its asset record and location; the `properties` operation
+        lists them. There is no category filter: a `category` property is answered with 500.
+
         `orderBy` accepts the service's own properties, such as `id`, `status` or `lastGood`, and joined
         ones, such as `serviceType.name`, `ipInterface.ipAddress` or `node.label`.
 
@@ -307,7 +332,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
         `lastFail` (poller) and `collectLastGood` and `collectLastFail` (collectd) are epoch
         milliseconds in JSON, not the `string/date-time` the derived schema shows.
 
-        Example query: `_s=status==A&orderBy=id`.""",
+        Example query: `_s=serviceType.name==ICMP;node.label==router-1&orderBy=id`.""",
             operationId = "NodeMonitoredServiceRestServiceGETServices",
             parameters = {
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
@@ -354,7 +379,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     </services>"""))
                     }),
             @ApiResponse(responseCode = "204", description = "The interface has no matching service. No body is returned."),
-            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+            @ApiResponse(responseCode = "400", description = DOC_SERVICES_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
@@ -401,7 +426,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "2"))),
-            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+            @ApiResponse(responseCode = "400", description = DOC_SERVICES_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
@@ -421,9 +446,8 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
     @Operation(
             summary = "Get monitored service search properties",
             description = """
-        This resource declares no search property set, so the operation answers 204 with no body. FIQL
-        expressions still work on this resource; they are validated against the entity by Hibernate
-        rather than against a property list.""",
+        Lists the properties usable in `_s`: those of the service, its service type, IP interface and SNMP
+        interface, and the node and its asset record and location.""",
             operationId = "NodeMonitoredServiceRestServiceGETServiceSearchProperties",
             parameters = {
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
@@ -431,11 +455,30 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "id",
                             description = "IP address of the owning interface.", example = "192.0.2.31")
             })
-    @ApiResponse(responseCode = "204", description = "No search properties are declared for this resource. No body is returned.")
+    @ApiResponse(responseCode = "200", description = "The properties whose name contains `q`, or all of them without `q`.",
+            content = {
+                    @Content(mediaType = MediaType.APPLICATION_JSON,
+                            schema = @Schema(implementation = SearchPropertyCollection.class),
+                            examples = @ExampleObject(value = """
+                    {
+                      "totalCount": 1,
+                      "count": 1,
+                      "offset": 0,
+                      "searchProperty": [
+                        { "id": "serviceType.name", "name": "Service: Service Name", "type": "STRING", "orderBy": true, "iplike": false }
+                      ]
+                    }""")),
+                    @Content(mediaType = MediaType.APPLICATION_XML,
+                            schema = @Schema(implementation = SearchPropertyCollection.class),
+                            examples = @ExampleObject(value = """
+                    <searchProperties count="1" offset="0" totalCount="1">
+                      <searchProperty type="STRING" orderBy="true" iplike="false" id="serviceType.name" name="Service: Service Name"/>
+                    </searchProperties>"""))
+            })
     @Override
     public Response getProperties(
             @Parameter(in = ParameterIn.QUERY, name = "q",
-                    description = "Case-insensitive substring matched against the property `name`, not its id. Has no effect while the property set is empty.", example = "Status")
+                    description = "Case-insensitive substring matched against the property `name`, not its id.", example = "Status")
             @QueryParam("q") final String query) {
         return super.getProperties(query);
     }
@@ -446,8 +489,9 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
     @Operation(
             summary = "Get values of a monitored service search property",
             description = """
-        Answered with 404 for every `propertyId`, because this resource declares no search property
-        set.""",
+        Returns the distinct values a search property takes across the system, not only on this
+        interface. The `value` entries are typed after the property: numbers for `INTEGER`, `LONG` and
+        `FLOAT`, epoch milliseconds for `TIMESTAMP`, strings otherwise.""",
             operationId = "NodeMonitoredServiceRestServiceGETServiceSearchPropertyValues",
             parameters = {
                     @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
@@ -455,7 +499,22 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     @Parameter(in = ParameterIn.PATH, name = "id",
                             description = "IP address of the owning interface.", example = "192.0.2.31")
             })
-    @ApiResponse(responseCode = "404", description = "No search property has that id. No body is returned.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The distinct values, typed after the property.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                            schema = @Schema(implementation = StringCollection.class),
+                            examples = @ExampleObject(value = """
+                    {
+                      "totalCount": 3,
+                      "count": 3,
+                      "offset": 0,
+                      "value": [ "HTTP", "ICMP", "SNMP" ]
+                    }"""))),
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
+            @ApiResponse(responseCode = "404", description = "No search property has that id. No body is returned.")
+    })
     @Override
     public Response getPropertyValues(
             @Parameter(in = ParameterIn.PATH, name = "propertyId", description = "Property id.", example = "status")
@@ -620,7 +679,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     examples = @ExampleObject(value = "status=A")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "All selected services were updated."),
-            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+            @ApiResponse(responseCode = "400", description = DOC_SERVICES_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
@@ -727,7 +786,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
             })
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The selected services were deleted."),
-            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+            @ApiResponse(responseCode = "400", description = DOC_SERVICES_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),

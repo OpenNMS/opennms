@@ -529,6 +529,9 @@ public class OutageRestService extends AbstractDaoRestService<OnmsOutage,SearchB
                               "offset": 0,
                               "value": [ 1786382635102, 1786382635105 ]
                             }"""))),
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No property with that `id` is queryable here. The response has no body.")
     })
     public Response getPropertyValues(final String propertyId, final String query, final Integer limit) {

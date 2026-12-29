@@ -249,6 +249,30 @@ WARNING: The bulk `PUT` and `DELETE` requests on a collection use the same `_s` 
 * On `/api/v2/nodes`, all `ipInterface` terms combined with AND apply to the same interface, and each node is returned and counted once. The ordering operators and a wildcard in `ipInterface.ipHostName` found nothing before. `!=` excludes a node when any of its interfaces has the value. Sorting by an `ipInterface` property worked only together with a filter on one, and is now always answered with `500`.
 * On `/api/v2/notifications`, the `ipInterface` properties never matched. Now they are those of the interface that the notification is for.
 * On `+/api/v2/nodes/{node}/ipinterfaces+`, a filter on `ipAddress`, `netMask`, or a service type, asset, category or location property was answered with `500`. Now these work, for the bulk `PUT` and `DELETE` requests too.
+* On `+/api/v2/nodes/{node}/snmpinterfaces+`, a filter on an `ipInterface`, asset, category or location property was answered with `500`. Now these work, for the bulk `PUT` and `DELETE` requests too, and `properties` lists them. `!=` excludes an SNMP interface when any of its IP interfaces has the value.
+* On `+/api/v2/nodes/{node}/ipinterfaces+` and `+/api/v2/nodes/{node}/snmpinterfaces+`, enum properties of the node now take the stored code, such as `node.type==A` or `node.labelSource==U`. The names, such as `ACTIVE` or `USER`, worked before and are now answered with `400`. The codes were answered with `500` before.
+* On `+/api/v2/nodes/{node}/snmpinterfaces+`, a `*` wildcard in `ifAlias`, `ifDescr`, `ifName` or `physAddr` now ignores case. A bulk `PUT` or `DELETE` request with one can select more interfaces than before with `==`, and fewer with `!=`.
+* On `+/api/v2/nodes/{node}/ipinterfaces/{ipAddress}/services+`, a filter on `ipInterface.ipAddress` or `ipInterface.netMask`, or on a node, asset, location or SNMP interface property such as `node.label`, was answered with `500`. Now these work, for the bulk `PUT` and `DELETE` requests too. The names are those of `/api/v2/ifservices`, and `properties` lists them. There is no category filter.
+* On these `ipinterfaces`, `snmpinterfaces` and `services` endpoints, a date property no longer takes a relative time, such as `-P1D`, which is now answered with `400`. Give a timestamp with milliseconds and a time zone offset, such as `2001-01-01T00:00:00.000-0400`, as other v2 endpoints take it, or the milliseconds since the epoch. In a URL, write a `+` in the offset as `%2B`.
+* `+/api/v2/nodes/{node}/ipinterfaces/properties+` no longer lists joined properties as sortable. Sorting by them was answered with `500`, except by `node.id` and `snmpInterface.id`, which still work.
+* On `/api/v2/snmpinterfaces` and `/api/v2/ipinterfaces`, a filter on a `category` property was answered with `500`. Now it works.
+
+=== v2 REST API searches check the format of values
+In an `_s` search on most v2 endpoints, a value that is not in the format of its property is now answered with `400` and a message that names the accepted format.
+Before, it was answered with `500`.
+This applies to numbers, timestamps, and the coded properties `node.type` and `node.labelSource`.
+It also applies to the `troubleTicketState` of an alarm, which takes a name such as `OPEN`.
+
+On the `+properties/{propertyId}+` operations:
+
+* `q` was answered with `500` for a number or a timestamp. Now it matches the digits of a number, and is refused with `400` for a timestamp.
+* The values of `location.priority` were answered with `500`. Now they are listed, and the type of the property is `LONG`.
+
+=== v2 REST API wildcard searches on SNMP interface properties ignore case
+In an `_s` search, a `+*+` wildcard on `snmpInterface.ifAlias`, `snmpInterface.ifDescr`, `snmpInterface.ifName` or `snmpInterface.physAddr` now ignores case on every v2 endpoint that has these properties, as it does on `/api/v2/nodes`.
+A search without `+*+` is still an exact, case-sensitive match.
+
+WARNING: The bulk `PUT` and `DELETE` requests on a collection use the same `_s` filter. With one of these wildcards, they can select more records than before with `==`, and fewer with `!=`.
 
 === Node links point to the new node details page
 The `link` field of node resources in `/rest/resources` and `/rest/graphs`, and the `baseNodeUrl` field of `/api/v2/menu`, now point to `ui/index.html#/node/<node>`.

@@ -21,8 +21,14 @@
  */
 package org.opennms.web.rest.v2;
 
-import java.util.Set;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -98,6 +104,14 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
     }
 
     @Test
+    public void testIpInterfaceSearchProperties() throws Exception {
+        // The service type properties are listed, for their values, but the query does not join the services
+        testAllSearchParameters("/ipinterfaces", SearchProperties.IP_INTERFACE_SERVICE_PROPERTIES.stream()
+                .filter(property -> !property.getId().startsWith("serviceType."))
+                .collect(Collectors.toSet()));
+    }
+
+    @Test
     public void testLocationSearchProperties() throws Exception {
         testAllSearchParameters("/monitoringLocations", SearchProperties.LOCATION_SERVICE_PROPERTIES);
     }
@@ -109,8 +123,27 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
 
     @Test
     public void testNodeIpInterfaceSearchProperties() throws Exception {
-        // Filters only: the query is distinct(), which can't sort by a joined property (NMS-7830)
-        testAllSearchParameters("/nodes/1/ipinterfaces", SearchProperties.IP_INTERFACE_SERVICE_PROPERTIES, false);
+        testAllSearchParameters("/nodes/1/ipinterfaces", SearchProperties.NODE_IP_INTERFACE_SERVICE_PROPERTIES);
+        // No joined property is listed as sortable
+        final JSONArray listed = new JSONObject(sendRequest(GET, "/nodes/1/ipinterfaces/properties", parseParamData("limit=0"), 200))
+                .getJSONArray("searchProperty");
+        assertEquals(SearchProperties.NODE_IP_INTERFACE_SERVICE_PROPERTIES.size(), listed.length());
+        for (int i = 0; i < listed.length(); i++) {
+            final JSONObject property = listed.getJSONObject(i);
+            if (property.getString("id").contains(".")) {
+                assertFalse(property.getString("id"), property.getBoolean("orderBy"));
+            }
+        }
+    }
+
+    @Test
+    public void testNodeMonitoredServiceSearchProperties() throws Exception {
+        testAllSearchParameters("/nodes/1/ipinterfaces/192.168.1.1/services", SearchProperties.IF_SERVICE_SERVICE_PROPERTIES);
+    }
+
+    @Test
+    public void testNodeSnmpInterfaceSearchProperties() throws Exception {
+        testAllSearchParameters("/nodes/1/snmpinterfaces", SearchProperties.NODE_SNMP_INTERFACE_SERVICE_PROPERTIES);
     }
 
     @Test
@@ -128,11 +161,12 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
         testAllSearchParameters("/outages", SearchProperties.OUTAGE_SERVICE_PROPERTIES);
     }
 
-    protected void testAllSearchParameters(String url, Set<SearchProperty> properties) throws Exception {
-        testAllSearchParameters(url, properties, true);
+    @Test
+    public void testSnmpInterfaceSearchProperties() throws Exception {
+        testAllSearchParameters("/snmpinterfaces", SearchProperties.SNMP_INTERFACE_SERVICE_PROPERTIES);
     }
 
-    protected void testAllSearchParameters(String url, Set<SearchProperty> properties, boolean testOrderBy) throws Exception {
+    protected void testAllSearchParameters(String url, Set<SearchProperty> properties) throws Exception {
         for (SearchProperty prop : properties) {
             System.err.println("Testing " + prop.getId());
             switch(prop.type) {
@@ -166,7 +200,7 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
             default:
                 throw new IllegalArgumentException();
             }
-            if (testOrderBy && prop.orderBy) {
+            if (prop.orderBy) {
                 sendRequest(GET, url, parseParamData("orderBy=" + prop.getId()), 204);
             }
         }

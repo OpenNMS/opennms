@@ -22,6 +22,9 @@
 package org.opennms.web.rest.v2;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
@@ -51,9 +54,12 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 
+import org.apache.cxf.jaxrs.ext.search.SearchBean;
 import org.apache.cxf.jaxrs.ext.search.SearchContext;
 
 import org.opennms.core.config.api.JaxbListWrapper;
+import org.opennms.core.criteria.Alias.JoinType;
+import org.opennms.core.criteria.Criteria;
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.netmgt.dao.api.SnmpInterfaceDao;
 import org.opennms.netmgt.model.OnmsIpInterface;
@@ -61,8 +67,16 @@ import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsSnmpInterface;
 import org.opennms.netmgt.model.OnmsSnmpInterfaceList;
 import org.opennms.web.api.RestUtils;
+import org.opennms.web.rest.support.Aliases;
+import org.opennms.web.rest.support.CriteriaBehavior;
+import org.opennms.web.rest.support.CriteriaBehaviors;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
+import org.opennms.web.rest.support.NodeInterfaceFilter;
 import org.opennms.web.rest.support.RedirectHelper;
+import org.opennms.web.rest.support.SearchProperties;
+import org.opennms.web.rest.support.SearchProperty;
+import org.opennms.web.rest.support.SearchPropertyCollection;
+import org.opennms.web.rest.support.StringCollection;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -75,7 +89,13 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @Transactional
-public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestService<OnmsSnmpInterface,OnmsSnmpInterface,Integer,Integer> {
+public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestService<OnmsSnmpInterface,SearchBean,Integer,Integer> {
+
+    private static final String DOC_ADDRESS_400 =
+            "`_s` filters `ipInterface.ipAddress` or `ipInterface.netMask` with a value that can match no address, such as a host name, or another property with a value that is not in its format.";
+
+    private static final String DOC_ADDRESS_400_EXAMPLE =
+            "Filtering by 'ipInterface.ipAddress' needs an IP address or a valid IPLIKE pattern.";
 
     @Autowired
     private SnmpInterfaceDao m_ipInterfaceDao;
@@ -91,15 +111,55 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
     }
 
     @Override
-    protected Class<OnmsSnmpInterface> getQueryBeanClass() {
-        return OnmsSnmpInterface.class;
+    protected Class<SearchBean> getQueryBeanClass() {
+        return SearchBean.class;
     }
 
     @Override
     protected CriteriaBuilder getCriteriaBuilder(final UriInfo uriInfo) {
         final CriteriaBuilder builder = new CriteriaBuilder(getDaoClass());
         updateCriteria(uriInfo, builder);
+
+        // JOINs on the node, which updateCriteria() joins
+        builder.alias(Aliases.node.prop("assetRecord"), Aliases.assetRecord.toString(), JoinType.LEFT_JOIN);
+        builder.alias(Aliases.node.prop("location"), Aliases.location.toString(), JoinType.LEFT_JOIN);
+
+        // Not joined: NodeInterfaceFilter filters on the IP interfaces in a subquery
+
         return builder;
+    }
+
+    @Override
+    protected Criteria getCriteria(final UriInfo uriInfo, final SearchContext searchContext) {
+        final Criteria criteria = super.getCriteria(uriInfo, searchContext);
+        NodeInterfaceFilter.combineTerms(criteria);
+        return criteria;
+    }
+
+    @Override
+    protected Set<SearchProperty> getQueryProperties() {
+        return SearchProperties.NODE_SNMP_INTERFACE_SERVICE_PROPERTIES;
+    }
+
+    @Override
+    protected Map<String,CriteriaBehavior<?>> getCriteriaBehaviors() {
+        final Map<String,CriteriaBehavior<?>> map = new HashMap<>();
+
+        // Root alias
+        map.putAll(CriteriaBehaviors.SNMP_INTERFACE_BEHAVIORS);
+
+        // 1st level JOINs
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.node, CriteriaBehaviors.NODE_BEHAVIORS));
+
+        // 2nd level JOINs
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.assetRecord, CriteriaBehaviors.ASSET_RECORD_BEHAVIORS));
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.location, CriteriaBehaviors.MONITORING_LOCATION_BEHAVIORS));
+
+        // Subqueries, as a node has many categories and an SNMP interface many IP interfaces
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
+        map.putAll(NodeInterfaceFilter.snmpInterfaceBehaviors());
+
+        return map;
     }
 
     @Override
@@ -160,11 +220,19 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
         narrows within the node rather than across the system. `limit` defaults to 10, and the response
         carries a `Content-Range` header of the form `items <offset>-<last>/<totalCount>`.
 
-        This endpoint declares no search-property set, so its `properties` operation answers 204. A
-        `_s` term is still resolved against the bean properties of
-        the SNMP interface and, under the `node.` prefix, against the joined node, for example
-        `_s=ifName==eth0` or `_s=node.label==router-1`. A name that cannot be resolved is answered with
+        `_s` takes the properties of the SNMP interface and, under their prefixes, those of its IP
+        interfaces and of the node and its asset record, categories and location; the `properties`
+        operation lists them, except `collect` and `poll`. `_s=collect` and `_s=poll` filter the stored
+        flags that the response shows as `collectFlag` and `pollFlag`, for example `_s=poll==P`; the
+        response's `collect` and `poll` are booleans, and the `Flag` names are not accepted.
+        A `*` wildcard on `ifAlias`, `ifDescr`, `ifName` or `physAddr` ignores case.
+
+        Terms on `ipInterface` properties combined with `;` apply to the same IP interface, and `!=`
+        excludes an SNMP interface that has any IP interface with the value. An `ipInterface` or
+        `category` property can be filtered on but not sorted by: `orderBy` with one is answered with
         500.
+
+        Example query: `_s=ipInterface.ipAddress==192.0.2.*;ifName==eth*&orderBy=ifIndex`.
 
         `lastCapsdPoll`, `lastSnmpPoll`, `lastIngressFlow` and `lastEgressFlow` come from the same
         fields in both representations but are rendered as epoch milliseconds in JSON and as ISO-8601
@@ -237,6 +305,10 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
                     </snmpInterfaces>"""))
                     }),
             @ApiResponse(responseCode = "204", description = "The node has no matching SNMP interface, or no node has that id. No body is returned."),
+            @ApiResponse(responseCode = "400", description = "Returned when " + DOC_ADDRESS_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_ADDRESS_400_EXAMPLE))),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -269,6 +341,10 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "13"))),
+            @ApiResponse(responseCode = "400", description = "Returned when " + DOC_ADDRESS_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_ADDRESS_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "The request asked for a media type this operation does not produce. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -286,15 +362,32 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
     @Operation(
             summary = "Get SNMP interface search properties",
             description = """
-        Lists the properties usable in `_s` and `orderBy`. This endpoint does not declare a
-        search-property set, so the list is empty and the operation answers 204 for every request,
-        including one with a `q` filter. `_s` and `orderBy` still work: they resolve against the bean
-        properties of the SNMP interface and of the joined node under the `node.` prefix. The
-        equivalent operation on `/snmpinterfaces` does return a property list.""",
+        Lists the properties usable in `_s`: those of the SNMP interface, its IP interfaces, and the
+        node and its asset record, categories and location. `orderBy` takes the ones whose `orderBy` is
+        true, which leaves out the `ipInterface` and `category` properties.""",
             operationId = "NodeSnmpInterfacesRestServiceGETSnmpInterfaceSearchProperties",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                     description = "Node database id, or `foreignSource:foreignId`. The result does not depend on it.", example = "274"))
-    @ApiResponse(responseCode = "204", description = "No search properties are declared for this endpoint. No body is returned.")
+    @ApiResponse(responseCode = "200", description = "The properties whose name contains `q`, or all of them without `q`.",
+            content = {
+                    @Content(mediaType = MediaType.APPLICATION_JSON,
+                            schema = @Schema(implementation = SearchPropertyCollection.class),
+                            examples = @ExampleObject(value = """
+                    {
+                      "totalCount": 1,
+                      "count": 1,
+                      "offset": 0,
+                      "searchProperty": [
+                        { "id": "ifName", "name": "Interface Name", "type": "STRING", "orderBy": true, "iplike": false }
+                      ]
+                    }""")),
+                    @Content(mediaType = MediaType.APPLICATION_XML,
+                            schema = @Schema(implementation = SearchPropertyCollection.class),
+                            examples = @ExampleObject(value = """
+                    <searchProperties count="1" offset="0" totalCount="1">
+                      <searchProperty type="STRING" orderBy="true" iplike="false" id="ifName" name="Interface Name"/>
+                    </searchProperties>"""))
+            })
     @Override
     public Response getProperties(@QueryParam("q") final String query) {
         return super.getProperties(query);
@@ -306,13 +399,28 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
     @Operation(
             summary = "Get values of an SNMP interface search property",
             description = """
-        Returns the distinct values a search property takes. Because this endpoint declares
-        no search properties, no `propertyId` can match and the operation answers 404 for every
-        request. The equivalent operation on `/snmpinterfaces` does return values.""",
+        Returns the distinct values a search property takes across the system, not only on this node.
+        The `value` entries are typed after the property: numbers for `INTEGER`, `LONG` and `FLOAT`,
+        epoch milliseconds for `TIMESTAMP`, strings otherwise.""",
             operationId = "NodeSnmpInterfacesRestServiceGETSnmpInterfaceSearchPropertyValues",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                     description = "Node database id, or `foreignSource:foreignId`. The result does not depend on it.", example = "274"))
-    @ApiResponse(responseCode = "404", description = "No search property has that id, which is the case for every id here. No body is returned.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The distinct values, typed after the property.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                            schema = @Schema(implementation = StringCollection.class),
+                            examples = @ExampleObject(value = """
+                    {
+                      "totalCount": 3,
+                      "count": 3,
+                      "offset": 0,
+                      "value": [ "eth0", "eth1", "lo" ]
+                    }"""))),
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
+            @ApiResponse(responseCode = "404", description = "No search property has that id. No body is returned.")
+    })
     @Override
     public Response getPropertyValues(@PathParam("propertyId") final String propertyId, @QueryParam("q") final String query, @QueryParam("limit") final Integer limit) {
         return super.getPropertyValues(propertyId, query, limit);
@@ -503,10 +611,13 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
                     examples = @ExampleObject(value = "if-alias=ApiDoc11-bulk&collect=N")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "All selected interfaces were updated."),
-            @ApiResponse(responseCode = "400", description = "The body tried to change `ifIndex`.",
+            @ApiResponse(responseCode = "400", description = "The body tried to change `ifIndex`, or " + DOC_ADDRESS_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Cannot change ifIndex."))),
+                            examples = {
+                                    @ExampleObject(name = "ifIndex", value = "Cannot change ifIndex."),
+                                    @ExampleObject(name = "address", value = DOC_ADDRESS_400_EXAMPLE)
+                            })),
             @ApiResponse(responseCode = "404", description = "No interface matched. No body is returned."),
             @ApiResponse(responseCode = "415", description = "The body was not form-encoded. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
@@ -586,6 +697,10 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
                     description = "Node database id, or `foreignSource:foreignId`.", example = "274"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The selected interfaces were deleted."),
+            @ApiResponse(responseCode = "400", description = "Returned when " + DOC_ADDRESS_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_ADDRESS_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No interface matched. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,

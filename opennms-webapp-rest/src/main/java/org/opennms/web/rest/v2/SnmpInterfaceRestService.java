@@ -31,7 +31,6 @@ import javax.ws.rs.Path;
 import javax.ws.rs.core.UriInfo;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.apache.cxf.jaxrs.ext.search.ConditionType;
 import org.apache.cxf.jaxrs.ext.search.SearchBean;
 import org.opennms.core.config.api.JaxbListWrapper;
 import org.opennms.core.criteria.Alias.JoinType;
@@ -77,41 +76,6 @@ import org.opennms.web.rest.support.StringCollection;
 @Transactional
 @Tag(name = "SnmpInterfaces", description = "SNMP Interfaces API")
 public class SnmpInterfaceRestService extends AbstractDaoRestService<OnmsSnmpInterface,SearchBean,Integer,String> {
-
-    /**
-     * String properties that have a case-insensitive (ilike) wildcard search, the same as the
-     * snmpInterface.* searches on /nodes. The Vue node list uses this endpoint to get the
-     * interfaces that its case-insensitive SNMP and MAC searches found. A case-sensitive like
-     * here gave no interfaces for a node that the /nodes search found.
-     */
-    private static final String[] CASE_INSENSITIVE_WILDCARD_PROPERTIES = { "ifAlias", "ifDescr", "ifName", "physAddr" };
-
-    /**
-     * A wildcard ('*') EQUALS or NOT_EQUALS uses ilike instead of the default like. A search
-     * without a wildcard keeps the default exact (eq) match.
-     */
-    private static CriteriaBehavior<String> caseInsensitiveWildcard(final String property) {
-        return new CriteriaBehavior<String>((String)null, String::new, (b, v, c, w) -> {
-            if (!w) {
-                return;
-            }
-            switch (c) {
-            case EQUALS:
-                b.ilike(property, v);
-                break;
-            case NOT_EQUALS:
-                b.not().ilike(property, v);
-                break;
-            default:
-                break;
-            }
-        }) {
-            @Override
-            public boolean shouldSkipProperty(final ConditionType condition, final boolean wildcard) {
-                return wildcard && (condition == ConditionType.EQUALS || condition == ConditionType.NOT_EQUALS);
-            }
-        };
-    }
 
     @Autowired
     private SnmpInterfaceDao m_dao;
@@ -163,9 +127,6 @@ public class SnmpInterfaceRestService extends AbstractDaoRestService<OnmsSnmpInt
 
         // Root alias
         map.putAll(CriteriaBehaviors.SNMP_INTERFACE_BEHAVIORS);
-        for (final String property : CASE_INSENSITIVE_WILDCARD_PROPERTIES) {
-            map.put(property, caseInsensitiveWildcard(property));
-        }
 
         // 1st level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.node, CriteriaBehaviors.NODE_BEHAVIORS));
@@ -175,6 +136,9 @@ public class SnmpInterfaceRestService extends AbstractDaoRestService<OnmsSnmpInt
         // 2nd level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.assetRecord, CriteriaBehaviors.ASSET_RECORD_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.location, CriteriaBehaviors.MONITORING_LOCATION_BEHAVIORS));
+
+        // Subqueries, as a node has many categories
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
 
         return map;
     }
@@ -187,7 +151,7 @@ public class SnmpInterfaceRestService extends AbstractDaoRestService<OnmsSnmpInt
     @Override
     @Operation(summary = "List SNMP interfaces",
             description = """
-                    SNMP interfaces matching the query. The query joins the node, its asset record and location, and the IP interfaces, so properties of those are searchable; `category.*` terms are not joined here and fail with 500. Duplicate rows produced by those joins are collapsed before the page is built, which can make the returned `count` smaller than the requested `limit`.
+                    SNMP interfaces matching the query. The query joins the node, its asset record and location, and the IP interfaces, so properties of those are searchable. The properties of the node's categories are searchable too, but not sortable. Duplicate rows produced by those joins are collapsed before the page is built, which can make the returned `count` smaller than the requested `limit`.
 
                     Timestamps are epoch milliseconds in JSON and ISO-8601 with a UTC offset in XML.
 
@@ -324,6 +288,9 @@ public class SnmpInterfaceRestService extends AbstractDaoRestService<OnmsSnmpInt
                               "offset": 0,
                               "value": [ 1, 2, 3 ]
                             }"""))),
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No property with that `id` is queryable here. The response has no body.")
     })
     public Response getPropertyValues(final String propertyId, final String query, final Integer limit) {

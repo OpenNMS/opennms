@@ -305,7 +305,7 @@ org.opennms.web.rest.support.SearchPropertiesToAsciidocTest
 | location.locationName | String | ID
 | location.longitude | Float | Longitude
 | location.monitoringArea | String | Monitoring Area
-| location.priority | Integer | UI Priority
+| location.priority | Long | UI Priority
 |===
 
 [[minionProperties]]

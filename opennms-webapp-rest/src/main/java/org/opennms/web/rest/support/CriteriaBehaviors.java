@@ -27,16 +27,21 @@ import static org.opennms.web.rest.support.CriteriaValueConverters.FLOAT_CONVERT
 import static org.opennms.web.rest.support.CriteriaValueConverters.INT_CONVERTER;
 import static org.opennms.web.rest.support.CriteriaValueConverters.LONG_CONVERTER;
 import static org.opennms.web.rest.support.CriteriaValueConverters.STRING_CONVERTER;
+import static org.opennms.web.rest.support.CriteriaValueConverters.codeConverter;
+import static org.opennms.web.rest.support.CriteriaValueConverters.nameConverter;
 
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
 import org.apache.cxf.jaxrs.ext.search.ConditionType;
 import org.opennms.core.criteria.Alias.JoinType;
+import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.core.criteria.restrictions.Restrictions;
 import org.opennms.core.criteria.restrictions.SqlRestriction.Type;
 import org.opennms.netmgt.model.OnmsEventParameter;
+import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsSeverity;
 import org.opennms.netmgt.model.TroubleTicketState;
 import org.opennms.web.api.ISO8601DateEditor;
@@ -152,6 +157,33 @@ public abstract class CriteriaBehaviors {
         }
     }
 
+    /**
+     * A String property for which a wildcard ('*') EQUALS or NOT_EQUALS uses ilike instead of the
+     * default like. A search without a wildcard keeps the default exact (eq) match.
+     */
+    private static final class CaseInsensitiveWildcardBehavior extends CriteriaBehavior<String> {
+
+        CaseInsensitiveWildcardBehavior() {
+            super(STRING_CONVERTER);
+        }
+
+        @Override
+        public void beforeVisit(final CriteriaBuilder b, final String property, final Object v, final ConditionType c, final boolean w) {
+            if (shouldSkipProperty(c, w)) {
+                if (c == ConditionType.EQUALS) {
+                    b.ilike(property, v);
+                } else {
+                    b.not().ilike(property, v);
+                }
+            }
+        }
+
+        @Override
+        public boolean shouldSkipProperty(final ConditionType condition, final boolean wildcard) {
+            return wildcard && (condition == ConditionType.EQUALS || condition == ConditionType.NOT_EQUALS);
+        }
+    }
+
     public static final Map<String,CriteriaBehavior<?>> ALARM_BEHAVIORS = new HashMap<>();
     public static final Map<String,CriteriaBehavior<?>> ALARM_LASTEVENT_PARAMETER_BEHAVIORS = new HashMap<>();
     // TODO
@@ -173,8 +205,18 @@ public abstract class CriteriaBehaviors {
     // TODO
     public static final Map<String,CriteriaBehavior<?>> REDUCTION_KEY_MEMO_BEHAVIORS = new HashMap<>();
     public static final Map<String,CriteriaBehavior<?>> SERVICE_TYPE_BEHAVIORS = new HashMap<>();
+    /**
+     * The String properties have a case-insensitive (ilike) wildcard search, the same as the snmpInterface.*
+     * searches on /nodes. The Vue node list uses /snmpinterfaces to get the interfaces that its
+     * case-insensitive SNMP and MAC searches found.
+     */
     public static final Map<String,CriteriaBehavior<?>> SNMP_INTERFACE_BEHAVIORS = new HashMap<>();
     public static final Map<String,CriteriaBehavior<?>> NODE_SERVICE_TYPE_BEHAVIORS = new HashMap<>();
+    /**
+     * The behaviors of a query on monitored services that joins the IP interface, service type, node,
+     * SNMP interface, asset record and location under their {@link Aliases}.
+     */
+    public static final Map<String,CriteriaBehavior<?>> IF_SERVICE_BEHAVIORS;
 
     static {
         ALARM_BEHAVIORS.put("id", new CriteriaBehavior<Integer>(INT_CONVERTER));
@@ -190,7 +232,7 @@ public abstract class CriteriaBehaviors {
         ALARM_BEHAVIORS.put("severity", new CriteriaBehavior<OnmsSeverity>(OnmsSeverity::get));
         ALARM_BEHAVIORS.put("suppressedTime", new CriteriaBehavior<Date>(DATE_CONVERTER));
         ALARM_BEHAVIORS.put("suppressedUntil", new CriteriaBehavior<Date>(DATE_CONVERTER));
-        ALARM_BEHAVIORS.put("troubleTicketState", new CriteriaBehavior<TroubleTicketState>(TroubleTicketState::valueOf));
+        ALARM_BEHAVIORS.put("troubleTicketState", new CriteriaBehavior<TroubleTicketState>(nameConverter(TroubleTicketState.class)));
         ALARM_BEHAVIORS.put("TTicketId", new CriteriaBehavior<String>(STRING_CONVERTER));
         ALARM_BEHAVIORS.put("x733ProbableCause", new CriteriaBehavior<Integer>(INT_CONVERTER));
 
@@ -265,6 +307,7 @@ public abstract class CriteriaBehaviors {
         ALARM_LASTEVENT_PARAMETER_BEHAVIORS.put("type", new EventParameterBehavior("lastEvent.eventParameters", "lasteventid", "type"));
 
         ASSET_RECORD_BEHAVIORS.put("id", new CriteriaBehavior<Integer>(INT_CONVERTER));
+        ASSET_RECORD_BEHAVIORS.put("node.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
         ASSET_RECORD_BEHAVIORS.put("lastModifiedDate", new CriteriaBehavior<Date>(DATE_CONVERTER));
         //ASSET_RECORD_BEHAVIORS.put("geolocation", ???);
 
@@ -289,12 +332,19 @@ public abstract class CriteriaBehaviors {
         IP_INTERFACE_BEHAVIORS.put("ipAddress", new IpAddressFilterCriteriaBehavior());
         IP_INTERFACE_BEHAVIORS.put("netMask", new IpAddressFilterCriteriaBehavior());
         IP_INTERFACE_BEHAVIORS.put("snmpPrimary", new CriteriaBehavior<Character>(CHARACTER_CONVERTER));
+        IP_INTERFACE_BEHAVIORS.put("node.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
+        IP_INTERFACE_BEHAVIORS.put("snmpInterface.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
+        IP_INTERFACE_BEHAVIORS.put("monitoredServices.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
 
         MONITORED_SERVICE_BEHAVIORS.put("id", new CriteriaBehavior<Integer>(INT_CONVERTER));
         MONITORED_SERVICE_BEHAVIORS.put("lastFail", new CriteriaBehavior<Date>(DATE_CONVERTER));
         MONITORED_SERVICE_BEHAVIORS.put("lastGood", new CriteriaBehavior<Date>(DATE_CONVERTER));
         MONITORED_SERVICE_BEHAVIORS.put("collectLastFail", new CriteriaBehavior<Date>(DATE_CONVERTER));
         MONITORED_SERVICE_BEHAVIORS.put("collectLastGood", new CriteriaBehavior<Date>(DATE_CONVERTER));
+        MONITORED_SERVICE_BEHAVIORS.put("ipInterface.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
+        MONITORED_SERVICE_BEHAVIORS.put("serviceType.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
+        MONITORED_SERVICE_BEHAVIORS.put("applications.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
+        MONITORED_SERVICE_BEHAVIORS.put("currentOutages.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
 
         MONITORING_LOCATION_BEHAVIORS.put("latitude", new CriteriaBehavior<Float>(FLOAT_CONVERTER));
         MONITORING_LOCATION_BEHAVIORS.put("longitude", new CriteriaBehavior<Float>(FLOAT_CONVERTER));
@@ -306,6 +356,10 @@ public abstract class CriteriaBehaviors {
         NODE_BEHAVIORS.put("lastCapsdPoll", new CriteriaBehavior<Date>(DATE_CONVERTER));
         NODE_BEHAVIORS.put("lastEgressFlow", new CriteriaBehavior<Date>(DATE_CONVERTER));
         NODE_BEHAVIORS.put("lastIngressFlow", new CriteriaBehavior<Date>(DATE_CONVERTER));
+        NODE_BEHAVIORS.put("type", new CriteriaBehavior<String>(codeConverter(OnmsNode.NodeType.values())));
+        NODE_BEHAVIORS.put("labelSource", new CriteriaBehavior<String>(codeConverter(OnmsNode.NodeLabelSource.values())));
+        NODE_BEHAVIORS.put("parent.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
+        NODE_BEHAVIORS.put("nodeParentId", new CriteriaBehavior<Integer>(INT_CONVERTER));
 
         // Add aliases with join conditions when joining in the many-to-many node-to-category relationship
         CriteriaBehavior<Integer> categoryId = new CriteriaBehavior<Integer>(Aliases.category.prop("id"), INT_CONVERTER, (b,v,c,w) -> {
@@ -385,18 +439,20 @@ public abstract class CriteriaBehaviors {
 
         SNMP_INTERFACE_BEHAVIORS.put("id", new CriteriaBehavior<Integer>(INT_CONVERTER));
         SNMP_INTERFACE_BEHAVIORS.put("ifAdminStatus", new CriteriaBehavior<Integer>(INT_CONVERTER));
-        SNMP_INTERFACE_BEHAVIORS.put("ifAlias", new CriteriaBehavior<String>(STRING_CONVERTER));
-        SNMP_INTERFACE_BEHAVIORS.put("ifDescr", new CriteriaBehavior<String>(STRING_CONVERTER));
+        SNMP_INTERFACE_BEHAVIORS.put("ifAlias", new CaseInsensitiveWildcardBehavior());
+        SNMP_INTERFACE_BEHAVIORS.put("ifDescr", new CaseInsensitiveWildcardBehavior());
         SNMP_INTERFACE_BEHAVIORS.put("ifIndex", new CriteriaBehavior<Integer>(INT_CONVERTER));
-        SNMP_INTERFACE_BEHAVIORS.put("ifName", new CriteriaBehavior<String>(STRING_CONVERTER));
+        SNMP_INTERFACE_BEHAVIORS.put("ifName", new CaseInsensitiveWildcardBehavior());
         SNMP_INTERFACE_BEHAVIORS.put("ifOperStatus", new CriteriaBehavior<Integer>(INT_CONVERTER));
         SNMP_INTERFACE_BEHAVIORS.put("ifSpeed", new CriteriaBehavior<Long>(LONG_CONVERTER));
         SNMP_INTERFACE_BEHAVIORS.put("ifType", new CriteriaBehavior<Integer>(INT_CONVERTER));
-        SNMP_INTERFACE_BEHAVIORS.put("physAddr", new CriteriaBehavior<String>(STRING_CONVERTER));
+        SNMP_INTERFACE_BEHAVIORS.put("physAddr", new CaseInsensitiveWildcardBehavior());
         SNMP_INTERFACE_BEHAVIORS.put("lastCapsdPoll", new CriteriaBehavior<Date>(DATE_CONVERTER));
         SNMP_INTERFACE_BEHAVIORS.put("lastEgressFlow", new CriteriaBehavior<Date>(DATE_CONVERTER));
         SNMP_INTERFACE_BEHAVIORS.put("lastIngressFlow", new CriteriaBehavior<Date>(DATE_CONVERTER));
         SNMP_INTERFACE_BEHAVIORS.put("lastSnmpPoll", new CriteriaBehavior<Date>(DATE_CONVERTER));
+        SNMP_INTERFACE_BEHAVIORS.put("node.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
+        SNMP_INTERFACE_BEHAVIORS.put("ipInterfaces.id", new CriteriaBehavior<Integer>(INT_CONVERTER));
 
         CriteriaBehavior<String> serviceTypeName = new StringCriteriaBehavior(Aliases.serviceType.prop("name"), (b, v, c, w) -> {
             switch (c) {
@@ -426,6 +482,18 @@ public abstract class CriteriaBehaviors {
         });
         serviceTypeName.setSkipPropertyByDefault(true);
         NODE_SERVICE_TYPE_BEHAVIORS.put("name", serviceTypeName);
+
+        // Last, as it copies the maps above
+        final Map<String,CriteriaBehavior<?>> ifService = new HashMap<>();
+        ifService.putAll(MONITORED_SERVICE_BEHAVIORS);
+        ifService.putAll(withAliasPrefix(Aliases.ipInterface, IP_INTERFACE_BEHAVIORS));
+        ifService.putAll(withAliasPrefix(Aliases.serviceType, SERVICE_TYPE_BEHAVIORS));
+        ifService.putAll(withAliasPrefix(Aliases.node, NODE_BEHAVIORS));
+        ifService.putAll(withAliasPrefix(Aliases.snmpInterface, SNMP_INTERFACE_BEHAVIORS));
+        ifService.putAll(withAliasPrefix(Aliases.assetRecord, ASSET_RECORD_BEHAVIORS));
+        ifService.putAll(withAliasPrefix(Aliases.location, MONITORING_LOCATION_BEHAVIORS));
+        // Unmodifiable, as the endpoints return it as it is
+        IF_SERVICE_BEHAVIORS = Collections.unmodifiableMap(ifService);
     }
 
     /**

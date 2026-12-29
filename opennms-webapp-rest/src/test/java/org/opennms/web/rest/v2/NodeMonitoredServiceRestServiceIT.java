@@ -23,6 +23,7 @@ package org.opennms.web.rest.v2;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,11 @@ import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.test.rest.AbstractSpringJerseyRestTestCase;
+import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.DatabasePopulator;
+import org.opennms.netmgt.dao.api.ApplicationDao;
+import org.opennms.netmgt.model.OnmsApplication;
+import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -71,6 +76,9 @@ public class NodeMonitoredServiceRestServiceIT extends AbstractSpringJerseyRestT
 
     @Autowired
     private DatabasePopulator m_databasePopulator;
+
+    @Autowired
+    private ApplicationDao m_applicationDao;
 
     private int m_nodeId;
 
@@ -153,9 +161,85 @@ public class NodeMonitoredServiceRestServiceIT extends AbstractSpringJerseyRestT
         assertEquals(2, namesOf(getServices("limit=0&orderBy=node.label&order=desc")).size());
     }
 
-    // The search bean, OnmsMonitoredService, has no category property, so a category filter fails to
-    // parse, as it always has. That is why the query need not join the node's categories: if a category
-    // filter is added, the join (and distinct(), against NMS-14917) must come back with it.
+    @Test
+    public void testServicesFilteredByJoinedProperties() throws Exception {
+        for (final String fiql : List.of("ipInterface.ipAddress==192.168.1.1", "ipInterface.ipAddress==192.168.*.*",
+                "node.label==node1", "assetRecord.building==HQ", "location.locationName==Default",
+                "snmpInterface.ifIndex==1")) {
+            assertEquals(fiql, List.of("ICMP", "SNMP"), namesOf(getServices("_s=" + fiql)));
+            assertEquals(fiql, "2", sendRequest(GET, servicesUrl() + "/count", parseParamData("_s=" + fiql), 200));
+        }
+        // The filter narrows within the path's interface and never reaches another one
+        getServices("_s=ipInterface.ipAddress==192.168.1.2", 204);
+        getServices("_s=ipInterface.ipAddress==localhost", 400);
+        final var unmatchable = parseParamData("_s=ipInterface.ipAddress==localhost");
+        sendRequest(GET, servicesUrl() + "/count", unmatchable, 400);
+        sendRequest(PUT, servicesUrl(), unmatchable, 400);
+        sendRequest(DELETE, servicesUrl(), unmatchable, 400);
+    }
+
+    // Numbers on a path through the interface, which need a converter of their own
+    @Test
+    public void testServicesFilteredByIdsThroughTheInterface() throws Exception {
+        final int snmpInterfaceId = m_databasePopulator.getNode1().getSnmpInterfaceWithIfIndex(1).getId();
+        for (final String fiql : List.of("ipInterface.node.id==" + m_nodeId, "ipInterface.snmpInterface.id==" + snmpInterfaceId)) {
+            assertEquals(fiql, List.of("ICMP", "SNMP"), namesOf(getServices("_s=" + fiql)));
+            assertEquals(fiql, "2", sendRequest(GET, servicesUrl() + "/count", parseParamData("_s=" + fiql), 200));
+        }
+        getServices("_s=ipInterface.node.id!=" + m_nodeId, 204);
+    }
+
+    @Test
+    public void testServicesFilteredByAssociationIds() throws Exception {
+        final OnmsApplication application = new OnmsApplication();
+        application.setName("mail");
+        m_applicationDao.save(application);
+        final OnmsMonitoredService icmp = m_databasePopulator.getMonitoredServiceDao().get(m_nodeId, InetAddressUtils.addr("192.168.1.1"), "ICMP");
+        icmp.addApplication(application);
+        m_databasePopulator.getMonitoredServiceDao().update(icmp);
+        m_databasePopulator.getMonitoredServiceDao().flush();
+        assertEquals(List.of("ICMP"), namesOf(getServices("_s=applications.id==" + application.getId())));
+        getServices("_s=applications.id!=" + application.getId(), 204);
+
+        // Neither service is in an outage
+        getServices("_s=currentOutages.id==1", 204);
+        assertEquals(2, namesOf(getServices("_s=currentOutages.id!=1")).size());
+
+        getServices("_s=node.parent.id==" + m_nodeId, 204);
+        getServices("_s=node.nodeParentId==" + m_nodeId, 204);
+    }
+
+    @Test
+    public void testServicesFilteredBySnmpInterfaceWildcard() throws Exception {
+        assertEquals(2, namesOf(getServices("_s=snmpInterface.ifName==ATM*")).size());
+        getServices("_s=snmpInterface.ifName!=ATM*", 204);
+        getServices("_s=snmpInterface.ifName==ATM0", 204);
+    }
+
+    @Test
+    public void testServicesFilteredByOwnProperties() throws Exception {
+        assertEquals(List.of("SNMP"), namesOf(getServices("_s=serviceType.name==SNMP")));
+        assertEquals(2, namesOf(getServices("_s=status==A")).size());
+        getServices("_s=status!=A", 204);
+    }
+
+    @Test
+    public void testServiceSearchProperties() throws Exception {
+        final String properties = sendRequest(GET, servicesUrl() + "/properties", parseParamData("q=service"), 200);
+        assertTrue(properties, properties.contains("serviceType.name"));
+    }
+
+    @Test
+    public void testBulkDeleteStaysWithinTheInterface() throws Exception {
+        sendRequest(DELETE, servicesUrl(), parseParamData("_s=serviceType.name==ICMP"), 204);
+        assertEquals(List.of("SNMP"), namesOf(getServices("limit=0")));
+        final JSONObject other = new JSONObject(sendRequest(GET,
+                "/nodes/" + m_nodeId + "/ipinterfaces/192.168.1.2/services", parseParamData("orderBy=id"), 200));
+        assertEquals(List.of("ICMP", "HTTP"), namesOf(other));
+    }
+
+    // There is no category filter: the category subqueries need a nodeid column, which ifservices lacks,
+    // and a join on the node's categories would list each service once per category (NMS-14917).
     @Test
     public void testServicesHaveNoCategoryFilter() throws Exception {
         getServices("_s=category.name==Routers", 500);

@@ -264,6 +264,7 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
 
         // Root alias
         map.putAll(CriteriaBehaviors.NODE_BEHAVIORS);
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.node, CriteriaBehaviors.NODE_BEHAVIORS));
 
         // node.label: use ilike for case-insensitive wildcard matching (default like() is case-sensitive)
         map.put("label", caseInsensitiveWildcard("label"));
@@ -683,6 +684,9 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
                             schema = @Schema(implementation = StringCollection.class),
                             examples = @ExampleObject(value = """
                     {"totalCount": 3, "count": 3, "offset": 0, "value": ["core-switch-01", "core-switch-02", "edge-router-01"]}"""))),
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No search property has that id. No body is returned.")
     })
     @Override
