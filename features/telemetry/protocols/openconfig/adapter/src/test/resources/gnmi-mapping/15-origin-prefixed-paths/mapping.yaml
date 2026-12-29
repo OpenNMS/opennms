@@ -1,0 +1,17 @@
+version: 1
+aliases:
+  # Telegraf writes aliases with an origin prefix
+  if-counters: openconfig:/interfaces/interface/state/counters
+groups:
+  - name: by-alias
+    match: if-counters
+    resource-type: interface
+    instance: "{interface.name}"
+    attributes:
+      in-octets: { type: counter }
+  - name: by-path
+    match: openconfig:/interfaces/interface/state/counters
+    resource-type: interface
+    instance: "{interface.name}"
+    attributes:
+      out-octets: { type: counter }

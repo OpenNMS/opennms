@@ -1,0 +1,11 @@
+update {
+  prefix {
+    elem { name: "interfaces" }
+    elem { name: "interface" key { key: "name" value: "Ethernet1" } }
+    elem { name: "state" }
+    elem { name: "counters" }
+  }
+  update { path { elem { name: "in-octets" } } val { uint_val: 1 } }
+  update { path { elem { name: "out-queue" key { key: "queue-number" value: "0" } } elem { name: "queued-pkts" } } val { uint_val: 5 } }
+  update { path { elem { name: "out-queue" key { key: "queue-number" value: "5" } } elem { name: "queued-pkts" } } val { uint_val: 7 } }
+}

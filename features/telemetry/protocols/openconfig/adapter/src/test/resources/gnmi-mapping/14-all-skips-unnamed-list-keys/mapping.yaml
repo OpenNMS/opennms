@@ -1,0 +1,16 @@
+version: 1
+groups:
+  # The instance names no out-queue key, so the queue leaves would share one attribute
+  - name: oc-if-all
+    match: /interfaces/interface/state/counters
+    resource-type: interface
+    instance: "{interface.name}"
+    attributes: all
+    default-type: counter
+  # The instance names the out-queue key, so every queue gets its own resource
+  - name: oc-queue-all
+    match: /interfaces/interface/state/counters
+    resource-type: ocIfQueue
+    instance: "{interface.name}_q{out-queue.queue-number}"
+    attributes: all
+    default-type: counter

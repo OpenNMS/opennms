@@ -1,0 +1,2 @@
+if|Ethernet1|by-alias|in-octets|counter|1000
+if|Ethernet1|by-path|out-octets|counter|2000

@@ -1,0 +1,10 @@
+update {
+  prefix {
+    elem { name: "network-instances" }
+    elem { name: "network-instance" key { key: "name" value: "VRF-A" } }
+    elem { name: "protocols" }
+    elem { name: "protocol" key { key: "name" value: "BGP" } }
+    elem { name: "state" }
+  }
+  update { path { elem { name: "routes" } } val { uint_val: 12 } }
+}

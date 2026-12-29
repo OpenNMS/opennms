@@ -332,6 +332,13 @@ public class WillItUnmarshalIT {
             addFile(Source.ABSOLUTE, file.getPath(), ResourceTypes.class, false, null);
         }
 
+        // Add the resource-types of the gNMI mapping example
+        for (final File file : FileUtils.listFiles(new File(getDaemonEtcDirectory(), "examples/gnmi/resource-types.d"),
+                                                   new String[] { "xml" },
+                                                   true)) {
+            addFile(Source.ABSOLUTE, file.getPath(), ResourceTypes.class, false, null);
+        }
+
         // Add all jmx-datacollection configuration files
         for (final File file : FileUtils.listFiles(new File(getDaemonEtcDirectory(), "jmx-datacollection-config.d"),
                                                    new String[] { "xml" },
