@@ -53,12 +53,18 @@ const adhocProps: DialogProps = {
   graph: { kind: 'adhoc', title: 'Uplinks', resourceId: null, graphtype: null, timespan: '1_day', adhocState: STATE },
   details: [{ label: 'Graph', value: 'Uplinks' }, { label: 'Series', value: '2' }]
 }
+const FLOW_STATE = 'node=Routers%3Acore1&view=hosts'
+const flowProps: DialogProps = {
+  graph: { kind: 'flow', title: 'Throughput by Hosts (Top 10)', resourceId: null, graphtype: null, timespan: '1_day', flowState: FLOW_STATE },
+  details: [{ label: 'Node', value: 'core1' }, { label: 'Interface', value: 'All interfaces' }, { label: 'Graph', value: 'Throughput by Hosts (Top 10)' }]
+}
 const collections = [
   { id: 0, title: 'Core', showTimespanButton: false, showGraphtypeButton: false, graphsPerLine: 0, graphs: [] },
   { id: 2, title: 'Edge', showTimespanButton: false, showGraphtypeButton: false, graphsPerLine: 0,
     graphs: [
       { kind: 'prefab', title: '', resourceId: 'node[1].interfaceSnmp[ge-0_0_0]', graphtype: 'mib2.bits', timespan: '7_day' },
-      { kind: 'adhoc', title: '', resourceId: null, graphtype: null, timespan: '7_day', adhocState: STATE }
+      { kind: 'adhoc', title: '', resourceId: null, graphtype: null, timespan: '7_day', adhocState: STATE },
+      { kind: 'flow', title: '', resourceId: null, graphtype: null, timespan: '7_day', flowState: FLOW_STATE }
     ] }
 ]
 
@@ -164,6 +170,28 @@ describe('AddToGraphCollectionDialog.vue', () => {
       kind: 'adhoc', title: '', resourceId: null, graphtype: null, timespan: '1_day', adhocState: STATE
     })
     expect(showSnackBar).toHaveBeenCalledWith({ msg: 'Added "the custom graph" to "Core".' })
+  })
+
+  it('adds a flow graph as it was handed in, and knows when a collection already has it', async () => {
+    addGraphToCollection.mockResolvedValue({ success: true, message: '', payload: { collection: collections[0], etag: null }})
+    const wrapper = await mountDialog(flowProps)
+    expect(wrapper.find('[data-test="atc-resource"]').text()).toContain('Node: core1')
+
+    // the same stored selection is what makes it a duplicate
+    selects(wrapper).target.vm.$emit('update:modelValue', '2')
+    await flushPromises()
+    expect(wrapper.find('[data-test="atc-duplicate"]').text()).toContain('already in "Edge"')
+
+    selects(wrapper).target.vm.$emit('update:modelValue', '0')
+    await flushPromises()
+    expect(wrapper.find('[data-test="atc-duplicate"]').exists()).toBe(false)
+    await wrapper.find('[data-test="atc-title"]').setValue('')
+    await wrapper.find('[data-test="atc-save"]').trigger('click')
+    await flushPromises()
+    expect(addGraphToCollection).toHaveBeenCalledWith(0, {
+      kind: 'flow', title: '', resourceId: null, graphtype: null, timespan: '1_day', flowState: FLOW_STATE
+    })
+    expect(showSnackBar).toHaveBeenCalledWith({ msg: 'Added "the flow graph" to "Core".' })
   })
 
   it('lists the server problems and stays open', async () => {

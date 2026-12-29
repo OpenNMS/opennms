@@ -88,7 +88,7 @@ See xref:reference:performance-data-collection/collectors/prometheus.adoc#ga-per
 
 === Graph Collections replace KSC Reports
 KSC Reports are now Graph Collections, with new pages in the Vue UI under *Dashboards -> Graph Collections*.
-You can add graphs from the custom performance graph builder to a collection, and export a collection to PDF.
+You can add graphs from the custom performance graph builder and from the Flow Graphs page to a collection, and export a collection to PDF.
 Existing reports in `etc/ksc-performance-reports.xml` continue to work.
 
 === New pages in the web UI

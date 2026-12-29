@@ -25,7 +25,8 @@ License.
   carries the graph's own title, the window, and links to the resource, its parent
   and the single-graph detail page; the body is the prefabricated graph, or a
   placeholder when the server says the entry cannot be drawn. An ad-hoc entry links
-  to the builder instead and is drawn from its stored builder state.
+  to the builder instead and is drawn from its stored builder state. A flow entry links
+  to the Flow Graphs page and is drawn from its stored selection.
 -->
 <template>
   <div class="gc-cell" data-test="gc-cell" :data-pdf-caption="pdfCaption">
@@ -42,6 +43,9 @@ License.
         <div v-if="graph.resource">
           <span class="gc-cell__type">{{ graph.resource.typeLabel ?? 'Resource' }}:</span>
           <ResourceLink :resource="graph.resource" data-test="gc-resource" />
+        </div>
+        <div v-if="flowInterface" data-test="gc-flow-interface">
+          <span class="gc-cell__type">Interface:</span>{{ flowInterface }}
         </div>
       </div>
       <div class="gc-cell__actions">
@@ -66,6 +70,13 @@ License.
         <router-link v-if="builderRoute" :to="builderRoute" target="_blank" data-test="gc-builder">
           <OnmsButton variant="outlined" label="Open in the builder" />
         </router-link>
+        <router-link v-if="flowRoute" :to="flowRoute" target="_blank" data-test="gc-flow-graphs">
+          <OnmsButton
+            v-onms-tooltip.top="'Open this selection on the Flow Graphs page, with its summary table, in a new tab'"
+            variant="outlined"
+            label="Open in Flow Graphs"
+          />
+        </router-link>
       </div>
     </div>
 
@@ -73,6 +84,15 @@ License.
       <AdhocCollectionGraph
         :canvasId="canvasId"
         :adhocState="adhoc"
+        :start="graph.start"
+        :end="graph.end"
+      />
+    </div>
+    <div v-else-if="flow" class="gc-cell__graph">
+      <FlowCollectionGraph
+        :canvasId="canvasId"
+        :flowState="flow.flowState"
+        :nodeId="flow.nodeId"
         :start="graph.start"
         :end="graph.end"
       />
@@ -106,6 +126,9 @@ import { singleGraphLocation } from '@/lib/resourceGraphLinks'
 import { GraphCollectionResource, ResolvedGraphCollectionGraph } from '@/types/graphCollection'
 import AdhocCollectionGraph from './AdhocCollectionGraph.vue'
 import { adhocBuilderRoute, adhocStateTitle } from './adhocCollectionState'
+import FlowCollectionGraph from './FlowCollectionGraph.vue'
+import { decodeFlowState, flowGraphsRoute, flowStateTitle } from './flowCollectionState'
+import { ALL_INTERFACES } from '@/lib/flowGraphs'
 import { formatGraphInstant, graphTimeFor, legacyHref, spaRouteForLegacyLink } from './graphCollectionTime'
 
 const props = defineProps<{
@@ -131,12 +154,26 @@ const ResourceLink = (p: { resource: GraphCollectionResource }, { attrs }: { att
 ResourceLink.props = ['resource']
 
 const isAdhoc = computed(() => props.graph.kind === 'adhoc')
+const isFlow = computed(() => props.graph.kind === 'flow')
 
 const graphRef = ref<{ downloadCsv: () => void, hasData: boolean } | null>(null)
 
-const heading = computed(() =>
-  props.graph.title || props.graph.prefabGraphTitle ||
-  (isAdhoc.value ? adhocStateTitle(props.graph.adhocState) || 'Custom performance graph' : props.graph.graphtype))
+const heading = computed(() => {
+  if (props.graph.title || props.graph.prefabGraphTitle) {
+    return props.graph.title || props.graph.prefabGraphTitle
+  }
+  if (isAdhoc.value) {
+    return adhocStateTitle(props.graph.adhocState) || 'Custom performance graph'
+  }
+  return isFlow.value ? flowStateTitle(props.graph.flowState) || 'Flow graph' : props.graph.graphtype
+})
+
+// The cell does not load the interfaces of the node, so it has the ifIndex only. The default
+// title of a flow entry has the name of the interface.
+const flowInterface = computed(() => {
+  const ifIndex = isFlow.value ? decodeFlowState(props.graph.flowState)?.state.ifIndex : undefined
+  return ifIndex === undefined || ifIndex === ALL_INTERFACES ? '' : `ifIndex ${ifIndex}`
+})
 
 const time = computed(() => graphTimeFor(props.graph.start, props.graph.end))
 
@@ -150,18 +187,27 @@ const pdfCaption = computed(() => {
   return [
     heading.value,
     `From ${formatGraphInstant(props.graph.start)} to ${formatGraphInstant(props.graph.end)}`,
-    resourceLine
+    [resourceLine, flowInterface.value && `Interface: ${flowInterface.value}`].filter(Boolean).join('    ')
   ].filter(Boolean).join('\n')
 })
 
 /** The stored builder state of a drawable ad-hoc entry, or null. */
 const adhoc = computed(() => (isAdhoc.value && props.graph.valid && props.graph.adhocState) || null)
 
+/** What a drawable flow entry needs, or null. */
+const flow = computed(() => {
+  const { flowState, flowNodeId, valid } = props.graph
+  return isFlow.value && valid && flowState && typeof flowNodeId === 'number' ? { flowState, nodeId: flowNodeId } : null
+})
+
 /** What a drawable prefab entry needs, or null. */
 const prefab = computed(() => {
   const { resource, graphtype, valid } = props.graph
-  return !isAdhoc.value && valid && resource && graphtype ? { resource, graphtype } : null
+  return !isAdhoc.value && !isFlow.value && valid && resource && graphtype ? { resource, graphtype } : null
 })
+
+// The Flow Graphs page opens the stored selection on this very window, so what it shows matches the cell.
+const flowRoute = computed(() => (flow.value ? flowGraphsRoute(flow.value.nodeId, flow.value.flowState, time.value) : null))
 
 // The builder opens the stored state on this very window, so what it shows matches the cell.
 const builderRoute = computed(() => (isAdhoc.value && props.graph.adhocState ? adhocBuilderRoute(props.graph.adhocState, time.value) : null))

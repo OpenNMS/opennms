@@ -21,15 +21,15 @@ License.
 -->
 
 <!--
-  The editable part of an ad-hoc entry: its title and timespan. The graph itself is the
-  builder's business, so the dialog links there; a changed graph comes back into the
-  collection through the builder's own "Add to collection".
+  The editable part of an ad-hoc or a flow entry: its title and timespan. The graph itself
+  is the business of the builder or of the Flow Graphs page, so the dialog links there; a
+  changed graph comes back into the collection through the "Add to collection" of that page.
 -->
 <template>
   <OnmsDialog
     :visible="visible"
     modal
-    header="Edit ad-hoc graph"
+    :header="isFlow ? 'Edit flow graph' : 'Edit ad-hoc graph'"
     width="34rem"
     data-test="adhoc-details"
     @update:visible="(value: boolean) => { if (!value) { emit('update:visible', false) } }"
@@ -44,6 +44,12 @@ License.
           target="_blank"
           data-test="adhoc-details-builder"
         >Open in the builder</router-link>
+        <router-link
+          v-if="flowRoute"
+          :to="flowRoute"
+          target="_blank"
+          data-test="adhoc-details-flow-graphs"
+        >Open in Flow Graphs</router-link>
       </div>
 
       <FormField label="Title" for="adhoc-title" hint="Shown above the graph. Leave empty to use the graph's own title.">
@@ -82,10 +88,12 @@ import FormField from '@/components/Common/FormField.vue'
 import { GraphCollectionTimespan } from '@/types/graphCollection'
 import { adhocBuilderRoute, adhocStateTitle } from './adhocCollectionState'
 import { EditableGraph } from './editableGraph'
+import { flowGraphsRoute, flowStateTitle } from './flowCollectionState'
+import { graphTimeFor } from './graphCollectionTime'
 
 const props = defineProps<{
   visible: boolean
-  /** The ad-hoc entry being changed. */
+  /** The ad-hoc or flow entry being changed. */
   graph: EditableGraph | null
   timespans: GraphCollectionTimespan[]
 }>()
@@ -98,7 +106,30 @@ const emit = defineEmits<{
 const title = ref('')
 const timespan = ref('7_day')
 
-const graphTitle = computed(() => adhocStateTitle(props.graph?.adhocState) || 'Custom performance graph')
+const isFlow = computed(() => props.graph?.kind === 'flow')
+
+const graphTitle = computed(() => isFlow.value ?
+  flowStateTitle(props.graph?.flowState) || 'Flow graph' :
+  adhocStateTitle(props.graph?.adhocState) || 'Custom performance graph')
+
+// The page takes the database id of the node, which the server gives when it finds the node.
+// The link opens the page on the window of the entry, as the link in the cell does. The window is
+// that of one timespan: when another timespan is selected here, the page opens on its default range.
+const flowRoute = computed(() => {
+  const graph = props.graph
+
+  if (!isFlow.value || !graph?.flowState || typeof graph.flowNodeId !== 'number') {
+    return null
+  }
+
+  const window = graph.flowWindow
+
+  return flowGraphsRoute(
+    graph.flowNodeId,
+    graph.flowState,
+    window && window.timespan === timespan.value ? graphTimeFor(window.start, window.end) : undefined
+  )
+})
 
 const builderRoute = computed(() => (props.graph?.adhocState ? adhocBuilderRoute(props.graph.adhocState) : null))
 

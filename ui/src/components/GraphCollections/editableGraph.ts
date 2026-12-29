@@ -31,6 +31,13 @@ export interface EditableGraph extends GraphCollectionGraph {
   resourceLabel?: string
   resourceTypeLabel?: string
   parentLabel?: string
+  /** Flow only: the database id of the node as it is now, for the link to the Flow Graphs page. */
+  flowNodeId?: number | null
+  /**
+   * Flow only: the window that the server calculated for a timespan, in epoch milliseconds, so the
+   * link in the editor opens the Flow Graphs page on the window that the cell of the entry shows.
+   */
+  flowWindow?: { timespan: string, start: number, end: number } | null
   valid?: boolean
   error?: string | null
 }
@@ -53,6 +60,8 @@ export const toEditableGraphs = (
       resourceLabel: info?.resource?.label,
       resourceTypeLabel: info?.resource?.typeLabel ?? undefined,
       parentLabel: info?.resource?.parent?.label,
+      flowNodeId: info?.flowNodeId ?? null,
+      flowWindow: graph.kind === 'flow' && info ? { timespan: info.timespan, start: info.start, end: info.end } : null,
       valid: info ? info.valid : undefined,
       error: info?.error ?? null
     }
@@ -77,19 +86,21 @@ export const fromResolvedCollection = (resolved: ResolvedGraphCollection): Edita
 /**
  * Strip the editor's bookkeeping back to what the API stores. The server goes by resourceId when
  * there is one, so an entry that has it sheds the pre-resourceId address it may still carry from
- * an older file instead of storing two locators. An ad-hoc entry keeps only its builder state;
- * the server refuses a resource or graphtype on it, and the state on a prefab one.
+ * an older file instead of storing two locators. An ad-hoc entry keeps only its builder state
+ * and a flow entry only its flow selection; the server refuses a resource or graphtype on them,
+ * and a state on an entry of another kind.
  */
 export const toStoredGraph = (graph: EditableGraph): GraphCollectionGraph => {
   const kind = graph.kind ?? 'prefab'
-  if (kind === 'adhoc') {
+  if (kind === 'adhoc' || kind === 'flow') {
     return {
       kind,
       title: graph.title,
       resourceId: null,
       graphtype: null,
       timespan: graph.timespan,
-      adhocState: graph.adhocState ?? null,
+      // The state of the other kind is left out, so an entry is stored as it was before flow entries.
+      ...(kind === 'flow' ? { adhocState: null, flowState: graph.flowState ?? null } : { adhocState: graph.adhocState ?? null }),
       extlink: graph.extlink ?? null,
       nodeId: null,
       nodeSource: null,

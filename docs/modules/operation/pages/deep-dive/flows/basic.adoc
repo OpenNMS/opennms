@@ -156,6 +156,7 @@ Refer to your device's manufacturer documentation to learn more about configurin
 
 NOTE: You may need to set up the flow receiver (in this case, {page-component-title}) and allow sending flows per interface on your firewall.
 
+[[flow-graphs-ui]]
 == View flow graphs in the web UI
 
 The {page-component-title} web UI has a Flow Graphs page that shows the flow data of a node as charts and tables.
@@ -165,6 +166,9 @@ To open the page, do one of the following:
 * Click menu:Metrics (Resource Graphs)[Flow Graphs (Preview)] in the menu.
 * On the node page, click menu:Graphs[Flow Graphs].
 * On the node page, click the *Flows* button of an interface in the SNMP interfaces table.
+
+To keep a chart of the page, click *Add this graph to a graph collection* in the toolbar.
+See xref:deep-dive/visualizations/graph-collections.adoc[Graph Collections].
 
 [[flow-graph-url]]
 === Link the web UI to an external tool (optional)

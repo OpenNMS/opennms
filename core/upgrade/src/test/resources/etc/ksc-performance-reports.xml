@@ -6,5 +6,7 @@
 			timespan="1_day" graphtype="mib2.HCbits" />
 		<Graph title="Bits In/Out (High Speed)" resourceId="node[1].interfaceSnmp[eth1]-005056c00009"
 			timespan="1_day" graphtype="mib2.HCbits" />
+		<Graph title="Custom graph" kind="adhoc" timespan="1_day" adhocState="nf=a" />
+		<Graph title="Flows" kind="flow" timespan="1_day" flowState="node=1&amp;view=hosts" />
 	</Report>
 </ReportsList>
