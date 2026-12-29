@@ -79,7 +79,6 @@ import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
-import org.opennms.web.rest.support.CriteriaValueConverters;
 import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.RedirectHelper;
@@ -100,6 +99,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @Transactional
 public class NodeIpInterfacesRestService extends AbstractNodeDependentRestService<OnmsIpInterface,SearchBean,Integer,String> {
+
+    private static final String DOC_FILTER_400 =
+            "`_s` filters `ipAddress` or `netMask` with a value that can match no address, such as a host name, or another property with a value that is not in its format.";
+
+    private static final String DOC_FILTER_400_EXAMPLE =
+            "Filtering by 'ipAddress' needs an IP address or a valid IPLIKE pattern.";
 
     @Autowired
     private IpInterfaceDao m_dao;
@@ -159,18 +164,13 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
         // 1st level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.node, CriteriaBehaviors.NODE_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.snmpInterface, CriteriaBehaviors.SNMP_INTERFACE_BEHAVIORS));
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.monitoredService, CriteriaBehaviors.MONITORED_SERVICE_BEHAVIORS));
 
         // 2nd level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.assetRecord, CriteriaBehaviors.ASSET_RECORD_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.location, CriteriaBehaviors.MONITORING_LOCATION_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.serviceType, CriteriaBehaviors.SERVICE_TYPE_BEHAVIORS));
-
-        // Numbers on a path through an association, which are not in the behaviors above
-        map.put(Aliases.node.prop("parent.id"), new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
-        map.put(Aliases.node.prop("nodeParentId"), new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
-        map.put(Aliases.snmpInterface.prop("node.id"), new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
-        map.put("monitoredServices.id", new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
 
         return map;
     }
@@ -295,6 +295,10 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                     </ipInterfaces>"""))
                     }),
             @ApiResponse(responseCode = "204", description = "The node has no matching IP interface. No body is returned."),
+            @ApiResponse(responseCode = "400", description = "Returned when " + DOC_FILTER_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_FILTER_400_EXAMPLE))),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -322,6 +326,10 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "2"))),
+            @ApiResponse(responseCode = "400", description = "Returned when " + DOC_FILTER_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_FILTER_400_EXAMPLE))),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -338,8 +346,9 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
     @Operation(
             summary = "Get IP interface search properties",
             description = """
-        List the properties that may appear in a `_s` expression for this resource. The set spans the
-        interface, its SNMP interface, its monitored services and the owning node. `orderBy` takes the
+        List the properties that may appear in a `_s` expression for this resource: those of the
+        interface, its SNMP interface, the service types of its monitored services, and the owning node
+        and its asset record, categories and location. `orderBy` takes the
         ones whose `orderBy` is true, which leaves out the joined properties, those with a `.` in
         their id.""",
             operationId = "NodeIpInterfacesRestServiceGETIpInterfaceSearchProperties",
@@ -383,6 +392,9 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                             schema = @Schema(implementation = StringCollection.class),
                             examples = @ExampleObject(value = """
                     {"totalCount": 2, "count": 2, "offset": 0, "value": ["M", "U"]}"""))),
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No search property has that id. No body is returned.")
     })
     @Override
@@ -546,10 +558,13 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                     examples = @ExampleObject(value = "is-managed=M")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "All selected interfaces were updated."),
-            @ApiResponse(responseCode = "400", description = "The body tried to change `ipAddress`.",
+            @ApiResponse(responseCode = "400", description = "The body tried to change `ipAddress`, or " + DOC_FILTER_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Cannot change the IP address."))),
+                            examples = {
+                                    @ExampleObject(name = "ipAddress", value = "Cannot change the IP address."),
+                                    @ExampleObject(name = "filter", value = DOC_FILTER_400_EXAMPLE)
+                            })),
             @ApiResponse(responseCode = "404", description = "No interface matched. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -648,6 +663,10 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The selected interfaces were deleted."),
+            @ApiResponse(responseCode = "400", description = "Returned when " + DOC_FILTER_400,
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_FILTER_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No interface matched. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,

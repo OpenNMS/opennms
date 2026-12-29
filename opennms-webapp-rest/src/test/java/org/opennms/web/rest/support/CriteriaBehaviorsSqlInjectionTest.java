@@ -37,6 +37,8 @@ import static org.junit.Assert.fail;
 import java.util.HashMap;
 import java.util.Map;
 
+import javax.ws.rs.WebApplicationException;
+
 import org.apache.cxf.jaxrs.ext.search.SearchBean;
 import org.apache.cxf.jaxrs.ext.search.fiql.FiqlParser;
 import org.junit.Test;
@@ -97,7 +99,8 @@ public class CriteriaBehaviorsSqlInjectionTest {
                     try {
                         applyFiql(builder, prefix + property + "==" + payload);
                         fail("expected invalid count to be rejected for " + prefix + property);
-                    } catch (final NumberFormatException expected) {
+                    } catch (final WebApplicationException expected) {
+                        assertEquals(400, expected.getResponse().getStatus());
                         assertTrue(builder.toCriteria().getRestrictions().isEmpty());
                     }
                 }

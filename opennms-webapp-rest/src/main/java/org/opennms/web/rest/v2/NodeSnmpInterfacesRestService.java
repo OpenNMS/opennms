@@ -70,7 +70,6 @@ import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
-import org.opennms.web.rest.support.CriteriaValueConverters;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.NodeInterfaceFilter;
 import org.opennms.web.rest.support.RedirectHelper;
@@ -93,7 +92,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestService<OnmsSnmpInterface,SearchBean,Integer,Integer> {
 
     private static final String DOC_ADDRESS_400 =
-            "`_s` filters `ipInterface.ipAddress` or `ipInterface.netMask` with a value that can match no address, such as a host name.";
+            "`_s` filters `ipInterface.ipAddress` or `ipInterface.netMask` with a value that can match no address, such as a host name, or another property with a value that is not in its format.";
 
     private static final String DOC_ADDRESS_400_EXAMPLE =
             "Filtering by 'ipInterface.ipAddress' needs an IP address or a valid IPLIKE pattern.";
@@ -147,7 +146,7 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
         final Map<String,CriteriaBehavior<?>> map = new HashMap<>();
 
         // Root alias
-        map.putAll(CriteriaBehaviors.SNMP_INTERFACE_ROOT_BEHAVIORS);
+        map.putAll(CriteriaBehaviors.SNMP_INTERFACE_BEHAVIORS);
 
         // 1st level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.node, CriteriaBehaviors.NODE_BEHAVIORS));
@@ -159,10 +158,6 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
         // Subqueries, as a node has many categories and an SNMP interface many IP interfaces
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
         map.putAll(NodeInterfaceFilter.snmpInterfaceBehaviors());
-
-        // Numbers on a path through the node, which are not in the node's behaviors
-        map.put(Aliases.node.prop("parent.id"), new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
-        map.put(Aliases.node.prop("nodeParentId"), new CriteriaBehavior<Integer>(CriteriaValueConverters.INT_CONVERTER));
 
         return map;
     }
@@ -421,8 +416,10 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
                       "offset": 0,
                       "value": [ "eth0", "eth1", "lo" ]
                     }"""))),
-            @ApiResponse(responseCode = "404", description = "No search property has that id. No body is returned."),
-            @ApiResponse(responseCode = "500", description = "The values could not be read, which is the case for `location.priority`.")
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
+            @ApiResponse(responseCode = "404", description = "No search property has that id. No body is returned.")
     })
     @Override
     public Response getPropertyValues(@PathParam("propertyId") final String propertyId, @QueryParam("q") final String query, @QueryParam("limit") final Integer limit) {

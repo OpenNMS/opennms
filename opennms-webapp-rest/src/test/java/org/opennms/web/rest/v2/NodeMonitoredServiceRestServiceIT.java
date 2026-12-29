@@ -38,7 +38,11 @@ import org.opennms.core.test.MockLogAppender;
 import org.opennms.core.test.OpenNMSJUnit4ClassRunner;
 import org.opennms.core.test.db.annotations.JUnitTemporaryDatabase;
 import org.opennms.core.test.rest.AbstractSpringJerseyRestTestCase;
+import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.DatabasePopulator;
+import org.opennms.netmgt.dao.api.ApplicationDao;
+import org.opennms.netmgt.model.OnmsApplication;
+import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -72,6 +76,9 @@ public class NodeMonitoredServiceRestServiceIT extends AbstractSpringJerseyRestT
 
     @Autowired
     private DatabasePopulator m_databasePopulator;
+
+    @Autowired
+    private ApplicationDao m_applicationDao;
 
     private int m_nodeId;
 
@@ -180,6 +187,33 @@ public class NodeMonitoredServiceRestServiceIT extends AbstractSpringJerseyRestT
             assertEquals(fiql, "2", sendRequest(GET, servicesUrl() + "/count", parseParamData("_s=" + fiql), 200));
         }
         getServices("_s=ipInterface.node.id!=" + m_nodeId, 204);
+    }
+
+    @Test
+    public void testServicesFilteredByAssociationIds() throws Exception {
+        final OnmsApplication application = new OnmsApplication();
+        application.setName("mail");
+        m_applicationDao.save(application);
+        final OnmsMonitoredService icmp = m_databasePopulator.getMonitoredServiceDao().get(m_nodeId, InetAddressUtils.addr("192.168.1.1"), "ICMP");
+        icmp.addApplication(application);
+        m_databasePopulator.getMonitoredServiceDao().update(icmp);
+        m_databasePopulator.getMonitoredServiceDao().flush();
+        assertEquals(List.of("ICMP"), namesOf(getServices("_s=applications.id==" + application.getId())));
+        getServices("_s=applications.id!=" + application.getId(), 204);
+
+        // Neither service is in an outage
+        getServices("_s=currentOutages.id==1", 204);
+        assertEquals(2, namesOf(getServices("_s=currentOutages.id!=1")).size());
+
+        getServices("_s=node.parent.id==" + m_nodeId, 204);
+        getServices("_s=node.nodeParentId==" + m_nodeId, 204);
+    }
+
+    @Test
+    public void testServicesFilteredBySnmpInterfaceWildcard() throws Exception {
+        assertEquals(2, namesOf(getServices("_s=snmpInterface.ifName==ATM*")).size());
+        getServices("_s=snmpInterface.ifName!=ATM*", 204);
+        getServices("_s=snmpInterface.ifName==ATM0", 204);
     }
 
     @Test

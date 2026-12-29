@@ -179,6 +179,9 @@ public class NodeIpInterfaceFilterIT extends AbstractSpringJerseyRestTestCase {
         sendRequest(GET, url(m_node1), parseParamData("_s=category.name!=Routers"), 204);
         sendRequest(GET, url(m_node1), parseParamData("_s=assetRecord.building==NoSuchBuilding"), 204);
         assertEquals(Set.of("192.168.1.1"), find("snmpInterface.ifIndex==1"));
+        // A wildcard ignores case, and an exact match does not
+        assertEquals(Set.of("192.168.1.1"), find("snmpInterface.ifName==ATM*"));
+        findsNothing("snmpInterface.ifName==ATM0");
         assertEquals(Set.of("192.168.1.1"), find("serviceType.name==SNMP"));
     }
 

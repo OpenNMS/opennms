@@ -213,6 +213,13 @@ public class NodeSnmpInterfaceFilterIT extends AbstractSpringJerseyRestTestCase 
     }
 
     @Test
+    public void testIpInterfacesId() throws Exception {
+        final int id = m_transactionTemplate.execute(status ->
+                m_databasePopulator.getNodeDao().get(m_node1).getIpInterfaceByIpAddress("192.168.1.2").getId());
+        assertEquals(Set.of(2), find("ipInterfaces.id==" + id));
+    }
+
+    @Test
     public void testOwnProperties() throws Exception {
         assertEquals(Set.of(2), find("ifIndex==2"));
         // A wildcard ignores case, as on /snmpinterfaces, and an exact match does not

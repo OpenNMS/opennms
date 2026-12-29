@@ -306,7 +306,7 @@ public abstract class SearchProperties {
 		new SearchProperty(OnmsMonitoringLocation.class, "latitude", "Latitude", FLOAT),
 		new SearchProperty(OnmsMonitoringLocation.class, "longitude", "Longitude", FLOAT),
 		new SearchProperty(OnmsMonitoringLocation.class, "monitoringArea", "Monitoring Area", STRING),
-		new SearchProperty(OnmsMonitoringLocation.class, "priority", "UI Priority", INTEGER)
+		new SearchProperty(OnmsMonitoringLocation.class, "priority", "UI Priority", LONG)
 	));
 
 	static final SortedSet<SearchProperty> MINION_PROPERTIES = new TreeSet<>(Arrays.asList(

@@ -261,11 +261,6 @@ public class MonitoringLocationRestService extends AbstractDaoRestService<OnmsMo
                               "offset": 0,
                               "value": [ "Default" ]
                             }"""))),
-            @ApiResponse(responseCode = "500", description = """
-                    The property is declared as an integer but read back as a bigint, which is the case for `priority`. The body is a `text/plain` message.""",
-                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = """
-                            class java.lang.Long cannot be cast to class java.lang.Integer (java.lang.Long and java.lang.Integer are in module java.base of loader 'bootstrap') (through reference chain: org.opennms.web.rest.support.IntegerCollection["value"]->java.util.ArrayList[0])"""))),
             @ApiResponse(responseCode = "404", description = "No property with that `id` is queryable here. The response has no body.")
     })
     public Response getPropertyValues(final String propertyId, final String query, final Integer limit) {

@@ -25,6 +25,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -103,6 +104,14 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
     }
 
     @Test
+    public void testIpInterfaceSearchProperties() throws Exception {
+        // The service type properties are listed, for their values, but the query does not join the services
+        testAllSearchParameters("/ipinterfaces", SearchProperties.IP_INTERFACE_SERVICE_PROPERTIES.stream()
+                .filter(property -> !property.getId().startsWith("serviceType."))
+                .collect(Collectors.toSet()));
+    }
+
+    @Test
     public void testLocationSearchProperties() throws Exception {
         testAllSearchParameters("/monitoringLocations", SearchProperties.LOCATION_SERVICE_PROPERTIES);
     }
@@ -150,6 +159,11 @@ public class SearchPropertiesIT extends AbstractSpringJerseyRestTestCase {
     @Test
     public void testOutageSearchProperties() throws Exception {
         testAllSearchParameters("/outages", SearchProperties.OUTAGE_SERVICE_PROPERTIES);
+    }
+
+    @Test
+    public void testSnmpInterfaceSearchProperties() throws Exception {
+        testAllSearchParameters("/snmpinterfaces", SearchProperties.SNMP_INTERFACE_SERVICE_PROPERTIES);
     }
 
     protected void testAllSearchParameters(String url, Set<SearchProperty> properties) throws Exception {
