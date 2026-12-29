@@ -24,7 +24,6 @@ package org.opennms.smoketest.ui;
 import java.util.Objects;
 
 import org.opennms.smoketest.selenium.AbstractOpenNMSSeleniumHelper;
-import org.openqa.selenium.By;
 
 /**
  * The Vue SNMP Interface page ({@code ui/index.html#/node/<id>/snmpinterface/<ifIndex>}), for tests
@@ -34,9 +33,11 @@ public class SnmpInterfacePage {
     private static final String LINKS = "//nav[@data-test='snmp-interface-links']";
 
     private final AbstractOpenNMSSeleniumHelper testCase;
+    private final DetailsMenubar menubar;
 
     public SnmpInterfacePage(final AbstractOpenNMSSeleniumHelper testCase) {
         this.testCase = Objects.requireNonNull(testCase);
+        this.menubar = new DetailsMenubar(testCase, LINKS);
     }
 
     /** Opens the page of one ifIndex of a node, and waits until the interface is loaded. */
@@ -47,12 +48,12 @@ public class SnmpInterfacePage {
 
     /** Waits until the links row shows, which the page renders once the interface is loaded. */
     public SnmpInterfacePage waitUntilLoaded() {
-        testCase.waitForElement(By.xpath(LINKS));
+        menubar.waitUntilLoaded();
         return this;
     }
 
     /** Opens a menu of the links row (Inventory, Monitoring, Graphs, Admin) and clicks one of its items. */
     public void clickLink(final String menu, final String item) {
-        IpInterfacePage.clickLink(testCase, LINKS, menu, item);
+        menubar.clickLink(menu, item);
     }
 }
