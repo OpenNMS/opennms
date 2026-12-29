@@ -32,16 +32,18 @@
 import { normalizeMacSearch } from '@/lib/macAddress'
 import { RouteLocationRaw } from 'vue-router'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
-import { NO_ADDRESS } from '@/components/Nodes/utils'
+import { hasSnmpInterfacePage, IF_INDEX_NOT_FOUND_TOOLTIP, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
+import { isIfIndexNotFound, NO_ADDRESS } from '@/components/Nodes/utils'
 import { IpInterface, MatchType, NodeQueryFilter, SnmpInterface } from '@/types'
 
 export interface InterfaceListRow {
   key: string // stable unique key for v-for
   label: string // link text
   suffix?: string // rendered after the link as " : {suffix}"
-  // The interface's page: the IP interface's, or the SNMP interface's for one with no IP.
-  to: RouteLocationRaw
+  // The interface's page: the IP interface's, or the SNMP interface's for one with no IP. None for
+  // one with no IP and a negative ifIndex, which has no page: its label is then plain text.
+  to?: RouteLocationRaw
+  tooltip?: string // why there is no link
 }
 
 export type InterfaceListMode =
@@ -312,13 +314,17 @@ const buildSnmpInterfaceRow = (
   const found = findAssociatedIpInterface(snmpInterface, ipInterfaces)
   const associatedIp = found && found.ipAddress !== NO_ADDRESS ? found : undefined
 
+  const noIfIndex = isIfIndexNotFound(snmpInterface.ifIndex)
+
   const label = associatedIp
     ? associatedIp.ipAddress
     : snmpInterface.ifName
       ? String(snmpInterface.ifName)
       : snmpInterface.ifDescr
         ? String(snmpInterface.ifDescr)
-        : formatIfIndexFallback(snmpInterface.ifIndex)
+        : noIfIndex
+          ? 'No ifIndex'
+          : formatIfIndexFallback(snmpInterface.ifIndex)
 
   return {
     key: `snmp-${snmpInterface.id}`,
@@ -326,7 +332,10 @@ const buildSnmpInterfaceRow = (
     suffix,
     to: associatedIp
       ? ipInterfaceRoute(nodeId, associatedIp.ipAddress)
-      : snmpInterfaceRoute(nodeId, snmpInterface.ifIndex)
+      : hasSnmpInterfacePage(snmpInterface.ifIndex)
+        ? snmpInterfaceRoute(nodeId, snmpInterface.ifIndex)
+        : undefined,
+    tooltip: !associatedIp && noIfIndex ? IF_INDEX_NOT_FOUND_TOOLTIP : undefined
   }
 }
 

@@ -1,7 +1,7 @@
 // ui/tests/components/Nodes/NodeInterfacesPanel.test.ts
 import NodeInterfacesPanel from '@/components/Nodes/NodeList/NodeInterfacesPanel.vue'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
+import { IF_INDEX_NOT_FOUND_TOOLTIP, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useNodeStore } from '@/stores/nodeStore'
 import { useNodeListStore } from '@/stores/nodeListStore'
 import { createTestingPinia } from '@pinia/testing'
@@ -79,5 +79,22 @@ describe('NodeInterfacesPanel.vue', () => {
     expect(rows[0].text()).toContain('eth0')
     expect(rows[0].text()).toContain('aabbccddeeff')
     expect(rows[0].getComponent(RouterLinkStub).props('to')).toEqual(snmpInterfaceRoute('1', 2))
+  })
+
+  it('renders a row with no page as text, with the reason', async () => {
+    const { wrapper, nodeStore, structure } = mountPanel({ id: '1' })
+    structure.queryFilter = { ...structure.queryFilter, macAddress: 'aabbcc' }
+    nodeStore.nodeToSnmpInterfaceMap = new Map([
+      ['1', [{ id: 5, ifIndex: -100, physAddr: 'aabbccddeeff', collectFlag: 'N', ifName: null, ifDescr: null }]]
+    ]) as any
+
+    await wrapper.vm.$nextTick()
+
+    const row = wrapper.get('[data-test="interface-row"]')
+    const text = row.get('[data-test="interface-text"]')
+    expect(row.findComponent(RouterLinkStub).exists()).toBe(false)
+    expect(text.text()).toBe('No ifIndex')
+    expect((text.element as never as Record<string, unknown>).$_ptooltipValue).toBe(IF_INDEX_NOT_FOUND_TOOLTIP)
+    expect(row.text()).toContain('aabbccddeeff')
   })
 })

@@ -29,7 +29,7 @@ import {
   InterfaceListMode
 } from '@/components/Nodes/hooks/useInterfaceListing'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
+import { IF_INDEX_NOT_FOUND_TOOLTIP, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { normalizeMacSearch } from '@/lib/macAddress'
 import { useNodeQuery } from '@/lib/nodeQuery'
 import { IpInterface, MatchType, NodeQueryFilter, SnmpInterface } from '@/types'
@@ -294,6 +294,22 @@ describe('useInterfaceListing', () => {
 
       expect(rows.find(r => r.key === 'snmp-1')).toMatchObject({ to: ipInterfaceRoute('9', '10.1.1.1') })
       expect(rows.find(r => r.key === 'snmp-2')?.to).toEqual(snmpInterfaceRoute('9', 22))
+    })
+
+    test('links an interface that was not in the ifTable by its address only', () => {
+      const withIp = makeSnmp({ id: 1, ifIndex: -100, physAddr: 'aabbccddeeff' })
+      const withoutIp = makeSnmp({ id: 2, ifIndex: -100, physAddr: 'aabbccddeeff', ifName: 'eth0' })
+      const ips = [makeIp({ id: '55', ipAddress: '10.1.1.1', snmpInterface: withIp })]
+
+      const rows = getInterfaceRowsForNode('9', { mode: 'maclike', mac }, ips, [withIp, withoutIp])
+
+      const linked = rows.find(r => r.key === 'snmp-1')
+      expect(linked?.to).toEqual(ipInterfaceRoute('9', '10.1.1.1'))
+      expect(linked?.tooltip).toBeUndefined()
+      const unlinked = rows.find(r => r.key === 'snmp-2')
+      expect(unlinked?.label).toBe('eth0')
+      expect(unlinked?.to).toBeUndefined()
+      expect(unlinked?.tooltip).toBe(IF_INDEX_NOT_FOUND_TOOLTIP)
     })
 
     // An address URL would show the node's first 0.0.0.0 interface, whichever row was clicked.

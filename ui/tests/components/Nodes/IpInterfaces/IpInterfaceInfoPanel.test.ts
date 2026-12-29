@@ -109,6 +109,16 @@ describe('IpInterfaceInfoPanel.vue', () => {
     expect(field(wrapper, 'SNMP Interface')!.getComponent(RouterLinkStub).props('to')).toEqual(snmpInterfaceRoute(5, 3))
   })
 
+  it.each([
+    ['its ifName', { ifIndex: -100, ifName: 'eth0' }, 'eth0'],
+    ['-- without an ifName', { ifIndex: -100, ifName: null }, '--']
+  ])('shows an SNMP interface that was not in the ifTable as %s, with no link', (_name, snmpInterface, expected) => {
+    const snmpField = field(mountPanel({ snmpInterface }), 'SNMP Interface')!
+
+    expect(snmpField.get('.onms-col-8').text()).toBe(expected)
+    expect(snmpField.findComponent(RouterLinkStub).exists()).toBe(false)
+  })
+
   it('lists packages sorted', async () => {
     getPackages.mockResolvedValue({
       kind: 'ok',

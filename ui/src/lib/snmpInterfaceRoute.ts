@@ -37,6 +37,20 @@ export const snmpInterfaceRoute = (nodeId: string | number, ifIndex: string | nu
   params: { id: String(nodeId), ifIndex: String(ifIndex) }
 })
 
+/**
+ * The ifIndex Capsd stored for an address it could not find in the agent's ifTable. Capsd is gone
+ * (removed in 16.0) and nothing writes the value now, but a database from that time can still have
+ * it. It is the only negative ifIndex with a meaning.
+ */
+export const IF_INDEX_NOT_FOUND = -100
+
+export const IF_INDEX_NOT_FOUND_TOOLTIP =
+  'No ifIndex: the SNMP agent answered, but this interface was not found in its ifTable.'
+
+/** Whether an interface has an SNMP Interface page to link to. A negative or missing ifIndex has none. */
+export const hasSnmpInterfacePage = (ifIndex: number | null | undefined): ifIndex is number =>
+  Number.isInteger(ifIndex) && Number(ifIndex) >= 0
+
 /** The ifIndex in a route param, or undefined when the param is not one. 0 is an ifIndex. */
 export const parseIfIndex = (value: string): number | undefined => {
   if (!/^\d+$/.test(value)) {

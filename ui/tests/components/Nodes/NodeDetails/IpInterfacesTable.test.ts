@@ -23,7 +23,7 @@
 import IpInterfacesTable from '@/components/Nodes/NodeDetails/IpInterfacesTable.vue'
 import { LOADING_DELAY_MS } from '@/components/Nodes/hooks/useDelayedLoading'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
+import { IF_INDEX_NOT_FOUND_TOOLTIP, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useNodeStore } from '@/stores/nodeStore'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
@@ -201,6 +201,14 @@ describe('IpInterfacesTable.vue', () => {
       const link = wrapper.getComponent(RouterLinkStub)
       expect(link.attributes('data-test')).toBe('ip-address-snmp-link')
       expect(link.props('to')).toEqual(snmpInterfaceRoute('42', 9))
+    })
+
+    it('shows N/A with the reason for an address that was not in the ifTable', async () => {
+      await mountRows([{ id: '1', ipAddress: '10.0.0.1', ifIndex: '-100' }])
+
+      const cell = wrapper.get('[data-test="if-index-not-found"]')
+      expect(cell.text()).toBe('N/A')
+      expect((cell.element as never as Record<string, unknown>).$_ptooltipValue).toBe(IF_INDEX_NOT_FOUND_TOOLTIP)
     })
 
     it('shows a 0.0.0.0 interface without an ifIndex as text', async () => {

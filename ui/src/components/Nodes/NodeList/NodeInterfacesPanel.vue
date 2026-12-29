@@ -17,7 +17,14 @@
         :key="row.key"
         data-test="interface-row"
       >
-        <router-link :to="row.to">{{ row.label }}</router-link><span v-if="row.suffix"> : {{ row.suffix }}</span>
+        <router-link
+          v-if="row.to"
+          :to="row.to"
+        >{{ row.label }}</router-link><span
+          v-else
+          v-onms-tooltip.top="row.tooltip"
+          data-test="interface-text"
+        >{{ row.label }}</span><span v-if="row.suffix"> : {{ row.suffix }}</span>
       </li>
     </ul>
   </div>

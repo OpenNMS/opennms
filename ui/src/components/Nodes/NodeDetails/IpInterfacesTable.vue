@@ -42,7 +42,15 @@
         <template #body="{ data }">{{ data.hostName || 'N/A' }}</template>
       </OnmsColumn>
       <OnmsColumn style="min-width: 110px" field="ifIndex" header="SNMP ifIndex" sortable>
-        <template #body="{ data }">{{ data.ifIndex || 'N/A' }}</template>
+        <template #body="{ data }">
+          <span
+            v-if="isIfIndexNotFound(data.ifIndex)"
+            v-onms-tooltip.top="IF_INDEX_NOT_FOUND_TOOLTIP"
+            class="tooltip-target"
+            data-test="if-index-not-found"
+          >N/A</span>
+          <template v-else>{{ data.ifIndex || 'N/A' }}</template>
+        </template>
       </OnmsColumn>
       <OnmsColumn style="min-width: 170px" field="status" header="Status" sortable>
         <template #body="{ data }">
@@ -66,10 +74,10 @@ import { OnmsColumn, OnmsSearchInput, OnmsTable, OnmsTag, type OnmsTablePageEven
 import EmptyList from '@/components/Common/EmptyList.vue'
 import { useNodeStore } from '@/stores/nodeStore'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
+import { IF_INDEX_NOT_FOUND_TOOLTIP, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useDebouncedSearch } from './hooks/useDebouncedSearch'
 import { useDelayedLoading } from '@/components/Nodes/hooks/useDelayedLoading'
-import { ipInterfaceStatus, matchesSearchTerm, NO_ADDRESS, noAddressIfIndex } from '@/components/Nodes/utils'
+import { ipInterfaceStatus, isIfIndexNotFound, matchesSearchTerm, NO_ADDRESS, noAddressIfIndex } from '@/components/Nodes/utils'
 import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 
 const props = withDefaults(defineProps<{
@@ -141,7 +149,7 @@ const decorated = computed(() =>
 const rows = computed(() => decorated.value.filter(row => matchesSearchTerm(appliedTerm.value, [
   row.ipAddress,
   row.hostName,
-  row.ifIndex,
+  isIfIndexNotFound(row.ifIndex) ? undefined : row.ifIndex,
   row.status
 ])))
 
@@ -207,5 +215,10 @@ defineExpose({ onPage })
 
 .interfaces-search {
   margin-bottom: 15px;
+}
+
+// As in the SNMP table: the cursor is the only cue that there is a tooltip.
+.tooltip-target {
+  cursor: pointer;
 }
 </style>

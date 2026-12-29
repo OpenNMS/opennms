@@ -22,7 +22,7 @@
 
 import SnmpInterfacesTable from '@/components/Nodes/NodeDetails/SnmpInterfacesTable.vue'
 import { LOADING_DELAY_MS } from '@/components/Nodes/hooks/useDelayedLoading'
-import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
+import { IF_INDEX_NOT_FOUND_TOOLTIP, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { createTestingPinia } from '@pinia/testing'
@@ -213,6 +213,29 @@ describe('SnmpInterfacesTable.vue', () => {
 
       expect(indexLinks().map(l => l.props('to')))
         .toEqual([snmpInterfaceRoute(mockNodeId, 1), snmpInterfaceRoute(mockNodeId, 14)])
+    })
+
+    it('shows N/A with the reason, and no link, for an interface that was not in the ifTable', async () => {
+      await mountRows([{ id: 1, ifIndex: -100, ifName: 'eth0' }])
+
+      const cell = wrapper.get('[data-test="if-index-not-found"]')
+      expect(cell.text()).toBe('N/A')
+      expect((cell.element as never as Record<string, unknown>).$_ptooltipValue).toBe(IF_INDEX_NOT_FOUND_TOOLTIP)
+      expect(indexLinks()).toHaveLength(0)
+    })
+
+    it('shows any other negative ifIndex as text', async () => {
+      await mountRows([{ id: 1, ifIndex: -1 }])
+
+      expect(wrapper.get('tbody td').text()).toBe('-1')
+      expect(indexLinks()).toHaveLength(0)
+      expect(wrapper.find('[data-test="if-index-not-found"]').exists()).toBe(false)
+    })
+
+    it('links ifIndex 0', async () => {
+      await mountRows([{ id: 1, ifIndex: 0 }])
+
+      expect(indexLinks()[0].props('to')).toEqual(snmpInterfaceRoute(mockNodeId, 0))
     })
 
     // Follows the node the user navigates to, the same way the fetch does.

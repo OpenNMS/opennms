@@ -21,6 +21,7 @@
 ///
 
 import {
+  hasSnmpInterfacePage,
   parseIfIndex,
   SNMP_INTERFACE_PATH,
   SNMP_INTERFACE_ROUTE_NAME,
@@ -46,6 +47,12 @@ describe('snmpInterfaceRoute', () => {
   })
 })
 
+describe('hasSnmpInterfacePage', () => {
+  it.each([[0, true], [11, true], [-1, false], [-100, false], [null, false], [undefined, false]])('gives %s: %s', (ifIndex, expected) => {
+    expect(hasSnmpInterfacePage(ifIndex)).toBe(expected)
+  })
+})
+
 describe('parseIfIndex', () => {
   it.each([
     ['0', 0],
@@ -55,7 +62,7 @@ describe('parseIfIndex', () => {
     expect(parseIfIndex(value)).toBe(ifIndex)
   })
 
-  it.each(['', ' ', '-1', '1.5', '1e3', 'abc', '2147483648'])('refuses \'%s\'', (value) => {
+  it.each(['', ' ', '-1', '-100', '1.5', '1e3', 'abc', '2147483648'])('refuses \'%s\'', (value) => {
     expect(parseIfIndex(value)).toBeUndefined()
   })
 })

@@ -25,7 +25,18 @@
     >
       <OnmsColumn style="min-width: 90px" field="ifIndex" header="Index" sortable>
         <template #body="{ data }">
-          <router-link :to="snmpInterfaceRoute(nodeId, data.ifIndex)" data-test="if-index-link">{{ data.ifIndex }}</router-link>
+          <router-link
+            v-if="hasSnmpInterfacePage(data.ifIndex)"
+            :to="snmpInterfaceRoute(nodeId, data.ifIndex)"
+            data-test="if-index-link"
+          >{{ data.ifIndex }}</router-link>
+          <span
+            v-else-if="isIfIndexNotFound(data.ifIndex)"
+            v-onms-tooltip.top="IF_INDEX_NOT_FOUND_TOOLTIP"
+            class="tooltip-target"
+            data-test="if-index-not-found"
+          >N/A</span>
+          <span v-else>{{ data.ifIndex }}</span>
         </template>
       </OnmsColumn>
       <OnmsColumn style="min-width: 110px" field="ifName" header="Name" sortable>
@@ -94,13 +105,14 @@ import { OnmsColumn, OnmsIconButton, OnmsSearchInput, OnmsTable, OnmsTag, type O
 import ViewDetails from '@opennms/onms-ui/icons/action/ViewDetails.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import { useNodeStore } from '@/stores/nodeStore'
-import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
+import { hasSnmpInterfacePage, IF_INDEX_NOT_FOUND_TOOLTIP, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useDebouncedSearch } from './hooks/useDebouncedSearch'
 import { useDelayedLoading } from '@/components/Nodes/hooks/useDelayedLoading'
 import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 import { useOpenFlowGraphs } from '@/components/Nodes/hooks/useOpenFlowGraphs'
 import {
   formatIfSpeed,
+  isIfIndexNotFound,
   matchesSearchTerm,
   snmpInterfaceFlowGraphsTooltip,
   snmpInterfaceFlows,
@@ -159,7 +171,7 @@ const decorated = computed(() =>
 // against the full 'Ingress/Egress' key behind them, so typing 'ingress' narrows the table to
 // the interfaces carrying flows the same way sorting that column groups them.
 const rows = computed(() => decorated.value.filter(row => matchesSearchTerm(appliedTerm.value, [
-  row.ifIndex,
+  isIfIndexNotFound(row.ifIndex) ? undefined : row.ifIndex,
   row.ifName,
   row.status,
   row.ifAlias,

@@ -46,9 +46,10 @@ import useRole from '@/composables/useRole'
 import NodeDetailsPanel from '@/components/Nodes/NodeDetailsPanel.vue'
 import NodeDetailsFieldList from '@/components/Nodes/NodeDetailsFieldList.vue'
 import { NodeDetailsField } from '@/components/Nodes/nodeDetailsField'
+import { isIfIndexNotFound } from '@/components/Nodes/utils'
 import { formatInDisplayZone } from '@/lib/displayTimeZone'
 import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
-import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
+import { hasSnmpInterfacePage, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { compareBy } from '@/lib/sorting'
 import { IpInterface, Node, PollingPackage } from '@/types'
 
@@ -88,8 +89,8 @@ const snmpFields = computed<NodeDetailsField[] | undefined>(() => {
     { label: 'physAddr', text: show(snmp.physAddr) },
     {
       label: 'SNMP Interface',
-      text: show(snmp.ifName ?? snmp.ifIndex),
-      to: snmpInterfaceRoute(props.node.id, snmp.ifIndex)
+      text: show(snmp.ifName ?? (isIfIndexNotFound(snmp.ifIndex) ? undefined : snmp.ifIndex)),
+      to: hasSnmpInterfacePage(snmp.ifIndex) ? snmpInterfaceRoute(props.node.id, snmp.ifIndex) : undefined
     }
   ]
 })
