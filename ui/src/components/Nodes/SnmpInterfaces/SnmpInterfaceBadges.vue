@@ -15,7 +15,7 @@
     />
     <OnmsTag
       class="node-chip"
-      :value="snmpPollingStatus(snmpInterface.pollFlag)"
+      :value="`SNMP Polling: ${snmpPollingStatus(snmpInterface.pollFlag)}`"
       :severity="snmpInterface.pollFlag === 'P' ? 'success' : 'info'"
       data-test="polling-tag"
     />

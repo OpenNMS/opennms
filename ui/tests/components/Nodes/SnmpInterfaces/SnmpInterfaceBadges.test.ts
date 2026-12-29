@@ -39,7 +39,7 @@ describe('SnmpInterfaceBadges.vue', () => {
     const wrapper = mountBadges()
 
     expect(wrapper.attributes('data-test')).toBe('snmp-interface-badges')
-    expect(tags(wrapper)).toEqual([['UP', 'success'], ['ifIndex 11', 'info'], ['Polled', 'success']])
+    expect(tags(wrapper)).toEqual([['UP', 'success'], ['ifIndex 11', 'info'], ['SNMP Polling: Polled', 'success']])
   })
 
   it.each([
@@ -61,6 +61,6 @@ describe('SnmpInterfaceBadges.vue', () => {
     ['N', 'Not Monitored'],
     [null, 'Not Monitored']
   ])('words poll flag %s as %s', (pollFlag, expected) => {
-    expect(mountBadges({ pollFlag }).get('[data-test="polling-tag"]').text()).toBe(expected)
+    expect(mountBadges({ pollFlag }).get('[data-test="polling-tag"]').text()).toBe(`SNMP Polling: ${expected}`)
   })
 })
