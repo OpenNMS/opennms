@@ -57,8 +57,15 @@ override_dh_auto_install:
 		$$(pwd)/debian/$(PACKAGE_NAME)$(CONTAINER_PREFIX)/bin/fix-permissions \
 		$$(pwd)/debian/$(PACKAGE_NAME)$(CONTAINER_PREFIX)/bin/update-package-permissions
 	
-	# clean the data directory before packaging 
+	# clean the data directory before packaging
 	rm -rf $$(pwd)/debian/$(PACKAGE_NAME)$(CONTAINER_PREFIX)/data/*
+
+	# lib/, system/ and the repositories/*/ Karaf maven repositories carry many of
+	# the same jars. Hardlink identical ones (same SHA-256) so they are stored once.
+	cd $$(pwd)/debian/$(PACKAGE_NAME)$(CONTAINER_PREFIX) && \
+		find lib system repositories -type f -name '*.jar' -print0 | xargs -0 sha256sum | sort | \
+		awk '$$1 == hash { print first, $$2; next } { hash = $$1; first = $$2 }' | \
+		while read -r SRC DST; do ln -f "$$SRC" "$$DST"; done
 	
 	# move etc / data / deploy directories to where they will live
 #	mv $$(pwd)/debian/$(PACKAGE_NAME)$(CONTAINER_PREFIX)/etc $$(pwd)/debian/$(PACKAGE_NAME)$(ETCDIR) \
