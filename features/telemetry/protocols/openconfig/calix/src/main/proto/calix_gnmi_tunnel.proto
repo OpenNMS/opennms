@@ -1,0 +1,28 @@
+// Calix AXOS gNMI dial-out tunnel.
+//
+// Transcribed from the "gNMI Dial-Out Service" topic of the Calix AXOS gNMI
+// Telemetry User Guide. Calix publishes these definitions as part of its
+// gnmi.proto, so the service is declared in the gnmi package.
+
+syntax = "proto3";
+
+package gnmi;
+
+option java_package = "org.opennms.features.openconfig.proto.calix";
+option java_outer_classname = "CalixGnmiTunnel";
+
+service gNMITunnel {
+  rpc Tunnel(stream IPPacket) returns (stream IPPacket);
+}
+
+message TargetDiscovery {
+  string modelName = 1;
+  string mfgName = 2;
+  string target = 3;
+  string sourceAddress = 4;
+}
+
+message IPPacket {
+  bytes packet = 1;
+  TargetDiscovery td = 2;
+}
