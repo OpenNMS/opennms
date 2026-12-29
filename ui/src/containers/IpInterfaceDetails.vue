@@ -114,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { RouteLocationNamedRaw, useRouter } from 'vue-router'
 import { OnmsIconButton } from '@opennms/onms-ui'
 import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
@@ -139,8 +139,9 @@ import {
   IP_INTERFACE_INFO_ITEM
 } from '@/components/Nodes/IpInterfaces/ipInterfaceLinkGroups'
 import { useIpInterfaceDetails } from '@/components/Nodes/IpInterfaces/hooks/useIpInterfaceDetails'
+import { useInterfaceDelete } from '@/components/Nodes/hooks/useInterfaceDelete'
+import { useInterfacePageNode } from '@/components/Nodes/hooks/useInterfacePageNode'
 import { useNodeGraphResources } from '@/components/Nodes/hooks/useNodeGraphResources'
-import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
 import { NO_ADDRESS, validIfIndex } from '@/components/Nodes/utils'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useRole from '@/composables/useRole'
@@ -150,7 +151,7 @@ import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { IpInterface, Node, PageCrumb } from '@/types'
+import { IpInterface, PageCrumb } from '@/types'
 
 const props = defineProps({
   id: {
@@ -169,15 +170,12 @@ const { adminRole } = useRole()
 const baseHref = computed<string>(() => menuStore.mainMenu.baseHref)
 const address = computed<string>(() => props.ip ?? '')
 
-// The node, for its label: the panels fetch by id themselves.
-const loadNode = (id: string) => nodeStore.getNodeById({ id } as Node)
-
-// A foreign id is resolved and replaced with the node id on this page, keeping the address.
+// The page's own route for another spelling of the node id, keeping the address.
 const nodeRouteFor = (id: string | number): RouteLocationNamedRaw => ipInterfaceRoute(id, address.value)
-const { lookupValue, pageState, followRoute } = useNodeRouteResolution(() => props.id ?? '', nodeRouteFor, loadNode)
+const { nodeId, nodeLabel, lookupValue, pageState, followRoute, panelKey, nodeCrumbs } =
+  useInterfacePageNode(() => props.id ?? '', () => address.value, nodeRouteFor)
 
 // Asked as soon as the route holds a canonical node id, alongside the node.
-const nodeId = computed<string>(() => props.id ?? '')
 const { ipInterface, state, notFoundMessage, reload } = useIpInterfaceDetails(
   () => (pageState.value === 'node' ? nodeId.value : undefined),
   () => address.value
@@ -200,12 +198,6 @@ watch(respelled, (stored) => {
     router.replace(ipInterfaceRoute(nodeId.value, stored))
   }
 })
-
-const panelKey = computed<string>(() => `${nodeId.value}|${address.value}`)
-
-// The store's node, once it is the route's: on a move to another node it still holds the last one.
-const nodeLabel = computed<string | undefined>(() =>
-  (nodeStore.nodeLoaded && String(nodeStore.node?.id) === nodeId.value ? nodeStore.node.label : undefined))
 
 // The ifIndex the menus and graphs use: undefined when the interface has no valid one, so they need
 // not check it again.
@@ -246,20 +238,14 @@ const lookupMessage = computed(() => {
 // is the node's last interface, Provisiond deletes the node too, so the page goes to the node list.
 const { withSpinner, showError, showSuccess } = useActionFeedback()
 
-// What the dialog asks to delete, kept together so the DELETE is for the interface the dialog
-// named, with the count that was asked for its node; undefined while the dialog is closed.
+// The last-interface answer is for the target's node, asked before the dialog opens.
 interface DeleteTarget {
   nodeId: string
   ipAddress: string
   lastInterface: 'yes' | 'no' | 'unknown'
 }
 
-const deleteTarget = ref<DeleteTarget>()
-
-// A move to another interface closes the dialog: it was about the last one.
-watch(panelKey, () => {
-  deleteTarget.value = undefined
-})
+const { deleteTarget, confirmDelete } = useInterfaceDelete<DeleteTarget>(() => panelKey.value)
 
 const onDelete = async () => {
   const target = { nodeId: nodeId.value, ipAddress: address.value }
@@ -275,34 +261,21 @@ const onDelete = async () => {
   deleteTarget.value = { ...target, lastInterface }
 }
 
-const onDeleteConfirmed = async () => {
-  const target = deleteTarget.value
-  deleteTarget.value = undefined
+const onDeleteConfirmed = () => confirmDelete(
+  target => API.deleteIpInterface(target.nodeId, target.ipAddress),
+  (deleted, { nodeId: targetNodeId, ipAddress, lastInterface }) => {
+    if (!deleted) {
+      showError(`Unable to delete interface ${ipAddress}.`)
+      return undefined
+    }
 
-  if (!target) {
-    return
+    showSuccess(`Deletion of interface ${ipAddress} requested. It may still show for a moment.`)
+
+    // Without a count (it failed) the page goes to Node Details, which says "Node not found" if this
+    // was in fact the last interface: the dialog warned that it might be.
+    return lastInterface === 'yes' ? { name: 'Nodes' } : nodeDetailsRoute(targetNodeId)
   }
-
-  const { nodeId: targetNodeId, ipAddress } = target
-  const from = router.currentRoute.value.fullPath
-  const deleted = await withSpinner(() => API.deleteIpInterface(targetNodeId, ipAddress))
-
-  if (!deleted) {
-    showError(`Unable to delete interface ${ipAddress}.`)
-    return
-  }
-
-  showSuccess(`Deletion of interface ${ipAddress} requested. It may still show for a moment.`)
-
-  // The user went elsewhere while the request was pending (Back, another link): they stay there.
-  if (router.currentRoute.value.fullPath !== from) {
-    return
-  }
-
-  // Without a count (it failed) the page goes to Node Details, which says "Node not found" if this
-  // was in fact the last interface: the dialog warned that it might be.
-  router.push(target.lastInterface === 'yes' ? { name: 'Nodes' } : nodeDetailsRoute(targetNodeId))
-}
+)
 
 // The menu items that are this page's own.
 const onLinkAction = (name: string) => {
@@ -323,12 +296,7 @@ const heading = computed<string>(() => {
 })
 
 const crumbs = computed<PageCrumb[]>(() => [
-  { label: 'Nodes', to: '/nodes' },
-  // An empty id cannot fill the route's param, and has no node to go back to: the crumb is then plain text.
-  {
-    label: nodeLabel.value ?? 'Node Details',
-    to: lookupValue.value ? nodeDetailsRoute(lookupValue.value) : undefined
-  },
+  ...nodeCrumbs.value,
   { label: address.value }
 ])
 </script>

@@ -99,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { RouteLocationNamedRaw, useRouter } from 'vue-router'
 import { OnmsIconButton } from '@opennms/onms-ui'
 import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
@@ -122,12 +122,12 @@ import {
   SNMP_INTERFACE_FLOWS_ITEM,
   SNMP_INTERFACE_INFO_ITEM
 } from '@/components/Nodes/SnmpInterfaces/snmpInterfaceLinkGroups'
-import { snmpInterfaceFlows } from '@/components/Nodes/utils'
 import { useSnmpInterfaceDetails } from '@/components/Nodes/SnmpInterfaces/hooks/useSnmpInterfaceDetails'
+import { useInterfaceDelete } from '@/components/Nodes/hooks/useInterfaceDelete'
+import { useInterfacePageNode } from '@/components/Nodes/hooks/useInterfacePageNode'
 import { useNodeGraphResources } from '@/components/Nodes/hooks/useNodeGraphResources'
-import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
 import { useOpenFlowGraphs } from '@/components/Nodes/hooks/useOpenFlowGraphs'
-import { validIfIndex } from '@/components/Nodes/utils'
+import { snmpInterfaceFlows, validIfIndex } from '@/components/Nodes/utils'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useRole from '@/composables/useRole'
 import usePageTitle from '@/composables/usePageTitle'
@@ -136,7 +136,7 @@ import { parseIfIndex, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { Node, PageCrumb, SnmpInterface } from '@/types'
+import { PageCrumb, SnmpInterface } from '@/types'
 
 const props = defineProps({
   id: {
@@ -164,14 +164,10 @@ const ifIndexText = computed<string>(() => String(routeIfIndex.value ?? props.if
 // interface in them.
 const positiveIfIndex = computed<number | undefined>(() => validIfIndex(routeIfIndex.value))
 
-// The node, for its label: the panels fetch by id themselves.
-const loadNode = (id: string) => nodeStore.getNodeById({ id } as Node)
-
-// A foreign id is resolved and replaced with the node id on this page, keeping the ifIndex.
+// The page's own route for another spelling of the node id, keeping the ifIndex.
 const nodeRouteFor = (id: string | number): RouteLocationNamedRaw => snmpInterfaceRoute(id, ifIndexText.value)
-const { lookupValue, pageState, followRoute } = useNodeRouteResolution(() => props.id ?? '', nodeRouteFor, loadNode)
-
-const nodeId = computed<string>(() => props.id ?? '')
+const { nodeId, nodeLabel, lookupValue, pageState, followRoute, panelKey, nodeCrumbs } =
+  useInterfacePageNode(() => props.id ?? '', () => ifIndexText.value, nodeRouteFor)
 
 // Another spelling of the ifIndex, with leading zeros: the page moves to the plain one, as it does
 // for a foreign id, and asks for the interface only then.
@@ -190,12 +186,6 @@ const { snmpInterface, state, reload } = useSnmpInterfaceDetails(
 )
 
 const shown = computed<SnmpInterface | undefined>(() => (state.value === 'found' ? snmpInterface.value : undefined))
-
-const panelKey = computed<string>(() => `${nodeId.value}|${ifIndexText.value}`)
-
-// The store's node, once it is the route's: on a move to another node it still holds the last one.
-const nodeLabel = computed<string | undefined>(() =>
-  (nodeStore.nodeLoaded && String(nodeStore.node?.id) === nodeId.value ? nodeStore.node.label : undefined))
 
 // What the page calls the interface: its ifName, else its ifDescr, else its ifIndex.
 const name = computed<string>(() => shown.value?.ifName || shown.value?.ifDescr || ifIndexText.value)
@@ -238,22 +228,15 @@ const lookupMessage = computed(() => {
 })
 
 // Admin → Delete. The v2 DELETE has deleted the interface when it answers.
-const { withSpinner, showError, showSuccess } = useActionFeedback()
+const { showError, showSuccess } = useActionFeedback()
 
-// What the dialog asks to delete, kept together so the DELETE is for the interface the dialog
-// named; undefined while the dialog is closed.
 interface DeleteTarget {
   nodeId: string
   ifIndex: number
   name: string
 }
 
-const deleteTarget = ref<DeleteTarget>()
-
-// A move to another interface closes the dialog: it was about the last one.
-watch(panelKey, () => {
-  deleteTarget.value = undefined
-})
+const { deleteTarget, confirmDelete } = useInterfaceDelete<DeleteTarget>(() => panelKey.value)
 
 const onDelete = () => {
   if (shown.value) {
@@ -261,31 +244,21 @@ const onDelete = () => {
   }
 }
 
-const onDeleteConfirmed = async () => {
-  const target = deleteTarget.value
-  deleteTarget.value = undefined
+const onDeleteConfirmed = () => confirmDelete(
+  target => API.deleteSnmpInterface(target.nodeId, target.ifIndex),
+  (result, target) => {
+    if (result === 'failed') {
+      showError(`Unable to delete SNMP interface ${target.name}.`)
+      return undefined
+    }
 
-  if (!target) {
-    return
+    showSuccess(result === 'notFound'
+      ? `SNMP interface ${target.name} is already gone.`
+      : `SNMP interface ${target.name} deleted.`)
+
+    return nodeDetailsRoute(target.nodeId)
   }
-
-  const from = router.currentRoute.value.fullPath
-  const result = await withSpinner(() => API.deleteSnmpInterface(target.nodeId, target.ifIndex))
-
-  if (result === 'failed') {
-    showError(`Unable to delete SNMP interface ${target.name}.`)
-    return
-  }
-
-  showSuccess(result === 'notFound'
-    ? `SNMP interface ${target.name} is already gone.`
-    : `SNMP interface ${target.name} deleted.`)
-
-  // The user went elsewhere while the request was pending (Back, another link): they stay there.
-  if (router.currentRoute.value.fullPath === from) {
-    router.push(nodeDetailsRoute(target.nodeId))
-  }
-}
+)
 
 // The menu items that are this page's own.
 const onLinkAction = (item: string) => {
@@ -301,12 +274,7 @@ const onLinkAction = (item: string) => {
 usePageTitle(() => (pageState.value === 'node' && shown.value ? name.value : null))
 
 const crumbs = computed<PageCrumb[]>(() => [
-  { label: 'Nodes', to: '/nodes' },
-  // An empty id cannot fill the route's param, and has no node to go back to: the crumb is then plain text.
-  {
-    label: nodeLabel.value ?? 'Node Details',
-    to: lookupValue.value ? nodeDetailsRoute(lookupValue.value) : undefined
-  },
+  ...nodeCrumbs.value,
   { label: `SNMP Interface ${ifIndexText.value}` }
 ])
 </script>
