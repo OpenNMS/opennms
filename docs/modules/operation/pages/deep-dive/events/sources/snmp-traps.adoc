@@ -343,8 +343,11 @@ If the value of the first OID in this trap is 6, the the log message will be the
 
 [source,xml]
 ----
-<p>Cisco Event: HSRP State Change to active.</p>
+<p>Cisco Event: HSRP State Change to active(6).</p>
 ----
+
+The decoded string is always followed by the raw value in parentheses.
+A value without a matching `decode` entry is substituted unchanged.
 
 == Non-English characters and UTF-8 in trap values
 
