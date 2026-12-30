@@ -84,6 +84,7 @@ import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.opennms.web.rest.support.SearchPropertyCollection;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.opennms.web.rest.support.StringCollection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -223,6 +224,7 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
     @Override
     protected Response doUpdateProperties(SecurityContext securityContext, UriInfo uriInfo, OnmsMonitoredService targetObject, MultivaluedMapImpl params) {
+        SnmpIfIndex.requireUnchanged(params);
         final String previousStatus = targetObject.getStatus();
         final Set<OnmsApplication> applicationsOriginal = new HashSet<>(); // unfortunately applications set is not immutable, let's make a copy.
         if(targetObject.getApplications() != null) {
@@ -277,6 +279,8 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
 
     private static final String DOC_SERVICES_400 = IpAddressParam.MALFORMED_DESCRIPTION
             + " Also returned when `_s` filters an IP address property with a value that can match no address, such as a host name, or another property with a value that is not in its format.";
+
+    private static final String DOC_IF_INDEX_400 = " Also returned when the body tries to change the `ifIndex` of an SNMP interface.";
 
     private static final String DOC_METADATA_400 = IpAddressParam.MALFORMED_DESCRIPTION
             + " Also returned when the service name is blank or the interface has no service with that name.";
@@ -679,10 +683,13 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
                     examples = @ExampleObject(value = "status=A")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "All selected services were updated."),
-            @ApiResponse(responseCode = "400", description = DOC_SERVICES_400,
+            @ApiResponse(responseCode = "400", description = DOC_SERVICES_400 + DOC_IF_INDEX_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
+                            examples = {
+                                    @ExampleObject(name = "address", value = "Not a literal IP address: not-an-ip"),
+                                    @ExampleObject(name = "ifIndex", value = "Cannot change ifIndex.")
+                            })),
             @ApiResponse(responseCode = "404", description = "No service matched. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment could not be parsed, or the FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -747,10 +754,13 @@ public class NodeMonitoredServiceRestService extends AbstractNodeDependentRestSe
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The service status changed."),
             @ApiResponse(responseCode = "304", description = "The service was written but its status is unchanged. No body is returned."),
-            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION,
+            @ApiResponse(responseCode = "400", description = IpAddressParam.MALFORMED_DESCRIPTION + DOC_IF_INDEX_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Not a literal IP address: not-an-ip"))),
+                            examples = {
+                                    @ExampleObject(name = "address", value = "Not a literal IP address: not-an-ip"),
+                                    @ExampleObject(name = "ifIndex", value = "Cannot change ifIndex.")
+                            })),
             @ApiResponse(responseCode = "404", description = "The interface has no service with that name. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment is neither a number nor `foreignSource:foreignId`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,

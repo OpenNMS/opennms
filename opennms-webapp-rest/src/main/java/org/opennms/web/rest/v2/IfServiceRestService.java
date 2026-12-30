@@ -71,6 +71,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.apache.cxf.jaxrs.ext.search.SearchContext;
 import org.opennms.web.rest.support.SearchPropertyCollection;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.opennms.web.rest.support.StringCollection;
 
 /**
@@ -201,6 +202,7 @@ public class IfServiceRestService extends AbstractDaoRestServiceWithDTO<OnmsMoni
 
     @Override
     protected Response doUpdateProperties(SecurityContext securityContext, UriInfo uriInfo, OnmsMonitoredService targetObject, MultivaluedMapImpl params) {
+        SnmpIfIndex.requireUnchanged(params);
         final String previousStatus = targetObject.getStatus();
         final Set<OnmsApplication> applicationsOriginal = new HashSet<>(); // unfortunately applications set is not immutable, let's make a copy.
 

@@ -59,6 +59,7 @@ import org.opennms.netmgt.model.OnmsSnmpInterfaceList;
 import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.opennms.web.api.RestUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -345,7 +346,7 @@ public class OnmsSnmpInterfaceResource extends OnmsRestService {
     )
     @RequestBody(
             required = true,
-            description = "The SNMP interface to add. `ifIndex` identifies it within the node.",
+            description = "The SNMP interface to add. `ifIndex` is required, must be 0 or greater, and identifies it within the node.",
             content = @Content(mediaType = MediaType.APPLICATION_XML,
                     schema = @Schema(implementation = OnmsSnmpInterface.class),
                     examples = @ExampleObject(value = """
@@ -362,12 +363,14 @@ public class OnmsSnmpInterfaceResource extends OnmsRestService {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Created. `Location` points at the new interface, keyed by ifIndex."),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, or the body was empty.",
+            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, the body was empty, or `ifIndex` is missing or negative.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = {
                                     @ExampleObject(name = "unknownNode", value = "Node 999999 was not found."),
-                                    @ExampleObject(name = "noBody", value = "SNMP interface object cannot be null")
+                                    @ExampleObject(name = "noBody", value = "SNMP interface object cannot be null"),
+                                    @ExampleObject(name = "noIfIndex", value = "SNMP Interface's ifIndex cannot be null"),
+                                    @ExampleObject(name = "negativeIfIndex", value = "SNMP Interface's ifIndex must be 0 or greater: -1")
                             })),
             @ApiResponse(responseCode = "415", description = "The body was not XML.")
     })
@@ -380,6 +383,7 @@ public class OnmsSnmpInterfaceResource extends OnmsRestService {
             final OnmsNode node = m_nodeDao.get(nodeCriteria);
             if (node == null) throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
             if (snmpInterface == null) throw getException(Status.BAD_REQUEST, "SNMP interface object cannot be null");
+            SnmpIfIndex.requireValid(snmpInterface.getIfIndex());
             
             LOG.debug("addSnmpInterface: adding interface {}", snmpInterface);
             node.addSnmpInterface(snmpInterface);
@@ -487,12 +491,13 @@ public class OnmsSnmpInterfaceResource extends OnmsRestService {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "At least one field was written. No body."),
             @ApiResponse(responseCode = "304", description = "No key in the body resolved to a writable, unprotected property. `collect` itself is writable, so a body containing it always answers 204 instead."),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, `ifIndex` is negative, or the node has no SNMP interface with that ifIndex.",
+            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, `ifIndex` in the path is negative, `ifIndex` in the body is negative or empty, or the node has no SNMP interface with that ifIndex.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = {
                                     @ExampleObject(name = "unknownIfIndex", value = "Can't find SNMP interface with ifIndex 77 for node 258"),
-                                    @ExampleObject(name = "negativeIfIndex", value = "Invalid ifIndex specified for SNMP interface on node 258: -1")
+                                    @ExampleObject(name = "negativeIfIndex", value = "Invalid ifIndex specified for SNMP interface on node 258: -1"),
+                                    @ExampleObject(name = "negativeNewIfIndex", value = "SNMP Interface's ifIndex must be 0 or greater: -1")
                             })),
             @ApiResponse(responseCode = "500", description = "Publishing `reinitializePrimarySnmpInterface` failed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -513,6 +518,8 @@ public class OnmsSnmpInterfaceResource extends OnmsRestService {
             final OnmsSnmpInterface snmpInterface = node.getSnmpInterfaceWithIfIndex(ifIndex);
             if (snmpInterface == null) throw getException(Status.BAD_REQUEST, "Can't find SNMP interface with ifIndex {} for node {}", Integer.toString(ifIndex), nodeCriteria);
     
+            SnmpIfIndex.requireValid(params);
+
             LOG.debug("updateSnmpInterface: updating SNMP interface {}", snmpInterface);
     
             boolean modified = false;

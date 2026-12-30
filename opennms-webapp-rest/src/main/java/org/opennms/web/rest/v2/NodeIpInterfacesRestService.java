@@ -85,6 +85,7 @@ import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.opennms.web.rest.support.SearchPropertyCollection;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.opennms.web.rest.support.StringCollection;
 import org.opennms.web.rest.v2.model.IpInterfacePollingPackageDto;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -206,6 +207,8 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
         if (RestUtils.containsProperty(params, "ipAddress")) {
             throw getException(Status.BAD_REQUEST, "Cannot change the IP address.");
         }
+        // It is the linked SNMP interface's, which refuses a change too
+        SnmpIfIndex.requireUnchanged(params);
         RestUtils.setBeanProperties(targetObject, params);
         getDao().update(targetObject);
         return Response.noContent().build();
@@ -545,8 +548,8 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
             summary = "Update properties of several IP interfaces of a node",
             description = """
         Apply the form parameters as bean properties to every IP interface of the node matching `_s`.
-        The default `limit` of 10 applies to the selection. `ipAddress` cannot be set this way. The
-        whole call runs in one transaction, so a per-interface failure aborts the batch.
+        The default `limit` of 10 applies to the selection. `ipAddress` and `ifIndex` cannot be set
+        this way. The whole call runs in one transaction, so a per-interface failure aborts the batch.
 
         Example query: `_s=isManaged==U&limit=100`.""",
             operationId = "NodeIpInterfacesRestServicePUTIpInterfaces",
@@ -558,11 +561,12 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                     examples = @ExampleObject(value = "is-managed=M")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "All selected interfaces were updated."),
-            @ApiResponse(responseCode = "400", description = "The body tried to change `ipAddress`, or " + DOC_FILTER_400,
+            @ApiResponse(responseCode = "400", description = "The body tried to change `ipAddress` or `ifIndex`, or " + DOC_FILTER_400,
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = {
                                     @ExampleObject(name = "ipAddress", value = "Cannot change the IP address."),
+                                    @ExampleObject(name = "ifIndex", value = "Cannot change ifIndex."),
                                     @ExampleObject(name = "filter", value = DOC_FILTER_400_EXAMPLE)
                             })),
             @ApiResponse(responseCode = "404", description = "No interface matched. No body is returned."),
@@ -617,8 +621,8 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
             summary = "Update properties of an IP interface",
             description = """
         Apply the form parameters as bean properties to one IP interface of the node. Only the
-        properties present in the body are touched. `ipAddress` is answered with 400. No event is
-        sent.""",
+        properties present in the body are touched. `ipAddress` and `ifIndex` are
+        answered with 400. No event is sent.""",
             operationId = "NodeIpInterfacesRestServicePUTIpInterfaceProperties",
             parameters = @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
                             description = "Node database id, or `foreignSource:foreignId`.", example = "257"))
@@ -628,10 +632,13 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
                     examples = @ExampleObject(value = "ip-host-name=apidoc-renamed.example.org&is-managed=M")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The interface was updated."),
-            @ApiResponse(responseCode = "400", description = "The body tried to change `ipAddress`, or the address in the path is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index.",
+            @ApiResponse(responseCode = "400", description = "The body tried to change `ipAddress` or `ifIndex`, or the address in the path is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Cannot change the IP address."))),
+                            examples = {
+                                    @ExampleObject(name = "ipAddress", value = "Cannot change the IP address."),
+                                    @ExampleObject(name = "ifIndex", value = "Cannot change ifIndex.")
+                            })),
             @ApiResponse(responseCode = "404", description = "The node has no interface with that address. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The node path segment is neither a number nor `foreignSource:foreignId`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,

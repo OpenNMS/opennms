@@ -62,6 +62,7 @@ import org.opennms.netmgt.model.events.EventUtils;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.opennms.web.api.RestUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -377,6 +378,8 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
                     log warning. Keys that resolve to nothing writable are ignored, so a request naming only such
                     keys comes back 304.
 
+                    `ifIndex` is the one of the linked SNMP interface. It must be 0 or greater.
+
                     No event is published.""",
             operationId = "updateNodeIpInterface"
     )
@@ -395,10 +398,13 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "At least one field was written. No body."),
             @ApiResponse(responseCode = "304", description = "No key in the body resolved to a writable, unprotected property."),
-            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, or no node matches `nodeCriteria`.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, `ifIndex` is negative or empty, or no node matches `nodeCriteria`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Node 999999 was not found."))),
+                            examples = {
+                                    @ExampleObject(name = "unknownNode", value = "Node 999999 was not found."),
+                                    @ExampleObject(name = "negativeIfIndex", value = "SNMP Interface's ifIndex must be 0 or greater: -1")
+                            })),
             @ApiResponse(responseCode = "409", description = "The node has no interface with that address. This path reports the missing interface as a conflict, not a 404.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -415,6 +421,7 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
             if (ipInterface == null) {
                 throw getException(Status.CONFLICT, "Can't find interface with IP address {} for node {}.", ipAddress, nodeCriteria);
             }
+            SnmpIfIndex.requireValid(params);
             LOG.debug("updateIpInterface: updating ip interface {}", ipInterface);
     
             final BeanWrapper wrapper = PropertyAccessorFactory.forBeanPropertyAccess(ipInterface);

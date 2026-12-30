@@ -77,6 +77,7 @@ import org.opennms.netmgt.model.monitoringLocations.OnmsMonitoringLocation;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanWrapper;
@@ -577,10 +578,13 @@ public class NodeRestService extends OnmsRestService {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "At least one field was written. No body."),
             @ApiResponse(responseCode = "304", description = "No key in the body resolved to a writable, unprotected property."),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`.",
+            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, or a nested path sets the `ifIndex` of an SNMP interface to a negative or empty value.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Node 999999 was not found.")))
+                            examples = {
+                                    @ExampleObject(name = "unknownNode", value = "Node 999999 was not found."),
+                                    @ExampleObject(name = "negativeIfIndex", value = "SNMP Interface's ifIndex must be 0 or greater: -1")
+                            }))
     })
     public Response updateNode(@Parameter(description = "Node identifier: either the database node id or `foreignSource:foreignId`. Both forms are accepted.", example = "Router-Requisition:node1")
                                @PathParam("nodeCriteria") final String nodeCriteria, final MultivaluedMapImpl params) {
@@ -593,6 +597,7 @@ public class NodeRestService extends OnmsRestService {
                 node.getAssetRecord().setGeolocation(new OnmsGeolocation());
             }
     
+            SnmpIfIndex.requireValid(params);
             LOG.debug("updateNode: updating node {}", node);
     
             boolean modified = false;
