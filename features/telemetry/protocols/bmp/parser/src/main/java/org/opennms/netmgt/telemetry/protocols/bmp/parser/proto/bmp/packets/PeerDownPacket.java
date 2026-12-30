@@ -36,6 +36,8 @@ import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerHeader;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.PeerInfo;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.LocalBgpNotification;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.LocalNoNotification;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.LocalSystemClosed;
+import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.PeerDeconfigured;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.Reason;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.RemoteBgpNotification;
 import org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp.packets.down.RemoteNoNotification;
@@ -85,6 +87,18 @@ public class PeerDownPacket implements Packet {
                 return new RemoteNoNotification(buffer, flags, peerInfo);
             }
         },
+        PEER_DECONFIGURED {
+            @Override
+            public Reason parse(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
+                return new PeerDeconfigured();
+            }
+        },
+        LOCAL_SYSTEM_CLOSED {
+            @Override
+            public Reason parse(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
+                return new LocalSystemClosed();
+            }
+        },
         UNKNOWN {
             @Override
             public Reason parse(final ByteBuf buffer, final PeerFlags flags, final Optional<PeerInfo> peerInfo) throws InvalidPacketException {
@@ -100,6 +114,8 @@ public class PeerDownPacket implements Packet {
                 case 2: return LOCAL_NO_NOTIFICATION;
                 case 3: return REMOTE_BGP_NOTIFICATION;
                 case 4: return REMOTE_NO_NOTIFICATION;
+                case 5: return PEER_DECONFIGURED;
+                case 6: return LOCAL_SYSTEM_CLOSED; // See RFC9069
                 default:
                     BmpParser.RATE_LIMITED_LOG.debug("Unknown Peer Down Type: {}", type);
                     return UNKNOWN;

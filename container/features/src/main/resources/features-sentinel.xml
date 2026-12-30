@@ -181,9 +181,9 @@
         <bundle>mvn:org.opennms.features.distributed/org.opennms.features.distributed.collection/${project.version}</bundle>
     </feature>
 
+    <!-- Kept for installations that name it in a boot file: all BMP adapters are in sentinel-telemetry-bmp -->
     <feature name="sentinel-telemetry-bmp-persist" start-level="${earlyStartLevel}" description="OpenNMS :: Sentinel :: Telemetry :: Adapters :: BMP" version="${project.version}">
-        <feature>sentinel-telemetry</feature>
-        <feature>opennms-telemetry-bmp-adapter</feature>
+        <feature>sentinel-telemetry-bmp</feature>
     </feature>
 
 

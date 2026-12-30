@@ -62,8 +62,15 @@ public class UnicastPrefix extends Record {
     public boolean adjIn;
     public String largeCommunityList;
 
+    // Not part of the record, as the format has no field for it
+    public boolean locRib;
+
     public UnicastPrefix() {
-        super(Type.UNICAST_PREFIX);
+        this(Type.UNICAST_PREFIX);
+    }
+
+    protected UnicastPrefix(final Type type) {
+        super(type);
     }
 
     @Override

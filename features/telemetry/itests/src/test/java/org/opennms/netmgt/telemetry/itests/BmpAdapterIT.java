@@ -148,6 +148,7 @@ public class BmpAdapterIT {
 
         when(messageLog.getSystemId()).thenReturn("0xDEADBEEF");
         when(messageLog.getSourceAddress()).thenReturn("10.10.10.10");
+        when(messageLog.getLocation()).thenReturn("Default");
         when(messageLog.getSourcePort()).thenReturn(666);
 
         final TelemetryMessageLogEntry messageLogEntry = mock(TelemetryMessageLogEntry.class);
@@ -176,7 +177,7 @@ public class BmpAdapterIT {
         final MetricRegistry metricRegistry = mock(MetricRegistry.class);
         final EventForwarder eventForwarder = mock(EventForwarder.class);
 
-        final BmpPeerStatusAdapter adapter = new BmpPeerStatusAdapter(adapterDef, interfaceToNodeCache, eventForwarder, metricRegistry, nodeDao);
+        final BmpPeerStatusAdapter adapter = new BmpPeerStatusAdapter(adapterDef, interfaceToNodeCache, eventForwarder, metricRegistry, nodeDao, transactionTemplate);
         adapter.setMetaDataNodeLookup("myContext:myKey");
 
         final Transport.PeerUpPacket.Builder peerUpPacket = Transport.PeerUpPacket.newBuilder();
@@ -231,6 +232,7 @@ public class BmpAdapterIT {
         final TelemetryMessageLog messageLog = mock(TelemetryMessageLog.class);
         when(messageLog.getSystemId()).thenReturn("0xDEADBEEF");
         when(messageLog.getSourceAddress()).thenReturn("10.10.10.10");
+        when(messageLog.getLocation()).thenReturn("Default");
         when(messageLog.getSourcePort()).thenReturn(666);
 
         final TelemetryMessageLogEntry messageLogEntry = mock(TelemetryMessageLogEntry.class);

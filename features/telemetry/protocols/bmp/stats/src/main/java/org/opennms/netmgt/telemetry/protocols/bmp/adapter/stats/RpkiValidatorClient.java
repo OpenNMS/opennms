@@ -21,11 +21,10 @@
  */
 package org.opennms.netmgt.telemetry.protocols.bmp.adapter.stats;
 
-import static org.opennms.netmgt.telemetry.protocols.bmp.adapter.stats.RouteInfo.isValidIpAddress;
-
 import java.net.URL;
 import java.sql.Date;
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -49,6 +48,7 @@ import org.slf4j.LoggerFactory;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Strings;
+import com.google.common.net.InetAddresses;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -67,7 +67,6 @@ public class RpkiValidatorClient {
 
     private final String rpkiUrl;
 
-    private String authorizationHeader;
 
     private BmpRpkiInfoDao bmpRpkiInfoDao;
 
@@ -88,12 +87,13 @@ public class RpkiValidatorClient {
 
     public RpkiValidatorClient(String rpkiUrl) {
         this.rpkiUrl = rpkiUrl;
-        if (!Strings.isNullOrEmpty(rpkiUsername) && !Strings.isNullOrEmpty(rpkiPassword)) {
-            this.authorizationHeader = "Basic " + Base64.getEncoder().encodeToString((rpkiPassword + ":" + rpkiPassword).getBytes());
-        }
     }
 
     public void init() {
+        if (Strings.isNullOrEmpty(rpkiUrl)) {
+            LOG.info("No RPKI validator is configured, routes are stored without ROAs to validate their origin against.");
+            return;
+        }
         Long hourOfTheDayInMinutes = Utils.getHourOfTheDayInMinutes(hourOfTheDay);
         // An exception escaping the task permanently cancels the scheduleAtFixedRate schedule
         // (e.g. a constraint violation surfacing at transaction commit), so catch everything
@@ -178,7 +178,7 @@ public class RpkiValidatorClient {
                     String prefixString = prefixElement.getAsString();
                     if (prefixString.contains("/")) {
                         String[] prefixArray = prefixString.split("/", 2);
-                        if (isValidIpAddress(prefixArray[0])) {
+                        if (InetAddresses.isInetAddress(prefixArray[0])) {
                             rpkiInfo.setPrefix(prefixArray[0]);
                         }
                         Integer prefixLen = StringUtils.parseInt(prefixArray[1], null);
@@ -201,14 +201,23 @@ public class RpkiValidatorClient {
     private String getJsonRestResponse() {
         try {
             URL url = new URL(this.rpkiUrl);
-            final Client client = ClientBuilder.newClient();
+            final Client client = ClientBuilder.newBuilder()
+                    .connectTimeout(30, TimeUnit.SECONDS)
+                    // The list of all ROAs is large
+                    .readTimeout(5, TimeUnit.MINUTES)
+                    .build();
             WebTarget target = client.target(url.toString());
             Invocation.Builder builder = target.request();
-            if (!Strings.isNullOrEmpty(authorizationHeader)) {
-                builder.header("Authorization", authorizationHeader);
+            // Built per request: the credentials are set after construction and may be reconfigured
+            if (!Strings.isNullOrEmpty(rpkiUsername) && !Strings.isNullOrEmpty(rpkiPassword)) {
+                builder.header("Authorization", "Basic " + Base64.getEncoder().encodeToString((rpkiUsername + ":" + rpkiPassword).getBytes(StandardCharsets.UTF_8)));
             }
-            Response response = builder.get();
-            return response.readEntity(String.class);
+            try {
+                Response response = builder.get();
+                return response.readEntity(String.class);
+            } finally {
+                client.close();
+            }
         } catch (Exception e) {
             LOG.error("Exception while fetching response from {}", rpkiUrl, e);
         }

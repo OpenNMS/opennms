@@ -1,19 +1,39 @@
-
 [[telemetryd-bmp-peer-status-adapter]]
 = BMP Peer Status Adapter
-:description: Learn about the BMP Peer Status adapter in OpenNMS {page-component-title} that creates events for peer status changes.
+:description: Learn about the BMP peer status adapter in OpenNMS {page-component-title} that creates events when BGP sessions and the BMP session of a router change state.
 
-The BMP peer status adapter creates events for peer status changes.
-It handles BMP Peer Up and Down messages that the xref:telemetryd/protocols/bmp/parser.adoc[BMP parser] receives and parses, and converts them to {page-component-title} events.
-{page-component-title} associates the created events with the router sending the messages.
-This router must exist as a regular node in {page-component-title}.
+The BMP peer status adapter creates events when a BGP session of a router goes down or comes up, and when the BMP session of the router itself does.
+The events are created on the node of the router.
+See xref:telemetryd/protocols/bmp/setup.adoc#bmp-router-node[Associate routers with nodes] for how the node is found.
 
-The events are called `uei.opennms.org/bmp/peerUp` and `uei.opennms.org/bmp/peerDown`.
+== Events
 
-{page-component-title} uses the IP address exporting BMP messages to associate a router with the particular {page-component-title} node.
-In addition, the node's metadata can specify a BGP ID to associate routers.
-If the parameter `metaDataNodeLookup` is not empty, it will be interpreted as a `context:key` metadata name, used to look up a node that has stored the queried BGP ID as a value in the specified key.
-It is also possible to specify more than one association by providing a comma-separated list of BGP IDs.
+[options="header", cols="2,4"]
+|===
+| Event
+| Sent when
+
+| `uei.opennms.org/bmp/peerDown`
+| A BGP session ended.
+The parameter `error` has the reason: which side closed the session, and the BGP notification if one was sent.
+The event creates an alarm.
+
+| `uei.opennms.org/bmp/peerUp`
+| A BGP session was established.
+The event clears the alarm of `peerDown` for the same session.
+
+| `uei.opennms.org/bmp/routerDown`
+| The BMP session ended, whether the router announced it or the connection was lost.
+The peers and routes of the router are not monitored until it connects again.
+The event creates an alarm.
+
+| `uei.opennms.org/bmp/routerUp`
+| The router established its BMP session.
+The event clears the alarm of `routerDown`.
+|===
+
+The peer events have the parameters `address`, `as`, `id` (the BGP identifier of the peer), `type`, `distinguisher`, `hostname`, and `instance`.
+The instance identifies the session on the router, and is what the alarms are reduced by, so sessions to the same neighbor in different VRFs have separate alarms.
 
 == Facts
 
@@ -24,7 +44,7 @@ It is also possible to specify more than one association by providing a comma-se
 
 == Configuration and use
 
-.Optional parameters for the BMP telemetry adapter
+.Optional parameters for the BMP peer status adapter
 [options="header", cols="1,3,1"]
 |===
 | Parameter
@@ -32,6 +52,6 @@ It is also possible to specify more than one association by providing a comma-se
 | Default
 
 | metaDataNodeLookup
-| Enables lookup using BGP IDs.
+| The metadata key, as `context:key`, that holds the BGP identifiers of a node.
 | n/a
 |===

@@ -72,6 +72,7 @@
         </div>
       </div>
     </template>
+    <NodeBgpPeersPanel />
   </div>
 </template>
 
@@ -81,6 +82,7 @@ import { useEnlinkdStore } from '@/stores/enlinkdStore'
 import { NodeEnlinkdElements } from '@/types/enlinkd'
 import NodeDetailsFieldList from '@/components/Nodes/NodeDetailsFieldList.vue'
 import NodeDetailsPanel from '@/components/Nodes/NodeDetailsPanel.vue'
+import NodeBgpPeersPanel from '@/components/Bmp/NodeBgpPeersPanel.vue'
 import { BridgeGroup, bridgeGroup, cdpFields, isisFields, lldpFields, ospfFields } from './nodeEnlinkdFields'
 import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
 

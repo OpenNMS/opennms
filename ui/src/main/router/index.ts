@@ -304,6 +304,12 @@ const router = createRouter({
       component: () => import('@/containers/FlowGraphs.vue')
     },
     {
+      path: '/bgp-monitoring',
+      name: 'BgpMonitoring',
+      meta: { title: 'BGP Monitoring' },
+      component: () => import('@/containers/BgpMonitoring.vue')
+    },
+    {
       path: '/adhoc-graphs',
       name: 'AdhocGraphs',
       meta: { title: 'Custom Performance Graphs' },

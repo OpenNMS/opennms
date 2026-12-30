@@ -1,12 +1,15 @@
 
 [[telemetryd-openbmp-integration-adapter]]
 = OpenBMP Integration Adapter
-:description: Learn about the OpenBMP integration adapter in OpenNMS {page-component-title} that handles BMP statistics the BMP parser receives and parses.
+:description: Learn about the OpenBMP integration adapter in OpenNMS {page-component-title} that sends BMP data to a Kafka cluster in the format of OpenBMP.
 
-The OpenBMP integration adapter can integrate with an existing https://github.com/OpenBMP[OpenBMP] installation.
-It handles BMP messages the xref:telemetryd/protocols/bmp/parser.adoc[BMP parser] receives and parses, and creates OpenBMP-compatible messages, which are then passed to the OpenBMP Kafka cluster.
+The OpenBMP integration adapter sends the messages of the xref:telemetryd/protocols/bmp/parser.adoc[BMP parser] to a Kafka cluster in the parsed message format of https://github.com/SNAS/openbmp[OpenBMP], version 1.7.
+It takes the place of the OpenBMP collector for consumers of that format.
 
-This setup replaces the collector component of OpenBMP.
+The adapter is disabled by default and needs a Kafka cluster of its own.
+It is independent of the message broker that {page-component-title} uses between its components.
+
+The following topics are written: `openbmp.parsed.collector`, `openbmp.parsed.router`, `openbmp.parsed.peer`, `openbmp.parsed.base_attribute`, `openbmp.parsed.unicast_prefix`, `openbmp.parsed.l3vpn`, and `openbmp.parsed.bmp_stat`.
 
 == Facts
 
@@ -17,18 +20,30 @@ This setup replaces the collector component of OpenBMP.
 
 == Configuration and use
 
-.Optional parameters for the OpenBMP Integration Adapter
+.Parameters for the OpenBMP integration adapter
 [options="header", cols="1,3,1"]
 |===
 | Parameter
 | Description
 | Default
+
 | kafka.*
-| Uses options to create OpenBMP Kafka producer.
-Enables all known Kafka settings, but with `kafka.` prefixed.
+| Settings of the Kafka producer, with the prefix `kafka.` in front of the name of the setting.
+`kafka.bootstrap.servers` is required.
+Settings for TLS and SASL, such as `kafka.security.protocol`, are passed the same way.
 | n/a
 
 | topicPrefix
-| Prefix used before each Kafka topic.
+| A prefix that is put in front of the name of each topic, separated by a dot.
 | n/a
 |===
+
+[source, xml]
+----
+<adapter name="BMP-OpenBMP-Integration-Adapter" class-name="org.opennms.netmgt.telemetry.protocols.bmp.adapter.openbmp.BmpIntegrationAdapter" enabled="true">
+    <parameter key="kafka.bootstrap.servers" value="kafka.example.org:9093"/>
+    <parameter key="kafka.security.protocol" value="SASL_SSL"/>
+    <parameter key="kafka.sasl.mechanism" value="SCRAM-SHA-512"/>
+    <parameter key="kafka.sasl.jaas.config" value="org.apache.kafka.common.security.scram.ScramLoginModule required username=&quot;opennms&quot; password=&quot;secret&quot;;"/>
+</adapter>
+----

@@ -22,6 +22,7 @@
 package org.opennms.netmgt.telemetry.protocols.bmp.parser.proto.bmp;
 
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.bytes;
+import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.skip;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint32;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint64;
 import static org.opennms.netmgt.telemetry.listeners.utils.BufferUtils.uint8;
@@ -41,7 +42,7 @@ import io.netty.buffer.ByteBuf;
 public class PeerHeader {
     public final Type type;   // uint8
 
-    public final PeerFlags flags; // uint8
+    public final PeerFlags flags; // uint8, never null: a synthetic parse context for Loc-RIB
     public final LocRibFlags locRibFlags; // unint8
 
     public final UnsignedLong distinguisher; // uint64
@@ -57,7 +58,7 @@ public class PeerHeader {
         this.type = Type.from(buffer);
 
         if (this.type == Type.LOC_RIB_INSTANCE) {
-            this.flags = null;
+            this.flags = PeerFlags.locRib();
             this.locRibFlags = new LocRibFlags(uint8(buffer));
         } else {
             this.flags = new PeerFlags(uint8(buffer));
@@ -66,7 +67,13 @@ public class PeerHeader {
 
         this.distinguisher = uint64(buffer);
 
-        this.address = this.flags == null? null : this.flags.parsePaddedAddress(buffer);
+        if (this.type == Type.LOC_RIB_INSTANCE) {
+            // The peer address field is zero-filled for the Loc-RIB instance, but still present
+            skip(buffer, 16);
+            this.address = null;
+        } else {
+            this.address = this.flags.parsePaddedAddress(buffer);
+        }
 
         this.as = uint32(buffer);
         this.id = InetAddressUtils.getInetAddress(bytes(buffer, 4));

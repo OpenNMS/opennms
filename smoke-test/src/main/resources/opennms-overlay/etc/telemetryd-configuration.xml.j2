@@ -100,6 +100,9 @@
         </adapter>
         <adapter name="BMP-PeerStatus-Adapter" class-name="org.opennms.netmgt.telemetry.protocols.bmp.adapter.BmpPeerStatusAdapter" enabled="true">
         </adapter>
+        <adapter name="BMP-Persisting-Adapter" class-name="org.opennms.netmgt.telemetry.protocols.bmp.adapter.BmpPersistingAdapter" enabled="true">
+            <parameter key="routeHistory" value="true"/>
+        </adapter>
     </queue>
 
     {% else %}

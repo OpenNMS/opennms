@@ -36,7 +36,7 @@ public enum Type {
     ROUTER {
         @Override
         public String toString() {
-            return "route";
+            return "router";
         }
 
         @Override
