@@ -71,11 +71,6 @@
         catch( NumberFormatException e ) {}
    }
 
-   String ifIndexString = request.getParameter("ifIndex");
-   int ifIndex = -1;
-   if (ifIndexString != null ) {
-	   ifIndex= WebSecurityUtils.safeParseInt(ifIndexString);
-   }
     //optional parameter: header 
    String header = request.getParameter( "header" );
    if( header == null ) {
@@ -104,8 +99,6 @@
         else {
             events = EventFactory.getEventsForInterface(nodeId, ipAddr, sortStyle, ackType, throttle, offset, getServletContext());
         }
-    } else if (ifIndex != -1 ) {
-        events = EventFactory.getEventsForInterface(nodeId, ifIndex, sortStyle, ackType, throttle, offset, getServletContext());
     }
     else {
         events = EventFactory.getEventsForNode(nodeId, sortStyle, ackType, throttle, offset, getServletContext());            

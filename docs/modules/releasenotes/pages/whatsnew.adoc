@@ -331,11 +331,13 @@ The interface comes back at the next rescan if the device still reports it.
 The REST `+DELETE+` behind it allows `ROLE_ADMIN` or `ROLE_REST`.
 
 The `/admin/deleteInterface` URL is removed.
-It deleted the IP interface given in `intf`, not an SNMP interface; use `+DELETE /api/v2/nodes/{node}/ipinterfaces/{ipAddress}+` instead.
-Unlike the old URL, this `+DELETE+` does not delete a node that has no IP interfaces left.
+It deleted the IP interface given in `intf`, not an SNMP interface; use the v1 `+DELETE /rest/nodes/{node}/ipinterfaces/{ipAddress}+` instead.
+It sends the same `deleteInterface` event as the old URL.
+Provisiond then deletes the interface, sends the `serviceDeleted` and `interfaceDeleted` events that other daemons listen for, and deletes the node if it was the last IP interface.
+The v2 `+DELETE+` of an IP interface is not equivalent: it deletes the interface itself, so these events are normally not sent, and the node stays.
 To delete an SNMP interface, use `+DELETE /api/v2/nodes/{node}/snmpinterfaces/{ifIndex}+`.
 
-Links to an SNMP interface in API answers have the new form too: the `*PortUrl` and `isisISAdjUrl` fields of `/api/v2/enlinkd`, and the `link` of SNMP interface resources without an IP address in the resources API.
+Links to an SNMP interface in API answers have the new form too: the `*PortUrl` and `isisISAdjUrl` fields of `/api/v2/enlinkd`, and the `link` of SNMP interface resources without an IP address in the resources API and in `/api/v2/graph-collections`.
 Clients that parse these links must change.
 
 === Legacy navigation bar removed
