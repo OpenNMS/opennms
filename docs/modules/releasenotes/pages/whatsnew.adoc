@@ -129,6 +129,7 @@ The RPM and Debian packages install a logrotate configuration that rotates the f
 === Drools 10
 Drools has been upgraded from 8.34 to 10.2.
 Rule files that import classes from `org.drools.core` may no longer compile, because Drools 10 moved or removed many of them.
+Rules that `accumulate` from a list built by `collect` can fail in Drools 10; see the updated `etc/alarmd/drools-rules.d/situations.drl` for the replacement pattern.
 
 === Trap audit log
 Trapd on core and Minion can now write one line per received SNMP trap, with the sender address and trap OID, to a dedicated `trap-audit.log`.
