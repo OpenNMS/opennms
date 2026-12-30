@@ -383,9 +383,7 @@ public class OnmsSnmpInterfaceResource extends OnmsRestService {
             final OnmsNode node = m_nodeDao.get(nodeCriteria);
             if (node == null) throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
             if (snmpInterface == null) throw getException(Status.BAD_REQUEST, "SNMP interface object cannot be null");
-            SnmpIfIndex.getError(snmpInterface.getIfIndex()).ifPresent(error -> {
-                throw getException(Status.BAD_REQUEST, error);
-            });
+            SnmpIfIndex.requireValid(snmpInterface.getIfIndex());
             
             LOG.debug("addSnmpInterface: adding interface {}", snmpInterface);
             node.addSnmpInterface(snmpInterface);
@@ -493,7 +491,7 @@ public class OnmsSnmpInterfaceResource extends OnmsRestService {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "At least one field was written. No body."),
             @ApiResponse(responseCode = "304", description = "No key in the body resolved to a writable, unprotected property. `collect` itself is writable, so a body containing it always answers 204 instead."),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, `ifIndex` in the path or the body is negative, or the node has no SNMP interface with that ifIndex.",
+            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, `ifIndex` in the path is negative, `ifIndex` in the body is negative or empty, or the node has no SNMP interface with that ifIndex.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = {
@@ -520,9 +518,7 @@ public class OnmsSnmpInterfaceResource extends OnmsRestService {
             final OnmsSnmpInterface snmpInterface = node.getSnmpInterfaceWithIfIndex(ifIndex);
             if (snmpInterface == null) throw getException(Status.BAD_REQUEST, "Can't find SNMP interface with ifIndex {} for node {}", Integer.toString(ifIndex), nodeCriteria);
     
-            SnmpIfIndex.getError(params).ifPresent(error -> {
-                throw getException(Status.BAD_REQUEST, error);
-            });
+            SnmpIfIndex.requireValid(params);
 
             LOG.debug("updateSnmpInterface: updating SNMP interface {}", snmpInterface);
     

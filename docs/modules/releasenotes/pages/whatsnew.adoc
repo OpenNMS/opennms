@@ -274,17 +274,22 @@ A search without `+*+` is still an exact, case-sensitive match.
 
 WARNING: The bulk `PUT` and `DELETE` requests on a collection use the same `_s` filter. With one of these wildcards, they can select more records than before with `==`, and fewer with `!=`.
 
-=== REST API refuses a negative ifIndex on SNMP interfaces
-A `POST` to `+/rest/nodes/{node}/snmpinterfaces+` or `+/api/v2/nodes/{node}/snmpinterfaces+` with a negative `ifIndex` is now answered with `400`.
-Before, the interface was stored.
-On v1, a `POST` without an `ifIndex` is also answered with `400` instead of `500`.
+=== REST API restricts changes to the ifIndex of SNMP interfaces
+On v2, a `PUT` on `+/api/v2/nodes/{node}/ipinterfaces+` with an `ifIndex` is now answered with `400`, even when the value is valid or does not change.
+Before, the request changed the `ifIndex` of the linked SNMP interface.
+A client that sends back all the fields that it read must leave out the `ifIndex`.
+A `PUT` on `+/api/v2/nodes/{node}/snmpinterfaces+` already refused it.
 
-A `PUT` on an SNMP interface or an IP interface can no longer set a negative `ifIndex`:
+On v1 and v2, no request can store a negative `ifIndex`:
 
-* v1 answers with `400` for a negative value, and still accepts 0 or greater.
-* v2 answers with `400` for any `ifIndex` on `+/api/v2/nodes/{node}/ipinterfaces+`, as it already did on `+/api/v2/nodes/{node}/snmpinterfaces+`. Before, the request changed the `ifIndex` of the linked SNMP interface.
+* A `POST` to `+/rest/nodes/{node}/snmpinterfaces+` or `+/api/v2/nodes/{node}/snmpinterfaces+` with a negative `ifIndex` is answered with `400`. Before, the interface was stored.
+* A v1 `PUT` on an SNMP interface or an IP interface is answered with `400` for a negative `ifIndex`. It still accepts 0 or greater.
+* The same rules apply to a `PUT` on a node, its asset record (v1) or a service that names the `ifIndex` of an SNMP interface in a nested property, such as `snmpInterfaces[0].ifIndex`.
 
-SNMP interfaces that already have a negative `ifIndex` are kept. You can still read and delete them.
+On v1, a `POST` without an `ifIndex` or a `PUT` with an empty one is answered with `400` instead of `500`.
+
+SNMP interfaces that already have a negative `ifIndex` are kept.
+You can still read and delete them.
 
 === Node links point to the new node details page
 The `link` field of node resources in `/rest/resources` and `/rest/graphs`, and the `baseNodeUrl` field of `/api/v2/menu`, now point to `ui/index.html#/node/<node>`.

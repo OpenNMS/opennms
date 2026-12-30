@@ -398,7 +398,7 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "At least one field was written. No body."),
             @ApiResponse(responseCode = "304", description = "No key in the body resolved to a writable, unprotected property."),
-            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, `ifIndex` is negative, or no node matches `nodeCriteria`.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, `ifIndex` is negative or empty, or no node matches `nodeCriteria`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = {
@@ -421,9 +421,7 @@ public class OnmsIpInterfaceResource extends OnmsRestService {
             if (ipInterface == null) {
                 throw getException(Status.CONFLICT, "Can't find interface with IP address {} for node {}.", ipAddress, nodeCriteria);
             }
-            SnmpIfIndex.getError(params).ifPresent(error -> {
-                throw getException(Status.BAD_REQUEST, error);
-            });
+            SnmpIfIndex.requireValid(params);
             LOG.debug("updateIpInterface: updating ip interface {}", ipInterface);
     
             final BeanWrapper wrapper = PropertyAccessorFactory.forBeanPropertyAccess(ipInterface);

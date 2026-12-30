@@ -62,6 +62,7 @@ import org.opennms.netmgt.model.events.EventUtils;
 import org.opennms.netmgt.xml.event.Event;
 import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.opennms.web.api.RestUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -406,10 +407,13 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "At least one field was written. No body."),
             @ApiResponse(responseCode = "304", description = "No key in the body resolved to a writable, unprotected property."),
-            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, no node matches `nodeCriteria`, the node has no interface with that address, or the interface carries no service with that name.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, no node matches `nodeCriteria`, the node has no interface with that address, or the interface carries no service with that name. Also returned when a nested path sets the `ifIndex` of an SNMP interface to a negative or empty value.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "Monitored Service NOSUCH was not found on IP Interface 192.0.2.10 and node 258."))),
+                            examples = {
+                                    @ExampleObject(name = "unknownService", value = "Monitored Service NOSUCH was not found on IP Interface 192.0.2.10 and node 258."),
+                                    @ExampleObject(name = "negativeIfIndex", value = "SNMP Interface's ifIndex must be 0 or greater: -1")
+                            })),
             @ApiResponse(responseCode = "500", description = "Publishing the suspend or resume event failed.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -428,6 +432,7 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
             OnmsMonitoredService service = intf.getMonitoredServiceByServiceType(serviceName);
             if (service == null) throw getException(Status.BAD_REQUEST, "Monitored Service {} was not found on IP Interface {} and node {}.", serviceName, ipAddress, nodeCriteria);
     
+            SnmpIfIndex.requireValid(params);
             LOG.debug("updateService: updating service {}", service);
             boolean modified = false;
             BeanWrapper wrapper = PropertyAccessorFactory.forBeanPropertyAccess(service);

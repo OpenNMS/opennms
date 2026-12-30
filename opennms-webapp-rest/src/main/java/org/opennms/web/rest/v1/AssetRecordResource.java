@@ -56,6 +56,7 @@ import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.web.api.ISO8601DateEditor;
 import org.opennms.web.api.RestUtils;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanWrapper;
@@ -215,10 +216,13 @@ public class AssetRecordResource extends OnmsRestService {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "At least one field was written. No body."),
             @ApiResponse(responseCode = "304", description = "No key in the body resolved to a writable, unprotected property, so nothing was written."),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`.",
+            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, or a nested path sets the `ifIndex` of an SNMP interface to a negative or empty value.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
-                            examples = @ExampleObject(value = "updateAssetRecord: Can't find node 999999"))),
+                            examples = {
+                                    @ExampleObject(name = "unknownNode", value = "updateAssetRecord: Can't find node 999999"),
+                                    @ExampleObject(name = "negativeIfIndex", value = "SNMP Interface's ifIndex must be 0 or greater: -1")
+                            })),
             @ApiResponse(responseCode = "500", description = "Publishing `assetInfoChanged` failed, or the operation was called as `PUT /assetRecord` with no node in the path.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -238,6 +242,7 @@ public class AssetRecordResource extends OnmsRestService {
         if (assetRecord == null) {
             throw getException(Status.BAD_REQUEST, "updateAssetRecord: Node " + node  + " could not update ");
         }
+        SnmpIfIndex.requireValid(params);
         if (assetRecord.getGeolocation() == null) {
             assetRecord.setGeolocation(new OnmsGeolocation());
         }

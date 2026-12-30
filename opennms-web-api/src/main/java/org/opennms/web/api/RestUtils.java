@@ -82,13 +82,12 @@ public abstract class RestUtils {
 
 	/** As {@link #isProtectedProperty}, for endpoints that reject the request outright. */
 	public static boolean containsProperty(final MultivaluedMap<String,String> properties, final String propertyName) {
-	    final Set<String> wanted = Collections.singleton(propertyName);
-	    for (final String key : properties.keySet()) {
-	        if (pathReachesProperty(key, wanted)) {
-	            return true;
-	        }
-	    }
-	    return false;
+	    return properties.keySet().stream().anyMatch(key -> reachesProperty(key, propertyName));
+	}
+
+	/** As {@link #isProtectedProperty(String)}, for one property: in any spelling, and including via traversal. */
+	public static boolean reachesProperty(final String key, final String propertyName) {
+	    return pathReachesProperty(key, Collections.singleton(propertyName));
 	}
 
 	/**

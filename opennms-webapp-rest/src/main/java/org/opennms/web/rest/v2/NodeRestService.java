@@ -99,6 +99,7 @@ import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.opennms.web.rest.support.SearchProperty.SearchPropertyType;
 import org.opennms.web.rest.support.SearchPropertyCollection;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.opennms.web.rest.support.StringCollection;
 import org.opennms.web.rest.v2.model.NodeAlarmStatusDto;
 import org.opennms.web.rest.v2.model.NodeCriticalPathDto;
@@ -500,6 +501,7 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
 
     @Override
     protected Response doUpdateProperties(SecurityContext securityContext, UriInfo uriInfo, OnmsNode targetObject, MultivaluedMapImpl params) {
+        SnmpIfIndex.requireUnchanged(params);
         RestUtils.setBeanProperties(targetObject, params);
         getDao().update(targetObject);
         return Response.noContent().build();
@@ -850,6 +852,10 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
                     examples = @ExampleObject(value = "sys-contact=noc%40example.org&sys-description=updated+by+ReST")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "All selected nodes were updated."),
+            @ApiResponse(responseCode = "400", description = "The body tried to change the `ifIndex` of an SNMP interface of the node.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Cannot change ifIndex."))),
             @ApiResponse(responseCode = "404", description = "No node matched. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The FIQL expression could not be parsed or resolved.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
@@ -906,6 +912,10 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
                     examples = @ExampleObject(value = "sys-contact=noc%40example.org")))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The node was updated."),
+            @ApiResponse(responseCode = "400", description = "The body tried to change the `ifIndex` of an SNMP interface of the node.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Cannot change ifIndex."))),
             @ApiResponse(responseCode = "404", description = "No such node. No body is returned."),
             @ApiResponse(responseCode = "500", description = "The path segment is neither a number nor `foreignSource:foreignId`.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,

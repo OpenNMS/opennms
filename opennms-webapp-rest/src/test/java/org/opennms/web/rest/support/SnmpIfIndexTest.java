@@ -22,42 +22,71 @@
 package org.opennms.web.rest.support;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
-import java.util.Optional;
+import java.util.List;
+
+import javax.ws.rs.WebApplicationException;
 
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 
 public class SnmpIfIndexTest {
 
+    private static final String MISSING = "SNMP Interface's ifIndex cannot be null";
+    private static final String NEGATIVE = "SNMP Interface's ifIndex must be 0 or greater: -5";
+
     @Test
     public void testIfIndex() {
-        assertEquals(Optional.empty(), SnmpIfIndex.getError(0));
-        assertEquals(Optional.empty(), SnmpIfIndex.getError(77));
-        assertEquals(Optional.of("SNMP Interface's ifIndex must be 0 or greater: -100"), SnmpIfIndex.getError(-100));
-        assertEquals(Optional.of("SNMP Interface's ifIndex cannot be null"), SnmpIfIndex.getError((Integer) null));
+        SnmpIfIndex.requireValid(0);
+        SnmpIfIndex.requireValid(77);
+        assertRefused(NEGATIVE, () -> SnmpIfIndex.requireValid(-5));
+        assertRefused(MISSING, () -> SnmpIfIndex.requireValid((Integer) null));
     }
 
     @Test
     public void testNegativeParameter() {
-        final Optional<String> error = Optional.of("SNMP Interface's ifIndex must be 0 or greater: -5");
-        assertEquals(error, getError("ifIndex", "-5"));
-        assertEquals(error, getError("IfIndex", " -5 "));
-        assertEquals(error, getError("snmpInterface.ifIndex", "-5"));
-        assertEquals(error, getError("ifIndex", "-0x5"));
+        for (final String name : List.of("ifIndex", "IfIndex", "if-index", "if_index", "snmpInterface.ifIndex", "snmpInterfaces[0].ifIndex")) {
+            assertRefused(NEGATIVE, () -> SnmpIfIndex.requireValid(params(name, "-5")));
+        }
+        assertRefused(NEGATIVE, () -> SnmpIfIndex.requireValid(params("ifIndex", " -5 ")));
+        assertRefused(NEGATIVE, () -> SnmpIfIndex.requireValid(params("ifIndex", "-0x5")));
+    }
+
+    // Spring converts these to null.
+    @Test
+    public void testEmptyParameter() {
+        assertRefused(MISSING, () -> SnmpIfIndex.requireValid(params("ifIndex", "")));
+        assertRefused(MISSING, () -> SnmpIfIndex.requireValid(params("ifIndex", " ")));
+        assertRefused(MISSING, () -> SnmpIfIndex.requireValid(params("ifIndex", null)));
     }
 
     @Test
     public void testOtherParameters() {
-        assertEquals(Optional.empty(), getError("ifIndex", "0"));
-        assertEquals(Optional.empty(), getError("ifIndex", "abc"));
-        assertEquals(Optional.empty(), getError("ifIndex", ""));
-        assertEquals(Optional.empty(), getError("ifSpeed", "-5"));
-        assertEquals(Optional.empty(), getError("notIfIndex", "-5"));
+        SnmpIfIndex.requireValid(params("ifIndex", "0"));
+        SnmpIfIndex.requireValid(params("ifIndex", "abc"));
+        SnmpIfIndex.requireValid(params("ifSpeed", "-5"));
+        SnmpIfIndex.requireValid(params("ifAlias", ""));
+        SnmpIfIndex.requireValid(params("notIfIndex", "-5"));
     }
 
-    private static Optional<String> getError(final String name, final String value) {
+    @Test
+    public void testUnchanged() {
+        SnmpIfIndex.requireUnchanged(params("if-alias", "uplink"));
+        for (final String name : List.of("ifIndex", "if-index", "if_index", "ip-interface.if-index")) {
+            assertRefused("Cannot change ifIndex.", () -> SnmpIfIndex.requireUnchanged(params(name, "2")));
+        }
+    }
+
+    private static void assertRefused(final String message, final ThrowingRunnable check) {
+        final WebApplicationException e = assertThrows(WebApplicationException.class, check);
+        assertEquals(400, e.getResponse().getStatus());
+        assertEquals(message, e.getResponse().getEntity());
+    }
+
+    private static MultivaluedMapImpl params(final String name, final String value) {
         final MultivaluedMapImpl params = new MultivaluedMapImpl();
         params.putSingle(name, value);
-        return SnmpIfIndex.getError(params);
+        return params;
     }
 }

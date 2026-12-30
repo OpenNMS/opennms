@@ -176,9 +176,7 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
         } else if (snmpInterface == null) {
             throw getException(Status.BAD_REQUEST, "SNMP Interface object cannot be null");
         }
-        SnmpIfIndex.getError(snmpInterface.getIfIndex()).ifPresent(error -> {
-            throw getException(Status.BAD_REQUEST, error);
-        });
+        SnmpIfIndex.requireValid(snmpInterface.getIfIndex());
         node.addSnmpInterface(snmpInterface);
         if (snmpInterface.getPrimaryIpInterface() != null) {
             final OnmsIpInterface iface = snmpInterface.getPrimaryIpInterface();
@@ -190,9 +188,7 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
 
     @Override
     protected Response doUpdateProperties(SecurityContext securityContext, UriInfo uriInfo, OnmsSnmpInterface targetObject, MultivaluedMapImpl params) {
-        if (RestUtils.containsProperty(params, "ifIndex")) {
-            throw getException(Status.BAD_REQUEST, "Cannot change ifIndex.");
-        }
+        SnmpIfIndex.requireUnchanged(params);
         RestUtils.setBeanProperties(targetObject, params);
         getDao().update(targetObject);
         return Response.noContent().build();

@@ -85,6 +85,7 @@ import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.opennms.web.rest.support.SearchPropertyCollection;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.opennms.web.rest.support.StringCollection;
 import org.opennms.web.rest.v2.model.IpInterfacePollingPackageDto;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -207,9 +208,7 @@ public class NodeIpInterfacesRestService extends AbstractNodeDependentRestServic
             throw getException(Status.BAD_REQUEST, "Cannot change the IP address.");
         }
         // It is the linked SNMP interface's, which refuses a change too
-        if (RestUtils.containsProperty(params, "ifIndex")) {
-            throw getException(Status.BAD_REQUEST, "Cannot change ifIndex.");
-        }
+        SnmpIfIndex.requireUnchanged(params);
         RestUtils.setBeanProperties(targetObject, params);
         getDao().update(targetObject);
         return Response.noContent().build();
