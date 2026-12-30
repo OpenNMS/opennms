@@ -126,6 +126,11 @@ The defaults are not changed: each Sentinel keeps 50 connections open.
 Each line in `output.log` now has a timestamp.
 The RPM and Debian packages install a logrotate configuration that rotates the file at 100 MB and keeps four files.
 
+=== Drools 10
+Drools has been upgraded from 8.34 to 10.2.
+Rule files that import classes from `org.drools.core` may no longer compile, because Drools 10 moved or removed many of them.
+Rules that `accumulate` from a list built by `collect` can fail in Drools 10; see the updated `etc/alarmd/drools-rules.d/situations.drl` for the replacement pattern.
+
 === Trap audit log
 Trapd on core and Minion can now write one line per received SNMP trap, with the sender address and trap OID, to a dedicated `trap-audit.log`.
 It is disabled by default and is enabled by setting the `trap-audit` logger to `INFO` in `etc/log4j2.xml` (core) or `etc/org.ops4j.pax.logging.cfg` (Minion).
