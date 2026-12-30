@@ -27,9 +27,9 @@ import static java.util.concurrent.TimeUnit.MINUTES;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.is;
 import static org.opennms.smoketest.selenium.AbstractOpenNMSSeleniumHelper.BASIC_AUTH_PASSWORD;
 import static org.opennms.smoketest.selenium.AbstractOpenNMSSeleniumHelper.BASIC_AUTH_USERNAME;
@@ -143,6 +143,12 @@ public class BmpIT {
         return given().accept(ContentType.JSON).get("/api/v2/bmp/" + path).then().statusCode(200).extract().jsonPath();
     }
 
+    /** The resource of the peer the statistics report of the capture is about. */
+    private static JsonPath peerResource(final int nodeId) {
+        return given().accept(ContentType.JSON).get("/rest/resources/fornode/" + nodeId).then().statusCode(200).extract().jsonPath()
+                .setRootPath("children.resource.find { it.id.endsWith('.bmp[172.31.250.12]') }");
+    }
+
     private static int events(final String uei, final int nodeId) {
         final io.restassured.response.Response response = given().accept(ContentType.JSON)
                 .queryParam("eventUei", uei)
@@ -199,9 +205,11 @@ public class BmpIT {
             // The other sessions of the router are not touched
             assertThat(bmp("routers").getBoolean("[0].connected"), is(true));
 
-            // The telemetry adapter keeps the statistics as a resource of the node
-            await().atMost(2, MINUTES).pollInterval(5, SECONDS).until(() -> given().accept(ContentType.JSON)
-                    .get("/rest/resources/fornode/" + nodeId).then().extract().asString(), containsString(".bmp["));
+            // The telemetry adapter keeps the statistics the peer reported as a resource of the node
+            await().atMost(2, MINUTES).pollInterval(5, SECONDS).ignoreExceptions()
+                    .until(() -> peerResource(nodeId).getMap("rrdGraphAttributes").keySet(), hasItems("adj_rib_in", "rejected"));
+            assertThat(peerResource(nodeId).getString("stringPropertyAttributes.as"), is("4200000002"));
+            assertThat(peerResource(nodeId).getString("stringPropertyAttributes.type"), is("GLOBAL_INSTANCE"));
         }
 
         // The end of the session ends what was known through it
