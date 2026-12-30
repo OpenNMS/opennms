@@ -48,5 +48,11 @@
             <artifactId>oia-dependencies</artifactId>
             <type>pom</type>
         </dependency>
+        <dependency>
+            <groupId>org.opennms.integration.api</groupId>
+            <artifactId>common</artifactId>
+            <version>${opennmsApiVersion}</version>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 </project>
