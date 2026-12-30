@@ -76,6 +76,7 @@ import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.opennms.web.rest.support.SearchPropertyCollection;
+import org.opennms.web.rest.support.SnmpIfIndex;
 import org.opennms.web.rest.support.StringCollection;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -174,9 +175,10 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
             throw getException(Status.BAD_REQUEST, "Node was not found.");
         } else if (snmpInterface == null) {
             throw getException(Status.BAD_REQUEST, "SNMP Interface object cannot be null");
-        } else if (snmpInterface.getIfIndex() == null) {
-            throw getException(Status.BAD_REQUEST, "SNMP Interface's ifIndex cannot be null");
         }
+        SnmpIfIndex.getError(snmpInterface.getIfIndex()).ifPresent(error -> {
+            throw getException(Status.BAD_REQUEST, error);
+        });
         node.addSnmpInterface(snmpInterface);
         if (snmpInterface.getPrimaryIpInterface() != null) {
             final OnmsIpInterface iface = snmpInterface.getPrimaryIpInterface();
@@ -523,7 +525,8 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
     @Operation(
             summary = "Add an SNMP interface to a node",
             description = """
-        Attach an SNMP interface to the node. `ifIndex` is the only required field. No event is sent.
+        Attach an SNMP interface to the node. `ifIndex` is the only required field, and must be 0 or
+        greater. No event is sent.
 
         `collectFlag` and `pollFlag` are the stored collection and polling flags. `collectFlag` of `C`
         or `N` records the choice without a source, `UC` and `UN` mark it user specified, and `PC` and
@@ -569,11 +572,12 @@ public class NodeSnmpInterfacesRestService extends AbstractNodeDependentRestServ
             @ApiResponse(responseCode = "201", description = "The interface was added. `Location` carries its URI.",
                     headers = @Header(name = "Location", description = "URI of the created SNMP interface, keyed by `ifIndex`.",
                             schema = @Schema(type = "string", example = "http://localhost:8980/opennms/api/v2/nodes/274/snmpinterfaces/11"))),
-            @ApiResponse(responseCode = "400", description = "The node was not found, or the body carried no `ifIndex`.",
+            @ApiResponse(responseCode = "400", description = "The node was not found, or the body carried no `ifIndex` or a negative one.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = {
                                     @ExampleObject(name = "noIfIndex", value = "SNMP Interface's ifIndex cannot be null"),
+                                    @ExampleObject(name = "negativeIfIndex", value = "SNMP Interface's ifIndex must be 0 or greater: -1"),
                                     @ExampleObject(name = "noNode", value = "Node was not found.")
                             })),
             @ApiResponse(responseCode = "415", description = "The body was form-encoded. Send JSON or XML. No body is returned."),

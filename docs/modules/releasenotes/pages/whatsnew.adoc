@@ -274,6 +274,18 @@ A search without `+*+` is still an exact, case-sensitive match.
 
 WARNING: The bulk `PUT` and `DELETE` requests on a collection use the same `_s` filter. With one of these wildcards, they can select more records than before with `==`, and fewer with `!=`.
 
+=== REST API refuses a negative ifIndex on SNMP interfaces
+A `POST` to `+/rest/nodes/{node}/snmpinterfaces+` or `+/api/v2/nodes/{node}/snmpinterfaces+` with a negative `ifIndex` is now answered with `400`.
+Before, the interface was stored.
+On v1, a `POST` without an `ifIndex` is also answered with `400` instead of `500`.
+
+A `PUT` on an SNMP interface or an IP interface can no longer set a negative `ifIndex`:
+
+* v1 answers with `400` for a negative value, and still accepts 0 or greater.
+* v2 answers with `400` for any `ifIndex` on `+/api/v2/nodes/{node}/ipinterfaces+`, as it already did on `+/api/v2/nodes/{node}/snmpinterfaces+`. Before, the request changed the `ifIndex` of the linked SNMP interface.
+
+SNMP interfaces that already have a negative `ifIndex` are kept. You can still read and delete them.
+
 === Node links point to the new node details page
 The `link` field of node resources in `/rest/resources` and `/rest/graphs`, and the `baseNodeUrl` field of `/api/v2/menu`, now point to `ui/index.html#/node/<node>`.
 Escape the node part as one URL path segment, and do not append query parameters.
