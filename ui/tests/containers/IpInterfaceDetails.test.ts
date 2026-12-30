@@ -246,6 +246,24 @@ describe('IpInterfaceDetails.vue', () => {
     expect(panel(wrapper, 'IpInterfaceInfoPanel').exists()).toBe(true)
   })
 
+  // The panel needs the node, so until it has loaded there is nothing for the toggle to control.
+  it('says the info panel is expanded only while it is shown', async () => {
+    const { wrapper, nodeStore } = await mountPage('/node/5/interface/10.0.0.44')
+    const toggle = () => wrapper.get('[data-test="ip-interface-info-toggle"]').attributes()
+    nodeStore.setIpInterfaceInfoExpanded(true)
+    nodeStore.nodeLoaded = false
+    await flushPromises()
+
+    expect(toggle()['aria-expanded']).toBe('false')
+    expect(toggle()).not.toHaveProperty('aria-controls')
+
+    nodeStore.nodeLoaded = true
+    await flushPromises()
+    expect(toggle()['aria-expanded']).toBe('true')
+    expect(toggle()['aria-controls']).toBe('ip-interface-info')
+    expect(wrapper.find('#ip-interface-info').exists()).toBe(true)
+  })
+
   it('resolves a foreign id to the canonical route, keeping the address', async () => {
     const stored = 'fe80:0000:0000:0000:0000:0000:0000:0001%5'
     resolveNodeId.mockResolvedValue({ success: true, message: '', payload: '5' } as any)

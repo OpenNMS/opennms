@@ -26,6 +26,7 @@ import useSnackbar from '@/composables/useSnackbar'
 import { flowGraphsHash } from '@/lib/flowGraphs'
 import { getFlowGraphUrl } from '@/services/flowService'
 import { useMenuStore } from '@/stores/menuStore'
+import { MessageSeverity } from '@/types'
 
 /**
  * Opens the flow graphs of an SNMP interface: the external tool when the server has a flowGraphUrl
@@ -47,6 +48,10 @@ export const useOpenFlowGraphs = () => {
 
   const openFlowGraphs = async (nodeId: string, ifIndex: number): Promise<void> => {
     if (pendingIfIndex.value !== undefined) {
+      showSnackBar({
+        msg: `The flow graphs of ifIndex ${pendingIfIndex.value} are still opening. Try again in a moment.`,
+        severity: MessageSeverity.Info
+      })
       return
     }
 

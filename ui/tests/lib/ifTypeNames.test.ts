@@ -28,6 +28,16 @@ describe('ifTypeText', () => {
     [1, 'other (1)'],
     [6, 'ethernetCsmacd (6)'],
     [24, 'softwareLoopback (24)'],
+    [41, 'iso88022llc (41)'],
+    [49, 'aal5 (49)'],
+    [53, 'propVirtual (53)'],
+    [71, 'ieee80211 (71)'],
+    [117, 'gigabitEthernet (117)'],
+    [123, 'transpHdlc (123)'],
+    [131, 'tunnel (131)'],
+    [135, 'l2vlan (135)'],
+    [161, 'ieee8023adLag (161)'],
+    [209, 'bridge (209)'],
     [250, 'gpon (250)']
   ])('names %s', (ifType, text) => {
     expect(ifTypeText(ifType)).toBe(text)

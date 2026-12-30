@@ -45,8 +45,8 @@
               <OnmsIconButton
                 :icon="infoExpanded ? ExpandLess : ChevronRight"
                 :tooltip="infoExpanded ? 'Hide interface info' : 'View interface info'"
-                :aria-expanded="String(infoExpanded)"
-                :aria-controls="infoExpanded ? 'snmp-interface-info' : undefined"
+                :aria-expanded="String(infoShown)"
+                :aria-controls="infoShown ? 'snmp-interface-info' : undefined"
                 data-test="snmp-interface-info-toggle"
                 @click="nodeStore.setSnmpInterfaceInfoExpanded(!infoExpanded)"
               />
@@ -65,7 +65,7 @@
           </DetailsSummaryRow>
         </div>
         <SnmpInterfaceInfoPanel
-          v-if="infoExpanded && nodeStore.nodeLoaded"
+          v-if="infoShown"
           id="snmp-interface-info"
           class="snmp-interface-info"
           :node="nodeStore.node"
@@ -191,6 +191,8 @@ const shown = computed<SnmpInterface | undefined>(() => (state.value === 'found'
 const name = computed<string>(() => shown.value?.ifName || shown.value?.ifDescr || ifIndexText.value)
 
 const infoExpanded = computed<boolean>(() => nodeStore.snmpInterfaceInfoExpanded)
+// The panel shows the node too, so an expanded one waits for it.
+const infoShown = computed<boolean>(() => infoExpanded.value && nodeStore.nodeLoaded)
 
 // Asked only for an ifIndex that can have graphs.
 const graphResources = useNodeGraphResources(() =>

@@ -239,6 +239,24 @@ describe('SnmpInterfaceDetails.vue', () => {
     expect(panel(wrapper, 'SnmpInterfaceInfoPanel').exists()).toBe(true)
   })
 
+  // The panel needs the node, so until it has loaded there is nothing for the toggle to control.
+  it('says the info panel is expanded only while it is shown', async () => {
+    const { wrapper, nodeStore } = await mountPage('/node/5/snmpinterface/11')
+    const toggle = () => wrapper.get('[data-test="snmp-interface-info-toggle"]').attributes()
+    nodeStore.setSnmpInterfaceInfoExpanded(true)
+    nodeStore.nodeLoaded = false
+    await flushPromises()
+
+    expect(toggle()['aria-expanded']).toBe('false')
+    expect(toggle()).not.toHaveProperty('aria-controls')
+
+    nodeStore.nodeLoaded = true
+    await flushPromises()
+    expect(toggle()['aria-expanded']).toBe('true')
+    expect(toggle()['aria-controls']).toBe('snmp-interface-info')
+    expect(wrapper.find('#snmp-interface-info').exists()).toBe(true)
+  })
+
   it('offers Delete to admins only', async () => {
     const { wrapper } = await mountPage('/node/5/snmpinterface/11', ['ROLE_USER'])
 
@@ -315,6 +333,30 @@ describe('SnmpInterfaceDetails.vue', () => {
       expect(router.currentRoute.value.params).toEqual({ id: '5', ifIndex: '11' })
       expect(getInterface).toHaveBeenCalledExactlyOnceWith('5', 11)
       expect(panel(wrapper, 'SnmpInterfaceIpAddresses').props('ifIndex')).toBe(11)
+    })
+
+    it('leaves no history entry for the ifIndex with leading zeros', async () => {
+      const { router } = await mountPage('/nodes')
+      await router.push('/node/5/snmpinterface/011')
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/node/5/snmpinterface/11')
+
+      router.back()
+      await flushPromises()
+
+      expect(router.currentRoute.value.path).toBe('/nodes')
+    })
+
+    it('does not bring back a user who left while a foreign id was looked up', async () => {
+      const lookup = deferred<any>()
+      resolveNodeId.mockReturnValue(lookup.promise)
+      const { router } = await mountPage('/node/FS:web-01/snmpinterface/11')
+
+      await router.push('/nodes')
+      lookup.resolve({ success: true, message: '', payload: '5' })
+      await flushPromises()
+
+      expect(router.currentRoute.value.path).toBe('/nodes')
     })
 
     it('keeps the query when it replaces the ifIndex', async () => {

@@ -145,11 +145,11 @@ const decorated = computed(() =>
     snmpIfIndex: noAddressIfIndex(ipInterface.ipAddress, ipInterface.ifIndex)
   })))
 
-// Filters on what the columns actually show.
+// Filters on what the columns actually show, except an ifIndex of -100, whose cell shows N/A.
 const rows = computed(() => decorated.value.filter(row => matchesSearchTerm(appliedTerm.value, [
   row.ipAddress,
   row.hostName,
-  isIfIndexNotFound(row.ifIndex) ? undefined : row.ifIndex,
+  row.ifIndex,
   row.status
 ])))
 

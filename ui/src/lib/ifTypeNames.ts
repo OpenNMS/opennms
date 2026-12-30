@@ -20,8 +20,8 @@
 /// License.
 ///
 
-// The IANA ifType names, as the legacy pages show them (ElementUtil.IFTYPES). The name of ifType n
-// is at position n - 1: there is no type 0.
+// The IANA ifType names, as the legacy pages show them (ElementUtil.IFTYPES), but with the names of
+// types 41, 49 and 123 corrected. The name of ifType n is at position n - 1: there is no type 0.
 const IF_TYPE_NAMES = [
   'other',
   'regular1822',
@@ -63,7 +63,7 @@ const IF_TYPE_NAMES = [
   'miox25',
   'sonet',
   'x25ple',
-  'is0880211c',
+  'iso88022llc',
   'localTalk',
   'smdsDxi',
   'frameRelayService',
@@ -71,7 +71,7 @@ const IF_TYPE_NAMES = [
   'hssi',
   'hippi',
   'modem',
-  'aa15',
+  'aal5',
   'sonetPath',
   'sonetVT',
   'smdsIcip',
@@ -145,7 +145,7 @@ const IF_TYPE_NAMES = [
   'v37',
   'x25mlp',
   'x25huntGroup',
-  'trasnpHdlc',
+  'transpHdlc',
   'interleave',
   'fast',
   'ip',

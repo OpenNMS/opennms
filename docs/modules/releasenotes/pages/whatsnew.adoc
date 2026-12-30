@@ -321,6 +321,7 @@ They have the form `ui/index.html#/node/<node>/interface/<address>` or `ui/index
 
 === New SNMP interface page
 An SNMP interface now has its own page, `ui/index.html#/node/<node>/snmpinterface/<ifIndex>`, with its details, its IP addresses and its recent events.
+The page for `ifIndex` 0 does not show events.
 All links to an SNMP interface on the node pages open it.
 *Delete* on the new page needs `ROLE_ADMIN`.
 It removes the SNMP interface at once through the REST API and keeps the node's IP interfaces.

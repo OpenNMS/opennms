@@ -451,6 +451,14 @@ describe('SnmpInterfacesTable.vue', () => {
       expect(ifIndexes()).toEqual(['1'])
     })
 
+    // The cell shows N/A, but -100 is what the database and the REST API have.
+    it('finds an interface that was not in the ifTable by its -100', async () => {
+      nodeStore.snmpInterfaces = [...nodeStore.snmpInterfaces, { id: 4, ifIndex: -100, ifName: 'eth9' }] as any
+      await type('-100')
+
+      expect(wrapper.findAll('[data-test="if-name"]').map(n => n.text())).toEqual(['eth9'])
+    })
+
     it('matches on ifName', async () => {
       await type('lo0')
 

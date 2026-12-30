@@ -45,8 +45,8 @@
               <OnmsIconButton
                 :icon="infoExpanded ? ExpandLess : ChevronRight"
                 :tooltip="infoExpanded ? 'Hide interface info' : 'View interface info'"
-                :aria-expanded="String(infoExpanded)"
-                :aria-controls="infoExpanded ? 'ip-interface-info' : undefined"
+                :aria-expanded="String(infoShown)"
+                :aria-controls="infoShown ? 'ip-interface-info' : undefined"
                 data-test="ip-interface-info-toggle"
                 @click="nodeStore.setIpInterfaceInfoExpanded(!infoExpanded)"
               />
@@ -65,7 +65,7 @@
           </DetailsSummaryRow>
         </div>
         <IpInterfaceInfoPanel
-          v-if="infoExpanded && nodeStore.nodeLoaded"
+          v-if="infoShown"
           id="ip-interface-info"
           class="ip-interface-info"
           :node="nodeStore.node"
@@ -204,6 +204,8 @@ watch(respelled, (stored) => {
 const ifIndex = computed<number | undefined>(() => validIfIndex(shown.value?.ifIndex))
 
 const infoExpanded = computed<boolean>(() => nodeStore.ipInterfaceInfoExpanded)
+// The panel shows the node too, so an expanded one waits for it.
+const infoShown = computed<boolean>(() => infoExpanded.value && nodeStore.nodeLoaded)
 
 const graphResources = useNodeGraphResources(() => (pageState.value === 'node' ? nodeId.value : undefined))
 

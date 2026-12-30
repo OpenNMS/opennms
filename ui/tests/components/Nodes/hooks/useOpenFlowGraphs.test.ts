@@ -22,6 +22,7 @@
 
 import { useOpenFlowGraphs } from '@/components/Nodes/hooks/useOpenFlowGraphs'
 import { useMenuStore } from '@/stores/menuStore'
+import { MessageSeverity } from '@/types'
 import { createTestingPinia } from '@pinia/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -149,8 +150,8 @@ describe('useOpenFlowGraphs', () => {
     expect(pendingIfIndex.value).toBeUndefined()
   })
 
-  // A second click while the first is in flight would open a second tab.
-  it('ignores a click while a lookup is already running', async () => {
+  // The tab that is open belongs to the first interface, so the second click says why it opens nothing.
+  it('reports a click while a lookup is already running, and opens no second tab', async () => {
     let resolve: (url: string) => void = () => undefined
     getFlowGraphUrl.mockReturnValue(new Promise<string>((r) => {
       resolve = r
@@ -164,6 +165,10 @@ describe('useOpenFlowGraphs', () => {
     expect(window.open).toHaveBeenCalledTimes(1)
     expect(getFlowGraphUrl).toHaveBeenCalledTimes(1)
     expect(pendingIfIndex.value).toBe(14)
+    expect(showSnackBar).toHaveBeenCalledExactlyOnceWith({
+      msg: 'The flow graphs of ifIndex 14 are still opening. Try again in a moment.',
+      severity: MessageSeverity.Info
+    })
 
     resolve(GRAFANA_URL)
     await firstClick

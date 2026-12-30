@@ -358,6 +358,14 @@ describe('IpInterfacesTable.vue', () => {
       expect(addresses()).toEqual(['10.0.0.2'])
     })
 
+    // The cell shows N/A, but -100 is what the database and the REST API have.
+    it('finds an address that was not in the ifTable by its -100', async () => {
+      nodeStore.ipInterfaces = [...nodeStore.ipInterfaces, { id: '4', ipAddress: '10.0.0.4', ifIndex: '-100' }] as any
+      await type('-100')
+
+      expect(addresses()).toEqual(['10.0.0.4'])
+    })
+
     // The point of spelling the code out: the raw column only ever answered to 'M'.
     it('matches on the spelled-out status', async () => {
       await type('unmanaged')

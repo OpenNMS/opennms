@@ -167,11 +167,12 @@ const decorated = computed(() =>
   })))
 
 // Filters on what the columns actually show -- so the formatted speed label rather than the raw
-// ifSpeed. Flows is the one exception: the cells show 'I' and 'E', but the term is matched
+// ifSpeed. An ifIndex of -100 is matched as -100, though its cell shows N/A. Flows is the other
+// exception: the cells show 'I' and 'E', but the term is matched
 // against the full 'Ingress/Egress' key behind them, so typing 'ingress' narrows the table to
 // the interfaces carrying flows the same way sorting that column groups them.
 const rows = computed(() => decorated.value.filter(row => matchesSearchTerm(appliedTerm.value, [
-  isIfIndexNotFound(row.ifIndex) ? undefined : row.ifIndex,
+  row.ifIndex,
   row.ifName,
   row.status,
   row.ifAlias,
