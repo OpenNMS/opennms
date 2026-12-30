@@ -24,6 +24,19 @@
                 "select-tests"
             ]
         },
+        "e2e": {
+            "extends": [
+                "build",
+                "tarball-assembly-only",
+                "horizon-image-single-arch-linux-amd64",
+                "e2e-test"
+            ]
+        },
+        "e2e-ui": {
+            "extends": [
+                "e2e-test-ui"
+            ]
+        },
         "rpms": {
             "extends": [
                 "build",
@@ -73,6 +86,7 @@
                 "debs",
                 "oci",
                 "smoke",
+                "e2e",
                 "merge",
                 "publish",
                 "publish-maven"
@@ -256,6 +270,21 @@
                 "horizon-image-single-arch-linux-amd64",
                 "minion-image-single-arch-linux-amd64",
                 "sentinel-image-single-arch-linux-amd64"
+            ]
+        },
+        "e2e-test": {
+            "context": [
+                "CircleCI",
+                "docker-publish-account"
+            ],
+            "requires": [
+                "horizon-image-single-arch-linux-amd64"
+            ]
+        },
+        "e2e-test-ui": {
+            "context": [
+                "CircleCI",
+                "docker-publish-account"
             ]
         },
         "smoke-test-flaky": {

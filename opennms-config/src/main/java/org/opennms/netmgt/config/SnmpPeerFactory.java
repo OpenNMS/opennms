@@ -181,7 +181,7 @@ public class SnmpPeerFactory implements SnmpAgentConfigFactory {
      */
     public static synchronized void setResource(final Resource resource) {
         SnmpPeerFactory.snmpConfigDao = new SnmpConfigDao() {
-            SnmpConfig snmpConfig = JaxbUtils.unmarshal(SnmpConfig.class, resource);
+            SnmpConfig snmpConfig = loaded(JaxbUtils.unmarshal(SnmpConfig.class, resource));
 
             @Override
             public SnmpConfig getConfig() {
@@ -194,6 +194,11 @@ public class SnmpPeerFactory implements SnmpAgentConfigFactory {
             }
         };
         s_singleton = null;
+    }
+
+    private static SnmpConfig loaded(final SnmpConfig config) {
+        config.correctReversedRanges();
+        return config;
     }
 
     /**
@@ -222,6 +227,7 @@ public class SnmpPeerFactory implements SnmpAgentConfigFactory {
         getWriteLock().lock();
 
         try {
+            snmpConfig.correctReversedRanges();
             getSnmpConfigDao().updateConfig(snmpConfig, true);
             // repopulate m_config from the DAO to make sure it is in sync with what is saved
             this.m_config = getSnmpConfigDao().getConfig();

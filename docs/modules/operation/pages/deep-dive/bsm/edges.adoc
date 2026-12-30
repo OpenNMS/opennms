@@ -1,7 +1,7 @@
 
 [[gu-bsm-edges]]
 = Edges
-:description: How to use edges to map alarm status monitoring with {page-component-title}: child service, IP service, reduction key, and application.
+:description: How to use edges to map alarm status monitoring with {page-component-title}: child service, IP service, reduction key, and service group.
 
 Edges map the alarm status monitoring with OpenNMS.
 
@@ -12,8 +12,8 @@ The following types can be used:
 This will automatically provide edges for the nodeLostService, interfaceDown, and nodeDown reduction keys of the specified service.
 * <<gu-bsm-reduction-key, Reduction Key>>: A resolved reduction key that refers to a specific alarm.
 This must match a specific alarm reduction key, not the reduction key formula from your event definitions.
-* <<gu-bsm-application, Application>>: A reference to an existing application.
-This automatically provides edges for the nodeLostService, interfaceDown, and nodeDown reductions keys of the defined services of this application.
+* <<gu-bsm-application, Service Group>>: A reference to an existing service group.
+This automatically provides edges for the nodeLostService, interfaceDown, and nodeDown reductions keys of the defined services of this service group.
 +
 TIP: If you need help determining the reduction key used by alarm, trigger the alarm in question and copy the reduction key from the alarm details page.
 
@@ -57,8 +57,8 @@ uei.opennms.org/nodes/nodeLostService::2:192.168.42.69:Postgres
 ----
 
 [[gu-bsm-application]]
-== Application
+== Service Group
 
-Already defined Applications can be used in Business Service topologies.
-An Application itself defines a set of monitored services.
+Already defined service groups (previously called applications) can be used in Business Service topologies.
+A service group itself defines a set of monitored services.
 Each of these generate nodeLostService, interfaceDown, and nodeDown reduction keys automatically.

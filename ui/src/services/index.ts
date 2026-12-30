@@ -27,16 +27,27 @@ import {
   lookupNodeById,
   resolveNodeId,
   getNodeAlarmStatus,
+  getNodeNotificationStatus,
   getNodeCriticalPath,
   getNodeIpInterfaces,
   getNodeSnmpInterfaces,
-  getNodeAvailabilityPercentage
+  getNodeAvailabilityPercentage,
+  getNodeIdsInCategory,
+  getNodeIdsByIpAddress
 } from './nodeService'
 import { getNodeOutageTimeline } from './nodeAvailabilityTimelineService'
 import { getNodeOutages, getOutages } from './outageService'
 import { nodeExistsInRequisition } from './requisitionService'
 import { getNodeEnlinkdElements } from './enlinkdService'
 import { getCategories } from './categoryService'
+import {
+  addNodeToCategory,
+  createCategory,
+  deleteCategory,
+  listCategories,
+  removeNodeFromCategory,
+  updateCategoryDescription
+} from './categoryAdminService'
 import { getMonitoringLocations } from './monitoringLocationService'
 import {
   createMonitoringLocation,
@@ -62,7 +73,7 @@ import {
   getGraphDefinitionsByResourceId,
   getDefinitionData,
   getGraphMetrics,
-  getPreFabGraphs
+  getGraphResourcesForNode
 } from './graphService'
 
 import {
@@ -83,9 +94,17 @@ import { getAliases, getAllCredentials, getCredentialsByAlias, addCredentials, u
 import { getAlarms, modifyAlarm } from './alarmService'
 import { getEvents } from './eventService'
 import { getNodeIfServices, getNodeServicesByName } from './ifService'
+import {
+  deleteIpInterface,
+  getIpInterfaceById,
+  getIpInterfacePollingPackages,
+  getIpInterfaceServices,
+  getNodeIpInterface,
+  getNodeIpInterfaceCount
+} from './ipInterfaceDetailsService'
 import { getIpInterfaces, getNodeIpInterfaceQuery } from './ipInterfaceService'
 import { getSnmpInterfaces, getNodeSnmpInterfaceQuery } from './snmpInterfaceService'
-import { getFlowGraphUrl } from './flowService'
+import { getFlowDscpValues, getFlowExporter, getFlowExporters, getFlowGraphUrl, getFlowSeries, getFlowSummary } from './flowService'
 import { search } from './searchService'
 import { performLogout } from './logoutService'
 import { getLogs, getLog } from './logsService'
@@ -128,6 +147,7 @@ import {
   createManagedUser,
   deleteManagedUser,
   getAvailableUserRoles,
+  getManagedUserSummaries,
   getManagedUsers,
   renameManagedUser,
   setManagedUserPassword,
@@ -174,11 +194,21 @@ import {
 import {
   createManagedGroup,
   deleteManagedGroup,
+  getAvailableGroupCategories,
   getGroupMemberCandidates,
   getManagedGroups,
   renameManagedGroup,
   updateManagedGroup
 } from './groupAdminService'
+import {
+  createManagedOnCallRole,
+  deleteManagedOnCallRole,
+  getManagedOnCallRoles,
+  getOnCallScheduleSettings,
+  previewOnCallCalendar,
+  renameManagedOnCallRole,
+  updateManagedOnCallRole
+} from './onCallRoleAdminService'
 
 export default {
   createThresholdGroup,
@@ -211,6 +241,8 @@ export default {
   getInfo,
   getNodes,
   getNodesByFilterRule,
+  getNodeIdsInCategory,
+  getNodeIdsByIpAddress,
   getAlarms,
   getEvents,
   modifyAlarm,
@@ -218,17 +250,29 @@ export default {
   lookupNodeById,
   resolveNodeId,
   getNodeAlarmStatus,
+  getNodeNotificationStatus,
   getNodeCriticalPath,
   getNodeOutages,
   getOutages,
   nodeExistsInRequisition,
   getNodeEnlinkdElements,
   getNodeIfServices,
+  getNodeIpInterface,
+  getIpInterfaceById,
+  getIpInterfaceServices,
+  getIpInterfacePollingPackages,
+  deleteIpInterface,
+  getNodeIpInterfaceCount,
   getNodeServicesByName,
   getIpInterfaces,
   getNodeIpInterfaceQuery,
   getSnmpInterfaces,
   getFlowGraphUrl,
+  getFlowExporter,
+  getFlowExporters,
+  getFlowSeries,
+  getFlowSummary,
+  getFlowDscpValues,
   getNodeSnmpInterfaceQuery,
   getGraphNodesNodes,
   getNodeIpInterfaces,
@@ -236,6 +280,12 @@ export default {
   getNodeAvailabilityPercentage,
   getNodeOutageTimeline,
   getCategories,
+  addNodeToCategory,
+  createCategory,
+  deleteCategory,
+  listCategories,
+  removeNodeFromCategory,
+  updateCategoryDescription,
   getMonitoringLocations,
   createMonitoringLocation,
   deleteMonitoringLocation,
@@ -269,7 +319,7 @@ export default {
   putProvisionDService,
   getResources,
   getGraphMetrics,
-  getPreFabGraphs,
+  getGraphResourcesForNode,
   getDefinitionData,
   getResourceForNode,
   getResourceById,
@@ -297,6 +347,7 @@ export default {
   createManagedUser,
   deleteManagedUser,
   getAvailableUserRoles,
+  getManagedUserSummaries,
   getManagedUsers,
   renameManagedUser,
   setManagedUserPassword,
@@ -328,10 +379,18 @@ export default {
   validateNotificationRule,
   createManagedGroup,
   deleteManagedGroup,
+  getAvailableGroupCategories,
   getGroupMemberCandidates,
   getManagedGroups,
   renameManagedGroup,
   updateManagedGroup,
+  createManagedOnCallRole,
+  deleteManagedOnCallRole,
+  getManagedOnCallRoles,
+  getOnCallScheduleSettings,
+  previewOnCallCalendar,
+  renameManagedOnCallRole,
+  updateManagedOnCallRole,
   getWsmanConfig,
   getWsmanDataCollection,
   getWsmanStatus,

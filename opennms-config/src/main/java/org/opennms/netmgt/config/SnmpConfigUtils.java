@@ -37,6 +37,10 @@ public class SnmpConfigUtils {
     private static final String IPLIKE_IPV4_VALIDATION_REGEX = "(([0-9]{1,3}(([,-])[0-9]{1,3})*|\\*)\\.){3}([0-9]{1,3}(([,-])[0-9]{1,3})*|\\*)";
     private static final String IPLIKE_IPV6_VALIDATION_REGEX = "(([0-9a-fA-F]{1,4}(([,-])[0-9a-fA-F]{1,4})*|\\*):){7}([0-9a-fA-F]{1,4}(([,-])[0-9a-fA-F]{1,4})*|\\*)";
 
+    public static final String DEFINITION_MISSING_CONTENTS_MESSAGE = "Definition must have at least one specific IP, IP range or IP match specified.";
+    public static final String DEFINITION_CANNOT_MIX_RANGE_AND_IPMATCH_MESSAGE =
+            "Cannot have an IP match expression along with IP ranges or specific IP addresses.";
+
     public enum DefinitionStatsValidationStatus {
         VALID,
         MISSING_CONTENTS,
@@ -74,6 +78,29 @@ public class SnmpConfigUtils {
         }
 
         return DefinitionStatsValidationStatus.VALID;
+    }
+
+    /**
+     * Applies {@link #validateDefinitionContents(Definition)} and gives the message for the result.
+     * The REST API and the Karaf shell commands show this message.
+     * @return error message if validation fails, null if valid
+     */
+    public static String validateDefinitionContentsMessage(final Definition definition) {
+        return switch (validateDefinitionContents(definition)) {
+            case MISSING_CONTENTS -> DEFINITION_MISSING_CONTENTS_MESSAGE;
+            case CANNOT_MIX_RANGE_AND_IPMATCH -> DEFINITION_CANNOT_MIX_RANGE_AND_IPMATCH_MESSAGE;
+            case VALID -> null;
+        };
+    }
+
+    /**
+     * Applies {@link #validateDefinitionIpAddresses(Definition)} and then
+     * {@link #validateDefinitionIpMatches(Definition)}.
+     * @return the first error message if validation fails, null if valid
+     */
+    public static String validateDefinitionAddresses(final Definition definition) {
+        final String ipValidationError = validateDefinitionIpAddresses(definition);
+        return ipValidationError != null ? ipValidationError : validateDefinitionIpMatches(definition);
     }
 
     /**

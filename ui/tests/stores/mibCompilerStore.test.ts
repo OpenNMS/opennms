@@ -21,7 +21,7 @@
 ///
 
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useMibCompilerStore } from '@/stores/mibCompilerStore'
 
 const mockListMibFiles = vi.fn()
@@ -40,14 +40,19 @@ describe('mibCompilerStore', () => {
     vi.clearAllMocks()
   })
 
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('fetchMibFiles populates pending and compiled lists', async () => {
     const pending = [{ name: 'A-MIB.txt', size: 10, lastModified: 1 }]
     const compiled = [{ name: 'B-MIB.mib', size: 20, lastModified: 2 }]
     mockListMibFiles.mockResolvedValue({ pending, compiled })
 
     const store = useMibCompilerStore()
-    await store.fetchMibFiles()
+    const result = await store.fetchMibFiles()
 
+    expect(result.success).toBe(true)
     expect(store.pendingFiles).toEqual(pending)
     expect(store.compiledFiles).toEqual(compiled)
     expect(store.isLoading).toBe(false)
@@ -55,15 +60,18 @@ describe('mibCompilerStore', () => {
   })
 
   it('fetchMibFiles reports the error and resets loading', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockListMibFiles.mockRejectedValue(new Error('boom'))
 
     const store = useMibCompilerStore()
-    await store.fetchMibFiles()
+    const result = await store.fetchMibFiles()
 
+    expect(result).toEqual({ success: false, message: 'Failed to load the MIB files. Try again.' })
     expect(store.pendingFiles).toEqual([])
     expect(store.compiledFiles).toEqual([])
     expect(store.isLoading).toBe(false)
-    // an empty page with no message would read as "no MIB files"
-    expect(mockShowSnackBar).toHaveBeenCalledWith(expect.objectContaining({ error: true }))
+    // the store returns the message; the caller shows it
+    expect(mockShowSnackBar).not.toHaveBeenCalled()
+    expect(consoleError).toHaveBeenCalled()
   })
 })

@@ -904,6 +904,7 @@ public class NodeRestService extends OnmsRestService {
                 LOG.debug("addCategory: Adding category {} to node {}", found, nodeCriteria);
                 node.addCategory(found);
                 m_nodeDao.save(node);
+                sendEvent(EventUtils.createNodeCategoryMembershipChangedEvent("ReST", node.getId(), node.getLabel(), new String[] { found.getName() }, null));
                 return Response.created(getRedirectUri(uriInfo, categoryName)).build();
             } else {
                 throw getException(Status.BAD_REQUEST, "Category '{}' already added to node '{}'", categoryName, nodeCriteria);
@@ -1029,6 +1030,7 @@ public class NodeRestService extends OnmsRestService {
             LOG.debug("deleteCaegory: deleting category {} from node {}", categoryName, nodeCriteria);
             node.getCategories().remove(category);
             m_nodeDao.saveOrUpdate(node);
+            sendEvent(EventUtils.createNodeCategoryMembershipChangedEvent("ReST", node.getId(), node.getLabel(), null, new String[] { category.getName() }));
             return Response.noContent().build();
         } finally {
             writeUnlock();

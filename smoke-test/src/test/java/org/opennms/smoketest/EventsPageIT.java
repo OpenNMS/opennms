@@ -53,6 +53,7 @@ public class EventsPageIT extends OpenNMSSeleniumIT {
         findElementByName("iplike");
         findElementByName("nodenamelike");
         findElementByName("severity-1");
+        findElementByName("partialuei");
         findElementByName("exactuei");
         findElementByName("usebeforetime");
     }

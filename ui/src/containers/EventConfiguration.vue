@@ -1,15 +1,7 @@
 <template>
   <div class="event-config">
-    <div class="onms-row">
-      <div class="onms-col-12">
-        <BreadCrumbs :items="breadcrumbs" />
-      </div>
-    </div>
-    <div class="header">
-      <div class="heading">
-        <h1>Manage Event Configurations</h1>
-      </div>
-      <div class="action">
+    <PageHeader title="Manage Event Configurations">
+      <template #controls>
         <OnmsButton
           variant="outlined"
           data-test="reorder-sources-button"
@@ -42,8 +34,8 @@
           ref="createMenu"
           :items="createMenuItems"
         />
-      </div>
-    </div>
+      </template>
+    </PageHeader>
     <div class="tabs">
       <EventConfigTabContainer />
     </div>
@@ -57,20 +49,19 @@ import { useRouter } from 'vue-router'
 
 import CreateEventConfigurationDialog from '@/components/EventConfiguration/Dialog/CreateEventConfigurationDialog.vue'
 import EventConfigTabContainer from '@/components/EventConfiguration/EventConfigTabContainer.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import useActionFeedback from '@/composables/useActionFeedback'
 import { getDefaultEventConfigEvent } from '@/stores/eventConfigDetailStore'
 import { useEventConfigStore } from '@/stores/eventConfigStore'
 import { useEventModificationStore } from '@/stores/eventModificationStore'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb, CreateEditMode } from '@/types'
+import { CreateEditMode } from '@/types'
 import { OnmsButton, OnmsIcon, OnmsMenu, OnmsMenuItem } from '@opennms/onms-ui'
 import SortIcon from '@opennms/onms-ui/icons/action/Sort.vue'
 import ArrowDown from '@opennms/onms-ui/icons/navigation/ArrowDropDown.vue'
 
 const store = useEventConfigStore()
 const router = useRouter()
-const menuStore = useMenuStore()
-const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
+const { report } = useActionFeedback()
 
 const createMenu = ref()
 const createMenuItems = computed<OnmsMenuItem[]>(() => [
@@ -88,13 +79,6 @@ const toggleCreateMenu = (event: Event) => {
   createMenu.value?.toggle(event)
 }
 
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Manage Event Configurations', to: '#', position: 'last' }
-  ]
-})
-
 const goToCreateEventConfig = () => {
   const modificationStore = useEventModificationStore()
   modificationStore.openCreateWithoutSource(CreateEditMode.Create, getDefaultEventConfigEvent())
@@ -104,25 +88,12 @@ const goToCreateEventConfig = () => {
 // the reorder editor lives on the View tab: starting it from the Upload tab switches there first
 const onReorderSources = async () => {
   store.activeTab = 0
-  await store.startSourcesReorder()
+  report(await store.startSourcesReorder())
 }
 </script>
 
 <style lang="scss" scoped>
 .event-config {
-  padding: 20px;
-
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-
-    .action {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-  }
+  padding: 1.25rem;
 }
 </style>

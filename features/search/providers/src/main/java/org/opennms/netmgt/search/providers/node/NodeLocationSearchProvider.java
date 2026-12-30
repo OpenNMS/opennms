@@ -44,8 +44,8 @@ import org.opennms.netmgt.search.api.SearchProvider;
 import org.opennms.netmgt.search.api.SearchQuery;
 import org.opennms.netmgt.search.api.SearchResult;
 import org.opennms.netmgt.search.api.SearchResultItem;
-import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.providers.SearchResultItemBuilder;
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 
 public class NodeLocationSearchProvider implements SearchProvider {
 
@@ -64,10 +64,10 @@ public class NodeLocationSearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(final SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
                 .alias("location", "location", Alias.JoinType.INNER_JOIN)
-                .ilike("location.locationName", QueryUtils.ilike(input))
+                .and(TokenRestrictions.ilikeAll("location.locationName", tokens))
                 .distinct();
         final int totalCount = nodeDao.countMatching(criteriaBuilder.toCriteria());
         final List<OnmsNode> matchingNodes = nodeDao.findMatching(criteriaBuilder.orderBy("label").limit(query.getMaxResults()).toCriteria());

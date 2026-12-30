@@ -37,6 +37,11 @@ To detect JMX services during provisioning, use the xref:provisioning/detectors/
 | Set this to PASSWORD_CLEAR if credentials are required.
 | STANDARD
 
+| rmiRegistrySsl
+| Set to `true` if the RMI registry of the JMX agent requires SSL.
+See xref:performance-data-collection/collectors/jmx.adoc[JMX collector].
+| false
+
 | protocol
 | Protocol used in the JMX connection string.
 | rmi

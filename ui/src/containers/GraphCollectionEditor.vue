@@ -1,17 +1,13 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="graph-collection-editor">
+    <PageHeader
+      :title="heading"
+      :back="header.back"
+      :crumbs="header.crumbs"
+    />
     <TableCard>
       <div class="header">
-        <div class="title-block">
-          <div class="card-title" data-test="editor-title">{{ heading }}</div>
-          <div class="subtitle">Give the collection a title, choose how it is laid out, and add the graphs it shows.</div>
-        </div>
+        <div class="subtitle">Give the collection a title, choose how it is laid out, and add the graphs it shows.</div>
         <div class="header-actions">
           <OnmsButton variant="ghost" label="Cancel" data-test="cancel" @click="goBack" />
           <OnmsButton :label="isNew ? 'Create' : 'Save'" :disabled="saving || loading || !!loadError" data-test="save" @click="save()" />
@@ -70,6 +66,7 @@
             <template #body="{ data }">
               <span class="wrap-cell" data-test="graph-resource">
                 <template v-if="data.kind === 'adhoc'">{{ adhocStateTitle(data.adhocState) || 'Custom performance graph' }}</template>
+                <template v-else-if="data.kind === 'flow'">{{ data.resourceLabel ?? flowNode(data.flowState) }}</template>
                 <template v-else>
                   <template v-if="data.parentLabel">{{ data.parentLabel }} / </template>{{ data.resourceLabel ?? data.resourceId ?? legacyAddress(data) }}
                 </template>
@@ -77,7 +74,7 @@
             </template>
           </OnmsColumn>
           <OnmsColumn header="Graph type">
-            <template #body="{ data }"><span class="wrap-cell">{{ data.kind === 'adhoc' ? 'Ad-hoc' : data.graphtype }}</span></template>
+            <template #body="{ data }"><span class="wrap-cell">{{ graphTypeLabel(data) }}</span></template>
           </OnmsColumn>
           <OnmsColumn header="Timespan">
             <template #body="{ data }">{{ timespanLabel(data.timespan) }}</template>
@@ -91,7 +88,7 @@
           <OnmsColumn header="Actions">
             <template #body="{ data, index }">
               <div class="action-container">
-                <OnmsIconButton :icon="Edit" :tooltip="'Edit this graph'" aria-label="Edit this graph" data-test="edit-graph" @click="data.kind === 'adhoc' ? openAdhocDetails(data) : openPicker(data)" />
+                <OnmsIconButton :icon="Edit" :tooltip="'Edit this graph'" aria-label="Edit this graph" data-test="edit-graph" @click="data.kind === 'adhoc' || data.kind === 'flow' ? openAdhocDetails(data) : openPicker(data)" />
                 <OnmsIconButton :icon="KeyboardArrowUp" :disabled="index === 0" :tooltip="'Move up'" aria-label="Move up" data-test="move-up" @click="move(index, -1)" />
                 <OnmsIconButton :icon="KeyboardArrowDown" :disabled="index === graphs.length - 1" :tooltip="'Move down'" aria-label="Move down" data-test="move-down" @click="move(index, 1)" />
                 <OnmsIconButton :icon="Delete" severity="danger" :tooltip="'Remove this graph'" aria-label="Remove this graph" data-test="remove-graph" @click="remove(index)" />
@@ -155,7 +152,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 
 import { OnmsButton, OnmsCheckbox, OnmsColumn, OnmsConfirmationDialog, OnmsDialog, OnmsIconButton, OnmsInputNumber, OnmsInputText, OnmsTable } from '@opennms/onms-ui'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
@@ -163,12 +161,13 @@ import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
 import KeyboardArrowDown from '@opennms/onms-ui/icons/hardware/KeyboardArrowDown.vue'
 import KeyboardArrowUp from '@opennms/onms-ui/icons/hardware/KeyboardArrowUp.vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import AdhocGraphDetailsDialog from '@/components/GraphCollections/AdhocGraphDetailsDialog.vue'
 import GraphPickerDialog from '@/components/GraphCollections/GraphPickerDialog.vue'
 import { adhocStateTitle } from '@/components/GraphCollections/adhocCollectionState'
+import { decodeFlowState, flowStateTitle } from '@/components/GraphCollections/flowCollectionState'
 import { EditableGraph, fromResolvedCollection, toEditableGraphs, toStoredGraph } from '@/components/GraphCollections/editableGraph'
 import useActionFeedback from '@/composables/useActionFeedback'
 import {
@@ -180,9 +179,8 @@ import {
   isStaleResult,
   updateGraphCollection
 } from '@/services/graphCollectionsService'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { GraphCollection, GraphCollectionTimespan, SyntheticGraphCollectionKind } from '@/types/graphCollection'
+import type { PageBack, PageCrumb } from '@/types'
 
 /**
  * Create or edit a graph collection. Editing takes the collection `id`; a new collection may start
@@ -196,7 +194,6 @@ const props = defineProps<{
 
 const route = useRoute()
 const router = useRouter()
-const menuStore = useMenuStore()
 const { withSpinner, report } = useActionFeedback()
 
 const isNew = computed(() => !props.id)
@@ -213,6 +210,9 @@ let etag: string | null = null
 
 const loading = ref(true)
 const loadError = ref('')
+// The stored collection's title, for the browser title: not form.title, which follows each keystroke.
+const savedTitle = ref<string | null>(null)
+usePageTitle(savedTitle)
 const saving = ref(false)
 const submitted = ref(false)
 const problems = ref<string[]>([])
@@ -220,17 +220,40 @@ const showStaleDialog = ref(false)
 
 const heading = computed(() => isNew.value ? 'New Graph Collection' : `Edit ${form.title || 'Graph Collection'}`)
 
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
-  { label: 'Graph Collections', to: '/graph-collections' },
-  { label: isNew.value ? 'New' : 'Edit', to: '#', position: 'last' }
-])
+// A new collection, or one that could not be loaded, goes back to the list. An existing one goes back to its
+// own view page, under the list: Back and Cancel go to the same place.
+const LIST: RouteLocationRaw = { name: 'GraphCollections' }
+const header = computed<{ back: PageBack, crumbs?: PageCrumb[] }>(() => {
+  if (isNew.value || loadError.value) {
+    return { back: { label: 'Graph Collections', to: LIST }}
+  }
+  const label = savedTitle.value ?? 'Graph Collection'
+  const view: RouteLocationRaw = { name: 'GraphCollectionView', params: { id: props.id }}
+
+  return {
+    back: { label, to: view },
+    crumbs: [{ label: 'Graph Collections', to: LIST }, { label, to: view }, { label: 'Edit' }]
+  }
+})
 
 const titleError = computed(() => submitted.value && !form.title.trim() ? 'A title is required.' : '')
 
 const timespanLabel = (id: string) => timespans.value.find(t => t.id === id)?.label ?? id
 
 // an older file may address a resource the pre-resourceId way
+// The node of a flow entry as it is stored, for an entry whose node the server did not find.
+const flowNode = (flowState: string | null | undefined) => {
+  const node = decodeFlowState(flowState)?.node
+  return node ? `Node ${node}` : '(no node)'
+}
+
+const graphTypeLabel = (graph: EditableGraph) => {
+  if (graph.kind === 'adhoc') {
+    return 'Ad-hoc'
+  }
+  return graph.kind === 'flow' ? `Flows: ${flowStateTitle(graph.flowState) || 'unknown selection'}` : graph.graphtype
+}
+
 const legacyAddress = (graph: EditableGraph) =>
   [graph.nodeId && `node ${graph.nodeId}`, graph.nodeSource && `node ${graph.nodeSource}`, graph.domain && `domain ${graph.domain}`, graph.interfaceId]
     .filter(Boolean).join(' ')
@@ -252,8 +275,15 @@ const applyCollection = (collection: GraphCollection) => {
 const snapshot = () => JSON.stringify({ ...form, graphs: graphs.value.map(toStoredGraph) })
 let pristine = ''
 
-const loadStored = async (id: number, asCopy: boolean) => {
+// Each load gets a number; a load that a newer one has replaced applies nothing when it lands.
+let loadSeq = 0
+type IsCurrent = () => boolean
+
+const loadStored = async (id: number, asCopy: boolean, isCurrent: IsCurrent) => {
   const [stored, resolved] = await Promise.all([getGraphCollection(id), getResolvedGraphCollection(id)])
+  if (!isCurrent()) {
+    return
+  }
   if (!stored.success || !stored.payload) {
     loadError.value = stored.message
     return
@@ -265,11 +295,15 @@ const loadStored = async (id: number, asCopy: boolean) => {
     etag = null
   } else {
     etag = stored.payload.etag
+    savedTitle.value = stored.payload.collection.title
   }
 }
 
-const loadSynthetic = async (kind: SyntheticGraphCollectionKind, key: string) => {
+const loadSynthetic = async (kind: SyntheticGraphCollectionKind, key: string, isCurrent: IsCurrent) => {
   const result = await getResolvedSyntheticGraphCollection(kind, key)
+  if (!isCurrent()) {
+    return
+  }
   if (!result.success || !result.payload) {
     loadError.value = result.message
     return
@@ -288,6 +322,7 @@ let leaveApproved = false
 // back to a blank new collection; the same component instance serves new, copy and edit routes
 const resetForm = () => {
   form.title = ''
+  savedTitle.value = null
   form.showTimespanButton = false
   form.showGraphtypeButton = false
   form.graphsPerLine = 0
@@ -299,37 +334,45 @@ const resetForm = () => {
 }
 
 // the collection this route edits, copies or starts from, if any
-const loadTarget = (): Promise<void> => {
+const loadTarget = (isCurrent: IsCurrent): Promise<void> => {
   const from = queryValue('from')
   const fromNode = queryValue('fromNode')
   const fromNodeSource = queryValue('fromNodeSource')
   const fromDomain = queryValue('fromDomain')
   if (props.id) {
-    return loadStored(Number(props.id), false)
+    return loadStored(Number(props.id), false, isCurrent)
   } else if (from) {
-    return loadStored(Number(from), true)
+    return loadStored(Number(from), true, isCurrent)
   } else if (fromNode) {
-    return loadSynthetic('node', fromNode)
+    return loadSynthetic('node', fromNode, isCurrent)
   } else if (fromNodeSource) {
-    return loadSynthetic('nodeSource', fromNodeSource)
+    return loadSynthetic('nodeSource', fromNodeSource, isCurrent)
   } else if (fromDomain) {
-    return loadSynthetic('domain', fromDomain)
+    return loadSynthetic('domain', fromDomain, isCurrent)
   }
   return Promise.resolve()
 }
 
 const load = async () => {
+  const seq = ++loadSeq
+  const isCurrent = () => seq === loadSeq
   loading.value = true
   loadError.value = ''
   resetForm()
   await withSpinner(async () => {
     // the timespan list does not depend on the collection, so both go out at once
-    const [spans] = await Promise.all([getGraphCollectionTimespans(), loadTarget()])
+    const [spans] = await Promise.all([getGraphCollectionTimespans(), loadTarget(isCurrent)])
+    if (!isCurrent()) {
+      return
+    }
     timespans.value = spans.payload ?? []
     if (!spans.success) {
       loadError.value = spans.message
     }
   })
+  if (!isCurrent()) {
+    return
+  }
   pristine = snapshot()
   loading.value = false
 }
@@ -358,7 +401,8 @@ const applyPicked = (picked: EditableGraph) => {
   }
 }
 
-// An ad-hoc entry's title and timespan are edited here; the graph itself is edited in the builder.
+// The title and timespan of an ad-hoc or a flow entry are edited here; the graph itself is edited
+// in the builder or on the Flow Graphs page.
 const adhocDetailsOpen = ref(false)
 const adhocGraph = ref<EditableGraph | null>(null)
 
@@ -425,7 +469,7 @@ const save = async (overwrite = false) => {
     // the leave guard refuses to leave mid-save, so the save is over before the navigation
     saving.value = false
     const savedId = result.payload?.collection.id ?? Number(props.id)
-    router.push(`/graph-collections/${savedId}`)
+    router.push({ name: 'GraphCollectionView', params: { id: savedId }})
   })
   saving.value = false
 }
@@ -436,9 +480,8 @@ const reloadAfterStale = async () => {
   await load()
 }
 
-// a collection that could not be loaded has no view to go back to
 const goBack = () => {
-  router.push(isNew.value || loadError.value ? '/graph-collections' : `/graph-collections/${props.id}`)
+  router.push(header.value.back.to)
 }
 
 // unsaved changes
@@ -486,7 +529,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
 <style scoped lang="scss">
 .graph-collection-editor {
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
 
   :deep(.table-card) {
     padding: 1.5rem;
@@ -495,7 +538,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
   .header,
   .graphs-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1rem;

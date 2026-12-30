@@ -94,7 +94,7 @@ public class HealthCheckIT {
         final long timeoutMins = 5;
         try {
             await().atMost(timeoutMins, MINUTES)
-                    .pollInterval(5, SECONDS)
+                    .pollInterval(2, SECONDS)
                     .ignoreExceptions()
                     .untilAsserted(() -> {
                         var result = KarafShellUtils.executeHealthCheck(sshAddress);
@@ -113,7 +113,7 @@ public class HealthCheckIT {
 
     private void verifyMetrics(final InetSocketAddress sshAddress) {
         await().atMost(2, MINUTES)
-                .pollInterval(5, SECONDS)
+                .pollInterval(2, SECONDS)
                 .until(() -> {
                     try (final SshClient sshClient = new SshClient(sshAddress, OpenNMSContainer.ADMIN_USER, OpenNMSContainer.ADMIN_PASSWORD)) {
                         final PrintStream pipe = sshClient.openShell();

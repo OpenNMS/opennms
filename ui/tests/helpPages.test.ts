@@ -35,7 +35,7 @@ const mountPage = (component: object, menuState: object = { mainMenu: {}, mainMe
   mount(component, {
     global: {
       plugins: [createTestingPinia({ stubActions: false, initialState: { menuStore: menuState }}), PrimeVue],
-      stubs: ['router-link', 'BreadCrumbs']
+      stubs: ['router-link']
     }
   })
 

@@ -66,6 +66,8 @@ import org.opennms.netmgt.model.OnmsNode.NodeLabelSource;
 import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.netmgt.model.events.NodeLabelChangedEventBuilder;
 import org.opennms.netmgt.provision.LocationAwareDnsLookupClient;
+import org.opennms.netmgt.config.SnmpPeerFactory;
+import org.opennms.netmgt.config.snmp.SnmpConfig;
 import org.opennms.netmgt.provision.persist.ForeignSourceRepository;
 import org.opennms.netmgt.provision.persist.MockForeignSourceRepository;
 import org.opennms.netmgt.provision.persist.foreignsource.ForeignSource;
@@ -90,6 +92,7 @@ import org.springframework.test.context.ContextConfiguration;
         "classpath:/META-INF/opennms/applicationContext-proxy-snmp.xml",
         "classpath:/META-INF/opennms/mockEventIpcManager.xml",
         "classpath:/META-INF/opennms/applicationContext-provisiond.xml",
+        "classpath:/META-INF/opennms/applicationContext-provisiondConfigDao.xml",
         "classpath:/META-INF/opennms/applicationContext-snmp-profile-mapper.xml",
         "classpath:/META-INF/opennms/applicationContext-tracer-registry.xml",
         "classpath*:/META-INF/opennms/provisiond-extensions.xml",
@@ -143,6 +146,14 @@ public class NewSuspectScanIT extends ProvisioningITCase implements Initializing
     @Autowired
     private MonitorHolder monitorHolder;
 
+    @Autowired
+    private SnmpPeerFactory m_snmpPeerFactory;
+
+    /** SNMP timeout for addresses without an agent. */
+    private static final int UNANSWERED_SNMP_TIMEOUT_MS = 100;
+    private Integer m_defaultSnmpTimeout;
+    private Integer m_defaultSnmpRetry;
+
     private ForeignSourceRepository m_foreignSourceRepository;
 
     private ForeignSource m_foreignSource;
@@ -165,6 +176,14 @@ public class NewSuspectScanIT extends ProvisioningITCase implements Initializing
     @Before
     public void setUp() throws Exception {
         m_eventSubscriber.getEventAnticipator().reset();
+
+        // No SNMP agent answers for some addresses in these tests. Let these requests fail fast.
+        // Mocked agents are not affected, because the proxy factory sets their timeout.
+        final SnmpConfig snmpConfig = m_snmpPeerFactory.getSnmpConfig();
+        m_defaultSnmpTimeout = snmpConfig.getTimeout();
+        m_defaultSnmpRetry = snmpConfig.getRetry();
+        snmpConfig.setTimeout(UNANSWERED_SNMP_TIMEOUT_MS);
+        snmpConfig.setRetry(0);
 
         if (m_distPollerDao.findAll().size() == 0) {
             OnmsDistPoller distPoller = new OnmsDistPoller(MockDistPollerDao.DEFAULT_DIST_POLLER_ID);
@@ -194,6 +213,11 @@ public class NewSuspectScanIT extends ProvisioningITCase implements Initializing
     public void tearDown() throws InterruptedException {
         waitForEverything();
         m_populator.resetDatabase();
+        // SnmpPeerFactory.setInstance keeps this factory and its configuration after the test class.
+        // Restore the configuration for the next test classes.
+        final SnmpConfig snmpConfig = m_snmpPeerFactory.getSnmpConfig();
+        snmpConfig.setTimeout(m_defaultSnmpTimeout);
+        snmpConfig.setRetry(m_defaultSnmpRetry);
     }
 
     @Test(timeout=300000)

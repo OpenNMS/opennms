@@ -157,10 +157,7 @@
         <td class="col-4">
             <% if (alarm.getIpAddr() != null) {%>
             <% if (alarm.getNodeId() != null && alarm.getNodeId() > 0) {%>
-            <c:url var="interfaceLink" value="element/interface.jsp">
-                <c:param name="node" value="<%=String.valueOf(alarm.getNodeId())%>"/>
-                <c:param name="intf" value="<%=InetAddressUtils.str(alarm.getIpAddr())%>"/>
-            </c:url>
+            <c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(alarm.getNodeId()), InetAddressUtils.str(alarm.getIpAddr())) %>"/>
             <a href="${interfaceLink}"><%=InetAddressUtils.str(alarm.getIpAddr())%></a>
             <% } else {%>
             <%=InetAddressUtils.str(alarm.getIpAddr())%>

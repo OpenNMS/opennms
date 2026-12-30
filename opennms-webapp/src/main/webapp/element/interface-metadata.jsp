@@ -29,6 +29,7 @@
             org.opennms.web.api.Authentication,
             org.opennms.web.element.*,
             org.opennms.netmgt.model.OnmsMetaData,
+            org.opennms.core.utils.InetAddressUtils,
             org.opennms.core.utils.WebSecurityUtils,
             org.opennms.netmgt.model.OnmsIpInterface"
 %>
@@ -37,32 +38,40 @@
 <%@taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 
 <%
-    final int nodeId = WebSecurityUtils.safeParseInt(request.getParameter("node"));
+    final String nodeParam = request.getParameter("node");
     final String ipAddr = request.getParameter("ipAddr");
 
-    final OnmsIpInterface entity = NetworkElementFactory
-            .getInstance(getServletContext())
-            .getNode(nodeId).getIpInterfaceByIpAddress(ipAddr);
+    final String shownAddr = ipAddr == null ? "" : ipAddr;
+
+    final InterfaceLookup lookup = InterfaceLookup.resolve(NetworkElementFactory.getInstance(getServletContext()),
+            nodeParam, ipAddr, "Open the interface from the node's page to choose one.");
+    final String nodeId = lookup.node() == null ? null : String.valueOf(lookup.node().getId());
+    final OnmsIpInterface entity = lookup.ipInterface();
+    final String problem = lookup.problem();
 %>
 
 <%@ page import="org.opennms.web.utils.Bootstrap" %>
 <%@ page import="org.opennms.web.api.ElementConstants" %>
 <% Bootstrap.with(pageContext)
-          .headTitleText(ipAddr)
+          .headTitleText(shownAddr)
           .headTitle("Meta-Data")
-          .breadcrumb("Search", "element/index.jsp")
-          .breadcrumb("Node", ElementConstants.NODE_DETAILS_URI + nodeId)
-          .breadcrumbText("Interface", "element/interface.jsp?node=" + nodeId  + "&intf=" + org.opennms.web.api.Util.encode(ipAddr))
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
+          .breadcrumb("Node", nodeId == null ? ElementConstants.NODE_LIST_URI : ElementConstants.nodeDetailsUri(nodeId))
+          .breadcrumbText("Interface", entity == null
+                  ? (nodeId == null ? ElementConstants.NODE_LIST_URI : ElementConstants.nodeDetailsUri(nodeId))
+                  : ElementConstants.ipInterfaceUri(nodeId, InetAddressUtils.str(entity.getIpAddress())))
           .breadcrumb("Meta-Data")
           .build(request);
 %>
 <jsp:directive.include file="/includes/bootstrap.jsp" />
 
-<h4>Meta-Data for Interface: <strong><%= ipAddr %></strong></h4>
+<h4>Meta-Data for Interface: <strong><%= WebSecurityUtils.sanitizeString(shownAddr) %></strong></h4>
 
 <div class="row">
     <div class="col-md-12">
-        <%
+        <% if (entity == null) { %>
+        <strong><%= WebSecurityUtils.sanitizeString(problem) %></strong><br/><br/>
+        <% } else {
             final Map<String, Map<String, String>> metaData = new TreeMap<>();
             
             for(final OnmsMetaData onmsNodeMetaData : entity.getMetaData()) {
@@ -111,6 +120,7 @@
         <strong>No Meta-Data available for this interface.</strong><br/><br/>
         <%
             }
+          }
         %>
     </div> <!-- col -->
 </div> <!-- row -->

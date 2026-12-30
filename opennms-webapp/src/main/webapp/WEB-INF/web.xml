@@ -354,10 +354,6 @@
   </filter-mapping>
   <filter-mapping>
     <filter-name>AddRefreshHeader-300</filter-name>
-    <url-pattern>/element/interface.jsp</url-pattern>
-  </filter-mapping>
-  <filter-mapping>
-    <filter-name>AddRefreshHeader-300</filter-name>
     <url-pattern>/element/service.jsp</url-pattern>
   </filter-mapping>
   <filter-mapping>
@@ -493,16 +489,14 @@
  *
  *  resourceBase      Set to replace the context resource base
  *
- *  resourceCache     If set, this is a context attribute name, which the servlet
- *                    will use to look for a shared ResourceCache instance.
- *
  *  relativeResourceBase
  *                    Set with a pathname relative to the base of the
  *                    servlet context root. Useful for only serving static content out
  *                    of only specific subdirectories.
  *
- *  aliases           If True, aliases of resources are allowed (eg. symbolic
- *                    links and caps variations). May bypass security constraints.
+ *  allowSymlinks     If True, symbolic links below the base resource are allowed.
+ *  allowAliases      If True, all aliases of resources are allowed (eg. caps
+ *                    variations). May bypass security constraints.
  *
  *  maxCacheSize      The maximum total size of the cache or 0 for no cache.
  *  maxCachedFileSize The maximum size of a file to cache
@@ -520,11 +514,7 @@
   <!-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  -->
   <servlet>
     <servlet-name>default</servlet-name>
-    <servlet-class>org.eclipse.jetty.servlet.DefaultServlet</servlet-class>
-    <init-param>
-      <param-name>aliases</param-name>
-      <param-value>false</param-value>
-    </init-param>
+    <servlet-class>org.eclipse.jetty.ee8.servlet.DefaultServlet</servlet-class>
     <init-param>
       <param-name>acceptRanges</param-name>
       <param-value>true</param-value>
@@ -562,10 +552,6 @@
       <param-value>true</param-value>
     </init-param>
     <init-param>
-      <param-name>resourceCache</param-name>
-      <param-value>resourceCache</param-value>
-    </init-param>
-    <init-param>
       <param-name>cacheControl</param-name>
       <param-value>max-age=3600,public</param-value>
     </init-param>
@@ -574,13 +560,13 @@
 
   <servlet>
     <servlet-name>docsDirectory</servlet-name>
-    <servlet-class>org.eclipse.jetty.servlet.DefaultServlet</servlet-class>
+    <servlet-class>org.eclipse.jetty.ee8.servlet.DefaultServlet</servlet-class>
     <!--
-      Allow aliases for the /docs directory so that it can be
+      Allow symlinks for the /docs directory so that it can be
       symlinked into the webapp
     -->
     <init-param>
-      <param-name>aliases</param-name>
+      <param-name>allowSymlinks</param-name>
       <param-value>true</param-value>
     </init-param>
     <init-param>
@@ -628,6 +614,15 @@
   <servlet-mapping>
     <servlet-name>nodeDetailsRedirect</servlet-name>
     <url-pattern>/element/node.jsp</url-pattern>
+  </servlet-mapping>
+  <!-- The legacy IP interface page URL redirects to the Vue IP interface page, for the same reasons. -->
+  <servlet>
+    <servlet-name>ipInterfaceRedirect</servlet-name>
+    <servlet-class>org.opennms.web.element.IpInterfaceRedirectServlet</servlet-class>
+  </servlet>
+  <servlet-mapping>
+    <servlet-name>ipInterfaceRedirect</servlet-name>
+    <url-pattern>/element/interface.jsp</url-pattern>
   </servlet-mapping>
 
   <!-- Servlet for modify Discovery configuration service -->
@@ -702,53 +697,6 @@
 
   <!-- Servlets for configuration of users groups -->
   <servlet>
-    <!-- servlet for passing parameters to the user modify jsp -->
-    <servlet-name>modifyUser</servlet-name>
-    <servlet-class>org.opennms.web.admin.users.ModifyUserServlet</servlet-class>
-  </servlet>
-  <servlet>
-    <!-- servlet for updating the local user info during modification-->
-    <servlet-name>updateUser</servlet-name>
-    <servlet-class>org.opennms.web.admin.users.UpdateUserServlet</servlet-class>
-  </servlet>
-  <servlet>
-    <!-- servlet for saving the local user info during modification-->
-    <servlet-name>saveUser</servlet-name>
-    <servlet-class>org.opennms.web.admin.users.SaveUserServlet</servlet-class>
-  </servlet>
-  <servlet>
-    <!-- servlet for renaming the local user info during modification-->
-    <servlet-name>renameUser</servlet-name>
-    <servlet-class>org.opennms.web.admin.users.RenameUserServlet</servlet-class>
-  </servlet>
-  <servlet>
-    <!-- servlet for adding a new user-->
-    <servlet-name>addNewUser</servlet-name>
-    <servlet-class>org.opennms.web.admin.users.AddNewUserServlet</servlet-class>
-  </servlet>
-  <servlet>
-    <!-- servlet for deleting a user-->
-    <servlet-name>deleteUser</servlet-name>
-    <servlet-class>org.opennms.web.admin.users.DeleteUserServlet</servlet-class>
-  </servlet>
-
-  <servlet>
-    <!-- servlet for adding duty schedules to a user's notification info-->
-    <servlet-name>addDutySchedules</servlet-name>
-    <servlet-class>org.opennms.web.admin.users.AddDutySchedulesServlet</servlet-class>
-  </servlet>
-  <servlet>
-    <!-- servlet for removing duty schedules from a user's notification info-->
-    <servlet-name>removeDutySchedules</servlet-name>
-    <servlet-class>org.opennms.web.admin.users.RemoveDutySchedulesServlet</servlet-class>
-  </servlet>
-
-  <servlet>
-  	<servlet-name>admin-roles</servlet-name>
-  	<servlet-class>org.opennms.web.admin.roles.AdminRoleServlet</servlet-class>
-  </servlet>
-
-  <servlet>
   	<servlet-name>user-roles</servlet-name>
   	<servlet-class>org.opennms.web.admin.roles.UserRoleServlet</servlet-class>
   </servlet>
@@ -811,11 +759,6 @@
     <servlet-class>org.opennms.web.admin.nodeManagement.GetInterfacesServlet</servlet-class>
   </servlet>
   <servlet>
-    <!-- servlet for adding a new interface -->
-    <servlet-name>addNewInterface</servlet-name>
-    <servlet-class>org.opennms.web.admin.nodeManagement.AddNewInterfaceServlet</servlet-class>
-  </servlet>
-  <servlet>
     <!-- servlet for deleting nodes -->
     <servlet-name>deleteNodes</servlet-name>
     <servlet-class>org.opennms.web.admin.nodeManagement.DeleteGetNodesServlet</servlet-class>
@@ -824,16 +767,6 @@
     <!-- servlet for grabbing SNMP node information -->
     <servlet-name>snmpGetNodes</servlet-name>
     <servlet-class>org.opennms.web.admin.nodeManagement.SnmpGetNodesServlet</servlet-class>
-  </servlet>
-  <servlet>
-    <!-- servlet for grabbing node, interface and service information -->
-    <servlet-name>getNodes</servlet-name>
-    <servlet-class>org.opennms.web.admin.nodeManagement.GetNodesServlet</servlet-class>
-  </servlet>
-  <servlet>
-    <!-- servlet for managing and unmanaging interfaces and services -->
-    <servlet-name>manageNodes</servlet-name>
-    <servlet-class>org.opennms.web.admin.nodeManagement.ManageNodesServlet</servlet-class>
   </servlet>
   <servlet>
      <!-- servlet for managing/unmanaging interfaces and services for a single node -->
@@ -931,61 +864,12 @@
     <url-pattern>/admin/notification/noticeWizard/notificationWizard</url-pattern>
   </servlet-mapping>
 
-  <!-- servlet mapping for configuring users groups -->
-  <!-- user configuration servlets -->
-  <!-- converted to Controller -->
-  <servlet-mapping>
-    <servlet-name>modifyUser</servlet-name>
-    <url-pattern>/admin/userGroupView/users/modifyUser</url-pattern>
-  </servlet-mapping>
-
-  <servlet-mapping>
-    <servlet-name>updateUser</servlet-name>
-    <url-pattern>/admin/userGroupView/users/updateUser</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>saveUser</servlet-name>
-    <url-pattern>/admin/userGroupView/users/saveUser</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>renameUser</servlet-name>
-    <url-pattern>/admin/userGroupView/users/renameUser</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>addNewUser</servlet-name>
-    <url-pattern>/admin/userGroupView/users/addNewUser</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>deleteUser</servlet-name>
-    <url-pattern>/admin/userGroupView/users/deleteUser</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>addDutySchedules</servlet-name>
-    <url-pattern>/admin/userGroupView/users/addDutySchedules</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>removeDutySchedules</servlet-name>
-    <url-pattern>/admin/userGroupView/users/removeDutySchedules</url-pattern>
-  </servlet-mapping>
-  <!-- end of user configuration servlets -->
-
-  <!-- group configuration servlets -->
-  <servlet-mapping>
-    <servlet-name>dispatcher</servlet-name>
-    <url-pattern>/admin/userGroupView/groups/modifyGroup</url-pattern>
-  </servlet-mapping>
-  <!-- end of group configuration servlets -->
   <!-- set UserGroup for user dynamically -->
   <servlet-mapping>
       <servlet-name>dispatcher</servlet-name>
       <url-pattern>/support/groups/setACLUserGroups</url-pattern>
   </servlet-mapping>
   <!-- end -->
-
-  <servlet-mapping>
-    <servlet-name>admin-roles</servlet-name>
-    <url-pattern>/admin/userGroupView/roles</url-pattern>
-  </servlet-mapping>
 
   <servlet-mapping>
     <servlet-name>user-roles</servlet-name>
@@ -1022,10 +906,6 @@
     <url-pattern>/admin/nodemanagement/getInterfaces</url-pattern>
   </servlet-mapping>
   <servlet-mapping>
-    <servlet-name>addNewInterface</servlet-name>
-    <url-pattern>/admin/addNewInterface</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
     <servlet-name>setCriticalPath</servlet-name>
     <url-pattern>/admin/setCriticalPath</url-pattern>
   </servlet-mapping>
@@ -1048,14 +928,6 @@
   <servlet-mapping>
     <servlet-name>snmpGetNodes</servlet-name>
     <url-pattern>/admin/snmpGetNodes</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>getNodes</servlet-name>
-    <url-pattern>/admin/getNodes</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>manageNodes</servlet-name>
-    <url-pattern>/admin/manageNodes</url-pattern>
   </servlet-mapping>
   <servlet-mapping>
      <servlet-name>manageNode</servlet-name>

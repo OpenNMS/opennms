@@ -42,20 +42,9 @@
 
 <script type="text/javascript" >
 
-    function addInterfacePost()
-    {
-        document.addInterface.action = "admin/newInterface.jsp?action=new";
-        document.addInterface.submit();
-    }
-
     function deletePost()
     {
         document.deleteNodes.submit();
-    }
-
-    function submitPost()
-    {
-        document.getNodes.submit();
     }
 
     function manageRanges()
@@ -90,14 +79,6 @@
 
 </script>
 
-<form method="post" name="getNodes" action="admin/getNodes">
-    <input type="hidden"/>
-</form>
-
-<form method="post" name="addInterface">
-    <input type="hidden"/>
-</form>
-
 <form method="post" name="deleteNodes" action="admin/deleteNodes">
     <input type="hidden"/>
 </form>
@@ -114,8 +95,9 @@
       </div>
       <div class="card-body">
         <ul class="list-unstyled mb-0">
-            <li><a href="admin/sysconfig.jsp">System Configuration</a></li>
-            <li><a href="admin/userGroupView/index.jsp">Configure Users, Groups and On-Call Roles</a></li>
+            <li><a href="ui/index.html#/admin/users">Configure Users</a></li>
+            <li><a href="ui/index.html#/admin/groups">Configure Groups</a></li>
+            <li><a href="ui/index.html#/admin/oncall-roles">Configure On-Call Roles</a></li>
 
             <% String showZenithConnectLink = System.getProperty("opennms.zenithConnect.enabled", "false");
                 if (Boolean.parseBoolean(showZenithConnectLink)) { %>
@@ -133,11 +115,10 @@
         <ul class="list-unstyled mb-0">
             <li><a href="admin/ng-requisitions/index.jsp">Manage Provisioning Requisitions</a></li>
             <li><a href="admin/asset/index.jsp">Import and Export Asset Information</a></li>
-            <li><a href="admin/categories.htm">Manage Surveillance Categories</a></li>
+            <li><a href="ui/index.html#/admin/surveillance-categories">Manage Surveillance Categories</a></li>
             <li><a href="admin/discovery/edit-config.jsp">Configure Discovery</a></li>
             <li><a href="admin/discovery/edit-scan.jsp">Run Single Discovery Scan</a></li>
             <li><a href="ui/index.html#/snmp-config">Configure SNMP Community Names by IP Address</a></li>
-            <li><a href="javascript:addInterfacePost()">Manually Add an Interface</a></li>
             <li><a href="javascript:deletePost()">Delete Nodes</a></li>
             <li><a href="ui/index.html#/configuration">Configure External Requisitions</a></li>
             <li><a href="admin/geoservice/index.jsp">Configure Geocoder Service</a></li>
@@ -201,7 +182,6 @@
       <div class="card-body">
         <ul class="list-unstyled mb-0">
             <li><a href="ui/index.html#/scheduled-outages">Configure Scheduled Outages</a></li>
-            <li><a href="javascript:submitPost()">Manage and Unmanage Interfaces and Services</a></li>
             <%=getAdminPageNavEntries("service-monitoring")%>
         </ul>
       </div> <!-- card-body -->
@@ -227,7 +207,7 @@
       <div class="card-body">
         <ul class="list-unstyled mb-0">
             <li><a href="ui/index.html#/distributed-monitoring?tab=locations">Manage Monitoring Locations</a></li>
-            <li><a href="ui/index.html#/admin/applications">Manage Applications</a></li>
+            <li><a href="ui/index.html#/admin/applications">Manage Service Groups</a></li>
             <li><a href="ui/index.html#/distributed-monitoring?tab=minions">Manage Minions</a></li>
         </ul>
       </div> <!-- card-body -->
@@ -241,6 +221,7 @@
         <ul class="list-unstyled mb-0">
             <li><a href="admin/endpoint/index.jsp">Configure Grafana Endpoints (Reports only)</a></li>
             <li><a href="admin/nodemanagement/instrumentationLogReader.jsp">Instrumentation Log Reader</a></li>
+            <li><a href="ui/index.html#/mib-compiler">SNMP MIB Compiler</a></li>
             <%=getAdminPageNavEntries("operations")%>
         </ul>
       </div> <!-- card-body -->
@@ -254,12 +235,19 @@
         <span>Descriptions</span>
       </div>
       <div class="card-body">
+        <p><b>Configure Users</b>: Add, modify or delete existing users, and assign
+            them security roles.
+            (User: A person)
         </p>
 
-        <p><b>Configure Users, Groups and On-Call Roles</b>: Add, modify or delete
-            existing users. Groups contain users. Roles are built from groups and provide
+        <p><b>Configure Groups</b>: Groups contain users and are the recipients of
+            notifications.
+            (Group: Administrators)
+        </p>
+
+        <p><b>Configure On-Call Roles</b>: Roles are built from groups and provide
             a mechanism to implement calendar-based on-call staff rotations.
-            (User: A person, Group: Administrators, Role: On Duty Staff)
+            (Role: On Duty Staff)
         </p>
 
 
@@ -279,11 +267,6 @@
 
         <p><b>Configure Discovery</b>: Set up the IP addresses (individual addresses and/or ranges) that you want OpenNMS
             to scan periodically in order to detect new nodes.
-        </p>
-
-        <p><b>Manually Add an Interface</b>: Trigger a scan of an IPv4 or IPv6 interface. If the 
-            IP address of the interface is contained in the IP address tables of an existing node, 
-            the interface will be added into the node. Otherwise, a new node will be created.
         </p>
 
         <p><b>Delete Nodes</b>: Permanently delete nodes from the database.
@@ -328,16 +311,9 @@
             these devices.
         </p>
 
-        <p><b>Manage and Unmanage Interfaces and Services</b>: <em>Managing</em> an interface or service means that
-            OpenNMS performs tests on this interface or service. If you want to explicitly enable or disable testing you
-            can set that up here. A typical case is if a web server is listening on both an internal and an external interface.
-            If you manage the service on both interfaces, you will get two notifications if it fails. If you want only one,
-            unmanage the service on one of the interfaces.
-        </p>
 
-
-        <p><b>Manage SNMP Collections and Data Collection Groups</b>: Manage SNMP Collections and the content
-            of the files for data collection groups.</p>
+        <p><b>Manage SNMP Data Collection Config</b>: Manage the SNMP collection sources, which hold the data
+            collection groups, and the collection profiles that use them.</p>
 
         <p><b>Configure SNMP Data Collection per Interface</b>: This interface will allow you
             to configure which IP and non-IP interfaces are used in SNMP Data Collection.
@@ -346,7 +322,7 @@
         <p><b>Configure thresholds</b>: Allows you to add, remove, or modify threshold groups,
         thresholds, and the threshd packages that apply them.</p>
 
-        <p><b>Manage Applications</b>: Configure and administer 
+        <p><b>Manage Service Groups</b>: Group monitored services, and configure and administer 
         the operation of perspective pollers that report back to this OpenNMS server to provide distributed
         status information.
         </p>

@@ -1,0 +1,137 @@
+
+= Traps, Syslog, Events, and Alarms
+:description: Troubleshoot missing SNMP traps and syslog messages, events without alarms, and alarms that do not clear in OpenNMS {page-component-title}.
+
+This section describes what to check when traps or syslog messages do not produce events, and when alarms or notifications do not behave as expected.
+For outages, see xref:service-polling.adoc[].
+
+See also xref:operation:deep-dive/events/event-debugging.adoc[].
+
+[[trap-missing]]
+== A trap arrives at the host but no event appears
+
+Port::
+By default, the core server listens for traps on `10162/udp` and a Minion listens on `1162/udp`.
+Devices usually send to `162/udp`.
+Either forward port 162 to the listener port, or change the listener port (see xref:reference:configuration/receive-snmp-traps.adoc[] for the core server, and `trapd.listen.port` in `$\{MINION_HOME}/etc/org.opennms.netmgt.trapd.cfg` for a Minion).
+
+Firewall::
+`tcpdump` shows packets before the host firewall processes them, so a trap that is visible in `tcpdump` may still be dropped.
+Check the host firewall rules.
+To test the path independently of {page-component-title}, stop the service and listen on the port with `nc -l -u <port>`.
+
+Node association::
+A trap is associated with a node only if its source address is an IP interface of a node in the same location as the system that received it.
+Otherwise the event is created without a node, and does not show up in the node's event list or in alarms that are filtered by node.
+Look for the event in the full event list, and check the node's location and IP interfaces.
+
+Event definition::
+A trap without a matching event definition produces a generic event (the UEI ends in `EnterpriseDefault`).
+See <<alarm-missing>>.
+
+If none of these apply, set `trapd` to `DEBUG` as described in xref:log-information.adoc[] and check `trapd.log` on the core server, or `karaf.log` on the Minion.
+
+[[trap-snmpv3]]
+== SNMPv3 traps are rejected
+
+SNMPv3 traps are authenticated with the `<snmpv3-user>` entries in `trapd-configuration.xml`.
+The credentials in `snmp-config.xml` are used for polling and collection, not for traps.
+See xref:reference:daemons/daemon-config-files/trapd.adoc[].
+
+[options="header" cols="1,2"]
+|===
+| Log message mentions
+| Likely cause
+
+| Unknown security name
+| No `<snmpv3-user>` entry matches the security name and security level of the trap.
+
+| Wrong digest or authentication failure
+| The authentication passphrase or protocol does not match the device.
+All devices that share a security name must use the same credentials.
+
+| Not in time window
+| See xref:operation:deep-dive/events/sources/snmp-traps.adoc#snmpv3-time-window[SNMPv3 traps rejected by the time window check].
+|===
+
+[[trap-load]]
+== Traps or syslog messages are lost under load
+
+Check whether the operating system drops UDP packets before {page-component-title} reads them:
+
+[source, console]
+netstat -s -u
+
+If the `receive buffer errors` counter grows, consider raising the kernel receive buffer limit (`net.core.rmem_max`) in the `sysctl` configuration.
+
+Also check the JVM heap usage of the receiving system (see xref:resources.adoc#resources-memory[Out of memory]) and, if Kafka is used, the consumer lag (see xref:minion.adoc#minion-kafka-consumer[Kafka consumer stops processing]).
+
+[[syslog-missing]]
+== A syslog message does not produce an event
+
+Listener::
+By default, the core server listens for syslog messages on `10514/udp` on the loopback address only, and a Minion listens on `1514/udp`.
+Check `syslog-port` and `listen-address` in `syslogd-configuration.xml`, or `syslog.listen.port` in `$\{MINION_HOME}/etc/org.opennms.netmgt.syslog.cfg`.
+
+Parsing::
+Messages similar to `Message does not match regex` in `syslogd.log` mean that the message format does not match the configured parser.
+A `PatternSyntaxException` means that a match expression is not a valid regular expression.
+
+Match expressions::
+Match expressions are stored in XML.
+Write a double quote as `\&quot;`, and escape literal parentheses and other regular expression characters with a backslash.
+Run `config-tester -a` after you edit the files.
+
+After you change the configuration, reload the daemon in the Karaf shell:
+
+[source, karaf]
+opennms:reload-daemon syslogd
+
+See xref:operation:deep-dive/events/sources/syslog.adoc[].
+
+[[alarm-missing]]
+== An event arrives but no alarm is created
+
+An event creates an alarm only if its event definition contains an `<alarm-data>` element.
+With alarmd at `DEBUG`, `alarmd.log` shows a message similar to the following for events without one:
+
+[source, shell]
+----
+has no alarm data; not processing event
+----
+
+If a trap is shown as a generic `EnterpriseDefault` event even though you have added an event definition for it, your definition is probably loaded after the default definitions.
+Event files are evaluated in the order in which they are listed in `eventconf.xml`, and the first match is used.
+List your file before the default vendor files.
+
+See xref:operation:deep-dive/alarms/configuring-alarms.adoc[].
+
+[[alarm-not-clearing]]
+== An alarm does not clear, or is duplicated
+
+A resolution event clears a problem alarm only if the `clear-key` of the resolution event expands to exactly the `reduction-key` of the problem alarm.
+
+* Compare the reduction key of the open alarm with the clear key that the resolution event produces.
+* A parameter that is part of both keys must have the same value in both events.
+A varbind that differs between the problem and the resolution trap (for example, a timestamp or a status text) prevents the match.
+* If each occurrence of a problem creates a new alarm, the reduction key contains a value that changes between occurrences.
+
+See xref:operation:deep-dive/alarms/configuring-alarms.adoc#ga-reduction-key[reduction-key].
+
+[[notification-problems]]
+== Notifications are not sent, or are sent twice
+
+No notification is sent::
+Check that notifications are turned on globally (*Notification Status* on the admin page).
+Set `notifd` to `DEBUG`, send a test event (see xref:operation:deep-dive/events/event-debugging.adoc#send-event[Manually send events]), and follow the event through `notifd.log`.
+
+Email is not delivered::
+Check the mail server settings in `$\{OPENNMS_HOME}/etc/javamail-configuration.properties`, in particular `org.opennms.core.utils.mailHost` and `org.opennms.core.utils.fromAddress`.
+Many mail servers reject messages with a sender address that is not valid.
+Relaying through a mail transfer agent on the local host keeps the {page-component-title} configuration simple, and makes delivery problems visible in the mail log.
+
+Duplicate notifications, or unexpected recipients::
+More than one notification definition probably matches the event.
+Check the UEI and the filter rule of each enabled notification.
+
+See xref:operation:deep-dive/notifications/introduction.adoc[].

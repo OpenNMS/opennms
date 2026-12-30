@@ -23,7 +23,6 @@
 import { mount } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import PrimeVue from 'primevue/config'
-import { OnmsTooltip } from '@opennms/onms-ui'
 import { ConfigurationHelper } from '../src/components/Configuration/ConfigurationHelper'
 import { RequisitionTypes, RequisitionData, ErrorStrings, VMWareFields } from '../src/components/Configuration/copy/requisitionTypes'
 import { test, expect, describe, it } from 'vitest'
@@ -50,19 +49,17 @@ const mockProps = {
   setNewPage: () => {}
 }
 
-const wrapper = mount(ConfigurationTable, {
+const mountTable = () => mount(ConfigurationTable, {
   global: {
     plugins: [createTestingPinia(), PrimeVue],
-    directives: { 'onms-tooltip': OnmsTooltip },
     stubs: ['router-link']
   },
   propsData: mockProps
 })
 
-const provisionDConfig = mount(ProvisionDConfig, {
+const mountProvisionDConfig = () => mount(ProvisionDConfig, {
   global: {
     plugins: [createTestingPinia(), PrimeVue],
-    directives: { 'onms-tooltip': OnmsTooltip },
     stubs: ['router-link']
   }
 })
@@ -263,10 +260,12 @@ test('The File type config path keeps params', () => {
 })
 
 test('The edit btn disables if the record starts with "requisition://"', async () => {
-  const editBtn = wrapper.get('[data-test="edit-btn"]')
+  const wrapper = mountTable()
+  // look the button up each time: the table replaces its rows just after mounting
+  const isEditDisabled = () => (wrapper.get('[data-test="edit-btn"]').element as HTMLButtonElement).disabled
 
   // expect edit btn to be enabled (PrimeVue Button renders native `disabled`)
-  expect((editBtn.element as HTMLButtonElement).disabled).toBe(false)
+  expect(isEditDisabled()).toBe(false)
 
   // update props with requisition type url
   const newProps = { ...mockProps, itemList: [mockRequisitionProvisionDServiceConfig] }
@@ -274,7 +273,7 @@ test('The edit btn disables if the record starts with "requisition://"', async (
   await wrapper.setProps(newProps)
 
   // expect edit btn to be disabled
-  expect((editBtn.element as HTMLButtonElement).disabled).toBe(true)
+  expect(isEditDisabled()).toBe(true)
 })
 
 test('Display appropriate form errors for VMware requisition', async () => {
@@ -328,13 +327,13 @@ test('Display appropriate form errors for VMware requisition', async () => {
 test('External sources is populated', async () => {
   // PrimeVue Select teleports its option list to <body>, so assert the options
   // bound to the select include the expected external source.
-  const select: any = provisionDConfig.findComponent('[data-test="external-source-select"]')
+  const select: any = mountProvisionDConfig().findComponent('[data-test="external-source-select"]')
   const options = select.props('options') as Array<{ name: string }>
   expect(options.some(o => o.name === 'DNS')).toBe(true)
 })
 
 test('Schedule Type is populated', async () => {
-  const select: any = provisionDConfig.findComponent('[data-test="schedule-type-select"]')
+  const select: any = mountProvisionDConfig().findComponent('[data-test="schedule-type-select"]')
   const options = select.props('options') as Array<{ name: string }>
   expect(options.some(o => o.name === 'Monthly')).toBe(true)
 })

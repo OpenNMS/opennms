@@ -24,10 +24,10 @@ package org.opennms.web.rest.v2;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import org.opennms.core.criteria.restrictions.SqlRestriction.Type;
@@ -61,24 +61,27 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.apache.cxf.jaxrs.ext.search.ConditionType;
 import org.apache.cxf.jaxrs.ext.search.SearchBean;
 import org.apache.cxf.jaxrs.ext.search.SearchContext;
 import org.opennms.core.config.api.JaxbListWrapper;
 import org.opennms.core.criteria.Alias.JoinType;
+import org.opennms.core.criteria.Criteria;
 import org.opennms.core.criteria.CriteriaBuilder;
 import org.opennms.core.criteria.restrictions.Restrictions;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.api.AlarmDao;
 import org.opennms.netmgt.dao.api.MonitoringLocationDao;
 import org.opennms.netmgt.dao.api.NodeDao;
+import org.opennms.netmgt.dao.api.NotificationDao;
 import org.opennms.netmgt.dao.api.PathOutageDao;
 import org.opennms.netmgt.dao.api.ServiceTypeDao;
 import org.opennms.netmgt.events.api.EventProxy;
-import org.opennms.netmgt.model.OnmsAlarm;
 import org.opennms.netmgt.model.OnmsMetaData;
 import org.opennms.netmgt.model.OnmsMetaDataList;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsNodeList;
+import org.opennms.netmgt.model.OnmsNotification;
 import org.opennms.netmgt.model.OnmsPathOutage;
 import org.opennms.netmgt.model.OnmsServiceType;
 import org.opennms.netmgt.model.OnmsSeverity;
@@ -90,13 +93,16 @@ import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
+import org.opennms.web.rest.support.NodeInterfaceFilter;
 import org.opennms.web.rest.support.RedirectHelper;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
+import org.opennms.web.rest.support.SearchProperty.SearchPropertyType;
 import org.opennms.web.rest.support.SearchPropertyCollection;
 import org.opennms.web.rest.support.StringCollection;
 import org.opennms.web.rest.v2.model.NodeAlarmStatusDto;
 import org.opennms.web.rest.v2.model.NodeCriticalPathDto;
+import org.opennms.web.rest.v2.model.NodeNotificationStatusDto;
 import org.opennms.web.rest.v2.model.NodeServiceTypeDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -162,6 +168,9 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
     private AlarmDao m_alarmDao;
 
     @Autowired
+    private NotificationDao m_notificationDao;
+
+    @Autowired
     @Qualifier("eventProxy")
     private EventProxy m_eventProxy;
 
@@ -188,7 +197,7 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
         builder.alias("assetRecord", Aliases.assetRecord.toString(), JoinType.LEFT_JOIN);
         // Add this alias via a CriteriaBehavior so that we can specify a join condition
         //builder.alias("categories", Aliases.category.toString(), JoinType.LEFT_JOIN);
-        // Add this alias via a CriteriaBehavior so that we can specify a join condition
+        // Not joined: NodeInterfaceFilter filters on the interfaces in a subquery
         //builder.alias("ipInterfaces", Aliases.ipInterface.toString(), JoinType.LEFT_JOIN);
         builder.alias("location", Aliases.location.toString(), JoinType.LEFT_JOIN);
         // Add this alias via a CriteriaBehavior so that we can specify a join condition
@@ -213,68 +222,65 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
         return SearchProperties.NODE_SERVICE_PROPERTIES;
     }
 
-    @Override
-    protected Map<String,CriteriaBehavior<?>> getCriteriaBehaviors() {
-        Map<String,CriteriaBehavior<?>> map = new HashMap<>();
-
-        // Root alias
-        map.putAll(CriteriaBehaviors.NODE_BEHAVIORS);
-
-        // node.label: use ilike for case-insensitive wildcard matching (default like() is case-sensitive)
-        CriteriaBehavior<?> labelBehavior = new CriteriaBehavior<>((String)null, String::new, (b, v, c, w) -> {
+    private static CriteriaBehavior<?> caseInsensitiveWildcard(final String property) {
+        final CriteriaBehavior<?> behavior = new CriteriaBehavior<>((String)null, String::new, (b, v, c, w) -> {
             switch (c) {
             case EQUALS:
                 if (v == null) {
-                    b.isNull("label");
+                    b.isNull(property);
                 } else if (w) {
-                    b.ilike("label", v);
+                    b.ilike(property, v);
                 } else {
-                    b.eq("label", v);
+                    b.eq(property, v);
                 }
                 break;
             case NOT_EQUALS:
                 if (v == null) {
-                    b.isNotNull("label");
+                    b.isNotNull(property);
                 } else if (w) {
-                    b.not().ilike("label", v);
+                    b.not().ilike(property, v);
                 } else {
-                    b.or(Restrictions.ne("label", v), Restrictions.isNull("label"));
+                    b.or(Restrictions.ne(property, v), Restrictions.isNull(property));
                 }
                 break;
             default:
                 break;
             }
         });
-        labelBehavior.setSkipPropertyByDefault(true);
-        map.put("label", labelBehavior);
+        behavior.setSkipPropertyByDefault(true);
+        return behavior;
+    }
+
+    @Override
+    protected Criteria getCriteria(final UriInfo uriInfo, final SearchContext searchContext) {
+        final Criteria criteria = super.getCriteria(uriInfo, searchContext);
+        NodeInterfaceFilter.combineTerms(criteria);
+        return criteria;
+    }
+
+    @Override
+    protected Map<String,CriteriaBehavior<?>> getCriteriaBehaviors() {
+        Map<String,CriteriaBehavior<?>> map = new HashMap<>();
+
+        // Root alias
+        map.putAll(CriteriaBehaviors.NODE_BEHAVIORS);
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.node, CriteriaBehaviors.NODE_BEHAVIORS));
+
+        // node.label: use ilike for case-insensitive wildcard matching (default like() is case-sensitive)
+        map.put("label", caseInsensitiveWildcard("label"));
 
         // 1st level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.assetRecord, CriteriaBehaviors.ASSET_RECORD_BEHAVIORS));
+        // asset text fields match wildcards case-insensitively too, like the legacy asset search
+        for (SearchProperty prop : SearchProperties.NODE_SERVICE_PROPERTIES) {
+            if (prop.type == SearchPropertyType.STRING && prop.getId().startsWith(Aliases.assetRecord.prop(""))) {
+                map.put(prop.getId(), caseInsensitiveWildcard(prop.getId()));
+            }
+        }
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
 
-        // Use join conditions for one-to-many aliases
-        for (Map.Entry<String,CriteriaBehavior<?>> entry : CriteriaBehaviors.IP_INTERFACE_BEHAVIORS.entrySet()) {
-            map.put(Aliases.ipInterface.prop(entry.getKey()), new CriteriaBehavior(entry.getValue().getPropertyName(), entry.getValue().getConverter(), (b,v,c,w)-> {
-                b.alias(
-                    "ipInterfaces",
-                    Aliases.ipInterface.toString(),
-                    JoinType.LEFT_JOIN,
-                    Restrictions.or(Restrictions.eq(Aliases.ipInterface.prop(entry.getKey()), v), Restrictions.isNull(Aliases.ipInterface.prop(entry.getKey())))
-                );
-            }));
-        }
-        // Also add behaviors for the String properties (which is not normally necessary
-        // but is necessary here because they add BeforeVisit operations to add JOINs)
-        for (String prop : new String[] { "ipHostName", "isManaged" } ) {
-            map.put(Aliases.ipInterface.prop(prop), new CriteriaBehavior<>((String)null, String::new, (b,v,c,w)-> {
-                b.alias(
-                    "ipInterfaces",
-                    Aliases.ipInterface.toString(),
-                    JoinType.LEFT_JOIN,
-                    Restrictions.or(Restrictions.eq(Aliases.ipInterface.prop(prop), v), Restrictions.isNull(Aliases.ipInterface.prop(prop)))
-                );
-            }));
-        }
+        // Subqueries, as a node has many interfaces
+        map.putAll(NodeInterfaceFilter.behaviors());
 
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.location, CriteriaBehaviors.MONITORING_LOCATION_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.serviceType, CriteriaBehaviors.NODE_SERVICE_TYPE_BEHAVIORS));
@@ -336,28 +342,8 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
 
         // TODO: Figure out if it makes sense to search/orderBy on 2nd-level and greater JOINed properties
 
-        // iplike: PostgreSQL iplike() pattern filter over all IP interfaces of the node.
-        // Uses a SQL subquery because IpLikeCriteriaBehavior.b.iplike() only works against the
-        // root alias; the ipinterface table is a child association and cannot be aliased there.
-        // FIQL delivers '*' wildcards as '%' by the time the lambda fires — reverse with replaceAll().
-        CriteriaBehavior<?> iplikeBehavior = new CriteriaBehavior<>((String)null, String::new, (b, v, c, w) -> {
-            if (v == null) {
-                return;
-            }
-            final String pattern = ((String)v).replaceAll("%", "*");
-            switch (c) {
-            case EQUALS:
-                b.sql("{alias}.nodeid in (select nodeid from ipinterface where iplike(ipaddr, ?))", pattern, Type.STRING);
-                break;
-            case NOT_EQUALS:
-                b.sql("{alias}.nodeid not in (select nodeid from ipinterface where iplike(ipaddr, ?))", pattern, Type.STRING);
-                break;
-            default:
-                throw new IllegalArgumentException("Illegal condition type for iplike expression: " + c);
-            }
-        });
-        iplikeBehavior.setSkipPropertyByDefault(true);
-        map.put("iplike", iplikeBehavior);
+        // iplike: a filter over the addresses of all of the node's IP interfaces
+        map.put("iplike", NodeInterfaceFilter.iplikeBehavior());
 
         // maclike: case-insensitive partial match on SNMP interface physical (MAC) address.
         // Mirrors the legacy node-list MAC-like search — colons and dashes are stripped,
@@ -698,6 +684,9 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
                             schema = @Schema(implementation = StringCollection.class),
                             examples = @ExampleObject(value = """
                     {"totalCount": 3, "count": 3, "offset": 0, "value": ["core-switch-01", "core-switch-02", "edge-router-01"]}"""))),
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No search property has that id. No body is returned.")
     })
     @Override
@@ -855,7 +844,7 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
 
         Example query: `_s=node.foreignSource==ApiDoc&limit=100`.""",
             operationId = "NodeRestServicePUTNodes")
-    @RequestBody(required = true, description = "Node bean properties to set, form-encoded.",
+    @RequestBody(required = true, description = "Node bean properties to set. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "sys-contact=noc%40example.org&sys-description=updated+by+ReST")))
@@ -911,7 +900,7 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
         Apply the form parameters as bean properties to one node. Only the properties present in the
         body are touched. No event is sent.""",
             operationId = "NodeRestServicePUTNodeProperties")
-    @RequestBody(required = true, description = "Node bean properties to set, form-encoded.",
+    @RequestBody(required = true, description = "Node bean properties to set. " + DOC_FORM_BODY,
             content = @Content(mediaType = MediaType.APPLICATION_FORM_URLENCODED,
                     schema = @Schema(type = "object"),
                     examples = @ExampleObject(value = "sys-contact=noc%40example.org")))
@@ -1079,23 +1068,21 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
     @Produces(MediaType.APPLICATION_JSON)
     @Transactional(readOnly = true)
     @Operation(
-            summary = "Get a summary of a node's problem alarms",
+            summary = "Get a summary of a node's unacknowledged problem alarms",
             description = """
-        Return what the legacy node page's status box showed: whether the node is down, how many interfaces
-        and services are down, how many problem alarms are acknowledged and unacknowledged, and the highest
-        unacknowledged severity. A problem alarm is one above Normal severity. Down is read from the UEI, as
-        the status box did: a UEI that contains `nodeDown`, `interfaceDown` or `nodeLostService`.
+        Return how many of the node's problem alarms are unacknowledged, how many are unacknowledged at each
+        severity, and the highest unacknowledged severity. A problem alarm is one above Normal severity.
 
-        Every figure is counted on the server, so the answer stays small however many alarms the node has.
-        Use `GET /alarms` with a node filter for the alarms themselves.""",
+        The figures come from one grouped count on the server, so the answer stays small however many alarms
+        the node has. Use `GET /alarms` with a node filter for the alarms themselves.""",
             operationId = "NodeRestServiceGETAlarmStatusByNodeId")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The node's alarm summary.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON,
                             schema = @Schema(implementation = NodeAlarmStatusDto.class),
                             examples = @ExampleObject(value = """
-                    {"severity": "MAJOR", "nodeDown": false, "interfacesDown": 0, "servicesDown": 1,
-                     "acknowledgedCount": 1, "unacknowledgedCount": 2}"""))),
+                    {"severity": "MAJOR", "unacknowledgedCount": 2,
+                     "unacknowledgedBySeverity": {"CRITICAL": 0, "MAJOR": 1, "MINOR": 1, "WARNING": 0}}"""))),
             @ApiResponse(responseCode = "404", description = "No such node.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
@@ -1111,35 +1098,89 @@ public class NodeRestService extends AbstractDaoRestService<OnmsNode,SearchBean,
         }
         final int nodeId = node.getId();
 
-        // As the legacy node page's status box, which loaded every alarm and counted them; here the database counts.
-        final List<OnmsAlarm> worstUnacknowledged = m_alarmDao.findMatching(problemAlarms(nodeId)
-                .isNull("alarmAckTime")
-                .orderBy("severity").desc()
-                .limit(1)
-                .toCriteria());
+        // The legacy node page's status box loaded every alarm and counted them; here the database counts. One
+        // grouped count gives every figure: the count for each severity, their total, and the highest severity
+        // that has any.
+        final Map<OnmsSeverity, Long> unacknowledged = m_alarmDao.getUnacknowledgedCountsBySeverity(nodeId);
+        final Map<String, Long> unacknowledgedBySeverity = new LinkedHashMap<>();
+        OnmsSeverity worstUnacknowledged = OnmsSeverity.NORMAL;
+        long unacknowledgedCount = 0;
+        for (final OnmsSeverity severity : PROBLEM_SEVERITIES) {
+            final long count = unacknowledged.getOrDefault(severity, 0L);
+            unacknowledgedBySeverity.put(severity.name(), count);
+            unacknowledgedCount += count;
+            if (count > 0 && worstUnacknowledged == OnmsSeverity.NORMAL) {
+                worstUnacknowledged = severity;
+            }
+        }
 
         final NodeAlarmStatusDto result = new NodeAlarmStatusDto();
-        result.setSeverity(worstUnacknowledged.isEmpty()
-                ? OnmsSeverity.NORMAL.name()
-                : worstUnacknowledged.get(0).getSeverity().name());
-        result.setNodeDown(countProblemAlarms(nodeId, b -> b.like("uei", "%nodeDown%")) > 0);
-        result.setInterfacesDown(countProblemAlarms(nodeId, b -> b.like("uei", "%interfaceDown%")));
-        result.setServicesDown(countProblemAlarms(nodeId, b -> b.like("uei", "%nodeLostService%")));
-        result.setAcknowledgedCount(countProblemAlarms(nodeId, b -> b.isNotNull("alarmAckTime")));
-        result.setUnacknowledgedCount(countProblemAlarms(nodeId, b -> b.isNull("alarmAckTime")));
+        result.setSeverity(worstUnacknowledged.name());
+        result.setUnacknowledgedCount(unacknowledgedCount);
+        result.setUnacknowledgedBySeverity(unacknowledgedBySeverity);
         return Response.ok(result).build();
     }
 
-    // The node's alarms above Normal: indeterminate, cleared and normal ones are not problems.
-    private static CriteriaBuilder problemAlarms(final int nodeId) {
-        return new CriteriaBuilder(OnmsAlarm.class)
-                .alias("node", "node")
-                .eq("node.id", nodeId)
-                .gt("severity", OnmsSeverity.NORMAL);
+    // The severities above Normal, highest first: indeterminate, cleared and normal alarms are not problems.
+    private static final List<OnmsSeverity> PROBLEM_SEVERITIES = List.of(
+            OnmsSeverity.CRITICAL, OnmsSeverity.MAJOR, OnmsSeverity.MINOR, OnmsSeverity.WARNING);
+
+    @GET
+    @Path("{nodeCriteria}/notificationStatus")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Transactional(readOnly = true)
+    @Operation(
+            summary = "Get a count of a node's notifications",
+            description = """
+        Return how many notifications the node has: the outstanding ones sent to the caller, all the outstanding
+        ones, and all of them, outstanding and acknowledged. Outstanding is not yet acknowledged.
+
+        The figures match the totals of `GET /rest/notifications` with a `node.id` filter: `answeredBy=null` and
+        `usersNotified.userId=<caller>`, `answeredBy=null`, and no other filter. A notification sent to the
+        caller by more than one method is counted once.""",
+            operationId = "NodeRestServiceGETNotificationStatusByNodeId")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The node's notification counts.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                            schema = @Schema(implementation = NodeNotificationStatusDto.class),
+                            examples = @ExampleObject(value = """
+                    {"user": "admin", "yourOutstanding": 2, "allOutstanding": 5, "total": 40}"""))),
+            @ApiResponse(responseCode = "404", description = "No such node.",
+                    content = @Content(mediaType = MediaType.TEXT_PLAIN,
+                            schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = "Node 999999 was not found.")))
+    })
+    public Response getNotificationStatus(
+            @Context final SecurityContext securityContext,
+            @Parameter(in = ParameterIn.PATH, name = "nodeCriteria",
+                    description = "Node database id, or `foreignSource:foreignId`.", example = "257")
+            @PathParam("nodeCriteria") final String nodeCriteria) {
+        final OnmsNode node = m_dao.get(nodeCriteria);
+        if (node == null) {
+            throw getException(Status.NOT_FOUND, "Node {} was not found.", nodeCriteria);
+        }
+        final int nodeId = node.getId();
+        final String user = securityContext.getUserPrincipal().getName();
+
+        final NodeNotificationStatusDto result = new NodeNotificationStatusDto();
+        result.setUser(user);
+        // A notification has one usersNotified row per user and method, so the join is counted over distinct
+        // notifications, as the v1 summary and the list are.
+        result.setYourOutstanding(m_notificationDao.countMatching(nodeNotifications(nodeId)
+                .isNull("answeredBy")
+                .alias("usersNotified", "usersNotified")
+                .eq("usersNotified.userId", user)
+                .distinct()
+                .toCriteria()));
+        result.setAllOutstanding(m_notificationDao.countMatching(nodeNotifications(nodeId).isNull("answeredBy").toCriteria()));
+        result.setTotal(m_notificationDao.countMatching(nodeNotifications(nodeId).toCriteria()));
+        return Response.ok(result).build();
     }
 
-    private int countProblemAlarms(final int nodeId, final UnaryOperator<CriteriaBuilder> restrict) {
-        return m_alarmDao.countMatching(restrict.apply(problemAlarms(nodeId)).toCriteria());
+    private static CriteriaBuilder nodeNotifications(final int nodeId) {
+        return new CriteriaBuilder(OnmsNotification.class)
+                .alias("node", "node")
+                .eq("node.id", nodeId);
     }
 
     @Path("{nodeCriteria}/ipinterfaces")

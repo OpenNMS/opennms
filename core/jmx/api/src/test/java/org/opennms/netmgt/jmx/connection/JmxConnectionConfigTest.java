@@ -22,6 +22,9 @@
 package org.opennms.netmgt.jmx.connection;
 
 import java.net.MalformedURLException;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -42,5 +45,21 @@ public class JmxConnectionConfigTest {
         config.setUrl("service:jmx:rmi://${ipaddr}:18980");
         config.setIpAddress(InetAddressUtils.getInetAddress("localhost"));
         Assert.assertEquals(Boolean.TRUE, config.isLocalConnection());
+    }
+
+    @Test
+    public void readsRmiRegistrySslFromReadOnlyProperties() {
+        final Map<String, String> properties = new HashMap<>();
+        properties.put("url", "service:jmx:rmi:///jndi/rmi://127.0.0.1:1099/jmxrmi");
+        properties.put("rmiRegistrySsl", "true");
+
+        final JmxConnectionConfig config = JmxConnectionConfigBuilder.buildFrom("127.0.0.1", Collections.unmodifiableMap(properties)).build();
+        Assert.assertTrue(config.isRmiRegistrySsl());
+
+        properties.put("rmiRegistrySsl", "false");
+        Assert.assertFalse(JmxConnectionConfigBuilder.buildFrom("127.0.0.1", Collections.unmodifiableMap(properties)).build().isRmiRegistrySsl());
+
+        properties.remove("rmiRegistrySsl");
+        Assert.assertFalse(JmxConnectionConfigBuilder.buildFrom("127.0.0.1", Collections.unmodifiableMap(properties)).build().isRmiRegistrySsl());
     }
 }

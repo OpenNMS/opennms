@@ -25,7 +25,7 @@ import { createFailureResult, createResultWithPayload, createSuccessResponse, Va
 import { v2 } from './axiosInstances'
 import { serverErrorMessage } from './serviceHelpers'
 
-// Manage Applications (NMS-20425), over /api/v2/applications: the generic
+// Manage Service Groups, formerly Manage Applications (NMS-20425), over /api/v2/applications: the generic
 // create and delete, plus the summaries, members and service-candidates operations.
 
 const endpoint = '/applications'
@@ -39,7 +39,7 @@ const listApplicationSummaries = async (): Promise<ValidationResultWithPayload<A
     return loaded<ApplicationSummary[]>(Array.isArray(resp.data) ? resp.data : [])
   } catch (err) {
     console.error('Error loading applications:', err)
-    return loadFailed('Failed to load applications.')
+    return loadFailed('Failed to load service groups.')
   }
 }
 
@@ -52,7 +52,7 @@ const createApplication = async (name: string): Promise<ValidationResultWithPayl
     return createResultWithPayload(true, '', Number.isFinite(id) ? id : undefined)
   } catch (err: any) {
     console.error('Error creating application:', err)
-    return createFailureResult(serverErrorMessage(err, `Failed to create application '${name}'.`))
+    return createFailureResult(serverErrorMessage(err, `Failed to create service group '${name}'.`))
   }
 }
 
@@ -62,7 +62,7 @@ const deleteApplication = async (id: number, name: string): Promise<ValidationRe
     return createSuccessResponse()
   } catch (err: any) {
     console.error('Error deleting application:', err)
-    return createFailureResult(serverErrorMessage(err, `Failed to delete application '${name}'.`))
+    return createFailureResult(serverErrorMessage(err, `Failed to delete service group '${name}'.`))
   }
 }
 
@@ -79,7 +79,7 @@ const getApplicationMembers = async (id: number): Promise<ValidationResultWithPa
     })
   } catch (err) {
     console.error(`Error loading the members of application ${id}:`, err)
-    return loadFailed('The application could not be loaded.')
+    return loadFailed('The service group could not be loaded.')
   }
 }
 
@@ -95,7 +95,7 @@ const updateApplicationMembers = async (id: number, name: string, update: Applic
     if (Array.isArray(data?.missingServiceIds) && typeof data.message === 'string') {
       return createResultWithPayload<number[]>(false, data.message, data.missingServiceIds)
     }
-    return createFailureResult(serverErrorMessage(err, `Failed to save application '${name}'.`))
+    return createFailureResult(serverErrorMessage(err, `Failed to save service group '${name}'.`))
   }
 }
 

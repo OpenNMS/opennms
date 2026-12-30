@@ -27,21 +27,21 @@
 
 <%@ page import="org.opennms.web.utils.Bootstrap" %>
 <% Bootstrap.with(pageContext)
-          .headTitle("Applications")
+          .headTitle("Service Groups")
           .breadcrumb("Admin", "admin/index.jsp")
-          .breadcrumb("Applications")
+          .breadcrumb("Service Groups")
           .build(request);
 %>
 <jsp:directive.include file="/includes/bootstrap.jsp" />
 
       <div class="card-header">
-        <span>Applications</span>
+        <span>Service Groups</span>
       </div>
       <table class="table table-sm table-responsive">
         <tr>
           <th>Delete</th>
           <th>Edit</th>
-          <th>Application</th>
+          <th>Service Group</th>
         </tr>
         <c:forEach items="${applications}" var="app">
         <tr>
@@ -54,9 +54,9 @@
           <td colspan="3">
             <form class="form-inline mt-4" action="admin/applications.htm">
               <div class="form-group">
-                <input type="textfield" class="form-control" placeholder="Application name" name="newApplicationName" size="40"/>
+                <input type="textfield" class="form-control" placeholder="Service group name" name="newApplicationName" size="40"/>
               </div>
-              <button type="submit" name="newApplicationSubmit" class="btn btn-secondary ml-2"><i class="fas fa-plus"></i> Add New Application</button>
+              <button type="submit" name="newApplicationSubmit" class="btn btn-secondary ml-2"><i class="fas fa-plus"></i> Add New Service Group</button>
             </form>
           </td>
         </tr>

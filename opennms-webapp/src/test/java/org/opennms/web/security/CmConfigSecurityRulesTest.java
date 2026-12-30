@@ -118,8 +118,8 @@ public class CmConfigSecurityRulesTest {
     }
 
     @Test
-    public void provisiondRulesAreNotChanged() {
+    public void onlyAdminCanWriteProvisiondConfig() {
         assertEquals("hasAnyRole('ROLE_REST','ROLE_ADMIN')", accessFor("/rest/cm/provisiond/default", "GET"));
-        assertEquals("hasAnyRole('ROLE_REST','ROLE_ADMIN')", accessFor("/rest/cm/provisiond/default", "PUT"));
+        assertEquals("hasAnyRole('ROLE_ADMIN')", accessFor("/rest/cm/provisiond/default", "PUT"));
     }
 }

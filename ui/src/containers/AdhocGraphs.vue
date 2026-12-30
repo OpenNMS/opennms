@@ -17,7 +17,7 @@ withDefaults(defineProps<{ viewOnly?: boolean }>(), { viewOnly: false })
 #adhoc-card {
   @include onms-elevation(2);
   background: var(--p-content-background);
-  padding: 15px;
+  padding: 1.25rem;
   height: calc(100vh - 110px);
   // The builder owns scrolling: it scrolls as a whole while building, and not at
   // all once expanded, where the chart is sized to the space that is left.

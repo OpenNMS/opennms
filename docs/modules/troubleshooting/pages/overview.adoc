@@ -3,3 +3,16 @@
 :description: Overview of troubleshooting section in the OpenNMS {page-component-title} documentation.
 
 This section describes common troubleshooting strategies and how to get support with various {page-component-title} issues.
+
+Start with xref:basic-checks.adoc[], which applies to most problems, and then continue with the page that matches the symptom:
+
+* xref:startup-issues.adoc[]: the service does not start.
+* xref:web-ui.adoc[]: the web UI cannot be reached, or users cannot log in.
+* xref:data-collection.adoc[]: performance data or graphs are missing, or thresholds behave unexpectedly.
+* xref:service-polling.adoc[]: a service is not polled, or outages are reported for nodes that are up.
+* xref:events-alarms.adoc[]: traps, syslog messages, events, alarms, or notifications are missing or unexpected.
+* xref:resources.adoc[]: the database or a disk fills up, memory runs out, or the system is slow or unresponsive.
+* xref:minion.adoc[]: a Minion does not start, is shown as down, or requests to a location time out.
+* xref:provisioning.adoc[]: requisition imports do not produce the expected nodes.
+* xref:log-information.adoc[]: which log files to read, and how to change the log level.
+* xref:other-issues.adoc[]: configuration files that fail validation, and database connection deadlocks.

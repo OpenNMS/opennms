@@ -1,3 +1,17 @@
+opennms (37.0.0-1) stable; urgency=low
+
+  * For details on what has changed, see:
+    https://docs.opennms.com/horizon/37.0.0/index.html
+
+ -- OpenNMS Release Manager <opennms@opennms.org>  Wed, 09 Dec 2026 08:55:53 -0500
+
+opennms (36.0.6-1) stable; urgency=low
+
+  * For details on what has changed, see:
+    https://docs.opennms.com/horizon/36.0.6/index.html
+
+ -- OpenNMS Release Manager <opennms@opennms.org>  Tue, 10 Nov 2026 11:55:01 -0500
+
 opennms (36.0.5-1) stable; urgency=low
 
   * For details on what has changed, see:

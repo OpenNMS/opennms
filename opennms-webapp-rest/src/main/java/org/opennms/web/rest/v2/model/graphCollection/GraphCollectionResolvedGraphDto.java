@@ -44,6 +44,10 @@ public class GraphCollectionResolvedGraphDto {
     private String extlink;
     /** The builder state of an adhoc graph, passed through for the client to draw; null on a prefab one. */
     private String adhocState;
+    /** The Flow Graphs selection of a flow graph, passed through for the client to draw; null on the other kinds. */
+    private String flowState;
+    /** The database id of the node that flowState names, as it is now; null when the node is not found. */
+    private Integer flowNodeId;
 
     public int getIndex() {
         return index;
@@ -155,5 +159,21 @@ public class GraphCollectionResolvedGraphDto {
 
     public void setAdhocState(final String adhocState) {
         this.adhocState = adhocState;
+    }
+
+    public String getFlowState() {
+        return flowState;
+    }
+
+    public void setFlowState(final String flowState) {
+        this.flowState = flowState;
+    }
+
+    public Integer getFlowNodeId() {
+        return flowNodeId;
+    }
+
+    public void setFlowNodeId(final Integer flowNodeId) {
+        this.flowNodeId = flowNodeId;
     }
 }

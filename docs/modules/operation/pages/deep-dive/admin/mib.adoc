@@ -1,44 +1,186 @@
-
 = SNMP MIB Compiler
-:description: Learn how to import a MIB file and create event definitions in {page-component-title}.
+:description: Learn how to import a MIB file and generate event definitions, data collection, and graph templates in {page-component-title}.
 
 Management Information Base (MIB) files are text files written in https://en.wikipedia.org/wiki/ASN.1[Abstract Syntax Notation].
 They describe Simple Network Management Protocol (SNMP) elements for specific devices.
 By default, {page-component-title} includes an extensive list of MIB definitions from a number of vendors.
 You will only need to import MIB files for unformatted events as part of configuring SNMP traps and collection.
 
-You can parse SNMP MIB definitions and create {page-component-title} event definitions from any `TRAP-TYPE` or `NOTIFICATION-TYPE` macros that they contain through the UI.
-You can also generate data collection definitions from `OBJECT-TYPE` symbols defined in a MIB file.
+The SNMP MIB compiler parses MIB files and generates the following from them:
 
-You can use the `mib2opennms` command line utility to help create event definitions from MIB definitions.
-Using the UI editor achieves similar results to using `mib2events`.
+* Event definitions from any `TRAP-TYPE` or `NOTIFICATION-TYPE` macros.
+* An SNMP data collection group from the `OBJECT-TYPE` symbols.
+* Graph templates for the numeric values that the data collection group collects.
 
-NOTE: We do not recommend using `mib2opennms`, as it produces more bus errors than event definitions.
+[[mib-open]]
+== Open the MIB compiler
 
-[[mib-import]]
-== Import MIB and create event definitions
+You need the `ROLE_ADMIN` role to use the MIB compiler.
 
-To import a MIB file and create event definitions, follow these steps:
-
-. Save the vendor MIB file to a location available to your local workstation.
-The MIB file does not need to be accessible by the server.
 . Go to the web UI.
 . Click menu:Tools[SNMP MIB Compiler] in the side menu.
 . Or, click menu:Administration[Configure OpenNMS] in the side menu, then under *Additional Tools*, click *SNMP MIB Compiler*.
-. Click *Upload MIB*.
-. Select the MIB file and click *Open*.
-. Right-click the file and choose *Compile MIB*.
-. If the log area displays an error (usually a missing dependency), you must correct the error to compile the MIB file successfully.
-** Determine the type of error (dependency, file syntax).
-** Search the internet for the name of the missing content, save it as a text file, upload it, and compile again.
-+
-OR
 
-** Right-click the file and choose *Edit MIB*.
-** Edit the file to address the error, click *Save*, and compile it again.
-. Continue to edit the file until it compiles successfully.
-. Right-click the MIB from which you want to generate an event and choose *Generate Events* or *Generate Data Collection*, as appropriate.
-. If desired, modify the name of the UEI base with the vendor name for easier troubleshooting and click *Configure*.
-. Click *Save Events File* to save them to the `event.conf` file.
+The page has two tabs:
+
+View:: Lists the *Pending MIB Files*, which are uploaded but not compiled yet, and the *Compiled MIB Files*.
+Click a file name to view its content.
+Upload MIB Files:: Uploads MIB files from your workstation and shows the result of each upload.
+
+The MIB files are stored on the server in `$\{OPENNMS_HOME}/share/mibs/pending` and `$\{OPENNMS_HOME}/share/mibs/compiled`.
+The compiler resolves the dependencies of a MIB against the compiled directory only.
+
+[[mib-import]]
+== Import and compile a MIB file
+
+To import a MIB file, follow these steps:
+
+. Save the vendor MIB file to a location available to your local workstation.
+The MIB file does not need to be accessible by the server.
+. On the *Upload MIB Files* tab, click *Upload MIB Files*.
+. Select one or more MIB files and click *Open*.
++
+The accepted file extensions are `.txt`, `.mib`, and `.my`, and each file can be up to 10 MB.
+A file is rejected if a file with the same name already exists in the pending or compiled directory.
+. On the *View* tab, find the file in *Pending MIB Files* and click the *Compile* icon.
++
+When the MIB compiles successfully, it moves to *Compiled MIB Files* and is renamed to `<MIB module name>.mib`.
+If a compiled copy of the same MIB module already exists, you are asked to confirm that you want to overwrite it.
+. If the compilation fails, a dialog lists the problems:
+** *Missing dependencies* are MIBs that the file imports but that are not in the compiled directory.
+A dependency marked *(in Pending)* is already uploaded.
+Upload and compile the dependencies first, then compile the MIB again.
+** The *parser output* shows syntax errors.
+To fix them, click the *Edit* icon next to the pending file, correct the content, click *Save*, and compile the MIB again.
+
+[[mib-generate-events]]
+== Generate event definitions
+
+To create event definitions from a compiled MIB, follow these steps:
+
+. In *Compiled MIB Files*, click the menu icon next to the MIB and choose *Generate Events*.
+. If desired, change the UEI base, for example to include the vendor name for easier troubleshooting.
+The default is `uei.opennms.org/traps/<MIB module name>`.
+. Click *Generate Preview*.
+. Review the generated event definitions and edit the XML if needed.
++
+If definitions in other event sources conflict with some of the generated events, a warning lists those UEIs and the conflicting definitions (see <<mib-conflicting-definitions>>).
+A source with only disabled definitions of a UEI is marked *disabled*.
+. Click *Save Events*.
++
+The events are stored in the database as the event source `<MIB module name>.events`.
+If that source already exists, you are asked to confirm that you want to replace all of its event definitions.
+If definitions in other event sources conflict with the new ones, you are asked to confirm the effect on those definitions (see <<mib-conflicting-definitions>>).
+. To fine-tune the events, click *Go to Event Configuration*.
 
 If you were getting unformatted events, they will now be formatted.
+
+[[mib-conflicting-definitions]]
+=== Definitions that other event sources already have
+
+A definition in another event source conflicts with a generated definition in either of these cases:
+
+* It has the same UEI.
+UEIs are compared without surrounding whitespace.
+Disabled definitions count too, and are marked *disabled*.
+* It matches the same traps under another UEI.
+Traps are matched by the mask (enterprise ID, generic type, and specific type), not by the UEI.
+A vendor event source with its own UEI base often covers the same traps as a MIB, for example.
+The warning shows the UEI of such a definition after the name of its source.
+
+{page-component-title} uses only the definition from the event source that it evaluates first.
+The xref:deep-dive/events/event-configuration.adoc[event configuration] page sets the source order.
+
+* A new event source is evaluated before all existing sources.
+The new definitions replace the conflicting definitions, and {page-component-title} no longer uses them.
+* An existing `<MIB module name>.events` source keeps its position when you replace it.
+The new definitions replace only the definitions of sources that are evaluated after it.
+Sources that are evaluated before it keep their definitions, and {page-component-title} does not use the new ones.
+If such a definition matches only some instances of a trap (tagged *some traps*, see <<mib-trap-check>>), the new definition receives the other instances, and the sources after it lose them.
+* A definition with a priority (tagged *priority*) is tried before the definitions of all sources, whatever the position of its source.
+It keeps its traps, and {page-component-title} does not use the new definitions for them.
+
+{page-component-title} does not load disabled event definitions, so they are not in these groups.
+If you enable a disabled definition again, these rules apply to it.
+
+Before the save, a confirmation lists the UEIs in each of these groups.
+The save checks the edited XML again, so the confirmation also shows conflicts that your edits add, for example to a UEI or a mask.
+To continue, click *Save Anyway* or *Replace Events*.
+A new source needs this confirmation only if it conflicts with other definitions.
+To go back to the XML, click *Back*.
+
+IMPORTANT: The generated definitions have the severity `Indeterminate` and do not contain alarm data.
+If a replaced definition creates or clears alarms, the traps for that UEI no longer create or clear alarms after the save.
+To keep the existing behavior, remove those events from the XML before you save, or add the alarm data to them.
+The confirmation tells you how many of the replaced UEIs have new definitions without alarm data.
+You can also change the source order on the event configuration page after the save.
+
+[[mib-trap-check]]
+==== How the trap check works
+
+For each generated definition, {page-component-title} builds a trap from the enterprise ID, generic type, and specific type of its mask.
+It then looks for the definitions that match this trap in the order and with the rules that it uses for a received trap: first the definitions with a priority, highest priority first, then the event sources in evaluation order.
+These rules include patterns in the existing masks, such as a regular expression for the specific type or an enterprise ID pattern like `.1.3.6.1.4.1.9.%`, and definitions that match by trap OID.
+The trap is checked with each trap OID that it can have, for example the trap OID of an SNMPv1 trap and that of an SNMPv2 notification.
+
+* The first definition that matches the whole trap is the one that handles the trap today.
+The definitions after it are not listed, because they do not receive the trap now and lose nothing.
+If that first definition is in `<MIB module name>.events` itself, nothing after it is listed.
+* Some definitions also need certain varbinds, a host, or a community, for example.
+Such a definition matches only some instances of the trap, and it is tagged *some traps*.
+It is listed when {page-component-title} tests it against the trap and its other trap elements match.
+That is the case when its enterprise ID is the same or a pattern that matches, or when it has no enterprise ID and names the trap OID.
+A new source that is evaluated before it still takes over all instances of the trap, unless the new definition also has such conditions.
+* Within one source, only the definitions before its first definition that matches the whole trap are listed.
+{page-component-title} never uses the later ones for that trap.
+* If several definitions of one source have the same UEI, the source is listed once for that UEI.
+It is tagged *some traps* only if all of these definitions match only some instances.
+
+The check leaves out these definitions:
+
+* The definitions of the target source `<MIB module name>.events`, because the save replaces them.
+* The catch-all source `opennms.catch-all.events`, because it matches every trap by design.
+* A vendor's fallback for the enterprise-specific traps that it has no own definition for, such as the `.../EnterpriseDefault` definitions of the shipped vendor event files.
+Such a definition has an enterprise ID pattern, no specific type or trap OID, and the generic type 6 or none.
+Like the catch-all, it exists to be replaced by more specific definitions, so the save takes these traps over without a confirmation.
+If it has a priority, or its source is evaluated before an existing `<MIB module name>.events` source, it is listed, because it keeps these traps and the new definitions do not receive them.
+* Disabled definitions, because {page-component-title} does not load them.
+* A generated definition is not checked if its mask has no single enterprise ID, generic type, and specific type, for example after you change one of them to a pattern.
+
+NOTE: The trap check uses the event configuration that {page-component-title} has loaded, which is updated shortly after each change to the event configuration.
+A definition that was disabled or deleted since is not listed, because the check compares its matches with the database.
+A definition that was added, enabled, or changed since is not checked until the update completes.
+The check also ignores the varbinds and other conditions that you add to the new definitions, so it can list a conflict for instances of a trap that the new definition does not take.
+
+[[mib-generate-data-collection]]
+== Generate data collection
+
+To create an SNMP data collection group from a compiled MIB, follow these steps:
+
+. In *Compiled MIB Files*, click the menu icon next to the MIB and choose *Generate Data Collection*.
+. Review the generated `datacollection-group` and edit the XML if needed.
+. Select the SNMP collection profiles to add the group to.
+A new data collection source must be added to at least one profile.
+. Click *Save Data Collection*.
++
+The group is stored in the database as a data collection source named after the `datacollection-group` (by default, the MIB module name).
+. To fine-tune the data collection, click *Go to SNMP Data Collection*.
+
+[[mib-generate-graphs]]
+== Generate graph templates
+
+To create graph templates for the numeric values in a compiled MIB, follow these steps:
+
+. In *Compiled MIB Files*, click the menu icon next to the MIB and choose *Generate Graph Templates*.
+. Review the generated templates.
+. Click *Write Graph Templates*.
++
+The templates are written to `$\{OPENNMS_HOME}/etc/snmp-graph.properties.d/<MIB module name>-graph.properties`.
+If that file already exists, you are asked to confirm that you want to overwrite it.
+
+The xref:reference:configuration/system-properties.adoc[system property] `org.opennms.snmp.mib-compiler.default-graph-template.color` sets the color of the generated graphs.
+
+[[mib-rest-api]]
+== REST API
+
+The MIB compiler is also available as a REST API under `/api/v2/mibs`, which requires the `ROLE_ADMIN` role.

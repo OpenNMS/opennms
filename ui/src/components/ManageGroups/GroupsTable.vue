@@ -1,24 +1,18 @@
 <template>
   <TableCard class="groups-table">
-    <div class="header">
-      <div class="card-title">Groups</div>
-      <div class="header-actions">
-        <OnmsButton
-          variant="outlined"
-          label="Add New Group"
-          icon="pi pi-plus"
-          data-test="add-group-button"
-          @click="openEditor(null)"
-        />
-        <AboutDialogButton title="Groups">
-          <GroupsAbout />
-        </AboutDialogButton>
-      </div>
-    </div>
+    <OnmsSearchInput
+      v-if="store.groups.length"
+      v-model="filter"
+      class="groups-filter"
+      placeholder="Filter groups"
+      aria-label="Filter groups"
+      data-test="groups-filter"
+    />
 
     <OnmsTable
       v-if="store.groups.length"
-      :value="store.groups"
+      v-model:first="first"
+      :value="filteredGroups"
       paginator
       dataKey="name"
       :rows="10"
@@ -32,39 +26,47 @@
         sortable
       >
         <template #body="{ data }">
-          <span class="group-name">{{ data.name }}</span>
-          <OnmsTag
-            v-if="isProtected(data.name)"
-            value="system"
-            severity="secondary"
-            class="system-tag"
-            v-tooltip.top="'System group: cannot be deleted or renamed'"
-          />
+          <div class="group-name-cell">
+            <span class="group-name">{{ data.name }}</span>
+            <OnmsTag
+              v-if="isProtected(data.name)"
+              value="system"
+              severity="secondary"
+              v-onms-tooltip.top="'System group: cannot be deleted or renamed'"
+            />
+          </div>
         </template>
       </OnmsColumn>
       <OnmsColumn
         field="comments"
         header="Comments"
         sortable
-      />
+      >
+        <template #body="{ data }">
+          <span
+            v-if="data.comments"
+            class="comments"
+            v-onms-tooltip.top="data.comments"
+            data-test="group-comments"
+          >{{ data.comments }}</span>
+        </template>
+      </OnmsColumn>
       <OnmsColumn header="Members">
         <template #body="{ data }">
           <span class="members">{{ (data.users ?? []).join(', ') || '--' }}</span>
         </template>
       </OnmsColumn>
-      <OnmsColumn header="Actions">
+      <OnmsColumn
+        header="Actions"
+        class="actions-column"
+      >
         <template #body="{ data }">
-          <span
-            v-if="!isPathAddressable(data.name)"
-            class="unaddressable"
-            v-tooltip.top="'This group name contains / \\ or %, which the API cannot address; manage it by editing groups.xml.'"
-            data-test="unaddressable-note"
-          >file-managed</span>
-          <div v-else class="action-container">
+          <div class="action-container">
             <OnmsIconButton
               :icon="Edit"
               :title="`Edit ${data.name}`"
               :aria-label="`Edit ${data.name}`"
+              class="row-action"
               data-test="edit-group-button"
               @click="openEditor(data)"
             />
@@ -74,6 +76,7 @@
               :disabled="isProtected(data.name)"
               :title="`Delete ${data.name}`"
               :aria-label="`Delete ${data.name}`"
+              class="row-action"
               data-test="delete-group-button"
               @click="askDelete(data)"
             />
@@ -81,12 +84,19 @@
               :icon="MoreVert"
               title="More actions"
               :aria-label="`More actions for ${data.name}`"
+              class="row-action"
               data-test="group-actions-menu-button"
               @click="toggleRowMenu($event, data)"
             />
           </div>
         </template>
       </OnmsColumn>
+      <template #empty>
+        <EmptyList
+          :content="noMatchContent"
+          data-test="no-match"
+        />
+      </template>
     </OnmsTable>
 
     <OnmsMenu
@@ -102,13 +112,10 @@
     </div>
   </TableCard>
 
-  <GroupEditorDialog
-    v-model:visible="showEditor"
-    :group="groupToEdit"
-  />
   <GroupRenameDialog
     v-model:visible="showRename"
     :groupName="actionGroupName"
+    :version="actionVersion"
   />
   <OnmsConfirmationDialog
     :visible="showDeleteConfirmation"
@@ -120,36 +127,35 @@
     <template #content>
       <p>
         Are you sure you want to delete the group <strong>{{ groupToDelete?.name }}</strong>?
-        Destination paths targeting it will stop resolving. This action cannot be undone.
+        A group that an on-call role or a destination path refers to cannot be deleted. This action cannot be undone.
       </p>
     </template>
   </OnmsConfirmationDialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsTable, OnmsTag } from '@opennms/onms-ui'
+import { OnmsColumn, OnmsConfirmationDialog, OnmsIconButton, OnmsMenu, OnmsMenuItem, OnmsSearchInput, OnmsTable, OnmsTag } from '@opennms/onms-ui'
 
-import AboutDialogButton from '@/components/Common/AboutDialogButton.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import GroupEditorDialog from '@/components/ManageGroups/GroupEditorDialog.vue'
 import GroupRenameDialog from '@/components/ManageGroups/GroupRenameDialog.vue'
-import GroupsAbout from '@/components/ManageGroups/GroupsAbout.vue'
+import useActionFeedback from '@/composables/useActionFeedback'
+import useAdminWriteFeedback from '@/composables/useAdminWriteFeedback'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
 import Edit from '@opennms/onms-ui/icons/action/Edit.vue'
 import MoreVert from '@opennms/onms-ui/icons/navigation/MoreVert.vue'
-import { isPathAddressable } from '@/lib/adminValidation'
 import { useGroupAdminStore } from '@/stores/groupAdminStore'
 import { ManagedGroup, PROTECTED_GROUP_NAMES } from '@/types/groupAdmin'
 
 const store = useGroupAdminStore()
+const { withSpinner } = useActionFeedback()
+const { reportWrite } = useAdminWriteFeedback()
 
-const showEditor = ref(false)
-const groupToEdit = ref<ManagedGroup | null>(null)
 const showRename = ref(false)
 const actionGroupName = ref('')
+const actionVersion = ref(0)
 const showDeleteConfirmation = ref(false)
 const groupToDelete = ref<ManagedGroup | null>(null)
 
@@ -157,15 +163,35 @@ const emptyListContent = {
   msg: 'No groups found.'
 }
 
+// the table only shows while there are groups, so an empty table means the filter matched none
+const noMatchContent = {
+  msg: 'No groups match the filter.'
+}
+
+const filter = ref('')
+const first = ref(0)
+
+// client-side: name, comments and member ids, ignoring case; the paginator goes back to page 1
+const filteredGroups = computed(() => {
+  const term = (filter.value ?? '').trim().toLowerCase()
+  if (!term) {
+    return store.groups
+  }
+  return store.groups.filter(g => [g.name, g.comments, ...(g.users ?? [])]
+    .some(v => (v ?? '').toLowerCase().includes(term)))
+})
+watch(filter, () => {
+  first.value = 0
+})
+
 const isProtected = (name: string) => PROTECTED_GROUP_NAMES.includes(name)
 
-const openEditor = (group: ManagedGroup | null) => {
-  groupToEdit.value = group
-  showEditor.value = true
-}
+// the editor panel replaces this table (see ManageGroups)
+const openEditor = (group: ManagedGroup | null) => store.openGroupEditor(group)
 
 const openRename = (group: ManagedGroup) => {
   actionGroupName.value = group.name
+  actionVersion.value = group.version
   showRename.value = true
 }
 
@@ -194,8 +220,11 @@ const toggleRowMenu = (event: Event, group: ManagedGroup) => {
 }
 
 const confirmDelete = async () => {
-  if (groupToDelete.value) {
-    await store.deleteGroup(groupToDelete.value.name)
+  const group = groupToDelete.value
+  if (group) {
+    const result = await withSpinner(() => store.deleteGroup(group.name, group.version))
+    // no banner here: a failure, stale or not, is a snackbar; the confirmation closes either way
+    reportWrite(result, `Group '${group.name}' deleted.`)
   }
   showDeleteConfirmation.value = false
   groupToDelete.value = null
@@ -212,30 +241,21 @@ const cancelDelete = () => {
   padding: 25px;
 }
 
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.card-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .group-name {
   font-weight: 600;
 }
 
-.system-tag {
-  margin-left: 0.5rem;
+// headers stay on one line
+.groups-table :deep(thead th) {
+  white-space: nowrap;
+}
+
+// the name and its tag stay on one line
+.group-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
 }
 
 .members {
@@ -243,14 +263,34 @@ const cancelDelete = () => {
   color: var(--p-text-muted-color);
 }
 
-.unaddressable {
-  color: var(--p-text-muted-color);
-  font-style: italic;
+// a long comment is cut off at about 30 characters; the tooltip has all of it
+.comments {
+  display: inline-block;
+  max-width: 30ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.groups-filter {
+  display: block;
+  margin-bottom: 0.75rem;
+  max-width: 24rem;
+}
+
+// the three row actions stay on one line, in a column no wider than they need
+.groups-table :deep(.actions-column) {
+  width: 1%;
 }
 
 .action-container {
   display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
+}
+
+.row-action {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
 }
 </style>

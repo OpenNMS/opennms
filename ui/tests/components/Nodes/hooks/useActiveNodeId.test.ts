@@ -21,8 +21,8 @@
 ///
 
 import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
-import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, KeepAlive, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -33,7 +33,6 @@ vi.mock('vue-router', async () => {
   return { useRoute: () => route }
 })
 
-enableAutoUnmount(afterEach)
 
 const moveTo = async (id: string) => {
   ;(useRoute() as any).params.id = id

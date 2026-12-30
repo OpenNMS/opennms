@@ -21,9 +21,12 @@
  */
 package org.opennms.web.springframework.security;
 
+import java.io.IOException;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.opennms.netmgt.config.UserManager;
+import org.opennms.netmgt.model.OnmsUser;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.AuthenticationServiceException;
@@ -83,11 +86,31 @@ public class HybridOpenNMSUserAuthenticationProvider implements AuthenticationPr
             checkUserPassword(authUsername, authPassword, user);
         }
 
-        if (user.getAuthorities().size() == 0) {
-            user.addAuthority(SpringSecurityUserDao.ROLE_USER);
+        final SpringSecurityUser principal = withCurrentPassword(user);
+        if (principal.getAuthorities().size() == 0) {
+            principal.addAuthority(SpringSecurityUserDao.ROLE_USER);
         }
 
-        return new OnmsAuthenticationToken(user);
+        return new OnmsAuthenticationToken(principal);
+    }
+
+    /**
+     * The user DAO can return a user from before a recent password change. {@link SessionPasswordCheckFilter}
+     * compares the password of the principal with the current password, so the principal must hold the current one.
+     */
+    private SpringSecurityUser withCurrentPassword(final SpringSecurityUser user) {
+        final OnmsUser currentUser;
+        try {
+            currentUser = m_userManager.getOnmsUser(user.getUsername());
+        } catch (final IOException e) {
+            throw new AuthenticationServiceException("An error occurred while reading " + user.getUsername() + " from the UserManager", e);
+        }
+        if (currentUser == null) {
+            return user;
+        }
+        final SpringSecurityUser principal = new SpringSecurityUser(currentUser);
+        principal.setAuthorities(user.getAuthorities());
+        return principal;
     }
 
     protected void checkUserPassword(final String authUsername, final String authPassword, final SpringSecurityUser user) throws AuthenticationException {

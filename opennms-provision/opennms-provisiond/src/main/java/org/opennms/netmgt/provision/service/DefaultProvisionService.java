@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.joda.time.DateTime;
@@ -870,7 +871,7 @@ public class DefaultProvisionService implements ProvisionService, InitializingBe
     @Transactional(readOnly=true)
     @Override
     public NodeScanSchedule getScheduleForNode(final int nodeId, final boolean force, final String monitorKey) {
-        return createScheduleForNode(m_nodeDao.get(nodeId), force, monitorKey);
+        return createScheduleForNode(m_nodeDao.get(nodeId), force, monitorKey, m_foreignSourceRepository::getForeignSource);
     }
 
     /**
@@ -884,9 +885,13 @@ public class DefaultProvisionService implements ProvisionService, InitializingBe
         Assert.notNull(m_nodeDao, "Node DAO is null and is not supposed to be");
         final List<OnmsNode> nodes = isDiscoveryEnabled() ? m_nodeDao.findAll() : m_nodeDao.findAllProvisionedNodes();
 
+        // Get each foreign source one time. A foreign source without a file causes a new parse of the default foreign source on each lookup.
+        final Map<String, ForeignSource> foreignSources = new HashMap<>();
+        final Function<String, ForeignSource> foreignSourceLookup = name -> foreignSources.computeIfAbsent(name, m_foreignSourceRepository::getForeignSource);
+
         final List<NodeScanSchedule> scheduledNodes = new ArrayList<>();
         for(final OnmsNode node : nodes) {
-            final NodeScanSchedule nodeScanSchedule = createScheduleForNode(node, false, monitorKey);
+            final NodeScanSchedule nodeScanSchedule = createScheduleForNode(node, false, monitorKey, foreignSourceLookup);
             if (nodeScanSchedule != null) {
                 scheduledNodes.add(nodeScanSchedule);
             }
@@ -895,7 +900,7 @@ public class DefaultProvisionService implements ProvisionService, InitializingBe
         return scheduledNodes;
     }
 
-    private NodeScanSchedule createScheduleForNode(final OnmsNode node, final boolean force, final String monitorKey) {
+    private NodeScanSchedule createScheduleForNode(final OnmsNode node, final boolean force, final String monitorKey, final Function<String, ForeignSource> foreignSourceLookup) {
         Assert.notNull(node, "Node may not be null");
         final String actualForeignSource = node.getForeignSource();
         if (actualForeignSource == null && !isDiscoveryEnabled()) {
@@ -905,7 +910,7 @@ public class DefaultProvisionService implements ProvisionService, InitializingBe
 
         final String effectiveForeignSource = actualForeignSource == null ? "default" : actualForeignSource;
         try {
-            final ForeignSource fs = m_foreignSourceRepository.getForeignSource(effectiveForeignSource);
+            final ForeignSource fs = foreignSourceLookup.apply(effectiveForeignSource);
 
             final Duration scanInterval = fs.getScanInterval();
 

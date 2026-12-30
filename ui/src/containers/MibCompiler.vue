@@ -1,14 +1,7 @@
 <template>
   <div class="mib-compiler-container">
-    <div class="row">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-    <div class="header">
-      <div class="heading">
-        <p>SNMP MIB Compiler</p>
-      </div>
-    </div>
-    <div class="tab-container">
+    <PageHeader title="SNMP MIB Compiler" />
+    <div>
       <OnmsTabs
         :value="activeTab"
         @update:value="(value: string | number) => (activeTab = Number(value))"
@@ -113,7 +106,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   OnmsConfirmationDialog,
@@ -123,7 +116,7 @@ import {
   OnmsTabPanels,
   OnmsTabs
 } from '@opennms/onms-ui'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import CompileErrorsDialog from '@/components/MibCompiler/Dialog/CompileErrorsDialog.vue'
 import GenerateDataCollectionDialog from '@/components/MibCompiler/Dialog/GenerateDataCollectionDialog.vue'
 import GenerateEventsDialog from '@/components/MibCompiler/Dialog/GenerateEventsDialog.vue'
@@ -131,6 +124,7 @@ import GenerateGraphsDialog from '@/components/MibCompiler/Dialog/GenerateGraphs
 import MibFilesTable from '@/components/MibCompiler/MibFilesTable.vue'
 import MibFileViewerDrawer from '@/components/MibCompiler/MibFileViewerDrawer.vue'
 import UploadMibFiles from '@/components/MibCompiler/UploadMibFiles.vue'
+import useActionFeedback from '@/composables/useActionFeedback'
 import useSnackbar from '@/composables/useSnackbar'
 import { getGeneralErrorMessage } from '@/components/MibCompiler/mibFilesValidator'
 import {
@@ -138,23 +132,19 @@ import {
   deleteMibFile,
   getMibFileContent
 } from '@/services/mibCompilerService'
-import { useMenuStore } from '@/stores/menuStore'
 import { useMibCompilerStore } from '@/stores/mibCompilerStore'
-import { BreadCrumb } from '@/types'
 import { MibDirectory, MibFileInfo, MibParseResult } from '@/types/mibCompiler'
 import axios from 'axios'
 
 const router = useRouter()
-const menuStore = useMenuStore()
 const store = useMibCompilerStore()
 const snackbar = useSnackbar()
+const { report } = useActionFeedback()
+
+// an empty table would read as "no MIB files", so a failed load is reported
+const loadMibFiles = async () => report(await store.fetchMibFiles())
 
 const activeTab = ref(0)
-const homeUrl = computed<string>(() => menuStore.mainMenu?.homeUrl)
-const breadcrumbs = computed<BreadCrumb[]>(() => ([
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: false },
-  { label: 'MIB Compiler', to: '#', position: 'last' }
-]))
 
 const viewer = reactive({ visible: false, fileName: '', content: '' })
 const deleteDialog = reactive<{ visible: boolean, location: MibDirectory, file: MibFileInfo | null }>({
@@ -202,7 +192,7 @@ const deleteFile = async () => {
   try {
     await deleteMibFile(location, file.name)
     snackbar.showSnackBar({ msg: `'${file.name}' deleted successfully.` })
-    await store.fetchMibFiles()
+    await loadMibFiles()
   } catch (error: unknown) {
     snackbar.showSnackBar({ msg: getGeneralErrorMessage(error, `Failed to delete '${file.name}'.`), error: true })
   }
@@ -213,7 +203,7 @@ const doCompile = async (fileName: string, overwrite: boolean) => {
     const result = await compileMibFile(fileName, overwrite)
     if (result.success) {
       snackbar.showSnackBar({ msg: `'${fileName}' compiled successfully as '${result.targetFile}'.` })
-      await store.fetchMibFiles()
+      await loadMibFiles()
     } else {
       errorsDialog.fileName = fileName
       errorsDialog.result = result
@@ -254,32 +244,13 @@ const showGenerateFailure = (result: MibParseResult) => {
 }
 
 onMounted(async () => {
-  await store.fetchMibFiles()
+  await loadMibFiles()
 })
 </script>
 
 <style lang="scss" scoped>
 .mib-compiler-container {
-  padding: 20px;
+  padding: 1.25rem;
 
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    padding: 30px 40px 15px 40px;
-
-    .heading {
-      p {
-        font-size: 24px;
-        font-weight: 600;
-        margin: 0;
-      }
-    }
-  }
-
-  .tab-container {
-    padding: 0 40px;
-  }
 }
 </style>

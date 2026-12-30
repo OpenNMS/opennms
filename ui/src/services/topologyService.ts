@@ -22,8 +22,8 @@
 
 import { v2 } from './axiosInstances'
 import { getNodes } from './nodeService'
-import { assetLocation, type GeoPoint } from '@/components/Topology/geo'
-import { placedIdFor } from '@/components/Topology/nodeIds'
+import { assetLocation, type GeoPoint } from '@/lib/topology/geo'
+import { placedIdFor } from '@/lib/topology/nodeIds'
 import type {
   CanvasLink,
   CanvasNode,
@@ -31,12 +31,13 @@ import type {
   DiscoveredGraphSource,
   DiscoveredLinkType,
   DiscoveredNeighbor,
+  GraphContainerMeta,
   TopologyView,
   TopologyViewSummary
 } from '@/types/topology'
 import type { NodeApiResponse, QueryParameters } from '@/types'
-import { aggregateNodeSeverities } from '@/components/Topology/severity'
-import { deviceIconForSysObjectId, type DeviceIconId } from '@/components/Topology/deviceIcons'
+import { aggregateNodeSeverities } from '@/lib/severity'
+import { deviceIconForSysObjectId, type DeviceIconId } from '@/lib/topology/deviceIcons'
 
 /**
  * Palette node source: the real OpenNMS node inventory from
@@ -243,7 +244,8 @@ const deleteView = async (id: string): Promise<boolean> => {
  * one normalized DiscoveredNeighbor[].
  *
  * The remote node id is not a first-class field on the wire; it is embedded
- * in the `...Url` fields (e.g. "element/linkednode.jsp?node=123"), so it is
+ * in the `...Url` fields (e.g. "element/linkednode.jsp?node=123" or
+ * "ui/index.html#/node/123/interface/10.0.0.1"), so it is
  * parsed out of whichever Url field carries it. Links whose remote node can't
  * be resolved to an id -- or that point back at the node itself -- are
  * dropped (they can't be placed or matched on the canvas), and a neighbor
@@ -259,7 +261,10 @@ const PROTOCOL_LINK_FIELDS: Array<{ field: string; type: DiscoveredLinkType }> =
   { field: 'bridgeLinkNodes', type: 'bridge' }
 ]
 
-const NODE_URL_RE = /node=(\d+)/
+// A legacy JSP URL names the node in its query ("element/linkednode.jsp?node=123"), a Vue URL in its
+// hash route ("ui/index.html#/node/123/interface/10.0.0.1"). Only a whole numeric id counts, so a
+// foreign id such as "23:abc" in a Vue route is not read as node 23.
+const NODE_URL_RE = /(?:[?&]node=|#\/node\/)(\d+)(?=$|[/&#])/
 // Field-name fragments (lowercased) that tend to carry a human-readable
 // remote node name across the various protocol DTOs.
 const REMOTE_LABEL_HINTS = ['reminfo', 'remsysname', 'cachedeviceid', 'remrouterid', 'neighsysid']
@@ -599,20 +604,6 @@ const loadDiscoveredGraph = async (
   } catch {
     return false
   }
-}
-
-/**
- * A graph container as listed by `GET /api/v2/graphs`: an id, a display label,
- * and the graphs (namespaces) it holds. This is what makes the topology source
- * menu self-registering rather than hardcoded: providers bridged in from the
- * legacy topology map (Application, BSM, VMware) and operator-defined GraphML
- * topologies all show up here without a UI change.
- */
-export interface GraphContainerMeta {
-  id: string
-  label?: string
-  description?: string
-  graphs: Array<{ namespace: string, label?: string, description?: string }>
 }
 
 /**

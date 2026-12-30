@@ -22,7 +22,6 @@
 package org.opennms.netmgt.search.rest.internal;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.SecurityContext;
@@ -31,6 +30,7 @@ import org.json.JSONObject;
 import org.opennms.features.apilayer.uiextension.UIExtensionRegistry;
 import org.opennms.integration.api.v1.ui.UIExtension;
 import org.opennms.netmgt.search.api.Match;
+import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.api.SearchQuery;
 import org.opennms.netmgt.search.api.SearchResult;
 import org.opennms.netmgt.search.api.SearchResultItem;
@@ -77,16 +77,16 @@ public class SearchRestServiceImpl implements SearchRestService {
 
     private SearchResult getPluginSearchResult(String query) {
         SearchResult searchResult = new SearchResult("Plugins");
+        List<String> tokens = QueryUtils.tokenize(query);
         List<UIExtension> extensions = this.extensionRegistry.listExtensions();
 
         for (UIExtension ext : extensions) {
-            if (ext.getMenuEntry().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))) {
+            if (QueryUtils.matchesAll(ext.getMenuEntry(), tokens)) {
                 SearchResultItem item = new SearchResultItem();
                 item.addMatch(new Match("label", "Plugin", ext.getMenuEntry()));
 
                 item.setIdentifier(ext.getMenuEntry());
                 item.setLabel(ext.getMenuEntry());
-                item.setWeight(100);
 
                 String relativeUrl = String.format("ui/#/plugins/%s/%s/%s",
                     ext.getExtensionId(), ext.getResourceRootPath(), ext.getModuleFileName());

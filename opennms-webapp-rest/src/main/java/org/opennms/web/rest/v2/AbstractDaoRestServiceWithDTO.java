@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -80,6 +81,7 @@ import org.opennms.web.rest.support.IntegerCollection;
 import org.opennms.web.rest.support.LongCollection;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.rest.support.SearchProperty;
+import org.opennms.web.rest.support.SearchProperty.SearchPropertyType;
 import org.opennms.web.rest.support.SearchPropertyCollection;
 import org.opennms.web.rest.support.StringCollection;
 import org.opennms.web.rest.support.WriteOnlyPropertyGuard;
@@ -154,6 +156,19 @@ public abstract class AbstractDaoRestServiceWithDTO<T,D,Q,K extends Serializable
             ISO-8601, for example `2026-08-01T00:00:00.000-0400`, even though they are returned \
             as epoch milliseconds in JSON.
 
+            An IP address property takes a literal address, or an IPLIKE pattern such as \
+            `192.168.*.*`, `10.0.0.1-5` or `fe80:*:*:*:*:*:*:1`. An IPv6 address with a scope matches \
+            only that scope, and one without matches every scope: `fe80::1` also finds `fe80::1%5`. \
+            Send the scope's `%` FIQL-encoded, as `%25` (`%2525` once the query string is encoded). \
+            A host name is not resolved. A value that can match no address, such as a host name or \
+            `10.0.0.300`, is answered with 400, and so is an ordering operator without a literal address.
+
+            A number, a timestamp and the coded properties `node.type` and `node.labelSource` need a \
+            value in their own format. Any other value is answered with 400 and a message that names \
+            the format. These coded properties take the code, such as `A`, and a timestamp cannot be \
+            relative. The `troubleTicketState` of an alarm has the same check, and takes a name such \
+            as `OPEN`.
+
             An expression that cannot be parsed, or that names a property the underlying query \
             cannot resolve, is answered with 500 and a `text/plain` message.""";
 
@@ -177,6 +192,12 @@ public abstract class AbstractDaoRestServiceWithDTO<T,D,Q,K extends Serializable
     protected static final String DOC_SEARCH_ERROR = """
             The search expression could not be parsed, or it named a property the underlying query \
             could not resolve. The body is a `text/plain` message.""";
+
+    protected static final String DOC_VALUE_QUERY_400 =
+            "`q` was given for a `TIMESTAMP` property, whose values it cannot match.";
+
+    protected static final String DOC_VALUE_QUERY_400_EXAMPLE =
+            "'q' does not apply to 'lastCapsdPoll', which is a timestamp.";
 
     protected static final String DOC_COUNT_ERROR = """
             The search expression could not be parsed or resolved, or an `offset` was given (the \
@@ -392,6 +413,9 @@ public abstract class AbstractDaoRestServiceWithDTO<T,D,Q,K extends Serializable
     }
 
     private static class HibernateListCallback<T> implements HibernateCallback<List<T>> {
+        private static final Set<SearchPropertyType> NUMBER_TYPES =
+                EnumSet.of(SearchPropertyType.FLOAT, SearchPropertyType.INTEGER, SearchPropertyType.LONG);
+
         private final SearchProperty property;
         private final String query;
         private final Integer limit;
@@ -410,12 +434,16 @@ public abstract class AbstractDaoRestServiceWithDTO<T,D,Q,K extends Serializable
 
             // If there is a query string...
             if (query != null && query.length() > 0) {
+                // A number is matched by its digits
+                final String text = NUMBER_TYPES.contains(property.type)
+                        ? String.format("cast(%s as string)", property.id)
+                        : property.id;
                 hql = session.createQuery(
                         String.format(
                                 "select distinct %s from %s where lower(%s) like :query order by %s",
                                 property.id,
                                 property.entityClass.getSimpleName(),
-                                property.id,
+                                text,
                                 property.id
                         )
                 );
@@ -449,7 +477,8 @@ public abstract class AbstractDaoRestServiceWithDTO<T,D,Q,K extends Serializable
                     required = true, example = "id")
             @PathParam("propertyId") final String propertyId,
             @Parameter(description = "Substring the returned values must contain. For a property with a fixed "
-                    + "value list the match is case-sensitive; otherwise it is applied case-insensitively in SQL.",
+                    + "value list the match is case-sensitive; otherwise it is applied case-insensitively in SQL. "
+                    + "A number is matched by its digits. Not accepted for a `TIMESTAMP` property.",
                     example = "127.")
             @QueryParam("q") final String query,
             @Parameter(description = "Maximum number of distinct values to return. Applied only to properties "
@@ -494,6 +523,14 @@ public abstract class AbstractDaoRestServiceWithDTO<T,D,Q,K extends Serializable
                     default:
                         return Response.noContent().build();
                 }
+            }
+
+            if (property.type == SearchPropertyType.TIMESTAMP && query != null && query.length() > 0) {
+                // The response gives a date as epoch milliseconds, and not as the text SQL would match
+                return Response.status(Status.BAD_REQUEST)
+                        .type(MediaType.TEXT_PLAIN)
+                        .entity("'q' does not apply to '" + propertyId + "', which is a timestamp.")
+                        .build();
             }
 
             switch(property.type) {

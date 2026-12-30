@@ -25,6 +25,7 @@
 	contentType="text/html"
 	session="true"
 	import="org.opennms.core.utils.WebSecurityUtils,
+		org.opennms.web.api.Authentication,
 		org.opennms.web.notification.*,
 		org.opennms.web.element.*,
 		org.opennms.web.event.*,
@@ -136,10 +137,7 @@
     <th class="col-md-1">Interface</th>
     <td class="col-md-2">
       <%if (nodeLabel!=null && notice.getIpAddress()!=null) { %>
-        <c:url var="interfaceLink" value="element/interface.jsp">
-          <c:param name="node" value="<%=String.valueOf(notice.getNodeId())%>"/>
-          <c:param name="intf" value="<%=notice.getIpAddress()%>"/>
-        </c:url>
+        <c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(notice.getNodeId()), notice.getIpAddress()) %>"/>
         <a href="${interfaceLink}"><%=notice.getIpAddress()%></a>
       <% } else if (notice.getIpAddress()!=null) { %>
         <%=notice.getIpAddress()%>
@@ -250,7 +248,7 @@
 
       <td>
         <% if (sentTo.getContactInfo()!=null && !"".equals(sentTo.getContactInfo().trim())) { %>
-          <%=sentTo.getContactInfo()%>
+          <%=WebSecurityUtils.sanitizeString(sentTo.getContactInfo())%>
         <% } else { %>
           &nbsp;
         <% } %>
@@ -260,7 +258,7 @@
   </table>
 </div>
 
-<% if (notice.getTimeReplied() == null) { %>
+<% if (notice.getTimeReplied() == null && (request.isUserInRole(Authentication.ROLE_ADMIN) || !request.isUserInRole(Authentication.ROLE_READONLY))) { %>
   <form class="mb-3" method="post" name="acknowledge" action="notification/acknowledge">
     <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
     <input type="hidden" name="notices" value="<%=notice.getId()%>"/>

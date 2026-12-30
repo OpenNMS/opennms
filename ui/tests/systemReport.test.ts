@@ -57,7 +57,7 @@ const mountPage = () =>
   mount(SystemReport, {
     global: {
       plugins: [createTestingPinia({ stubActions: false }), PrimeVue],
-      stubs: ['router-link', 'BreadCrumbs']
+      stubs: ['router-link']
     }
   })
 

@@ -32,7 +32,7 @@
 
 <div class="card-header">
 <span>
-  Application Memberships
+  Service Group Memberships
   <c:if test="${isAdmin == 'true'}">
     (<a href="<c:url value='admin/applications.htm?edit&ifserviceid=${service.id}'/>">Edit</a>)
   </c:if>
@@ -42,7 +42,7 @@
 <table class="table table-sm">
   <c:if test="${empty applications}">
     <tr>
-      <td>This service is not a member of any applications</td>
+      <td>This service is not a member of any service groups</td>
     </tr>
   </c:if>
   

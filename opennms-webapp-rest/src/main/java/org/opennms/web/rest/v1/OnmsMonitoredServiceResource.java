@@ -43,6 +43,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.dao.api.IpInterfaceDao;
 import org.opennms.netmgt.dao.api.MonitoredServiceDao;
 import org.opennms.netmgt.dao.api.NodeDao;
@@ -59,6 +60,7 @@ import org.opennms.netmgt.model.OnmsServiceType;
 import org.opennms.netmgt.model.events.EventBuilder;
 import org.opennms.netmgt.model.events.EventUtils;
 import org.opennms.netmgt.xml.event.Event;
+import org.opennms.web.rest.support.IpAddressParam;
 import org.opennms.web.rest.support.MultivaluedMapImpl;
 import org.opennms.web.api.RestUtils;
 import org.slf4j.Logger;
@@ -163,7 +165,7 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
                       </service>
                     </services>"""))
                     }),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, or the node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, no node matches `nodeCriteria`, or the node has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = {
@@ -173,13 +175,9 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
     })
     public OnmsMonitoredServiceList getServices(@Parameter(description = "Node identifier: either the database node id or `foreignSource:foreignId`. Both forms are accepted.", example = "Router-Requisition:node1")
                                                 @PathParam("nodeCriteria") String nodeCriteria,
-                                                @Parameter(description = "Literal IPv4 or IPv6 address of the interface.", example = "192.0.2.10")
+                                                @Parameter(description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.10")
                                                 @PathParam("ipAddress") String ipAddress) {
-        OnmsNode node = m_nodeDao.get(nodeCriteria);
-        if (node == null) {
-            throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
-        }
-        final OnmsIpInterface iface = node.getIpInterfaceByIpAddress(ipAddress);
+        final OnmsIpInterface iface = findIpInterface(m_nodeDao, nodeCriteria, ipAddress, Status.BAD_REQUEST);
         if (iface == null) {
             throw getException(Status.BAD_REQUEST, "IP Interface {} was not found on node {}.", ipAddress, nodeCriteria);
         }
@@ -236,7 +234,7 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
                       </serviceType>
                     </service>"""))
                     }),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, or the node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, no node matches `nodeCriteria`, or the node has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "IP Interface 192.0.2.99 was not found on node 258."))),
@@ -247,15 +245,11 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
     })
     public OnmsMonitoredService getService(@Parameter(description = "Node identifier: either the database node id or `foreignSource:foreignId`. Both forms are accepted.", example = "Router-Requisition:node1")
                                            @PathParam("nodeCriteria") String nodeCriteria,
-                                           @Parameter(description = "Literal IPv4 or IPv6 address of the interface.", example = "192.0.2.10")
+                                           @Parameter(description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.10")
                                            @PathParam("ipAddress") String ipAddress,
                                            @Parameter(description = "Service name, as it appears in `serviceType.name`.", example = "ICMP")
                                            @PathParam("service") String service) {
-        final OnmsNode node = m_nodeDao.get(nodeCriteria);
-        if (node == null) {
-            throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
-        }
-        final OnmsIpInterface iface = node.getIpInterfaceByIpAddress(ipAddress);
+        final OnmsIpInterface iface = findIpInterface(m_nodeDao, nodeCriteria, ipAddress, Status.BAD_REQUEST);
         if (iface == null) {
             throw getException(Status.BAD_REQUEST, "IP Interface {} was not found on node {}.", ipAddress, nodeCriteria);
         }
@@ -315,7 +309,7 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Created. `Location` points at the service, keyed by name."),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, or the node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, no node matches `nodeCriteria`, or the node has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = {
@@ -331,14 +325,12 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
     public Response addService(@Context final UriInfo uriInfo,
                                @Parameter(description = "Node identifier: either the database node id or `foreignSource:foreignId`. Both forms are accepted.", example = "Router-Requisition:node1")
                                @PathParam("nodeCriteria") final String nodeCriteria,
-                               @Parameter(description = "Literal IPv4 or IPv6 address of the interface.", example = "192.0.2.10")
+                               @Parameter(description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.10")
                                @PathParam("ipAddress") final String ipAddress, final OnmsMonitoredService service) {
         writeLock();
         
         try {
-            OnmsNode node = m_nodeDao.get(nodeCriteria);
-            if (node == null) throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
-            final OnmsIpInterface intf = node.getIpInterfaceByIpAddress(ipAddress);
+            final OnmsIpInterface intf = findIpInterface(m_nodeDao, nodeCriteria, ipAddress, Status.BAD_REQUEST);
             if (intf == null) throw getException(Status.BAD_REQUEST, "IP Interface {} was not found on node {}.", ipAddress, nodeCriteria);
             if (service == null) throw getException(Status.BAD_REQUEST, "Service object cannot be null");
             if (service.getServiceName() == null) throw getException(Status.BAD_REQUEST, "Service must have a name");
@@ -363,6 +355,7 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
             LOG.debug("addService: adding service {}", service);
             m_serviceDao.save(service);
             
+            final OnmsNode node = intf.getNode();
             Event e = EventUtils.createNodeGainedServiceEvent("ReST", node.getId(), intf.getIpAddress(), 
                     service.getServiceName(), node.getLabel(), node.getLabelSource(), node.getSysName(), node.getSysDescription());
             sendEvent(e);
@@ -413,7 +406,7 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "At least one field was written. No body."),
             @ApiResponse(responseCode = "304", description = "No key in the body resolved to a writable, unprotected property."),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, the node has no interface with that address, or the interface carries no service with that name.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, no node matches `nodeCriteria`, the node has no interface with that address, or the interface carries no service with that name.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "Monitored Service NOSUCH was not found on IP Interface 192.0.2.10 and node 258."))),
@@ -424,15 +417,13 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
     })
     public Response updateService(@Parameter(description = "Node identifier: either the database node id or `foreignSource:foreignId`. Both forms are accepted.", example = "Router-Requisition:node1")
                                   @PathParam("nodeCriteria") String nodeCriteria,
-                                  @Parameter(description = "Literal IPv4 or IPv6 address of the interface.", example = "192.0.2.10")
+                                  @Parameter(description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.10")
                                   @PathParam("ipAddress") String ipAddress,
                                   @Parameter(description = "Service name, as it appears in `serviceType.name`.", example = "ICMP")
                                   @PathParam("service") String serviceName, MultivaluedMapImpl params) {
         writeLock();
         try {
-            OnmsNode node = m_nodeDao.get(nodeCriteria);
-            if (node == null) throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
-            OnmsIpInterface intf = node.getIpInterfaceByIpAddress(ipAddress);
+            final OnmsIpInterface intf = findIpInterface(m_nodeDao, nodeCriteria, ipAddress, Status.BAD_REQUEST);
             if (intf == null) throw getException(Status.BAD_REQUEST, "IP Interface {} was not found on node {}.", ipAddress, nodeCriteria);
             OnmsMonitoredService service = intf.getMonitoredServiceByServiceType(serviceName);
             if (service == null) throw getException(Status.BAD_REQUEST, "Monitored Service {} was not found on IP Interface {} and node {}.", serviceName, ipAddress, nodeCriteria);
@@ -497,7 +488,7 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "202", description = "The delete request was published. No body. Completion is not confirmed."),
-            @ApiResponse(responseCode = "400", description = "No node matches `nodeCriteria`, or the node has no interface with that address.",
+            @ApiResponse(responseCode = "400", description = "The address is not a literal IPv4 or IPv6 address or its IPv6 scope id is not a numeric interface index, no node matches `nodeCriteria`, or the node has no interface with that address.",
                     content = @Content(mediaType = MediaType.TEXT_PLAIN,
                             schema = @Schema(type = "string"),
                             examples = @ExampleObject(value = "IP Interface 192.0.2.99 was not found on node 258."))),
@@ -512,22 +503,20 @@ public class OnmsMonitoredServiceResource extends OnmsRestService {
     })
     public Response deleteService(@Parameter(description = "Node identifier: either the database node id or `foreignSource:foreignId`. Both forms are accepted.", example = "Router-Requisition:node1")
                                   @PathParam("nodeCriteria") final String nodeCriteria,
-                                  @Parameter(description = "Literal IPv4 or IPv6 address of the interface.", example = "192.0.2.10")
+                                  @Parameter(description = IpAddressParam.PATH_DESCRIPTION, example = "192.0.2.10")
                                   @PathParam("ipAddress") final String ipAddress,
                                   @Parameter(description = "Service name, as it appears in `serviceType.name`.", example = "ICMP")
                                   @PathParam("service") final String serviceName) {
         writeLock();
         
         try {
-            OnmsNode node = m_nodeDao.get(nodeCriteria);
-            if (node == null) throw getException(Status.BAD_REQUEST, "Node {} was not found.", nodeCriteria);
-            OnmsIpInterface intf = node.getIpInterfaceByIpAddress(ipAddress);
+            final OnmsIpInterface intf = findIpInterface(m_nodeDao, nodeCriteria, ipAddress, Status.BAD_REQUEST);
             if (intf == null) throw getException(Status.BAD_REQUEST, "IP Interface {} was not found on node {}.", ipAddress, nodeCriteria);
             OnmsMonitoredService service = intf.getMonitoredServiceByServiceType(serviceName);
             if (service == null) throw getException(Status.CONFLICT, "Monitored Service {} was not found on IP Interface {} and node {}.", serviceName, ipAddress, nodeCriteria);
             LOG.debug("deleteService: deleting service {} from node {}", serviceName, nodeCriteria);
 
-            Event e = EventUtils.createDeleteServiceEvent("OpenNMS.REST", node.getId(), ipAddress, serviceName, -1L);
+            Event e = EventUtils.createDeleteServiceEvent("OpenNMS.REST", intf.getNodeId(), InetAddressUtils.str(intf.getIpAddress()), serviceName, -1L);
             sendEvent(e);
 
             return Response.accepted().build();

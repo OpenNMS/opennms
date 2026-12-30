@@ -834,9 +834,6 @@ else
 	# Java 9+, add required modules
 	JAVA_CMD=("${JAVA_CMD[@]}" $("${OPENNMS_HOME}/bin/_module_opts.sh"))
 
-	# extra options that aren't shared with Minion and Sentinel
-	JAVA_CMD+=("--add-exports" "org.apache.karaf.specs/org.apache.karaf.specs.locator=java.xml,ALL-UNNAMED")
-
 	# see NMS-12261 -- use backwards-compatible locale provider by default
 	JAVA_CMD+=("-Djava.locale.providers=CLDR,COMPAT")
 fi
@@ -904,6 +901,10 @@ fi
 # Fix for Attach API listener sometimes going AWOL
 if [ "$(echo "${ADDITIONAL_MANAGER_OPTIONS[@]}" | grep -c StartAttachListener)" -eq 0 ]; then
 	ADDITIONAL_MANAGER_OPTIONS+=("-XX:+StartAttachListener")
+fi
+
+if [ "$(echo "${ADDITIONAL_MANAGER_OPTIONS[@]}" | grep -c UseBASE64Intrinsics)" -eq 0 ]; then
+	ADDITIONAL_MANAGER_OPTIONS+=("-XX:-UseBASE64Intrinsics")
 fi
 
 if (( ${#ADDITIONAL_MANAGER_OPTIONS[@]} )); then

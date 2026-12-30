@@ -1,108 +1,136 @@
 <template>
-  <div class="onms-node-details">
-    <div class="onms-row">
-      <div class="onms-col-12">
-        <BreadCrumbs :items="items" />
-      </div>
-    </div>
-    <div class="header">
-      <div class="heading">
-        <h2>{{ heading }}</h2>
-      </div>
-      <div
-        v-if="pageState === 'node'"
-        class="header-controls"
+  <div
+    class="onms-node-details"
+    :class="{ 'onms-node-details--node': pageState === 'node' }"
+  >
+    <!--
+      Below this width the badges, menus and panels start to wrap into each other, so the page
+      keeps it and scrolls sideways instead.
+    -->
+    <div class="node-details-content">
+      <PageHeader
+        :title="heading"
+        :crumbs="crumbs"
       >
-        <OnmsSelectButton
-          v-model="activeTab"
-          :options="tabOptions"
-          option-label="label"
-          option-value="value"
-          aria-label="Node details view"
-          data-test="node-details-tab-select"
-        />
-      </div>
-    </div>
-    <p
-      v-if="pageState === 'resolving'"
-      data-test="node-details-resolving"
-    >
-      Looking up node {{ lookupValue }}…
-    </p>
-    <NodeLookupMessage
-      v-else-if="pageState === 'invalid' || pageState === 'notFound' || pageState === 'error'"
-      :state="pageState"
-      :value="lookupValue"
-      @retry="followRoute"
-    />
-    <template v-else>
-      <div
-        v-if="nodeLoaded"
-        class="onms-row"
-      >
-        <div class="onms-col-12">
-          <NodeDetailsHeader :node="nodeStore.node" />
-          <NodeDetailsLinks
-            :baseHref="baseHref"
-            :node="nodeStore.node"
-            :snmpPrimaryIpAddress="snmpPrimaryIpAddress"
-            :existsInRequisition="nodeStore.existsInRequisition"
-            :services="nodeStore.linkServices"
-            :triggerNodeInfo="onNodeInfo"
-            :data-requisition-checked="requisitionChecked || undefined"
+        <template
+          v-if="pageState === 'node'"
+          #controls
+        >
+          <OnmsSelectButton
+            v-model="activeTab"
+            :options="tabOptions"
+            option-label="label"
+            option-value="value"
+            aria-label="Node details view"
+            data-test="node-details-tab-select"
           />
-        </div>
-      </div>
-
-      <!--
-        KeepAlive so a tab mounts -- and its tables fetch -- only when first shown, then keeps its
-        paging and sorting when the user switches away and back. A hidden tab does not follow the
-        route (see useActiveNodeId): it refreshes for the node on screen when it is shown again.
-      -->
-      <KeepAlive>
-        <NodeDetailsMainTab
-          v-if="activeTab === 'main'"
-          :node="nodeStore.node"
-          :nodeLoaded="nodeLoaded"
-          :baseHref="baseHref"
-        />
-        <NodeDetailsAdditionalTab v-else-if="activeTab === 'additional'" />
-        <NodeDetailsNetworkTab v-else />
-      </KeepAlive>
-
-      <NodeDetailsDialog
-        :visible="dialogVisible"
-        :node="nodeStore.node"
-        @close="dialogVisible = false"
+        </template>
+      </PageHeader>
+      <p
+        v-if="pageState === 'resolving'"
+        data-test="node-details-resolving"
+      >
+        Looking up node {{ lookupValue }}…
+      </p>
+      <NodeLookupMessage
+        v-else-if="pageState === 'invalid' || pageState === 'notFound' || pageState === 'error'"
+        :state="pageState"
+        :value="lookupValue"
+        @retry="followRoute"
       />
-    </template>
+      <template v-else>
+        <div
+          v-if="nodeLoaded"
+          class="onms-row"
+        >
+          <DetailsSummaryRow class="onms-col-12">
+            <template #start>
+              <OnmsIconButton
+                :icon="systemInfoExpanded ? ExpandLess : ChevronRight"
+                :tooltip="systemInfoExpanded ? 'Hide node system info' : 'View node system info'"
+                :aria-expanded="String(systemInfoExpanded)"
+                :aria-controls="systemInfoExpanded ? 'node-system-info' : undefined"
+                data-test="node-system-info-toggle"
+                @click="nodeStore.setNodeSystemInfoExpanded(!systemInfoExpanded)"
+              />
+              <NodeDetailsHeader :node="nodeStore.node" />
+            </template>
+            <template #menus="{ availableWidth }">
+              <NodeDetailsLinks
+                :availableWidth="availableWidth"
+                :baseHref="baseHref"
+                :node="nodeStore.node"
+                :snmpPrimaryIpAddress="snmpPrimaryIpAddress"
+                :existsInRequisition="nodeStore.existsInRequisition"
+                :services="nodeStore.linkServices"
+                :triggerNodeInfo="onNodeInfo"
+                :data-requisition-checked="requisitionChecked || undefined"
+              />
+            </template>
+          </DetailsSummaryRow>
+        </div>
+        <!--
+          A row of its own under the badges, on every tab. Outside the grid above, whose row gap
+          would add to the badges' bottom margin.
+        -->
+        <NodeSystemInfoPanel
+          v-if="nodeLoaded && systemInfoExpanded"
+          id="node-system-info"
+          :node="nodeStore.node"
+        />
+
+        <!--
+          KeepAlive so a tab mounts -- and its tables fetch -- only when first shown, then keeps its
+          paging and sorting when the user switches away and back. A hidden tab does not follow the
+          route (see useActiveNodeId): it refreshes for the node on screen when it is shown again.
+        -->
+        <KeepAlive>
+          <NodeDetailsMonitoringTab
+            v-if="activeTab === 'monitoring'"
+            :node="nodeStore.node"
+            :nodeLoaded="nodeLoaded"
+            :baseHref="baseHref"
+          />
+          <NodeDetailsEventsTab v-else-if="activeTab === 'events'" />
+          <NodeDetailsNeighborsTab v-else />
+        </KeepAlive>
+
+        <NodeDetailsDialog
+          :visible="dialogVisible"
+          :node="nodeStore.node"
+          @close="dialogVisible = false"
+        />
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { OnmsSelectButton } from '@opennms/onms-ui'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
-import NodeDetailsAdditionalTab from '@/components/Nodes/NodeDetailsAdditionalTab.vue'
+import { OnmsIconButton, OnmsSelectButton } from '@opennms/onms-ui'
+import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
+import ExpandLess from '@opennms/onms-ui/icons/navigation/ExpandLess.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import DetailsSummaryRow from '@/components/Nodes/DetailsSummaryRow.vue'
 import NodeDetailsDialog from '@/components/Nodes/NodeDetailsDialog.vue'
-import NodeDetailsHeader from '@/components/Nodes/NodeDetailsHeader.vue'
-import NodeDetailsLinks from '@/components/Nodes/NodeDetailsLinks.vue'
-import NodeDetailsMainTab from '@/components/Nodes/NodeDetailsMainTab.vue'
-import NodeDetailsNetworkTab from '@/components/Nodes/NodeDetailsNetworkTab.vue'
+import NodeDetailsEventsTab from '@/components/Nodes/NodeDetails/NodeDetailsEventsTab.vue'
+import NodeDetailsHeader from '@/components/Nodes/NodeDetails/NodeDetailsHeader.vue'
+import NodeDetailsLinks from '@/components/Nodes/NodeDetails/NodeDetailsLinks.vue'
+import NodeDetailsMonitoringTab from '@/components/Nodes/NodeDetails/NodeDetailsMonitoringTab.vue'
+import NodeDetailsNeighborsTab from '@/components/Nodes/NodeDetails/NodeDetailsNeighborsTab.vue'
 import NodeLookupMessage from '@/components/Nodes/NodeLookupMessage.vue'
-import { nodeDetailsRoute, parseNodeRouteId } from '@/components/Nodes/nodeDetailsRoute'
-import API from '@/services'
+import NodeSystemInfoPanel from '@/components/Nodes/NodeDetails/NodeSystemInfoPanel.vue'
+import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
+import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import useRole from '@/composables/useRole'
+import usePageTitle from '@/composables/usePageTitle'
 import { useMenuStore } from '@/stores/menuStore'
 import { NodeDetailsTab, useNodeStore } from '@/stores/nodeStore'
-import { BreadCrumb, Node } from '@/types'
+import { Node, PageCrumb } from '@/types'
 
 const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
 const { provisionRole } = useRole()
-const route = useRoute()
-const router = useRouter()
 
 const props = defineProps({
   id: {
@@ -113,9 +141,9 @@ const props = defineProps({
 const baseHref = computed<string>(() => menuStore.mainMenu.baseHref)
 
 const tabOptions: { label: string, value: NodeDetailsTab }[] = [
-  { label: 'Main', value: 'main' },
-  { label: 'Additional', value: 'additional' },
-  { label: 'Network', value: 'network' }
+  { label: 'Monitoring', value: 'monitoring' },
+  { label: 'Events', value: 'events' },
+  { label: 'Neighbors', value: 'neighbors' }
 ]
 
 const activeTab = computed<NodeDetailsTab>({
@@ -141,38 +169,9 @@ const nodeLoaded = computed<boolean>(() => nodeStore.nodeLoaded)
 // table holds only whatever page it is showing.
 const snmpPrimaryIpAddress = computed<string | undefined>(() => nodeStore.snmpPrimaryIpAddress)
 
-type PageState = 'node' | 'resolving' | 'invalid' | 'notFound' | 'error'
-
-// The tabs read route.params.id themselves (useActiveNodeId), so they mount only once the route
-// holds a canonical node id; a foreign id is resolved and replaced first.
-const resolveState = ref<'resolving' | 'notFound' | 'error' | null>(null)
-const routeId = computed(() => parseNodeRouteId(props.id ?? ''))
-const lookupValue = computed(() => (routeId.value.kind === 'numeric' ? routeId.value.id : routeId.value.value))
-
-const pageState = computed<PageState>(() => {
-  const rid = routeId.value
-  if (rid.kind === 'invalid') {
-    return 'invalid'
-  }
-  if (rid.kind === 'foreign' || rid.id !== props.id) {
-    return resolveState.value ?? 'resolving'
-  }
-  if (nodeStore.nodeLoadError === 'notFound') {
-    return 'notFound'
-  }
-  return nodeStore.nodeLoadError === 'failed' ? 'error' : 'node'
-})
-
-const heading = computed<string>(() =>
-  pageState.value === 'node' ? `Node Details for ${nodeStore.node?.label ?? ''}`.trimEnd() : 'Node Details')
-
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
-
-const items = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-  { label: 'Nodes', to: '/nodes' },
-  { label: 'Node Details', to: '#', position: 'last' }
-])
+// The System Information panel, opened from the expander before the badges. In the store, so it
+// stays open from one node to the next.
+const systemInfoExpanded = computed<boolean>(() => nodeStore.nodeSystemInfoExpanded)
 
 const fetchNode = async (id: string) => {
   nodeStore.getNodeSnmpPrimaryInterface(id)
@@ -182,43 +181,34 @@ const fetchNode = async (id: string) => {
   await nodeStore.getNodeById({ id } as Node)
 }
 
-// Canonical numeric id: load. Anything else: replace the route with the canonical id (keeping the
-// query) and let this watcher run again for it.
-let resolveRequest = 0
-const followRoute = async () => {
-  const rid = routeId.value
-  const request = ++resolveRequest
-  resolveState.value = null
+// The tabs read route.params.id themselves (useActiveNodeId), so they mount only once the route
+// holds a canonical node id; a foreign id is resolved and replaced first.
+const { lookupValue, pageState, followRoute } = useNodeRouteResolution(() => props.id ?? '', nodeDetailsRoute, fetchNode)
 
-  if (rid.kind === 'invalid') {
-    return
-  }
-  if (rid.kind === 'numeric') {
-    if (rid.id !== props.id) {
-      router.replace({ ...nodeDetailsRoute(rid.id), query: route.query })
-      return
-    }
-    await fetchNode(rid.id)
-    return
+// Only the route's own node: on a move to another node the store still holds the last one until the fetch lands.
+// The store starts with an empty node object, so the label is what says the fetch has landed.
+const loadedNode = computed(() => {
+  const node = nodeStore.node
+
+  return pageState.value === 'node' && node?.label && String(node.id) === props.id ? node : undefined
+})
+
+usePageTitle(() => loadedNode.value?.label ?? null)
+
+const heading = computed<string>(() => {
+  if (pageState.value !== 'node') {
+    return 'Node Details'
   }
 
-  resolveState.value = 'resolving'
-  const result = await API.resolveNodeId(rid.value)
-  if (request !== resolveRequest) {
-    return
-  }
-  if (!result.success) {
-    resolveState.value = 'error'
-  } else if (result.payload === null || result.payload === undefined) {
-    resolveState.value = 'notFound'
-  } else {
-    router.replace({ ...nodeDetailsRoute(result.payload), query: route.query })
-  }
-}
+  const node = loadedNode.value
 
-// Immediate, so the fetch starts (and the store clears an earlier visit's failure) before the
-// first render.
-watch(() => props.id, followRoute, { immediate: true })
+  return node ? `Node Details for ${node.label} (ID: ${node.id})` : 'Node Details for'
+})
+
+const crumbs = computed<PageCrumb[]>(() => [
+  { label: 'Nodes', to: '/nodes' },
+  { label: loadedNode.value?.label ?? 'Node Details' }
+])
 
 // Whether the requisition check has answered for this node, so the links row's Edit in Requisition
 // action is final. On the links row as data-requisition-checked: the smoke tests wait for it
@@ -242,20 +232,23 @@ watch(
 
 <style lang="scss" scoped>
 .onms-node-details {
-  padding: 1.5em;
+  // Scrolls sideways below the content's minimum width (the page itself cannot: <html> hides its
+  // horizontal overflow).
+  overflow-x: auto;
 
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.25em;
-    padding: 0;
+  // A scroll container clips in both directions, though, and the link menus' dropdowns are not
+  // teleported out of it, so a short tab (an empty Neighbors tab, say) leaves room for the deepest
+  // of them -- the hamburger list with one submenu open -- below the header. Only while a node is
+  // shown: the lookup and error messages have no menus. Remove this if OnmsMenubar gets an
+  // appendTo (teleported dropdowns).
+  &.onms-node-details--node {
+    min-height: 36rem;
+  }
 
-    .header-controls {
-      display: flex;
-      align-items: center;
-      gap: 0.75em;
-    }
+  .node-details-content {
+    box-sizing: border-box;
+    min-width: 1200px;
+    padding: 1.25rem;
   }
 }
 </style>

@@ -25,40 +25,58 @@ License.
   carries the graph's own title, the window, and links to the resource, its parent
   and the single-graph detail page; the body is the prefabricated graph, or a
   placeholder when the server says the entry cannot be drawn. An ad-hoc entry links
-  to the builder instead and is drawn from its stored builder state.
+  to the builder instead and is drawn from its stored builder state. A flow entry links
+  to the Flow Graphs page and is drawn from its stored selection.
 -->
 <template>
-  <div class="gc-cell" data-test="gc-cell">
+  <div class="gc-cell" data-test="gc-cell" :data-pdf-caption="pdfCaption">
     <div class="gc-cell__header">
-      <div class="gc-cell__title-block">
+      <div class="gc-cell__info">
         <div class="gc-cell__title" data-test="gc-title">{{ heading }}</div>
         <div class="gc-cell__window" data-test="gc-window">
           From {{ formatGraphInstant(graph.start) }} to {{ formatGraphInstant(graph.end) }}
         </div>
-      </div>
-      <div class="gc-cell__resource">
-        <template v-if="graph.resource?.parent">
+        <div v-if="graph.resource?.parent">
           <span class="gc-cell__type">{{ graph.resource.parent.typeLabel ?? 'Parent' }}:</span>
           <ResourceLink :resource="graph.resource.parent" data-test="gc-parent" />
-        </template>
-        <template v-if="graph.resource">
+        </div>
+        <div v-if="graph.resource">
           <span class="gc-cell__type">{{ graph.resource.typeLabel ?? 'Resource' }}:</span>
           <ResourceLink :resource="graph.resource" data-test="gc-resource" />
-        </template>
-        <router-link
-          v-if="detailRoute"
-          :to="detailRoute"
-          target="_blank"
-          class="gc-cell__detail"
-          data-test="gc-detail"
-        >Detail</router-link>
-        <router-link
-          v-if="builderRoute"
-          :to="builderRoute"
-          target="_blank"
-          class="gc-cell__detail"
-          data-test="gc-builder"
-        >Open in the builder</router-link>
+        </div>
+        <div v-if="flowInterface" data-test="gc-flow-interface">
+          <span class="gc-cell__type">Interface:</span>{{ flowInterface }}
+        </div>
+      </div>
+      <div class="gc-cell__actions">
+        <OnmsIconButton
+          v-if="prefab"
+          variant="outlined"
+          :icon="DownloadFile"
+          iconSize="1rem"
+          tooltip="Download this graph's data as CSV"
+          tooltipPosition="left"
+          :disabled="!graphRef?.hasData"
+          data-test="gc-csv"
+          @click="graphRef?.downloadCsv()"
+        />
+        <router-link v-if="detailRoute" :to="detailRoute" target="_blank" data-test="gc-detail">
+          <OnmsButton
+            v-onms-tooltip.top="'Open this graph on its own page in a new tab'"
+            variant="outlined"
+            label="Detail"
+          />
+        </router-link>
+        <router-link v-if="builderRoute" :to="builderRoute" target="_blank" data-test="gc-builder">
+          <OnmsButton variant="outlined" label="Open in the builder" />
+        </router-link>
+        <router-link v-if="flowRoute" :to="flowRoute" target="_blank" data-test="gc-flow-graphs">
+          <OnmsButton
+            v-onms-tooltip.top="'Open this selection on the Flow Graphs page, with its summary table, in a new tab'"
+            variant="outlined"
+            label="Open in Flow Graphs"
+          />
+        </router-link>
       </div>
     </div>
 
@@ -70,14 +88,25 @@ License.
         :end="graph.end"
       />
     </div>
+    <div v-else-if="flow" class="gc-cell__graph">
+      <FlowCollectionGraph
+        :canvasId="canvasId"
+        :flowState="flow.flowState"
+        :nodeId="flow.nodeId"
+        :start="graph.start"
+        :end="graph.end"
+      />
+    </div>
     <div v-else-if="prefab" class="gc-cell__graph">
       <Graph
+        ref="graphRef"
         :canvasId="canvasId"
         :definition="prefab.graphtype"
         :resourceId="prefab.resource.id"
         :time="time"
         :label="prefab.resource.label"
         :isSingleGraph="true"
+        :showActions="false"
       />
     </div>
     <div v-else class="gc-cell__placeholder" role="note" data-test="gc-placeholder">
@@ -88,12 +117,18 @@ License.
 </template>
 
 <script setup lang="ts">
-import { computed, h } from 'vue'
+import { computed, h, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { OnmsButton, OnmsIconButton } from '@opennms/onms-ui'
+import DownloadFile from '@opennms/onms-ui/icons/action/DownloadFile.vue'
 import Graph from '@/components/Resources/Graph.vue'
+import { singleGraphLocation } from '@/lib/resourceGraphLinks'
 import { GraphCollectionResource, ResolvedGraphCollectionGraph } from '@/types/graphCollection'
 import AdhocCollectionGraph from './AdhocCollectionGraph.vue'
 import { adhocBuilderRoute, adhocStateTitle } from './adhocCollectionState'
+import FlowCollectionGraph from './FlowCollectionGraph.vue'
+import { decodeFlowState, flowGraphsRoute, flowStateTitle } from './flowCollectionState'
+import { ALL_INTERFACES } from '@/lib/flowGraphs'
 import { formatGraphInstant, graphTimeFor, legacyHref, spaRouteForLegacyLink } from './graphCollectionTime'
 
 const props = defineProps<{
@@ -102,8 +137,8 @@ const props = defineProps<{
   canvasId: string
 }>()
 
-// The resource's label, linked the way the legacy view did it: to the node page when the
-// resource is a node, to the legacy page the server names otherwise, or not at all.
+// The resource's label, linked to the page the server names: through the router when that page is
+// in this app (a node, an IP interface), as a plain link to a legacy page otherwise, or not at all.
 const ResourceLink = (p: { resource: GraphCollectionResource }, { attrs }: { attrs: Record<string, unknown> }) => {
   const link = p.resource.link
   if (!link) {
@@ -119,34 +154,72 @@ const ResourceLink = (p: { resource: GraphCollectionResource }, { attrs }: { att
 ResourceLink.props = ['resource']
 
 const isAdhoc = computed(() => props.graph.kind === 'adhoc')
+const isFlow = computed(() => props.graph.kind === 'flow')
 
-const heading = computed(() =>
-  props.graph.title || props.graph.prefabGraphTitle ||
-  (isAdhoc.value ? adhocStateTitle(props.graph.adhocState) || 'Custom performance graph' : props.graph.graphtype))
+const graphRef = ref<{ downloadCsv: () => void, hasData: boolean } | null>(null)
+
+const heading = computed(() => {
+  if (props.graph.title || props.graph.prefabGraphTitle) {
+    return props.graph.title || props.graph.prefabGraphTitle
+  }
+  if (isAdhoc.value) {
+    return adhocStateTitle(props.graph.adhocState) || 'Custom performance graph'
+  }
+  return isFlow.value ? flowStateTitle(props.graph.flowState) || 'Flow graph' : props.graph.graphtype
+})
+
+// The cell does not load the interfaces of the node, so it has the ifIndex only. The default
+// title of a flow entry has the name of the interface.
+const flowInterface = computed(() => {
+  const ifIndex = isFlow.value ? decodeFlowState(props.graph.flowState)?.state.ifIndex : undefined
+  return ifIndex === undefined || ifIndex === ALL_INTERFACES ? '' : `ifIndex ${ifIndex}`
+})
 
 const time = computed(() => graphTimeFor(props.graph.start, props.graph.end))
+
+// the cell header as plain text, which the collection's PDF export prints above the graph
+const pdfCaption = computed(() => {
+  const resource = props.graph.resource
+  const resourceLine = [resource?.parent, resource]
+    .filter((r): r is GraphCollectionResource => !!r)
+    .map(r => `${r.typeLabel ?? 'Resource'}: ${r.label}`)
+    .join('    ')
+  return [
+    heading.value,
+    `From ${formatGraphInstant(props.graph.start)} to ${formatGraphInstant(props.graph.end)}`,
+    [resourceLine, flowInterface.value && `Interface: ${flowInterface.value}`].filter(Boolean).join('    ')
+  ].filter(Boolean).join('\n')
+})
 
 /** The stored builder state of a drawable ad-hoc entry, or null. */
 const adhoc = computed(() => (isAdhoc.value && props.graph.valid && props.graph.adhocState) || null)
 
+/** What a drawable flow entry needs, or null. */
+const flow = computed(() => {
+  const { flowState, flowNodeId, valid } = props.graph
+  return isFlow.value && valid && flowState && typeof flowNodeId === 'number' ? { flowState, nodeId: flowNodeId } : null
+})
+
 /** What a drawable prefab entry needs, or null. */
 const prefab = computed(() => {
   const { resource, graphtype, valid } = props.graph
-  return !isAdhoc.value && valid && resource && graphtype ? { resource, graphtype } : null
+  return !isAdhoc.value && !isFlow.value && valid && resource && graphtype ? { resource, graphtype } : null
 })
+
+// The Flow Graphs page opens the stored selection on this very window, so what it shows matches the cell.
+const flowRoute = computed(() => (flow.value ? flowGraphsRoute(flow.value.nodeId, flow.value.flowState, time.value) : null))
 
 // The builder opens the stored state on this very window, so what it shows matches the cell.
 const builderRoute = computed(() => (isAdhoc.value && props.graph.adhocState ? adhocBuilderRoute(props.graph.adhocState, time.value) : null))
 
 // The single-graph page: one prefabricated graph for one resource (NMS-15711), not every graph of
-// the resource. Resource labels can hold slashes, so the segments are encoded by hand.
+// the resource.
 const detailRoute = computed(() => {
   if (!prefab.value) {
     return null
   }
   const { resource, graphtype } = prefab.value
-  const segments = [resource.label, graphtype, resource.id].map(encodeURIComponent)
-  return { path: `/resource-graphs/graphs/${segments.join('/')}` }
+  return singleGraphLocation(resource.label, graphtype, resource.id)
 })
 </script>
 
@@ -178,21 +251,24 @@ const detailRoute = computed(() => {
     color: var(--p-text-muted-color);
   }
 
-  &__resource {
-    display: grid;
-    grid-template-columns: auto auto;
-    column-gap: 0.4rem;
-    align-content: start;
-    text-align: right;
+  &__info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    flex-shrink: 0;
   }
 
   &__type {
     color: var(--p-text-muted-color);
-  }
-
-  &__detail {
-    grid-column: 1 / -1;
+    margin-right: 0.4rem;
   }
 
   &__graph {

@@ -78,41 +78,47 @@ describe('outageService', () => {
     // As v1 outages/forNode did: lost in the last week or still open, no perspective outages,
     // newest first.
     it('asks v2 for the node\'s recent outages, newest first, with the caller\'s paging', async () => {
-      await getNodeOutages('42', { limit: 5, offset: 10 })
+      await getNodeOutages({ nodeId: '42' }, { limit: 5, offset: 10 })
 
       expect(requestedUrl()).toBe(`/outages?orderBy=id&order=desc&limit=5&offset=10&_s=node.id==42;(${RECENT})`)
     })
 
     // A + in the query is read back as a space and the date then fails to parse.
     it('writes the window\'s start with a -0000 offset, never + or Z', async () => {
-      await getNodeOutages('42')
+      await getNodeOutages({ nodeId: '42' })
 
       expect(requestedUrl()).toContain('ifLostService=gt=2026-09-25T12:00:00.000-0000')
       expect(requestedUrl()).not.toMatch(/\+|\dZ/)
     })
 
     it('takes a different window', async () => {
-      await getNodeOutages('42', undefined, 24 * 60 * 60 * 1000)
+      await getNodeOutages({ nodeId: '42' }, undefined, 24 * 60 * 60 * 1000)
 
       expect(requestedUrl()).toContain('ifLostService=gt=2026-10-01T12:00:00.000-0000')
     })
 
     it('lets the caller override the sort', async () => {
-      await getNodeOutages('42', { orderBy: 'ifLostService', order: SORT.ASCENDING })
+      await getNodeOutages({ nodeId: '42' }, { orderBy: 'ifLostService', order: SORT.ASCENDING })
 
       expect(requestedUrl()).toContain('orderBy=ifLostService&order=asc')
     })
 
     it('applies the caller\'s FIQL within the node\'s recent outages', async () => {
-      await getNodeOutages('42', { _s: 'serviceType.name==ICMP,serviceType.name==SNMP' })
+      await getNodeOutages({ nodeId: '42' }, { _s: 'serviceType.name==ICMP,serviceType.name==SNMP' })
 
       expect(requestedUrl()).toContain(`_s=node.id==42;(${RECENT};(serviceType.name==ICMP,serviceType.name==SNMP))`)
+    })
+
+    it('limits the outages to one interface by its stored address', async () => {
+      await getNodeOutages({ nodeId: '42', ipAddress: 'fe80::1%5' })
+
+      expect(requestedUrl()).toContain(`_s=node.id==42;ipInterface.ipAddress==fe80%253A%253A1%25255;(${RECENT})`)
     })
 
     it('answers false when the request fails', async () => {
       vi.mocked(v2.get).mockRejectedValue(new Error('boom'))
 
-      expect(await getNodeOutages('42')).toBe(false)
+      expect(await getNodeOutages({ nodeId: '42' })).toBe(false)
     })
   })
 

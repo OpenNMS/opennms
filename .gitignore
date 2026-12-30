@@ -44,6 +44,11 @@ ui/src/menu/node_modules/
 ui/node_modules/
 ui/packages/*/node_modules/
 ui/packages/onms-ui-example-plugin/dist/
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/.auth/
 ui/package-lock.json
 ui/devConfig.ts
 # Vite local env overrides (.env.local, .env.development.local, ...)

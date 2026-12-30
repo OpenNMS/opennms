@@ -245,7 +245,14 @@ License.
         <div v-if="nodeLoading" class="ti-empty">Loading node…</div>
         <template v-else-if="nodeDetail">
           <div class="ti-node-header">
-            <span class="ti-severity-dot" :style="{ background: severityColor(nodeSeverity) }" />
+            <!-- Nothing for a node with no alarms: an icon there reads as a message. -->
+            <SeverityIcon
+              v-if="nodeSeverity"
+              :severity="nodeSeverity"
+              size="small"
+              :label="nodeSeverityHintFor(nodeSeverity)"
+              :title="nodeSeverityHintFor(nodeSeverity)"
+            />
             <span class="ti-node-label">{{ nodeDetail.label }}</span>
           </div>
           <h4 class="ti-section-title">Node Details</h4>
@@ -446,9 +453,10 @@ License.
 import { computed, ref, watch } from 'vue'
 import { OnmsButton, OnmsCard, OnmsColorPicker, OnmsInputNumber, OnmsInputText, OnmsToggleSwitch } from '@opennms/onms-ui'
 import { useTopologyStore } from '@/stores/topologyStore'
-import { nodeDetailsRoute } from '@/components/Nodes/nodeDetailsRoute'
-import { isLabelId, isShapeId, nodeIdFromPlacedId } from '@/components/Topology/nodeIds'
-import { severityColor } from '@/components/Topology/severity'
+import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import { isLabelId, isShapeId, nodeIdFromPlacedId } from '@/lib/topology/nodeIds'
+import SeverityIcon from '@/components/Common/SeverityIcon.vue'
+import { nodeSeverityHintFor } from '@/components/Topology/severity'
 import TopologyInfoTip from '@/components/Topology/TopologyInfoTip.vue'
 import TopologyLocationMap from '@/components/Topology/TopologyLocationMap.vue'
 import {
@@ -462,7 +470,7 @@ import {
   powerStateColor,
   powerStateForIconKey,
   powerStateLabel
-} from '@/components/Topology/deviceIcons'
+} from '@/lib/topology/deviceIcons'
 import { getNodeById } from '@/services/nodeService'
 import {
   getEdgeInfoPanel,
@@ -478,7 +486,7 @@ import {
 import DOMPurify from 'dompurify'
 import type { Node } from '@/types'
 import type { CanvasLinkBinding, DiscoveredNeighbor } from '@/types/topology'
-import { assetLocation, type GeoPoint } from '@/components/Topology/geo'
+import { assetLocation, type GeoPoint } from '@/lib/topology/geo'
 
 
 /** Minimal read/write surface the canvas exposes (via defineExpose). */
@@ -1150,14 +1158,6 @@ const linkLabel = computed<string>({
   margin-right: 0.35rem;
   /* Tokenized: a black hairline is invisible against a dark surface, and this
      token carries rgba(255, 255, 255, 0.24) in the dark theme. */
-  border: 1px solid var(--onms-border-on-surface);
-}
-
-.ti-severity-dot {
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 50%;
-  flex: 0 0 auto;
   border: 1px solid var(--onms-border-on-surface);
 }
 

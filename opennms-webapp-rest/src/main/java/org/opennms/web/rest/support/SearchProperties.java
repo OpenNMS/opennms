@@ -194,7 +194,7 @@ public abstract class SearchProperties {
 		new SearchProperty(OnmsAssetRecord.class, "vendorAssetNumber", "Vendor Asset Number", STRING),
 		new SearchProperty(OnmsAssetRecord.class, "vendorFax", "Vendor Fax", STRING),
 		new SearchProperty(OnmsAssetRecord.class, "vendorPhone", "Vendor Phone", STRING),
-		new SearchProperty(OnmsAssetRecord.class, "geolocation.zip", "ZIP or Postal Code", STRING)
+		new SearchProperty(OnmsAssetRecord.class, "geolocation.zip", "Postal Code", STRING)
 	));
 
 	static final SortedSet<SearchProperty> CATEGORY_PROPERTIES = new TreeSet<>(Arrays.asList(
@@ -288,8 +288,8 @@ public abstract class SearchProperties {
 
 	static final SortedSet<SearchProperty> IP_INTERFACE_PROPERTIES = new TreeSet<>(Arrays.asList(
 		new SearchProperty(OnmsIpInterface.class, "id", "ID", INTEGER),
-		new SearchProperty(OnmsIpInterface.class, "ipAddress", "IP Address", IP_ADDRESS),
-		new SearchProperty(OnmsIpInterface.class, "netMask", "Network Mask", IP_ADDRESS),
+		new SearchPropertyBuilder().entityClass(OnmsIpInterface.class).id("ipAddress").name("IP Address").type(IP_ADDRESS).iplike(true).build(),
+		new SearchPropertyBuilder().entityClass(OnmsIpInterface.class).id("netMask").name("Network Mask").type(IP_ADDRESS).iplike(true).build(),
 		new SearchProperty(OnmsIpInterface.class, "ipHostName", "Hostname", STRING),
 		new SearchProperty(OnmsIpInterface.class, "ipLastCapsdPoll", "Last Provisioning Scan", TIMESTAMP),
 		new SearchProperty(OnmsIpInterface.class, "isManaged", "Management Status", STRING),
@@ -306,7 +306,7 @@ public abstract class SearchProperties {
 		new SearchProperty(OnmsMonitoringLocation.class, "latitude", "Latitude", FLOAT),
 		new SearchProperty(OnmsMonitoringLocation.class, "longitude", "Longitude", FLOAT),
 		new SearchProperty(OnmsMonitoringLocation.class, "monitoringArea", "Monitoring Area", STRING),
-		new SearchProperty(OnmsMonitoringLocation.class, "priority", "UI Priority", INTEGER)
+		new SearchProperty(OnmsMonitoringLocation.class, "priority", "UI Priority", LONG)
 	));
 
 	static final SortedSet<SearchProperty> MINION_PROPERTIES = new TreeSet<>(Arrays.asList(
@@ -404,6 +404,8 @@ public abstract class SearchProperties {
 	public static final Set<SearchProperty> MINION_SERVICE_PROPERTIES = new LinkedHashSet<>();
 	public static final Set<SearchProperty> LOCATION_SERVICE_PROPERTIES = new LinkedHashSet<>();
 	public static final Set<SearchProperty> NODE_SERVICE_PROPERTIES = new LinkedHashSet<>();
+	public static final Set<SearchProperty> NODE_IP_INTERFACE_SERVICE_PROPERTIES = new LinkedHashSet<>();
+	public static final Set<SearchProperty> NODE_SNMP_INTERFACE_SERVICE_PROPERTIES = new LinkedHashSet<>();
 	public static final Set<SearchProperty> NOTIFICATION_SERVICE_PROPERTIES = new LinkedHashSet<>();
 	public static final Set<SearchProperty> OUTAGE_SERVICE_PROPERTIES = new LinkedHashSet<>();
 
@@ -436,10 +438,7 @@ public abstract class SearchProperties {
 			p.type,
 			// Don't apply DEFAULT_ORDER_BY to properties that are explicitly ORDER_BY==false.
 			p.orderBy && orderBy,
-			// IPLIKE queries are only valid on root aliases
-			// so always reset this value to 'false' when adding
-			// prefixes
-			SearchProperty.DEFAULT_IPLIKE,
+			p.iplike,
 			p.values
 		); }).collect(Collectors.toSet()));
 	}
@@ -460,10 +459,7 @@ public abstract class SearchProperties {
 			p.name,
 			p.type,
 			SearchProperty.DEFAULT_ORDER_BY,
-			// IPLIKE queries are only valid on root aliases
-			// so always reset this value to 'false' when adding
-			// prefixes
-			SearchProperty.DEFAULT_IPLIKE,
+			p.iplike,
 			p.values
 		); }).collect(Collectors.toSet());
 	}
@@ -530,6 +526,16 @@ public abstract class SearchProperties {
 		SNMP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.location, "Location", LOCATION_PROPERTIES));
 
 		// Root prefix
+		NODE_IP_INTERFACE_SERVICE_PROPERTIES.addAll(IP_INTERFACE_PROPERTIES);
+		// A node's IP interfaces are queried with distinct(), which can't order by a joined property (NMS-7830)
+		NODE_IP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.node, "Node", NODE_PROPERTIES, false));
+		NODE_IP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.snmpInterface, "SNMP Interface", SNMP_INTERFACE_PROPERTIES, false));
+		NODE_IP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.assetRecord, "Asset", ASSET_RECORD_PROPERTIES, false));
+		NODE_IP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.category, "Category", CATEGORY_PROPERTIES, false));
+		NODE_IP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.location, "Location", LOCATION_PROPERTIES, false));
+		NODE_IP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.serviceType, "Service", SERVICE_TYPE_PROPERTIES, false));
+
+		// Root prefix
 		MINION_SERVICE_PROPERTIES.addAll(MINION_PROPERTIES);
 
 		// Root prefix
@@ -555,6 +561,15 @@ public abstract class SearchProperties {
 		SearchProperty topologyProp = new SearchProperty(null, "topology", "Topology (CDP/LLDP)", STRING);
 		topologyProp.orderBy = false;
 		NODE_SERVICE_PROPERTIES.add(topologyProp);
+
+		// Root prefix
+		NODE_SNMP_INTERFACE_SERVICE_PROPERTIES.addAll(SNMP_INTERFACE_PROPERTIES);
+		NODE_SNMP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.node, "Node", NODE_PROPERTIES));
+		// The IP interfaces are filtered in a subquery and not joined, so ordering by them is not supported.
+		NODE_SNMP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.ipInterface, "IP Interface", IP_INTERFACE_PROPERTIES, false));
+		NODE_SNMP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.assetRecord, "Asset", ASSET_RECORD_PROPERTIES));
+		NODE_SNMP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.category, "Category", CATEGORY_PROPERTIES, false));
+		NODE_SNMP_INTERFACE_SERVICE_PROPERTIES.addAll(withAliasPrefix(Aliases.location, "Location", LOCATION_PROPERTIES));
 
 		// Root prefix
 		NOTIFICATION_SERVICE_PROPERTIES.addAll(NOTIFICATION_PROPERTIES);

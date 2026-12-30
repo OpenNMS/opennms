@@ -10,14 +10,25 @@
         <span class="label">{{ field.label }}</span>
       </div>
       <div class="onms-col-8">
-        <span>{{ field.text }}</span>
+        <span>
+          <RouterLink
+            v-if="field.to"
+            :to="field.to"
+          >{{ field.text }}</RouterLink>
+          <a
+            v-else-if="field.href"
+            :href="field.href"
+          >{{ field.text }}</a>
+          <template v-else>{{ field.text }}</template>
+        </span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { NodeDetailsField } from './nodeEnlinkdFields'
+import { RouterLink } from 'vue-router'
+import { NodeDetailsField } from './nodeDetailsField'
 
 // Label/value rows for a Node Details panel, laid out as the node info dialog's are.
 defineProps<{

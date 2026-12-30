@@ -24,6 +24,12 @@ This returns only results that do not satisfy the `IPLIKE` function.
 To negate this search, prefix the input text with an exclamation mark (`!`).
 This returns only results that do not contain the provided input text.
 
+| Alarm UEI Contains
+| Performs a `substring` filter on the alarm UEI.
+The search is case-insensitive.
+You can use an underscore (`_`) as a single-character wildcard, or a percent character (`%`) as a multiple-character wildcard.
+To match one of these characters literally, put a backslash (`+\+`) in front of it.
+
 | Severity
 | Filters alarms based on their severity.
 This option is a multi-select checkbox. +

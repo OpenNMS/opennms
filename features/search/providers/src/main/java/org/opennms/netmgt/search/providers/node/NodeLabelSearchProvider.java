@@ -28,7 +28,9 @@
 
 package org.opennms.netmgt.search.providers.node;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -48,6 +50,7 @@ import org.opennms.netmgt.search.api.SearchResult;
 import org.opennms.netmgt.search.api.SearchResultItem;
 import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.providers.SearchResultItemBuilder;
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 
 import com.google.common.collect.Lists;
 
@@ -69,39 +72,53 @@ public class NodeLabelSearchProvider implements SearchProvider {
     @Override
     public SearchResult query(final SearchQuery query) {
         final String input = query.getInput();
-        final List<Restriction> restrictions = Lists.newArrayList(
-                Restrictions.ilike("label", QueryUtils.ilike(input)),
-                Restrictions.eq("foreignSource", input),
-                Restrictions.eq("foreignId", input)
-        );
+        final List<String> tokens = query.getTokens();
+        final List<Restriction> identifiers = Lists.newArrayList(Restrictions.eq("foreignId", input));
         // Try if input could be an id
         try {
             int nodeId = Integer.parseInt(input);
-            restrictions.add(Restrictions.eq("id", nodeId));
+            identifiers.add(Restrictions.eq("id", nodeId));
         } catch (NumberFormatException ex) {
             // expected, we ignore it
         }
+        final List<Restriction> restrictions = Lists.newArrayList(
+                TokenRestrictions.ilikeAll("label", tokens),
+                Restrictions.eq("foreignSource", input)
+        );
+        restrictions.addAll(identifiers);
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
                 .or(restrictions.toArray(new Restriction[restrictions.size()]))
                 .distinct();
         final int totalCount = nodeDao.countMatching(criteriaBuilder.toCriteria());
         final Criteria criteria = criteriaBuilder.orderBy("label").limit(query.getMaxResults()).toCriteria();
-        final List<OnmsNode> matchingNodes = nodeDao.findMatching(criteria);
-        final List<SearchResultItem> searchResultItems = matchingNodes.stream().map(node -> {
+        final Map<Integer, OnmsNode> matchingNodes = new LinkedHashMap<>();
+        if (totalCount > query.getMaxResults()) {
+            // The best matches may not be among the first by label, so fetch the nodes with a matching ID
+            // and the labels starting with the input first
+            nodeDao.findMatching(new CriteriaBuilder(OnmsNode.class)
+                    .or(identifiers.toArray(new Restriction[identifiers.size()]))
+                    .orderBy("label").limit(query.getMaxResults()).toCriteria())
+                    .forEach(node -> matchingNodes.putIfAbsent(node.getId(), node));
+            nodeDao.findMatching(new CriteriaBuilder(OnmsNode.class)
+                    .and(TokenRestrictions.startsWith("label", tokens))
+                    .orderBy("label").limit(query.getMaxResults()).toCriteria())
+                    .forEach(node -> matchingNodes.putIfAbsent(node.getId(), node));
+        }
+        nodeDao.findMatching(criteria).forEach(node -> matchingNodes.putIfAbsent(node.getId(), node));
+        final List<SearchResultItem> searchResultItems = matchingNodes.values().stream().map(node -> {
             final SearchResultItem searchResultItem = new SearchResultItemBuilder().withOnmsNode(node, entityScopeProvider).build();
             if (QueryUtils.equals(node.getId(), input)) {
-                searchResultItem.addMatch(new Match("id", "Node ID", node.getId().toString()));
+                searchResultItem.addMatch(new Match("id", "Node ID", node.getId().toString()).asIdentifier());
             }
             if (QueryUtils.matches(node.getForeignId(), input)) {
-                searchResultItem.addMatch(new Match("foreignId", "Foreign ID", node.getForeignId()));
+                searchResultItem.addMatch(new Match("foreignId", "Foreign ID", node.getForeignId()).asIdentifier());
             }
             if (QueryUtils.matches(node.getForeignSource(), input)) {
                 searchResultItem.addMatch(new Match("foreignSource", "Foreign Source", node.getForeignSource()));
             }
-            if (QueryUtils.matches(node.getLabel(), input)) {
-                searchResultItem.addMatch(new Match("label", "Node Label", node.getLabel()));
+            if (QueryUtils.matchesAll(node.getLabel(), tokens)) {
+                searchResultItem.addMatch(new Match("label", "Node Label", node.getLabel()).asIdentifier());
             }
-            searchResultItem.setWeight(100);
             return searchResultItem;
         }).collect(Collectors.toList());
         final SearchResult searchResult = new SearchResult(Contexts.Node).withMore(totalCount > searchResultItems.size()).withResults(searchResultItems);

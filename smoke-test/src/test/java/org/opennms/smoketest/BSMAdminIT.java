@@ -324,7 +324,7 @@ public class BSMAdminIT extends OpenNMSSeleniumIT {
         }
 
         public BsmAdminPageEdgeEditWindow selectApplication(String application) {
-            selectEdgeType("Application");
+            selectEdgeType("Service Group");
             testCase.enterAutocompleteText(By.xpath("//div[@id='applicationList']/input[1]"), application);
             return this;
         }
@@ -546,7 +546,7 @@ public class BSMAdminIT extends OpenNMSSeleniumIT {
 
             BsmAdminPageEdgeEditWindow bsmAdminPageEdgeEditWindow = bsmAdminPageEditWindow.newEdgeWindow();
             bsmAdminPageEdgeEditWindow.selectMapFunction("Increase");
-            bsmAdminPageEdgeEditWindow.selectEdgeType("Application");
+            bsmAdminPageEdgeEditWindow.selectEdgeType("Service Group");
             bsmAdminPageEdgeEditWindow.selectApplication("MyApplication");
 
             // save
@@ -555,7 +555,7 @@ public class BSMAdminIT extends OpenNMSSeleniumIT {
 
             // Verify
             bsmAdminPage.openEditDialog(serviceName);
-            wait.until(pageContainsText("Application: MyApplication, Map: Increase, Weight: 1"));
+            wait.until(pageContainsText("Service Group: MyApplication, Map: Increase, Weight: 1"));
 
             // Close dialog and delete BusinessService
             bsmAdminPageEditWindow.cancel();

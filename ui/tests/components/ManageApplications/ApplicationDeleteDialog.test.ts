@@ -84,10 +84,10 @@ describe('ApplicationDeleteDialog.vue', () => {
 
   it('stays open with the error when the delete fails', async () => {
     const { wrapper, store } = await mountDialog()
-    vi.mocked(store.deleteApplication).mockResolvedValue({ success: false, message: 'Failed to delete application \'Web Store\'.' })
+    vi.mocked(store.deleteApplication).mockResolvedValue({ success: false, message: 'Failed to delete service group \'Web Store\'.' })
     await wrapper.find('[data-test="delete-button"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="dialog-error"]').text()).toBe('Failed to delete application \'Web Store\'.')
+    expect(wrapper.find('[data-test="dialog-error"]').text()).toBe('Failed to delete service group \'Web Store\'.')
     expect(wrapper.emitted('update:visible')).toBeUndefined()
   })
 })

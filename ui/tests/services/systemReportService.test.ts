@@ -80,7 +80,8 @@ describe('generateSystemReport', () => {
   }
 
   const expectCleanedUp = async () => {
-    await vi.advanceTimersByTimeAsync(0)
+    // 1ms, not 0: when the poll (a timer) finishes, the fake clock runs the 0ms cleanup timeout 1ms later
+    await vi.advanceTimersByTimeAsync(1)
     expect(document.querySelector('iframe')).toBeNull()
     expect(vi.getTimerCount()).toBe(0)
   }

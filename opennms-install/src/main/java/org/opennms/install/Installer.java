@@ -22,6 +22,7 @@
 package org.opennms.install;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -38,6 +39,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Map;
@@ -61,21 +65,20 @@ import org.opennms.bootstrap.FilesystemPermissionException;
 import org.opennms.bootstrap.FilesystemPermissionValidator;
 import org.opennms.core.db.DataSourceConfigurationFactory;
 import org.opennms.core.db.install.SimpleDataSource;
+import org.opennms.core.password.DatabasePasswords;
 import org.opennms.core.logging.Logging;
 import org.opennms.core.schema.Migrator;
 import org.opennms.core.utils.ConfigFileConstants;
 import org.opennms.core.utils.ProcessExec;
-import org.opennms.netmgt.config.UserFactory;
-import org.opennms.netmgt.config.UserManager;
 import org.opennms.netmgt.config.opennmsDataSources.JdbcDataSource;
 import org.opennms.netmgt.icmp.Pinger;
 import org.opennms.netmgt.icmp.best.BestMatchPingerFactory;
+import org.opennms.upgrade.implementations.UserMgmtInitialized;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.util.StringUtils;
 
-import joptsimple.internal.Strings;
 
 /*
  * TODO:
@@ -129,6 +132,8 @@ public class Installer {
     String m_required_options = "At least one of -d, -i, -s, -y, -C, or -T is required.";
 
     private static final String OPENNMS_DATA_SOURCE_NAME = "opennms";
+
+    private static final int MAX_REPORTED_PERMISSION_PROBLEMS = 25;
 
     private static final String ADMIN_DATA_SOURCE_NAME = "opennms-admin";
 
@@ -224,8 +229,13 @@ public class Installer {
         try {
             verifyFilesAndDirectories();
         } catch (final FilesystemPermissionException e) {
-            LOG.error("OpenNMS is configured to run as '{}' but '{}' is not writable by that account.", getRunas(), e.path);
-            LOG.error("To fix permissions, run '{}/bin/fix-permissions' as root", m_opennms_home);
+            LOG.error("OpenNMS is configured to run as '{}', but that account lacks access to {} path(s) OpenNMS needs:", getRunas(), e.problems.size());
+            e.problems.stream().limit(MAX_REPORTED_PERMISSION_PROBLEMS).forEach(p -> LOG.error("  {}", p));
+            if (e.problems.size() > MAX_REPORTED_PERMISSION_PROBLEMS) {
+                LOG.error("  ... and {} more", e.problems.size() - MAX_REPORTED_PERMISSION_PROBLEMS);
+            }
+            LOG.error("Grant that access (ownership does not matter), or make '{}' the owner of everything by running"
+                    + " '{}/bin/fix-permissions' as root (with -f when RUNAS is not 'opennms').", getRunas(), m_opennms_home);
             System.out.println();
 
             if (m_validate_ownership) {
@@ -269,7 +279,7 @@ public class Installer {
             updateTomcatConf();
         }
 
-        if (!Strings.isNullOrEmpty(m_resetWebAppAdminPassword)) {
+        if (m_resetWebAppAdminPassword != null) {
             resetWebAppAdminPassword();
         }
 
@@ -293,10 +303,62 @@ public class Installer {
     }
 
     protected void resetWebAppAdminPassword() throws Exception {
-        UserFactory.init();
-        UserManager userManager = UserFactory.getInstance();
-        userManager.setUnencryptedPassword("admin", m_resetWebAppAdminPassword);
+        if (m_resetWebAppAdminPassword.isBlank()) {
+            // parseArguments refuses it; the upgrade task would ignore it, so it must not look as if it were set
+            throw new IllegalStateException("The password given to -R must not be blank.");
+        }
+        if (!hasUserTables()) {
+            // e.g. a 36.x database and no -d: the users were in users.xml then
+            throw new IllegalStateException("The password was NOT set: the database has no users table yet."
+                    + " Update the database with the same command and -d, for example: install -dis -R <password>");
+        }
+        try {
+            setAdminPasswordInDatabase(m_resetWebAppAdminPassword);
+        } catch (final IllegalArgumentException e) {
+            if (m_skip_upgrade_tools) {
+                System.out.println("The password was NOT set: the admin user does not exist in the database."
+                        + " If this is a new installation or an upgrade, run the installer with -R again after the upgrade.");
+            } else if (isUserDataInitialized()) {
+                // admin was deleted or renamed: no upgrade task creates it
+                System.out.println("The password was NOT set: the admin user does not exist in the database.");
+            } else {
+                // the upgrade tasks create the admin user; the last one (AdminPasswordResetOffline) sets the password
+                System.setProperty(DatabasePasswords.RESET_ADMIN_PASSWORD_PROPERTY, m_resetWebAppAdminPassword);
+                System.out.println("The admin user does not exist yet; its password is set after the upgrade tasks.");
+            }
+            return;
+        }
         System.out.println("Password for the web application admin user was set.");
+    }
+
+    protected void setAdminPasswordInDatabase(final String password) throws Exception {
+        DatabasePasswords.setPassword(openNmsDataSource(), "admin", password);
+    }
+
+    /** Whether the database has the user tables, which -d creates when it updates an older database. */
+    protected boolean hasUserTables() throws Exception {
+        try (final Connection connection = openNmsDataSource().getConnection();
+             final Statement statement = connection.createStatement();
+             final ResultSet rs = statement.executeQuery("SELECT to_regclass('users') IS NOT NULL AND to_regclass('usermgmt_version') IS NOT NULL")) {
+            rs.next();
+            return rs.getBoolean(1);
+        }
+    }
+
+    /** Whether the user data of the database was initialized (from the files or with the default users) already. */
+    protected boolean isUserDataInitialized() throws Exception {
+        try (final Connection connection = openNmsDataSource().getConnection()) {
+            return UserMgmtInitialized.isSet(connection);
+        }
+    }
+
+    private static DataSource openNmsDataSource() throws Exception {
+        final File cfgFile = ConfigFileConstants.getFile(ConfigFileConstants.OPENNMS_DATASOURCE_CONFIG_FILE_NAME);
+        final JdbcDataSource dsConfig;
+        try (final InputStream is = new FileInputStream(cfgFile)) {
+            dsConfig = new DataSourceConfigurationFactory(is).getJdbcDataSource(OPENNMS_DATA_SOURCE_NAME);
+        }
+        return new SimpleDataSource(dsConfig);
     }
 
     private void checkIPv6() {
@@ -511,7 +573,7 @@ public class Installer {
         options.addOption("r", "rpm-install", false,
                           "RPM install (deprecated)");
         options.addOption("o", "skip-ownership-validation", false,
-                          "whether to skip validating file ownership in OpenNMS home");
+                          "whether to continue when the OpenNMS user lacks access it needs in OpenNMS home");
 
         // upgrade tools options
         options.addOption("S", "skip-upgrade-tools", false,
@@ -574,6 +636,10 @@ public class Installer {
         m_webappdir = m_commandLine.getOptionValue("w", m_webappdir);
         m_timescaleDB = m_commandLine.hasOption("t");
         m_resetWebAppAdminPassword = m_commandLine.getOptionValue("R", m_resetWebAppAdminPassword);
+        if (m_resetWebAppAdminPassword != null && m_resetWebAppAdminPassword.isBlank()) {
+            usage(options, m_commandLine, "The password given to -R must not be blank.", null);
+            System.exit(1);
+        }
 
         m_validate_ownership = !m_commandLine.hasOption("o");
 
@@ -620,7 +686,11 @@ public class Installer {
         final var user = getRunas();
 
         final Path opennmsHome = Paths.get(m_opennms_home);
-        validator.validate(user, opennmsHome);
+        try {
+            validator.validate(user, opennmsHome);
+        } finally {
+            validator.getWarnings().forEach(w -> LOG.warn("{}", w));
+        }
     }
 
     protected String getRunas() throws IOException {
@@ -1216,18 +1286,28 @@ public class Installer {
             libraryProps.put("opennms.library.jrrd2", jrrd2_path);
         }
 
-        File f = null;
+        final Path file = Paths.get(m_opennms_home, "etc", LIBRARY_PROPERTY_FILE);
+        final byte[] content = formatWithoutTimestamp(libraryProps);
         try {
-            f = new File(m_opennms_home + File.separator + "etc" + File.separator + LIBRARY_PROPERTY_FILE);
-            if(!f.createNewFile()) {
-                LOG.warn("Could not create file: {}", f.getPath());
+            if (Files.isRegularFile(file) && Arrays.equals(Files.readAllBytes(file), content)) {
+                return;
             }
-            FileOutputStream os = new FileOutputStream(f);
-            libraryProps.store(os, null);
+            Files.write(file, content);
         } catch (IOException e) {
-            System.out.println("unable to write to " + f.getPath());
+            System.out.println("unable to write to " + file);
             throw e;
         }
+    }
+
+    /**
+     * Same output as {@link Properties#store(java.io.OutputStream, String)} without the
+     * leading date comment, so unchanged properties produce identical bytes.
+     */
+    static byte[] formatWithoutTimestamp(final Properties props) throws IOException {
+        final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        props.store(buffer, null);
+        final String content = buffer.toString(StandardCharsets.ISO_8859_1);
+        return content.substring(content.indexOf('\n') + 1).getBytes(StandardCharsets.ISO_8859_1);
     }
 
     /**
@@ -1256,8 +1336,9 @@ public class Installer {
         } catch (UnsatisfiedLinkError e) {
             System.out.println("UnsatisfiedLinkError while creating an ICMP Pinger.  Most likely failed to load "
                     + "libjicmp.so.  Try setting the property 'opennms.library.jicmp' to point at the "
-                    + "full path name of the libjicmp.so shared library or switch to using the JnaPinger "
-                    + "(e.g. 'java -Dopennms.library.jicmp=/some/path/libjicmp.so ...')\n"
+                    + "full path name of the libjicmp.so shared library "
+                    + "(e.g. 'java -Dopennms.library.jicmp=/some/path/libjicmp.so ...') "
+                    + "or remove the org.opennms.netmgt.icmp.pingerClass setting to use the FFM pinger.\n"
                     + "You can also set the 'opennms.library.jicmp6' property in the same manner to specify "
                     + "the location of the JICMP6 library.");
             throw e;

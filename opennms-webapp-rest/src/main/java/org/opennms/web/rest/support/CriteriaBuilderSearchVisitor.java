@@ -133,6 +133,7 @@ public class CriteriaBuilderSearchVisitor<T,Q> extends AbstractSearchConditionVi
 					// so that we don't have to put every joined property into m_criteriaMapping
 					CriteriaBehavior<?> behavior = m_criteriaBehaviors.get(name);
 
+					final String queryName = name;
 					// Convert the query bean property name to the Criteria property name
 					// if necessary
 					name = behavior.getPropertyName() == null ? name : behavior.getPropertyName();
@@ -140,11 +141,15 @@ public class CriteriaBuilderSearchVisitor<T,Q> extends AbstractSearchConditionVi
 
 					// If we're using CriteriaBehaviors, assume that the value is a String
 					// and convert it to the value that will be used in the Criteria
-					value = NULL_VALUE.equals((String)clsValue.getValue()) ? null : behavior.convert((String)clsValue.getValue());
+					try {
+						value = NULL_VALUE.equals((String)clsValue.getValue()) ? null : behavior.convert((String)clsValue.getValue());
+					} catch (final InvalidFilterValueException e) {
+						throw IpAddressFilterCriteriaBehavior.badRequest("Filtering by '" + queryName + "' needs " + e.getAcceptedFormat() + ".");
+					}
 
 					// Execute any beforeVisit() actions for this query term such as adding
 					// additional JOIN aliases
-					behavior.beforeVisit(m_criteriaBuilder, value, sc.getConditionType(), isWildcard);
+					behavior.beforeVisit(m_criteriaBuilder, name, value, sc.getConditionType(), isWildcard);
 
 					// If the behavior indicates that we should skip this search term, then return
 					if (behavior.shouldSkipProperty(sc.getConditionType(), isWildcard)) {

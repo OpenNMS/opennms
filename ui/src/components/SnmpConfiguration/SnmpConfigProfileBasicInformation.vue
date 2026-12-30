@@ -1,24 +1,10 @@
 <template>
   <div class="main-content">
-    <div class="header">
-      <div>
-        <OnmsButton
-          variant="text"
-          class="back-button"
-          data-test="back-button"
-          @click="onDetailsCancel"
-        >
-          <OnmsIcon :icon="ArrowBack" />
-          Go Back
-        </OnmsButton>
-      </div>
-      <div>
-        <h3>
-          {{ isCreate ? 'Create New SNMP Profile' : 'Edit SNMP Profile Details' }}
-        </h3>
-      </div>
-    </div>
-    <div class="spacer"></div>
+    <EditorHeader
+      backLabel="Profiles"
+      :title="isCreate ? 'Create New SNMP Profile' : 'Edit SNMP Profile Details'"
+      @back="onDetailsCancel"
+    />
     <div class="basic-info">
       <div class="section-content">
         <FormField
@@ -76,8 +62,8 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsIcon, OnmsInputText } from '@opennms/onms-ui'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import { OnmsInputText } from '@opennms/onms-ui'
+import EditorHeader from '@/components/Layout/EditorHeader.vue'
 import useSnackbar from '@/composables/useSnackbar'
 import { useSnmpConfigStore, getDefaultSnmpProfile } from '@/stores/snmpConfigStore'
 import { SnmpAgentConfig, SnmpConfigFormErrors, SnmpProfile, SnmpProfileFormErrors } from '@/types/snmpConfig'
@@ -218,16 +204,6 @@ onMounted(() => {
 
   border-radius: 8px;
   background-color: var(--p-content-background);
-
-  .header {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-
-    .back-button {
-      gap: 0.4em;
-    }
-  }
 
   .basic-info {
     border-width: 1px;

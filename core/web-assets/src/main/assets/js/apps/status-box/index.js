@@ -201,11 +201,11 @@ const graphDefinitions = {
 
   applications: {
     id: 'applicationProblemChart',
-    title: 'Applications',
-    description: 'Applications Status Overview',
+    title: 'Service Groups',
+    description: 'Service Groups Status Overview',
     url: 'api/v2/status/summary/applications',
     onclick: function(e) {
-      window.location = 'status/index.jsp?title=Application List&type=applications&severityFilter=' + e.id;
+      window.location = 'status/index.jsp?title=Service Group List&type=applications&severityFilter=' + e.id;
     }
   },
 

@@ -5,7 +5,8 @@
             <file>custom.properties</file>
             <operation>put</operation>
             <key>org.osgi.framework.system.packages.extra</key>
-            <value>sun.nio.ch, sun.misc, sun.net.dns, sun.reflect, sun.security.ssl, sun.security.x509</value>
+            <!-- javax.activation: see container/shared custom.properties -->
+            <value>sun.nio.ch, javax.activation;version="1.2.1", sun.misc, sun.net.dns, sun.reflect, sun.security.ssl, sun.security.x509</value>
         </edit>
 
         <!-- see container/shared/src/main/filtered-resources/etc/startup.properties for details -->

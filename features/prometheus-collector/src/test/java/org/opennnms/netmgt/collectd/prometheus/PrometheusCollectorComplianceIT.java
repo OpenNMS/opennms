@@ -21,12 +21,16 @@
  */
 package org.opennnms.netmgt.collectd.prometheus;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Paths;
 import java.util.Map;
 
+import org.junit.Before;
 import org.junit.Rule;
 import org.opennms.netmgt.collectd.prometheus.PrometheusCollector;
 import org.opennms.netmgt.collection.test.api.CollectorComplianceTest;
@@ -50,6 +54,15 @@ public class PrometheusCollectorComplianceIT extends CollectorComplianceTest {
 
     public PrometheusCollectorComplianceIT() {
         super(PrometheusCollector.class, true);
+    }
+
+    @Before
+    public void stubMetricsEndpoint() {
+        // WireMock 2+ fails the test on requests that match no stub (WireMock 1.x answered them with a 404)
+        wireMockRule.stubFor(get(urlEqualTo("/metrics"))
+                .willReturn(aResponse()
+                        .withHeader("Content-Type", "text/plain; version=0.0.4")
+                        .withBodyFile("linux.metrics")));
     }
 
     @Override

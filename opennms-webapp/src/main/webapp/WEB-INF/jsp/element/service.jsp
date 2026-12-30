@@ -155,15 +155,13 @@
   <c:param name="filter" value="service=${service.serviceId}"/>
 </c:url>
 <c:url var="nodeLink" value="${ElementConstants.NODE_DETAILS_URI}${service.ipInterface.node.id}"/>
-<c:url var="interfaceLink" value="element/interface.jsp">
-  <c:param name="ipinterfaceid" value="${service.ipInterface.id}"/>
-</c:url>
+<c:set var="interfaceLink" value="${ElementConstants.IP_INTERFACE_BY_ID_URI}${service.ipInterface.id}"/>
 
 <%@ page import="org.opennms.web.utils.Bootstrap" %>
 <%@ page import="org.opennms.web.api.ElementConstants" %>
 <% Bootstrap.with(pageContext)
           .headTitle("${service.serviceName} Service on ${service.ipInterface.ipAddress.hostAddress}")
-          .breadcrumb("Search", "element/index.jsp")
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", "${nodeLink}")
           .breadcrumb("Interface", "${interfaceLink}")
           .breadcrumb("Service")
@@ -241,9 +239,7 @@ function doDelete() {
                 <td><a href="${fn:escapeXml(nodeLink)}"><c:out value="${service.ipInterface.node.label}"/></a></td>
               </tr>
               <tr>
-                <c:url var="interfaceLink" value="element/interface.jsp">
-                  <c:param name="ipinterfaceid" value="${service.ipInterface.id}"/>
-                </c:url>
+                <c:set var="interfaceLink" value="${ElementConstants.IP_INTERFACE_BY_ID_URI}${service.ipInterface.id}"/>
                 <th>Interface</th>
                 <td><a href="${fn:escapeXml(interfaceLink)}">${service.ipInterface.ipAddress.hostAddress}</a></td>
               </tr>
@@ -368,7 +364,7 @@ function doDelete() {
               if (!util.getAllPerspectives().isEmpty()) {
             %>
             <div class="card">
-              <div class="card-header"><span>Application Perspective Monitoring</span></div>
+              <div class="card-header"><span>Perspective Polling</span></div>
               <table class="table table-sm severity">
                 <tr>
                   <th>Perspective</th>

@@ -1,0 +1,55 @@
+commands:
+  run-e2e-tests:
+    description: "Run the Playwright e2e suite (e2e/) against a throwaway OpenNMS stack"
+    parameters:
+      image-source:
+        description: "ci: the Horizon image this pipeline built; nightly: the published image for this release line, serving the UI built from this checkout"
+        type: enum
+        enum: ["ci", "nightly"]
+    steps:
+      - dockerhub-login
+      - when:
+          condition:
+            equal: [ ci, << parameters.image-source >> ]
+          steps:
+            - load-oci:
+                match: horizon-linux-amd64
+            - run:
+                name: Start OpenNMS
+                no_output_timeout: 20m
+                command: e2e/scripts/stack.sh up --image opennms/horizon-linux-amd64:latest --no-pull
+      - when:
+          condition:
+            equal: [ nightly, << parameters.image-source >> ]
+          steps:
+            - run:
+                name: Build the UI
+                command: .circleci/scripts/e2e.sh build-ui
+            - run:
+                name: Start OpenNMS
+                no_output_timeout: 20m
+                command: |
+                  image="$(.circleci/scripts/e2e.sh nightly-image)"
+                  e2e/scripts/stack.sh up --image "$image" --ui-dist ui/src/main/dist
+      - run:
+          name: E2E Tests
+          command: .circleci/scripts/e2e.sh run
+      - run:
+          name: Gather OpenNMS logs
+          when: always
+          command: |
+            mkdir -p ~/e2e-logs
+            e2e/scripts/stack.sh logs --no-color > ~/e2e-logs/console.log 2>&1 || true
+            # OpenNMS writes its own logs (web.log, manager.log, ...) only to files
+            docker cp opennms-e2e-horizon-1:/opt/opennms/logs ~/e2e-logs/opennms || true
+      - store_test_results:
+          path: e2e/test-results
+      - store_artifacts:
+          path: e2e/playwright-report
+          destination: playwright-report
+      - store_artifacts:
+          path: e2e/test-results
+          destination: test-results
+      - store_artifacts:
+          path: ~/e2e-logs
+          destination: logs

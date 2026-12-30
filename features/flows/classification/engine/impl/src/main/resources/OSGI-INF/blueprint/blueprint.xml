@@ -20,7 +20,6 @@
     <reference id="classificationGroupDao" interface="org.opennms.netmgt.flows.classification.persistence.api.ClassificationGroupDao" availability="mandatory"/>
     <reference id="filterDao" interface="org.opennms.netmgt.filter.api.FilterDao" availability="mandatory"/>
     <reference id="sessionUtils" interface="org.opennms.netmgt.dao.api.SessionUtils" availability="mandatory"/>
-    <reference id="sentinelIdentity" interface="org.opennms.distributed.core.api.Identity" filter="(systemType=Sentinel)" availability="optional" />
 
     <!-- CacheConfig -->
     <bean id="classificationFilterCacheConfig" class="org.opennms.core.cache.CacheConfig">
@@ -66,11 +65,6 @@
 
     <service ref="asyncReloadingClassificationEngine" interface="org.opennms.netmgt.flows.classification.ClassificationEngine"/>
 
-    <bean id="classificationEngineInitializer" class="org.opennms.netmgt.flows.classification.internal.ClassificationEngineInitializer">
-        <argument ref="timingClassificationEngine"/>
-        <argument ref="sessionUtils" />
-    </bean>
-
     <!-- Metrics -->
     <bean id="classificationMetricRegistry" class="com.codahale.metrics.MetricRegistry"/>
 
@@ -87,7 +81,6 @@
           destroy-method="stop" />
 
     <!-- Expose Services -->
-    <service interface="org.opennms.netmgt.flows.classification.ClassificationEngine" ref="timingClassificationEngine"/>
     <service interface="org.opennms.netmgt.flows.classification.ClassificationService">
         <bean class="org.opennms.netmgt.flows.classification.internal.DefaultClassificationService">
             <argument ref="classificationRuleDao"/>
@@ -98,13 +91,9 @@
         </bean>
     </service>
 
-    <!--
-        Uses the sentinel's identity to verify if the bundle is running on sentinel.
-        If so, this bean is responsible for periodically reloading of the classification engine rules
-    -->
+    <!-- Reloads the rules periodically, so that rule changes made outside this instance are picked up. -->
     <bean id="classificationEngineReload" class="org.opennms.netmgt.flows.classification.internal.ClassificationEngineReloader" destroy-method="shutdown">
-        <argument ref="sentinelIdentity" />
-        <argument ref="timingClassificationEngine" />
+        <argument ref="asyncReloadingClassificationEngine" />
         <argument value="${sentinel.cache.engine.reloadInterval}" />
     </bean>
 

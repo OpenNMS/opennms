@@ -74,7 +74,7 @@ class libprocess:
         if outputFile == "stdout":
             return_data = {
                 "Time Started": _start.strftime("%Y/%m/%d %H:%M:%S.%f"),
-                "Time Finnished": _end.strftime("%Y/%m/%d %H:%M:%S.%f"),
+                "Time Finished": _end.strftime("%Y/%m/%d %H:%M:%S.%f"),
                 "Time Taken": str(_end - _start),
                 "Output": {
                     "stdout": str(_output.stdout.decode("utf-8")) + "\n",
@@ -93,7 +93,7 @@ class libprocess:
             )
             return_data = {
                 "Time Started": _start.strftime("%Y/%m/%d %H:%M:%S.%f"),
-                "Time Finnished": _end.strftime("%Y/%m/%d %H:%M:%S.%f"),
+                "Time Finished": _end.strftime("%Y/%m/%d %H:%M:%S.%f"),
                 "Time Taken": str(_end - _start),
                 "Output": {
                     "stdout": str(_output.stdout.decode("utf-8")) + "\n",
@@ -107,8 +107,8 @@ class libprocess:
 
     def printSummary(self, result):
         print("Time Taken:", result["Time Started"])
-        print("Time Finnished:", result["Time Finnished"])
-        print("Time Taken:", result["Time Finnished"])
+        print("Time Finished:", result["Time Finished"])
+        print("Time Taken:", result["Time Finished"])
         print("Return Code:", result["Return Code"])
 
         if "stdout" in result["Output"] and "stderr" in result["Output"]:

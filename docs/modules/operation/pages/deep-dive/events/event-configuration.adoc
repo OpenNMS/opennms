@@ -141,43 +141,61 @@ Events whose severity is critical at the zoomed-in level of a single device may 
 Since an event with `Critical` severity can never have its alarms escalated, you should usually reserve this highest severity level for events that unequivocally indicate a truly critical impact to the business.
 Rock legend Nigel Tufnel offered https://www.youtube.com/watch?v=4xgx4k83zzc[some wisdom] on the subject.
 
+Some pages of the web UI show a severity as an icon on a colored circle.
+Each severity's icon has a symbol of its own, so that a severity can be told apart without relying on its color.
+The symbols are plain characters that can be typed, for example in notes or messages.
+
 [caption=]
 .Operational status representations
-[cols="1,3,1"]
+[cols="1,3,1,1,1"]
 |===
-| Name  | Description   | Numerical Code
+| Name  | Description   | Numerical Code    | Icon  | Symbol
 
 | Critical
 | Indicates a severe service-affecting event has occurred.
 | 7
+| image:events/severity/critical.svg[Critical severity icon,24]
+| `X`
 
 | Major
 | Indicates serious disruption or malfunction of a service or system.
 | 6
+| image:events/severity/major.svg[Major severity icon,24]
+| `^^`
 
 | Minor
 | Used for troubles that have no immediate effect on service or system performance.
 | 5
+| image:events/severity/minor.svg[Minor severity icon,24]
+| `^`
 
 | Warning
 | An event has occurred that may require action.
 This severity indicates a condition that should be logged, but does not require immediate action.
 | 4
+| image:events/severity/warning.svg[Warning severity icon,24]
+| `!`
 
 | Normal
 | Informational message.
 No action required.
 | 3
+| image:events/severity/normal.svg[Normal severity icon,24]
+| `i`
 
 | Cleared
 | Reserved for use in alarms to indicate that they describe self-clearing error conditions that have been corrected, and service is restored.
 Never use this severity in event definitions.
 Use "Normal" severity for events that clear an alarm.
 | 2
+| image:events/severity/cleared.svg[Cleared severity icon,24]
+| `o`
 
 | Indeterminate
 | No severity could be associated with this event.
 | 1
+| image:events/severity/indeterminate.svg[Indeterminate severity icon,24]
+| `?`
 |===
 
 === Event matching order
@@ -247,14 +265,21 @@ API documentation is available via Swagger UI at `http://<opennms-host>:8980/ope
 Key operations include:
 
 * `POST /api/v2/eventconf/upload` - Upload event configuration files (an included `eventconf.xml` sets the source order).
+* `GET /api/v2/eventconf/filter` - Search events by UEI, vendor, or source-name substring.
 * `GET /api/v2/eventconf/filter/sources` - List and filter event sources.
-* `GET /api/v2/eventconf/filter/\{sourceId}/events` - Get events for a source; omitting `limit` (or passing 0) returns every match in one page.
+* `GET /api/v2/eventconf/filter/\{sourceId}/events` - Get events for a source.
 * `GET /api/v2/eventconf/sources/\{sourceId}/events?uei=...` - Resolve events by their exact UEI, with ids and XML content.
 * `PUT /api/v2/eventconf/sources/\{sourceId}/events` - Create or update one event by its identity (exact UEI plus equal mask).
 * `GET /api/v2/eventconf/sources/ordered` and `PUT /api/v2/eventconf/sources/order` - Read and replace the source evaluation order.
 * `GET`/`PUT /api/v2/eventconf/sources/\{sourceId}/events/ordered|order` - Read and replace the event order within a source.
 * `PATCH /api/v2/eventconf/sources/status` - Enable/disable sources.
 * `DELETE /api/v2/eventconf/sources` - Delete event sources (refused for the catch-all and `opennms`-vendor sources).
+
+On every `/filter` endpoint, `offset` and `limit` are optional.
+`offset` defaults to 0, and omitting `limit` (or passing 0) returns every match, so pass a `limit` when you search a large event catalog.
+
+WARNING: A `GET /api/v2/eventconf/filter` request with no filters and no `limit` returns every event of every source, each with its XML definition.
+On an installation with many vendor event files, the response can be tens of megabytes.
 
 === A few tips
 

@@ -172,13 +172,13 @@ describe('LocationDeleteDialog.vue', () => {
     expect(deleteDisabled(wrapper)).toBe(false)
   })
 
-  it('lists the applications that use the location as a perspective, with a link to Manage Applications', async () => {
+  it('lists the applications that use the location as a perspective, with a link to Manage Service Groups', async () => {
     const { wrapper } = await mountDialog({ apps: [{ id: 1, name: 'Web Shop' }, { id: 2, name: 'VPN' }] })
     const perspective = callout(wrapper, 'perspective')
     expect(perspective.classes()).toContain('p-message-warn')
-    expect(perspective.text()).toContain('Removed from 2 applications as a perspective — Web Shop, VPN stop being polled from this monitoring location, and nothing asks you to replace it.')
+    expect(perspective.text()).toContain('Removed from 2 service groups as a perspective — Web Shop, VPN stop being polled from this monitoring location, and nothing asks you to replace it.')
     const link = perspective.findComponent(RouterLinkStub)
-    expect(link.text()).toBe('Open Manage Applications')
+    expect(link.text()).toBe('Open Manage Service Groups')
     expect(link.props('to')).toBe('/admin/applications')
   })
 
@@ -187,7 +187,7 @@ describe('LocationDeleteDialog.vue', () => {
     expect(callout(wrapper, 'perspective').exists()).toBe(false)
     const unknown = (await mountDialog({ apps: null })).wrapper
     expect(callout(unknown, 'perspective').classes()).toContain('p-message-info')
-    expect(callout(unknown, 'perspective').text()).toContain('Applications could not be checked')
+    expect(callout(unknown, 'perspective').text()).toContain('Service groups could not be checked')
   })
 
   it('counts the perspective outages that go with the location and omits the callout at zero', async () => {

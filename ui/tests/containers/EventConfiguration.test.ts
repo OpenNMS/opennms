@@ -1,14 +1,19 @@
 import EventConfigTabContainer from '@/components/EventConfiguration/EventConfigTabContainer.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import EventConfiguration from '@/containers/EventConfiguration.vue'
 import { useEventConfigStore } from '@/stores/eventConfigStore'
 import { useEventModificationStore } from '@/stores/eventModificationStore'
-import { useMenuStore } from '@/stores/menuStore'
 import { CreateEditMode } from '@/types'
 import { createTestingPinia } from '@pinia/testing'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, VueWrapper, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const showSnackBarMock = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useSnackbar', () => ({
+  default: () => ({ showSnackBar: showSnackBarMock })
+}))
 
 const mockPush = vi.fn()
 vi.mock('vue-router', () => ({
@@ -26,7 +31,7 @@ describe('EventConfiguration.vue (container)', () => {
       stubs: {
         EventConfigTabContainer: true,
         CreateEventConfigurationDialog: true,
-        BreadCrumbs: true,
+        RouterLink: RouterLinkStub,
         OnmsMenu: { name: 'OnmsMenu', props: ['items'], template: '<div class="menu-stub"></div>' }
       }
     }
@@ -37,15 +42,14 @@ describe('EventConfiguration.vue (container)', () => {
     setActivePinia(createTestingPinia({ createSpy: vi.fn, stubActions: false }))
     store = useEventConfigStore()
     store.showCreateEventConfigSourceDialog = vi.fn()
-    store.startSourcesReorder = vi.fn()
-    useMenuStore().mainMenu = { homeUrl: '/opennms' } as any
+    store.startSourcesReorder = vi.fn().mockResolvedValue({ success: true, message: '' })
     modificationStore = useEventModificationStore()
     modificationStore.openCreateWithoutSource = vi.fn()
     wrapper = mountContainer()
   })
 
   it('renders the heading and tab container', () => {
-    expect(wrapper.find('h1').text()).toBe('Manage Event Configurations')
+    expect(wrapper.get('[data-test=page-title]').text()).toBe('Manage Event Configurations')
     expect(wrapper.findComponent(EventConfigTabContainer).exists()).toBe(true)
   })
 
@@ -57,6 +61,19 @@ describe('EventConfiguration.vue (container)', () => {
   it('enters the sources reorder mode from the header button', async () => {
     await wrapper.find('[data-test="reorder-sources-button"]').trigger('click')
     expect(store.startSourcesReorder).toHaveBeenCalled()
+  })
+
+  it('shows the failure when the source order cannot be loaded', async () => {
+    vi.mocked(store.startSourcesReorder).mockResolvedValue({ success: false, message: 'Failed to load the source order. Try again.' })
+    await wrapper.find('[data-test="reorder-sources-button"]').trigger('click')
+    await flushPromises()
+    expect(showSnackBarMock).toHaveBeenCalledWith({ msg: 'Failed to load the source order. Try again.', error: true })
+  })
+
+  it('stays quiet when the source order loads', async () => {
+    await wrapper.find('[data-test="reorder-sources-button"]').trigger('click')
+    await flushPromises()
+    expect(showSnackBarMock).not.toHaveBeenCalled()
   })
 
   it('reorder from the Upload tab switches to the View tab first', async () => {
@@ -86,8 +103,10 @@ describe('EventConfiguration.vue (container)', () => {
     expect(mockPush).toHaveBeenCalledWith({ name: 'Event Configuration Create' })
   })
 
-  it('builds breadcrumbs with the home url', () => {
-    expect(wrapper.vm.breadcrumbs[0]).toMatchObject({ label: 'Home', to: '/opennms', isAbsoluteLink: true })
-    expect(wrapper.vm.breadcrumbs[1]).toMatchObject({ label: 'Manage Event Configurations', position: 'last' })
+  it('is a top-level page: a title with no trail or back', () => {
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('Manage Event Configurations')
+    expect(header.props('crumbs')).toBeUndefined()
+    expect(header.props('back')).toBeUndefined()
   })
 })

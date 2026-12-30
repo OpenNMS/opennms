@@ -21,7 +21,7 @@
 ///
 
 import useNodeTablePaging from '@/components/Nodes/hooks/useNodeTablePaging'
-import { NodePage } from '@/types'
+import { NodePage } from '@/types/index'
 import { describe, expect, it, vi } from 'vitest'
 
 // A stand-in store slice: it takes the page it is asked for on success and keeps what it had

@@ -150,30 +150,11 @@ public interface NetworkElementFactoryInterface {
 	/**
 	 * <p>getInterface</p>
 	 *
-	 * @param ipInterfaceId a int.
-	 * @return a {@link org.opennms.web.element.Interface} object.
-	 */
-	Interface getInterface(int ipInterfaceId);
-
-	/**
-	 * <p>getInterface</p>
-	 *
 	 * @param nodeId a int.
 	 * @param ipAddress a {@link java.lang.String} object.
 	 * @return a {@link org.opennms.web.element.Interface} object.
 	 */
 	Interface getInterface(int nodeId, String ipAddress);
-
-	/**
-	 * <p>getInterface</p>
-	 *
-	 * @param nodeId a int.
-	 * @param ipAddress a {@link java.lang.String} object.
-	 * @param ifindex a int.
-	 * @return a {@link org.opennms.web.element.Interface} object.
-	 */
-	Interface getInterface(int nodeId, String ipAddress,
-			int ifIndex);
 
 	/**
 	 * Get interface from snmpinterface table. Intended for use with non-ip interfaces.
@@ -446,10 +427,6 @@ public interface NetworkElementFactoryInterface {
 	 */
 	List<OnmsNode> getNodesWithCategories(String[] categories1,
 			String[] categories2, boolean onlyNodesWithDownAggregateStatus);
-
-    Integer getIfIndex(int ipinterfaceid);
-    
-    Integer getIfIndex(int nodeID, String ipaddr);
 
 	List<OnmsMonitoringLocation> getMonitoringLocations();
 

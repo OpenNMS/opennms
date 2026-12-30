@@ -102,13 +102,13 @@ public class SentinelThresholdingIT {
         sendTriggerHighThresholdMessages(minionListenerAddress);
 
         LOG.info("Waiting for high threshold alarm...");
-        await().atMost(1, TimeUnit.MINUTES).pollInterval(5, TimeUnit.SECONDS)
+        await().atMost(1, TimeUnit.MINUTES).pollInterval(1, TimeUnit.SECONDS)
                 .until(() -> getAlarmUeisForNode(onmsNode.getId()), hasItem(HIGH_THRESHOLD_EVENT_UEI));
 
         sendClearHighThresholdMessages(minionListenerAddress);
 
         LOG.info("Waiting for alarm to clear...");
-        await().atMost(1, TimeUnit.MINUTES).pollInterval(5, TimeUnit.SECONDS)
+        await().atMost(1, TimeUnit.MINUTES).pollInterval(1, TimeUnit.SECONDS)
                 .until(() -> getAlarmsForNode(onmsNode.getId())
                         .contains(new AbstractMap.SimpleImmutableEntry<>(HIGH_THRESHOLD_EVENT_UEI,
                                 OnmsSeverity.CLEARED)));

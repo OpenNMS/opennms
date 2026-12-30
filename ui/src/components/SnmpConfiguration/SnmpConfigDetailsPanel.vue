@@ -120,7 +120,7 @@
 
     <div class="large-spacer"></div>
 
-    <TogglePanel
+    <OnmsTogglePanel
       v-if="displaySnmp2Params"
       class="snmp-config-expansion-panel"
       header="SNMP v1/v2c Parameters"
@@ -135,9 +135,9 @@
         @update="onFieldUpdate"
         @scvSearch="onScvButtonClick"
       />
-    </TogglePanel>
+    </OnmsTogglePanel>
 
-    <TogglePanel
+    <OnmsTogglePanel
       v-if="displaySnmp3Params"
       class="snmp-config-expansion-panel"
       header="SNMP v3 Parameters"
@@ -177,7 +177,7 @@
         @update="onFieldUpdate"
         @scvSearch="onScvButtonClick"
       />
-    </TogglePanel>
+    </OnmsTogglePanel>
 
     <div class="large-spacer"></div>
 
@@ -197,7 +197,7 @@
 
     <div class="large-spacer"></div>
 
-    <TogglePanel
+    <OnmsTogglePanel
       class="snmp-config-expansion-panel"
       header="Advanced Parameters"
       :collapsed="!displayAdvancedConfig"
@@ -211,7 +211,7 @@
         @update="onFieldUpdate"
         @scvSearch="onScvButtonClick"
       />
-    </TogglePanel>
+    </OnmsTogglePanel>
 
     <div class="large-spacer"></div>
 
@@ -244,7 +244,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
 
-import { OnmsButton, OnmsCard, OnmsCheckbox, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
+import { OnmsButton, OnmsCard, OnmsCheckbox, OnmsInputText, OnmsSelect, OnmsTogglePanel } from '@opennms/onms-ui'
 import { ISelectItemType } from '@/types'
 import { DEFAULT_MONITORING_LOCATION, DEFAULT_SNMP_V3_SECURITY_LEVEL } from '@/lib/constants'
 import { getDefaultSnmpBaseConfiguration, useSnmpConfigStore } from '@/stores/snmpConfigStore'
@@ -253,7 +253,6 @@ import { validateDefinition, SecurityLevelSelectionOptions, SnmpAuthProtocols, S
 import { withDefaultHints } from '@/lib/snmpConfigHelpers'
 import FormField from '@/components/Common/FormField.vue'
 import SnmpConfigPairedFieldInputs from './SnmpConfigPairedFieldInputs.vue'
-import TogglePanel from '../Common/TogglePanel.vue'
 import ScvSearchDrawer from '../SCV/ScvSearchDrawer.vue'
 import { ScvSearchItem } from '@/types/scv'
 

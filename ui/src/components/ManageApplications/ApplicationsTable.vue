@@ -4,14 +4,14 @@
       <OnmsSearchInput
         v-if="store.applications.length"
         v-model="search"
-        placeholder="Applications"
-        ariaLabel="Search applications"
+        placeholder="Service groups"
+        ariaLabel="Search service groups"
         dataTest="application-search"
         class="search"
       />
       <OnmsButton
         variant="outlined"
-        label="Add Application"
+        label="Add Service Group"
         icon="pi pi-plus"
         class="add-button"
         data-test="add-application-button"
@@ -40,7 +40,7 @@
       <template #empty>
         <EmptyList v-if="!store.loading" :content="emptyContent" data-test="empty-list" />
       </template>
-      <OnmsColumn field="name" header="Application" sortable>
+      <OnmsColumn field="name" header="Service group" sortable>
         <template #body="{ data }">
           <button
             type="button"
@@ -130,9 +130,9 @@ const PAGE_SIZE = 25
 const store = useApplicationAdminStore()
 const { showError } = useActionFeedback()
 
-const emptyListContent = { msg: 'No applications yet. Add one to group the services it depends on.' }
-const filteredOutContent = { msg: 'No applications match the search.' }
-const errorListContent = { msg: 'Could not load applications. Please retry.' }
+const emptyListContent = { msg: 'No service groups yet. Add one to group related monitored services.' }
+const filteredOutContent = { msg: 'No service groups match the search.' }
+const errorListContent = { msg: 'Could not load service groups. Please retry.' }
 const emptyContent = computed(() =>
   store.loadError ? errorListContent : store.applications.length ? filteredOutContent : emptyListContent)
 
@@ -166,7 +166,7 @@ const onCreated = (name: string, id: number | undefined) => {
   if (created) {
     openEditor(created)
   } else {
-    showError(`Application '${name}' was created, but the list could not be reloaded. Refresh the page to edit it.`)
+    showError(`Service group '${name}' was created, but the list could not be reloaded. Refresh the page to edit it.`)
   }
 }
 </script>

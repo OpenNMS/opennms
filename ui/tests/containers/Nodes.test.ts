@@ -4,11 +4,11 @@
 // wiring added for NMS-20125 (Task 4). It has since been extended (Task 6) with coverage for the
 // legacy `?nodeId=<n>` bookmark redirect. Please extend this file further rather than creating a
 // second one.
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import Nodes from '@/containers/Nodes.vue'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNodeListStore } from '@/stores/nodeListStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -34,7 +34,7 @@ vi.mock('@/services/localStorageService', () => ({
 }))
 
 describe('Nodes.vue container', () => {
-  const mountComponent = (mainMenu: Record<string, unknown> = { homeUrl: '/home' }) => {
+  const mountComponent = () => {
     const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
     setActivePinia(pinia)
 
@@ -44,25 +44,29 @@ describe('Nodes.vue container', () => {
     structure.monitoringLocationsLoaded = true
     structure.serviceTypesLoaded = true
 
-    const menuStore = useMenuStore()
-    menuStore.mainMenu = mainMenu as any
-
     const wrapper = mount(Nodes, {
       global: {
         plugins: [PrimeVue, pinia],
         stubs: {
           NodesTable: true,
-          BreadCrumbs: true
+          RouterLink: RouterLinkStub
         }
       }
     })
 
-    return { wrapper, structure, menuStore }
+    return { wrapper, structure }
   }
 
   beforeEach(() => {
     vi.clearAllMocks()
     routeQuery = {}
+  })
+
+  it('titles the page Nodes in the page header', async () => {
+    const { wrapper } = mountComponent()
+    await flushPromises()
+
+    expect(wrapper.findComponent(PageHeader).props('title')).toBe('Nodes')
   })
 
   it('sets showInterfaces when the route query has listInterfaces=true', async () => {

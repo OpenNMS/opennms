@@ -34,6 +34,7 @@ import javax.ws.rs.Path;
 import javax.ws.rs.Produces;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.SecurityContext;
 import javax.xml.bind.annotation.XmlAccessType;
 import javax.xml.bind.annotation.XmlAccessorType;
 import javax.xml.bind.annotation.XmlElement;
@@ -43,7 +44,10 @@ import org.opennms.core.db.DataSourceFactory;
 import org.opennms.core.ipc.sink.common.SinkStrategy;
 import org.opennms.core.rpc.common.RpcStrategy;
 import org.opennms.core.resource.Vault;
+import org.opennms.core.spring.BeanUtils;
 import org.opennms.core.utils.TimeSeries;
+import org.opennms.netmgt.config.SyslogdConfig;
+import org.opennms.web.api.Authentication;
 import org.opennms.web.rest.support.menu.MenuProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,7 +55,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Backs the About page: product version plus the runtime environment details the
- * legacy about/index.jsp rendered server-side.
+ * legacy about/index.jsp rendered server-side. Administrators also get the instance
+ * configuration the legacy admin/sysconfig.jsp showed.
  */
 @Component
 @Path("about")
@@ -64,12 +69,19 @@ public class AboutRestService {
 
     private Supplier<DataSource> m_dataSource = DataSourceFactory::getInstance;
 
+    private Supplier<Integer> m_syslogPort = () ->
+            BeanUtils.getBean("commonContext", "syslogdConfigFactory", SyslogdConfig.class).getSyslogPort();
+
     void setDataSource(final Supplier<DataSource> dataSource) {
         m_dataSource = dataSource;
     }
 
+    void setSyslogPort(final Supplier<Integer> syslogPort) {
+        m_syslogPort = syslogPort;
+    }
+
     @GET
-    public AboutDTO getAbout(@Context final ServletContext servletContext) {
+    public AboutDTO getAbout(@Context final ServletContext servletContext, @Context final SecurityContext securityContext) {
         final AboutDTO about = new AboutDTO();
         about.displayVersion = Vault.getProperty("version.display");
         about.copyrightDates = MenuProvider.copyrightDates();
@@ -100,7 +112,36 @@ public class AboutRestService {
 
         about.timeSeriesStrategy = TimeSeries.getTimeseriesStrategy().getDescr();
         about.ipcStrategy = "Sink: " + SinkStrategy.getSinkStrategy().getName() + "; RPC: " + RpcStrategy.getRpcStrategy().getName();
+
+        // paths and listener settings stay with administrators
+        if (securityContext != null && securityContext.isUserInRole(Authentication.ROLE_ADMIN)) {
+            about.configuration = getConfiguration();
+        }
         return about;
+    }
+
+    private ConfigurationDTO getConfiguration() {
+        final ConfigurationDTO config = new ConfigurationDTO();
+        config.homeDirectory = Vault.getProperty("opennms.home");
+        config.reportsDirectory = Vault.getProperty("opennms.report.dir");
+        config.storeByGroup = Boolean.parseBoolean(Vault.getProperty("org.opennms.rrd.storeByGroup"));
+        config.storeByForeignSource = Boolean.parseBoolean(Vault.getProperty("org.opennms.rrd.storeByForeignSource"));
+        config.jettyHttpHost = property("org.opennms.netmgt.jetty.host");
+        config.jettyHttpPort = property("org.opennms.netmgt.jetty.port");
+        config.jettyHttpsHost = property("org.opennms.netmgt.jetty.https-host");
+        config.jettyHttpsPort = property("org.opennms.netmgt.jetty.https-port");
+        try {
+            config.syslogPort = m_syslogPort.get();
+        } catch (final RuntimeException e) {
+            LOG.warn("Unable to read the syslog port.", e);
+        }
+        return config;
+    }
+
+    // The property as configured, or null when unset: jetty.xml's own defaults are not applied here.
+    private static String property(final String name) {
+        final String value = Vault.getProperty(name);
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     // "name (detail, detail)" from system properties, matching the legacy page's layout
@@ -137,6 +178,7 @@ public class AboutRestService {
         @XmlElement private String databaseVersion;
         @XmlElement private String timeSeriesStrategy;
         @XmlElement private String ipcStrategy;
+        @XmlElement private ConfigurationDTO configuration;
 
         public String getDisplayVersion() { return displayVersion; }
         public String getCopyrightDates() { return copyrightDates; }
@@ -153,5 +195,30 @@ public class AboutRestService {
         public String getDatabaseVersion() { return databaseVersion; }
         public String getTimeSeriesStrategy() { return timeSeriesStrategy; }
         public String getIpcStrategy() { return ipcStrategy; }
+        public ConfigurationDTO getConfiguration() { return configuration; }
+    }
+
+    @XmlRootElement(name = "configuration")
+    @XmlAccessorType(XmlAccessType.FIELD)
+    public static class ConfigurationDTO {
+        @XmlElement private String homeDirectory;
+        @XmlElement private String reportsDirectory;
+        @XmlElement private boolean storeByGroup;
+        @XmlElement private boolean storeByForeignSource;
+        @XmlElement private String jettyHttpHost;
+        @XmlElement private String jettyHttpPort;
+        @XmlElement private String jettyHttpsHost;
+        @XmlElement private String jettyHttpsPort;
+        @XmlElement private Integer syslogPort;
+
+        public String getHomeDirectory() { return homeDirectory; }
+        public String getReportsDirectory() { return reportsDirectory; }
+        public boolean isStoreByGroup() { return storeByGroup; }
+        public boolean isStoreByForeignSource() { return storeByForeignSource; }
+        public String getJettyHttpHost() { return jettyHttpHost; }
+        public String getJettyHttpPort() { return jettyHttpPort; }
+        public String getJettyHttpsHost() { return jettyHttpsHost; }
+        public String getJettyHttpsPort() { return jettyHttpsPort; }
+        public Integer getSyslogPort() { return syslogPort; }
     }
 }

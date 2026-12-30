@@ -682,10 +682,7 @@
             <% if(alarms[i].getIpAddr() != null ) { %>
               <% Filter intfFilter = new InterfaceFilter(alarms[i].getIpAddr()); %>
               <% if( alarms[i].getNodeId() != null ) { %>
-                <c:url var="interfaceLink" value="element/interface.jsp">
-                  <c:param name="node" value="<%=String.valueOf(alarms[i].getNodeId())%>"/>
-                  <c:param name="intf" value="<%=InetAddressUtils.str(alarms[i].getIpAddr())%>"/>
-                </c:url>
+                <c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(alarms[i].getNodeId()), InetAddressUtils.str(alarms[i].getIpAddr())) %>"/>
                 <a href="<c:out value="${interfaceLink}"/>" title="More info on this interface"><%=InetAddressUtils.str(alarms[i].getIpAddr())%></a>
               <% } else { %>
                 <%=InetAddressUtils.str(alarms[i].getIpAddr())%>
@@ -777,7 +774,7 @@
             <% if (parms.getAckType().equals(AcknowledgeType.ACKNOWLEDGED.toNormalizedAcknowledgeType()) ) { %>
               </td>
               <td>
-                <nobr><%=alarms[i].getAckUser()%></nobr>
+                <nobr><%=WebSecurityUtils.sanitizeString(alarms[i].getAckUser())%></nobr>
                   <nobr>
                     <a href="<%=this.makeLink(callback, parms, new AcknowledgedByFilter(alarms[i].getAckUser()), true, favorite)%>"  class="filterLink" title="Only show alarms ack by this user">${addPositiveFilter}</a>
                     <a href="<%=this.makeLink(callback, parms, new NegativeAcknowledgedByFilter(alarms[i].getAckUser()), true, favorite)%>" class="filterLink" title="Only show alarms ack by other users">${addNegativeFilter}</a>

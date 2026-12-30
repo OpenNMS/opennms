@@ -1,0 +1,6 @@
+# Serve a separately built SPA from the image: `scripts/stack.sh up --ui-dist <dir>`.
+# stack.sh sets E2E_UI_DIST to the absolute path of a directory containing index.html.
+services:
+  horizon:
+    volumes:
+      - ${E2E_UI_DIST:?set by scripts/stack.sh --ui-dist}:/opt/opennms/jetty-webapps/opennms/ui:ro

@@ -114,6 +114,12 @@
       <feature>opennms-vmware</feature>
       <feature>opennms-xml-collector</feature>
       <feature>wsman-integration</feature>
+      <!-- CXF 3's cxf-rt-transports-http (from wsman-integration) imports org.osgi.service.http
+           optionally, but its activator fails without the classes. Pax Web 8 exported them, the
+           jakarta Pax Web 11 does not. Nothing registers an HttpService on Minion; the API only
+           lets the activator start. Felix http.api, unlike org.osgi.service.http, imports
+           javax.servlet [3.1,4). (The core gets the package from the Felix bridge.) -->
+      <bundle>mvn:org.apache.felix/org.apache.felix.http.api/${felixHttpApiVersion}</bundle>
 
       <feature>opennms-core-ipc-rpc-api</feature>
 
@@ -213,8 +219,6 @@
     <feature name="minion-health-check" version="${project.version}" description="Minion :: Health Check">
         <feature>health-api</feature>
         <bundle>mvn:org.opennms.features.minion/health-check/${project.version}</bundle>
-        <bundle start-level="30">mvn:org.eclipse.jetty.websocket/websocket-api/${jettyVersion}</bundle>
-        <bundle start-level="20">mvn:org.opennms.container/noop-jetty-extension/${project.version}</bundle>
     </feature>
 
     <feature name="minion-api-layer" version="${project.version}" description="Minion :: API Layer">

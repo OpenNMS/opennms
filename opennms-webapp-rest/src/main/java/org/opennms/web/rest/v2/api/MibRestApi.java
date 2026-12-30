@@ -145,7 +145,9 @@ public interface MibRestApi {
             summary = "Generate event definitions from a compiled MIB",
             description = "Parse the compiled MIB and generate event definitions for its notifications/traps. "
                     + "Returns the generated events document as XML for review; nothing is persisted. "
-                    + "Persist the (possibly edited) XML via POST /eventconf/upload.",
+                    + "Persist the (possibly edited) XML via POST /eventconf/upload. "
+                    + "conflicts lists, for each generated UEI, the definitions of other event sources that "
+                    + "conflict with it; see POST /mibs/events/conflicts.",
             operationId = "generateMibEvents"
     )
     @ApiResponses(value = {
@@ -153,6 +155,40 @@ public interface MibRestApi {
             @ApiResponse(responseCode = "404", description = "File not found", content = @Content)
     })
     Response generateEvents(@PathParam("name") String name, @QueryParam("ueiBase") String ueiBase);
+
+    @POST
+    @Path("/events/conflicts")
+    @Consumes({MediaType.APPLICATION_XML, MediaType.TEXT_XML, MediaType.TEXT_PLAIN})
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(
+            summary = "Find definitions of other event sources that conflict with events",
+            description = "Check an events XML document, typically the edited one right before it is saved, "
+                    + "against the event configuration. Returns the same map as conflicts in the "
+                    + "generate-events response: each UEI of the document mapped to the conflicting definitions of "
+                    + "other sources, each with its source name, an enabled flag (the source has an enabled "
+                    + "definition of that UEI in the database), its UEI, a partial flag and its priority (0 for "
+                    + "none). First come the sources that define the same UEI, compared without surrounding "
+                    + "whitespace; disabled definitions count. Then come the enabled definitions that match the "
+                    + "same traps under another UEI: the trap built from the enterprise ID, generic type and "
+                    + "specific type of each definition is matched as OpenNMS matches a received trap, first "
+                    + "against the definitions with a priority, then source by source in evaluation order, up to "
+                    + "the first definition that matches the whole trap. The trap matches come from the loaded "
+                    + "configuration, and those that the database no longer has enabled are dropped. A partial "
+                    + "definition also requires varbinds, a host or a community, for example, so it matches only "
+                    + "some instances of the trap; a source is partial for a UEI only if all its definitions of "
+                    + "that UEI are. The source the events are saved as (the source query parameter, for example "
+                    + "IF-MIB.events), the catch-all source, and vendor fallbacks (an enterprise ID pattern with "
+                    + "no specific type or trap OID) that the new definitions are tried before are left out. The "
+                    + "compiled MIB is not needed. "
+                    + "At most 10 MB and 10000 distinct UEIs per request.",
+            operationId = "findMibEventConflicts"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Conflicting definitions of other event sources, by UEI",
+                    content = @Content),
+            @ApiResponse(responseCode = "400", description = "Missing source or events XML, an oversized or invalid events XML, or too many UEIs", content = @Content)
+    })
+    Response findEventConflicts(@QueryParam("source") String source, String eventsXml);
 
     @POST
     @Path("/compiled/{name}/datacollection")

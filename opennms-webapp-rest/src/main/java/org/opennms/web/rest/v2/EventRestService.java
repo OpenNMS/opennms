@@ -71,7 +71,6 @@ import org.opennms.web.rest.support.StringCollection;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
-import org.opennms.web.rest.support.IpLikeCriteriaBehavior;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.opennms.web.rest.v2.api.EventRestApi;
@@ -156,12 +155,8 @@ public class EventRestService extends AbstractDaoRestServiceWithDTO<OnmsEvent,Ev
 
         // Root alias
         map.putAll(CriteriaBehaviors.EVENT_BEHAVIORS);
-        // Allow iplike queries on ipAddr
-        map.put("ipAddr", new IpLikeCriteriaBehavior("ipAddr"));
 
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.event, CriteriaBehaviors.EVENT_BEHAVIORS));
-        // Allow iplike queries on event.ipAddr
-        map.put(Aliases.event.prop("ipAddr"), new IpLikeCriteriaBehavior("ipAddr"));
 
         // 1st level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.alarm, CriteriaBehaviors.ALARM_BEHAVIORS));
@@ -399,6 +394,9 @@ public class EventRestService extends AbstractDaoRestServiceWithDTO<OnmsEvent,Ev
                     }""")
                             })),
             @ApiResponse(responseCode = "204", description = "The property has a type with no value listing. No body is returned."),
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No query property has that id. No body is returned.")
     })
     @Override

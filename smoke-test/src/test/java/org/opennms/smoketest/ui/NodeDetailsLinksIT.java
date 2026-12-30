@@ -265,14 +265,14 @@ public class NodeDetailsLinksIT extends OpenNMSSeleniumIT {
         wait.until(pageContainsText("Node: " + LABEL));
     }
 
-    // --- legacy entry points ---
-
     @Test
-    public void interfacePageBreadcrumbOpensTheNode() {
-        getDriver().get(getBaseUrlInternal() + "opennms/element/interface.jsp?node=" + nodeId + "&intf=10.10.10.10");
-        clickElement(By.xpath("//ol[@class='breadcrumb']//a[text()='Node']"));
-        waitForVueNodeDetails();
+    public void resourceGraphsLinkOpensTheVuePicker() {
+        new NodeDetailsPage(this).open(nodeId).clickLink("Graphs", "Resource Graphs");
+        wait.until(ExpectedConditions.urlContains("#/resource-graphs?node=" + nodeId));
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-test='node-resource-heading']"), LABEL));
     }
+
+    // --- legacy entry points ---
 
     @Test
     public void nodeLabelPageLinksToTheNode() {

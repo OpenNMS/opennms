@@ -13,7 +13,8 @@ Examples:
 * `/rest/health/probe?tag=local`
 * `/rest/health/probe?tag=local&tag=dao`
 
-On Minion, URI paths are prefixed with `/minion`, e.g. `/minion/rest/health`
+On Minion, URI paths are prefixed with `/minion`, e.g. `/minion/rest/health`; on Sentinel with `/sentinel`.
+The prefix is the `org.apache.cxf.servlet.context` property in `etc/org.apache.cxf.osgi.cfg`.
 
 On Core, URI paths are prefixed with `/opennms`, e.g. `/opennms/rest/health`
 

@@ -74,16 +74,13 @@
 %>
 
 <c:url var="nodeLink" value='<%= ElementConstants.NODE_DETAILS_URI + nodeId %>'/>
-<c:url var="interfaceLink" value="element/interface.jsp">
-  <c:param name="node" value="<%=String.valueOf(nodeId)%>"/>
-  <c:param name="intf" value="<%=ipAddr%>"/>
-</c:url>
+<c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(nodeId), ipAddr) %>"/>
 
 <%@ page import="org.opennms.web.utils.Bootstrap" %>
 <%@ page import="org.opennms.web.api.ElementConstants" %>
 <% Bootstrap.with(pageContext)
           .headTitleText(headTitle)
-          .breadcrumb("Search", "element/index.jsp")
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", "${nodeLink}")
           .breadcrumb("Interface", "${interfaceLink}")
           .breadcrumb("Service Deleted")

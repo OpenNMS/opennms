@@ -26,10 +26,12 @@ import {
   SnmpIfStatus,
   SnmpInterface
 } from '@/types'
-import type { OnmsTagSeverity } from '@opennms/onms-ui'
+import { RouteLocationNamedRaw } from 'vue-router'
 import { encodeFiqlPattern } from '@/lib/fiql'
+import { ipInterfaceByIdRoute, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { isNumber } from '@/lib/utils'
-import { normalizeMacSearch, type InterfaceListMode } from './hooks/useInterfaceListing'
+import { normalizeMacSearch } from '@/lib/macAddress'
+import type { InterfaceListMode } from './hooks/useInterfaceListing'
 
 /**
  * Construct an array of Feather Table CSS classes for the given configured node table columns.
@@ -76,19 +78,6 @@ const isRecentFlow = (lastFlow: unknown, now: number) =>
  */
 export const hasRecentFlows = (node: Node, now = Date.now()): boolean =>
   isRecentFlow(node.lastIngressFlow, now) || isRecentFlow(node.lastEgressFlow, now)
-
-export const defaultColumns: NodeColumnSelectionItem[] = [
-  { id: 'id', label: 'ID', selected: false, order: 0 },
-  { id: 'label', label: 'Node Label', selected: true, order: 1 },
-  { id: 'ipaddress', label: 'IP Address', selected: true, order: 2 },
-  { id: 'location', label: 'Monitoring Location', selected: true, order: 3 },
-  { id: 'foreignSource', label: 'Foreign Source', selected: true, order: 4 },
-  { id: 'foreignId', label: 'Foreign ID', selected: true, order: 5 },
-  { id: 'sysContact', label: 'Sys Contact', selected: false, order: 6 },
-  { id: 'sysLocation', label: 'Sys Location', selected: false, order: 7 },
-  { id: 'sysDescription', label: 'Sys Description', selected: false, order: 8 },
-  { id: 'flows', label: 'Flows', selected: false, order: 9 }
-]
 
 export const getNodeStatusString = (node: Node) => {
   const status = (node?.type ?? ' ').toUpperCase()
@@ -212,9 +201,54 @@ export const snmpInterfaceStatusTooltip = (snmpInterface: SnmpInterface) =>
   ].join('\n')
 
 /**
- * The ipinterface.isManaged codes, spelled out. Labels are ElementUtil's m_interfaceStatusMap
- * (opennms-webapp/.../web/element/ElementUtil.java), which is the only place in the product that
- * turns these codes into words -- the column is an unconstrained char(1) with no enum behind it,
+ * The address a non-IP interface is stored as. The events for it are not one interface's, and a
+ * node can have any number of such interfaces (the schema's unique index on node and address leaves
+ * 0.0.0.0 out), so the address alone names none of them.
+ */
+export const NO_ADDRESS = '0.0.0.0'
+
+/** An ifIndex as the REST API gives it (a number or a string), when it is a positive integer. */
+export const validIfIndex = (value: unknown): number | undefined => {
+  const ifIndex = Number(value)
+
+  return Number.isInteger(ifIndex) && ifIndex > 0 ? ifIndex : undefined
+}
+
+/**
+ * The ifIndex to link a 0.0.0.0 interface by, or undefined for an interface with a real address or
+ * without a valid ifIndex. An address URL cannot pick one of a node's 0.0.0.0 interfaces, so links
+ * to one go to its SNMP interface page instead, which the ifIndex names exactly.
+ */
+export const noAddressIfIndex = (ipAddress: string, ifIndex: unknown): number | undefined =>
+  (ipAddress === NO_ADDRESS ? validIfIndex(ifIndex) : undefined)
+
+/**
+ * The route to an interface's page, for a row that has the interface's database id but not its
+ * ifIndex (an outage, an availability group): by address, or for a 0.0.0.0 interface by its id, as
+ * the address names none of the node's 0.0.0.0 interfaces. The by-id page then sends it to its SNMP
+ * interface page. Undefined without an address, or for a 0.0.0.0 interface without an id.
+ */
+export const ipInterfaceRouteWithId = (
+  nodeId: string | number,
+  ipAddress: string | null | undefined,
+  ipInterfaceId: number | string | null | undefined
+): RouteLocationNamedRaw | undefined => {
+  if (!ipAddress) {
+    return undefined
+  }
+  if (ipAddress !== NO_ADDRESS) {
+    return ipInterfaceRoute(nodeId, ipAddress)
+  }
+
+  return ipInterfaceId !== null && ipInterfaceId !== undefined && ipInterfaceId !== ''
+    ? ipInterfaceByIdRoute(ipInterfaceId)
+    : undefined
+}
+
+/**
+ * The ipinterface.isManaged codes, spelled out. This is now the only place in the product that
+ * turns these codes into words (the labels came from ElementUtil's map for the legacy interface
+ * page, removed with that page) -- the column is an unconstrained char(1) with no enum behind it,
  * and OnmsIpInterface.isManaged() treats everything that is not 'M' as unmanaged.
  *
  * Who writes what: 'M' provisiond and the admin Manage action; 'U' a scan that found the
@@ -222,9 +256,9 @@ export const snmpInterfaceStatusTooltip = (snmpInterface: SnmpInterface) =>
  * what separates it from 'U'; 'D' a soft delete, removed later by the nightly vacuum; 'N' is
  * read-only legacy, written by nothing in the tree today.
  *
- * 'A' is the odd one. It is the ifservices code for Managed, and it appears in ipinterface
- * queries (GetInterfacesServlet, GetNodesServlet, AddNewInterfaceServlet) that look copy-pasted
- * from the service ones, so nothing should ever write it here. It is listed rather than left to
+ * 'A' is the odd one. It is the ifservices code for Managed, and it appears in an ipinterface
+ * query (GetInterfacesServlet) that looks copy-pasted
+ * from the service one, so nothing should ever write it here. It is listed rather than left to
  * the fallback below only to record that it is reachable and that we know it is wrong.
  */
 export const IP_INTERFACE_STATUS_LABELS: Record<string, string> = {
@@ -248,6 +282,32 @@ export const ipInterfaceStatus = (isManaged?: string | null) => {
   }
 
   return IP_INTERFACE_STATUS_LABELS[isManaged] ?? `Unknown (${isManaged})`
+}
+
+/**
+ * The ifservices status codes, as the legacy availability box worded them. Only 'A' has a figure;
+ * every other code is a reason there is none.
+ *
+ * The source of truth is OnmsMonitoredService.STATUS_MAP (opennms-model). Keep these in step with it.
+ */
+export const MONITORED_SERVICE_STATUS_LABELS: Record<string, string> = {
+  A: 'Managed',
+  U: 'Unmanaged',
+  D: 'Deleted',
+  F: 'Forced Unmanaged',
+  N: 'Not Monitored',
+  R: 'Rescan to Resume',
+  S: 'Rescan to Suspend',
+  X: 'Remotely Monitored'
+}
+
+/** The label for one ifservices status code; an unrecognised code reads 'Unknown (X)' as above. */
+export const monitoredServiceStatus = (code?: string | null) => {
+  if (!code) {
+    return 'Unknown'
+  }
+
+  return MONITORED_SERVICE_STATUS_LABELS[code] ?? `Unknown (${code})`
 }
 
 /**
@@ -352,17 +412,3 @@ export const formatIfSpeed = (ifSpeed: number | null | undefined) => {
 
   return `${ifSpeed} bps`
 }
-
-// The tag colour for an event or alarm severity (any case); grey for one it does not know.
-const SEVERITY_TAGS: Record<string, OnmsTagSeverity> = {
-  critical: 'danger',
-  major: 'danger',
-  minor: 'warn',
-  warning: 'warn',
-  normal: 'success',
-  cleared: 'success',
-  indeterminate: 'secondary'
-}
-
-export const severityTag = (severity: string | undefined): OnmsTagSeverity =>
-  SEVERITY_TAGS[(severity ?? '').toLowerCase()] ?? 'secondary'

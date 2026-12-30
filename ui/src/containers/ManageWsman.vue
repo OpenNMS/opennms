@@ -1,18 +1,12 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
   <div class="manage-wsman-container">
-    <h1 class="page-title">Manage WS-Man</h1>
+    <PageHeader title="Manage WS-Man" flush />
     <WsmanReadinessBanner
       v-if="store.readiness"
       :readiness="store.readiness"
       :requisitionsUrl="requisitionsUrl"
       :runAction="runReadinessAction"
     />
-    <WsmanHelpPanel />
 
     <p v-if="store.loadError" class="error" data-test="load-error">
       Failed to load the WS-Man configuration. Check that <code>wsman-config.xml</code> is readable, then reload the page.
@@ -116,10 +110,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, markRaw, onMounted, ref } from 'vue'
 import { OnmsConfirmationDialog, OnmsTab, OnmsTabList, OnmsTabPanel, OnmsTabPanels, OnmsTabs } from '@opennms/onms-ui'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import WsmanDefaultsCard from '@/components/ManageWsman/WsmanDefaultsCard.vue'
 import WsmanDefaultsDialog from '@/components/ManageWsman/WsmanDefaultsDialog.vue'
 import WsmanDefinitionDialog from '@/components/ManageWsman/WsmanDefinitionDialog.vue'
@@ -130,15 +124,17 @@ import WsmanSystemDefinitionDialog from '@/components/ManageWsman/WsmanSystemDef
 import { DataCollectionKind, EditableObject, fileInput, remove } from '@/components/ManageWsman/wsmanDataCollectionForm'
 import WsmanDefinitionsTable from '@/components/ManageWsman/WsmanDefinitionsTable.vue'
 import { configToInput } from '@/components/ManageWsman/wsmanForm'
-import WsmanHelpPanel from '@/components/ManageWsman/WsmanHelpPanel.vue'
+import WsmanAbout from '@/components/ManageWsman/WsmanAbout.vue'
 import WsmanReadinessBanner from '@/components/ManageWsman/WsmanReadinessBanner.vue'
+import useActionFeedback from '@/composables/useActionFeedback'
+import { providePageHelp } from '@/composables/usePageHelp'
 import { useMenuStore } from '@/stores/menuStore'
 import { useWsmanAdminStore } from '@/stores/wsmanAdminStore'
-import { BreadCrumb } from '@/types'
 import { WsmanCollectionInfo, WsmanGroupInfo, WsmanSystemDefinitionInfo } from '@/types/wsmanAdmin'
 
 const menuStore = useMenuStore()
 const store = useWsmanAdminStore()
+const { withSpinner, showError } = useActionFeedback()
 const activeTab = ref(0)
 const showDefaultsDialog = ref(false)
 const showDefinitionDialog = ref(false)
@@ -163,22 +159,26 @@ const showResetConfirm = ref(false)
 
 const requisitionsUrl = computed<string>(() => `${menuStore.mainMenu.baseHref ?? '/opennms/'}admin/ng-requisitions/index.jsp`)
 
-const runReadinessAction = (action: 'enable-polling' | 'rescan') => store.runReadinessAction(action)
+const runReadinessAction = (action: 'enable-polling' | 'rescan') => withSpinner(() => store.runReadinessAction(action))
 
 const confirmReset = async () => {
   showResetConfirm.value = false
-  report(await store.resetDataCollection())
+  report(await withSpinner(() => store.resetDataCollection()))
 }
 
-const homeUrl = computed<string>(() => menuStore.mainMenu.homeUrl)
+providePageHelp({ title: 'WS-Man', component: markRaw(WsmanAbout) })
 
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-  { label: 'Manage WS-Man', to: '#', position: 'last' }
-])
-
+// Every visit reports a failed read, also when the last visit failed too (the
+// store outlives the page). The re-reads after a save are not toasted: the save's
+// own result is, and the inline load error shows if the re-read failed.
 onMounted(async () => {
-  await Promise.all([store.getConfig(), store.getDataCollection()])
+  const [configLoaded, collectionLoaded] = await withSpinner(() => Promise.all([store.getConfig(), store.getDataCollection()]))
+  if (!configLoaded) {
+    showError('Failed to load the WS-Man configuration.')
+  }
+  if (!collectionLoaded) {
+    showError('Failed to load the WS-Man data collection configuration.')
+  }
 })
 
 const openDefinition = (index: number | null) => {
@@ -200,7 +200,7 @@ const confirmDelete = async () => {
   }
   const input = configToInput(store.config)
   input.definitions.splice(index, 1)
-  report(await store.saveConfig(input))
+  report(await withSpinner(() => store.saveConfig(input)))
 }
 
 const openDataCollectionEditor = (kind: DataCollectionKind, item: EditableObject) => {
@@ -236,12 +236,12 @@ const confirmDeleteDataCollection = async () => {
   } else {
     input.groups = remove(input.groups, target.item.name)
   }
-  report(await store.saveDataCollectionFile(target.item.source, input))
+  report(await withSpinner(() => store.saveDataCollectionFile(target.item.source, input)))
 }
 
 const syncDefinition = async (index: number) => {
   actionMessage.value = ''
-  const result = await store.syncDefinition(index)
+  const result = await withSpinner(() => store.syncDefinition(index))
   if (typeof result === 'string') {
     actionError.value = result
     return
@@ -273,7 +273,7 @@ const moveDefinition = async (index: number, delta: number) => {
   }
   const [moved] = input.definitions.splice(index, 1)
   input.definitions.splice(target, 0, moved)
-  report(await store.saveConfig(input))
+  report(await withSpinner(() => store.saveConfig(input)))
 }
 </script>
 
@@ -282,13 +282,7 @@ const moveDefinition = async (index: number, delta: number) => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 0 2px 2rem 2px;
-}
-
-.page-title {
-  font-size: 1.4rem;
-  font-weight: 600;
-  margin: 0;
+  padding: 1.25rem;
 }
 
 .error {

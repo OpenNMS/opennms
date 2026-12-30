@@ -41,6 +41,17 @@ const getOrCreateLegendList = (id: string) => {
   return listContainer
 }
 
+/**
+ * Shows only one dataset and hides all the others. When that dataset is already the only one
+ * shown, all datasets are shown again. This is what a click on a legend item does in Grafana.
+ */
+const showOnly = (chart: any, datasetIndex: number) => {
+  const indexes: number[] = chart.data.datasets.map((_: unknown, index: number) => index)
+  const alreadyAlone = indexes.every(index => chart.isDatasetVisible(index) === (index === datasetIndex))
+
+  indexes.forEach(index => chart.setDatasetVisibility(index, alreadyAlone || index === datasetIndex))
+}
+
 const HtmlLegendPlugin = {
   id: 'htmlLegend',
   afterUpdate(chart: any, args: any, options: any) {
@@ -65,8 +76,22 @@ const HtmlLegendPlugin = {
       li.style.display = 'inline-block'
       li.style.marginLeft = '10px'
 
-      li.onclick = () => {
-        chart.setDatasetVisibility(item.datasetIndex, !chart.isDatasetVisible(item.datasetIndex))
+      li.title = 'Click to hide or show. Ctrl+click, Cmd+click or Shift+click to show only this one.'
+      li.style.userSelect = 'none'
+      // Shift+click would extend a text selection from the last caret position to this item.
+      li.onmousedown = (event: MouseEvent) => {
+        if (event.shiftKey) {
+          event.preventDefault()
+        }
+      }
+
+      li.onclick = (event: MouseEvent) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) {
+          showOnly(chart, item.datasetIndex)
+        } else {
+          chart.setDatasetVisibility(item.datasetIndex, !chart.isDatasetVisible(item.datasetIndex))
+        }
+
         chart.update()
       }
 

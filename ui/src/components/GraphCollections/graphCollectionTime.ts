@@ -54,8 +54,15 @@ export const formatGraphInstant = (ms: number): string => format(new Date(ms), '
 /** A legacy page link (relative to the webapp root) as an absolute href. */
 export const legacyHref = (link: string): string => `/opennms/${link.replace(/^\/+/, '')}`
 
-/** The SPA route for a legacy resource link when there is one, else null. */
+// A link into this Vue app, as the server writes one: "ui/index.html#/node/1" or "ui/#/nodes?...".
+const SPA_LINK_RE = /^\/?ui\/(?:index\.html)?#(\/.*)$/
+
+/**
+ * The SPA route for a resource link that points into this app (a node, an IP interface), so it
+ * opens without a page reload; null for a legacy page link. The route keeps the link's encoding,
+ * which the router decodes, so a scoped address's '%25' reaches the page as '%'.
+ */
 export const spaRouteForLegacyLink = (link: string): string | null => {
-  const node = /^\/?element\/node\.jsp\?node=(\d+)$/.exec(link)
-  return node ? `/node/${node[1]}` : null
+  const spa = SPA_LINK_RE.exec(link)
+  return spa ? spa[1] : null
 }

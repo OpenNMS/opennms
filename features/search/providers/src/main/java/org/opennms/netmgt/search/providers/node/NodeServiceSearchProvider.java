@@ -46,6 +46,7 @@ import org.opennms.netmgt.search.api.SearchQuery;
 import org.opennms.netmgt.search.api.SearchResultItem;
 import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.providers.SearchResultItemBuilder;
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 
 public class NodeServiceSearchProvider implements SearchProvider {
 
@@ -64,12 +65,12 @@ public class NodeServiceSearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(final SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
                 .alias("ipInterfaces", "ipInterfaces", Alias.JoinType.INNER_JOIN)
                 .alias("ipInterfaces.monitoredServices", "monitoredServices", Alias.JoinType.INNER_JOIN)
                 .alias("monitoredServices.serviceType", "serviceType", Alias.JoinType.INNER_JOIN)
-                .ilike("serviceType.name", QueryUtils.ilike(input))
+                .and(TokenRestrictions.ilikeAll("serviceType.name", tokens))
                 .distinct();
         final int totalCount = nodeDao.countMatching(criteriaBuilder.toCriteria());
         final List<OnmsNode> matchingNodes = nodeDao.findMatching(criteriaBuilder.orderBy("label").limit(query.getMaxResults()).toCriteria());
@@ -77,7 +78,7 @@ public class NodeServiceSearchProvider implements SearchProvider {
             final SearchResultItem searchResultItem = new SearchResultItemBuilder().withOnmsNode(node, entityScopeProvider).build();
             node.getIpInterfaces().stream()
                     .flatMap(ipInterface -> ipInterface.getMonitoredServices().stream())
-                    .filter(service -> QueryUtils.matches(service.getServiceName(), input))
+                    .filter(service -> QueryUtils.matchesAll(service.getServiceName(), tokens))
                     .forEach(service -> searchResultItem.addMatch(new Match("service.name", "Monitored Service", service.getServiceName())));
             return searchResultItem;
         }).collect(Collectors.toList());

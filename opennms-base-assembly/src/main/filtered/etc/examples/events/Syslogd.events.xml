@@ -408,8 +408,8 @@
       <severity>Normal</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/daemon/Emergency</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (daemon/Emergency)</event-label>
+      <uei>uei.opennms.org/syslogd/system/Emergency</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (system/Emergency)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -425,8 +425,8 @@
       <severity>Critical</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/daemon/Alert</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (daemon/Alert)</event-label>
+      <uei>uei.opennms.org/syslogd/system/Alert</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (system/Alert)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -442,8 +442,8 @@
       <severity>Major</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/daemon/Critical</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (daemon/Critical)</event-label>
+      <uei>uei.opennms.org/syslogd/system/Critical</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (system/Critical)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -459,8 +459,8 @@
       <severity>Critical</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/daemon/Error</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (daemon/Error)</event-label>
+      <uei>uei.opennms.org/syslogd/system/Error</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (system/Error)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -476,8 +476,8 @@
       <severity>Minor</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/daemon/Warning</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (daemon/Warning)</event-label>
+      <uei>uei.opennms.org/syslogd/system/Warning</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (system/Warning)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -493,8 +493,8 @@
       <severity>Warning</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/daemon/Notice</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (daemon/Notice)</event-label>
+      <uei>uei.opennms.org/syslogd/system/Notice</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (system/Notice)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -510,8 +510,8 @@
       <severity>Normal</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/daemon/Informational</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (daemon/Informational)</event-label>
+      <uei>uei.opennms.org/syslogd/system/Informational</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (system/Informational)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -527,8 +527,8 @@
       <severity>Normal</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/daemon/Debug</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (daemon/Debug)</event-label>
+      <uei>uei.opennms.org/syslogd/system/Debug</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (system/Debug)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -816,8 +816,8 @@
       <severity>Normal</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/lpr/Emergency</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (lpr/Emergency)</event-label>
+      <uei>uei.opennms.org/syslogd/lpd/Emergency</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (lpd/Emergency)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -833,8 +833,8 @@
       <severity>Critical</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/lpr/Alert</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (lpr/Alert)</event-label>
+      <uei>uei.opennms.org/syslogd/lpd/Alert</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (lpd/Alert)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -850,8 +850,8 @@
       <severity>Major</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/lpr/Critical</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (lpr/Critical)</event-label>
+      <uei>uei.opennms.org/syslogd/lpd/Critical</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (lpd/Critical)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -867,8 +867,8 @@
       <severity>Critical</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/lpr/Error</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (lpr/Error)</event-label>
+      <uei>uei.opennms.org/syslogd/lpd/Error</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (lpd/Error)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -884,8 +884,8 @@
       <severity>Minor</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/lpr/Warning</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (lpr/Warning)</event-label>
+      <uei>uei.opennms.org/syslogd/lpd/Warning</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (lpd/Warning)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -901,8 +901,8 @@
       <severity>Warning</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/lpr/Notice</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (lpr/Notice)</event-label>
+      <uei>uei.opennms.org/syslogd/lpd/Notice</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (lpd/Notice)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -918,8 +918,8 @@
       <severity>Normal</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/lpr/Informational</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (lpr/Informational)</event-label>
+      <uei>uei.opennms.org/syslogd/lpd/Informational</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (lpd/Informational)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -935,8 +935,8 @@
       <severity>Normal</severity>
    </event>
    <event>
-      <uei>uei.opennms.org/syslogd/lpr/Debug</uei>
-      <event-label>OpenNMS-defined node event: syslogdMessage (lpr/Debug)</event-label>
+      <uei>uei.opennms.org/syslogd/lpd/Debug</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (lpd/Debug)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -1479,6 +1479,23 @@
       <severity>Normal</severity>
    </event>
    <event>
+      <uei>uei.opennms.org/syslogd/authpriv/Debug</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (authpriv/Debug)</event-label>
+      <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
+                        Node ID: %nodeid%&lt;br>
+                        Host: %nodelabel%&lt;br>
+                        Interface: %interface% &lt;br>
+                        Message: %parm[syslogmessage]% &lt;br>
+                        Process: %parm[process]% &lt;br>
+                        PID: %parm[processid]%
+			&lt;/p></descr>
+      <logmsg dest="logndisplay">
+                        &lt;p>An OpenNMS Event has been received as a Syslog Message &lt;/p>
+                        Message: %parm[syslogmessage]% &lt;br>
+                 </logmsg>
+      <severity>Normal</severity>
+   </event>
+   <event>
       <uei>uei.opennms.org/syslogd/ftp/Emergency</uei>
       <event-label>OpenNMS-defined node event: syslogdMessage (ftp/Emergency)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
@@ -1583,6 +1600,23 @@
    <event>
       <uei>uei.opennms.org/syslogd/ftp/Informational</uei>
       <event-label>OpenNMS-defined node event: syslogdMessage (ftp/Informational)</event-label>
+      <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
+                        Node ID: %nodeid%&lt;br>
+                        Host: %nodelabel%&lt;br>
+                        Interface: %interface% &lt;br>
+                        Message: %parm[syslogmessage]% &lt;br>
+                        Process: %parm[process]% &lt;br>
+                        PID: %parm[processid]%
+			&lt;/p></descr>
+      <logmsg dest="logndisplay">
+                        &lt;p>An OpenNMS Event has been received as a Syslog Message &lt;/p>
+                        Message: %parm[syslogmessage]% &lt;br>
+                 </logmsg>
+      <severity>Normal</severity>
+   </event>
+   <event>
+      <uei>uei.opennms.org/syslogd/ftp/Debug</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (ftp/Debug)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -1717,6 +1751,23 @@
       <severity>Normal</severity>
    </event>
    <event>
+      <uei>uei.opennms.org/syslogd/ntp/Debug</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (ntp/Debug)</event-label>
+      <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
+                        Node ID: %nodeid%&lt;br>
+                        Host: %nodelabel%&lt;br>
+                        Interface: %interface% &lt;br>
+                        Message: %parm[syslogmessage]% &lt;br>
+                        Process: %parm[process]% &lt;br>
+                        PID: %parm[processid]%
+			&lt;/p></descr>
+      <logmsg dest="logndisplay">
+                        &lt;p>An OpenNMS Event has been received as a Syslog Message &lt;/p>
+                        Message: %parm[syslogmessage]% &lt;br>
+                 </logmsg>
+      <severity>Normal</severity>
+   </event>
+   <event>
       <uei>uei.opennms.org/syslogd/audit/Emergency</uei>
       <event-label>OpenNMS-defined node event: syslogdMessage (audit/Emergency)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
@@ -1821,6 +1872,23 @@
    <event>
       <uei>uei.opennms.org/syslogd/audit/Informational</uei>
       <event-label>OpenNMS-defined node event: syslogdMessage (audit/Informational)</event-label>
+      <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
+                        Node ID: %nodeid%&lt;br>
+                        Host: %nodelabel%&lt;br>
+                        Interface: %interface% &lt;br>
+                        Message: %parm[syslogmessage]% &lt;br>
+                        Process: %parm[process]% &lt;br>
+                        PID: %parm[processid]%
+			&lt;/p></descr>
+      <logmsg dest="logndisplay">
+                        &lt;p>An OpenNMS Event has been received as a Syslog Message &lt;/p>
+                        Message: %parm[syslogmessage]% &lt;br>
+                 </logmsg>
+      <severity>Normal</severity>
+   </event>
+   <event>
+      <uei>uei.opennms.org/syslogd/audit/Debug</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (audit/Debug)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>
@@ -1955,6 +2023,23 @@
       <severity>Normal</severity>
    </event>
    <event>
+      <uei>uei.opennms.org/syslogd/alert/Debug</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (alert/Debug)</event-label>
+      <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
+                        Node ID: %nodeid%&lt;br>
+                        Host: %nodelabel%&lt;br>
+                        Interface: %interface% &lt;br>
+                        Message: %parm[syslogmessage]% &lt;br>
+                        Process: %parm[process]% &lt;br>
+                        PID: %parm[processid]%
+			&lt;/p></descr>
+      <logmsg dest="logndisplay">
+                        &lt;p>An OpenNMS Event has been received as a Syslog Message &lt;/p>
+                        Message: %parm[syslogmessage]% &lt;br>
+                 </logmsg>
+      <severity>Normal</severity>
+   </event>
+   <event>
       <uei>uei.opennms.org/syslogd/clock/Emergency</uei>
       <event-label>OpenNMS-defined node event: syslogdMessage (clock/Emergency)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
@@ -2059,6 +2144,23 @@
    <event>
       <uei>uei.opennms.org/syslogd/clock/Informational</uei>
       <event-label>OpenNMS-defined node event: syslogdMessage (clock/Informational)</event-label>
+      <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
+                        Node ID: %nodeid%&lt;br>
+                        Host: %nodelabel%&lt;br>
+                        Interface: %interface% &lt;br>
+                        Message: %parm[syslogmessage]% &lt;br>
+                        Process: %parm[process]% &lt;br>
+                        PID: %parm[processid]%
+			&lt;/p></descr>
+      <logmsg dest="logndisplay">
+                        &lt;p>An OpenNMS Event has been received as a Syslog Message &lt;/p>
+                        Message: %parm[syslogmessage]% &lt;br>
+                 </logmsg>
+      <severity>Normal</severity>
+   </event>
+   <event>
+      <uei>uei.opennms.org/syslogd/clock/Debug</uei>
+      <event-label>OpenNMS-defined node event: syslogdMessage (clock/Debug)</event-label>
       <descr>&lt;p>The interface %interface% generated a Syslog Message.&lt;br>
                         Node ID: %nodeid%&lt;br>
                         Host: %nodelabel%&lt;br>

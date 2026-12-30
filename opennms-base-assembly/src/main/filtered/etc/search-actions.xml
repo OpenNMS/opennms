@@ -18,32 +18,22 @@
 
     <!-- OpenNMS System Card -->
     <action>
-        <label>System Configuration</label>
-        <url>admin/sysconfig.jsp</url>
-        <aliases>
-            <alias>Show System Information</alias>
-        </aliases>
-        <roles>
-            <role>ROLE_ADMIN</role>
-        </roles>
-    </action>
-    <action>
         <label>Configure Users</label>
-        <url>admin/userGroupView/users/list.jsp</url>
+        <url>ui/index.html#/admin/users</url>
         <roles>
             <role>ROLE_ADMIN</role>
         </roles>
     </action>
     <action>
         <label>Configure Groups</label>
-        <url>admin/userGroupView/groups/list.htm</url>
+        <url>ui/index.html#/admin/groups</url>
         <roles>
             <role>ROLE_ADMIN</role>
         </roles>
     </action>
     <action>
         <label>Configure On-Call Roles</label>
-        <url>admin/userGroupView/roles</url>
+        <url>ui/index.html#/admin/oncall-roles</url>
         <roles>
             <role>ROLE_ADMIN</role>
         </roles>
@@ -66,7 +56,7 @@
     </action>
     <action>
         <label>Manage Surveillance Categories</label>
-        <url>admin/categories.htm</url>
+        <url>ui/index.html#/admin/surveillance-categories</url>
         <roles>
             <role>ROLE_ADMIN</role>
         </roles>
@@ -88,13 +78,6 @@
     <action>
         <label>Configure SNMP Community Names by IP Address</label>
         <url>ui/index.html#/snmp-config</url>
-        <roles>
-            <role>ROLE_ADMIN</role>
-        </roles>
-    </action>
-    <action>
-        <label>Manually Add an Interface</label>
-        <url>admin/newInterface.jsp?action=new</url>
         <roles>
             <role>ROLE_ADMIN</role>
         </roles>
@@ -162,13 +145,6 @@
             <role>ROLE_ADMIN</role>
         </roles>
     </action>
-    <action>
-        <label>Manage and Unmanage Interfaces and Services</label>
-        <url>admin/getNodes</url>
-        <roles>
-            <role>ROLE_ADMIN</role>
-        </roles>
-    </action>
 
     <!-- Performance Measurement Card -->
     <action>
@@ -223,7 +199,7 @@
         </roles>
     </action>
     <action>
-        <label>Manage Applications</label>
+        <label>Manage Service Groups</label>
         <url>ui/index.html#/admin/applications</url>
         <roles>
             <role>ROLE_ADMIN</role>

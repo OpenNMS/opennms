@@ -1,0 +1,44 @@
+# Throwaway OpenNMS stack for the e2e tests. Start it with `pnpm stack:up` (scripts/stack.sh),
+# which picks the image; see README.md. Postgres keeps its data in memory only, so
+# `pnpm stack:down` leaves nothing behind.
+name: opennms-e2e
+
+services:
+  database:
+    # same image as the Java smoke tests (smoke-test PostgreSQLContainer)
+    image: postgres:14.22-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  horizon:
+    image: ${OPENNMS_IMAGE:-opennms/horizon:bleeding}
+    depends_on:
+      database:
+        condition: service_healthy
+    command: ["-s"]
+    environment:
+      POSTGRES_HOST: database
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      OPENNMS_DBNAME: opennms
+      OPENNMS_DBUSER: opennms
+      OPENNMS_DBPASS: opennms
+      JAVA_OPTS: "-Xms1g -Xmx2g"
+    ports:
+      # localhost only: the stack runs with admin/admin
+      - "127.0.0.1:${E2E_OPENNMS_PORT:-18980}:8980"
+    healthcheck:
+      test: ["CMD", "/health.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s

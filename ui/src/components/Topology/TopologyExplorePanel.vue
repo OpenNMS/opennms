@@ -50,7 +50,13 @@
       >
         <OnmsColumn header="" :style="{ width: '2rem' }">
           <template #body="{ data }">
-            <span class="te-dot" :style="{ background: severityColor(data.severity) }" />
+            <SeverityIcon
+              v-if="data.severity"
+              :severity="data.severity"
+              size="small"
+              :label="nodeSeverityHintFor(data.severity)"
+              :title="nodeSeverityHintFor(data.severity)"
+            />
           </template>
         </OnmsColumn>
         <OnmsColumn field="label" header="Node" sortable />
@@ -66,7 +72,7 @@
         scroll-height="flex"
         size="small"
       >
-        <OnmsColumn field="name" header="Application" sortable />
+        <OnmsColumn field="name" header="Service group" sortable />
         <OnmsColumn header="Services">
           <template #body="{ data }">{{ serviceCountFor(data.id) }}</template>
         </OnmsColumn>
@@ -107,7 +113,7 @@
       >
         <OnmsColumn header="" :style="{ width: '2rem' }">
           <template #body="{ data }">
-            <span class="te-dot" :style="{ background: severityColor(data.severity) }" />
+            <SeverityIcon :severity="data.severity" size="small" :title="`${severityName(data.severity)} alarm`" />
           </template>
         </OnmsColumn>
         <OnmsColumn field="nodeLabel" header="Node" sortable />
@@ -124,7 +130,7 @@
         No alarms for these nodes.
       </p>
       <p v-if="!loading && tab === 'applications' && filteredApplicationRows.length === 0" class="te-empty">
-        {{ applicationRows.length === 0 ? 'No applications defined.' : 'No applications match the selection.' }}
+        {{ applicationRows.length === 0 ? 'No service groups defined.' : 'No service groups match the selection.' }}
       </p>
       <p v-if="!loading && tab === 'perspective' && filteredPerspectiveRows.length === 0" class="te-empty">
         No perspective currently reports an outage for these nodes.
@@ -137,8 +143,10 @@
 import { computed, ref, watch } from 'vue'
 import { OnmsColumn, OnmsTable } from '@opennms/onms-ui'
 import { useTopologyStore } from '@/stores/topologyStore'
-import { severityColor } from '@/components/Topology/severity'
-import { nodeIdFromPlacedId } from '@/components/Topology/nodeIds'
+import SeverityIcon from '@/components/Common/SeverityIcon.vue'
+import { nodeSeverityHintFor } from '@/components/Topology/severity'
+import { severityName } from '@/lib/severity'
+import { nodeIdFromPlacedId } from '@/lib/topology/nodeIds'
 import { getNodes } from '@/services/nodeService'
 import { getAlarms } from '@/services/alarmService'
 import {
@@ -190,7 +198,7 @@ const tabs = computed<TabDef[]>(() => {
   return [
     alarms,
     { key: 'perspective', label: 'Perspective Outages', count: filteredPerspectiveRows.value.length },
-    { key: 'applications', label: 'Applications', count: filteredApplicationRows.value.length },
+    { key: 'applications', label: 'Service Groups', count: filteredApplicationRows.value.length },
     nodes
   ]
 })
@@ -293,8 +301,9 @@ const filteredNodeRows = computed(() => nodeRows.value
   .filter(r => matchesSelection(r.nodeId))
   // Severity is attached here rather than at fetch time: captured, it froze at
   // whatever the store held when the rows were loaded, so the column contradicted
-  // the canvas after every status poll.
-  .map(r => ({ ...r, severity: store.severities[r.nodeId] ?? 'NORMAL' })))
+  // the canvas after every status poll. A node with no alarms has none: no icon
+  // and an empty column, rather than a Normal nothing reported.
+  .map(r => ({ ...r, severity: store.severities[r.nodeId] as string | undefined })))
 const filteredAlarmRows = computed(() => alarmRows.value.filter(r => matchesSelection(r.nodeId)))
 const filteredPerspectiveRows = computed(() =>
   perspectiveRows.value.filter(r => matchesSelection(r.nodeId))
@@ -486,12 +495,6 @@ watch(tabs, (available) => {
   padding: 0.75rem;
   color: var(--onms-secondary-text-on-surface);
   font-size: 0.85rem;
-}
-.te-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
 }
 .te-msg {
   display: inline-block;

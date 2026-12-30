@@ -3,18 +3,11 @@
     class="destination-path-editor-panel"
     data-test="destination-path-editor-panel"
   >
-    <div class="panel-header">
-      <OnmsButton
-        variant="text"
-        class="back-button"
-        data-test="back-button"
-        @click="emit('close')"
-      >
-        <OnmsIcon :icon="ArrowBack" />
-        Back
-      </OnmsButton>
-      <h2 class="card-title">{{ isEditing ? `Edit Destination Path: ${originalName}` : 'New Destination Path' }}</h2>
-    </div>
+    <EditorHeader
+      backLabel="Destination Paths"
+      :title="isEditing ? `Edit Destination Path: ${originalName}` : 'New Destination Path'"
+      @back="emit('close')"
+    />
     <div class="editor-body">
       <div class="form-row">
         <FormField
@@ -167,12 +160,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { OnmsButton, OnmsIcon, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
+import { OnmsButton, OnmsInputText, OnmsSelect } from '@opennms/onms-ui'
 
 import TargetRowEditor, { MethodOption, TargetRow } from '@/components/Notifications/TargetRowEditor.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import EditorHeader from '@/components/Layout/EditorHeader.vue'
 import HelpBadge from '@/components/Common/HelpBadge.vue'
 import { NOTIFD_DURATION_HINT, UNADDRESSABLE_NAME_HINT, isPathAddressable, isValidNotifdDuration } from '@/lib/adminValidation'
 import useActionFeedback from '@/composables/useActionFeedback'
@@ -431,23 +424,6 @@ const save = async () => {
 <style lang="scss" scoped>
 .destination-path-editor-panel {
   padding: 25px;
-}
-
-.panel-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-
-  .back-button {
-    padding-left: 0;
-  }
-
-  .card-title {
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin: 0;
-  }
 }
 
 .editor-body {

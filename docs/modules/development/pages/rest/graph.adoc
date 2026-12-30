@@ -77,16 +77,16 @@ curl -X GET -u admin:admin http://localhost:8980/opennms/api/v2/graphs
 ----
 [
     {
-        "description": "Displays all defined applications and their calculated states.",
+        "description": "Displays all defined service groups and their calculated states.",
         "graphs": [
             {
-                "description": "Displays all defined applications and their calculated states.",
-                "label": "Application Graph",
+                "description": "Displays all defined service groups and their calculated states.",
+                "label": "Service Group Graph",
                 "namespace": "application"
             }
         ],
         "id": "application",
-        "label": "Application Graph"
+        "label": "Service Group Graph"
     },
     {
         "description": "Displays the hierarchy of the defined Business Services and their computed operational states.",

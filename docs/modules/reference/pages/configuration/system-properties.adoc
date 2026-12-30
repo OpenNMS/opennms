@@ -73,7 +73,7 @@ Many of the properties here are documented with much greater detail in their rel
 
 | `opennms.applicationsWithProblems.show`
 | true
-| If `true` display the "Applications with Pending Alarms" box on the front page in the OpenNMS web UI
+| If `true` display the "Service Groups with Pending Alarms" box on the front page in the OpenNMS web UI
 
 | `opennms.assets.allowHtmlFields`
 | `null`
@@ -197,7 +197,7 @@ Many of the properties here are documented with much greater detail in their rel
 
 | `opennms.web.base-url`
 | `%s://%x%c/`
-| Overrides the URL used for the HTML `<base>` tag, for example when the web UI runs behind a reverse proxy; the URL must end with `/` and supports the substitutions `%s` (scheme), `%h` and `%p` (host and port from the `Host` header), `%x` (host and port from the `X-Forwarded-Host`, `X-Host`, or `Host` header), and `%c` (context path).
+| Overrides the URL used for the HTML `<base>` tag, for example when the web UI runs behind a reverse proxy; the URL must end with `/` and supports the substitutions `%s` (scheme: `http` or `https` from the `X-Forwarded-Proto` header, otherwise the scheme of the request), `%h` and `%p` (host and port from the `Host` header), `%x` (host and port from the `X-Forwarded-Host`, `X-Host`, or `Host` header), and `%c` (context path).
 
 | `org.apache.kafka.sasl.oauthbearer.allowed.urls`
 | ""
@@ -390,6 +390,8 @@ Many of the properties here are documented with much greater detail in their rel
 | `org.opennms.netmgt.icmp.pingerClass`
 | "org.opennms.netmgt.icmp.best.BestMatchPinger"
 | The default ICMP implementation class.
+Leave it unset to use the FFM pinger with automatic fallback.
+The JICMP, JICMP6 and JNA pingers (`org.opennms.netmgt.icmp.jni.JniPinger`, `org.opennms.netmgt.icmp.jni6.Jni6Pinger`, `org.opennms.netmgt.icmp.jna.JnaPinger`) are deprecated and will be removed in a future release.
 
 | `org.opennms.netmgt.icmp.requireV4`
 | "detect"
@@ -424,6 +426,11 @@ Many of the properties here are documented with much greater detail in their rel
 | Port for the Jetty HTTPS listener; it takes effect only when the HTTPS connector is enabled in `jetty.xml`, and it does not disable the plain HTTP listener.
 Setting it also enables the HSTS header for `https://` requests.
 
+| `org.opennms.netmgt.jetty.https-sniHostCheck`
+| false
+| Whether Jetty rejects HTTPS requests whose `Host` header does not match the server certificate, with `400 Invalid SNI`.
+If you enable it, clients must use a host name from the certificate, not for example `https://127.0.0.1:8443`.
+
 | `org.opennms.netmgt.jetty.port`
 | 8980
 | Port the Jetty HTTP listener listens on.
@@ -439,6 +446,15 @@ Setting it also enables the HSTS header for `https://` requests.
 | `org.opennms.netmgt.jetty.sendServerVersion`
 | false
 | Whether Jetty sends the `Server` header in responses.
+
+| `org.opennms.netmgt.jetty.uriCompliance`
+| "DEFAULT,AMBIGUOUS_EMPTY_SEGMENT,AMBIGUOUS_PATH_ENCODING"
+| Which ambiguous URIs Jetty accepts, as a Jetty `UriCompliance` mode followed by the violations to allow.
+The default also accepts, as earlier releases did, empty path segments, such as `/opennms//index.jsp`, and an encoded `%` (`%25`) in a path.
+Any path value that contains a `%` needs the encoded `%`.
+For example, a scoped IPv6 address such as `fe80::1%5` is sent as `fe80::1%255` in a REST API path or in the address of the IP interface page.
+Category names and requisition names can also contain a `%`.
+If you change this property, keep `AMBIGUOUS_PATH_ENCODING`, or these requests fail with `400 Ambiguous URI path encoding`.
 
 | `org.opennms.netmgt.perspectivepoller.trackerRefreshRateLimit`
 | 30000
@@ -599,6 +615,11 @@ Setting it also enables the HSTS header for `https://` requests.
 | `org.opennms.security.disableLoginSuccessEvent`
 | false
 | Enable or disable sending successful login events on a successful login to the webui
+
+| `org.opennms.security.sendAuthenticationEvents`
+| true
+| Set to `false` to stop sending events for web UI logins and logouts.
+  Failed login events are always sent, and the `web-audit.log` audit log records logins and logouts regardless of this setting.
 
 | `org.opennms.security.auditLog.apiAuth`
 | false

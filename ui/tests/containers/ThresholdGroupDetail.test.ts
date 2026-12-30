@@ -1,15 +1,15 @@
 import ThresholdGroupDetail from '@/containers/ThresholdGroupDetail.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import ThresholdDefinitionTable from '@/components/ThresholdConfiguration/Group/ThresholdDefinitionTable.vue'
 import ThresholdGroupHeader from '@/components/ThresholdConfiguration/Group/ThresholdGroupHeader.vue'
 import { ThresholdDefinitionKind } from '@/lib/thresholdValidator'
-import { useMenuStore } from '@/stores/menuStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import { createTestingPinia } from '@pinia/testing'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
 
 const { showSnackBarMock, pushMock, replaceMock, routeParams } = vi.hoisted(() => ({
   showSnackBarMock: vi.fn(),
@@ -38,7 +38,7 @@ describe('ThresholdGroupDetail.vue', () => {
       global: {
         plugins: [PrimeVue],
         stubs: {
-          BreadCrumbs: true,
+          RouterLink: RouterLinkStub,
           ThresholdGroupHeader: true,
           ThresholdDefinitionTable: true
         }
@@ -69,14 +69,14 @@ describe('ThresholdGroupDetail.vue', () => {
     expect(store.fetchGroup).toHaveBeenCalledWith('mib2')
   })
 
-  it('decodes a name that had to be escaped in the URL', async () => {
-    // Group names are free-form, so the route carries them percent-encoded.
-    routeParams.value = { name: 'my%20group' }
+  it('uses the name the router decoded, without decoding it again', async () => {
+    // The path carries free-form group names percent-encoded; Vue Router hands the param over decoded.
+    routeParams.value = { name: 'CPU 90%' }
 
     mountComponent()
     await new Promise(resolve => setTimeout(resolve))
 
-    expect(store.fetchGroup).toHaveBeenCalledWith('my group')
+    expect(store.fetchGroup).toHaveBeenCalledWith('CPU 90%')
   })
 
   it('renders one table per definition kind', () => {
@@ -115,7 +115,7 @@ describe('ThresholdGroupDetail.vue', () => {
   })
 
   it('opens the edit page when the header asks to edit', async () => {
-    routeParams.value = { name: 'my%20group' }
+    routeParams.value = { name: 'my group' }
 
     const wrapper = mountComponent()
     await wrapper.findComponent(ThresholdGroupHeader).vm.$emit('edit')
@@ -123,14 +123,64 @@ describe('ThresholdGroupDetail.vue', () => {
     expect(pushMock).toHaveBeenCalledWith('/threshold-config/group/my%20group/edit')
   })
 
-  it('puts the group name last in the breadcrumbs', () => {
-    useMenuStore().mainMenu = { homeUrl: '/home' } as any
+  it('returns to the Threshold Groups tab after a delete', async () => {
+    store.deleteGroup = vi.fn().mockResolvedValue(ok)
 
     const wrapper = mountComponent()
+    await wrapper.findComponent(ThresholdGroupHeader).vm.$emit('delete')
+    await wrapper.findComponent({ name: 'OnmsConfirmationDialog' }).vm.$emit('ok')
+    await flushPromises()
 
-    const items = wrapper.findComponent(BreadCrumbs).props('items') as any[]
-    expect(items).toHaveLength(3)
-    expect(items[1]).toMatchObject({ label: 'Threshold Configuration', to: '/threshold-config' })
-    expect(items[2]).toMatchObject({ label: 'mib2', position: 'last' })
+    expect(store.deleteGroup).toHaveBeenCalledWith('mib2', undefined)
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Configuration', query: { tab: 'groups' }})
+  })
+
+  it('titles the page with the group name, under the Threshold Configuration trail', () => {
+    const wrapper = mountComponent()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('mib2')
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Threshold Configuration', to: { name: 'Threshold Configuration', query: { tab: 'groups' }}},
+      { label: 'mib2' }
+    ])
+    // a browse page: the trail, no Back
+    expect(header.props('back')).toBeUndefined()
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('mib2')
+  })
+
+  it('titles the page generically until the route\'s group has loaded', () => {
+    store.currentGroup = null
+    mountComponent()
+
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('title')).toBe('Threshold Group')
+    expect((header.props('crumbs') as Array<{ label: string }>).at(-1)!.label).toBe('Threshold Group')
+  })
+
+  it('puts the group name in the page title', async () => {
+    routeParams.value = { name: 'CPU 90%' }
+    store.currentGroup = { name: 'CPU 90%', rrdRepository: '/rrd', thresholds: [], expressions: [] }
+    mountComponent()
+    await flushPromises()
+
+    expect(pageItemName.value).toBe('CPU 90%')
+  })
+
+  it('has no item name for a group that does not exist', async () => {
+    routeParams.value = { name: 'bogus' }
+    store.currentGroup = null
+    mountComponent()
+    await flushPromises()
+
+    expect(pageItemName.value).toBeNull()
+  })
+
+  it('has no item name while another group is still loaded', async () => {
+    routeParams.value = { name: 'web' }
+    mountComponent()
+    await flushPromises()
+
+    expect(pageItemName.value).toBeNull()
   })
 })

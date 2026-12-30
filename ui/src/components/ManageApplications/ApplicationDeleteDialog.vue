@@ -2,7 +2,7 @@
   <OnmsDialog
     :visible="visible"
     modal
-    header="Delete Application?"
+    header="Delete Service Group?"
     class="application-delete-dialog"
     width="min(560px, 95vw)"
     data-test="application-delete-dialog"
@@ -12,7 +12,7 @@
       <p class="subtitle">It cannot be undone.</p>
 
       <dl class="details">
-        <dt>Application</dt>
+        <dt>Service group</dt>
         <dd data-test="application-name">{{ application?.name }}</dd>
         <dt>Services</dt>
         <dd data-test="service-count">{{ application?.serviceCount ?? 0 }}</dd>
@@ -22,7 +22,7 @@
 
       <OnmsMessage severity="info" data-test="delete-note">
         Its services, their nodes and their outage history are kept.
-        <template v-if="application?.perspectiveLocations.length">Services that no other application checks from these locations stop being checked from there, and their open perspective outages are closed.</template>
+        <template v-if="application?.perspectiveLocations.length">Services that no other service group checks from these locations stop being checked from there, and their open perspective outages are closed.</template>
       </OnmsMessage>
 
       <OnmsMessage v-if="errorText" severity="error" data-test="dialog-error">{{ errorText }}</OnmsMessage>
@@ -32,7 +32,7 @@
       <OnmsButton variant="ghost" label="Cancel" autofocus data-test="cancel-button" @click="emit('update:visible', false)" />
       <OnmsButton
         severity="danger"
-        label="Delete Application"
+        label="Delete Service Group"
         :disabled="deleting || !application"
         :loading="deleting"
         data-test="delete-button"
@@ -81,7 +81,7 @@ const confirmDelete = async () => {
   try {
     const result = await store.deleteApplication(application)
     if (result.success) {
-      report(result, `Application '${application.name}' deleted.`)
+      report(result, `Service group '${application.name}' deleted.`)
       emit('update:visible', false)
     } else {
       errorText.value = result.message

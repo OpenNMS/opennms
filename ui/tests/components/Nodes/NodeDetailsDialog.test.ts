@@ -4,7 +4,9 @@ import { createTestingPinia } from '@pinia/testing'
 import { describe, expect, it, vi } from 'vitest'
 import PrimeVue from 'primevue/config'
 import NodeDetailsDialog from '@/components/Nodes/NodeDetailsDialog.vue'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { useMenuStore } from '@/stores/menuStore'
+import { useNodeStore } from '@/stores/nodeStore'
 
 vi.mock('vue-router', async importOriginal => ({
   ...(await importOriginal<typeof import('vue-router')>()),
@@ -59,6 +61,49 @@ describe('NodeDetailsDialog.vue', () => {
     ])
   })
 
+  it('links the IP address to the Vue interface page, only when there is one', () => {
+    const pinia = createTestingPinia({ createSpy: vi.fn })
+    useNodeStore(pinia).nodeToIpInterfaceMap = new Map([['7', [{ ipAddress: 'fe80::1%5', isManaged: 'M', snmpPrimary: 'P' }]]]) as any
+    const wrapper = mount(NodeDetailsDialog, {
+      // The map is keyed by the node id as a string.
+      props: { visible: true, node: { ...node, id: '7' }},
+      global: { plugins: [PrimeVue, pinia], stubs: { Dialog: DialogStub, RouterLink: RouterLinkStub }}
+    })
+
+    expect(wrapper.findAllComponents(RouterLinkStub).map(l => l.props('to'))[2]).toEqual(ipInterfaceRoute(7, 'fe80::1%5'))
+    expect(mountIt(true).findAllComponents(RouterLinkStub)).toHaveLength(2)
+  })
+
+  describe('a 0.0.0.0 interface', () => {
+    const mountWith = (ipInterface: Record<string, unknown>) => {
+      const pinia = createTestingPinia({ createSpy: vi.fn })
+      useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as never
+      useNodeStore(pinia).nodeToIpInterfaceMap = new Map([['7', [{ isManaged: 'M', snmpPrimary: 'P', ...ipInterface }]]]) as any
+
+      return mount(NodeDetailsDialog, {
+        props: { visible: true, node: { ...node, id: '7' }},
+        global: { plugins: [PrimeVue, pinia], stubs: { Dialog: DialogStub, RouterLink: RouterLinkStub }}
+      })
+    }
+
+    // The address route would show the node's first 0.0.0.0 interface, which may be another.
+    it('links it to its SNMP interface page by ifIndex', () => {
+      const wrapper = mountWith({ ipAddress: '0.0.0.0', ifIndex: '4' })
+
+      expect(wrapper.findAllComponents(RouterLinkStub)).toHaveLength(2)
+      const link = wrapper.findAll('a').find(a => a.text() === '0.0.0.0')
+      expect(link?.attributes('href')).toBe('/opennms/element/snmpinterface.jsp?node=7&ifindex=4')
+    })
+
+    it('shows it as text without an ifIndex', () => {
+      const wrapper = mountWith({ ipAddress: '0.0.0.0' })
+
+      expect(wrapper.findAllComponents(RouterLinkStub)).toHaveLength(2)
+      expect(wrapper.findAll('a').some(a => a.text() === '0.0.0.0')).toBe(false)
+      expect(wrapper.text()).toContain('0.0.0.0')
+    })
+  })
+
   // On the Node Details page these links point at the current route, so following them does
   // nothing; the dialog has to close itself.
   it('emits close when a node link is clicked', async () => {
@@ -73,6 +118,33 @@ describe('NodeDetailsDialog.vue', () => {
     // Simulate PrimeVue Dialog update:visible(false)
     await (wrapper.findComponent({ name: 'Dialog' }) as any).vm.$emit('update:visible', false)
     expect(wrapper.emitted('close')).toBeTruthy()
+  })
+
+  describe('identity rows', () => {
+    // The value shown beside a label.
+    const value = (overrides: object, label: string) =>
+      mountIt(true, { ...node, ...overrides }).findAll('.onms-row')
+        .map(r => r.text().trim())
+        .find(r => r.startsWith(label))
+        ?.slice(label.length).trim()
+
+    it('labels the location as the monitoring location', () => {
+      expect(value({}, 'Monitoring Location')).toBe('Default')
+    })
+
+    it('shows the foreign source and foreign id', () => {
+      expect(value({}, 'FS:FID')).toBe('fs:fid')
+    })
+
+    // A node that is not from a requisition has neither, and the dialog showed 'null:null'.
+    it.each([
+      ['both are null', { foreignSource: null, foreignId: null }, '--:--'],
+      ['both are empty', { foreignSource: '', foreignId: '' }, '--:--'],
+      ['only the foreign id is missing', { foreignId: null }, 'fs:--'],
+      ['only the foreign source is missing', { foreignSource: undefined }, '--:fid']
+    ])('shows -- for each missing part when %s', (_, overrides, expected) => {
+      expect(value(overrides, 'FS:FID')).toBe(expected)
+    })
   })
 
   // The legacy node page's Asset Information box showed the description and comments.

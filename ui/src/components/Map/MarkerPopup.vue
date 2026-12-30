@@ -5,7 +5,7 @@
     <span class="larger-icon"><OnmsIcon :icon="Location" /></span>
     {{ latitude }}, {{ longitude }}
     <br />
-    <a :href="getTopologyLink(node)">View in Topology Map</a>
+    <a :href="router.resolve(nodeTopologyRoute(node.id)).href">View in Topology Map</a>
     <br />
     <br />
     <div class="flex">
@@ -27,7 +27,7 @@
     <div class="flex">
       <div>Severity:</div>
       <div>
-        <span :class="['alarm-severity', `${nodeLabelToAlarmSeverity(node.label)}`]">
+        <span :class="['alarm-severity', `severity-badge--${severityKey(nodeLabelToAlarmSeverity(node.label))}`]">
           {{ nodeLabelToAlarmSeverity(node.label) }}
         </span>
       </div>
@@ -45,14 +45,15 @@ import { OnmsIcon } from '@opennms/onms-ui'
 import Location from '@opennms/onms-ui/icons/action/Location.vue'
 import { LPopup } from '@vue-leaflet/vue-leaflet'
 import { useRouter } from 'vue-router'
+import { severityKey } from '@/lib/severity'
 import { Node } from '@/types'
-import { nodeDetailsRoute } from '@/components/Nodes/nodeDetailsRoute'
+import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import { nodeTopologyRoute } from '@/lib/topology/nodeFocusLink'
 import { mapPopupOptions } from './utils'
 
 const router = useRouter()
 
 const props = defineProps({
-  baseHref: { type: String, required: true },
   node: { type: Object as PropType<Node>, default: () => {
     return
   } },
@@ -70,9 +71,6 @@ const numToFixedFloat = (num: number | null, decimalPlaces: number): string => {
 const latitude = computed(() => numToFixedFloat(props.node.assetRecord.latitude ?? null, 6))
 const longitude = computed(() => numToFixedFloat(props.node.assetRecord.longitude ?? null, 6))
 
-const getTopologyLink = (node: Node) => {
-  return `${props.baseHref}topology?provider=Enhanced Linkd&focus-vertices=${node.id}`
-}
 </script>
 
 <style lang="scss" scoped>

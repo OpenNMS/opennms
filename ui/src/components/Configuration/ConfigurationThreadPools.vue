@@ -1,5 +1,5 @@
 <template>
-  <TogglePanel
+  <OnmsTogglePanel
     id="thread-pool-expansion"
     class="expansion-panel"
     :collapsed="!threadPoolsActive"
@@ -60,7 +60,7 @@
         @click="updateThreadpools"
       />
     </div>
-  </TogglePanel>
+  </OnmsTogglePanel>
 </template>
 
 <script
@@ -71,8 +71,7 @@ import { computed, reactive, ref } from 'vue'
 
 import { useConfigurationStore } from '@/stores/configurationStore'
 
-import { OnmsButton, OnmsChip, OnmsInputText } from '@opennms/onms-ui'
-import TogglePanel from '@/components/Common/TogglePanel.vue'
+import { OnmsButton, OnmsChip, OnmsInputText, OnmsTogglePanel } from '@opennms/onms-ui'
 import FormField from '@/components/Common/FormField.vue'
 
 import { putProvisionDService } from '@/services/configurationService'

@@ -29,6 +29,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.opennms.netmgt.dao.api.IpInterfaceDao;
+import org.opennms.netmgt.dao.api.NodeIpAddress;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsMonitoredService;
 import org.opennms.netmgt.model.OnmsNode;
@@ -197,5 +198,19 @@ public class MockIpInterfaceDao extends AbstractMockDao<OnmsIpInterface, Integer
     @Override
     public List<OnmsIpInterface> findByIpAddressAndLocation(String location, String address) {
         throw new UnsupportedOperationException("Not yet implemented!");
+    }
+
+    @Override
+    public List<NodeIpAddress> findNodeIpAddresses() {
+        final List<NodeIpAddress> addresses = new ArrayList<>();
+        for (final OnmsIpInterface iface : findAll()) {
+            final OnmsNode node = iface.getNode();
+            if (node == null || node.getType() == OnmsNode.NodeType.DELETED || "D".equals(iface.getIsManaged())) {
+                continue;
+            }
+            addresses.add(new NodeIpAddress(node.getId(), iface.getId(), node.getLocation() == null ? null : node.getLocation().getLocationName(),
+                    iface.getIpAddress(), iface.getSnmpPrimary()));
+        }
+        return addresses;
     }
 }

@@ -4,20 +4,11 @@
     data-test="create-snmpv3-user"
     v-if="store.createUserDrawerState.visible"
   >
-    <div class="header">
-      <div class="section-left">
-        <div class="title">
-          <OnmsIconButton
-            aria-label="Back"
-            data-test="text-button"
-            :icon="ChevronLeft"
-            @click="store.closeCreateUserDrawer"
-          />
-          <h3 v-if="store.createUserDrawerState.mode === CreateEditMode.Create">New SNMPv3 User</h3>
-          <h3 v-else-if="store.createUserDrawerState.mode === CreateEditMode.Edit">Edit SNMPv3 User {{ securityName }}</h3>
-        </div>
-      </div>
-    </div>
+    <EditorHeader
+      backLabel="SNMPv3 Users"
+      :title="store.createUserDrawerState.mode === CreateEditMode.Edit ? `Edit SNMPv3 User ${securityName}` : 'New SNMPv3 User'"
+      @back="store.closeCreateUserDrawer"
+    />
     <div class="content">
       <div class="username-version-row">
         <div class="left">
@@ -50,7 +41,7 @@
         </div>
       </div>
       <div class="row">
-        <h1>Credential properties</h1>
+        <h4>Credential properties</h4>
       </div>
       <div class="properties-row">
         <div class="left">
@@ -182,6 +173,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch, watchEffect } from 'vue'
 
+import useActionFeedback from '@/composables/useActionFeedback'
 import useSnackbar from '@/composables/useSnackbar'
 import { DEFAULT_SNMP_V3_AUTH_PROTOCOL, DEFAULT_SNMP_V3_PRIVACY_PROTOCOL } from '@/lib/constants'
 import {
@@ -197,9 +189,9 @@ import { useScvStore } from '@/stores/scvStore'
 import { useTrapdConfigStore } from '@/stores/trapdConfigStore'
 import { CreateEditMode } from '@/types'
 import type { SnmpV3UserError } from '@/types/trapConfig'
-import { OnmsButton, OnmsIconButton, OnmsInputText, OnmsPassword, OnmsSelect } from '@opennms/onms-ui'
+import { OnmsButton, OnmsInputText, OnmsPassword, OnmsSelect } from '@opennms/onms-ui'
 import FormField from '../Common/FormField.vue'
-import ChevronLeft from '@opennms/onms-ui/icons/navigation/ChevronLeft.vue'
+import EditorHeader from '@/components/Layout/EditorHeader.vue'
 import { ISelectItemType } from '@/types'
 import TableCard from '../Common/TableCard.vue'
 import ScvInputIcon from '../SCV/ScvInputIcon.vue'
@@ -207,6 +199,7 @@ import ScvSearchDrawer from '../SCV/ScvSearchDrawer.vue'
 
 const store = useTrapdConfigStore()
 const { showSnackBar } = useSnackbar()
+const { withSpinner, report } = useActionFeedback()
 const createEmptySelectItem = (): ISelectItemType => (undefined as unknown as ISelectItemType)
 const id = ref<string | undefined>(undefined)
 const securityName = ref<string>('')
@@ -386,8 +379,8 @@ watch(
   }, { deep: true, immediate: true }
 )
 
-onMounted(() => {
-  scvStore.populate()
+onMounted(async () => {
+  report(await withSpinner(() => scvStore.populate()))
 })
 </script>
 
@@ -398,25 +391,6 @@ onMounted(() => {
   margin-top: 10px;
   padding: 25px;
   border: 1px solid var(--p-content-border-color);
-
-  .header {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 20px;
-
-    .section-left {
-      .title {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        h3 {
-          @include onms-headline3;
-          color: var(--p-text-color);
-        }
-      }
-    }
-  }
 
   .content {
     .username-version-row {
@@ -440,7 +414,7 @@ onMounted(() => {
       margin-bottom: 20px;
       width: 50%;
 
-      h1 {
+      h4 {
         @include onms-headline4;
         color: var(--p-text-color);
       }

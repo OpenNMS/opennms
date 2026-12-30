@@ -26,10 +26,11 @@ import {
   countInterfacesForNodes,
   getInterfaceListMode,
   getInterfaceRowsForNode,
-  InterfaceListMode,
-  normalizeMacSearch
+  InterfaceListMode
 } from '@/components/Nodes/hooks/useInterfaceListing'
-import { useNodeQuery } from '@/components/Nodes/hooks/useNodeQuery'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
+import { normalizeMacSearch } from '@/lib/macAddress'
+import { useNodeQuery } from '@/lib/nodeQuery'
 import { IpInterface, MatchType, NodeQueryFilter, SnmpInterface } from '@/types'
 
 const { getDefaultNodeQueryFilter } = useNodeQuery()
@@ -115,7 +116,7 @@ describe('useInterfaceListing', () => {
       ['snmpIfDescription', 'ifDescr' as const]
     ])('returns snmpParm mode for %s (equals, default/undefined match type)', (field, attr) => {
       // Undefined snmpMatchType MUST resolve to 'equals' here, matching buildSnmpQuery
-      // (useNodeQuery.ts) and parseSnmpParmParams (queryStringParser.ts), both of which default
+      // (lib/nodeQuery.ts) and parseSnmpParmParams (lib/nodeQueryStringParser.ts), both of which default
       // undefined to an exact-match FIQL query. If this instead defaulted to 'contains', the
       // expanded interfaces panel would show interfaces that didn't actually qualify the node
       // under the (exact-match) filter used to select which nodes appear at all.
@@ -155,7 +156,7 @@ describe('useInterfaceListing', () => {
     // A non-blank macAddress that normalizes to '' (every character stripped by
     // normalizeMacSearch) must NOT enter maclike mode: filterMaclikeModeSnmp's
     // `physAddr.includes('')` would then match every SNMP interface on every node, while
-    // buildMaclikeQuery (useNodeQuery.ts) already treats the same value as "no maclike filter at
+    // buildMaclikeQuery (lib/nodeQuery.ts) already treats the same value as "no maclike filter at
     // all" and applies no node-narrowing. If getInterfaceListMode disagreed, the client-side panel
     // would show every interface as "matching" a filter the server never actually narrowed by.
     test.each([
@@ -212,7 +213,7 @@ describe('useInterfaceListing', () => {
       const ips = [makeIp({ id: '42', ipAddress: '192.168.1.1' })]
       const rows = getInterfaceRowsForNode('9', mode, ips, [], baseHref)
       expect(rows).toEqual([
-        { key: 'ip-42', label: '192.168.1.1', href: `${baseHref}element/interface.jsp?ipinterfaceid=42` }
+        { key: 'ip-42', label: '192.168.1.1', to: ipInterfaceRoute('9', '192.168.1.1') }
       ])
     })
   })
@@ -255,7 +256,7 @@ describe('useInterfaceListing', () => {
     })
 
     // normalizeMacSearch strips ALL non-hex characters (not just ':' and '-'), matching
-    // buildMaclikeQuery (useNodeQuery.ts) and parseMaclike (queryStringParser.ts) — a Cisco-style
+    // buildMaclikeQuery (lib/nodeQuery.ts) and parseMaclike (lib/nodeQueryStringParser.ts) — a Cisco-style
     // dotted MAC or space-separated octets must match physAddr the same way a colon/dash MAC does.
     test.each([
       ['Cisco-style dotted MAC', 'aabb.ccdd'],
@@ -284,7 +285,7 @@ describe('useInterfaceListing', () => {
       expect(rows.find(r => r.key === 'snmp-4')?.label).toBe('ifIndex:4')
     })
 
-    test('href links to the ip interface when associated, otherwise to snmpinterface.jsp', () => {
+    test('links to the ip interface page when associated, otherwise to snmpinterface.jsp', () => {
       const withIp = makeSnmp({ id: 1, ifIndex: 1, physAddr: 'aabbccddeeff' })
       const withoutIp = makeSnmp({ id: 2, ifIndex: 22, physAddr: 'aabbccddeeff' })
       const ips = [makeIp({ id: '55', ipAddress: '10.1.1.1', snmpInterface: withIp })]
@@ -292,8 +293,22 @@ describe('useInterfaceListing', () => {
       const mode: InterfaceListMode = { mode: 'maclike', mac }
       const rows = getInterfaceRowsForNode('9', mode, ips, [withIp, withoutIp], baseHref)
 
-      expect(rows.find(r => r.key === 'snmp-1')?.href).toBe(`${baseHref}element/interface.jsp?ipinterfaceid=55`)
+      expect(rows.find(r => r.key === 'snmp-1')).toMatchObject({ to: ipInterfaceRoute('9', '10.1.1.1') })
+      expect(rows.find(r => r.key === 'snmp-1')?.href).toBeUndefined()
       expect(rows.find(r => r.key === 'snmp-2')?.href).toBe(`${baseHref}element/snmpinterface.jsp?node=9&ifindex=22`)
+    })
+
+    // An address URL would show the node's first 0.0.0.0 interface, whichever row was clicked.
+    test('treats an associated 0.0.0.0 interface as none: named by ifName, linked to snmpinterface.jsp', () => {
+      const snmp = makeSnmp({ id: 1, ifIndex: 9, physAddr: 'aabbccddeeff', ifName: 'eth9' })
+      const ips = [makeIp({ id: '55', ipAddress: '0.0.0.0', snmpInterface: snmp })]
+
+      const mode: InterfaceListMode = { mode: 'maclike', mac }
+      const [row] = getInterfaceRowsForNode('9', mode, ips, [snmp], baseHref)
+
+      expect(row.label).toBe('eth9')
+      expect(row.to).toBeUndefined()
+      expect(row.href).toBe(`${baseHref}element/snmpinterface.jsp?node=9&ifindex=9`)
     })
 
     test('suffix is the physAddr', () => {

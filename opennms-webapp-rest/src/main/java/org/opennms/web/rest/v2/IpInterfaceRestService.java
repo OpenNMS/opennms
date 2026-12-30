@@ -43,7 +43,6 @@ import org.opennms.netmgt.model.OnmsIpInterfaceList;
 import org.opennms.web.rest.support.Aliases;
 import org.opennms.web.rest.support.CriteriaBehavior;
 import org.opennms.web.rest.support.CriteriaBehaviors;
-import org.opennms.web.rest.support.IpAddressCriteriaBehavior;
 import org.opennms.web.rest.support.SearchProperties;
 import org.opennms.web.rest.support.SearchProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -130,9 +129,6 @@ public class IpInterfaceRestService extends AbstractDaoRestService<OnmsIpInterfa
 
         // Root alias
         map.putAll(CriteriaBehaviors.IP_INTERFACE_BEHAVIORS);
-        // iplike patterns on ipAddress (10.0.*.*) next to literal equality;
-        // the restriction names the ipaddr column directly, not the attribute
-        map.put("ipAddress", new IpAddressCriteriaBehavior("ipAddr"));
 
         // 1st level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.node, CriteriaBehaviors.NODE_BEHAVIORS));
@@ -141,6 +137,9 @@ public class IpInterfaceRestService extends AbstractDaoRestService<OnmsIpInterfa
         // 2nd level JOINs
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.assetRecord, CriteriaBehaviors.ASSET_RECORD_BEHAVIORS));
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.location, CriteriaBehaviors.MONITORING_LOCATION_BEHAVIORS));
+
+        // Subqueries, as a node has many categories
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
 
         return map;
     }
@@ -161,7 +160,7 @@ public class IpInterfaceRestService extends AbstractDaoRestService<OnmsIpInterfa
     @Override
     @Operation(summary = "List IP interfaces",
             description = """
-                    IP interfaces matching the query, ordered by database identifier unless `orderBy` says otherwise. The query joins the node, its asset record and location, and the SNMP interface, so properties of those are searchable; `category.*` and `monitoredService.*` terms are not joined here and fail with 500.
+                    IP interfaces matching the query, ordered by database identifier unless `orderBy` says otherwise. The query joins the node, its asset record and location, and the SNMP interface, so properties of those are searchable. The properties of the node's categories are searchable too, but not sortable; `monitoredService.*` terms are not joined here and fail with 500.
 
                     Timestamps are epoch milliseconds in JSON and ISO-8601 with a UTC offset in XML.
 
@@ -280,6 +279,9 @@ public class IpInterfaceRestService extends AbstractDaoRestService<OnmsIpInterfa
                               "offset": 0,
                               "value": [ "10.0.10.0", "10.0.10.1", "10.0.10.10" ]
                             }"""))),
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No property with that `id` is queryable here. The response has no body.")
     })
     public Response getPropertyValues(final String propertyId, final String query, final Integer limit) {

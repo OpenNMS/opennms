@@ -50,8 +50,6 @@ public class Interface {
 
     char m_isManaged;
 
-    String m_ipLastCapsdPoll;
-
     String m_snmpPhysAddr;
 
     String m_snmpIfDescr;
@@ -144,9 +142,6 @@ public class Interface {
         m_ipAddr = InetAddressUtils.str(ipIface.getIpAddress());
         m_isSnmpPrimary = ipIface.getIsSnmpPrimary().getCode();
         m_isManaged = ipIface.getIsManaged().charAt(0);
-        if(ipIface.getIpLastCapsdPoll() != null) {
-            m_ipLastCapsdPoll = Util.formatDateToUIString(ipIface.getIpLastCapsdPoll());
-        }
     }
 	public List<String> getIpaddresses() {
 		return ipaddresses;
@@ -222,15 +217,6 @@ public class Interface {
      */
     public char isManagedChar() {
         return m_isManaged;
-    }
-
-    /**
-     * <p>getLastCapsdPoll</p>
-     *
-     * @return a {@link java.lang.String} object.
-     */
-    public String getLastCapsdPoll() {
-        return m_ipLastCapsdPoll;
     }
 
     /**

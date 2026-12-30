@@ -37,6 +37,18 @@ describe('OnmsMenu contract', () => {
     expect(typeof wrapper.vm.hide).toBe('function')
   })
 
+  it('forwards show and hide', async () => {
+    const wrapper = mount(OnmsMenu, {
+      props: { items },
+      global: { plugins: [PrimeVue] }
+    })
+    const menu = wrapper.findComponent({ name: 'Menu' })
+    menu.vm.$emit('show')
+    menu.vm.$emit('hide')
+    expect(wrapper.emitted('show')).toHaveLength(1)
+    expect(wrapper.emitted('hide')).toHaveLength(1)
+  })
+
   it('forwards the #item slot', () => {
     const wrapper = mount(OnmsMenu, {
       props: { items: [{ label: 'X', statusClass: 'ok' }], popup: false },

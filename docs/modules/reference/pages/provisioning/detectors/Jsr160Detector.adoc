@@ -63,6 +63,11 @@ Valid values are `STANDARD`, `PASSWORD_CLEAR`, and `SASL`.
 | Password for authentication.
 | OPENNMS
 
+| rmiRegistrySsl
+| Set to `true` if the RMI registry of the JMX agent requires SSL.
+See xref:performance-data-collection/collectors/jmx.adoc[JMX collector].
+| false
+
 | object
 | Object name of an MBean that must exist for the service to be detected, for example `java.lang:type=Runtime`.
 | none

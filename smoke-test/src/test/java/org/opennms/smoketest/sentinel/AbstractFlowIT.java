@@ -139,7 +139,7 @@ public abstract class AbstractFlowIT {
             client.execute(new DeleteIndex.Builder("netflow-*").build());
 
             // Verify nothing is created yet
-            await().atMost(2, TimeUnit.MINUTES).pollInterval(5, TimeUnit.SECONDS).until(() -> {
+            await().atMost(2, TimeUnit.MINUTES).pollInterval(1, TimeUnit.SECONDS).until(() -> {
                 final Search query = new Search.Builder("").addIndex("netflow-*").build();
                 final SearchResult result = client.execute(query);
                 return SearchResultUtils.getTotal(result) == 0;
@@ -149,7 +149,7 @@ public abstract class AbstractFlowIT {
             Packets.Netflow5.send(Sender.udp(minionFlowAddress));
 
             // Verify it was classified properly
-            await().atMost(2, TimeUnit.MINUTES).pollInterval(5, TimeUnit.SECONDS).until(() -> {
+            await().atMost(2, TimeUnit.MINUTES).pollInterval(1, TimeUnit.SECONDS).until(() -> {
                 // Verify it has been created properly
                 final Search query = new Search.Builder(buildApplicationQuery("ssh")).addIndex("netflow-*").build();
                 final SearchResult result = client.execute(query);
@@ -169,7 +169,7 @@ public abstract class AbstractFlowIT {
             Packets.Netflow5.send(Sender.udp(minionFlowAddress));
 
             // Verify it was classified according the new rule
-            await().atMost(2, TimeUnit.MINUTES).pollInterval(5, TimeUnit.SECONDS).until(() -> {
+            await().atMost(2, TimeUnit.MINUTES).pollInterval(1, TimeUnit.SECONDS).until(() -> {
                 // Verify it has been created properly
                 final Search query = new Search.Builder(buildApplicationQuery("custom-rule")).addIndex("netflow-*").build();
                 final SearchResult result = client.execute(query);

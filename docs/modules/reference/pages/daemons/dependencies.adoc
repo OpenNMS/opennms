@@ -47,7 +47,7 @@ This table lists dependencies beyond those two.
 
 | Collectd
 |
-| Telemetryd, flow processing, and thresholding for application perspectives
+| Telemetryd, flow processing, and thresholding for perspective polling
 
 | Correlator
 | Drools rule files
@@ -83,7 +83,7 @@ This table lists dependencies beyond those two.
 
 | PerspectivePoller
 | Pollerd
-| Application perspective monitoring
+| Perspective polling
 
 | Pollerd
 |

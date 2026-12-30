@@ -44,6 +44,10 @@ public class Repository {
                 m_path.getFileName().toString(), containsSnapshots() ? "@snapshots" : ""));
     }
 
+    public Path getPath() {
+        return m_path;
+    }
+
     public List<URI> getFeatureUris() {
         return m_featureUris;
     }

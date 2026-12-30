@@ -180,6 +180,10 @@ public class ScheduledOutagesRestServiceIT extends AbstractSpringJerseyRestTestC
                 + "<monitor service=\"ICMP\" class-name=\"org.opennms.netmgt.mock.MockMonitor\"/>"
                 + "</poller-configuration>", Charset.defaultCharset());
         PollerConfigFactory.setInstance(new PollerConfigFactory(1, new FileInputStream(pollerdConfig)));
+        // The factory remembers its file the first time it looks it up, and the Spring context's
+        // PollerConfigFactory.init() did that while opennms.home was opennms-base-assembly. Without
+        // this, the tests that save an outage write over the tracked poller-configuration.xml there.
+        PollerConfigFactory.setPollerConfigFile(pollerdConfig);
 
         // Setup Threshd Configuration
         File threshdConfig = new File(etc, "threshd-configuration.xml");

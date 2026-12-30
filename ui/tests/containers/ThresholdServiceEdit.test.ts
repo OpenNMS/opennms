@@ -1,12 +1,15 @@
 import ThresholdServiceEdit from '@/containers/ThresholdServiceEdit.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { getDefaultThreshdPackage, useThreshdConfigurationStore } from '@/stores/threshdConfigurationStore'
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import type { ThreshdPackage } from '@/types/thresholdConfig'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageItemName } from '@/composables/usePageTitle'
+import { backLinkTo } from '../utils'
 
 const { showSnackBarMock, pushMock, route, leaveGuard } = vi.hoisted(() => ({
   showSnackBarMock: vi.fn(),
@@ -46,7 +49,7 @@ describe('ThresholdServiceEdit.vue', () => {
   }
 
   const mountComponent = async () => {
-    wrapper = mount(ThresholdServiceEdit, { global: { plugins: [PrimeVue], stubs: { ParameterListEditor: true }}})
+    wrapper = mount(ThresholdServiceEdit, { global: { plugins: [PrimeVue], stubs: { ParameterListEditor: true, RouterLink: RouterLinkStub }}})
     await flushPromises()
     return wrapper
   }
@@ -76,7 +79,7 @@ describe('ThresholdServiceEdit.vue', () => {
     await mountComponent()
 
     expect(store.fetchPackage).toHaveBeenCalledWith('example1')
-    expect(wrapper.find('[data-test="threshold-edit-title"]').text()).toBe('Edit Service Details')
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Edit Service Details')
     expect((wrapper.find('[data-test="package-service-name"]').element as HTMLInputElement).value).toBe('SNMP')
   })
 
@@ -105,7 +108,7 @@ describe('ThresholdServiceEdit.vue', () => {
       name: 'ICMP',
       parameters: [{ key: 'thresholding-group', value: 'mib2' }]
     }))
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config/package/example1')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Package Detail', params: { name: 'example1' }})
   })
 
   it('does not save a new service until a threshold group is chosen', async () => {
@@ -129,7 +132,12 @@ describe('ThresholdServiceEdit.vue', () => {
     await wrapper.find('[data-test="threshold-edit-save"]').trigger('click')
     await flushPromises()
 
-    expect(pushMock).toHaveBeenCalledWith('/threshold-config/package/renamed')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Package Detail', params: { name: 'renamed' }})
+
+    // the header's Back and trail follow the package to its new name as well
+    const header = wrapper.findComponent(PageHeader)
+    expect(header.props('back')).toEqual({ label: 'renamed', to: { name: 'Threshold Package Detail', params: { name: 'renamed' }}})
+    expect((header.props('crumbs') as Array<{ label: string }>).map(crumb => crumb.label)).toEqual(['Threshold Configuration', 'renamed', 'Edit'])
   })
 
   it('stays on the page when the save fails', async () => {
@@ -143,12 +151,70 @@ describe('ThresholdServiceEdit.vue', () => {
     expect(pushMock).not.toHaveBeenCalled()
   })
 
+  it('returns to the package when an edit is rejected with a 412', async () => {
+    // The reloaded package may have shifted, so the index may now address another service.
+    store.saveService = vi.fn().mockResolvedValue({ success: false, message: 'changed', status: 412 })
+
+    await mountComponent()
+    await wrapper.find('[data-test="threshold-edit-save"]').trigger('click')
+    await flushPromises()
+
+    expect(showSnackBarMock).toHaveBeenCalledWith({ msg: 'changed', error: true })
+    expect(pushMock).toHaveBeenCalledWith({ name: 'Threshold Package Detail', params: { name: 'example1' }})
+  })
+
+  it('keeps a new service open when its save is rejected with a 412', async () => {
+    route.params = { name: 'example1' }
+    store.saveService = vi.fn().mockResolvedValue({ success: false, message: 'changed', status: 412 })
+
+    await mountComponent()
+    await wrapper.find('[data-test="package-service-name"]').setValue('ICMP')
+    await selectGroup('mib2')
+    await wrapper.find('[data-test="threshold-edit-save"]').trigger('click')
+    await flushPromises()
+
+    expect(store.saveService).toHaveBeenCalled()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
   it('shows a not-found state for an index the package does not have', async () => {
     route.params = { name: 'example1', index: '4' }
 
     await mountComponent()
 
     expect(wrapper.find('[data-test="threshold-edit-not-found"]').exists()).toBe(true)
+  })
+
+  it('has Back to the package, then the trail down to this page', async () => {
+    await mountComponent()
+
+    const header = wrapper.findComponent(PageHeader)
+    const packageLocation = { name: 'Threshold Package Detail', params: { name: 'example1' }}
+    expect(header.props('back')).toEqual({ label: 'example1', to: packageLocation })
+    expect(header.props('crumbs')).toEqual([
+      { label: 'Threshold Configuration', to: { name: 'Threshold Configuration', query: { tab: 'packages' }}},
+      { label: 'example1', to: packageLocation },
+      { label: 'Edit' }
+    ])
+  })
+
+  it('ends the trail with Create when creating', async () => {
+    route.params = { name: 'example1' }
+
+    await mountComponent()
+
+    expect(wrapper.findComponent(PageHeader).props('crumbs')?.[2]).toEqual({ label: 'Create' })
+  })
+
+  it('keeps unsaved package edits when the header Back returns to the package', async () => {
+    await mountComponent()
+
+    const to = backLinkTo(wrapper)
+    expect(to).toEqual({ name: 'Threshold Package Detail', params: { name: 'example1' }})
+
+    // the leave guard sees the location Back links to as the package page
+    leaveGuard.value?.(to)
+    expect(store.clearCurrentPackage).not.toHaveBeenCalled()
   })
 
   it('drops unsaved package edits unless it goes back to the package', async () => {
@@ -159,5 +225,28 @@ describe('ThresholdServiceEdit.vue', () => {
 
     leaveGuard.value?.({ name: 'Threshold Configuration', params: {}})
     expect(store.clearCurrentPackage).toHaveBeenCalled()
+  })
+
+  describe('page title', () => {
+    it('puts the saved service name in the page title when editing', async () => {
+      await mountComponent()
+      await wrapper.find('[data-test="package-service-name"]').setValue('Typed')
+
+      expect(pageItemName.value).toBe('SNMP')
+    })
+
+    it('has no item name when creating', async () => {
+      route.params = { name: 'example1' }
+      await mountComponent()
+
+      expect(pageItemName.value).toBeNull()
+    })
+
+    it('has no item name for a service that does not exist', async () => {
+      route.params = { name: 'example1', index: '5' }
+      await mountComponent()
+
+      expect(pageItemName.value).toBeNull()
+    })
   })
 })

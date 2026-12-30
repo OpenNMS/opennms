@@ -35,11 +35,11 @@ export interface NodeActionLink {
 // OpenNMS webapp context root.
 const ROOT = '/opennms'
 
-// The Node Details href comes from the caller (useRouter().resolve), so this module stays a plain
-// function with no router import.
-export const nodeActionLinks = (nodeId: number, nodeDetailsHref: string): NodeActionLink[] => [
+// The Node Details and Resource Graphs hrefs come from the caller (useRouter().resolve), so this
+// module stays a plain function with no router import.
+export const nodeActionLinks = (nodeId: number, nodeDetailsHref: string, resourceGraphsHref: string): NodeActionLink[] => [
   { label: 'Node Details', url: nodeDetailsHref },
-  { label: 'Resource Graphs', url: `${ROOT}/graph/chooseresource.jsp?node=${nodeId}` },
+  { label: 'Resource Graphs', url: resourceGraphsHref },
   { label: 'Events', url: `${ROOT}/event/list?filter=node%3D${nodeId}` },
   { label: 'Alarms', url: `${ROOT}/alarm/list.htm?filter=node%3D${nodeId}` }
 ]

@@ -35,6 +35,10 @@ import org.slf4j.LoggerFactory;
 public class KarafDaemon extends AbstractServiceDaemon {
     private static final Logger LOG = LoggerFactory.getLogger(KarafDaemon.class);
     private static final String LOGGING_CATEGORY = "karaf";
+    static final String JUL_FORMAT_PROPERTY = "java.util.logging.SimpleFormatter.format";
+    // Karaf's bootstrap java.util.logging lines land in karaf.log before pax-logging starts;
+    // match the "yyyy-MM-dd HH:mm:ss,SSS | LEVEL | ..." layout of org.ops4j.pax.logging.cfg.
+    static final String JUL_FORMAT = "%1$tF %1$tT,%1$tL | %4$-5s | %2$s | %5$s%6$s%n";
 
     private Main m_main;
     private BundleContext m_bundleContext;
@@ -59,6 +63,9 @@ public class KarafDaemon extends AbstractServiceDaemon {
         System.setProperty("karaf.startLocalConsole", "false");
         System.setProperty("karaf.startRemoteShell", "true");
         System.setProperty("karaf.lock", "false");
+        if (System.getProperty(JUL_FORMAT_PROPERTY) == null) {
+            System.setProperty(JUL_FORMAT_PROPERTY, JUL_FORMAT);
+        }
     }
 
     @Override

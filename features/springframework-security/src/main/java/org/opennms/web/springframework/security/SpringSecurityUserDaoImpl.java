@@ -27,8 +27,8 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
-import org.opennms.netmgt.config.UserFactory;
 import org.opennms.netmgt.config.UserManager;
 import org.opennms.netmgt.model.OnmsUser;
 import org.opennms.web.api.Authentication;
@@ -42,7 +42,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.util.Assert;
 
 /**
- * Implements the interface to allow the servlet container to check our users.xml file to authenticate users.
+ * Implements the interface to allow the servlet container to check the users stored in the database to authenticate users.
  *
  * @author <A HREF="mailto:larry@opennms.org">Lawrence Karnowski</A>
  * @author <A HREF="mailto:eric@tuxbot.com">Eric Molitor</A>
@@ -56,10 +56,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
     /** The user manager. */
     private UserManager m_userManager;
 
-    /** The users configuration file. */
-    private String m_usersConfigurationFile;
-
-    /** The set of valid users from users.xml, keyed by userId. */
+    /** The set of valid users from the database, keyed by userId. */
     private Map<String, OnmsUser> m_users = null;
 
     /** The m users last modified. */
@@ -69,7 +66,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
     private Map<String,List<GrantedAuthority>> m_roles = null;
 
     /** The authorities map. */
-    private Map<String,GrantedAuthority> m_authorities = new HashMap<>();
+    private final Map<String,GrantedAuthority> m_authorities = new ConcurrentHashMap<>();
 
     /**
      * Instantiates a new spring security user DAO implementation.
@@ -80,16 +77,16 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
     /**
      * Parses the users.
      * 
-     * <p>Convenience method for parsing the users.xml file.</p>
-     * <p>This method is synchronized so only one thread at a time
-     * can parse the users.xml file and create the <code>principal</code>
-     * instance variable.</p>
+     * <p>Convenience method for loading the users from the database.</p>
+     * <p>The caller must hold the lock on this object.</p>
      *
      * @throws DataRetrievalFailureException the data retrieval failure exception
      */
     private void parseUsers() throws DataRetrievalFailureException {
         final HashMap<String, OnmsUser> users = new HashMap<String, OnmsUser>();
         final Map<String, List<GrantedAuthority>> roles = new HashMap<String, List<GrantedAuthority>>();
+        // Read the timestamp before the users. If a reload occurs in between, the next check parses again.
+        final long lastModified = m_userManager.getLastModified();
 
         try {
             for (final OnmsUser user : m_userManager.getOnmsUserList()) {
@@ -111,9 +108,9 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
             throw new DataRetrievalFailureException("Unable to get user list.", t);
         }
 
-        LOG.debug("Loaded the users.xml file with {} users", users.size());
+        LOG.debug("Loaded the users from the database: {} users", users.size());
 
-        m_usersLastModified = m_userManager.getLastModified();
+        m_usersLastModified = lastModified;
         m_users = users;
         m_roles = roles;
     }
@@ -125,10 +122,7 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
      * @return the authority
      */
     protected GrantedAuthority getAuthority(final String role) {
-        if (!m_authorities.containsKey(role)) {
-            m_authorities.put(role, new SimpleGrantedAuthority(role));
-        }
-        return m_authorities.get(role);
+        return m_authorities.computeIfAbsent(role, SimpleGrantedAuthority::new);
     }
 
     /**
@@ -179,30 +173,11 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
         }
     }
 
-    /**
-     * Sets the users configuration file.
-     *
-     * @param usersConfigurationFile the new users configuration file
-     */
-    public void setUsersConfigurationFile(String usersConfigurationFile) {
-        m_usersConfigurationFile = usersConfigurationFile;
-        UserFactory.setInstance(null);
-    }
-
-    /**
-     * Gets the users configuration file.
-     *
-     * @return the users configuration file
-     */
-    public String getUsersConfigurationFile() {
-        return m_usersConfigurationFile;
-    }
-
     /* (non-Javadoc)
      * @see org.opennms.web.springframework.security.SpringSecurityUserDao#getByUsername(java.lang.String)
      */
     @Override
-    public SpringSecurityUser getByUsername(String username) {
+    public synchronized SpringSecurityUser getByUsername(String username) {
         reloadIfNecessary();
 
         final OnmsUser user = m_users.get(username);
@@ -243,6 +218,18 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
     }
 
     /**
+     * No longer used: the users come from the userManager bean. Kept so that a customized
+     * applicationContext-spring-security.xml of an older release, which still sets this property, does not stop the
+     * webapp from starting.
+     *
+     * @param usersConfigurationFile ignored
+     */
+    @Deprecated
+    public void setUsersConfigurationFile(final String usersConfigurationFile) {
+        LOG.warn("The usersConfigurationFile property of the userDao bean is ignored. Remove it from applicationContext-spring-security.xml.");
+    }
+
+    /**
      * Sets the user manager.
      *
      * @param mgr the new user manager
@@ -256,7 +243,6 @@ public class SpringSecurityUserDaoImpl implements SpringSecurityUserDao, Initial
      */
     @Override
     public void afterPropertiesSet() {
-        Assert.state(m_usersConfigurationFile != null, "usersConfigurationFile parameter must be set to the location of the users.xml configuration file");
         Assert.notNull(m_userManager);
     }
 }

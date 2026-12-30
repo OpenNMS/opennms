@@ -17,3 +17,7 @@ See `ui/MENU_TEMPLATES.md` in the source code for detailed information.
 | Retrieve the menu information.
 This is a combination of the configured menu template, along with runtime information.
 |===
+
+The `baseNodeUrl` field is `ui/index.html#/node/`.
+To link to a node details page, append a node ID or `foreignSource:foreignId`, escaped as one URL path segment, for example with `encodeURIComponent`.
+The URL is a hash route, so do not append query parameters.

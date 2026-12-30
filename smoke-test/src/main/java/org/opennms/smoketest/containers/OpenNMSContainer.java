@@ -48,7 +48,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.awaitility.core.ConditionTimeoutException;
@@ -136,6 +138,9 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
             .put(NetworkProtocol.GRAFANA,GRAFANA_PORT)
             .build();
 
+    /** Counts down when OpenNMS logs "Beginning startup", after the database installation. A new latch is set at each stop. */
+    private volatile CountDownLatch startupBegun = new CountDownLatch(1);
+
     private final StackModel model;
     private final OpenNMSProfile profile;
     private final Path overlay;
@@ -188,6 +193,8 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
                     TestContainerUtils.setGlobalMemAndCpuLimits(createCmd);
                     // The framework doesn't support exposing UDP ports directly, so we use this hook to map some of the exposed ports to UDP
                     TestContainerUtils.exposePortsAsUdp(createCmd, exposedUdpPorts);
+                    // Telemetry listeners and the Karaf RMI server
+                    TestContainerUtils.reserveEphemeralPorts(createCmd, "44444,50000-50002");
                     // Use the generated UID and known GID when simulating OpenShift
                     if (model.isSimulateRestricedOpenShiftEnvironment()) {
                         createCmd.withUser(generatedUserId + ":" + TestContainerUtils.OPENSHIFT_CONTAINER_GID);
@@ -217,6 +224,8 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
                 .withNetworkAliases(ALIAS)
                 .withCommand(containerCommand)
                 .waitingFor(Objects.requireNonNull(profile.getWaitStrategy()).apply(this));
+
+        disableServices();
 
         addFileSystemBind(overlay.toString(),
                         "/opt/opennms-overlay", BindMode.READ_ONLY, SelinuxContext.SINGLE);
@@ -320,6 +329,29 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
                             .put("compression.type", model.getKafkaCompressionStrategy().getCodec())
                             .build());
         }
+    }
+
+    /**
+     * Disables the services from {@link OpenNMSProfile#getDisabledServices()}. The stock
+     * service-configuration.xml resolves each service's enabled flag from a CORE_SERVICE_*_ENABLED
+     * environment variable, so we set that variable instead of patching the file.
+     */
+    private void disableServices() {
+        for (final String serviceName : profile.getDisabledServices()) {
+            withEnv(getServiceEnabledEnvVar(serviceName), Boolean.FALSE.toString());
+        }
+    }
+
+    /**
+     * @param serviceName the service name as found in service-configuration.xml, i.e. "OpenNMS:Name=Pollerd"
+     * @return the environment variable controlling whether the service is enabled, i.e. "CORE_SERVICE_POLLERD_ENABLED"
+     */
+    public static String getServiceEnabledEnvVar(final String serviceName) {
+        final String prefix = "OpenNMS:Name=";
+        if (!serviceName.startsWith(prefix)) {
+            throw new IllegalArgumentException("Unexpected service name: " + serviceName);
+        }
+        return "CORE_SERVICE_" + serviceName.substring(prefix.length()).toUpperCase(Locale.ROOT) + "_ENABLED";
     }
 
     /**
@@ -492,6 +524,20 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
 
         @Override
         protected void waitUntilReady() {
+            try {
+                waitUntilStarted();
+            } catch (RuntimeException e) {
+                // Testcontainers removes a container that fails to start, so keep its logs now.
+                try {
+                    container.retainLogsfNeeded("startup-failure-" + container.getContainerId().substring(0, 12), false);
+                } catch (RuntimeException logFailure) {
+                    e.addSuppressed(logFailure);
+                }
+                throw e;
+            }
+        }
+
+        private void waitUntilStarted() {
             LOG.info("Waiting for startup to begin.");
             final Path managerLog = CONTAINER_LOG_DIR.resolve("manager.log");
             await("waiting for startup to begin")
@@ -501,6 +547,7 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
                     .until(() -> TestContainerUtils.getFileFromContainerAsString(container, managerLog),
                     containsString("Starter: Beginning startup"));
             LOG.info("OpenNMS has begun starting up.");
+            container.startupBegun.countDown();
 
             LOG.info("Waiting for OpenNMS REST API...");
             final long timeoutMins = 5;
@@ -508,7 +555,7 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
 
             await("waiting for OpenNMS REST API")
                     .atMost(timeoutMins, MINUTES)
-                    .pollInterval(10, SECONDS)
+                    .pollInterval(1, SECONDS)
                     .failFast("container is no longer running", () -> !container.isRunning())
                     .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
                     .until(restClient::getDisplayVersion, notNullValue());
@@ -532,7 +579,7 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
             try {
                 await("waiting for good health check probe")
                         .atMost(5, MINUTES)
-                        .pollInterval(10, SECONDS)
+                        .pollInterval(1, SECONDS)
                         .failFast("container is no longer running", () -> !container.isRunning())
                         .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
                         .until(client::getProbeHealthResponse, containsString(client.getProbeSuccessMessage()));
@@ -546,6 +593,37 @@ public class OpenNMSContainer extends GenericContainer<OpenNMSContainer> impleme
             container.assertNoKarafDestroy(Paths.get("/opt", ALIAS, "logs", "karaf.log"));
         }
 
+    }
+
+    @Override
+    protected void containerIsStopped(final InspectContainerResponse containerInfo) {
+        super.containerIsStopped(containerInfo);
+        startupBegun = new CountDownLatch(1);
+    }
+
+    /**
+     * Waits until OpenNMS logs "Beginning startup". The database schema exists at this time.
+     *
+     * @return true if OpenNMS logged "Beginning startup" before the timeout
+     */
+    public boolean awaitStartupBegun(final long timeout, final TimeUnit unit) throws InterruptedException {
+        return startupBegun.await(timeout, unit);
+    }
+
+    public RestHealthClient getHealthClient() {
+        return new RestHealthClient(getWebUrl(), Optional.of(ALIAS));
+    }
+
+    /**
+     * Waits until the health probe of the REST API reports success.
+     */
+    public void awaitHealthy() {
+        final RestHealthClient client = getHealthClient();
+        await("waiting for good health check probe")
+                .atMost(3, MINUTES)
+                .pollInterval(1, SECONDS)
+                .ignoreExceptionsMatching((e) -> { return e.getCause() != null && e.getCause() instanceof SocketException; })
+                .until(client::isProbeSuccess);
     }
 
     public int getGeneratedUserId() {

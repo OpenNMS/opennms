@@ -148,11 +148,6 @@ public class ConfigTesterTest {
     }
 
     @Test
-    public void testDatabaseSchema() {
-        testConfigFile("database-schema.xml");
-    }
-
-    @Test
     public void testDataCollectionConfig() {
         testConfigFile("datacollection-config.xml");
     }
@@ -190,11 +185,6 @@ public class ConfigTesterTest {
     @Test
     public void testExcludeUeis() {
         testConfigFile("exclude-ueis.properties");
-    }
-
-    @Test
-    public void testGroups() {
-        testConfigFile("groups.xml");
     }
 
     @Test
@@ -250,14 +240,6 @@ public class ConfigTesterTest {
     @Test
     public void testLog4j2Config() {
         ignoreConfigFile("log4j2.xml");
-    }
-
-    @Test
-    /**
-     * FIXME: Database access.
-     */
-    public void testMapsadapterConfiguration() {
-        ignoreConfigFile("mapsadapter-configuration.xml");
     }
 
     @Test
@@ -321,11 +303,6 @@ public class ConfigTesterTest {
     @Test
     public void testProvisiondConfiguration() {
         testConfigFile("provisiond-configuration.xml");
-    }
-
-    @Test
-    public void testReportdConfiguration() {
-        testConfigFile("reportd-configuration.xml");
     }
 
     @Test
@@ -449,11 +426,6 @@ public class ConfigTesterTest {
     }
 
     @Test
-    public void testTl1dConfiguration() {
-        testConfigFile("tl1d-configuration.xml");
-    }
-
-    @Test
     public void testTranslatorConfiguration() {
         testConfigFile("translator-configuration.xml");
     }
@@ -463,11 +435,13 @@ public class ConfigTesterTest {
         ignoreConfigFile("trapd-configuration.xml");
     }
 
-
     @Test
-    public void testUsers() {
-        testConfigFile("users.xml");
+    public void testUsersAndGroups() {
+        // users, groups and roles live in the database; only the upgrade migrator reads these files
+        ignoreConfigFile("users.xml");
+        ignoreConfigFile("groups.xml");
     }
+
 
     @Test
     public void testVacuumdConfiguration() {

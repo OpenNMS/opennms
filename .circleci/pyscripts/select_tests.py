@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 
 """
-Select the integration and smoke test classes that a pull request can affect.
+Select the integration and smoke test classes that a change can affect.
 
+The change is the diff from the merge base of the base branch and the branch.
+Base branches always run the full suites, so the script runs only on feature branches.
 The script makes a catalog of test classes from the source tree, sends it with
-the PR diff to the Claude API, and writes the selection to an output directory.
+the diff to the Claude API, and writes the selection to an output directory.
 Fixed rules come first: some changes always cause a full run, and some tests
 always run. Any error also causes a full run.
 """
@@ -284,7 +286,7 @@ def write_outputs(out_dir, result):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--base", required=True, help="base branch or commit of the pull request")
+    ap.add_argument("--base", required=True, help="base branch or commit of the change")
     ap.add_argument("--ref", default="HEAD")
     ap.add_argument("--out-dir", required=True)
     a = ap.parse_args()
@@ -306,6 +308,8 @@ def main():
         print(f"Change: {result['change_summary']}")
     else:
         print(f"Full run: {result['reason']} {result.get('paths', '')}")
+    # The job log is kept longer than the artifacts.
+    print("Selection JSON: " + json.dumps(result, separators=(",", ":")))
     return 0
 
 

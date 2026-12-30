@@ -28,7 +28,10 @@ BeanShell is no longer supported; rewrite any existing `.bsh` scripts in Groovy 
 | Default value
 
 | fileName
-| Path to the file on the OpenNMS server that contains the BSF-compatible script to run.
+| Name of the script file, relative to the BSF script directory.
+The default directory is `$OPENNMS_HOME/etc/bsf-scripts`.
+Set the `org.opennms.bsf.scriptDir` system property to use a different directory.
+The detector rejects a script that is outside this directory.
 | none
 
 | langClass

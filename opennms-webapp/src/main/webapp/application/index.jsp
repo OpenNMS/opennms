@@ -40,8 +40,8 @@
 <%@ page import="org.opennms.web.utils.Bootstrap" %>
 <%@ page import="org.opennms.web.api.ElementConstants" %>
 <% Bootstrap.with(pageContext)
-          .headTitle("Application Status")
-          .breadcrumb("Application Status")
+          .headTitle("Service Group Status")
+          .breadcrumb("Service Group Status")
           .build(request);
 %>
 <jsp:directive.include file="/includes/bootstrap.jsp" />
@@ -127,10 +127,7 @@
                 for(final Map.Entry<OnmsMonitoredService, Map<String, Double>> serviceEntry : statuses.entrySet()) {
             %>
             <c:url var="nodeLink" value='<%= ElementConstants.NODE_DETAILS_URI + WebSecurityUtils.sanitizeString(serviceEntry.getKey().getIpInterface().getNode().getNodeId()) %>'/>
-            <c:url var="interfaceLink" value="element/interface.jsp">
-                <c:param name="node" value="<%= WebSecurityUtils.sanitizeString(serviceEntry.getKey().getIpInterface().getNode().getNodeId())%>"/>
-                <c:param name="intf" value="<%= WebSecurityUtils.sanitizeString(serviceEntry.getKey().getIpAddressAsString()) %>"/>
-            </c:url>
+            <c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(serviceEntry.getKey().getIpInterface().getNode().getNodeId(), serviceEntry.getKey().getIpAddressAsString()) %>"/>
             <c:url var="serviceLink" value="element/service.jsp">
                 <c:param name="node" value="<%= WebSecurityUtils.sanitizeString(serviceEntry.getKey().getIpInterface().getNode().getNodeId())%>"/>
                 <c:param name="intf" value="<%= WebSecurityUtils.sanitizeString(serviceEntry.getKey().getIpAddressAsString()) %>"/>

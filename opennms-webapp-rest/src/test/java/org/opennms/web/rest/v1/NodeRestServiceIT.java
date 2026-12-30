@@ -68,6 +68,7 @@ import org.opennms.netmgt.model.OnmsCategory;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsNodeList;
 import org.opennms.netmgt.model.events.EventBuilder;
+import org.opennms.netmgt.xml.event.Event;
 import org.opennms.test.JUnitConfigurationEnvironment;
 import org.skyscreamer.jsonassert.Customization;
 import org.skyscreamer.jsonassert.JSONAssert;
@@ -774,6 +775,48 @@ public class NodeRestServiceIT extends AbstractSpringJerseyRestTestCase {
         
         // and clean up again
         sendRequest(DELETE, "/nodes/1/categories/Routers", 204);
+    }
+
+    /** The surveillance categories page edits membership through these routes; daemons rely on the event. */
+    @Test
+    @Transactional
+    @JUnitTemporaryDatabase
+    public void testCategoryMembershipChangesSendEvents() throws Exception {
+        createNode();
+        m_nodeCounter++;
+        createNode();
+        sendPost("/categories", JaxbUtils.marshal(new OnmsCategory("EventCat")), 201, "/categories/EventCat");
+
+        expectMembershipEvents(1);
+        sendRequest(PUT, "/categories/EventCat/nodes/1", 201);
+        verifyMembershipEvents(EventConstants.PARM_CATEGORIES_ADDED);
+
+        expectMembershipEvents(1);
+        sendRequest(DELETE, "/categories/EventCat/nodes/1", 204);
+        verifyMembershipEvents(EventConstants.PARM_CATEGORIES_DELETED);
+
+        sendRequest(PUT, "/categories/EventCat/nodes/1", 201);
+        sendRequest(PUT, "/categories/EventCat/nodes/2", 201);
+        expectMembershipEvents(1, 2);
+        sendRequest(DELETE, "/categories/EventCat", 204);
+        verifyMembershipEvents(EventConstants.PARM_CATEGORIES_DELETED);
+    }
+
+    private void expectMembershipEvents(final int... nodeIds) {
+        m_mockEventIpcManager.getEventAnticipator().reset();
+        for (final int nodeId : nodeIds) {
+            m_mockEventIpcManager.getEventAnticipator().anticipateEvent(new EventBuilder(EventConstants.NODE_CATEGORY_MEMBERSHIP_CHANGED_EVENT_UEI, "Test")
+                    .setNodeid(nodeId)
+                    .getEvent());
+        }
+    }
+
+    private void verifyMembershipEvents(final String parm) {
+        m_mockEventIpcManager.getEventAnticipator().waitForAnticipated(10000);
+        m_mockEventIpcManager.getEventAnticipator().verifyAnticipated();
+        for (final Event e : m_mockEventIpcManager.getEventAnticipator().getAnticipatedEventsReceived()) {
+            assertEquals("EventCat", e.getParm(parm).getValue().getContent());
+        }
     }
 
     @Test

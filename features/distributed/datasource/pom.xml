@@ -4,7 +4,7 @@
     <parent>
         <groupId>org.opennms.features.distributed</groupId>
         <artifactId>distributed-parent</artifactId>
-        <version>37.0.0-SNAPSHOT</version>
+        <version>38.0.0-SNAPSHOT</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
     <groupId>org.opennms.features.distributed</groupId>
@@ -46,6 +46,11 @@
         <dependency>
             <groupId>org.opennms.core</groupId>
             <artifactId>org.opennms.core.db</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 

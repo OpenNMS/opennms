@@ -37,11 +37,10 @@ Restart {page-component-title} and pollerd to apply configuration changes.
 You can also reload the configuration to send an event to pollerd.
 You can send an event using the CLI or the web UI.
 
-.Send `configuration-reload` event via CLI
-[source, shell]
+.Send `configuration-reload` event in the Karaf shell
+[source, karaf]
 ----
-cd $OPENNMS_HOME/bin
-./send-event.pl uei.opennms.org/internal/reloadDaemonConfig --parm 'daemonName Pollerd'
+opennms:send-event -p daemonName=Pollerd uei.opennms.org/internal/reloadDaemonConfig
 ----
 
 The following shows settings to configure a reload event in the UI:

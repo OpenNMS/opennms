@@ -1,86 +1,84 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
+  <div class="about-page">
+    <PageHeader title="About" />
 
-  <div class="about">
-    <header class="hero">
-      <div class="hero-text">
-        <h1 class="product">{{ productName }}</h1>
-        <div v-if="about" class="version" data-test="version">{{ about.displayVersion }}</div>
-      </div>
-      <a
-        v-if="releaseNotesUrl"
-        class="release-notes"
-        :href="releaseNotesUrl"
-        target="_blank"
-        rel="noopener noreferrer"
-        data-test="release-notes"
-      >
-        Release notes
-        <OnmsIcon :icon="ExitToApp" />
-      </a>
-    </header>
-
-    <div v-if="loadError" class="about-error" data-test="load-error">{{ loadError }}</div>
-
-    <section>
-      <h2 class="section-title">System details</h2>
-      <div class="details-card" data-test="version-details">
-        <div v-for="group in detailGroups" :key="group.title" class="detail-group">
-          <div class="group-title">
-            <OnmsIcon :icon="group.icon" class="group-icon" />
-            {{ group.title }}
-          </div>
-          <dl>
-            <template v-for="row in group.rows" :key="row.label">
-              <dt>{{ row.label }}</dt>
-              <dd>{{ row.value }}</dd>
-            </template>
-          </dl>
+    <div class="about">
+      <header class="hero">
+        <div class="hero-text">
+          <h2 class="product">{{ productName }}</h2>
+          <div v-if="about" class="version" data-test="version">{{ about.displayVersion }}</div>
         </div>
-      </div>
-    </section>
-
-    <section>
-      <h2 class="section-title">License and copyright</h2>
-      <div class="legal-card" data-test="license">
-        <p>
-          <a href="https://www.opennms.com/" target="_blank" rel="noopener noreferrer">OpenNMS&reg;</a> is a registered
-          trademark, and Horizon&trade;, Meridian&trade;, and Compass&trade; are trademarks, of
-          <a href="https://www.opennms.com/" target="_blank" rel="noopener noreferrer">The OpenNMS Group, Inc.</a>
-          Horizon&trade; software by OpenNMS&reg; and Meridian&trade; software by OpenNMS&reg;, as distributed here,
-          are copyright &copy; <span v-if="copyrightDates" data-test="copyright-dates">{{ copyrightDates }}</span> The OpenNMS Group, Inc.
-        </p>
-        <p>
-          OpenNMS contains original code as well as code from other open source projects. The license terms for this
-          release, including those for third-party components, are in the <code>licenses</code> directory of your
-          OpenNMS installation. The OpenNMS source code is available on
-          <a href="https://github.com/OpenNMS/opennms" target="_blank" rel="noopener noreferrer">GitHub</a>.
-        </p>
-        <div class="osi">
-          <a href="https://opensource.org/" target="_blank" rel="noopener noreferrer">
-            <img :src="OSI_IMAGE" alt="OSI Certified" />
-          </a>
-          <span>
-            This software is OSI Certified Open Source Software. OSI Certified is a certification mark of the
-            <a href="https://opensource.org/" target="_blank" rel="noopener noreferrer">Open Source Initiative</a>.
-          </span>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <h2 class="section-title">Built with</h2>
-      <div class="frameworks">
-        <a v-for="fw in frameworks" :key="fw.href" :href="fw.href" target="_blank" rel="noopener noreferrer" class="framework">
-          <img :src="fw.image" :alt="fw.alt" />
-          <span>{{ fw.label }}</span>
+        <a
+          v-if="releaseNotesUrl"
+          class="release-notes"
+          :href="releaseNotesUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-test="release-notes"
+        >
+          Release notes
+          <OnmsIcon :icon="ExitToApp" />
         </a>
-      </div>
-    </section>
+      </header>
+
+      <div v-if="loadError" class="about-error" data-test="load-error">{{ loadError }}</div>
+
+      <section>
+        <h2 class="section-title">System details</h2>
+        <div class="details-card" data-test="version-details">
+          <div v-for="group in detailGroups" :key="group.title" class="detail-group">
+            <div class="group-title">
+              <OnmsIcon :icon="group.icon" class="group-icon" />
+              {{ group.title }}
+            </div>
+            <dl>
+              <template v-for="row in group.rows" :key="row.label">
+                <dt>{{ row.label }}</dt>
+                <dd>{{ row.value }}</dd>
+              </template>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title">License and copyright</h2>
+        <div class="legal-card" data-test="license">
+          <p>
+            <a href="https://www.opennms.com/" target="_blank" rel="noopener noreferrer">OpenNMS&reg;</a> is a registered
+            trademark, and Horizon&trade;, Meridian&trade;, and Compass&trade; are trademarks, of
+            <a href="https://www.opennms.com/" target="_blank" rel="noopener noreferrer">The OpenNMS Group, Inc.</a>
+            Horizon&trade; software by OpenNMS&reg; and Meridian&trade; software by OpenNMS&reg;, as distributed here,
+            are copyright &copy; <span v-if="copyrightDates" data-test="copyright-dates">{{ copyrightDates }}</span> The OpenNMS Group, Inc.
+          </p>
+          <p>
+            OpenNMS contains original code as well as code from other open source projects. The license terms for this
+            release, including those for third-party components, are in the <code>licenses</code> directory of your
+            OpenNMS installation. The OpenNMS source code is available on
+            <a href="https://github.com/OpenNMS/opennms" target="_blank" rel="noopener noreferrer">GitHub</a>.
+          </p>
+          <div class="osi">
+            <a href="https://opensource.org/" target="_blank" rel="noopener noreferrer">
+              <img :src="OSI_IMAGE" alt="OSI Certified" />
+            </a>
+            <span>
+              This software is OSI Certified Open Source Software. OSI Certified is a certification mark of the
+              <a href="https://opensource.org/" target="_blank" rel="noopener noreferrer">Open Source Initiative</a>.
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Built with</h2>
+        <div class="frameworks">
+          <a v-for="fw in frameworks" :key="fw.href" :href="fw.href" target="_blank" rel="noopener noreferrer" class="framework">
+            <img :src="fw.image" :alt="fw.alt" />
+            <span>{{ fw.label }}</span>
+          </a>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -91,14 +89,14 @@ import { OnmsIcon } from '@opennms/onms-ui'
 import Database from '@opennms/onms-ui/icons/network/Database.vue'
 import DesktopWindows from '@opennms/onms-ui/icons/hardware/DesktopWindows.vue'
 import ExitToApp from '@opennms/onms-ui/icons/action/ExitToApp.vue'
+import Configuration from '@opennms/onms-ui/icons/network/Configuration.vue'
 import Microservices from '@opennms/onms-ui/icons/network/Microservices.vue'
 import Server from '@opennms/onms-ui/icons/network/Server.vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { docsBaseUrl } from '@/lib/docs'
 import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { AboutInfo } from '@/types/about'
 
 // legacy webapp images, relative to /opennms/ui/; bound so Vite does not try to bundle them
@@ -106,14 +104,31 @@ const OSI_IMAGE = '../images/osi-certified.png'
 
 const menuStore = useMenuStore()
 
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu?.homeUrl, isAbsoluteLink: true },
-  { label: 'About', to: '/about', position: 'last' }
-])
-
 const about = ref<AboutInfo | null>(null)
 const loadError = ref<string | null>(null)
 const clientTime = new Date().toString()
+const UNSPECIFIED = 'Unspecified'
+
+// undefined while loading, null when the status is unavailable
+const runningServices = ref<string[] | null | undefined>(undefined)
+
+const runningServicesLabel = computed(() => {
+  const services = runningServices.value
+  if (services === undefined) {
+    return 'Loading...'
+  }
+  return services ? services.join(', ') || 'None' : 'Unknown'
+})
+
+// fetched apart from the rest so a slow status lookup does not hold up the page
+const loadRunningServices = async () => {
+  // /rest/info answers a failed status lookup with an empty map
+  const services = ((await API.getInfo()).services ?? {}) as Record<string, string>
+  const names = Object.keys(services)
+  runningServices.value = names.length
+    ? names.filter(name => services[name] === 'running').sort()
+    : null
+}
 
 // both are computed by the server; the menu's copy covers a failed /about load
 const copyrightDates = computed(() => about.value?.copyrightDates ?? menuStore.mainMenu?.copyrightDates)
@@ -171,6 +186,26 @@ const detailGroups = computed<DetailGroup[]>(() => {
         ]
       }
     )
+    const c = a.configuration
+    if (c) {
+      const enabled = (value: boolean) => value ? 'Enabled' : 'Disabled'
+      groups.push({
+        title: 'Configuration',
+        icon: Configuration,
+        rows: [
+          { label: 'Home Directory', value: c.homeDirectory ?? 'Unknown' },
+          { label: 'Reports Directory', value: c.reportsDirectory ?? 'Unknown' },
+          { label: 'RRD Store by Group', value: enabled(c.storeByGroup) },
+          { label: 'RRD Store by Foreign Source', value: enabled(c.storeByForeignSource) },
+          { label: 'Jetty HTTP Host', value: c.jettyHttpHost ?? UNSPECIFIED },
+          { label: 'Jetty HTTP Port', value: c.jettyHttpPort ?? UNSPECIFIED },
+          { label: 'Jetty HTTPS Host', value: c.jettyHttpsHost ?? UNSPECIFIED },
+          { label: 'Jetty HTTPS Port', value: c.jettyHttpsPort ?? UNSPECIFIED },
+          { label: 'Syslog Port', value: c.syslogPort?.toString() ?? 'Unknown' },
+          { label: 'Running Services', value: runningServicesLabel.value }
+        ]
+      })
+    }
   }
   groups.push({
     title: 'Your browser',
@@ -194,6 +229,9 @@ onMounted(async () => {
   const result = await API.getAbout()
   if (result.success && result.payload) {
     about.value = result.payload
+    if (result.payload.configuration) {
+      loadRunningServices()
+    }
   } else {
     loadError.value = result.message
   }
@@ -201,11 +239,13 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
+.about-page {
+  padding: 1.25rem 1.25rem 2rem;
+}
 .about {
   display: flex;
   flex-direction: column;
   gap: 2rem;
-  padding: 0.5rem 2px 2rem 2px;
 }
 .hero {
   display: flex;

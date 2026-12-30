@@ -118,8 +118,7 @@ Description: Enterprise-grade Open-source Network Management Platform (Hawtio Co
 
 Package: opennms-common
 Architecture: all
-Depends: ${perl:Depends}, libdbi-perl, libdbd-pg-perl
-Recommends: libnet-snmp-perl, libxml2-utils, libwww-perl, libxml-twig-perl
+Recommends: libxml2-utils
 Conflicts: opennms-plugin-protocol-dhcp (<<${binary:Version}), opennms-plugin-protocol-xml (<<${binary:Version}), opennms-plugin-ticketing-otrs (<<${binary:Version}), opennms-plugin-ticketing-remedy (<<${binary:Version}), opennms-plugin-northbounder-jms (<<${binary:Version}), opennms-plugin-protocol-cifs (<<${binary:Version}), opennms-plugin-protocol-nsclient (<<${binary:Version}), opennms-plugin-collector-juniper-tca (<<${binary:Version}), opennms-plugin-ticketer-rt (<<${binary:Version}), opennms-contrib (<<${binary:Version})
 Replaces: opennms-plugin-protocol-dhcp (<<${binary:Version}), opennms-plugin-protocol-xml (<<${binary:Version}), opennms-plugin-provisioning-rancid (<<${binary:Version}), opennms-plugin-ticketing-otrs (<<${binary:Version}), opennms-plugin-ticketing-remedy (<<${binary:Version}), opennms-plugin-northbounder-jms (<<${binary:Version}), opennms-plugin-protocol-cifs (<<${binary:Version}), opennms-plugin-protocol-nsclient (<<${binary:Version}), opennms-plugin-collector-juniper-tca (<<${binary:Version}), opennms-plugin-ticketer-rt (<<${binary:Version}), opennms-contrib (<<${binary:Version})
 Breaks: opennms-plugin-provisioning-rancid (<<${binary:Version})

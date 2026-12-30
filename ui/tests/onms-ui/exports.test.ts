@@ -73,10 +73,13 @@ const EXPECTED_RUNTIME_EXPORTS = [
   'OnmsTextarea',
   'OnmsTieredMenu',
   'OnmsToastHost',
+  'OnmsToggleButton',
+  'OnmsTogglePanel',
   'OnmsToggleSwitch',
   'OnmsTooltip',
   'OnmsVirtualScroller',
   'releaseActiveToast',
+  'toTimeOnlyDate',
   'useOnmsChromeless',
   'useOnmsChromelessHost',
   'useOnmsToast'

@@ -42,3 +42,13 @@ Can reload with `uei.opennms.org/internal/schedOutagesChanged`.
 | pollerd.log
 | Logs relating to all service availability monitors and the pollerd daemon.
 |===
+
+== Poll timing metrics
+
+Pollerd publishes poll timers over JMX under `+org.opennms.netmgt.poller:name=polls*+`, overall and for each service name.
+They report the average, minimum, and maximum poll time, and the polls per second.
+{page-component-title} collects them and graphs them under the *Pollerd Poll Stats* resource.
+
+* The overall timers combine all services, so the timers for each service are usually more useful.
+* Failed polls are timed too, often at their full timeout with retries. Poll times include the time in the Minion queue. A few unreachable nodes can thus increase the average of a service.
+* The average, minimum, and maximum give more weight to recent values, but one slow poll can stay the maximum for about half a day.

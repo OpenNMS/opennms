@@ -36,4 +36,19 @@ export interface AboutInfo {
   databaseVersion: string
   timeSeriesStrategy: string
   ipcStrategy: string
+  // administrators only
+  configuration?: AboutConfiguration | null
+}
+
+export interface AboutConfiguration {
+  homeDirectory: string | null
+  reportsDirectory: string | null
+  storeByGroup: boolean
+  storeByForeignSource: boolean
+  // as set in opennms.properties, null when unset; not the live connectors
+  jettyHttpHost: string | null
+  jettyHttpPort: string | null
+  jettyHttpsHost: string | null
+  jettyHttpsPort: string | null
+  syslogPort: number | null
 }

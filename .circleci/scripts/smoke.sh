@@ -12,46 +12,36 @@ retry()
 	"$@" || "$@"
 }
 
+# Print the JUnit category of a test class: its own @Category, or the @Category of its base classes.
+# Print nothing if the class has no category.
+category_of()
+{
+    FILE="$1"
+    while [ -n "$FILE" ]; do
+        CATEGORY="$(grep -E '^@.*Category\(' "$FILE" | grep -oE '[A-Za-z]+Tests\.class' | sed -e 's#\.class$##' | head -n 1)"
+        if [ -n "$CATEGORY" ]; then
+            echo "$CATEGORY"
+            return
+        fi
+        BASE="$(grep -oE 'class [A-Za-z0-9_]+ extends [A-Za-z0-9_]+' "$FILE" | head -n 1 | awk '{ print $4 }')"
+        FILE=""
+        if [ -n "$BASE" ]; then
+            FILE="$(find src/test/java -name "$BASE.java" | head -n 1)"
+        fi
+    done
+}
+
 find_tests()
 {
-    # Generate failsafe test list filtered to match the active suite's category
-    # annotations, so circleci tests split only distributes tests that will
-    # actually execute under -Psmoke.$SUITE (instead of splitting all 143 IT
-    # files and having Maven silently skip the excluded categories).
-    case "$SUITE" in
-      core)
-        # Core: all IT tests NOT tagged as Minion, Sentinel, or Flaky
-        circleci tests glob '**/src/test/java/**/*IT*.java' \
-          | xargs grep -L 'MinionTests\|SentinelTests\|FlakyTests' \
-          | sed -e 's#^.*src/test/java/\(.*\)\.java#\1#' | tr "/" "." \
-          > failsafe_classnames
-        ;;
-      minion)
-        circleci tests glob '**/src/test/java/**/*IT*.java' \
-          | xargs grep -l 'MinionTests' \
-          | sed -e 's#^.*src/test/java/\(.*\)\.java#\1#' | tr "/" "." \
-          > failsafe_classnames
-        ;;
-      sentinel)
-        circleci tests glob '**/src/test/java/**/*IT*.java' \
-          | xargs grep -l 'SentinelTests' \
-          | sed -e 's#^.*src/test/java/\(.*\)\.java#\1#' | tr "/" "." \
-          > failsafe_classnames
-        ;;
-      flaky)
-        circleci tests glob '**/src/test/java/**/*IT*.java' \
-          | xargs grep -l 'FlakyTests' \
-          | sed -e 's#^.*src/test/java/\(.*\)\.java#\1#' | tr "/" "." \
-          > failsafe_classnames
-        ;;
-      *)
-        # Fallback: include all IT tests (e.g. smoke.all)
-        circleci tests glob '**/src/test/java/**/*IT*.java' \
-          | sed -e 's#^.*src/test/java/\(.*\)\.java#\1#' | tr "/" "." \
-          > failsafe_classnames
-        ;;
-    esac
-
+    # Generate failsafe list. Keep only the classes that this suite runs, so that the split gives each node a fair share.
+    # Failsafe does not run abstract classes.
+    circleci tests glob '**/src/test/java/**/*IT*.java' |\
+        while read -r FILE; do
+            if ! grep -qE '^(public )?abstract class' "$FILE" && [ "$(category_of "$FILE")" = "$SUITE_CATEGORY" ]; then
+                echo "$FILE"
+            fi
+        done |\
+        sed -e 's#^.*src/test/java/\(.*\)\.java#\1#' | tr "/" "." > failsafe_classnames
     circleci tests split --split-by=timings --timings-type=classname < failsafe_classnames > /tmp/this_node_it_tests
 }
 
@@ -89,6 +79,12 @@ if [ "$SUITE" = "minimal" ]; then
   IT_TESTS="MenuHeaderIT,SinglePortFlowsIT"
   SUITE=core
 else
+  case "$SUITE" in
+    minion) SUITE_CATEGORY="MinionTests" ;;
+    sentinel) SUITE_CATEGORY="SentinelTests" ;;
+    flaky) SUITE_CATEGORY="FlakyTests" ;;
+    *) SUITE_CATEGORY="" ;;
+  esac
   find_tests
   echo "#### Executing complete suite of smoke/system tests"
   IT_TESTS="$(< /tmp/this_node_it_tests paste -s -d, -)"

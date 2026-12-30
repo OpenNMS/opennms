@@ -181,6 +181,7 @@
 <hr/>
     
 <form method="post" name="manageAll" action="admin/manageNode" onsubmit="return applyChanges();">
+  <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
 
 <div class="card">
   <div class="card-header">

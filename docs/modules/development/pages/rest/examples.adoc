@@ -51,32 +51,25 @@ function fetchGraphs($nodeId) {
 }
 ----
 
-== provision.pl examples and notes
+== Requisition examples
 
-One way to test the REST interface is to use `provision.pl`.
-If you run it you will get a summary of the output, but it's not totally obvious how it all works.
-
-Here is an example of adding a new node using the REST interface:
+Here is an example of adding a new node to a requisition with the REST interface and `curl`:
 
 [source, bash]
 ----
+R=http://localhost:8980/opennms/rest/requisitions
+
 # Add a new foreign source called ubr.
-/opt/opennms/bin/provision.pl requisition add ubr
-/opt/opennms/bin/provision.pl node add ubr 10341111 clownbox
-/opt/opennms/bin/provision.pl node set ubr 10341111 city clownville
-/opt/opennms/bin/provision.pl node set ubr 10341111 building clown-town-hall
-/opt/opennms/bin/provision.pl node set ubr 10341111 parent-foreign-id 1122114
-/opt/opennms/bin/provision.pl interface add ubr 10341111 10.1.3.4
+curl -u admin:admin -X POST -H 'Content-Type: application/xml' -d '<model-import foreign-source="ubr"/>' $R
+curl -u admin:admin -X POST -H 'Content-Type: application/xml' -d '<node foreign-id="10341111" node-label="clownbox"/>' $R/ubr/nodes
+curl -u admin:admin -X PUT -d 'city=clownville' -d 'building=clown-town-hall' -d 'parent-foreign-id=1122114' $R/ubr/nodes/10341111
+curl -u admin:admin -X POST -H 'Content-Type: application/xml' -d '<interface ip-addr="10.1.3.4"/>' $R/ubr/nodes/10341111/interfaces
 
 # This is like a commit. No changes will take effect until you import a foreign source.
-/opt/opennms/bin/provision.pl requisition import ubr
+curl -u admin:admin -X PUT $R/ubr/import
 ----
 
-You will probably need to specify the username/password of an admin.  To do this add:
-
-    --username=admin --password=clownnms
-
-to the command line.
+See xref:operation:deep-dive/provisioning/fine-grained.adoc[] for the other requisition elements.
 
 == Windows PowerShell ReST
 

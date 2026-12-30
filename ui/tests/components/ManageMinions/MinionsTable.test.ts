@@ -151,18 +151,18 @@ describe('MinionsTable.vue', () => {
   })
 
   it('compares the Minion VersionBean string with the core version by major.minor.patch', async () => {
-    ctx.store.coreVersion = '37.0.0'
+    ctx.store.coreVersion = '38.0.0'
     ctx.store.minions = [
-      minion('m1', { version: 'v37.0.0-SNAPSHOT' }), minion('m2', { version: 'v36.0.2' }), minion('m3', { version: '1.0' })
+      minion('m1', { version: 'v38.0.0-SNAPSHOT' }), minion('m2', { version: 'v36.0.2' }), minion('m3', { version: '1.0' })
     ] as any
     await ctx.wrapper.vm.$nextTick()
     const tags = ctx.wrapper.findAll('[data-test="version-tag"]')
     // a mismatch is spelled out in the text, not only in the colour
-    expect(tags.map(t => t.text())).toEqual(['v37.0.0-SNAPSHOT', 'v36.0.2 · differs from core', '1.0'])
+    expect(tags.map(t => t.text())).toEqual(['v38.0.0-SNAPSHOT', 'v36.0.2 · differs from core', '1.0'])
     expect(tags[0].classes()).toContain('p-tag-success')
-    expect(tags[0].attributes('title')).toBe('Matches the core version 37.0.0')
+    expect(tags[0].attributes('title')).toBe('Matches the core version 38.0.0')
     expect(tags[1].classes()).toContain('p-tag-danger')
-    expect(tags[1].attributes('title')).toBe('The core runs 37.0.0')
+    expect(tags[1].attributes('title')).toBe('The core runs 38.0.0')
     expect(tags[2].classes()).toContain('p-tag-secondary')
     expect(tags[2].attributes('title')).toBe('Version format not recognised')
     expect(quickFilterLabels(ctx.wrapper)[3]).toBe('Version differs from core (1)')
@@ -170,7 +170,7 @@ describe('MinionsTable.vue', () => {
 
   it('sorts the Version column by number, ignoring a leading v', async () => {
     ctx.store.minions = [
-      minion('m1', { version: '36.0.10' }), minion('m2', { version: 'v37.0.0-SNAPSHOT' }),
+      minion('m1', { version: '36.0.10' }), minion('m2', { version: 'v38.0.0-SNAPSHOT' }),
       minion('m3', { version: '36.0.9' }), minion('m4', { version: 'v35.0.2' })
     ] as any
     await ctx.wrapper.vm.$nextTick()

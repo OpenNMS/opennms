@@ -31,6 +31,7 @@ import javax.management.MBeanServerConnection;
 import javax.management.remote.JMXConnector;
 import javax.management.remote.JMXConnectorFactory;
 import javax.management.remote.JMXServiceURL;
+import javax.rmi.ssl.SslRMIClientSocketFactory;
 
 import org.apache.commons.io.IOUtils;
 import org.opennms.netmgt.jmx.connection.JmxConnectionConfig;
@@ -49,6 +50,8 @@ import org.slf4j.LoggerFactory;
 public class DefaultJmxConnector implements JmxServerConnector {
 
     private static final Logger LOG = LoggerFactory.getLogger(DefaultJmxConnector.class);
+
+    static final String RMI_REGISTRY_SOCKET_FACTORY = "com.sun.jndi.rmi.factory.socket";
 
     @Override
     public JmxServerConnectionWrapper createConnection(final InetAddress ipAddress, final Map<String, String> propertiesMap) throws JmxServerConnectionException {
@@ -71,9 +74,7 @@ public class DefaultJmxConnector implements JmxServerConnector {
             final JMXServiceURL url = new JMXServiceURL(urlString);
             LOG.debug("JMX: {} - {}", config.getFactory(), url);
 
-            // Apply password strategy
-            final Map<String,Object> env = new HashMap<>();
-            config.getPasswordStategy().apply(env, config);
+            final Map<String,Object> env = createEnvironment(config);
 
             // Create connection and connect
             connector = JMXConnectorFactory.newJMXConnector(url, env);
@@ -92,5 +93,18 @@ public class DefaultJmxConnector implements JmxServerConnector {
             IOUtils.closeQuietly(connector);
             throw new JmxServerConnectionException(e);
         }
+    }
+
+    static Map<String,Object> createEnvironment(final JmxConnectionConfig config) {
+        // Apply password strategy
+        final Map<String,Object> env = new HashMap<>();
+        config.getPasswordStategy().apply(env, config);
+
+        // Used by the JNDI RMI registry lookup of service:jmx:rmi:///jndi/rmi://... URLs; the
+        // connector stub returned by the registry carries its own socket factory.
+        if (config.isRmiRegistrySsl()) {
+            env.put(RMI_REGISTRY_SOCKET_FACTORY, new SslRMIClientSocketFactory());
+        }
+        return env;
     }
 }

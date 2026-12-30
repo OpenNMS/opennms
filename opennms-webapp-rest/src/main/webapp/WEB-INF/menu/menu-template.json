@@ -74,7 +74,7 @@
         {
           "id": "searchInventory",
           "name": "Search Inventory",
-          "url": "element/index.jsp",
+          "url": "ui/index.html#/inventory-search",
           "roles": null
         }
       ]
@@ -100,7 +100,7 @@
         },
         {
           "id": "applications",
-          "name": "Applications",
+          "name": "Service Groups",
           "url": "application/index.jsp",
           "roles": null
         },
@@ -171,6 +171,12 @@
           "roles": null
         },
         {
+          "id": "flowGraphs",
+          "name": "Flow Graphs (Preview)",
+          "url": "ui/index.html#/flowgraphs",
+          "roles": null
+        },
+        {
           "id": "adhocGraphs",
           "name": "Custom Performance Graphs (Preview)",
           "url": "ui/index.html#/adhoc-graphs",
@@ -198,7 +204,7 @@
         {
           "id": "surveillanceCategories",
           "name": "Surveillance Categories",
-          "url": "admin/categories.htm",
+          "url": "ui/index.html#/admin/surveillance-categories",
           "roles": ["ROLE_ADMIN"]
         },
         {
@@ -284,7 +290,7 @@
         },
         {
           "id": "manageApplications",
-          "name": "Manage Applications",
+          "name": "Manage Service Groups",
           "url": "ui/index.html#/admin/applications",
           "roles": ["ROLE_ADMIN"]
         }
@@ -363,7 +369,7 @@
         {
           "id": "manageOnCall",
           "name": "Manage On-call Roles",
-          "url": "admin/userGroupView/roles",
+          "url": "ui/index.html#/admin/oncall-roles",
           "roles": ["ROLE_ADMIN"]
         }
       ]
@@ -433,19 +439,7 @@
         {
           "id": "snmpMibCompiler",
           "name": "SNMP MIB Compiler",
-          "url": "admin/mibCompiler.jsp",
-          "roles": ["ROLE_ADMIN"]
-        },
-        {
-          "id": "snmpMibCompilerUi",
-          "name": "SNMP MIB Compiler (New UI)",
           "url": "ui/index.html#/mib-compiler",
-          "roles": ["ROLE_ADMIN"]
-        },
-        {
-          "id": "jmxMetricConfigurationGenerator",
-          "name": "JMX Metric Configuration Generator",
-          "url": "admin/jmxConfigGenerator.jsp",
           "roles": ["ROLE_ADMIN"]
         },
         {

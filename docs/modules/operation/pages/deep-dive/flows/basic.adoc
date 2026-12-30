@@ -11,9 +11,12 @@ Make sure that you have the following before you set up flows:
 
 * A configured {page-component-title} instance.
 * One or more devices that send flows visible to {page-component-title}, and that are monitored with SNMP.
-* Elasticsearch cluster set up with the https://github.com/OpenNMS/elasticsearch-drift-plugin[Elasticsearch Drift plugin] installed on every Elasticsearch node.
-** The Drift plugin persists and queries flows that {page-component-title} collects.
-The Drift version must match the targeted Elasticsearch version.
+* An Elasticsearch or OpenSearch cluster to persist and query the flows that {page-component-title} collects.
+** Flow queries use inline Painless scripts to distribute flow traffic proportionally over the time buckets of a graph.
+Elasticsearch and OpenSearch allow inline scripts by default.
+If you have restricted `script.allowed_types` or `script.allowed_contexts`, make sure that inline scripts are allowed.
+** The Elasticsearch Drift plugin is no longer required.
+See <<flows-drift-plugin, Elasticsearch Drift plugin>>.
 ** (Optional) Configure Elasticsearch variables like `search.max_buckets` or maximum heap size `ES-JAVA_OPTS` if the default values are not sufficient for your volume of flows or number of nodes.
 ** A retention process to remove old flow indices so the disk does not fill up (for example, "keep _X_ days of flows").
 See xref:reference:configuration/tuning-elasticsearch.adoc#ga-elasticsearch-index-retention[Index retention].
@@ -27,6 +30,21 @@ Flows are high volume, and {page-component-title} does not expire them.
 Configure an index retention process before you collect flows in production, or the Elasticsearch disk can fill up.
 See xref:reference:configuration/tuning-elasticsearch.adoc#ga-elasticsearch-index-retention[Index retention].
 ====
+
+[[flows-drift-plugin]]
+== Elasticsearch Drift plugin
+
+Earlier releases required the https://github.com/OpenNMS/elasticsearch-drift-plugin[Elasticsearch Drift plugin] on the cluster.
+{page-component-title} now computes the same per-bucket sums with inline Painless scripts, so flows can be stored on a stock Elasticsearch or OpenSearch cluster.
+
+Clusters that still have the plugin installed can keep using it by setting `proportionalSumStrategy=plugin` in `$\{OPENNMS_HOME}/etc/org.opennms.features.flows.persistence.elastic.cfg`.
+The plugin version must match the Elasticsearch version exactly.
+
+Results can differ between the two when a query window does not align with the graph resolution, which is the common case:
+
+* The plugin undercounts traffic, so totals and series values may be higher with the script-based default.
+* With the script-based default, buckets start at the beginning of the query window.
+The plugin returns a mix of window-aligned and epoch-aligned timestamps.
 
 == Configure {page-component-title} to communicate with Elasticsearch
 
@@ -127,8 +145,8 @@ To enable one of these protocols, find the correct example `listener` and `adapt
 
 . Reload the daemon to apply your changes:
 +
-[source, console]
-${OPENNMS_HOME}/bin/send-event.pl -p 'daemonName Telemetryd' uei.opennms.org/internal/reloadDaemonConfig
+[source, karaf]
+opennms:send-event -p daemonName=Telemetryd uei.opennms.org/internal/reloadDaemonConfig
 
 This configuration opens a UDP socket bound to `0.0.0.0:8877` to listen and process NetFlow v5 messages that are forwarded to this port.
 
@@ -138,16 +156,32 @@ Refer to your device's manufacturer documentation to learn more about configurin
 
 NOTE: You may need to set up the flow receiver (in this case, {page-component-title}) and allow sending flows per interface on your firewall.
 
-== Link web UI to OpenNMS plugin for Grafana
+[[flow-graphs-ui]]
+== View flow graphs in the web UI
 
-You must configure a connection to your instance of the OpenNMS plugin for Grafana to access flow-related graphs from the {page-component-title} web UI:
+The {page-component-title} web UI has a Flow Graphs page that shows the flow data of a node as charts and tables.
+You do not have to configure it.
+To open the page, do one of the following:
+
+* Click menu:Metrics (Resource Graphs)[Flow Graphs (Preview)] in the menu.
+* On the node page, click menu:Graphs[Flow Graphs].
+* On the node page, click the *Flows* button of an interface in the SNMP interfaces table.
+
+To keep a chart of the page, click *Add this graph to a graph collection* in the toolbar.
+See xref:deep-dive/visualizations/graph-collections.adoc[Graph Collections].
+
+[[flow-graph-url]]
+=== Link the web UI to an external tool (optional)
+
+You can send the *Flows* button and the flow icon to an external tool, such as a dashboard of the OpenNMS plugin for Grafana.
+To do this, set the `flowGraphUrl` property:
 
 . Connect to your {page-component-title} Karaf shell:
 +
 [source, console]
 ssh -p 8101 admin@localhost
 
-. Configure the plugin settings:
+. Set the URL:
 +
 [source, karaf]
 ----
@@ -155,10 +189,10 @@ config:edit org.opennms.netmgt.flows.rest
 config:property-set flowGraphUrl 'http://grafana:3000/dashboard/flows?node=$nodeId&interface=$ifIndex' <1>
 config:update
 ----
-<1> This URL can also point to other tools.
-It supports the `$nodeId`, `$ifIndex`, `$start`, and `$end` placeholders.
+<1> The URL supports the `$nodeId`, `$ifIndex`, `$start`, and `$end` placeholders.
 
-After the plugin is configured, an icon is displayed at the top-right corner of an SNMP resource graph indicating that flow data is available for the interface.
+When `flowGraphUrl` is set, the *Flows* button opens that URL, and an icon at the top-right corner of an SNMP resource graph shows that flow data is available for the interface.
+When it is not set, the *Flows* button opens the Flow Graphs page.
 If you have trouble during or after configuration, refer to xref:deep-dive/flows/troubleshooting.adoc[].
 
 [[kafka-forwarder-config]]

@@ -1,31 +1,36 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-
   <div class="graph-collection-view">
+    <PageHeader
+      :title="title"
+      :crumbs="crumbs"
+    >
+      <!-- the collection's own actions, once it has loaded and has one to show -->
+      <template
+        v-if="collection && (collection.graphs.length || canEdit)"
+        #controls
+      >
+        <OnmsIconButton
+          v-if="collection.graphs.length"
+          variant="outlined"
+          :icon="PdfIcon"
+          iconSize="1rem"
+          tooltip="Download the graphs of this collection as a PDF"
+          tooltipPosition="bottom"
+          data-test="gc-pdf-download"
+          @click="downloadPdf"
+        />
+        <router-link v-if="isStored && canEdit" :to="`/graph-collections/${id}/edit`">
+          <OnmsButton label="Customize" data-test="gc-customize" />
+        </router-link>
+        <router-link v-if="!isStored && canEdit" :to="saveAsRoute">
+          <OnmsButton label="Save as collection" data-test="gc-save-as" />
+        </router-link>
+      </template>
+    </PageHeader>
     <TableCard>
-      <div class="header">
-        <div class="title-block">
-          <div class="card-title" data-test="gc-view-title">{{ collection?.title ?? 'Graph Collection' }}</div>
-          <div v-if="collection && !collection.graphs.length" class="subtitle" data-test="gc-no-graphs">
-            There are no graphs in this collection.
-          </div>
-        </div>
-        <div class="header-actions">
-          <router-link v-if="isStored" to="/graph-collections">
-            <OnmsButton variant="outlined" label="All collections" data-test="gc-back" />
-          </router-link>
-          <router-link v-if="isStored && canEdit" :to="`/graph-collections/${id}/edit`">
-            <OnmsButton label="Customize" data-test="gc-customize" />
-          </router-link>
-          <router-link v-if="!isStored && canEdit && collection" :to="saveAsRoute">
-            <OnmsButton label="Save as collection" data-test="gc-save-as" />
-          </router-link>
-        </div>
-      </div>
+      <p v-if="collection && !collection.graphs.length" class="subtitle" data-test="gc-no-graphs">
+        There are no graphs in this collection.
+      </p>
 
       <p v-if="loadError" class="error" data-test="load-error">
         {{ loadError }}
@@ -70,7 +75,9 @@
         </FormField>
       </div>
 
-      <GraphCollectionGrid v-if="collection?.graphs.length" :collection="collection" />
+      <div ref="graphsRef">
+        <GraphCollectionGrid v-if="collection?.graphs.length" :collection="collection" />
+      </div>
     </TableCard>
   </div>
 </template>
@@ -78,12 +85,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 
-import { OnmsButton, OnmsSelect } from '@opennms/onms-ui'
+import { OnmsButton, OnmsIconButton, OnmsSelect, useOnmsToast } from '@opennms/onms-ui'
+import PdfIcon from '@opennms/onms-ui/icons/file/Pdf.vue'
 
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
 import FormField from '@/components/Common/FormField.vue'
 import TableCard from '@/components/Common/TableCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import { exportGraphsToPdf } from '@/components/Resources/utils/graphExport'
 import GraphCollectionGrid from '@/components/GraphCollections/GraphCollectionGrid.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useRole from '@/composables/useRole'
@@ -92,8 +102,8 @@ import {
   getResolvedGraphCollection,
   getResolvedSyntheticGraphCollection
 } from '@/services/graphCollectionsService'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
+import { useGraphStore } from '@/stores/graphStore'
+import { PageCrumb } from '@/types'
 import {
   GraphCollectionTimespan,
   ResolveOptions,
@@ -117,7 +127,7 @@ const NONE = 'none'
 
 const route = useRoute()
 const router = useRouter()
-const menuStore = useMenuStore()
+const graphStore = useGraphStore()
 const { withSpinner } = useActionFeedback()
 const { readOnlyRole, rolesAreLoaded } = useRole()
 
@@ -131,16 +141,37 @@ const refreshFailed = ref(false)
 
 const isStored = computed(() => !!props.id)
 
+// The route the shown collection was loaded for: this instance is reused across collection routes, and
+// the last collection stays on screen until the next one lands, so its title must not name the new route.
+const routeKey = computed(() => `${props.id ?? ''}|${props.kind ?? ''}|${props.source ?? ''}`)
+const shownKey = ref('')
+usePageTitle(() => shownKey.value === routeKey.value ? collection.value?.title : null)
+
+const graphsRef = ref<HTMLElement | null>(null)
+const { showToast } = useOnmsToast()
+
+const downloadPdf = () => {
+  if (!graphsRef.value) {
+    return
+  }
+  const exported = exportGraphsToPdf(graphsRef.value, collection.value?.title || 'Graph Collection',
+    canvas => canvas.closest<HTMLElement>('[data-pdf-caption]')?.dataset.pdfCaption)
+  if (!exported) {
+    showToast({ message: 'No graphs are ready to export yet.', severity: 'info' })
+  }
+}
+
 // the legacy "customize" of a node report: start a new stored collection from these graphs
 const saveAsRoute = computed(() => {
   const param = { node: 'fromNode', nodeSource: 'fromNodeSource', domain: 'fromDomain' }[props.kind ?? 'node']
   return { path: '/graph-collections/new', query: { [param]: props.source ?? '' }}
 })
 
-const breadcrumbs = computed<BreadCrumb[]>(() => [
-  { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
-  { label: 'Graph Collections', to: '/graph-collections' },
-  { label: collection.value?.title ?? 'View', to: '#', position: 'last' }
+const title = computed(() => collection.value?.title ?? 'Graph Collection')
+
+const crumbs = computed<PageCrumb[]>(() => [
+  { label: 'Graph Collections', to: { name: 'GraphCollections' }},
+  { label: title.value }
 ])
 
 const queryValue = (name: string): string | null => {
@@ -182,7 +213,11 @@ const applyOverride = (name: 'timespan' | 'graphtype', value: string) => {
 let loadSeq = 0
 
 const resolve = async (background = false) => {
+  // Each resolve redraws the graphs, which share the graph definitions the Resource Graphs page
+  // asked for: ask again, so a definition edited since the last one shows.
+  graphStore.forgetDefinitions()
   const current = ++loadSeq
+  const key = routeKey.value
   const result = props.id
     ? await getResolvedGraphCollection(Number(props.id), options.value)
     : await getResolvedSyntheticGraphCollection(props.kind ?? 'node', props.source ?? '', options.value)
@@ -206,6 +241,7 @@ const resolve = async (background = false) => {
   refreshFailed.value = false
   const resolved = result.payload as ResolvedGraphCollection | { collection: ResolvedGraphCollection }
   collection.value = 'collection' in resolved ? resolved.collection : resolved
+  shownKey.value = key
   if (collection.value.showTimespanButton && !timespans.value.length) {
     const spans = await getGraphCollectionTimespans()
     timespans.value = spans.payload ?? []
@@ -239,27 +275,14 @@ watch(() => [props.id, props.kind, props.source, route.query.timespan, route.que
 
 <style scoped lang="scss">
 .graph-collection-view {
-  padding: 0 2px 2rem 2px;
+  padding: 1.25rem 1.25rem 2rem 1.25rem;
 
   :deep(.table-card) {
     padding: 1.5rem;
   }
 
-  .header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.5rem;
-  }
-
-  .card-title {
-    font-size: 1.25rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-
   .subtitle {
+    margin: 0 0 0.5rem 0;
     color: var(--p-text-muted-color);
   }
 

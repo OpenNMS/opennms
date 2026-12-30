@@ -35,8 +35,9 @@ export const useWsmanAdminStore = defineStore('wsmanAdminStore', () => {
   const readiness = ref<WsmanReadiness | null>(null)
 
   // the status is keyed by definition position, so it is refreshed together
-  // with the config it describes
-  const getConfig = async () => {
+  // with the config it describes. Whether the config loaded; loadError keeps
+  // the answer for the page's inline message.
+  const getConfig = async (): Promise<boolean> => {
     isLoading.value = true
     try {
       const [result, currentStatus, currentReadiness] = await Promise.all([API.getWsmanConfig(), API.getWsmanStatus(), API.getWsmanReadiness()])
@@ -48,6 +49,7 @@ export const useWsmanAdminStore = defineStore('wsmanAdminStore', () => {
       }
       status.value = currentStatus
       readiness.value = currentReadiness
+      return result !== null
     } finally {
       isLoading.value = false
     }
@@ -62,7 +64,8 @@ export const useWsmanAdminStore = defineStore('wsmanAdminStore', () => {
     return error
   }
 
-  const getDataCollection = async () => {
+  // whether it loaded; dataCollectionError keeps the answer for the inline message
+  const getDataCollection = async (): Promise<boolean> => {
     const result = await API.getWsmanDataCollection()
     if (result !== null) {
       dataCollection.value = result
@@ -70,6 +73,7 @@ export const useWsmanAdminStore = defineStore('wsmanAdminStore', () => {
     } else {
       dataCollectionError.value = true
     }
+    return result !== null
   }
 
   // null on success, else the reason; re-read either way so the next attempt

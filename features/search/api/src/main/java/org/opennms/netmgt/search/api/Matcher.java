@@ -21,6 +21,7 @@
  */
 package org.opennms.netmgt.search.api;
 
+import java.util.Collection;
 import java.util.Objects;
 
 public class Matcher {
@@ -34,6 +35,10 @@ public class Matcher {
 
     public boolean matches(String input) {
         return QueryUtils.matches(valueToMatch, input);
+    }
+
+    public boolean matchesAny(Collection<String> tokens) {
+        return QueryUtils.matchesAny(valueToMatch, tokens);
     }
 
     public String getLabel() {

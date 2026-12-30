@@ -1,0 +1,7 @@
+jobs:
+  e2e-test:
+    executor: smoke-test-executor
+    steps:
+      - cached-checkout
+      - run-e2e-tests:
+          image-source: ci

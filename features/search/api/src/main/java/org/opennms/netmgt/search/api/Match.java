@@ -33,7 +33,7 @@ import java.util.Objects;
  * @author mvrueden
  */
 public class Match {
-    /** Unique ID */
+    /** ID of the matched field */
     private String id;
 
     /** User friendly label */
@@ -41,6 +41,9 @@ public class Match {
 
     /** The value which actually matched. */
     private String value;
+
+    /** Whether the value names the entity itself (label, ID, address) and not a property it shares with others. */
+    private boolean identifier;
 
     public Match() {
 
@@ -70,6 +73,19 @@ public class Match {
 
     public String getValue() {
         return value;
+    }
+
+    /**
+     * Marks the value as naming the entity itself, which ranks the match above matches on shared properties.
+     */
+    public Match asIdentifier() {
+        this.identifier = true;
+        return this;
+    }
+
+    // Not a bean property on purpose, the REST layer serializes all getters
+    public boolean identifies() {
+        return identifier;
     }
 
     @Override

@@ -80,7 +80,7 @@ License.
               :complete-on-focus="true"
               placeholder="Nodes, IPs, categories"
               class="topology-search"
-              :aria-label="store.focusNodeId ? 'Focused node; type to search' : 'Search nodes'"
+              :aria-label="hasFocus ? 'Focused nodes; type to search' : 'Search nodes'"
               @complete="onSearchComplete"
               @option-select="onSearchSelect"
             >
@@ -113,13 +113,13 @@ License.
               @click="onSaveAsCustom"
             />
             <OnmsButton
-              v-if="!store.focusNodeId"
+              v-if="!hasFocus"
               label="Focus"
               variant="outlined"
-              :disabled="!selectedNodeId"
+              :disabled="selectedFocusable.length === 0"
               @click="focusOnSelection"
             />
-            <span v-else class="szl-control">
+            <span v-if="hasFocus" class="szl-control">
               <OnmsButton
                 label="−"
                 variant="outlined"
@@ -226,6 +226,16 @@ License.
           <p>No discovered topology for <strong>{{ store.discoveredGraph?.label }}</strong>.</p>
           <p class="discovered-empty-hint">Nothing was found from current discovery data for this source.</p>
         </div>
+        <div v-if="store.focusMissing" class="discovered-empty focus-missing">
+          <p>
+            {{ store.focusNodeIds.length > 1 ? 'None of the focused nodes are' : 'The focused node is not' }}
+            part of <strong>{{ store.discoveredGraph?.label }}</strong>.
+          </p>
+          <p class="discovered-empty-hint">
+            No links were discovered here. Try another topology above, which keeps the focus, or show this one whole.
+          </p>
+          <OnmsButton label="Show all" variant="outlined" @click="showAll" />
+        </div>
         <!-- Large graphs are gated instead of rendered: the layout + first
              render are client-side and grow with node count, so past the
              threshold the user picks a focus (small, fast) or opts in. -->
@@ -312,8 +322,8 @@ import {
   useOnmsToast
 } from '@opennms/onms-ui'
 import type { OnmsMenuItem } from '@opennms/onms-ui'
-import type { SourceGroup } from '@/components/Topology/sources'
-import { PLACED_PREFIX } from '@/components/Topology/nodeIds'
+import type { SourceGroup } from '@/lib/topology/sources'
+import { PLACED_PREFIX } from '@/lib/topology/nodeIds'
 import ExpandMore from '@opennms/onms-ui/icons/navigation/ExpandMore.vue'
 import MoreVert from '@opennms/onms-ui/icons/navigation/MoreVert.vue'
 import SaveIcon from '@opennms/onms-ui/icons/action/Save.vue'
@@ -324,6 +334,7 @@ import Options from '@opennms/onms-ui/icons/action/Options.vue'
 import SearchIcon from '@opennms/onms-ui/icons/action/Search.vue'
 import ContentCopy from '@opennms/onms-ui/icons/action/ContentCopy.vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import TopologyCanvas from '@/components/Topology/TopologyCanvas.vue'
 import TopologyToolStrip from '@/components/Topology/TopologyToolStrip.vue'
 import TopologySidePanel from '@/components/Topology/TopologySidePanel.vue'
@@ -337,12 +348,13 @@ import {
   sourceForSlug,
   variantForKey,
   graphSourceFor
-} from '@/components/Topology/sources'
-import { focusSubgraph, highestDegreeVertexId } from '@/components/Topology/focus'
+} from '@/lib/topology/sources'
+import { focusIdsForNodes, highestDegreeVertexId, nodeIdsForFocus } from '@/lib/topology/focus'
 import { searchFieldLabel, searchTopology, type SearchMatch } from '@/components/Topology/search'
 import type { CanvasNode } from '@/types/topology'
 import { nodeActionLinks } from '@/components/Topology/nodeActions'
-import { nodeDetailsRoute } from '@/components/Nodes/nodeDetailsRoute'
+import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
+import { pickerLocation } from '@/lib/resourceGraphLinks'
 
 const store = useTopologyStore()
 const { showToast } = useOnmsToast()
@@ -354,16 +366,32 @@ const canvasRef = ref<InstanceType<typeof TopologyCanvas> | null>(null)
 // View-source dimension (the route's :source param). 'custom' is the
 // hand-composed catalog; the rest are discovered (read-only) topologies.
 const sourceSlug = computed<string>(() => (route.params.source as string) || CUSTOM_SOURCE_SLUG)
+// Only the custom view the URL names, as loadFromRoute reads it: on a discovered source, or
+// while another view loads, the store still names the last custom view.
+usePageTitle(() => {
+  const name = store.currentView?.name
+  const wanted = (route.query.view as string) || 'Default'
+
+  return sourceSlug.value === CUSTOM_SOURCE_SLUG && name === wanted ? name : null
+})
 const isDiscovered = computed<boolean>(() => isDiscoveredSlug(store.topologySources, sourceSlug.value))
 
 const currentSource = computed(() => sourceForSlug(store.topologySources, sourceSlug.value))
 
+// The focus as a query for another discovered graph: by node id, since canvas ids
+// differ between graphs. Focus vertices with no node behind them stay behind.
+const carriedFocus = (): Record<string, string> => {
+  const nodeIds = nodeIdsForFocus(store.discoveredGraph, store.focusNodeIds)
+  return nodeIds.length > 0 ? { nodes: nodeIds.join(','), szl: String(store.semanticZoomLevel) } : {}
+}
+
 // Navigate to a source via the route so every source stays bookmarkable.
-// Dropping the query resets the variant to the group's default.
+// The query is rebuilt, which resets the variant to the group's default.
 // The route-update guard asks about unsaved changes on the way.
 const goToSource = (slug: string) => {
   if (slug !== sourceSlug.value) {
-    router.push({ name: 'Topology', params: { source: slug }})
+    const query = isDiscoveredSlug(store.topologySources, slug) ? carriedFocus() : {}
+    router.push({ name: 'Topology', params: { source: slug }, query })
   }
 }
 
@@ -386,7 +414,7 @@ const selectedVariant = computed<string>({
       return
     }
     // Clean URL for the default variant; explicit ?variant otherwise.
-    const query = key === variants[0].key ? {} : { variant: key }
+    const query = { ...(key === variants[0].key ? {} : { variant: key }), ...carriedFocus() }
     router.push({ name: 'Topology', params: { source: sourceSlug.value }, query })
   }
 })
@@ -488,7 +516,8 @@ const onNodeContextMenu = (payload: { event: MouseEvent; nodeId: number | null; 
   const { event, nodeId, nodeKey } = payload
   const items: OnmsMenuItem[] = []
   if (nodeId != null) {
-    for (const link of nodeActionLinks(nodeId, router.resolve(nodeDetailsRoute(nodeId)).href)) {
+    const graphsHref = router.resolve(pickerLocation(String(nodeId))).href
+    for (const link of nodeActionLinks(nodeId, router.resolve(nodeDetailsRoute(nodeId)).href, graphsHref)) {
       items.push({ label: link.label, command: () => window.open(link.url, '_blank', 'noopener') })
     }
   }
@@ -496,7 +525,18 @@ const onNodeContextMenu = (payload: { event: MouseEvent; nodeId: number | null; 
     if (items.length) {
       items.push({ separator: true })
     }
-    items.push({ label: 'Set as focus point', command: () => store.setFocusNode(nodeKey) })
+    // Through the URL like every other way of focusing, or a reload loses it.
+    const focused = store.focusNodeIds
+    items.push({ label: 'Set as focus point', command: () => navFocus(nodeKey, store.semanticZoomLevel) })
+    if (focused.length > 0 && !focused.includes(nodeKey)) {
+      items.push({ label: 'Add to focus', command: () => navFocus([...focused, nodeKey], store.semanticZoomLevel) })
+    }
+    if (focused.length > 1 && focused.includes(nodeKey)) {
+      items.push({
+        label: 'Remove from focus',
+        command: () => navFocus(focused.filter(id => id !== nodeKey), store.semanticZoomLevel)
+      })
+    }
   }
   if (items.length === 0) {
     return
@@ -569,12 +609,7 @@ watch([sourceSlug, variantKey], () => loadSource())
 
 // --- Discovered-view focus + Semantic Zoom Level ---------------------------
 
-// The single selected node (the Focus action's target), or null.
-const selectedNodeId = computed<string | null>(() =>
-  store.selectedIds.length === 1 ? store.selectedIds[0] : null
-)
-
-// Render the discovered graph, reduced to the focus node + SZL hops when a
+// Render the discovered graph, reduced to the focus nodes + SZL hops when a
 // focus is set (else the whole graph). Re-runs the auto-layout each time.
 const renderDiscovered = () => {
   if (!store.discoveredGraph) {
@@ -586,19 +621,24 @@ const renderDiscovered = () => {
     canvasRef.value?.loadDiscoveredGraph({ ...store.discoveredGraph, nodes: [], links: [] })
     return
   }
-  const graph = focusSubgraph(store.discoveredGraph, store.focusNodeId, store.semanticZoomLevel)
-  canvasRef.value?.loadDiscoveredGraph(graph)
+  // Empty when the focus is not in this graph; the notice explains why.
+  canvasRef.value?.loadDiscoveredGraph(store.renderedGraph ?? store.discoveredGraph)
 }
 
-// Focus + SZL live in the URL (?focus=<nodeId>&szl=<hops>) so a focused
-// discovered view is shareable/bookmarkable, like ?view= and ?variant=. The
-// URL is the source of truth: the controls navigate, a watcher mirrors the
-// query into the store, and the store drives the render below.
+// Focus + SZL live in the URL (?focus=<canvasId>&szl=<hops>, focus repeated for
+// each focus node) so a focused discovered view is shareable/bookmarkable, like
+// ?view= and ?variant=. The URL is the source of truth: the controls navigate,
+// a watcher mirrors the query into the store, and the store drives the render below.
 const SZL_DEFAULT = 2 // matches the store's initial semanticZoomLevel
-const routeFocus = computed<string | null>(() => {
-  const f = route.query.focus
-  return typeof f === 'string' && f.length ? f : null
+// ?nodes=<id>,<id> is the same focus by OpenNMS node id, resolved against the loaded graph:
+// what links from other pages and a focus carried between topologies write, as neither
+// knows the graph's canvas ids.
+const routeFocus = computed<string[]>(() => {
+  const strings = (value: unknown) => [value].flat().filter((f): f is string => typeof f === 'string' && f.length > 0)
+  const nodeIds = strings(route.query.nodes).flatMap(list => list.split(',')).filter(id => /^\d+$/.test(id))
+  return [...strings(route.query.focus), ...focusIdsForNodes(store.discoveredGraph, nodeIds.map(Number))]
 })
+const hasFocus = computed<boolean>(() => store.focusNodeIds.length > 0)
 const routeSzl = computed<number | null>(() => {
   const s = route.query.szl
   if (typeof s !== 'string') {
@@ -611,16 +651,19 @@ const routeSzl = computed<number | null>(() => {
 // Mirror the URL focus/SZL into the store. Idempotent: the store setters no-op
 // on an unchanged value, so this can't loop with the navigation below.
 const applyRouteFocus = () => {
-  store.setFocusNode(routeFocus.value)
+  store.setFocusNodes(routeFocus.value)
   store.setSemanticZoomLevel(routeSzl.value ?? SZL_DEFAULT)
 }
 
 // Navigate focus/SZL into the URL. szl only travels alongside a focus (it has
 // no effect without one). replace (not push) keeps back/forward uncluttered.
-const navFocus = (focus: string | null, szl: number) => {
-  const query: Record<string, string> = { ...(route.query as Record<string, string>) }
-  if (focus) {
-    query.focus = focus
+const navFocus = (focus: string | readonly string[] | null, szl: number) => {
+  const query: Record<string, string | string[]> = { ...(route.query as Record<string, string | string[]>) }
+  delete query.nodes // folded into focus from here on
+  const ids = [focus ?? []].flat()
+  if (ids.length > 0) {
+    // One id stays a plain ?focus=<id> rather than a one-element list.
+    query.focus = ids.length === 1 ? ids[0] : ids
     query.szl = String(szl)
   } else {
     delete query.focus
@@ -629,9 +672,14 @@ const navFocus = (focus: string | null, szl: number) => {
   router.replace({ name: 'Topology', params: { source: sourceSlug.value }, query })
 }
 
+// The selected nodes of the graph on screen: what the Focus action would focus.
+const selectedFocusable = computed<string[]>(() => {
+  const nodeIds = new Set(store.renderedGraph?.nodes.map(n => n.id) ?? [])
+  return store.selectedIds.filter(id => nodeIds.has(id))
+})
 const focusOnSelection = () => {
-  if (selectedNodeId.value) {
-    navFocus(selectedNodeId.value, store.semanticZoomLevel)
+  if (selectedFocusable.value.length > 0) {
+    navFocus(selectedFocusable.value, store.semanticZoomLevel)
   }
 }
 const showAll = () => navFocus(null, store.semanticZoomLevel)
@@ -672,7 +720,7 @@ const onExport = () => {
   })
 }
 const stepSzl = (delta: number) =>
-  navFocus(store.focusNodeId, Math.max(0, Math.min(10, store.semanticZoomLevel + delta)))
+  navFocus(store.focusNodeIds, Math.max(0, Math.min(10, store.semanticZoomLevel + delta)))
 
 // --- Search -> focus -------------------------------------------------------
 // Find a node by label or node id in a large discovered graph and focus it.
@@ -736,8 +784,16 @@ const loadCategories = async (nodes: CanvasNode[]): Promise<void> => {
   return promise
 }
 
+// What the box reads while several nodes are focused ("core-01 + 2 more"), and those nodes.
+// Opening the box on that text lists them: searching for it would find nothing.
+let focusSummary: { text: string, matches: SearchMatch[] } | null = null
+
 const onSearchComplete = async (query: string) => {
   const generation = ++searchGeneration
+  if (focusSummary !== null && query === focusSummary.text) {
+    searchSuggestions.value = focusSummary.matches
+    return
+  }
   const nodes = searchableNodes()
   // Show node hits immediately; categories fill in when the fetch lands.
   searchSuggestions.value = searchTopology(nodes, store.nodeCategories, query, SEARCH_LIMIT)
@@ -782,15 +838,26 @@ const onSearchSelect = (selected: unknown) => {
  * Driven from the focus, not the select handler, so it holds however it was set.
  */
 watch(
-  [() => store.focusNodeId, () => store.discoveredGraph],
-  ([focusId]) => {
+  [() => store.focusNodeIds, () => store.discoveredGraph],
+  ([focusIds]) => {
+    const focusId = focusIds[0]
+    focusSummary = null
     if (!isDiscovered.value || !focusId) {
       searchModel.value = ''
       return
     }
-    const node = searchableNodes().find(n => n.id === focusId)
+    const nodes = searchableNodes()
+    const node = nodes.find(n => n.id === focusId)
     // Fall back to the id: better than an empty box implying no focus at all.
-    searchModel.value = node?.label ?? focusId
+    const first = node?.label ?? focusId
+    if (focusIds.length === 1) {
+      searchModel.value = first
+      return
+    }
+    const text = `${first} + ${focusIds.length - 1} more`
+    const focused = nodes.filter(n => focusIds.includes(n.id))
+    focusSummary = { text, matches: focused.map(n => ({ kind: 'node' as const, label: n.label, node: n })) }
+    searchModel.value = text
   },
   { immediate: true }
 )
@@ -804,7 +871,7 @@ watch([routeFocus, routeSzl], () => {
 
 // Re-render the focused subgraph when focus or the zoom level changes.
 watch(
-  () => [store.focusNodeId, store.semanticZoomLevel],
+  () => [store.focusNodeIds, store.semanticZoomLevel],
   () => {
     if (isDiscovered.value) {
       renderDiscovered()
@@ -1452,6 +1519,11 @@ const confirmDelete = async () => {
   pointer-events: none;
   text-align: center;
   color: var(--onms-secondary-text-on-surface);
+}
+
+/* The notice carries a button, unlike the plain empty message. */
+.focus-missing {
+  pointer-events: auto;
 }
 
 .discovered-empty-hint {

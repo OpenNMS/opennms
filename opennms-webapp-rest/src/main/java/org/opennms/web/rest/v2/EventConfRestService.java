@@ -30,6 +30,7 @@ import org.opennms.netmgt.model.EventConfSource;
 import org.opennms.netmgt.model.events.EnableDisableConfSourceEventsPayload;
 import org.opennms.netmgt.model.events.EventConfSourceDeletePayload;
 import org.opennms.netmgt.dao.api.EventConfSourceDao;
+import org.opennms.netmgt.dao.support.EventConfServiceHelper;
 import org.opennms.netmgt.model.EventConfEvent;
 import org.opennms.netmgt.model.EventConfEventDto;
 import org.opennms.netmgt.model.events.EventConfSourceMetadataDto;
@@ -95,6 +96,12 @@ public class EventConfRestService implements EventConfRestApi {
 
     @Override
     public Response uploadEventConfFiles(final List<Attachment> attachments, final SecurityContext securityContext) {
+        if (attachments == null || attachments.isEmpty()) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .type(MediaType.APPLICATION_JSON)
+                    .entity(Map.of("error", NO_UPLOAD_PART_ERROR))
+                    .build();
+        }
         final String username = getUsername(securityContext);
         final Date now = new Date();
         final List<Map<String, Object>> successList = new ArrayList<>();
@@ -148,6 +155,8 @@ public class EventConfRestService implements EventConfRestApi {
             }
 
             try {
+                // checked here too, so a bad file never locks its source or opens a transaction
+                EventConfServiceHelper.requireUeis(fileEvents.getEvents());
                 // the source position is decided inside the persisting transaction: an existing source keeps
                 // its committed position, a new one is allocated there
                 eventConfPersistenceService.persistEventConfFile(
@@ -243,15 +252,15 @@ public class EventConfRestService implements EventConfRestApi {
     }
 
     @Override
-    public Response filterEventConf(String uei, String vendor, String sourceName, int offset, int limit, SecurityContext securityContext) {
-
-        // Return 400 Bad Request if offset is negative or limit is less than 1
-        if (offset < 0 || limit < 1) {
-            return Response.status(Response.Status.BAD_REQUEST).build();
+    public Response filterEventConf(String uei, String vendor, String sourceName, Integer offset, Integer limit, SecurityContext securityContext) {
+        final Response invalidPaging = validatePaging(offset, limit);
+        if (invalidPaging != null) {
+            return invalidPaging;
         }
 
         // Call the persistence service
-        List<EventConfEvent> results = eventConfPersistenceService.findEventConfByFilters(uei, vendor, sourceName, offset, limit);
+        List<EventConfEvent> results = eventConfPersistenceService.findEventConfByFilters(uei, vendor, sourceName,
+                Objects.requireNonNullElse(offset, 0), limitOrAll(limit));
         if (results == null || results.isEmpty()) {
             // Return 204 No Content if no matching records found
             return Response.noContent().build();
@@ -295,13 +304,15 @@ public class EventConfRestService implements EventConfRestApi {
                                                String eventOrder, Integer totalRecords, Integer offset,
                                                Integer limit, SecurityContext securityContext) {
 
-        // Return 400 Bad Request on a missing/invalid sourceId or a negative offset/limit;
-        // a missing or zero limit means the whole result set in one page
-        if (Objects.requireNonNullElse(sourceId, 0L) <= 0L || Objects.requireNonNullElse(offset, 0) < 0
-                || Objects.requireNonNullElse(limit, 0) < 0) {
+        if (Objects.requireNonNullElse(sourceId, 0L) <= 0L) {
             return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(Map.of("error", "Invalid sourceId/offset/limit values"))
+                    .type(MediaType.APPLICATION_JSON)
+                    .entity(Map.of("error", "sourceId must be a positive number"))
                     .build();
+        }
+        final Response invalidPaging = validatePaging(offset, limit);
+        if (invalidPaging != null) {
+            return invalidPaging;
         }
 
         // Call service to fetch results
@@ -327,11 +338,9 @@ public class EventConfRestService implements EventConfRestApi {
     public Response filterEventConfSource(String filter, String sortBy, String order, Integer totalRecords,
                                           Integer offset, Integer limit, SecurityContext securityContext) {
 
-        // Return 400 Bad Request if offset < 0 or limit < 1
-        if (Objects.requireNonNullElse(offset, 0) < 0 || Objects.requireNonNullElse(limit, 0) < 1) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(Map.of("error", "Invalid offset/limit values"))
-                    .build();
+        final Response invalidPaging = validatePaging(offset, limit);
+        if (invalidPaging != null) {
+            return invalidPaging;
         }
 
         // Call service to fetch results
@@ -457,7 +466,7 @@ public class EventConfRestService implements EventConfRestApi {
         }
         try {
             final List<EventConfEventDto> events =
-                    EventConfEventDto.fromEntity(eventConfPersistenceService.findEventsBySourceIdAndUei(sourceId, uei));
+                    EventConfEventDto.fromEntity(eventConfPersistenceService.findEventsBySourceIdAndUei(sourceId, uei.trim()));
             return Response.ok(events).build();
         } catch (EntityNotFoundException ex) {
             return Response.status(Response.Status.NOT_FOUND).entity(ex.getMessage()).build();
@@ -505,6 +514,11 @@ public class EventConfRestService implements EventConfRestApi {
         if (payload.getEnabled() == null) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(Map.of("error", "The 'enabled' flag must be provided (true/false).")).build();
+        }
+        try {
+            validateEventDefinition(payload.getEvent());
+        } catch (IllegalArgumentException ex) {
+            return Response.status(Response.Status.BAD_REQUEST).entity(Map.of("error", ex.getMessage())).build();
         }
         try {
             eventConfPersistenceService.updateEventConfEvent(sourceId, eventId, payload, getUsername(securityContext));
@@ -850,6 +864,27 @@ public class EventConfRestService implements EventConfRestApi {
         }
     }
 
+    /**
+     * The paging contract shared by every /filter endpoint: both parameters are optional, a missing
+     * offset means 0 and a missing or zero limit means every match. Returns the 400 to send, or null.
+     * The type is fixed because some of these endpoints also produce XML, which cannot write a Map.
+     */
+    private static Response validatePaging(final Integer offset, final Integer limit) {
+        if (offset != null && offset < 0) {
+            return Response.status(Response.Status.BAD_REQUEST).type(MediaType.APPLICATION_JSON)
+                    .entity(Map.of("error", "offset must be 0 or greater")).build();
+        }
+        if (limit != null && limit < 0) {
+            return Response.status(Response.Status.BAD_REQUEST).type(MediaType.APPLICATION_JSON)
+                    .entity(Map.of("error", "limit must be 0 or greater; omit it or pass 0 for every match")).build();
+        }
+        return null;
+    }
+
+    private static int limitOrAll(final Integer limit) {
+        return (limit == null || limit == 0) ? Integer.MAX_VALUE : limit;
+    }
+
     private Events parseEventFile(final InputStream inputStream) throws Exception {
         return JaxbUtils.unmarshal(Events.class, inputStream);
     }
@@ -922,7 +957,20 @@ public class EventConfRestService implements EventConfRestApi {
         if (event == null) {
             throw new IllegalArgumentException("Event payload is missing");
         }
-        requireNonBlank(event.getUei(), "Event 'uei' is required");
+        validateEventDefinition(event);
+    }
+
+    /**
+     * The checks every event definition written through add, upsert or edit must pass. The UI's event form
+     * requires the same fields.
+     *
+     * @param event the event definition from the request, not null
+     * @throws IllegalArgumentException naming the first missing field: uei, then event-label, then severity
+     */
+    private void validateEventDefinition(final Event event) {
+        if (EventConfServiceHelper.isBlankUei(event.getUei())) {
+            throw new IllegalArgumentException("Event 'uei' is required");
+        }
         requireNonBlank(event.getEventLabel(), "Event 'event-label' is required");
         requireNonBlank(event.getSeverity(), "Event 'severity' is required");
     }

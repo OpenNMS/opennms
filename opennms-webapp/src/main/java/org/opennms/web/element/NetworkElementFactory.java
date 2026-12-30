@@ -375,40 +375,6 @@ public class NetworkElementFactory implements InitializingBean, NetworkElementFa
         return null;
     }
 
-    @Override
-    public Integer getIfIndex(int ipinterfaceid) {
-        return getIfIndex(m_ipInterfaceDao.get(ipinterfaceid));
-    }
-    
-    @Override
-    public Integer getIfIndex(int nodeID, String ipaddr) {
-        return getIfIndex(m_ipInterfaceDao.get(m_nodeDao.get(nodeID), ipaddr));
-    }
-
-    private Integer getIfIndex(OnmsIpInterface ipinterface) {
-        if (ipinterface != null && ipinterface.getIfIndex() != null)
-            return ipinterface.getIfIndex();
-        return -1;        
-    }
-
-    /* (non-Javadoc)
-	 * @see org.opennms.web.element.NetworkElementFactoryInterface#getInterface(int)
-	 */
-    @Override
-    public Interface getInterface(int ipInterfaceId) {
-        OnmsCriteria criteria = new OnmsCriteria(OnmsIpInterface.class);
-        criteria.add(Restrictions.eq("id", ipInterfaceId));
-        criteria.setFetchMode("snmpInterface", FetchMode.JOIN);
-        
-        List<OnmsIpInterface> ifaces = m_ipInterfaceDao.findMatching(criteria);
-        
-        if(ifaces.size() > 0) {
-            return new Interface(ifaces.get(0));
-        }
-        
-        return null;
-    }
-
     /* (non-Javadoc)
 	 * @see org.opennms.web.element.NetworkElementFactoryInterface#getInterface(int, java.lang.String)
 	 */
@@ -421,23 +387,6 @@ public class NetworkElementFactory implements InitializingBean, NetworkElementFa
         criteria.setFetchMode("snmpInterface", FetchMode.JOIN);
         
         List<OnmsIpInterface> ifaces = m_ipInterfaceDao.findMatching(criteria);
-        return ifaces.size() > 0 ? new Interface(ifaces.get(0)) : null;
-    }
-
-    /* (non-Javadoc)
-	 * @see org.opennms.web.element.NetworkElementFactoryInterface#getInterface(int, java.lang.String, int)
-	 */
-    @Override
-    public Interface getInterface(int nodeId, String ipAddress, int ifIndex) {
-        OnmsCriteria criteria = new OnmsCriteria(OnmsIpInterface.class);
-        criteria.createAlias("node", "node");
-        criteria.createAlias("snmpInterface", "snmpIface");
-        criteria.add(Restrictions.eq("node.id", nodeId));
-        criteria.add(Restrictions.eq("ipAddress", InetAddressUtils.addr(ipAddress)));
-        criteria.add(Restrictions.eq("snmpIface.ifIndex", ifIndex));
-
-        List<OnmsIpInterface> ifaces = m_ipInterfaceDao.findMatching(criteria);
-        
         return ifaces.size() > 0 ? new Interface(ifaces.get(0)) : null;
     }
 

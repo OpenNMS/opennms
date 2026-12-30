@@ -187,4 +187,30 @@ public class MetadataRestIT extends AbstractSpringJerseyRestTestCase {
                 OnmsMetaDataList.class
         ), JAXB.unmarshal(new StreamSource(new StringReader(xml)), OnmsMetaDataList.class));
     }
+
+    private static final String SERVICES = "/nodes/AAA:BBB/ipinterfaces/10.10.10.10/services/";
+
+    private static void assertBody(final String body, final String expected) {
+        Assert.assertTrue(body, body.contains(expected));
+    }
+
+    // Every service metadata operation answers a service the interface does not have with 400.
+    @Test
+    public void testServiceMetadataOfMissingServiceIs400() throws Exception {
+        final String missing = "Can't find service HTTP";
+        assertBody(sendRequest(GET, SERVICES + "HTTP/metadata", 400), missing);
+        assertBody(sendRequest(GET, SERVICES + "HTTP/metadata/X-c5", 400), missing);
+        assertBody(sendRequest(GET, SERVICES + "HTTP/metadata/X-c5/k5", 400), missing);
+        assertBody(sendRequest(DELETE, SERVICES + "HTTP/metadata/X-c5", 400), missing);
+        assertBody(sendRequest(DELETE, SERVICES + "HTTP/metadata/X-c5/k5", 400), missing);
+        assertBody(sendPost(SERVICES + "HTTP/metadata",
+                "<meta-data><context>X-c7</context><key>k7</key><value>v7</value></meta-data>", 400, null).getContentAsString(), missing);
+        assertBody(sendPut(SERVICES + "HTTP/metadata/X-c7/k7/v7", "", 400, null).getContentAsString(), missing);
+    }
+
+    @Test
+    public void testServiceMetadataOfBlankServiceNameIs400() throws Exception {
+        assertBody(sendRequest(GET, SERVICES + "%20/metadata", 400), "Empty or invalid service name");
+        assertBody(sendPut(SERVICES + "%20/metadata/X-c7/k7/v7", "", 400, null).getContentAsString(), "Empty or invalid service name");
+    }
 }

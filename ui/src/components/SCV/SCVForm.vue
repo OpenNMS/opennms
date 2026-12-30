@@ -99,6 +99,7 @@ import { computed, ref } from 'vue'
 
 import { OnmsButton, OnmsIcon, OnmsInputText } from '@opennms/onms-ui'
 import Add from '@opennms/onms-ui/icons/action/Add.vue'
+import useActionFeedback from '@/composables/useActionFeedback'
 import { SCV_GET_ALL_ALIAS } from '@/lib/constants'
 import { useScvStore } from '@/stores/scvStore'
 import { SCVCredentials } from '@/types/scv'
@@ -107,6 +108,7 @@ import FormField from '@/components/Common/FormField.vue'
 import SCVAttribute from './SCVAttribute.vue'
 
 const scvStore = useScvStore()
+const { withSpinner, report } = useActionFeedback()
 const keyError = ref(false)
 const dbCredentials = computed<SCVCredentials>(() => scvStore.dbCredentials)
 const aliases = computed<string[]>(() => scvStore.aliases)
@@ -161,8 +163,14 @@ const updateAlias: UpdateModelFunction = (val: string) => {
 
 const updateUsername: UpdateModelFunction = (val: string) => scvStore.setValue({ username: val })
 const updatePassword: UpdateModelFunction = (val: string) => scvStore.setValue({ password: val })
-const addCredentials = () => scvStore.addCredentials()
-const updateCredentials = () => scvStore.updateCredentials()
+const addCredentials = async () => {
+  const result = await withSpinner(() => scvStore.addCredentials())
+  report(result, 'Credentials added.')
+}
+const updateCredentials = async () => {
+  const result = await withSpinner(() => scvStore.updateCredentials())
+  report(result, 'Credentials updated.')
+}
 const clearCredentials = () => scvStore.clearCredentials()
 const addAttribute = () => scvStore.addAttribute()
 </script>
@@ -174,12 +182,8 @@ const addAttribute = () => scvStore.addAttribute()
 .form-container {
   @include onms-elevation(1);
   background: var(--p-content-background);
-  // Fit the height the app shell leaves for page content, or the page pushes the
-  // footer past the bottom of the window and clips it: the masthead
-  // (--onms-header-height) off the top, the footer band (--onms-footer-height) off
-  // the bottom, then this page's breadcrumb row (51px) and .scv-container's 2px
-  // padding.
-  height: calc(100vh - var(--onms-header-height, 3.75rem) - var(--onms-footer-height, 41px) - 51px - 4px);
+  // the page's content height, set on .scv-container
+  height: var(--scv-content-height);
   display: flex;
   flex-direction: column;
   padding: 0px 15px 15px 15px;

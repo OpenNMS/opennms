@@ -22,6 +22,7 @@
 package org.opennms.web.springframework.security;
 
 import java.util.Collection;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +64,8 @@ public class KerberosServiceLdapAuthenticationProvider extends KerberosServiceAu
     private LdapUserSearch m_ldapUserSearch;
     private LdapAuthoritiesPopulator m_ldapAuthoritiesPopulator;
     private boolean m_trimRealm = true;
+    private String[] m_allowedRealms;
+    private Set<String> m_resolvedRealms = Set.of();
     
     @Override
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
@@ -77,7 +80,7 @@ public class KerberosServiceLdapAuthenticationProvider extends KerberosServiceAu
          * e.g. user@EXAMPLE.ORG. We typically need to strip off the realm name before
          * doing any LDAP operations with the username.
          */
-        String validatedUsername = trimRealmFromUsername(ticketValidation.username());
+        String validatedUsername = KerberosRealms.authenticatedUsername(ticketValidation.username(), m_resolvedRealms, m_trimRealm, null);
         DirContextOperations ldapUserEntry = m_ldapUserSearch.searchForUser(validatedUsername);
         Collection<? extends GrantedAuthority> grantedAuthorities = m_ldapAuthoritiesPopulator.getGrantedAuthorities(ldapUserEntry, validatedUsername);
         
@@ -86,13 +89,6 @@ public class KerberosServiceLdapAuthenticationProvider extends KerberosServiceAu
         additionalAuthenticationChecks(userDetails, auth);
         KerberosServiceRequestToken responseAuth = new KerberosServiceRequestToken(userDetails, ticketValidation, userDetails.getAuthorities(), token);
         return responseAuth;
-    }
-    
-    private String trimRealmFromUsername(final String username) {
-        if (m_trimRealm && username.contains("@")) {
-            return username.substring(0, username.indexOf("@"));
-        }
-        return username;
     }
     
     /**
@@ -134,6 +130,19 @@ public class KerberosServiceLdapAuthenticationProvider extends KerberosServiceAu
     public boolean getTrimRealm() {
         return m_trimRealm;
     }
+
+    /**
+     *
+     * @param allowedRealms Kerberos realms whose principals can log in.
+     * Defaults to the default realm of the Kerberos configuration.
+     */
+    public void setAllowedRealms(String[] allowedRealms) {
+        m_allowedRealms = allowedRealms;
+    }
+
+    public String[] getAllowedRealms() {
+        return m_allowedRealms;
+    }
     
     @Override
     public void setTicketValidator(KerberosTicketValidator ticketValidator) {
@@ -148,5 +157,6 @@ public class KerberosServiceLdapAuthenticationProvider extends KerberosServiceAu
     public void afterPropertiesSet() throws Exception {
         Assert.notNull(m_kerberosTicketValidator, "ticketValidator must be set");
         Assert.notNull(m_ldapAuthoritiesPopulator, "ldapAuthoritiesPopulator must be set");
+        m_resolvedRealms = KerberosRealms.resolve(getClass().getSimpleName(), m_allowedRealms);
     }
 }

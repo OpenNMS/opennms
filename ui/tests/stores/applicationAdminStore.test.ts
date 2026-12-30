@@ -56,7 +56,7 @@ describe('useApplicationAdminStore', () => {
     expect(store.applications).toEqual([app(1, 'Web')])
     expect(store.loadError).toBe(false)
 
-    vi.mocked(API.listApplicationSummaries).mockResolvedValueOnce(failed('Failed to load applications.'))
+    vi.mocked(API.listApplicationSummaries).mockResolvedValueOnce(failed('Failed to load service groups.'))
     expect((await store.getApplications()).success).toBe(false)
     expect(store.applications).toEqual([app(1, 'Web')])
     expect(store.loadError).toBe(true)
@@ -94,7 +94,7 @@ describe('useApplicationAdminStore', () => {
   })
   it('reports a failed list refresh after a successful change in errors', async () => {
     vi.mocked(API.deleteApplication).mockResolvedValueOnce(ok)
-    vi.mocked(API.listApplicationSummaries).mockResolvedValueOnce(failed('Failed to load applications.'))
-    expect(await store.deleteApplication(app(1, 'Web'))).toEqual({ ...ok, errors: ['Failed to load applications.'] })
+    vi.mocked(API.listApplicationSummaries).mockResolvedValueOnce(failed('Failed to load service groups.'))
+    expect(await store.deleteApplication(app(1, 'Web'))).toEqual({ ...ok, errors: ['Failed to load service groups.'] })
   })
 })

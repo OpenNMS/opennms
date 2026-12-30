@@ -51,12 +51,12 @@ Follow these steps to create a surveillance category that monitors the `localhos
 
 . Click menu:Administration[Configure OpenNMS] in the side menu.
 . Under Provisioning, click *Manage Surveillance Categories*.
-. Type a name for the new category in the *Category Name* box.
-For this example, we use "localhost-category".
 . Click *Add New Category*.
-. Click the *edit* symbol beside the new category.
-. Add the `localhost` node to the category by selecting it in the *Available Nodes* list and clicking *Add*.
-Your changes are automatically saved.
+. Type a name for the new category in the *Category Name* box, and click *Add Category*.
+For this example, we use "localhost-category".
+. Click the *Manage Nodes* icon beside the new category.
+. Clear *Only members*, type `localhost` in the node search box, and turn on the *In this category* switch beside the `localhost` node.
+Your changes are saved when you change the switch.
 
 You can now create a Surveillance View to visualize `localhost` in your production environment:
 

@@ -59,7 +59,7 @@ const mountDialog = async (opts: { members?: any; locations?: any[]; locationsOk
   locationStore.locations = opts.locations ?? [loc('RDU'), loc('Fulda'), loc('Default')]
   vi.mocked(locationStore.getLocations).mockResolvedValue(opts.locationsOk ?? true)
   vi.mocked(store.getMembers).mockResolvedValue(opts.members === null
-    ? failed('The application could not be loaded.')
+    ? failed('The service group could not be loaded.')
     : loaded(opts.members ?? { id: 4, name: 'Web Store', services: [svc(1, 'web-01')], perspectiveLocations: ['RDU'], revision: 'r1' }))
   vi.mocked(store.searchServices).mockResolvedValue(opts.candidates === null
     ? failed('The services could not be searched.')
@@ -115,7 +115,7 @@ describe('ApplicationEditorDialog.vue', () => {
     await flushPromises()
     expect(store.updateMembers).toHaveBeenCalledWith(web, { serviceIds: [2], perspectiveLocations: ['RDU', 'Fulda'], revision: 'r1' })
     expect(wrapper.emitted('update:visible')?.at(-1)).toEqual([false])
-    expect(report).toHaveBeenCalledWith({ success: true, message: '' }, 'Application \'Web Store\' saved.')
+    expect(report).toHaveBeenCalledWith({ success: true, message: '' }, 'Service group \'Web Store\' saved.')
   })
 
   it('is not dirty after undoing a change', async () => {
@@ -212,7 +212,7 @@ describe('ApplicationEditorDialog.vue', () => {
     await wrapper.setProps({ visible: false })
     await wrapper.setProps({ visible: true })
     await flushPromises()
-    answerFirst(failed('The application could not be loaded.'))
+    answerFirst(failed('The service group could not be loaded.'))
     await flushPromises()
     expect(wrapper.find('[data-test="load-error"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="members-title"]').text()).toBe('Services (2)')

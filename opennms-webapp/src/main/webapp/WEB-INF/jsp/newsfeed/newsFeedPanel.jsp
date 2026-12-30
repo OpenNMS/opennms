@@ -51,9 +51,8 @@
 
     }
 
-    .opennms-newsfeed-error {
-        color: #f00;
-        font-weight: bold;
+    .opennms-newsfeed-fallback {
+        padding: 4px;
     }
 </style>
 
@@ -104,30 +103,24 @@
         return arr.join('\n');
     }
 
-    function displayError(msg) {
+    // Shown whenever the feed has nothing to display, such as on installs without internet access.
+    function displayFallback() {
         const template =
-          '<div class="opennms-newsfeed-error">\n' +
-          '<span>' + msg + '</span>\n' +
+          '<div class="opennms-newsfeed-fallback">\n' +
+          '<span>Be sure to check <a href="https://www.opennms.com/blog/" target="_blank">opennms.com/blog</a>' +
+          ' for the latest news on releases from OpenNMS!</span>\n' +
           '</div>\n';
 
-        $('#opennms-newsfeed-content').append(template);
+        $('#opennms-newsfeed-content').empty().append(template);
     }
 
     function parseNewsFeed(data) {
-        $('#opennms-newsfeed-content').empty();
-
-        if (!data || (data && !data.items) || data.error) {
-            let message = 'Unknown error retrieving News Feed data.';
-
-            if (data && data.error) {
-                message = data.error;
-            } else if (data && !data.items) {
-                message = 'No News Feed items found.';
-            }
-
-            displayError(message);
+        if (!data || data.error || !Array.isArray(data.items) || data.items.length === 0) {
+            displayFallback();
             return;
         }
+
+        $('#opennms-newsfeed-content').empty();
 
         data.items.forEach(function(item, index) {
             const template = createTemplate(item, index);
@@ -145,8 +138,8 @@
             success: function(data) {
                 parseNewsFeed(data);
             },
-            error: function(jqXhr, errorStatus) {
-                displayError('Error retrieving News Feed data');
+            error: function() {
+                displayFallback();
             }
         });
     }

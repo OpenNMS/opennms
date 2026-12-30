@@ -36,8 +36,8 @@ import org.opennms.netmgt.model.OnmsMonitoredService;
 
 public class ApplicationGraphProvider implements GraphProvider {
 
-    private static final String GRAPH_LABEL = "Application Graph";
-    private static final String GRAPH_DESCRIPTION = "Displays all defined applications and their calculated states.";
+    private static final String GRAPH_LABEL = "Service Group Graph";
+    private static final String GRAPH_DESCRIPTION = "Displays all defined service groups and their calculated states.";
 
     private final ApplicationDao applicationDao;
     private final SessionUtils sessionUtils;

@@ -12,10 +12,6 @@ alarms:: Indicators for problems occurring on entities that {page-component-titl
 https://docs.opennms.com/alec/latest/[Architecture for Learning Enabled Correlation (ALEC)]:: An OpenNMS framework that uses artificial intelligence and machine learning to provide alarm triage.
 It groups related alarms so you can better manage the more complex situations that they might represent.
 
-application perspective monitoring:: A method that uses the Minion infrastructure to monitor a service's availability from different perspectives.
-It helps to identify if nodes are down for everyone, or if an outage affects only certain sites.
-When a service is not responsive, an outage is generated using the perspective that detects the outage (see xref:operation:deep-dive/service-assurance/application-perspective-monitoring/introduction.adoc[]).
-
 asset categories:: A set of configuration categories that are specific to nodes (for example, Display Category, Notification Category).
 
 asset information:: A set of optional fields, similar to metadata, that can be associated with a node to provide additional information (for example, physical location, hardware specifications).
@@ -186,6 +182,11 @@ It can be caused by systems or communications failures, or planned as part of ro
 passive discovery:: The process by which a `newSuspect` event is detected by provisiond and converted into a new node.
 You can configure trapd and syslogd to generate this event when {page-component-title} receives messages from nodes that do not exist in the database (see xref:operation:deep-dive/provisioning/directed-discovery.adoc#requisition-new-suspect[Add nodes via newSuspect events]).
 
+perspective polling:: A method that uses the Minion infrastructure to monitor a service's availability from different perspectives.
+It helps to identify if nodes are down for everyone, or if an outage affects only certain sites.
+When a service is not responsive, an outage is generated using the perspective that detects the outage (see xref:operation:deep-dive/service-assurance/perspective-polling/introduction.adoc[]).
+Previously called application perspective monitoring.
+
 https://www.postgresql.org/[PostgreSQL]:: A commonly used open-source relational database known for its stability.
 PostgreSQL scales up, but not out (see xref:deployment:core/install.adoc#setup-postgresql[Set up PostgreSQL]).
 
@@ -218,6 +219,9 @@ It also supports thresholding for streaming telemetry if you are using the xref:
 
 service availability:: The percentage of time that a service is detected as being accessible.
 {page-component-title} typically shows availability statistics for the past 24 hours; this is calculated by subtracting the amount of outage time for a service during the given time period.
+
+service group:: A named set of monitored services, optionally associated with perspective locations for xref:operation:deep-dive/service-assurance/perspective-polling/introduction.adoc[perspective polling].
+Previously called an application.
 
 Simple Mail Transfer Protocol (SMTP):: An internet standard protocol.
 {page-component-title} monitors SMTP availability on network nodes to ensure that email messages can be sent and received (see xref:reference:service-assurance/monitors/MailTransportMonitor.adoc[]).

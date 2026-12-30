@@ -44,7 +44,7 @@
 <% Bootstrap.with(pageContext)
           .headTitleText(entity.getLabel())
           .headTitle("Meta-Data")
-          .breadcrumb("Search", "element/index.jsp")
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", ElementConstants.NODE_DETAILS_URI + entity.getId())
           .breadcrumb("Meta-Data")
           .build(request);

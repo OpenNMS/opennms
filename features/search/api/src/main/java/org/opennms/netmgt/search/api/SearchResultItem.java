@@ -22,14 +22,13 @@
 package org.opennms.netmgt.search.api;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
+import java.util.function.Supplier;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Each {@link SearchResult} contains 0 to n {@link SearchResultItem}s which represent an item for the context,
@@ -39,8 +38,6 @@ import org.slf4j.LoggerFactory;
  */
 public class SearchResultItem {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SearchResultItem.class);
-
     private String identifier;
     private String icon;
     private String label;
@@ -49,6 +46,7 @@ public class SearchResultItem {
     private final List<Match> matches = new ArrayList<>();
     private int weight;
     private String info = "";
+    private Supplier<String> infoSupplier;
 
     public String getIdentifier() {
         return identifier;
@@ -117,13 +115,14 @@ public class SearchResultItem {
         return Objects.hash(identifier, label, properties, matches, url, icon, weight);
     }
 
+    /**
+     * Adds the match, unless a match with the same id and value already exists.
+     * A field may match with several values, for example the IP addresses of a node.
+     */
     public void addMatch(Match match) {
-        final Optional<Match> existingMatch = matches.stream()
-                .filter(m -> match.getId().equals(m.getId()))
-                .findAny();
-        if (existingMatch.isPresent()) {
-            LOG.warn("A match with id {} already exists: {}. Will ignore Match {}", match.getId(), existingMatch.get(), match);
-        } else {
+        final boolean exists = matches.stream()
+                .anyMatch(m -> match.getId().equals(m.getId()) && Objects.equals(match.getValue(), m.getValue()));
+        if (!exists) {
             matches.add(match);
         }
     }
@@ -134,6 +133,19 @@ public class SearchResultItem {
         matcherList.stream()
                 .filter(m -> !"".equals(m.getValue()) && m.getValue() != null)
                 .filter(m -> m.matches(input))
+                .map(m -> new Match(m.getLabel(), m.getLabel(), m.getValue()))
+                .forEach(m -> addMatch(m));
+    }
+
+    /**
+     * Adds a {@link Match} for each matcher whose value contains at least one of the tokens.
+     */
+    public void addMatches(List<Matcher> matcherList, Collection<String> tokens) {
+        Objects.requireNonNull(matcherList);
+        Objects.requireNonNull(tokens);
+        matcherList.stream()
+                .filter(m -> !"".equals(m.getValue()) && m.getValue() != null)
+                .filter(m -> m.matchesAny(tokens))
                 .map(m -> new Match(m.getLabel(), m.getLabel(), m.getValue()))
                 .forEach(m -> addMatch(m));
     }
@@ -159,9 +171,22 @@ public class SearchResultItem {
 
     public void setInfo(final String info) {
         this.info = info;
+        this.infoSupplier = null;
+    }
+
+    /**
+     * Sets an info which is only determined when {@link #getInfo()} is called.
+     * Use this if the info is expensive to determine, as most items of a provider are not returned to the user.
+     */
+    public void setInfo(final Supplier<String> infoSupplier) {
+        this.infoSupplier = Objects.requireNonNull(infoSupplier);
     }
 
     public String getInfo() {
+        if (infoSupplier != null) {
+            info = infoSupplier.get();
+            infoSupplier = null;
+        }
         return this.info;
     }
 }

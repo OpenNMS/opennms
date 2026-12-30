@@ -103,6 +103,15 @@ public class NodeAssetSearchProviderIT {
         assertEquals(1, results.getResults().size());
     }
 
+    @Test
+    public void testShouldMatchWordsInDifferentAssetFields() {
+        final SearchResult results = nodeAssetSearchProvider.query(new SearchQuery("greek 1001"));
+        assertEquals(1, results.getResults().size());
+        assertEquals(2, results.getResults().get(0).getMatches().size());
+
+        assertTrue(nodeAssetSearchProvider.query(new SearchQuery("greek 9999")).isEmpty());
+    }
+
     private OnmsNode buildTestNode() {
         NetworkBuilder builder = new NetworkBuilder();
         builder.addNode("nodeA")

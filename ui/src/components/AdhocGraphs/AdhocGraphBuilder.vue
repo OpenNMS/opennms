@@ -3,35 +3,15 @@
     class="adhoc-builder"
     :class="{ 'is-expanded': chartIsExpanded }"
   >
-    <div class="onms-row">
-      <div class="onms-col-12">
-        <BreadCrumbs :items="breadcrumbs" />
-      </div>
-    </div>
-
-    <div class="header">
-      <div class="heading page-heading">
-        <!--
-          A fixed page title, not the graph's own title: the graph title is already
-          shown on the plot itself and is editable in the toolbar, and a heading
-          that changes with it stops naming the page you are on.
-        -->
-        <h2>Custom Performance Graphs</h2>
-        <OnmsIconButton
-          v-if="!viewOnly"
-          title="Custom Performance Graphs Help"
-          data-test="adhoc-info-icon"
-          :icon="InfoIcon"
-          @click="isHelpMessageDialogVisible = true"
-        />
-        <router-link
-          v-else
-          to="/adhoc-graphs"
-          class="builder-link"
-          data-test="adhoc-open-builder"
-        >Open in the builder</router-link>
-      </div>
-    </div>
+    <!--
+      A fixed page title, not the graph's own title: the graph title is already
+      shown on the plot itself and is editable in the toolbar, and a heading
+      that changes with it stops naming the page you are on.
+    -->
+    <PageHeader
+      :title="viewOnly ? 'Custom Performance Graph' : 'Custom Performance Graphs'"
+      :back="viewOnly ? { label: 'Custom Performance Graphs', to: { name: 'AdhocGraphs' } } : undefined"
+    />
 
     <div
       v-if="showBuilderChrome"
@@ -202,37 +182,13 @@
       @update:visible="(value: boolean) => addToCollectionOpen = value"
     />
 
-    <OnmsMessageDialog
-      :visible="isHelpMessageDialogVisible"
-      :relative="true"
-      maxHeight="26em"
-      maxWidth="50em"
-      title="Custom Performance Graphs"
-      @close="isHelpMessageDialogVisible = false"
-    >
-      <template #content>
-        <div class="adhoc-help">
-          <p>Build a graph from any combination of datasources, across any number of nodes, without a pre-defined graph definition.</p>
-          <h3>Filters</h3>
-          <p>Each column is a filter. Whatever all three match is in the graph, so a graph can be described rather than clicked together: nodes matching a rule, their interfaces matching a pattern, and one or two attributes of each.</p>
-          <p><strong>Nodes</strong> takes a label fragment, or an OpenNMS filter rule such as <code>catincRouters &amp; location='Default'</code>, the same expression a Grafana <code>nodeFilter()</code> variable takes. <strong>Resources</strong> and <strong>Datasources</strong> take plain text or a wildcard pattern: <code>interfaceSnmp[eth*]</code>, <code>ifHC*Octets</code>.</p>
-          <p>Selecting items in a column narrows it to those items; clear the selection to go back to everything the filter matches. A column with an empty filter and nothing selected contributes nothing, so nothing is graphed by accident.</p>
-          <h3>Expressions</h3>
-          <p>Expressions are evaluated server-side with JEXL. Reference a source series by its label &mdash; for example <code>ifHCInOctets_eth0 * 8</code> to convert octets to bits &mdash; and the result is plotted as a series of its own.</p>
-          <p>Labels are JEXL identifiers, so they may contain only letters, digits and underscores, and must be unique across the graph.</p>
-          <p>Turn on <strong>Hide raw</strong> for a source to keep it out of the graph while still feeding an expression. It only takes effect when some expression actually references that source.</p>
-          <h3>Sharing</h3>
-          <p>The filters, selections, expressions, time range and render options live in the page URL, so a graph can be bookmarked or pasted to a colleague. Use the link button to copy it. A link is re-evaluated when it is opened, so a graph of "all production routers" picks up routers added since.</p>
-        </div>
-      </template>
-    </OnmsMessageDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { OnmsIconButton, OnmsMessageDialog, OnmsPanel } from '@opennms/onms-ui'
+import { OnmsPanel } from '@opennms/onms-ui'
 import { onKeyStroke, useDebounceFn } from '@vueuse/core'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AdhocChart from './AdhocChart.vue'
@@ -241,17 +197,16 @@ import ExpressionEditor from './ExpressionEditor.vue'
 import SelectionColumn from './SelectionColumn.vue'
 import RrdDefinitionDialog from './RrdDefinitionDialog.vue'
 import SeriesTable from './SeriesTable.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import AdhocGraphsHelp from './AdhocGraphsHelp.vue'
 import AddToGraphCollectionDialog from '@/components/GraphCollections/AddToGraphCollectionDialog.vue'
 import { adhocStateFromQuery } from '@/components/GraphCollections/adhocCollectionState'
-import InfoIcon from '@opennms/onms-ui/icons/action/Info.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { downloadGraphCsv, exportGraphsToPdf } from '@/components/Resources/utils/graphExport'
 import { copyToClipboard } from '@/composables/useClipboard'
+import { providePageHelp } from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
 import useRole from '@/composables/useRole'
 import { MAX_GRAPH_NODES, useAdhocGraphStore } from '@/stores/adhocGraphStore'
-import { useMenuStore } from '@/stores/menuStore'
-import { BreadCrumb } from '@/types'
 import { GraphCollectionGraph } from '@/types/graphCollection'
 import {
   AdhocDatasourceOption,
@@ -281,7 +236,6 @@ const props = withDefaults(defineProps<{
   viewOnly: false
 })
 
-const menuStore = useMenuStore()
 const route = useRoute()
 const router = useRouter()
 const store = useAdhocGraphStore()
@@ -294,7 +248,6 @@ const chartRef = ref<InstanceType<typeof AdhocChart> | null>(null)
 // nothing here reopens or recloses it behind their back.
 const seriesCollapsed = ref(false)
 const expressionsCollapsed = ref(true)
-const isHelpMessageDialogVisible = ref(false)
 const isDefinitionDialogVisible = ref(false)
 const expanded = ref(false)
 
@@ -338,16 +291,8 @@ const {
   restore
 } = useAdhocGraphDefinition(store)
 
-const breadcrumbs = computed<BreadCrumb[]>(() => (props.viewOnly ?
-  [
-    { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
-    { label: 'Custom Performance Graphs', to: ADHOC_ROUTE_PATH },
-    { label: 'Graph', to: '#', position: 'last' }
-  ] :
-  [
-    { label: 'Home', to: menuStore.mainMenu.homeUrl, isAbsoluteLink: true },
-    { label: 'Custom Performance Graphs', to: '#', position: 'last' }
-  ]))
+// the view route renders the graph alone, without the builder its help explains
+providePageHelp(() => props.viewOnly ? undefined : { title: 'Custom Performance Graphs', component: markRaw(AdhocGraphsHelp) })
 
 /** Resources the server would not give up, so the user knows the list is short. */
 const resourceNote = computed<string>(() => (store.failedNodeLoads > 0 ?
@@ -767,12 +712,10 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
-@import '@/styles/onms-typography';
-
 /**
  * Normal mode scrolls as a whole. Expanded mode does not: the card is a fixed
- * height, so the chart row takes whatever is left over after the breadcrumbs,
- * heading and toolbar, and nothing spills past the bottom of the screen.
+ * height, so the chart row takes whatever is left over after the page header
+ * and toolbar, and nothing spills past the bottom of the screen.
  */
 .adhoc-builder {
   display: flex;
@@ -791,29 +734,6 @@ onMounted(async () => {
       flex: 1;
       min-height: 0;
     }
-  }
-}
-
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
-.page-heading {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-
-  h2 {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .builder-link {
-    color: var(--onms-clickable-normal);
-    white-space: nowrap;
   }
 }
 

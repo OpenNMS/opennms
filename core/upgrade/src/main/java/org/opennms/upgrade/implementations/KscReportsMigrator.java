@@ -139,8 +139,12 @@ public class KscReportsMigrator extends AbstractOnmsUpgrade {
             GraphCollection report = GraphCollectionConfigFactory.getInstance().getCollectionById(reportId);
             log("  Checking report %s\n", report.getTitle());
             for (Graph graph : report.getGraphs()) {
+                // An ad-hoc graph and a flow graph have no resource ID.
+                final String resourceId = graph.getResourceId().orElse(null);
+                if (resourceId == null) {
+                    continue;
+                }
                 for (SnmpInterface intf : interfacesToMerge) {
-                    final String resourceId = graph.getResourceId().orElse(null);
                     if (intf.shouldUpdate(resourceId)) {
                         changed = true;
                         log("  replacing resource ID %s with %s for %s\n", graph.getResourceId(), intf.getNewResourceId(), graph.getTitle());

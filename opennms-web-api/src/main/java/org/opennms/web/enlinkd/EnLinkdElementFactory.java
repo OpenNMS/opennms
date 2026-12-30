@@ -81,6 +81,7 @@ import org.opennms.netmgt.enlinkd.service.api.SharedSegment;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsNode;
 import org.opennms.netmgt.model.OnmsSnmpInterface;
+import org.opennms.web.api.ElementConstants;
 import org.opennms.web.api.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -982,7 +983,9 @@ public class EnLinkdElementFactory implements InitializingBean,
     }
 
     private String getIpInterfaceUrl(Integer nodeid, String ipaddress) {
-        return "element/interface.jsp?node=" + nodeid + "&intf=" + ipaddress;
+        if (nodeid != null && ipaddress != null)
+            return ElementConstants.ipInterfaceUri(String.valueOf(nodeid), ipaddress);
+        return null;
     }
         
     private String getIpListAsStringFromIpInterface(List<OnmsIpInterface> ipinterfaces) {

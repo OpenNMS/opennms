@@ -105,7 +105,7 @@ public class KafkaProducerIT extends BaseKafkaPersisterIT {
         DetectorsOnMinionIT.addRequisition(stack.opennms().getRestClient(), null, localhost);
         HibernateDaoFactory daoFactory = stack.postgres().getDaoFactory();
         NodeDao nodeDao = daoFactory.getDao(NodeDaoHibernate.class);
-        final OnmsNode onmsNode = await().atMost(1, MINUTES).pollInterval(15, SECONDS)
+        final OnmsNode onmsNode = await().atMost(1, MINUTES).pollInterval(1, SECONDS)
                 .until(DaoUtils.findMatchingCallable(nodeDao, new CriteriaBuilder(OnmsNode.class)
                         .ge("createTime", startOfTest)
                         .eq("label", localhost).toCriteria()), notNullValue());
@@ -119,7 +119,7 @@ public class KafkaProducerIT extends BaseKafkaPersisterIT {
                 .until(() -> persistCollectionData(stack, nodeId), containsString("Persisted collection"));
 
         // Can't get proto3 in here, so only verify non-null
-        await().atMost(1, MINUTES).pollInterval(15, SECONDS).until(kafkaConsumer::getValue, not(nullValue()));
+        await().atMost(1, MINUTES).pollInterval(1, SECONDS).until(kafkaConsumer::getValue, not(nullValue()));
         kafkaConsumer.stop();
     }
 

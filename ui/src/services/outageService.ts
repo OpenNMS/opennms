@@ -22,7 +22,8 @@
 
 import { v2 } from './axiosInstances'
 import { Outage, OutagesApiResponse, QueryParameters, SORT } from '@/types'
-import { queryParametersHandler, withNodeFilter } from './serviceHelpers'
+import { andFilter, outageScopeFilter, RecordScope } from '@/lib/recordScope'
+import { queryParametersHandler } from './serviceHelpers'
 
 // Currently-open outages: ifRegainedService is the epoch sentinel (== null).
 const OPEN_FIQL = 'outage.ifRegainedService==1970-01-01T00:00:00.000-0000'
@@ -74,18 +75,18 @@ export const RECENT_OUTAGES_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 const fiqlTimestamp = (epochMs: number) => new Date(epochMs).toISOString().replace('Z', '-0000')
 
 /**
- * One node's recent outages, for the node page's Recent Outages panel. These are the rules v1
+ * One node's recent outages, or one interface's (scope.ipAddress), for the Recent Outages panels. These are the rules v1
  * `outages/forNode` applied, as v2 FIQL: lost within `windowMs` or still open, perspective
  * outages left out, newest first. Unlike forNode, `totalCount` is the number of matches, so it can
  * drive a paginator. Any `_s` in `queryParameters` applies within those rules.
  */
 export const getNodeOutages = async (
-  nodeId: string,
+  scope: RecordScope,
   queryParameters?: QueryParameters,
   windowMs = RECENT_OUTAGES_WINDOW_MS
 ): Promise<OutagesApiResponse | false> => {
   const recent = `perspective==%00;(ifLostService=gt=${fiqlTimestamp(Date.now() - windowMs)},${OPEN_FIQL})`
-  const _s = queryParameters?._s ? `${recent};(${queryParameters._s})` : recent
+  const _s = andFilter(outageScopeFilter(scope), andFilter(recent, queryParameters?._s))
 
-  return getOutages(withNodeFilter(nodeId, { orderBy: 'id', order: SORT.DESCENDING, ...queryParameters, _s }))
+  return getOutages({ orderBy: 'id', order: SORT.DESCENDING, ...queryParameters, _s })
 }

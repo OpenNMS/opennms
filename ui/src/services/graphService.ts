@@ -27,7 +27,8 @@ import {
   ResourceDefinitionsApiResponse,
   PreFabGraph,
   GraphMetricsPayload,
-  GraphMetricsResponse
+  GraphMetricsResponse,
+  NodeGraphResources
 } from '@/types'
 import { queryParametersHandler } from './serviceHelpers'
 
@@ -63,18 +64,23 @@ const getGraphDefinitionsByResourceId = async (id: string): Promise<ResourceDefi
   }
 }
 
-const getPreFabGraphs = async (node: string): Promise<PreFabGraph[]> => {
+/**
+ * The node's child resources, each with the names of the graphs that apply to it, and the prefab
+ * definitions of every graph named: what the graphs view needs to show all of a node in one request.
+ * Null when the node cannot be loaded.
+ */
+const getGraphResourcesForNode = async (node: string): Promise<NodeGraphResources | null> => {
   try {
-    const resp = await rest.get(`/graphs/fornode/${node}`)
-    return resp.data['prefab-graphs']['prefab-graph']
+    const resp = await rest.get(`/graphs/fornode/${encodeURIComponent(node)}?depth=1`)
+    return { resource: resp.data.resource, prefabGraphs: resp.data['prefab-graphs']?.['prefab-graph'] ?? [] }
   } catch (_err) {
-    return []
+    return null
   }
 }
 
 const getDefinitionData = async (definition: string): Promise<PreFabGraph | null> => {
   try {
-    const resp = await rest.get(`/graphs/${definition}`)
+    const resp = await rest.get(`/graphs/${encodeURIComponent(definition)}`)
     return resp.data
   } catch (_err) {
     return null
@@ -90,4 +96,4 @@ const getGraphMetrics = async (payload: GraphMetricsPayload): Promise<GraphMetri
   }
 }
 
-export { getGraphNodesNodes, getGraphDefinitionsByResourceId, getDefinitionData, getGraphMetrics, getPreFabGraphs }
+export { getGraphNodesNodes, getGraphDefinitionsByResourceId, getDefinitionData, getGraphMetrics, getGraphResourcesForNode }

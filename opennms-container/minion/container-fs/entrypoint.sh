@@ -384,6 +384,27 @@ start() {
     exec ./karaf server
 }
 
+# Print the entries of a line-based config file: one per line, without CR line endings,
+# skipping blank and whitespace-only lines and comments. A last line without a trailing newline is included
+# (e.g. from kubectl create configmap --from-literal).
+readConfigEntries() {
+  local line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    printf '%s\n' "$line"
+  done < "$1"
+}
+
+# readConfigEntries runs in a process substitution, so a read failure there would not stop
+# the entrypoint. Check readability up front instead.
+requireReadable() {
+  if [[ ! -r "$1" ]]; then
+    echo "[Startup][ERROR] ${1} exists but is not readable by uid $(id -u)."
+    exit 1
+  fi
+}
+
 # Order of precedence is (later overwrites former):
 # 1. Feature boot files applied from env vars (MINION_IPC, JAEGER_ENABLED, DOMINION_SCV_ENABLED)
 # 2. Telemetry listener templates applied from env vars (JTI_LISTENER_ENABLED, NXOS_LISTENER_ENABLED, FLOWS_LISTENER_ENABLED)
@@ -402,10 +423,10 @@ configure() {
     export JAVA_OPTS="$JAVA_OPTS -javaagent:${MINION_HOME}/agent/jacoco-agent.jar=output=none,jmx=true,excludes=org.drools.*"
   fi
   if [[ -f "$MINION_PROCESS_ENV_CFG" ]]; then
-    while read assignment; do
-      [[ $assignment =~ ^#.* ]] && continue
+    requireReadable "$MINION_PROCESS_ENV_CFG"
+    while read -r assignment; do
       export "$assignment"
-    done < "$MINION_PROCESS_ENV_CFG"
+    done < <(readConfigEntries "$MINION_PROCESS_ENV_CFG")
     export JAVA_OPTS="$CUSTOM_JAVA_OPTS $JAVA_OPTS"
   fi
   if [[ ${MINION_DEBUG_STARTUP_DIAGNOSTICS:-false} == "true" ]]; then
@@ -415,18 +436,33 @@ configure() {
     printKarafResolutionDiagnostics
   fi
   validateFeatureBootComposition
+  export JAVA_OPTS="-XX:-UseBASE64Intrinsics $JAVA_OPTS"
   if [[ -f "$MINION_SERVER_CERTS_CFG" ]]; then
-    # cacerts is a symlink to a file, so *do not* put /. on the target
-    rsync --out-format="%n %C" "$JAVA_HOME/lib/security/cacerts" "$CACERTS"
+    requireReadable "$MINION_SERVER_CERTS_CFG"
+    # cacerts is a symlink to a file, so *do not* put /. on the target, and
+    # use -L to copy the file it points to; without it rsync skips the
+    # symlink and keytool creates a new truststore with no default CAs.
+    # The system file is read-only, so make the copy writable for keytool.
+    rsync -L --out-format="%n %C" "$JAVA_HOME/lib/security/cacerts" "$CACERTS" || exit ${E_INIT_CONFIG}
+    chmod u+w "$CACERTS" || exit ${E_INIT_CONFIG}
     export JAVA_OPTS="$JAVA_OPTS -Djavax.net.ssl.trustStore=$CACERTS -Djavax.net.ssl.trustStorePassword=changeit"
-    while read certid; do
-      [[ $certid =~ ^#.* ]] && continue
-      # check if CA cert already exists and remove so re-adding doesn't error
-      if keytool -list -alias "$certid" -keystore "$CACERTS" -storepass changeit; then
-        keytool -delete -alias "$certid" -keystore "$CACERTS" -storepass changeit
+    while read -r certid; do
+      certfile="/opt/minion/server-certs/$certid"
+      if [[ ! -f "$certfile" || ! -r "$certfile" ]]; then
+        echo "Server certificate $certfile listed in $MINION_SERVER_CERTS_CFG is missing or not readable" >&2
+        exit ${E_INIT_CONFIG}
       fi
-      keytool -importcert -file "/opt/minion/server-certs/$certid" -alias "$certid" -keystore "$CACERTS" -storepass changeit -noprompt
-    done < "$MINION_SERVER_CERTS_CFG"
+      # Replace an existing entry: an alias listed twice, or one that has the
+      # same name as a JDK CA, was tolerated before and must not stop startup.
+      if keytool -list -alias "$certid" -keystore "$CACERTS" -storepass changeit >/dev/null 2>&1; then
+        echo "Alias \"$certid\" is already in $CACERTS; replacing it" >&2
+        keytool -delete -alias "$certid" -keystore "$CACERTS" -storepass changeit || exit ${E_INIT_CONFIG}
+      fi
+      if ! keytool -importcert -file "$certfile" -alias "$certid" -keystore "$CACERTS" -storepass changeit -noprompt; then
+        echo "Failed to import $certfile into $CACERTS as alias \"$certid\"; check that it is a valid certificate" >&2
+        exit ${E_INIT_CONFIG}
+      fi
+    done < <(readConfigEntries "$MINION_SERVER_CERTS_CFG")
   fi
 }
 

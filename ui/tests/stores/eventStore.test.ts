@@ -24,6 +24,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useEventStore } from '@/stores/eventStore'
 import API from '@/services'
+import { recordScopeKey } from '@/lib/recordScope'
 import { Event } from '@/types'
 
 vi.mock('@/services', () => ({
@@ -62,86 +63,75 @@ describe('eventStore', () => {
       expect(store.events).toEqual([event])
     })
 
-    it('leaves the node slice alone', async () => {
+    it('leaves the scoped slices alone', async () => {
       vi.mocked(API.getEvents).mockResolvedValue({ event: [event], totalCount: 1, count: 1, offset: 0 })
       const store = useEventStore()
 
       await store.getEvents()
 
-      expect(store.nodeEvents).toEqual([])
-      expect(store.nodeEventsNodeId).toBeUndefined()
+      expect(store.scopedEvents).toEqual({})
     })
   })
 
-  describe('getNodeEvents', () => {
+  // The slice rules themselves (superseded answers, failures, other nodes) are useScopedSlices',
+  // tested in scopedSlices.test.ts; these check the store asks for the right events.
+  describe('getScopedEvents', () => {
     it('scopes the query to the node and keeps the caller\'s paging', async () => {
       vi.mocked(API.getEvents).mockResolvedValue({ event: [event], totalCount: 1, count: 1, offset: 0 })
       const store = useEventStore()
 
-      await store.getNodeEvents('42', { limit: 5, offset: 10 })
+      await store.getScopedEvents({ nodeId: '42' }, { limit: 5, offset: 10 })
 
       expect(API.getEvents).toHaveBeenCalledWith({ limit: 5, offset: 10, _s: 'node.id==42' })
     })
 
-    it('publishes into the node slice, stamped with the node id', async () => {
+    it('scopes the query to an interface by address', async () => {
+      vi.mocked(API.getEvents).mockResolvedValue({ event: [], totalCount: 0, count: 0, offset: 0 })
+      const store = useEventStore()
+
+      await store.getScopedEvents({ nodeId: '42', ipAddress: '10.0.0.44' })
+
+      expect(API.getEvents).toHaveBeenCalledWith({ _s: 'node.id==42;ipAddr==10.0.0.44' })
+    })
+
+    it('scopes the query to an interface by ifIndex, within the caller\'s filter', async () => {
+      vi.mocked(API.getEvents).mockResolvedValue({ event: [], totalCount: 0, count: 0, offset: 0 })
+      const store = useEventStore()
+
+      await store.getScopedEvents({ nodeId: '42', ifIndex: 3 }, { _s: 'severity==MAJOR' })
+
+      expect(API.getEvents).toHaveBeenCalledWith({ _s: 'node.id==42;ifIndex==3;(severity==MAJOR)' })
+    })
+
+    it('publishes into the scope\'s slice, with its total and page', async () => {
       vi.mocked(API.getEvents).mockResolvedValue({ event: [event], totalCount: 7, count: 1, offset: 0 })
       const store = useEventStore()
 
-      const result = await store.getNodeEvents('42')
+      const result = await store.getScopedEvents({ nodeId: '42' }, { offset: 0, limit: 5 })
 
       expect(result).toEqual(expect.objectContaining({ success: true, payload: [event] }))
-      expect(store.nodeEvents).toEqual([event])
-      expect(store.nodeEventsTotalCount).toBe(7)
-      expect(store.nodeEventsNodeId).toBe('42')
+      expect(store.scopedEvents[recordScopeKey({ nodeId: '42' })]).toEqual({ records: [event], totalCount: 7, page: { offset: 0, limit: 5 }})
       expect(store.events).toEqual([])
     })
 
-    // The stamp is what lets a panel tell a failed fetch for node 99 from node 99's events.
-    it('keeps the previous node\'s slice and stamp when a fetch fails', async () => {
-      vi.mocked(API.getEvents)
-        .mockResolvedValueOnce({ event: [event], totalCount: 1, count: 1, offset: 0 })
-        .mockResolvedValueOnce(false)
+    it('marks the scope failed when a fetch fails', async () => {
+      vi.mocked(API.getEvents).mockResolvedValue(false)
       const store = useEventStore()
 
-      await store.getNodeEvents('42')
-      const result = await store.getNodeEvents('99')
+      const result = await store.getScopedEvents({ nodeId: '42' })
 
       expect(result.success).toBe(false)
-      expect(store.nodeEventsNodeId).toBe('42')
-    })
-  })
-
-  // What the Node Details tables need to tell a page that failed from a page that loaded.
-  describe('getNodeEvents: page and failure state', () => {
-    it('records the page it holds on success', async () => {
-      vi.mocked(API.getEvents).mockResolvedValue({ event: [], totalCount: 0, count: 0, offset: 0 } as never)
-      const store = useEventStore()
-
-      await store.getNodeEvents('42', { offset: 10, limit: 5 })
-
-      expect(store.nodeEventsPage).toEqual({ offset: 10, limit: 5 })
-      expect(store.nodeEventsFailedNodeId).toBeUndefined()
+      expect(store.scopedEventsFailed[recordScopeKey({ nodeId: '42' })]).toBe(true)
     })
 
-    it('keeps the page and marks the node failed when a fetch fails', async () => {
-      vi.mocked(API.getEvents).mockResolvedValueOnce({ event: [], totalCount: 0, count: 0, offset: 0 } as never).mockResolvedValueOnce(false)
-      const store = useEventStore()
+    it.each([
+      [{ nodeId: '42' }, 'Unable to load events for node 42'],
+      [{ nodeId: '42', ipAddress: '10.0.0.1' }, 'Unable to load events for interface 10.0.0.1 of node 42'],
+      [{ nodeId: '42', ifIndex: 3 }, 'Unable to load events for ifIndex 3 of node 42']
+    ])('names the scope a fetch failed for: %o', async (scope, message) => {
+      vi.mocked(API.getEvents).mockResolvedValue(false)
 
-      await store.getNodeEvents('42', { offset: 0, limit: 5 })
-      await store.getNodeEvents('42', { offset: 5, limit: 5 })
-
-      expect(store.nodeEventsPage).toEqual({ offset: 0, limit: 5 })
-      expect(store.nodeEventsFailedNodeId).toBe('42')
-    })
-
-    it('clears another node\'s failure as soon as a fetch for a new node starts', async () => {
-      vi.mocked(API.getEvents).mockResolvedValueOnce(false).mockImplementationOnce(() => new Promise(() => undefined) as never)
-      const store = useEventStore()
-
-      await store.getNodeEvents('42')
-      void store.getNodeEvents('99')
-
-      expect(store.nodeEventsFailedNodeId).toBeUndefined()
+      expect((await useEventStore().getScopedEvents(scope)).message).toBe(message)
     })
   })
 
@@ -177,25 +167,6 @@ describe('eventStore', () => {
       expect(store.totalCount).toBe(1)
     })
 
-    it('discards a superseded node fetch: node 42 answering late does not replace node 99', async () => {
-      let resolve42: (value: unknown) => void = () => undefined
-      vi.mocked(API.getEvents)
-        .mockImplementationOnce(() => new Promise((r) => {
-          resolve42 = r
-        }) as never)
-        .mockResolvedValueOnce({ event: [{ id: 99 }], totalCount: 1, count: 1, offset: 0 } as never)
-      const store = useEventStore()
-
-      const call42 = store.getNodeEvents('42')
-      await store.getNodeEvents('99')
-      resolve42({ event: [{ id: 42 }], totalCount: 1, count: 1, offset: 0 })
-      const result42 = await call42
-
-      expect(result42.success).toBe(false)
-      expect(store.nodeEventsNodeId).toBe('99')
-      expect(store.nodeEvents).toEqual([{ id: 99 }])
-    })
-
     // One counter per slice: an unscoped query must not void an in-flight node fetch.
     it('does not let a request for one slice discard the other\'s response', async () => {
       let resolveNode: (value: unknown) => void = () => undefined
@@ -206,12 +177,12 @@ describe('eventStore', () => {
         .mockResolvedValueOnce({ event: [], totalCount: 0, count: 0, offset: 0 } as never)
       const store = useEventStore()
 
-      const nodeCall = store.getNodeEvents('42')
+      const nodeCall = store.getScopedEvents({ nodeId: '42' })
       await store.getEvents()
       resolveNode({ event: [event], totalCount: 1, count: 1, offset: 0 })
 
       expect((await nodeCall).success).toBe(true)
-      expect(store.nodeEvents).toEqual([event])
+      expect(store.scopedEvents[recordScopeKey({ nodeId: '42' })].records).toEqual([event])
     })
   })
 })

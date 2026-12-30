@@ -248,7 +248,7 @@
           <% final String responder = notification.getResponder(); %>
           <% if (responder != null) { %>
             <% Filter responderFilter = new ResponderFilter(responder); %>      
-              <%= responder %>
+              <%= WebSecurityUtils.sanitizeString(responder) %>
               <% if( parms.filters != null && !parms.filters.contains( responderFilter )) { %>
                 <a href="<%=this.makeLink( parms, responderFilter, true)%>" class="filterLink" title="Show only notices with this responder">${addPositiveFilter}</a>
               <% } %>
@@ -289,10 +289,7 @@
             <% if(notification.getIpAddress() != null ) { %>
               <% Filter intfFilter = new InterfaceFilter(notification.getIpAddress()); %>
               <% if( notification.getNodeId() != 0 ) { %>
-                <c:url var="interfaceLink" value="element/interface.jsp">
-                  <c:param name="node" value="<%=String.valueOf(notification.getNodeId())%>"/>
-                  <c:param name="intf" value="<%=notification.getIpAddress()%>"/>
-                </c:url>
+                <c:set var="interfaceLink" value="<%= ElementConstants.ipInterfaceUri(String.valueOf(notification.getNodeId()), notification.getIpAddress()) %>"/>
                 <a href="<c:out value="${interfaceLink}"/>" title="More info on this interface"><%=notification.getIpAddress()%></a>
               <% } else { %>
                  <%=notification.getInterfaceId()%>

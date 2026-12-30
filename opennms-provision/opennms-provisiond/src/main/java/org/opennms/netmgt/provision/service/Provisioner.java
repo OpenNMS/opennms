@@ -30,11 +30,13 @@ import java.net.InetAddress;
 import java.net.URL;
 import java.util.Objects;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -120,6 +122,15 @@ public class Provisioner implements SpringServiceDaemon {
     private ProvisionService m_provisionService;
     private ScheduledExecutorService m_scheduledExecutor;
     private final Map<Integer, ScheduledFuture<?>> m_scheduledNodes = new ConcurrentHashMap<Integer, ScheduledFuture<?>>();
+
+    private final Object m_startupLock = new Object();
+    /**
+     * IDs of the nodes that node events changed while the startup scheduling runs. The value is null when the
+     * startup scheduling does not run. The startup scheduling does not change these nodes, because the event
+     * handler already set the correct schedule. Use m_startupLock for all access.
+     */
+    private Set<Integer> m_nodesChangedDuringStartup;
+    private final CountDownLatch m_startupSchedulingDone = new CountDownLatch(1);
     private volatile EventForwarder m_eventForwarder;
     private SnmpAgentConfigFactory m_agentConfigFactory;
 
@@ -276,10 +287,15 @@ public class Provisioner implements SpringServiceDaemon {
         m_manager.initializeAdapters();
         String enabled = System.getProperty(SCHEDULE_RESCAN_FOR_EXISTING_NODES, "true");
         if (Boolean.valueOf(enabled)) {
-            // use a static monitor name for startup use only
-            scheduleRescanForExistingNodes("startup");
+            // The time to schedule all nodes increases with the number of nodes.
+            // Do this in the background, so that the startup of the other daemons does not wait.
+            synchronized (m_startupLock) {
+                m_nodesChangedDuringStartup = new HashSet<>();
+            }
+            m_scheduledExecutor.execute(this::scheduleRescanForExistingNodesAtStartup);
         } else {
             LOG.warn("The schedule rescan for existing nodes is disabled.");
+            m_startupSchedulingDone.countDown();
         }
         m_importSchedule.start();
         m_tracerRegistry.init(SystemInfoUtils.getInstanceId());
@@ -311,25 +327,70 @@ public class Provisioner implements SpringServiceDaemon {
         GenericURLFactory.initialize();
     }
     
+    private void scheduleRescanForExistingNodesAtStartup() {
+        try {
+            // use a static monitor name for startup use only
+            scheduleRescanForExistingNodes("startup");
+        } catch (final RuntimeException e) {
+            LOG.error("Failed to schedule the rescan for existing nodes", e);
+        } finally {
+            synchronized (m_startupLock) {
+                m_nodesChangedDuringStartup = null;
+            }
+            m_startupSchedulingDone.countDown();
+        }
+    }
+
+    /**
+     * Waits until the startup scheduling of the existing nodes is complete.
+     *
+     * @return true if it is complete, false if the time is over
+     */
+    boolean awaitStartupScheduling(final long timeout, final TimeUnit unit) throws InterruptedException {
+        return m_startupSchedulingDone.await(timeout, unit);
+    }
+
     /**
      * <p>scheduleRescanForExistingNodes</p>
      */
     protected void scheduleRescanForExistingNodes(String monitorKey) {
         List<NodeScanSchedule> schedules = m_provisionService.getScheduleForNodes(monitorKey);
-        
-        checkNodeListForRemovals(schedules);
-        
-        for(final NodeScanSchedule schedule : schedules) {
-            if (schedule.getScanInterval().getMillis() < 0) {
-                continue;
+
+        // Hold the lock, so that a node event cannot change a node between the check and the change.
+        synchronized (m_startupLock) {
+            checkNodeListForRemovals(schedules);
+
+            for(final NodeScanSchedule schedule : schedules) {
+                if (schedule.getScanInterval().getMillis() < 0) {
+                    continue;
+                }
+                if (isChangedDuringStartup(schedule.getNodeId())) {
+                    continue;
+                }
+                if(!m_scheduledNodes.containsKey(schedule.getNodeId())) {
+                    addToScheduleQueue(schedule);
+                }else {
+                    updateNodeScheduleInQueue(schedule);
+                }
             }
-            if(!m_scheduledNodes.containsKey(schedule.getNodeId())) {
-                addToScheduleQueue(schedule);
-            }else {
-                updateNodeScheduleInQueue(schedule);
-            }            
         }
-        
+    }
+
+    /**
+     * Call this before a node event changes the schedule of a node.
+     */
+    private void markChangedDuringStartup(final int nodeId) {
+        synchronized (m_startupLock) {
+            if (m_nodesChangedDuringStartup != null) {
+                m_nodesChangedDuringStartup.add(nodeId);
+            }
+        }
+    }
+
+    private boolean isChangedDuringStartup(final int nodeId) {
+        synchronized (m_startupLock) {
+            return m_nodesChangedDuringStartup != null && m_nodesChangedDuringStartup.contains(nodeId);
+        }
     }
     
     /**
@@ -377,7 +438,11 @@ public class Provisioner implements SpringServiceDaemon {
     protected void addToScheduleQueue(NodeScanSchedule schedule) {
         ScheduledFuture<?> future = scheduleNodeScan(schedule);
         LOG.warn("addToScheduleQueue future = {}", future);
-        m_scheduledNodes.put(schedule.getNodeId(), future);
+        // A node must not have two periodic scans. Stop the earlier scan, but do not interrupt a scan that runs.
+        final ScheduledFuture<?> previous = m_scheduledNodes.put(schedule.getNodeId(), future);
+        if (previous != null) {
+            previous.cancel(false);
+        }
     }
     
 
@@ -455,7 +520,7 @@ public class Provisioner implements SpringServiceDaemon {
                 }
             }
             
-            if(!isDirty) {
+            if(!isDirty && !isChangedDuringStartup(nodeId)) {
                 markedForDelete.add(nodeId);
             }
         }
@@ -636,6 +701,7 @@ public class Provisioner implements SpringServiceDaemon {
         }
         LOG.warn("scheduleForNode is {}", scheduleForNode);
         if (scheduleForNode != null) {
+            markChangedDuringStartup(scheduleForNode.getNodeId());
             addToScheduleQueue(scheduleForNode);
         }
 
@@ -650,6 +716,7 @@ public class Provisioner implements SpringServiceDaemon {
     public void handleForceRescan(IEvent e) {
         final Integer nodeId = e.getNodeid().intValue();
         final String monitorKey = getMonitorKey(e);
+        markChangedDuringStartup(nodeId);
         removeNodeFromScheduleQueue(nodeId);
         Runnable r = new Runnable() {
             @Override
@@ -762,8 +829,10 @@ public class Provisioner implements SpringServiceDaemon {
             return;
         }
         
-        removeNodeFromScheduleQueue(new Long(e.getNodeid()).intValue());
+        // Get the schedule first. If this fails, the node keeps its current schedule.
         NodeScanSchedule scheduleForNode = getProvisionService().getScheduleForNode(e.getNodeid().intValue(), true, monitorKey);
+        markChangedDuringStartup(e.getNodeid().intValue());
+        removeNodeFromScheduleQueue(new Long(e.getNodeid()).intValue());
         if (scheduleForNode != null) {
             addToScheduleQueue(scheduleForNode);
         }
@@ -777,6 +846,7 @@ public class Provisioner implements SpringServiceDaemon {
      */
     @EventHandler(uei = EventConstants.NODE_DELETED_EVENT_UEI)
     public void handleNodeDeletedEvent(IEvent e) {
+        markChangedDuringStartup(e.getNodeid().intValue());
         removeNodeFromScheduleQueue(e.getNodeid().intValue());
         
     }

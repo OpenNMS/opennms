@@ -118,5 +118,16 @@ describe('Nodes useIpInterfaceQuery test', () => {
         expect(result).toEqual(expected)
       }
     )
+
+    // A 0.0.0.0 interface is linked by its ifIndex.
+    test.each([
+      ['3', 3],
+      ['0', undefined],
+      [null, undefined]
+    ])('gives ifIndex %s as %s', (ifIndex, expected) => {
+      const map = new Map([['1', [{ ipAddress: '0.0.0.0', isManaged: 'M', snmpPrimary: 'P', ifIndex } as any]]])
+
+      expect(getBestIpInterfaceForNode('1', map).ifIndex).toBe(expected)
+    })
   })
 })

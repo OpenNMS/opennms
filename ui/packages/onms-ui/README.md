@@ -78,7 +78,9 @@ Other tranche-2 notes:
   (`{ item, props }`); `props.action` is a render-binding object owned by
   PrimeVue, not OpenNMS vocabulary. This is accepted seam leakage (documented
   here rather than wrapped) because re-shaping it would mean re-implementing
-  PrimeVue's internal item-binding logic for no behavioral gain.
+  PrimeVue's internal item-binding logic for no behavioral gain. It emits
+  `show` and `hide` (added later, NMS-20740) as a popup opens and closes, so
+  the button that opens it can keep its `aria-expanded` in step.
 - **`OnmsInputNumber`**'s `inputProps` (plain DOM attrs for the inner
   `<input>`, e.g. `data-test`/`aria-label`) has no matching prop on PrimeVue
   4.5.5's `InputNumber` — it doesn't exist there. Internally it's routed
@@ -149,6 +151,11 @@ OnmsMultiSelect, `showButtons` + `buttonLayout` on OnmsInputNumber,
 and `completeOnFocus` on OnmsAutoComplete. Each keeps PrimeVue's own default
 when unset.
 
+`filter` on OnmsSelect was added later (NMS-20754, 0.7.0) for the node selector
+of the Flow Graphs page: a text box in the list that narrows the options. The
+filter text is cleared each time the list closes, so the selected option is
+always in the list when the value changes from outside the control.
+
 Where these diverge from PrimeVue, deliberately:
 
 - **`OnmsSelectButton`** defaults `allowEmpty` to `false`, since a segmented
@@ -169,11 +176,17 @@ Where these diverge from PrimeVue, deliberately:
   top-level items in a row, each opening its nested `items` as a dropdown. It
   takes the same `OnmsMenuItem` model, forwards `#item`, and adds `#start` and
   `#end` for content around the items. An item with `target: '_blank'` gets
-  `rel="noopener noreferrer"`, which PrimeVue does not add.
+  `rel="noopener noreferrer"`, which PrimeVue does not add. `collapsed` forces
+  the hamburger button (`true`) or the full row (`false`) for a bar whose room
+  depends on its row rather than on the viewport; left out, PrimeVue switches at
+  its 960px viewport breakpoint.
 - **`OnmsPaginator`** (added later, NMS-20303) is paging controls on their own,
   for content that is not an `OnmsTable` (which has its own). `page` emits the
   same `OnmsTablePageEvent` as `OnmsTable`, rather than PrimeVue's
-  `PageState`.
+  `PageState`. `pageReport` adds text after the rows-per-page dropdown, with
+  PrimeVue's placeholders (`{first}`, `{last}`, `{totalRecords}`, ...), for a
+  page whose unit is not one row each, e.g.
+  `'Interfaces {first}–{last} of {totalRecords}'`.
 - **`OnmsColorPicker`** is a composite, not a thin wrapper: a swatch grid in an
   `OnmsPopover` with PrimeVue's spectrum picker behind a "Custom" toggle, since
   4.5.5 offers no swatch surface. `format` is baked to `'hex'` and the value
@@ -186,6 +199,21 @@ Where these diverge from PrimeVue, deliberately:
   (`OnmsTable`'s `virtualScrollItemSize` remains the table case). Its `#item`
   slot exposes `{ item, index }` rather than forwarding PrimeVue's internal
   `options` bookkeeping.
+- **`OnmsToggleButton`** (added later, NMS-20449) is one on/off button that
+  stays pressed, for a set of choices where more than one can be on (several
+  of them side by side) or none at all. `label` is the text for both states;
+  `onLabel` / `offLabel` override it per state. Without any of them the
+  button has no text, where PrimeVue would show "Yes" / "No". `onIcon` /
+  `offIcon` take an icon component rather than PrimeVue's CSS class string.
+  The icon gets `onms-toggle-button-icon` plus `--on` / `--off`, and the
+  wrapper leaves its color to the consumer. `change` emits the new value, not
+  the DOM event, matching `OnmsSelectButton`.
+- **`OnmsTogglePanel`** (added later, NMS-20368) is a collapsible `OnmsPanel`
+  driven by `v-model:collapsed`, with an optional `header` string or `#header`
+  slot. It is always toggleable, and clicking anywhere on its shaded header
+  toggles it, not just the chevron (a click on the chevron itself toggles once,
+  not twice). It takes no `unsafePt`: it is the real component for what the
+  app's old `TogglePanel` did through that escape hatch.
 
 ## Icons
 
@@ -202,9 +230,9 @@ import DeleteIcon from '@opennms/onms-ui/icons/action/Delete.vue'
 // then: <OnmsIcon :icon="DeleteIcon" />
 ```
 
-The 12 category directories (`account`, `action`, `communication`, `content`,
+The 13 category directories (`account`, `action`, `communication`, `content`,
 `datavis`, `file`, `hardware`, `medical`, `navigation`, `network`,
-`notification`, `status`) are part of the path. They matter: several basenames
+`notification`, `severity`, `status`) are part of the path. They matter: several basenames
 (`Server`, `Cloud`, `Security`, `Group`, `Build`, `Code`, `Cancel`, …) appear in
 more than one category, so the category is what disambiguates them.
 
@@ -366,6 +394,20 @@ call site holding its bounds in a nullable ref. `TimeControls` relies on this:
 it cross-wires its two pickers (`:maxDate="endDateRef"` / `:minDate="startDateRef"`)
 so a range cannot invert, and both refs start out null.
 
+### Time-only values and daylight saving (NMS-20534)
+
+A time-only value is a `Date` whose date part means nothing, but PrimeVue builds
+a typed time, and a spinner step on an empty picker, on **today's** date. On the
+day the browser's clocks go forward, 02:30 does not exist and became 03:30. In
+time-only mode the wrapper (a subclass of PrimeVue's DatePicker, still named
+`DatePicker`) puts those values on a fixed day instead: 10 January 2000, on which
+no time zone changed its clocks.
+
+A spinner step on a picker that already has a value keeps that value's date, so
+a consumer should start its time-only values on the same day. The barrel exports
+the rule as `toTimeOnlyDate(hours, minutes, seconds = 0)`: use it rather than
+`new Date()` or a day of your own.
+
 ## Runtime exposure for plugins
 
 This package's barrel export (`packages/onms-ui/src/index.ts`) **is** the
@@ -397,7 +439,7 @@ component-library version the host is actually running.
 For the full plugin-developer walkthrough — the externals contract, the
 module contract (`window[extensionId]`, derived from the module URL's
 second-to-last path segment), the version handshake, and the dev harness
-(`VITE_EXAMPLE_PLUGIN=true pnpm dev`, then open `/example-plugin`) — see
+(`VITE_EXAMPLE_PLUGIN=true pnpm dev`, then open `/opennms/ui/#/example-plugin`) — see
 [`packages/onms-ui-example-plugin`](../onms-ui-example-plugin/README.md), a
 real externalized plugin built with the toolchain a third-party author would
 use.

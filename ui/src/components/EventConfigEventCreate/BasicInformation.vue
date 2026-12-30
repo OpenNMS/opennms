@@ -1,37 +1,14 @@
 <template>
   <div class="main-content">
+    <!-- the title and Back are in the page header -->
     <div class="title">
-      <div class="header">
-        <div>
-          <OnmsButton
-            variant="text"
-            data-test="back-button"
-            @click="handleCancel(store.selectedSource?.id)"
-          >
-            <OnmsIcon :icon="ArrowBack" />
-            Go Back
-          </OnmsButton>
-        </div>
-        <div>
-          <h3>
-            {{ store.eventModificationState.isEditMode === CreateEditMode.Create ? 'Create New Event Configuration' :
-              'Edit Event Configuration Details' }}
-          </h3>
-        </div>
-      </div>
-      <div class="action">
-        <OnmsButton
-          label="Create New Event Source"
-          @click="showSourceCreationDialog"
-          data-test="create-new-event-source-button"
-          :disabled="store.selectedSource?.name && store.selectedSource?.id ? true : false"
-        />
-      </div>
+      <OnmsButton
+        label="Create New Event Source"
+        @click="showSourceCreationDialog"
+        data-test="create-new-event-source-button"
+        :disabled="store.selectedSource?.name && store.selectedSource?.id ? true : false"
+      />
     </div>
-    <div class="spacer"></div>
-    <div class="spacer"></div>
-    <div class="spacer"></div>
-    <div class="spacer"></div>
     <FormField
       label="Source Name"
       :for="sourceNameId"
@@ -306,8 +283,7 @@ import { useEventModificationStore } from '@/stores/eventModificationStore'
 import { CreateEditMode } from '@/types'
 import { EventConfigEvent, EventFormErrors } from '@/types/eventConfig'
 import { IAutocompleteItemType } from '@/types'
-import { OnmsAutoComplete, OnmsButton, OnmsDialog, OnmsIcon, OnmsInputText, OnmsSelect, OnmsTextarea } from '@opennms/onms-ui'
-import ArrowBack from '@opennms/onms-ui/icons/navigation/ArrowBack.vue'
+import { OnmsAutoComplete, OnmsButton, OnmsDialog, OnmsInputText, OnmsSelect, OnmsTextarea } from '@opennms/onms-ui'
 import { ISelectItemType } from '@/types'
 import vkbeautify from 'vkbeautify'
 import FormField from '@/components/Common/FormField.vue'
@@ -826,22 +802,15 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .main-content {
-  padding: 30px;
-  margin: 30px;
+  padding: 1.875rem;
 
   border-radius: 8px;
   background: var(--p-content-background);
 
   .title {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    .header {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-    }
+    justify-content: flex-end;
+    margin-bottom: 1rem;
   }
 
   .basic-info {

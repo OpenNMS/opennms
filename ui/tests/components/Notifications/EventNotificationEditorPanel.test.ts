@@ -71,6 +71,14 @@ describe('EventNotificationEditorPanel', () => {
     vi.clearAllMocks()
   })
 
+  it('Back names the Event Notifications list and closes the panel', async () => {
+    mountPanel(null)
+    const back = wrapper.find('[data-test=back-button]')
+    expect(back.attributes('aria-label')).toBe('Back to Event Notifications')
+    await back.trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
   describe('a failed save lands on the tab showing the error', () => {
     it('switches from Advanced to Event when required Event fields are missing', async () => {
       mountPanel(null)

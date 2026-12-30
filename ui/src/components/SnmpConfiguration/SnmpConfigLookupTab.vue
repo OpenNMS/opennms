@@ -7,13 +7,13 @@
         :autoLookupLocation="autoLookupLocation"
         @lookup-complete="onLookupComplete"
       />
+      <!-- the editor brings its own Back and heading, at the top of the tab; a snackbar says the lookup found it -->
       <div class="snmp-config-details" v-if="store.snmpLookupEditMode === SnmpLookupEditMode.Edit">
-        <h3>SNMP Configuration Found</h3>
-        <div class="large-spacer"></div>
         <div class="section-content">
           <SnmpConfigDefinitionBasicInformation
             :isCreate="false"
             :definition="currentDefinition"
+            backLabel="Lookup"
             @cancel="handleBackButtonClick"
             @save="onSaveDefinition"
             @validationError="onDetailsValidationError"
@@ -28,16 +28,28 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { useRoute, useRouter } from 'vue-router'
+import usePageHelp from '@/composables/usePageHelp'
 import useSnackbar from '@/composables/useSnackbar'
 import { ActiveTabs, getDefaultSnmpDefinition, SnmpLookupEditMode, useSnmpConfigStore } from '@/stores/snmpConfigStore'
 import { SnmpAgentConfig, SnmpConfigFormErrors, SnmpDefinition } from '@/types/snmpConfig'
 import SnmpConfigLookupPanel from './SnmpConfigLookupPanel.vue'
 import SnmpConfigDefinitionBasicInformation from './SnmpConfigDefinitionBasicInformation.vue'
+import { DEFINITION_DETAILS_HELP, LOOKUP_HELP } from './snmpConfigHelp'
 
 const route = useRoute()
 const router = useRouter()
 const snackbar = useSnackbar()
 const store = useSnmpConfigStore()
+
+// the definition editor, once a lookup opens it, has its own help
+// whether this tab is the one shown, from the tab's owner: its help shows only then
+const props = defineProps<{
+  active: boolean
+}>()
+
+usePageHelp(() => store.snmpLookupEditMode === SnmpLookupEditMode.Edit ? DEFINITION_DETAILS_HELP : LOOKUP_HELP, {
+  active: () => props.active
+})
 
 const autoLookupIpAddress = computed(() => route.query.ipAddress as string | undefined)
 const autoLookupLocation = computed(() => route.query.location as string | undefined)
@@ -159,7 +171,7 @@ onMounted(() => {
 
     .snmp-config-details {
       border-radius: 5px;
-      padding: 20px;
+      padding: 1.5em;
       width: 80%;
 
       .section-content {
@@ -167,10 +179,6 @@ onMounted(() => {
         flex-direction: column;
         gap: 20px;
       }
-    }
-
-    .large-spacer {
-      min-height: 1em;
     }
   }
 }

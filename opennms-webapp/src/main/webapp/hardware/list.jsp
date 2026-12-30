@@ -161,7 +161,7 @@
 <%@ page import="org.opennms.web.api.ElementConstants" %>
 <% Bootstrap.with(pageContext)
           .headTitle("Hardware Inventory")
-          .breadcrumb("Search", "element/index.jsp")
+          .breadcrumb("Search", "ui/index.html#/inventory-search")
           .breadcrumb("Node", ElementConstants.NODE_DETAILS_URI + node.getId())
           .breadcrumb("Hardware Inventory")
           .build(request);

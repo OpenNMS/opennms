@@ -87,7 +87,7 @@ For more information on how notifd matches events and the effect of `match-all`,
 * Send a test event for one of the nodes and check the notices in the web UI or `notifd.log` for the recipients.
 The test event produces real notices for every notification that it matches.
 +
-[source, console]
+[source, karaf]
 ----
-${OPENNMS_HOME}/bin/send-event.pl -n <node-id> uei.opennms.org/nodes/nodeDown
+opennms:send-event -n <node-id> uei.opennms.org/nodes/nodeDown
 ----

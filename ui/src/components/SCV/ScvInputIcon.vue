@@ -27,7 +27,8 @@ const tooltipTitle = 'Use SCV to populate this field'
 
 <style scoped lang="scss">
 .scv-edit-icon {
-  border: 2px solid var(--p-text-color);
+  // the ring takes the icon's own colour (the button's text colour), in either theme and on hover
+  border: 2px solid currentColor;
   border-radius: 100%;
   height: 2rem;
   width: 2rem;

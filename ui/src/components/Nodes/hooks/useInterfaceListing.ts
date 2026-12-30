@@ -29,14 +29,21 @@
 // - legacy `snmpParm`/`snmpParmValue`/`snmpParmMatchType` (ifAlias/ifName/ifDescr, contains/equals)
 //     -> filter.extendedSearch.snmpParams.{snmpIfAlias,snmpIfName,snmpIfDescription}
 //        + filter.extendedSearch.snmpParams.snmpMatchType (MatchType.Equals / MatchType.Contains)
-import { interfaceByIdLink, snmpInterfaceLink } from '@/lib/linkUtils'
+import { normalizeMacSearch } from '@/lib/macAddress'
+import { RouteLocationRaw } from 'vue-router'
+import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
+import { snmpInterfaceLink } from '@/lib/linkUtils'
+import { NO_ADDRESS } from '@/components/Nodes/utils'
 import { IpInterface, MatchType, NodeQueryFilter, SnmpInterface } from '@/types'
 
 export interface InterfaceListRow {
   key: string // stable unique key for v-for
   label: string // link text
   suffix?: string // rendered after the link as " : {suffix}"
-  href: string // absolute-from-baseHref legacy page link
+  // Where the row links: a Vue page (an IP interface), or a legacy page (an SNMP interface with no
+  // IP), absolute from baseHref. One or the other.
+  to?: RouteLocationRaw
+  href?: string
 }
 
 export type InterfaceListMode =
@@ -77,7 +84,7 @@ export const getInterfaceListMode = (filter: NodeQueryFilter): InterfaceListMode
   // Gate on the NORMALIZED value, not just a non-blank trim(): a value that trims non-empty but
   // normalizes to '' (e.g. '--', '::', punctuation-only) must fall through to default mode. If it
   // entered maclike mode instead, filterMaclikeModeSnmp's `physAddr.includes('')` would match every
-  // (non-deleted) SNMP interface on every node, while buildMaclikeQuery (useNodeQuery.ts) already
+  // (non-deleted) SNMP interface on every node, while buildMaclikeQuery (lib/nodeQuery.ts) already
   // guards on the same normalized-empty check and applies no node-narrowing filter at all — the
   // client-side panel and the server-side node list would disagree about which nodes qualify.
   if (filter.macAddress && normalizeMacSearch(filter.macAddress).length > 0) {
@@ -293,7 +300,9 @@ const findAssociatedIpInterface = (snmpInterface: SnmpInterface, ipInterfaces: I
 /**
  * Build the row for an SNMP interface shared by the maclike and snmpParm modes: label falls back
  * from the associated IP interface's address, to ifName, to ifDescr, to a formatted ifIndex; href
- * links to the associated IP interface when found, otherwise to the SNMP interface itself.
+ * links to the associated IP interface when found, otherwise to the SNMP interface itself. An
+ * associated 0.0.0.0 interface counts as none: its address names neither it nor the row, and an
+ * address URL cannot tell it from the node's other 0.0.0.0 interfaces.
  */
 const buildSnmpInterfaceRow = (
   nodeId: string,
@@ -303,7 +312,8 @@ const buildSnmpInterfaceRow = (
   suffix: string,
   formatIfIndexFallback: (ifIndex: number) => string
 ): InterfaceListRow => {
-  const associatedIp = findAssociatedIpInterface(snmpInterface, ipInterfaces)
+  const found = findAssociatedIpInterface(snmpInterface, ipInterfaces)
+  const associatedIp = found && found.ipAddress !== NO_ADDRESS ? found : undefined
 
   const label = associatedIp
     ? associatedIp.ipAddress
@@ -313,38 +323,26 @@ const buildSnmpInterfaceRow = (
         ? String(snmpInterface.ifDescr)
         : formatIfIndexFallback(snmpInterface.ifIndex)
 
-  const href = associatedIp
-    ? interfaceByIdLink(baseHref, associatedIp.id)
-    : snmpInterfaceLink(baseHref, nodeId, snmpInterface.ifIndex)
+  const target = associatedIp
+    ? { to: ipInterfaceRoute(nodeId, associatedIp.ipAddress) }
+    : { href: snmpInterfaceLink(baseHref, nodeId, snmpInterface.ifIndex) }
 
   return {
     key: `snmp-${snmpInterface.id}`,
     label,
     suffix,
-    href
+    ...target
   }
 }
-
-/**
- * Normalize a MAC-like search value for matching/narrowing: lowercase, strip every non-hex
- * character (not just ':' and '-' — also '.', spaces, etc). This is a DELIBERATE DIFFERENCE from
- * the legacy backend's maclike behavior, not parity with it: legacy stripped only '[:-]', so a
- * Cisco-style dotted MAC like 'aabb.ccdd' never matched anything there. Stripping every non-hex
- * character means our maclike/snmpParm matching treats 'aabb.ccdd', 'aabb:ccdd', and 'aabbccdd' as
- * the same search, which is an improvement, not a port of the old behavior. Shared by the
- * client-side maclike match here, utils.ts's buildSnmpNarrowing, and useNodeQuery.ts's
- * buildMaclikeQuery so all three treat a given input identically.
- */
-export const normalizeMacSearch = (mac: string): string => mac.replace(/[^0-9a-fA-F]/g, '').toLowerCase()
 
 /**
  * Filter predicate for default-mode IP interface rows (unsorted). Shared by getDefaultModeRows
  * (panel display, sorted+mapped) and countInterfaceRowsForNode (count-only, no sort needed).
  */
 const filterDefaultModeIp = (ipInterfaces: IpInterface[]): IpInterface[] =>
-  ipInterfaces.filter(ip => ip.isManaged !== 'D' && ip.ipAddress !== '0.0.0.0')
+  ipInterfaces.filter(ip => ip.isManaged !== 'D' && ip.ipAddress !== NO_ADDRESS)
 
-const getDefaultModeRows = (ipInterfaces: IpInterface[], baseHref: string): InterfaceListRow[] => {
+const getDefaultModeRows = (nodeId: string, ipInterfaces: IpInterface[]): InterfaceListRow[] => {
   // No .slice() needed before .sort(): filterDefaultModeIp's .filter() already returns a fresh
   // array, so sorting it in place can't mutate anything the caller (or another mode) holds.
   return filterDefaultModeIp(ipInterfaces)
@@ -352,7 +350,7 @@ const getDefaultModeRows = (ipInterfaces: IpInterface[], baseHref: string): Inte
     .map(ip => ({
       key: `ip-${ip.id}`,
       label: ip.ipAddress,
-      href: interfaceByIdLink(baseHref, ip.id)
+      to: ipInterfaceRoute(nodeId, ip.ipAddress)
     }))
 }
 
@@ -385,7 +383,7 @@ const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
 
 /**
  * Build the regex for a snmpParm value with the same rules as the v2 REST search that selected
- * the node (useNodeQuery.ts's buildSnmpQuery):
+ * the node (lib/nodeQuery.ts's buildSnmpQuery):
  * - '*' is a wildcard. The server has no escape for '*' (see @/lib/fiql).
  * - All other characters are literal, also '%', '_' and '\'. The server escapes them.
  * - Case is ignored (the server uses ilike).
@@ -456,7 +454,7 @@ export const getInterfaceRowsForNode = (
       return getSnmpParmModeRows(nodeId, mode, ipInterfaces, snmpInterfaces, baseHref)
     case 'default':
     default:
-      return getDefaultModeRows(ipInterfaces, baseHref)
+      return getDefaultModeRows(nodeId, ipInterfaces)
   }
 }
 

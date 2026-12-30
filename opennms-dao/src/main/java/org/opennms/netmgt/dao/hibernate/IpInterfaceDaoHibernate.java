@@ -32,8 +32,10 @@ import joptsimple.internal.Strings;
 import org.hibernate.transform.ResultTransformer;
 import org.opennms.netmgt.config.api.collection.IColumn;
 import org.opennms.netmgt.dao.api.IpInterfaceDao;
+import org.opennms.netmgt.dao.api.NodeIpAddress;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsNode;
+import org.opennms.netmgt.model.OnmsNode.NodeType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.Assert;
@@ -227,5 +229,14 @@ public class IpInterfaceDaoHibernate extends AbstractDaoHibernate<OnmsIpInterfac
                 "from OnmsIpInterface i where i.ipAddress = ?1 and exists (from OnmsNode n where n.id = i.node.id AND n.location.locationName = ?2)",
                 address, location
         );
+    }
+
+    @Override
+    public List<NodeIpAddress> findNodeIpAddresses() {
+        return findObjects(NodeIpAddress.class, "select new " + NodeIpAddress.class.getName() +
+                "(n.id, i.id, l.locationName, i.ipAddress, i.snmpPrimary) " +
+                "from OnmsIpInterface as i join i.node as n join n.location as l " +
+                "where n.type <> '" + NodeType.DELETED.value() + "' " +
+                "and (i.isManaged is null or i.isManaged <> 'D')");
     }
 }

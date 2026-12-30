@@ -372,6 +372,14 @@ public class TrapdConfiguration implements  Serializable {
         return useAddressFromVarbind != null ? useAddressFromVarbind : DEFAULT_USE_ADDRESS_FROM_VARBIND;
     }
 
+    /**
+     * Gives the value as it is stored, which is {@code null} when the attribute is not set.
+     * Use {@link #shouldUseAddressFromVarbind()} for the value that applies.
+     */
+    public Boolean getUseAddressFromVarbind() {
+        return useAddressFromVarbind;
+    }
+
     public void setUseAddressFromVarbind(Boolean useAddressFromVarbind) {
         this.useAddressFromVarbind = useAddressFromVarbind;
     }

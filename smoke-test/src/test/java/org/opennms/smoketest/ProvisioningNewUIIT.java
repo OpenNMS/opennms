@@ -279,7 +279,7 @@ public class ProvisioningNewUIIT extends OpenNMSSeleniumIT {
         // The Availability panel lists the detected services; the IP Interfaces table the address.
         waitUntil(elementToBeClickable(By.xpath("//tr[@data-test='timeline-service-row']//a[text()='ICMP']")));
         findElementByXpath("//tr[@data-test='timeline-service-row']//a[text()='HTTP-8980']");
-        findElementByXpath("//*[@data-test='ip-interfaces-table']//a[contains(@href, 'element/interface.jsp') and text()='" + NODE_IPADDR + "']");
+        findElementByXpath("//*[@data-test='ip-interfaces-table']//a[contains(@href, '#/node/') and contains(@href, '/interface/') and text()='" + NODE_IPADDR + "']");
 
         // Verify that the meta-data was persisted
         nodePage.clickLink("Inventory", "Metadata");

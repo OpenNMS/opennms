@@ -104,6 +104,16 @@ public class ResponseTimeResourceTypeTest {
     }
 
     @Test
+    public void linksToTheVueIpInterfacePage() {
+        final NodeResourceType nodeResourceType = new NodeResourceType(resourceDao, nodeDao);
+        final OnmsResource nodeResource = new OnmsResource("SmokeTests:TestMachine1", "Node", nodeResourceType, Collections.emptySet(), ResourcePath.get("foo"));
+        final OnmsResource interfaceResource = new OnmsResource("10.0.0.1", "10.0.0.1", responseTimeResourceType, Collections.emptySet(), ResourcePath.get("foo", "10.0.0.1"));
+        interfaceResource.setParent(nodeResource);
+
+        assertEquals("ui/index.html#/node/SmokeTests:TestMachine1/interface/10.0.0.1", responseTimeResourceType.getLinkForResource(interfaceResource));
+    }
+
+    @Test
     public void canGetResourcesForNode() throws IOException {
         when(node.getIpInterfaces()).thenReturn(ipInterfaces);
         when(node.getLocation()).thenReturn(null);

@@ -21,7 +21,7 @@
 ///
 
 import { ref } from 'vue'
-import { NodePage } from '@/types'
+import { NodePage } from '@/types/index'
 
 /**
  * Paging for a Node Details table whose rows are a page of a store's node slice.

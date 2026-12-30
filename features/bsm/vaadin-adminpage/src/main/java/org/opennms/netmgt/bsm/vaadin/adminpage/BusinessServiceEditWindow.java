@@ -653,7 +653,7 @@ public class BusinessServiceEditWindow extends Window {
 
             @Override
             public String visit(ApplicationEdge edge) {
-                return "Application";
+                return "Service Group";
             }
         });
     }

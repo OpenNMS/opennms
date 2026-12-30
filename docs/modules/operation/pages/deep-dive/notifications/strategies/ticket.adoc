@@ -112,6 +112,30 @@ To set the ticket user for a notification, add a `ticketUser` parameter to its d
 
 If the parameter is absent, the strategy uses `admin`.
 
+== Opening tickets
+
+Add a notification for the event that reports the problem and point it at the `Create-Ticket` path:
+
+[source, xml]
+----
+<notification name="nodeDown-ticket" status="on">
+    <uei>uei.opennms.org/nodes/nodeDown</uei>
+    <rule>IPADDR != '0.0.0.0'</rule>
+    <destinationPath>Create-Ticket</destinationPath>
+    <text-message>Opening a trouble ticket for node %nodelabel%.</text-message>
+    <parameter name="ticketUser" value="noc"/>
+</notification>
+----
+
+The problem event must have `alarm-data`, because the strategy creates the ticket for the alarm behind the event.
+The `initial-delay` on the path gives alarmd time to create that alarm before the strategy looks it up.
+
+NOTE: The default `nodeDown` notification matches the same event and rule as this example.
+With `match-all="true"` in `notifd-configuration.xml`, which is the default, notifd runs both notifications.
+With `match-all="false"`, notifd runs only the first match in `notifications.xml`.
+If the default `nodeDown` notification is first, notifd sends the email and does not open a ticket.
+In that mode, change the destination path of the existing `nodeDown` notification to `Create-Ticket`.
+
 == Closing tickets
 
 Add a notification for the event that resolves the problem and point it at the `Close-Ticket` path:

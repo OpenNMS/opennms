@@ -1,86 +1,84 @@
 <template>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <BreadCrumbs :items="breadcrumbs" />
-    </div>
-  </div>
-  <div class="onms-row">
-    <div class="onms-col-12">
-      <div class="zc-container">
-        <div class="content-container">
-          <div class="title-container">
-            <span class="title">Zenith Connect</span>
-          </div>
-          <div>
-            Register your OpenNMS instance with Zenith in order to send data.
-          </div>
-          <div class="spacer"></div>
-          <OnmsPanel
-            toggleable
-            class="zc-register-steps-expansion-panel"
-          >
-            <template #header>
-              <h4>Steps</h4>
-            </template>
-            <div class="instructions">
-              <ul>
-                <li>Confirm the Zenith Connect URL below. If desired, modify the display name for your OpenNMS instance.</li>
-                <li>Click Connect to Zenith</li>
-                <li>You will then be directed to Zenith to login with the Zenith user associated with your OpenNMS instance.</li>
-                <li>Zenith will register your user. You may need to enter your Zenith password again.</li>
-                <li>Zenith will display your Refresh Token which OpenNMS will need to connect with Zenith.</li>
-                <li>You can copy the token to the clipboard and manually enter it into OpenNMS, or...</li>
-                <li>
-                  You will be given a link to return to OpenNMS which will automatically save this token in OpenNMS for you. Note, you
-                  may need to open a separate tab, log into OpenNMS, then copy that link into that same browser tab for this to work.
-                </li>
-              </ul>
+  <div class="zenith-connect-page">
+    <PageHeader
+      title="Zenith Connect Registration"
+      :back="{ label: 'Zenith Connect', to: { name: 'Zenith Connect View' } }"
+    />
+    <div class="onms-row">
+      <div class="onms-col-12">
+        <div class="zc-container">
+          <div class="content-container">
+            <div>
+              Register your OpenNMS instance with Zenith in order to send data.
             </div>
-          </OnmsPanel>
+            <div class="spacer"></div>
+            <OnmsPanel
+              toggleable
+              class="zc-register-steps-expansion-panel"
+            >
+              <template #header>
+                <h4>Steps</h4>
+              </template>
+              <div class="instructions">
+                <ul>
+                  <li>Confirm the Zenith Connect URL below. If desired, modify the display name for your OpenNMS instance.</li>
+                  <li>Click Connect to Zenith</li>
+                  <li>You will then be directed to Zenith to login with the Zenith user associated with your OpenNMS instance.</li>
+                  <li>Zenith will register your user. You may need to enter your Zenith password again.</li>
+                  <li>Zenith will display your Refresh Token which OpenNMS will need to connect with Zenith.</li>
+                  <li>You can copy the token to the clipboard and manually enter it into OpenNMS, or...</li>
+                  <li>
+                    You will be given a link to return to OpenNMS which will automatically save this token in OpenNMS for you. Note, you
+                    may need to open a separate tab, log into OpenNMS, then copy that link into that same browser tab for this to work.
+                  </li>
+                </ul>
+              </div>
+            </OnmsPanel>
 
-          <div class="form-fields">
-            <FormField
-              class="input"
-              label="Zenith Connect URL"
-              for="zc-url"
-            >
-              <OnmsInputText
-                id="zc-url"
-                v-model="zenithUrl"
-              />
-            </FormField>
-            <FormField
-              class="input"
-              label="OpenNMS System ID"
-              for="zc-system-id"
-            >
-              <OnmsInputText
-                id="zc-system-id"
-                :modelValue="systemId"
-                disabled
-              />
-            </FormField>
-            <FormField
-              class="input"
-              label="OpenNMS System Display Name"
-              for="zc-display-name"
-            >
-              <OnmsInputText
-                id="zc-display-name"
-                v-model="displayName"
-              />
-            </FormField>
-            <div class="btns">
-              <OnmsButton
-                label="Register with Zenith"
-                @click="onRegisterWithZenith"
-              />
+            <div class="form-fields">
+              <FormField
+                class="input"
+                label="Zenith Connect URL"
+                for="zc-url"
+              >
+                <OnmsInputText
+                  id="zc-url"
+                  v-model="zenithUrl"
+                />
+              </FormField>
+              <FormField
+                class="input"
+                label="OpenNMS System ID"
+                for="zc-system-id"
+              >
+                <OnmsInputText
+                  id="zc-system-id"
+                  :modelValue="systemId"
+                  disabled
+                />
+              </FormField>
+              <FormField
+                class="input"
+                label="OpenNMS System Display Name"
+                for="zc-display-name"
+              >
+                <OnmsInputText
+                  id="zc-display-name"
+                  v-model="displayName"
+                />
+              </FormField>
+              <div class="btns">
+                <OnmsButton
+                  label="Register with Zenith"
+                  @click="onRegisterWithZenith"
+                />
 
-              <OnmsButton
-                variant="outlined"
-                label="View Registrations"
-                @click="onViewRegistrations"
-              />
+                <OnmsButton
+                  variant="outlined"
+                  label="View Registrations"
+                  @click="onViewRegistrations"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -95,11 +93,10 @@ import { useRouter } from 'vue-router'
 
 import { OnmsButton, OnmsInputText, OnmsPanel } from '@opennms/onms-ui'
 import FormField from '@/components/Common/FormField.vue'
-import BreadCrumbs from '@/components/Layout/BreadCrumbs.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import useSnackbar from '@/composables/useSnackbar'
 import { useMenuStore } from '@/stores/menuStore'
 import { useMonitoringSystemStore } from '@/stores/monitoringSystemStore'
-import { BreadCrumb } from '@/types'
 
 const menuStore = useMenuStore()
 const monitoringSystemStore = useMonitoringSystemStore()
@@ -114,14 +111,6 @@ const zenithUrl = ref<string>(`${zenithConnectBaseUrl.value}${zenithConnectRelat
 const systemId = computed(() => monitoringSystemStore.mainMonitoringSystem?.id ?? '')
 const systemLabel = computed(() => monitoringSystemStore.mainMonitoringSystem?.label ?? '')
 const displayName = ref(systemLabel.value)
-
-const breadcrumbs = computed<BreadCrumb[]>(() => {
-  return [
-    { label: 'Home', to: homeUrl.value, isAbsoluteLink: true },
-    { label: 'Zenith Connect', to: '/zenith-connect' },
-    { label: 'Register', to: '#', position: 'last' }
-  ]
-})
 
 const validateRegistration = () => {
   const fields = []
@@ -189,59 +178,45 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
-@import '@/styles/onms-typography';
+.zenith-connect-page {
+  padding: 1.25rem;
+}
 
-.card {
-  background: var(--p-content-background);
-  padding: 0px 20px 20px 20px;
+.zc-container {
+  display: flex;
 
-  .zc-container {
-    display: flex;
+  .zc-register-steps-expansion-panel {
+    width: 50%;
+  }
 
-    .zc-register-steps-expansion-panel {
+  .content-container {
+    width: 35rem;
+    flex: auto;
+
+    .instructions {
+      width: 95%;
+    }
+
+    .form-fields {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3em;
+      margin-top: 3em;
+    }
+
+    .input {
       width: 50%;
     }
 
-    .content-container {
-      width: 35rem;
-      flex: auto;
+    .spacer {
+      margin-bottom: 1rem;
+    }
 
-      .title-container {
-        display: flex;
-        justify-content: space-between;
-
-        .title {
-          @include onms-headline1;
-          margin: 16px 0px 16px 19px;
-          display: block;
-        }
-      }
-
-      .instructions {
-        width: 95%;
-      }
-
-      .form-fields {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 3em;
-        margin-top: 3em;
-      }
-
-      .input {
-        width: 50%;
-      }
-
-      .spacer {
-        margin-bottom: 1rem;
-      }
-
-      .btns {
-        display: flex;
-        flex-direction: row;
-        gap: 0.5rem;
-      }
+    .btns {
+      display: flex;
+      flex-direction: row;
+      gap: 0.5rem;
     }
   }
 }

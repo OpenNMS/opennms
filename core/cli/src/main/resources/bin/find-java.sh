@@ -141,6 +141,10 @@ main() {
 				javahome="$(printf '%s' "${javabin}" | sed -e 's,/bin/java$,,')"
 				version_string="$(__onms_get_java_version_string "$javahome")"
 				[ -n "$DEBUG" ] && (>&2 printf '* %s = %s\n' "${javahome}" "${version_string}")
+				if [ -z "${version_string}" ]; then
+					[ -n "$DEBUG" ] && (>&2 printf '* unknown version -- skipping\n')
+					continue
+				fi
 
 				comparison="$(compare_versions "${min_java_version}" "${version_string}")"
 				if [ 1 = "${comparison}" ] || [ 0 = "${comparison}" ]; then

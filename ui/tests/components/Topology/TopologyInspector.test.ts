@@ -26,7 +26,7 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import TopologyInspector from '@/components/Topology/TopologyInspector.vue'
-import { powerStateColor } from '@/components/Topology/deviceIcons'
+import { powerStateColor } from '@/lib/topology/deviceIcons'
 import { getInterfaceState } from '@/services/topologyService'
 import { useTopologyStore } from '@/stores/topologyStore'
 
@@ -57,7 +57,7 @@ const shapeB = { id: 'shape-b', type: 'rect', x: 20, y: 0, w: 10, h: 10, stroke:
 const mountInspector = async () => {
   const wrapper = mount(TopologyInspector, {
     props: { canvas: null },
-    global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })] }
+    global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })], stubs: { RouterLink: RouterLinkStub }}
   })
   const store = useTopologyStore()
   store.shapes = [{ ...shapeA }, { ...shapeB }] as never
@@ -85,12 +85,12 @@ describe('TopologyInspector discovered vertices', () => {
   const mountFull = async (nodes: unknown[], selected: string) => {
     const wrapper = mount(TopologyInspector, {
       props: { canvas: null },
-      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })] }
+      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })], stubs: { RouterLink: RouterLinkStub }}
     })
     const store = useTopologyStore()
     store.discoveredGraph = {
       source: { container: 'application', namespace: 'application' },
-      label: 'Application Graph',
+      label: 'Service Group Graph',
       nodes,
       links: []
     } as never
@@ -231,6 +231,14 @@ describe('TopologyInspector node details', () => {
     // "Severity" alone read as the node's own state, and did not say it is a
     // maximum across every alarm on the node.
     expect(wrapper.text()).not.toMatch(/(?<!Highest Alarm )Severity/)
+  })
+
+  it('shows the shared severity icon, and none for a node with no alarms', async () => {
+    const { wrapper, store } = await mountWithNode({ id: 7, label: 'core-sw1' })
+    expect(wrapper.find('.ti-node-header .severity-icon').exists()).toBe(false)
+    store.severities = { 7: 'MAJOR' } as never
+    await flushPromises()
+    expect(wrapper.find('.ti-node-header .severity-icon--major').exists()).toBe(true)
   })
 
   // The legacy map calls sysObjectId the Enterprise OID, and omits the row
@@ -426,7 +434,7 @@ describe('TopologyInspector link interface state', () => {
     }
     const wrapper = mount(TopologyInspector, {
       props: { canvas: canvas as never },
-      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })] }
+      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })], stubs: { RouterLink: RouterLinkStub }}
     })
     const store = useTopologyStore()
     store.selectedIds = ['e1'] as never
@@ -471,7 +479,7 @@ describe('TopologyInspector geomap background', () => {
   const mountBackground = async (background: Record<string, unknown>) => {
     const wrapper = mount(TopologyInspector, {
       props: { canvas: null },
-      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })] }
+      global: { plugins: [PrimeVue, createTestingPinia({ stubActions: false })], stubs: { RouterLink: RouterLinkStub }}
     })
     const store = useTopologyStore()
     store.currentView = {

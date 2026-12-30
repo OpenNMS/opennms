@@ -146,7 +146,9 @@ for e in main_yml_content:
 
             enabled_components = []
             for component in build_components:
-                enabled_components.append(build_components[component])
+                # the e2e jobs go with a build or the UI: they don't change the workflow's name
+                if component not in ("e2e", "e2e-ui"):
+                    enabled_components.append(build_components[component])
 
             if enabled_components.count(True) > 1:
                 workflow_name = "combined-builds"
@@ -212,6 +214,12 @@ for e in main_yml_content:
                 workflow_path = print_add(
                     workflow_path, level, filters_enabled, "smoke"
                 )
+
+            if build_components.get("e2e"):
+                workflow_path = print_add(workflow_path, level, filters_enabled, "e2e")
+
+            if build_components.get("e2e-ui"):
+                workflow_path = print_add(workflow_path, level, filters_enabled, "e2e-ui")
 
             if build_components["debs"]:
                 workflow_path = print_add(workflow_path, level, filters_enabled, "debs")

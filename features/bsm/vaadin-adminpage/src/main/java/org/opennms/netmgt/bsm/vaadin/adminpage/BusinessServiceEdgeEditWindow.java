@@ -143,7 +143,7 @@ public class BusinessServiceEdgeEditWindow extends Window {
         m_typeSelect.addItem(EdgeType.REDUCTION_KEY);
         m_typeSelect.setItemCaption(EdgeType.REDUCTION_KEY, "Reduction Key");
         m_typeSelect.addItem(EdgeType.APPLICATION);
-        m_typeSelect.setItemCaption(EdgeType.APPLICATION, "Application");
+        m_typeSelect.setItemCaption(EdgeType.APPLICATION, "Service Group");
         m_typeSelect.setWidth(100.0f, Unit.PERCENTAGE);
         formLayout.addComponent(m_typeSelect);
 
@@ -184,9 +184,9 @@ public class BusinessServiceEdgeEditWindow extends Window {
         formLayout.addComponent(m_ipServiceComponent);
 
         // List of Applications
-        m_applicationComponent = new ComboBox("Application");
+        m_applicationComponent = new ComboBox("Service Group");
         m_applicationComponent.setId("applicationList");
-        m_applicationComponent.setInputPrompt("No Application selected");
+        m_applicationComponent.setInputPrompt("No Service Group selected");
         m_applicationComponent.setNewItemsAllowed(false);
         m_applicationComponent.setNullSelectionAllowed(false);
         m_applicationComponent.setWidth(100.0f, Unit.PERCENTAGE);

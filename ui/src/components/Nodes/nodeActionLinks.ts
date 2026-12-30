@@ -20,8 +20,12 @@
 /// License.
 ///
 
+import { flowGraphsHash } from '@/lib/flowGraphs'
 import { nodeOutageListLink } from '@/lib/linkUtils'
+import { pickerHash } from '@/lib/resourceGraphLinks'
+import { nodeTopologyHref } from '@/lib/topology/nodeFocusLink'
 import { IpInterface, Node } from '@/types'
+import { hasRecentFlows } from './utils'
 
 // The node action links, shared by every place the actions menu is rendered: the Node Details
 // title row and each row of the node list.
@@ -45,6 +49,7 @@ export const linkItems = [
   { name: 'availability', label: 'Availability' },
   { name: 'siteStatus', label: 'Site Status' },
   { name: 'graphs', label: 'Resource Graphs' },
+  { name: 'flows', label: 'Flow Graphs' },
   { name: 'rescan', label: 'Node Rescan' },
   { name: 'admin', label: 'Admin / Node Management' },
   { name: 'updateSnmp', label: 'Update SNMP Information' },
@@ -113,12 +118,11 @@ export const mapLink = (name: string, node: Node, context: NodeActionLinkContext
       return `element/node-metadata.jsp?node=${node.id}`
     case 'hardware':
       return `hardware/list.jsp?node=${node.id}`
-    // The category edit page, which is where the Surveillance Category Memberships panel's Edit
-    // button used to go -- and which that button was gated on admin for, as is this.
+    // The per-node category editor, gated on admin as the legacy one was.
     case 'surveillance-categories':
-      return `admin/categories.htm?edit&node=${node.id}`
+      return `ui/#/admin/surveillance-categories?node=${node.id}`
     case 'availability':
-      return `element/availability.jsp?node=${node.id}`
+      return `ui/#/node/${node.id}/availability`
     case 'siteStatus': {
       if (node.assetRecord?.building && node.assetRecord.building.length > 0) {
         const encodedBuilding = encodeURIComponent(node.assetRecord.building)
@@ -127,7 +131,10 @@ export const mapLink = (name: string, node: Node, context: NodeActionLinkContext
       return ''
     }
     case 'graphs':
-      return `graph/chooseresource.jsp?node=${node.id}&reports=all`
+      return `ui/${pickerHash(String(node.id))}`
+    // Offered only for a node that has flow data, as the node page's flow badge decides it.
+    case 'flows':
+      return hasRecentFlows(node) ? `ui/index.html${flowGraphsHash(node.id)}` : ''
     case 'rescan':
       return `element/rescan.jsp?node=${node.id}`
     case 'admin':
@@ -147,7 +154,7 @@ export const mapLink = (name: string, node: Node, context: NodeActionLinkContext
       // otherwise swallow the parameters that follow.
       return `admin/sched-outages/editoutage.jsp?newName=${encodeURIComponent(node.label)}&addNew=true&nodeID=${node.id}`
     case 'topology':
-      return `topology?provider=Enhanced+Linkd&szl=1&focus-vertices=${node.id}`
+      return nodeTopologyHref(node.id)
     // The legacy node page linked to this as "View Node Link Detailed Info".
     case 'node-link':
       return `element/linkednode.jsp?node=${node.id}`
@@ -211,6 +218,7 @@ export const linkGroups: NodeLinkGroup[] = [
     label: 'Graphs',
     items: [
       { name: 'graphs', label: 'Resource Graphs' },
+      { name: 'flows', label: 'Flow Graphs' },
       { name: 'topology', label: 'Topology Map' }
     ]
   },

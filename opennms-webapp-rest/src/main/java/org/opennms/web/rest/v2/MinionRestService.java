@@ -195,7 +195,7 @@ public class MinionRestService extends AbstractDaoRestService<OnmsMinion,OnmsMin
                                 "location": "Default",
                                 "type": "Minion",
                                 "status": "Started",
-                                "version": "37.0.0-SNAPSHOT",
+                                "version": "38.0.0-SNAPSHOT",
                                 "date": 1787727804037,
                                 "lastCheckedIn": null,
                                 "properties": { }
@@ -204,7 +204,7 @@ public class MinionRestService extends AbstractDaoRestService<OnmsMinion,OnmsMin
                             @Content(mediaType = "application/xml", schema = @Schema(implementation = OnmsMinionCollection.class),
                                     examples = @ExampleObject(value = """
                             <minions count="1" offset="0" totalCount="1">
-                              <minion id="00000000-0000-0000-0000-000000ddba11" label="minion-01" location="Default" type="Minion" date="2026-08-26T03:03:24.037-04:00" status="Started" version="37.0.0-SNAPSHOT">
+                              <minion id="00000000-0000-0000-0000-000000ddba11" label="minion-01" location="Default" type="Minion" date="2026-08-26T03:03:24.037-04:00" status="Started" version="38.0.0-SNAPSHOT">
                                 <properties/>
                               </minion>
                             </minions>"""))
@@ -283,6 +283,9 @@ public class MinionRestService extends AbstractDaoRestService<OnmsMinion,OnmsMin
                               "offset": 0,
                               "value": [ ]
                             }"""))),
+            @ApiResponse(responseCode = "400", description = DOC_VALUE_QUERY_400,
+                    content = @Content(mediaType = "text/plain", schema = @Schema(type = "string"),
+                            examples = @ExampleObject(value = DOC_VALUE_QUERY_400_EXAMPLE))),
             @ApiResponse(responseCode = "404", description = "No property with that `id` is queryable here. The response has no body.")
     })
     public Response getPropertyValues(final String propertyId, final String query, final Integer limit) {
@@ -307,14 +310,14 @@ public class MinionRestService extends AbstractDaoRestService<OnmsMinion,OnmsMin
                               "location": "Default",
                               "type": "Minion",
                               "status": "Started",
-                              "version": "37.0.0-SNAPSHOT",
+                              "version": "38.0.0-SNAPSHOT",
                               "date": 1787727804037,
                               "lastCheckedIn": null,
                               "properties": { }
                             }""")),
                             @Content(mediaType = "application/xml", schema = @Schema(implementation = OnmsMinion.class),
                                     examples = @ExampleObject(value = """
-                            <minion status="Started" version="37.0.0-SNAPSHOT" id="00000000-0000-0000-0000-000000ddba11" label="minion-01" location="Default" type="Minion" date="2026-08-26T03:03:24.037-04:00">
+                            <minion status="Started" version="38.0.0-SNAPSHOT" id="00000000-0000-0000-0000-000000ddba11" label="minion-01" location="Default" type="Minion" date="2026-08-26T03:03:24.037-04:00">
                               <properties/>
                             </minion>"""))
                     }),
@@ -436,7 +439,7 @@ public class MinionRestService extends AbstractDaoRestService<OnmsMinion,OnmsMin
                               "location": "Default",
                               "type": "Minion",
                               "status": "Stopped",
-                              "version": "37.0.0-SNAPSHOT"
+                              "version": "38.0.0-SNAPSHOT"
                             }""")),
                             @Content(mediaType = "application/xml", schema = @Schema(implementation = OnmsMinion.class),
                                     examples = @ExampleObject(value = """

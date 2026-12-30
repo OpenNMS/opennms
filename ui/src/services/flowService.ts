@@ -21,6 +21,9 @@
 ///
 
 import { rest } from './axiosInstances'
+import { serverMessage } from './serverMessage'
+import { FlowDimension, FlowExporter, FlowExporterNode, FlowQuery, FlowSeriesResponse, FlowSummaryResponse } from '@/types/flow'
+import { createResultWithPayload, ValidationResultWithPayload } from '@/types/validation'
 
 // The external flow-graph URL for one SNMP interface, from the legacy
 // GET /rest/flows/flowGraphUrl?exporterNode=&ifIndex=.
@@ -54,4 +57,106 @@ export const getFlowGraphUrl = async (nodeId: string | number, ifIndex: string |
   }
 
   return resp.data?.flowGraphUrl ?? ''
+}
+
+// ---- Flow data: GET /rest/flows/... ----
+//
+// These calls give the data of the Flow Graphs page. They are the same calls that the flow
+// datasource of the OpenNMS plugin for Grafana makes. The server answers with status 500 when it
+// cannot query the flow repository (Elasticsearch is not available, for example).
+
+// Repeat an array parameter as dscp=0&dscp=8. The default of axios, dscp[]=0, is not read by JAX-RS.
+const paramsSerializer = { indexes: null }
+
+const failure = <T>(err: unknown, fallback: string): ValidationResultWithPayload<T> => {
+  const result = createResultWithPayload<T>(false, serverMessage(err, fallback))
+  const status = (err as { response?: { status?: unknown }})?.response?.status
+
+  if (typeof status === 'number') {
+    result.status = status
+  }
+
+  return result
+}
+
+// The dscp dimension has no ranking, and the others refuse a request that has no N.
+const queryParams = (dimension: FlowDimension, query: FlowQuery) => ({
+  exporterNode: query.exporterNode,
+  ifIndex: query.ifIndex,
+  start: query.start,
+  end: query.end,
+  dscp: query.dscp?.length ? query.dscp : undefined,
+  ...(dimension === 'dscp' ? {} : { N: query.topN, includeOther: query.includeOther || undefined }),
+  // A host as "address [hostname]". The default of the server is the hostname alone, and then
+  // two addresses that have one hostname cannot be told apart.
+  ...(dimension === 'conversations' || dimension === 'hosts' ? { hostname_mode: 'append' } : {})
+})
+
+/** The nodes that have flows. */
+export const getFlowExporters = async (): Promise<ValidationResultWithPayload<FlowExporterNode[]>> => {
+  try {
+    const resp = await rest.get<FlowExporterNode[]>('/flows/exporters')
+    // A response with no list is read as no nodes.
+    return createResultWithPayload(true, '', Array.isArray(resp.data) ? resp.data : [])
+  } catch (err) {
+    return failure(err, 'Could not load the nodes that have flows.')
+  }
+}
+
+/**
+ * The SNMP interfaces of a node that have flows. A node that is not an exporter, or does not
+ * exist, gives an empty list and not an error.
+ */
+export const getFlowExporter = async (nodeId: number | string): Promise<ValidationResultWithPayload<FlowExporter>> => {
+  try {
+    const resp = await rest.get<FlowExporter>(`/flows/exporters/${encodeURIComponent(String(nodeId))}`)
+    return createResultWithPayload(true, '', resp.data)
+  } catch (err) {
+    return failure(err, 'Could not load the interfaces that have flows.')
+  }
+}
+
+/** Bytes for each entry of the dimension in buckets of `step` milliseconds. */
+export const getFlowSeries = async (
+  dimension: FlowDimension,
+  query: FlowQuery,
+  step: number
+): Promise<ValidationResultWithPayload<FlowSeriesResponse>> => {
+  try {
+    const resp = await rest.get<FlowSeriesResponse>(`/flows/${dimension}/series`, {
+      params: { ...queryParams(dimension, query), step },
+      paramsSerializer
+    })
+    return createResultWithPayload(true, '', resp.data)
+  } catch (err) {
+    return failure(err, 'Could not load the flow series.')
+  }
+}
+
+/** Total bytes for each entry of the dimension in the time range. */
+export const getFlowSummary = async (
+  dimension: FlowDimension,
+  query: FlowQuery
+): Promise<ValidationResultWithPayload<FlowSummaryResponse>> => {
+  try {
+    const resp = await rest.get<FlowSummaryResponse>(`/flows/${dimension}`, {
+      params: queryParams(dimension, query),
+      paramsSerializer
+    })
+    return createResultWithPayload(true, '', resp.data)
+  } catch (err) {
+    return failure(err, 'Could not load the flow summary.')
+  }
+}
+
+/** The DSCP values that occur in the flows of a node and interface in the time range. */
+export const getFlowDscpValues = async (
+  query: Pick<FlowQuery, 'exporterNode' | 'ifIndex' | 'start' | 'end'>
+): Promise<ValidationResultWithPayload<number[]>> => {
+  try {
+    const resp = await rest.get<number[]>('/flows/dscp/enumerate', { params: query })
+    return createResultWithPayload(true, '', resp.data ?? [])
+  } catch (err) {
+    return failure(err, 'Could not load the DSCP values.')
+  }
 }

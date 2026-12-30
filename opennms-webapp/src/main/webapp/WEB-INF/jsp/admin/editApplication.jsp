@@ -27,9 +27,9 @@
 
 <%@ page import="org.opennms.web.utils.Bootstrap" %>
 <% Bootstrap.with(pageContext)
-          .headTitle("Application")
+          .headTitle("Service Group")
           .breadcrumb("Admin", "admin/index.jsp")
-          .breadcrumb("Applications", "admin/applications.htm")
+          .breadcrumb("Service Groups", "admin/applications.htm")
           .breadcrumb("Show")
           .build(request);
 %>
@@ -37,11 +37,11 @@
 
     <div class="card">
       <div class="card-header">
-        <span>Edit application ${fn:escapeXml(model.application.name)}</span>
+        <span>Edit service group ${fn:escapeXml(model.application.name)}</span>
       </div>
       <div class="card-body">
         <p>
-        Application '${fn:escapeXml(model.application.name)}' has ${fn:length(model.sortedMemberServices)} services
+        Service group '${fn:escapeXml(model.application.name)}' has ${fn:length(model.sortedMemberServices)} services
         </p>
 
         <h5>Defined service(s):</h5>
@@ -65,7 +65,7 @@
           </div>
 
           <div class="form-group col-md-5">
-            <label for="input_toDelete">Services on application</label>
+            <label for="input_toDelete">Services in service group</label>
             <select name="serviceDeletes" id="input_toDelete" class="form-control" size="15" multiple>
               <c:forEach items="${model.sortedMemberServices}" var="service">
                 <option value="${service.id}">${fn:escapeXml(service.ipInterface.node.label)} / ${service.ipAddressAsString} / ${service.serviceName}</option>
@@ -95,7 +95,7 @@
           </div>
 
           <div class="form-group col-md-5">
-            <label for="input_locationDelete">Locations on application</label>
+            <label for="input_locationDelete">Locations on service group</label>
             <select name="locationDeletes" id="input_locationDelete" class="form-control" size="10" multiple>
               <c:forEach items="${model.sortedMemberLocations}" var="location">
                 <option value="${fn:escapeXml(location.locationName)}">${fn:escapeXml(location.locationName)}</option>

@@ -6,6 +6,8 @@
     :saveLabel="isCreate ? 'Create Service' : 'Save Changes'"
     :saveDisabled="hasErrors(errors) || isSaving"
     :notFoundMessage="notFoundMessage"
+    :back="header.back"
+    :crumbs="header.crumbs"
     wide
     @back="goBack"
     @cancel="goBack"
@@ -94,12 +96,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import usePageTitle from '@/composables/usePageTitle'
 import FormField from '@/components/Common/FormField.vue'
 import ParameterListEditor from '@/components/ThresholdConfiguration/Common/ParameterListEditor.vue'
 import ThresholdEditPage from '@/components/ThresholdConfiguration/Common/ThresholdEditPage.vue'
 import useActionFeedback from '@/composables/useActionFeedback'
 import { THRESHOLD_FIELD_HINTS } from '@/lib/thresholdHelpText'
-import { indexFromParam, isPackagePageOf, nameFromParam, packagePath } from '@/lib/thresholdRoutes'
+import { childEditorHeader, indexFromParam, isPackagePageOf, nameFromParam } from '@/lib/thresholdRoutes'
 import {
   SERVICE_STATUS_OPTIONS,
   THRESHOLDING_GROUP_PARAMETER,
@@ -111,7 +114,8 @@ import { getDefaultThreshdService, useThreshdConfigurationStore } from '@/stores
 import { useThresholdGroupStore } from '@/stores/thresholdGroupStore'
 import type { ISelectItemType } from '@/types'
 import type { ThreshdService } from '@/types/thresholdConfig'
-import { cloneDeep } from 'lodash'
+import { isPreconditionFailed } from '@/types/validation'
+import { cloneState } from '@/lib/utils'
 import { OnmsInputNumber, OnmsInputText, OnmsSelect, OnmsToggleSwitch } from '@opennms/onms-ui'
 
 const route = useRoute()
@@ -124,10 +128,15 @@ const isLoaded = ref(false)
 const isSaving = ref(false)
 const hasService = ref(false)
 const draft = ref<ThreshdService>(getDefaultThreshdService())
+// The service's saved name, not the one being typed; none when creating.
+const savedName = ref<string | null>(null)
+usePageTitle(savedName)
 
 const packageName = computed(() => nameFromParam(route.params.name))
 const index = computed(() => indexFromParam(route.params.index))
 const isCreate = computed(() => index.value < 0)
+// Under the package's current name, as goBack: a save can carry a pending package rename along.
+const header = computed(() => childEditorHeader('package', store.loadedPackageName ?? packageName.value, isCreate.value))
 
 const notFoundMessage = computed(() => {
   if (!store.currentPackage) {
@@ -160,7 +169,8 @@ onMounted(async () => {
   if (isCreate.value) {
     hasService.value = true
   } else if (index.value < services.length) {
-    draft.value = cloneDeep(services[index.value])
+    draft.value = cloneState(services[index.value])
+    savedName.value = draft.value.name
     hasService.value = true
   }
 
@@ -174,9 +184,10 @@ onBeforeRouteLeave((to) => {
   }
 })
 
+// The same place as the header's Back. A service save also writes a pending package rename, after which the
+// package lives under its new name, which the header follows.
 const goBack = () => {
-  // A service save also writes a pending package rename, after which the package lives under its new name.
-  router.push(packagePath(store.loadedPackageName ?? packageName.value))
+  router.push(header.value.back.to)
 }
 
 // OnmsInputNumber emits number | null; NaN would make the validation message unhelpful.
@@ -200,7 +211,9 @@ const onSave = async () => {
   const result = await store.saveService(isCreate.value ? null : index.value, draft.value)
   isSaving.value = false
 
-  if (report(result, 'Service saved.')) {
+  // After a 412 the store has loaded the current package, in which the index may address another service.
+  // Saving the draft again would overwrite that one, so the user reselects from the package page instead.
+  if (report(result, 'Service saved.') || (!isCreate.value && isPreconditionFailed(result))) {
     goBack()
   }
 }

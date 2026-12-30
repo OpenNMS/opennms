@@ -29,6 +29,7 @@ import static org.hamcrest.Matchers.hasSize;
 import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.UnknownHostException;
 import java.util.List;
@@ -147,7 +148,10 @@ public class JUnitKafkaServer extends ExternalResource {
 
     private static int getAvailablePort(final AtomicInteger current, final int max) {
         while (current.get() < max) {
-            try (final ServerSocket socket = new ServerSocket(current.get())) {
+            // Do not reuse the address. Otherwise, on macOS the bind succeeds while a server listens on localhost.
+            try (final ServerSocket socket = new ServerSocket()) {
+                socket.setReuseAddress(false);
+                socket.bind(new InetSocketAddress(current.get()));
                 return socket.getLocalPort();
             } catch (final Throwable e) {}
             current.incrementAndGet();

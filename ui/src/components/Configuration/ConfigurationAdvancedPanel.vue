@@ -1,5 +1,5 @@
 <template>
-  <TogglePanel
+  <OnmsTogglePanel
     id="advanced-panel"
     class="expansion-panel advanced-panel"
     header="Advanced Options (optional)"
@@ -45,7 +45,7 @@
         >Add</OnmsButton>
       </div>
     </div>
-  </TogglePanel>
+  </OnmsTogglePanel>
 </template>
 
 <script
@@ -53,11 +53,10 @@
   lang="ts"
 >
 import { PropType, computed, reactive, ref } from 'vue'
-import { OnmsAutoComplete, OnmsButton, OnmsIconButton, OnmsInputText } from '@opennms/onms-ui'
+import { OnmsAutoComplete, OnmsButton, OnmsIconButton, OnmsInputText, OnmsTogglePanel } from '@opennms/onms-ui'
 import Delete from '@opennms/onms-ui/icons/action/Delete.vue'
-import TogglePanel from '@/components/Common/TogglePanel.vue'
 import FormField from '@/components/Common/FormField.vue'
-import { orderBy } from 'lodash'
+import { compareBy } from '@/lib/sorting'
 import { advancedKeys, dnsKeys, openDaylightKeys, aciKeys, zabbixKeys, prisKeys } from './copy/advancedKeys'
 import { RequisitionPluginSubTypes, RequisitionTypes, VMWareFields, LabelStrings } from './copy/requisitionTypes'
 import { AdvancedKey, AdvancedOption } from './configuration.types'
@@ -73,8 +72,7 @@ const props = defineProps({
   advancedKeyUpdate: { type: Function, required: true },
   deleteAdvancedOption: { type: Function, required: true },
   active: { type: Boolean, required: true },
-  activeUpdate: { type: Function as PropType<(_v: boolean) => void>, required: true },
-  helpState: Object
+  activeUpdate: { type: Function as PropType<(_v: boolean) => void>, required: true }
 })
 
 /**
@@ -139,7 +137,7 @@ const getKeysBasedOnType = (type: string, subType: string) => {
   if (type === RequisitionTypes.DNS) {
     keys = dnsKeys
   } else if (type === RequisitionTypes.VMWare) {
-    keys = orderBy(advancedKeys, 'name', 'asc')
+    keys = [...advancedKeys].sort(compareBy<AdvancedKey>('name'))
   } else if (type === RequisitionTypes.RequisitionPlugin) {
     if (subType === RequisitionPluginSubTypes.OpenDaylight) {
       keys = openDaylightKeys

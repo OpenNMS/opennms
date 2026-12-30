@@ -21,7 +21,7 @@
 ///
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import PrimeVue from 'primevue/config'
 import Graph from '@/components/Resources/Graph.vue'
@@ -50,11 +50,12 @@ describe('Graph.vue', () => {
   })
 
   it('renders again when the time prop is replaced by a plain object', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    vi.spyOn(console, 'log').mockImplementation(() => {})
+    // tests/setup.ts fails the test on any Vue warning, including
+    // "Invalid watch source".
+    const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
     const wrapper = mount(Graph, {
       props: { definition: 'mib2.bits', resourceId: 'node[1].nodeSnmp[]', time: timeFrom(0), label: 'rtr', isSingleGraph: false },
-      global: { plugins: [createTestingPinia(), PrimeVue] }
+      global: { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
     })
     await flushPromises()
     const store = useGraphStore()
@@ -63,6 +64,91 @@ describe('Graph.vue', () => {
     await wrapper.setProps({ time: timeFrom(7200) })
     await flushPromises()
     expect(store.getDefinitionData).toHaveBeenCalledTimes(2)
-    expect(warn.mock.calls.flat().join(' ')).not.toContain('Invalid watch source')
+    expect(consoleLog).toHaveBeenCalled()
+  })
+
+  it('encodes the label, definition and resource id in the single-graph and forecast links', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const resourceId = 'node[1].hrStorageIndex[/var]'
+    const wrapper = mount(Graph, {
+      props: { definition: 'hrStorage', resourceId, time: timeFrom(0), label: 'a/b', isSingleGraph: false },
+      global: { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+    })
+    await flushPromises()
+
+    const targets = wrapper.findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    expect(targets).toEqual([
+      { path: `/resource-graphs/forecast/a%2Fb/hrStorage/${encodeURIComponent(resourceId)}` },
+      { path: `/resource-graphs/graphs/a%2Fb/hrStorage/${encodeURIComponent(resourceId)}` }
+    ])
+  })
+
+  it('names a resource with no label by its id in the links, since a path segment cannot be empty', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const resourceId = 'node[1].nodeSnmp[]'
+    const wrapper = mount(Graph, {
+      props: { definition: 'mib2.bits', resourceId, time: timeFrom(0), label: '', isSingleGraph: false },
+      global: { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+    })
+    await flushPromises()
+
+    const targets = wrapper.findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    const segment = encodeURIComponent(resourceId)
+    expect(targets).toEqual([
+      { path: `/resource-graphs/forecast/${segment}/mib2.bits/${segment}` },
+      { path: `/resource-graphs/graphs/${segment}/mib2.bits/${segment}` }
+    ])
+  })
+
+  it('offers no single-graph or forecast link without a graph name', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const wrapper = mount(Graph, {
+      props: { definition: '', resourceId: 'node[1].nodeSnmp[]', time: timeFrom(0), label: 'rtr', isSingleGraph: false },
+      global: { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+    })
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(RouterLinkStub)).toHaveLength(0)
+  })
+
+  it('gives graphs of resources with the same label their own canvas', async () => {
+    // A link may name resources on several nodes, and each node's node-level resource has the same label.
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const global = { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+    const props = { definition: 'mib2.bits', time: timeFrom(0), label: 'Node-level Performance Data', isSingleGraph: false }
+    const one = mount(Graph, { props: { ...props, resourceId: 'node[1].nodeSnmp[]' }, global })
+    const two = mount(Graph, { props: { ...props, resourceId: 'node[2].nodeSnmp[]' }, global })
+    await flushPromises()
+
+    expect(one.get('canvas').attributes('id')).not.toBe(two.get('canvas').attributes('id'))
+    expect(one.get('canvas').attributes('id')).toBe('node[1].nodeSnmp[]-mib2.bits')
+  })
+
+  it('takes the canvas id its host passes', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const wrapper = mount(Graph, {
+      props: { definition: 'mib2.bits', resourceId: 'node[1].nodeSnmp[]', time: timeFrom(0), label: 'rtr', isSingleGraph: true, canvasId: 'cell-3' },
+      global: { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+    })
+    await flushPromises()
+
+    expect(wrapper.get('canvas').attributes('id')).toBe('cell-3')
+  })
+
+  it('shows the actions beside the title, and none when the host draws its own', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const props = { definition: 'mib2.bits', resourceId: 'node[1].nodeSnmp[]', time: timeFrom(0), label: 'rtr', isSingleGraph: false }
+    const global = { plugins: [createTestingPinia(), PrimeVue], stubs: { RouterLink: RouterLinkStub }}
+
+    const withActions = mount(Graph, { props, global })
+    await flushPromises()
+    const header = withActions.find('.graph-header')
+    expect(header.find('[data-test="graph-title"]').exists()).toBe(true)
+    expect(header.find('[data-test="open-graph-btn"]').exists()).toBe(true)
+
+    const withoutActions = mount(Graph, { props: { ...props, showActions: false }, global })
+    await flushPromises()
+    expect(withoutActions.find('.graph-actions').exists()).toBe(false)
+    expect(withoutActions.find('[data-test="graph-title"]').exists()).toBe(true)
   })
 })

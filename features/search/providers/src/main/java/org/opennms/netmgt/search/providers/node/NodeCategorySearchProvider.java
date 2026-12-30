@@ -46,6 +46,7 @@ import org.opennms.netmgt.search.api.SearchResult;
 import org.opennms.netmgt.search.api.SearchResultItem;
 import org.opennms.netmgt.search.api.QueryUtils;
 import org.opennms.netmgt.search.providers.SearchResultItemBuilder;
+import org.opennms.netmgt.search.providers.TokenRestrictions;
 
 public class NodeCategorySearchProvider implements SearchProvider {
 
@@ -64,17 +65,17 @@ public class NodeCategorySearchProvider implements SearchProvider {
 
     @Override
     public SearchResult query(final SearchQuery query) {
-        final String input = query.getInput();
+        final List<String> tokens = query.getTokens();
         final CriteriaBuilder criteriaBuilder = new CriteriaBuilder(OnmsNode.class)
                 .alias("categories", "categories", Alias.JoinType.INNER_JOIN)
-                .ilike("categories.name", QueryUtils.ilike(input))
+                .and(TokenRestrictions.ilikeAll("categories.name", tokens))
                 .distinct();
         final int totalCount = nodeDao.countMatching(criteriaBuilder.toCriteria());
         final List<OnmsNode> matchingNodes = nodeDao.findMatching(criteriaBuilder.orderBy("label").limit(query.getMaxResults()).toCriteria());
         final List<SearchResultItem> searchResultItems = matchingNodes.stream().map(node -> {
             final SearchResultItem searchResultItem = new SearchResultItemBuilder().withOnmsNode(node, entityScopeProvider).build();
             node.getCategories().stream()
-                    .filter(c -> QueryUtils.matches(c.getName(), input))
+                    .filter(c -> QueryUtils.matchesAll(c.getName(), tokens))
                     .forEach(c -> searchResultItem.addMatch(new Match("category.name", "Category", c.getName())));
             return searchResultItem;
         }).collect(Collectors.toList());

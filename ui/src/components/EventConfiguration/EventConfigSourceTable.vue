@@ -42,7 +42,7 @@
       filter-placeholder="Filter by name or vendor — several terms match any"
       :saving="store.isSavingSourceOrder"
       :save="store.saveSourcesOrder"
-      :refetch="store.fetchOrderedSources"
+      :refetch="refetchOrderedSources"
       @close="store.stopSourcesReorder()"
     >
       <template #item="{ item }">
@@ -104,16 +104,20 @@
           <span
             class="order-header"
             data-test="order-header"
-            v-onms-tooltip="'Order 1 is evaluated first when matching events; the catch-all source is always last.'"
           >
             Order
-            <OnmsIcon
-              :icon="Info"
-              class="order-info-icon"
+            <!-- the header sorts on Enter or Space: keep the help button's own keys out of it. A click on a
+                 button does not sort, and Escape must still reach the popover. -->
+            <span
               data-test="order-info"
-              aria-label="Order 1 is evaluated first when matching events; the catch-all source is always last."
-              focusable="false"
-            />
+              @keydown.enter.stop
+              @keydown.space.stop
+            >
+              <HelpBadge
+                content="Order 1 is evaluated first when matching events; the catch-all source is always last."
+                ariaLabel="About Order"
+              />
+            </span>
           </span>
         </template>
       </OnmsColumn>
@@ -190,6 +194,7 @@
 import { computed, onMounted, ref, useId } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
+import useActionFeedback from '@/composables/useActionFeedback'
 import { VENDOR_OPENNMS } from '@/lib/utils'
 import { downloadEventConfXmlBySourceId } from '@/services/eventConfigService'
 import { useEventConfigStore } from '@/stores/eventConfigStore'
@@ -207,12 +212,12 @@ import {
   type OnmsTableSortEvent
 } from '@opennms/onms-ui'
 import Download from '@opennms/onms-ui/icons/action/DownloadFile.vue'
-import Info from '@opennms/onms-ui/icons/action/Info.vue'
+import HelpBadge from '@/components/Common/HelpBadge.vue'
 import Lock from '@opennms/onms-ui/icons/action/Lock.vue'
 import ViewDetails from '@opennms/onms-ui/icons/action/ViewDetails.vue'
 import MenuIcon from '@opennms/onms-ui/icons/navigation/MoreHoriz.vue'
 import Refresh from '@opennms/onms-ui/icons/navigation/Refresh.vue'
-import { debounce } from 'lodash'
+import { useDebounceFn } from '@vueuse/core'
 import EmptyList from '../Common/EmptyList.vue'
 import FormField from '@/components/Common/FormField.vue'
 import StagedReorderList from '@/components/Common/StagedReorderList.vue'
@@ -222,6 +227,10 @@ import DeleteEventConfigSourceDialog from './Dialog/DeleteEventConfigSourceDialo
 
 const router = useRouter()
 const store = useEventConfigStore()
+const { report } = useActionFeedback()
+
+// StagedReorderList calls this only after a save fails with 400/404, to reload the current order; a failed load needs saying
+const refetchOrderedSources = async () => report(await store.fetchOrderedSources())
 const searchId = useId()
 const emptyListContent = {
   msg: 'No results found.'
@@ -295,7 +304,7 @@ const onPage = (event: OnmsTablePageEvent) => {
   }
 }
 
-const debouncedSearch = debounce((value: string) => {
+const debouncedSearch = useDebounceFn((value: string) => {
   store.onChangeSourcesSearchTerm(value)
 }, 500)
 
@@ -318,12 +327,6 @@ onMounted(async () => {
   .order-header {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    cursor: help;
-  }
-
-  .order-info-icon {
-    color: var(--p-text-muted-color);
   }
 
   .header {

@@ -4,8 +4,8 @@
       Resource filters
       <OnmsIconButton
         :icon="InfoIcon"
-        iconSize="1.2em"
-        class="info-icon-button"
+        iconSize="1rem"
+        class="onms-local-help"
         title="About resource filters"
         aria-label="About resource filters"
         data-test="resource-filter-info-icon"
@@ -223,12 +223,6 @@ const onAdd = () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/components/ThresholdConfiguration/Common/info-icon-button' as *;
-
-.info-icon-button {
-  @include info-icon-button;
-}
-
 .resource-filter-editor {
   .section-header {
     margin: 0;

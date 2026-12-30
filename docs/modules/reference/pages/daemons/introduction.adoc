@@ -89,7 +89,7 @@ This can be helpful for devices that cannot be directly polled to check service 
 | `CORE_SERVICE_PASSIVESTATUSD_ENABLED=true`
 
 | PerspectivePoller
-| Handles Application Perspective Monitoring availability calculations.
+| Handles perspective polling availability calculations.
 | `CORE_SERVICE_PERSPECTIVEPOLLER_ENABLED=true`
 
 | Pollerd

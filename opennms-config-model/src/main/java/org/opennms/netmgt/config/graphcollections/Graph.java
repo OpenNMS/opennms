@@ -64,20 +64,24 @@ public class Graph implements Serializable {
     @XmlAttribute(name = "timespan", required = true)
     private String m_timespan;
 
-    /** Required for a prefab graph, absent on an adhoc one. */
+    /** Required for a prefab graph, absent on an adhoc or a flow one. */
     @XmlAttribute(name = "graphtype")
     private String m_graphtype;
 
     @XmlAttribute(name = "extlink")
     private String m_extlink;
 
-    /** "prefab" or "adhoc"; absent means prefab, so files written before the attribute existed keep working. */
+    /** "prefab", "adhoc" or "flow"; absent means prefab, so files written before the attribute existed keep working. */
     @XmlAttribute(name = "kind")
     private String m_kind;
 
     /** The ad-hoc graph builder's state, as the query string of its share link. Adhoc graphs only. */
     @XmlAttribute(name = "adhocState")
     private String m_adhocState;
+
+    /** The selection of the Flow Graphs page, as the query string of its address with the node added. Flow graphs only. */
+    @XmlAttribute(name = "flowState")
+    private String m_flowState;
 
     public Graph() {
     }
@@ -170,6 +174,14 @@ public class Graph implements Serializable {
         m_adhocState = ConfigUtils.normalizeString(adhocState);
     }
 
+    public Optional<String> getFlowState() {
+        return Optional.ofNullable(m_flowState);
+    }
+
+    public void setFlowState(final String flowState) {
+        m_flowState = ConfigUtils.normalizeString(flowState);
+    }
+
     @Override
     public int hashCode() {
         return Objects.hash(m_title, 
@@ -182,7 +194,8 @@ public class Graph implements Serializable {
                             m_graphtype, 
                             m_extlink,
                             m_kind,
-                            m_adhocState);
+                            m_adhocState,
+                            m_flowState);
     }
 
     @Override
@@ -203,7 +216,8 @@ public class Graph implements Serializable {
                     && Objects.equals(this.m_graphtype, that.m_graphtype)
                     && Objects.equals(this.m_extlink, that.m_extlink)
                     && Objects.equals(this.m_kind, that.m_kind)
-                    && Objects.equals(this.m_adhocState, that.m_adhocState);
+                    && Objects.equals(this.m_adhocState, that.m_adhocState)
+                    && Objects.equals(this.m_flowState, that.m_flowState);
         }
         return false;
     }

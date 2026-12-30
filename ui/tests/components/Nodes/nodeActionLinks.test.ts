@@ -55,8 +55,35 @@ describe('nodeActionLinks', () => {
     expect(names.indexOf('surveillance-categories')).toBe(names.indexOf('availability') - 1)
   })
 
+  // The same rule as the node page's flow badge: a flow in either direction in the last 7 days.
+  describe('Flow Graphs', () => {
+    const withFlows = { ...node, lastIngressFlow: Date.now() - 60_000 } as unknown as Node
+
+    it('links a node that has flows to its Flow Graphs page', () => {
+      expect(mapLink('flows', withFlows)).toBe('ui/index.html#/flowgraphs/42')
+    })
+
+    it('is not offered for a node without recent flows', () => {
+      const stale = { ...node, lastEgressFlow: Date.now() - 8 * 24 * 60 * 60 * 1000 } as unknown as Node
+
+      expect(mapLink('flows', node)).toBe('')
+      expect(mapLink('flows', stale)).toBe('')
+    })
+
+    it('sits in the Graphs menu after Resource Graphs', () => {
+      const graphs = createLinkGroups(withFlows).find(g => g.label === 'Graphs')
+
+      expect(graphs?.items.map(i => i.label)).toEqual(['Resource Graphs', 'Flow Graphs', 'Topology Map'])
+    })
+  })
+
+  it('links Availability to the Vue Node Availability page', () => {
+    expect(mapLink('availability', node)).toBe('ui/#/node/42/availability')
+    expect(mapLink('graphs', node)).toBe('ui/#/resource-graphs?node=42')
+  })
+
   it('links Surveillance Categories to the category edit page for the node', () => {
-    expect(mapLink('surveillance-categories', node, ADMIN)).toBe('admin/categories.htm?edit&node=42')
+    expect(mapLink('surveillance-categories', node, ADMIN)).toBe('ui/#/admin/surveillance-categories?node=42')
   })
 
   // Two entries pointed at the linked-node page before these lists were merged, under
@@ -150,6 +177,10 @@ describe('nodeActionLinks', () => {
     ])('leaves %s ungated', (name) => {
       expect(mapLink(name, node)).not.toBe('')
     })
+  })
+
+  it('opens the topology map focused on the node and its direct neighbors', () => {
+    expect(mapLink('topology', node)).toBe(`ui/index.html#/topology/all-protocols?nodes=${node.id}&szl=1`)
   })
 
   // As the legacy node page: only for a node in its requisition, and only for admin or provision.
