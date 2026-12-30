@@ -228,6 +228,14 @@ These changes apply to every v1 and v2 endpoint with an IP interface address in 
 * The scope selects the interface: `fe80::1%6` no longer reaches an interface stored as `fe80::1%5`. An address without a scope, or with `%0`, still reaches the node's only interface with that address. When several interfaces share it, as link-local addresses often do on routers, the request is refused with a message that lists their scopes.
 * v1 `+DELETE /rest/nodes/{node}/ipinterfaces/{ipAddress}+` answers `404` for an address the node does not have, and sends no event. Before, it answered `202` and sent a `deleteInterface` event.
 
+=== Graph Service no longer depends on the topology map
+The Graph Service and its Enhanced Linkd and VMware graphs no longer need the Vaadin topology map.
+The default installation is not affected. This change may affect you if you build against these modules or install Karaf features yourself.
+
+* The Maven artifact `org.opennms.features.graph.provider.legacy` and its Java package are removed. The `opennms-graph-provider-legacy` Karaf feature remains and installs the two graph providers that replace it.
+* The `opennms-graphs` Karaf feature no longer includes `opennms-graph-provider-topology`. The topology map installs it.
+* `LegacyStatusProvider` extensions of the Integration API are used only when the topology map is installed.
+
 === Node links point to the new node details page
 The `link` field of node resources in `/rest/resources` and `/rest/graphs`, and the `baseNodeUrl` field of `/api/v2/menu`, now point to `ui/index.html#/node/<node>`.
 Escape the node part as one URL path segment, and do not append query parameters.
