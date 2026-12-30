@@ -140,6 +140,8 @@ public class IpInterfaceRestService extends AbstractDaoRestService<OnmsIpInterfa
 
         // Subqueries, as a node has many categories
         map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.category, CriteriaBehaviors.NODE_CATEGORY_BEHAVIORS));
+        // And an interface has many services
+        map.putAll(CriteriaBehaviors.withAliasPrefix(Aliases.serviceType, CriteriaBehaviors.IP_INTERFACE_SERVICE_TYPE_BEHAVIORS));
 
         return map;
     }
@@ -162,11 +164,13 @@ public class IpInterfaceRestService extends AbstractDaoRestService<OnmsIpInterfa
             description = """
                     IP interfaces matching the query, ordered by database identifier unless `orderBy` says otherwise. The query joins the node, its asset record and location, and the SNMP interface, so properties of those are searchable. The properties of the node's categories are searchable too, but not sortable; `monitoredService.*` terms are not joined here and fail with 500.
 
+                    `serviceType.id` and `serviceType.name` search the services of the interface, with `==` and `!=` only, and are not sortable. `==` finds an interface that has the service. `!=` excludes it, whatever its other services are, and includes an interface that has no service. A `*` in the name ignores case. Deleted services are ignored.
+
                     Timestamps are epoch milliseconds in JSON and ISO-8601 with a UTC offset in XML.
 
                     `application/atom+xml` is also accepted and returns the same document as `application/xml`.
 
-                    For example, `_s=node.label==loopback-001` or `_s=isManaged==M`.""",
+                    For example, `_s=node.label==loopback-001`, `_s=isManaged==M` or `_s=serviceType.name==ICMP`.""",
             operationId = "ipInterfacesList")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "One page of matching IP interfaces.",

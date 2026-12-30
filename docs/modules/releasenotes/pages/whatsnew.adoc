@@ -256,6 +256,7 @@ WARNING: The bulk `PUT` and `DELETE` requests on a collection use the same `_s` 
 * On these `ipinterfaces`, `snmpinterfaces` and `services` endpoints, a date property no longer takes a relative time, such as `-P1D`, which is now answered with `400`. Give a timestamp with milliseconds and a time zone offset, such as `2001-01-01T00:00:00.000-0400`, as other v2 endpoints take it, or the milliseconds since the epoch. In a URL, write a `+` in the offset as `%2B`.
 * `+/api/v2/nodes/{node}/ipinterfaces/properties+` no longer lists joined properties as sortable. Sorting by them was answered with `500`, except by `node.id` and `snmpInterface.id`, which still work.
 * On `/api/v2/snmpinterfaces` and `/api/v2/ipinterfaces`, a filter on a `category` property was answered with `500`. Now it works.
+* On `/api/v2/ipinterfaces`, a filter on `serviceType.id` or `serviceType.name` was answered with `500`. Now `==` and `!=` work. `!=` excludes an IP interface that has the service, whatever its other services are. `/api/v2/ipinterfaces/properties` no longer lists them as sortable, as sorting by them was answered with `500`.
 
 === v2 REST API searches check the format of values
 In an `_s` search on most v2 endpoints, a value that is not in the format of its property is now answered with `400` and a message that names the accepted format.
