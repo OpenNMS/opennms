@@ -24,8 +24,9 @@
       >
         Loading interface {{ address }}…
       </p>
-      <IpInterfaceLookupMessage
+      <InterfaceLookupMessage
         v-else-if="!shown"
+        testId="ip-interface"
         :heading="lookupMessage.heading"
         :detail="lookupMessage.detail"
         :failed="state === 'error'"
@@ -44,31 +45,31 @@
               <OnmsIconButton
                 :icon="infoExpanded ? ExpandLess : ChevronRight"
                 :tooltip="infoExpanded ? 'Hide interface info' : 'View interface info'"
-                :aria-expanded="String(infoExpanded)"
-                :aria-controls="infoExpanded ? 'ip-interface-info' : undefined"
+                :aria-expanded="String(infoShown)"
+                :aria-controls="infoShown ? 'ip-interface-info' : undefined"
                 data-test="ip-interface-info-toggle"
                 @click="nodeStore.setIpInterfaceInfoExpanded(!infoExpanded)"
               />
               <IpInterfaceBadges :ipInterface="shown" />
             </template>
             <template #menus="{ availableWidth }">
-              <IpInterfaceLinks
+              <DetailsLinks
                 :availableWidth="availableWidth"
                 :baseHref="baseHref"
-                :context="linkContext"
-                @info="nodeStore.setIpInterfaceInfoExpanded(true)"
-                @delete="onDelete"
+                :groups="linkGroups"
+                label="Interface links"
+                data-test="ip-interface-links"
+                @action="onLinkAction"
               />
             </template>
           </DetailsSummaryRow>
         </div>
         <IpInterfaceInfoPanel
-          v-if="infoExpanded && nodeStore.nodeLoaded"
+          v-if="infoShown"
           id="ip-interface-info"
           class="ip-interface-info"
           :node="nodeStore.node"
           :ipInterface="shown"
-          :baseHref="baseHref"
         />
         <IpInterfaceStatusBanner
           :interfaceId="String(shown.id)"
@@ -113,13 +114,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { RouteLocationNamedRaw, useRouter } from 'vue-router'
 import { OnmsIconButton } from '@opennms/onms-ui'
 import ChevronRight from '@opennms/onms-ui/icons/navigation/ChevronRight.vue'
 import ExpandLess from '@opennms/onms-ui/icons/navigation/ExpandLess.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
+import DetailsLinks from '@/components/Nodes/DetailsLinks.vue'
 import DetailsSummaryRow from '@/components/Nodes/DetailsSummaryRow.vue'
+import InterfaceLookupMessage from '@/components/Nodes/InterfaceLookupMessage.vue'
 import NodeLookupMessage from '@/components/Nodes/NodeLookupMessage.vue'
 import EventsTable from '@/components/Nodes/EventsTable.vue'
 import OutagesTable from '@/components/Nodes/OutagesTable.vue'
@@ -127,13 +130,18 @@ import IpInterfaceAvailabilityPanel from '@/components/Nodes/IpInterfaces/IpInte
 import IpInterfaceBadges from '@/components/Nodes/IpInterfaces/IpInterfaceBadges.vue'
 import IpInterfaceDeleteDialog from '@/components/Nodes/IpInterfaces/IpInterfaceDeleteDialog.vue'
 import IpInterfaceInfoPanel from '@/components/Nodes/IpInterfaces/IpInterfaceInfoPanel.vue'
-import IpInterfaceLinks from '@/components/Nodes/IpInterfaces/IpInterfaceLinks.vue'
-import IpInterfaceLookupMessage from '@/components/Nodes/IpInterfaces/IpInterfaceLookupMessage.vue'
 import IpInterfaceStatusBanner from '@/components/Nodes/IpInterfaces/IpInterfaceStatusBanner.vue'
-import { IpInterfaceLinkContext } from '@/components/Nodes/IpInterfaces/ipInterfaceLinkGroups'
-import { findInterfaceGraphResources } from '@/components/Nodes/IpInterfaces/interfaceGraphResources'
+import { DetailsLinkGroup } from '@/components/Nodes/detailsLinkGroups'
+import { findInterfaceGraphResources } from '@/components/Nodes/interfaceGraphResources'
+import {
+  createIpInterfaceLinkGroups,
+  IP_INTERFACE_DELETE_ITEM,
+  IP_INTERFACE_INFO_ITEM
+} from '@/components/Nodes/IpInterfaces/ipInterfaceLinkGroups'
 import { useIpInterfaceDetails } from '@/components/Nodes/IpInterfaces/hooks/useIpInterfaceDetails'
-import { useNodeRouteResolution } from '@/components/Nodes/hooks/useNodeRouteResolution'
+import { useInterfaceDelete } from '@/components/Nodes/hooks/useInterfaceDelete'
+import { useInterfacePageNode } from '@/components/Nodes/hooks/useInterfacePageNode'
+import { useNodeGraphResources } from '@/components/Nodes/hooks/useNodeGraphResources'
 import { NO_ADDRESS, validIfIndex } from '@/components/Nodes/utils'
 import useActionFeedback from '@/composables/useActionFeedback'
 import useRole from '@/composables/useRole'
@@ -143,7 +151,7 @@ import { nodeDetailsRoute } from '@/lib/nodeDetailsRoute'
 import API from '@/services'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { IpInterface, Node, NodeGraphResources, PageCrumb } from '@/types'
+import { IpInterface, PageCrumb } from '@/types'
 
 const props = defineProps({
   id: {
@@ -162,15 +170,12 @@ const { adminRole } = useRole()
 const baseHref = computed<string>(() => menuStore.mainMenu.baseHref)
 const address = computed<string>(() => props.ip ?? '')
 
-// The node, for its label: the panels fetch by id themselves.
-const loadNode = (id: string) => nodeStore.getNodeById({ id } as Node)
-
-// A foreign id is resolved and replaced with the node id on this page, keeping the address.
+// The page's own route for another spelling of the node id, keeping the address.
 const nodeRouteFor = (id: string | number): RouteLocationNamedRaw => ipInterfaceRoute(id, address.value)
-const { lookupValue, pageState, followRoute } = useNodeRouteResolution(() => props.id ?? '', nodeRouteFor, loadNode)
+const { nodeId, nodeLabel, lookupValue, pageState, followRoute, panelKey, nodeCrumbs } =
+  useInterfacePageNode(() => props.id ?? '', () => address.value, nodeRouteFor)
 
 // Asked as soon as the route holds a canonical node id, alongside the node.
-const nodeId = computed<string>(() => props.id ?? '')
 const { ipInterface, state, notFoundMessage, reload } = useIpInterfaceDetails(
   () => (pageState.value === 'node' ? nodeId.value : undefined),
   () => address.value
@@ -194,47 +199,20 @@ watch(respelled, (stored) => {
   }
 })
 
-const panelKey = computed<string>(() => `${nodeId.value}|${address.value}`)
-
-// The store's node, once it is the route's: on a move to another node it still holds the last one.
-const nodeLabel = computed<string | undefined>(() =>
-  (nodeStore.nodeLoaded && String(nodeStore.node?.id) === nodeId.value ? nodeStore.node.label : undefined))
-
 // The ifIndex the menus and graphs use: undefined when the interface has no valid one, so they need
 // not check it again.
 const ifIndex = computed<number | undefined>(() => validIfIndex(shown.value?.ifIndex))
 
 const infoExpanded = computed<boolean>(() => nodeStore.ipInterfaceInfoExpanded)
+// The panel shows the node too, so an expanded one waits for it.
+const infoShown = computed<boolean>(() => infoExpanded.value && nodeStore.nodeLoaded)
 
-// The node's resource tree, for the Graphs menu: fetched once per node, since every interface's
-// resources are in it. A failure leaves the menu out, with no message, as a node with none would.
-const graphResources = ref<{ nodeId: string, resources: NodeGraphResources | null }>()
-let graphRequest = 0
+const graphResources = useNodeGraphResources(() => (pageState.value === 'node' ? nodeId.value : undefined))
 
-watch(() => (pageState.value === 'node' ? nodeId.value : undefined), async (id) => {
-  const request = ++graphRequest
-  graphResources.value = undefined
+const interfaceGraphs = computed(() =>
+  (graphResources.value ? findInterfaceGraphResources(graphResources.value, address.value, ifIndex.value) : {}))
 
-  if (!id) {
-    return
-  }
-
-  const resources = await API.getGraphResourcesForNode(id)
-
-  if (request === graphRequest) {
-    graphResources.value = { nodeId: id, resources }
-  }
-}, { immediate: true })
-
-const interfaceGraphs = computed(() => {
-  const graphs = graphResources.value
-
-  return graphs?.resources && graphs.nodeId === nodeId.value
-    ? findInterfaceGraphResources(graphs.resources, address.value, ifIndex.value)
-    : {}
-})
-
-const linkContext = computed<IpInterfaceLinkContext>(() => ({
+const linkGroups = computed<DetailsLinkGroup[]>(() => createIpInterfaceLinkGroups({
   nodeId: nodeId.value,
   ipAddress: address.value,
   ifIndex: ifIndex.value,
@@ -262,20 +240,14 @@ const lookupMessage = computed(() => {
 // is the node's last interface, Provisiond deletes the node too, so the page goes to the node list.
 const { withSpinner, showError, showSuccess } = useActionFeedback()
 
-// What the dialog asks to delete, kept together so the DELETE is for the interface the dialog
-// named, with the count that was asked for its node; undefined while the dialog is closed.
+// The last-interface answer is for the target's node, asked before the dialog opens.
 interface DeleteTarget {
   nodeId: string
   ipAddress: string
   lastInterface: 'yes' | 'no' | 'unknown'
 }
 
-const deleteTarget = ref<DeleteTarget>()
-
-// A move to another interface closes the dialog: it was about the last one.
-watch(panelKey, () => {
-  deleteTarget.value = undefined
-})
+const { deleteTarget, confirmDelete } = useInterfaceDelete<DeleteTarget>(() => panelKey.value)
 
 const onDelete = async () => {
   const target = { nodeId: nodeId.value, ipAddress: address.value }
@@ -291,33 +263,29 @@ const onDelete = async () => {
   deleteTarget.value = { ...target, lastInterface }
 }
 
-const onDeleteConfirmed = async () => {
-  const target = deleteTarget.value
-  deleteTarget.value = undefined
+const onDeleteConfirmed = () => confirmDelete(
+  target => API.deleteIpInterface(target.nodeId, target.ipAddress),
+  (deleted, { nodeId: targetNodeId, ipAddress, lastInterface }) => {
+    if (!deleted) {
+      showError(`Unable to delete interface ${ipAddress}.`)
+      return undefined
+    }
 
-  if (!target) {
-    return
+    showSuccess(`Deletion of interface ${ipAddress} requested. It may still show for a moment.`)
+
+    // Without a count (it failed) the page goes to Node Details, which says "Node not found" if this
+    // was in fact the last interface: the dialog warned that it might be.
+    return lastInterface === 'yes' ? { name: 'Nodes' } : nodeDetailsRoute(targetNodeId)
   }
+)
 
-  const { nodeId: targetNodeId, ipAddress } = target
-  const from = router.currentRoute.value.fullPath
-  const deleted = await withSpinner(() => API.deleteIpInterface(targetNodeId, ipAddress))
-
-  if (!deleted) {
-    showError(`Unable to delete interface ${ipAddress}.`)
-    return
+// The menu items that are this page's own.
+const onLinkAction = (name: string) => {
+  if (name === IP_INTERFACE_INFO_ITEM) {
+    nodeStore.setIpInterfaceInfoExpanded(true)
+  } else if (name === IP_INTERFACE_DELETE_ITEM) {
+    onDelete()
   }
-
-  showSuccess(`Deletion of interface ${ipAddress} requested. It may still show for a moment.`)
-
-  // The user went elsewhere while the request was pending (Back, another link): they stay there.
-  if (router.currentRoute.value.fullPath !== from) {
-    return
-  }
-
-  // Without a count (it failed) the page goes to Node Details, which says "Node not found" if this
-  // was in fact the last interface: the dialog warned that it might be.
-  router.push(target.lastInterface === 'yes' ? { name: 'Nodes' } : nodeDetailsRoute(targetNodeId))
 }
 
 usePageTitle(() => (pageState.value === 'node' && shown.value ? shown.value.ipAddress : null))
@@ -330,12 +298,7 @@ const heading = computed<string>(() => {
 })
 
 const crumbs = computed<PageCrumb[]>(() => [
-  { label: 'Nodes', to: '/nodes' },
-  // An empty id cannot fill the route's param, and has no node to go back to: the crumb is then plain text.
-  {
-    label: nodeLabel.value ?? 'Node Details',
-    to: lookupValue.value ? nodeDetailsRoute(lookupValue.value) : undefined
-  },
+  ...nodeCrumbs.value,
   { label: address.value }
 ])
 </script>

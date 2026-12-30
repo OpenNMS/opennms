@@ -20,11 +20,11 @@
         <router-link
           v-if="row.to"
           :to="row.to"
-        >{{ row.label }}</router-link>
-        <a
+        >{{ row.label }}</router-link><span
           v-else
-          :href="row.href"
-        >{{ row.label }}</a><span v-if="row.suffix"> : {{ row.suffix }}</span>
+          v-onms-tooltip.top="row.tooltip"
+          data-test="interface-text"
+        >{{ row.label }}</span><span v-if="row.suffix"> : {{ row.suffix }}</span>
       </li>
     </ul>
   </div>
@@ -32,7 +32,6 @@
 
 <script setup lang="ts">
 import { PropType, computed } from 'vue'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { useNodeListStore } from '@/stores/nodeListStore'
 import { Node } from '@/types/index'
@@ -45,7 +44,6 @@ const props = defineProps({
   }
 })
 
-const menuStore = useMenuStore()
 const nodeStore = useNodeStore()
 const nodeListStore = useNodeListStore()
 
@@ -53,9 +51,8 @@ const rows = computed(() => {
   const mode = getInterfaceListMode(nodeListStore.queryFilter)
   const ipInterfaces = nodeStore.nodeToIpInterfaceMap.get(props.node.id) ?? []
   const snmpInterfaces = nodeStore.nodeToSnmpInterfaceMap.get(props.node.id) ?? []
-  const baseHref = menuStore.mainMenu.baseHref
 
-  return getInterfaceRowsForNode(props.node.id, mode, ipInterfaces, snmpInterfaces, baseHref)
+  return getInterfaceRowsForNode(props.node.id, mode, ipInterfaces, snmpInterfaces)
 })
 </script>
 

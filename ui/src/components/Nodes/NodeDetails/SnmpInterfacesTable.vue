@@ -25,7 +25,18 @@
     >
       <OnmsColumn style="min-width: 90px" field="ifIndex" header="Index" sortable>
         <template #body="{ data }">
-          <a :href="snmpInterfaceLink(baseHref, nodeId, data.ifIndex)" data-test="if-index-link">{{ data.ifIndex }}</a>
+          <router-link
+            v-if="hasSnmpInterfacePage(data.ifIndex)"
+            :to="snmpInterfaceRoute(nodeId, data.ifIndex)"
+            data-test="if-index-link"
+          >{{ data.ifIndex }}</router-link>
+          <span
+            v-else-if="isIfIndexNotFound(data.ifIndex)"
+            v-onms-tooltip.top="IF_INDEX_NOT_FOUND_TOOLTIP"
+            class="tooltip-target"
+            data-test="if-index-not-found"
+          >N/A</span>
+          <span v-else>{{ data.ifIndex }}</span>
         </template>
       </OnmsColumn>
       <OnmsColumn style="min-width: 110px" field="ifName" header="Name" sortable>
@@ -36,7 +47,7 @@
           <OnmsTag
             v-onms-tooltip.top="snmpInterfaceStatusTooltip(data)"
             :value="data.status"
-            :severity="statusSeverity[data.status as SnmpInterfaceStatus]"
+            :severity="snmpInterfaceStatusSeverity[data.status as SnmpInterfaceStatus]"
             class="tooltip-target"
             data-test="status-tag"
           />
@@ -74,9 +85,9 @@
               :icon="ViewDetails"
               iconSize="1.25rem"
               :tooltip="snmpInterfaceFlowGraphsTooltip(data)"
-              :disabled="pendingFlowsIfIndex === data.ifIndex"
+              :disabled="pendingIfIndex === data.ifIndex"
               data-test="flows-button"
-              @click="openFlowGraphs(data)"
+              @click="openFlowGraphs(nodeId, data.ifIndex)"
             />
           </span>
         </template>
@@ -90,26 +101,24 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { OnmsColumn, OnmsIconButton, OnmsSearchInput, OnmsTable, OnmsTag, type OnmsTablePageEvent, type OnmsTagSeverity } from '@opennms/onms-ui'
+import { OnmsColumn, OnmsIconButton, OnmsSearchInput, OnmsTable, OnmsTag, type OnmsTablePageEvent } from '@opennms/onms-ui'
 import ViewDetails from '@opennms/onms-ui/icons/action/ViewDetails.vue'
 import EmptyList from '@/components/Common/EmptyList.vue'
-import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
-import { snmpInterfaceLink } from '@/lib/linkUtils'
-import { getFlowGraphUrl } from '@/services/flowService'
-import { flowGraphsHash } from '@/lib/flowGraphs'
-import useSnackbar from '@/composables/useSnackbar'
+import { hasSnmpInterfacePage, IF_INDEX_NOT_FOUND_TOOLTIP, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useDebouncedSearch } from './hooks/useDebouncedSearch'
 import { useDelayedLoading } from '@/components/Nodes/hooks/useDelayedLoading'
 import useActiveNodeId from '@/components/Nodes/hooks/useActiveNodeId'
+import { useOpenFlowGraphs } from '@/components/Nodes/hooks/useOpenFlowGraphs'
 import {
   formatIfSpeed,
+  isIfIndexNotFound,
   matchesSearchTerm,
   snmpInterfaceFlowGraphsTooltip,
   snmpInterfaceFlows,
   snmpInterfaceFlowsTooltip,
   snmpInterfaceStatus,
+  snmpInterfaceStatusSeverity,
   snmpInterfaceStatusTooltip,
   type SnmpInterfaceStatus
 } from '@/components/Nodes/utils'
@@ -120,13 +129,10 @@ const props = withDefaults(defineProps<{
   active?: boolean
 }>(), { active: true })
 
-const menuStore = useMenuStore()
-const router = useRouter()
 const nodeStore = useNodeStore()
-const { showSnackBar } = useSnackbar()
+const { pendingIfIndex, openFlowGraphs } = useOpenFlowGraphs()
 
 const nodeId = useActiveNodeId()
-const baseHref = computed(() => menuStore.mainMenu.baseHref)
 
 const DEFAULT_PAGE_SIZE = 5
 
@@ -141,16 +147,6 @@ const emptyListContent = { msg: 'No results found.' }
 
 const { searchTerm, appliedTerm, onSearch, clearSearch } = useDebouncedSearch()
 const { isFetching, showSpinner, start: startLoading, stop: stopLoading } = useDelayedLoading()
-
-// DISABLED is a warning rather than a danger: the interface is down because somebody turned it
-// off, which is not a fault. TESTING is informational for the same reason -- mid-change.
-const statusSeverity: Record<SnmpInterfaceStatus, OnmsTagSeverity> = {
-  UP: 'success',
-  DOWN: 'danger',
-  DISABLED: 'warn',
-  TESTING: 'info',
-  UNKNOWN: 'info'
-}
 
 // Every interface for the node in one request (limit 0 is "no limit"), the way the legacy
 // interfaces page fetched them. Sorting and filtering are client-side, and neither can be
@@ -171,7 +167,8 @@ const decorated = computed(() =>
   })))
 
 // Filters on what the columns actually show -- so the formatted speed label rather than the raw
-// ifSpeed. Flows is the one exception: the cells show 'I' and 'E', but the term is matched
+// ifSpeed. An ifIndex of -100 is matched as -100, though its cell shows N/A. Flows is the other
+// exception: the cells show 'I' and 'E', but the term is matched
 // against the full 'Ingress/Egress' key behind them, so typing 'ingress' narrows the table to
 // the interfaces carrying flows the same way sorting that column groups them.
 const rows = computed(() => decorated.value.filter(row => matchesSearchTerm(appliedTerm.value, [
@@ -194,65 +191,6 @@ const fetchInterfaces = async () => {
     await nodeStore.getNodeSnmpInterfaces({ id: nodeId.value, queryParameters })
   } finally {
     stopLoading()
-  }
-}
-
-// Resolving a flow graph URL is one request per interface, and the server runs a flow count for
-// each one, so the URLs are fetched when a user asks for one rather than for every row up front.
-// Nothing is kept afterwards: this is the whole of the flows state.
-const pendingFlowsIfIndex = ref<number | undefined>(undefined)
-
-// The button opens the external tool when the server has a flowGraphUrl (Grafana, typically),
-// and the Flow Graphs page of this UI when it has none, which is the default.
-const openFlowGraphs = async (row: { ifIndex: number }) => {
-  if (pendingFlowsIfIndex.value !== undefined) {
-    return
-  }
-
-  // Opened here rather than once the URL arrives: by then the click that authorised it has
-  // expired and the browser blocks the tab. Deliberately without 'noopener', which would sever
-  // the handle needed to navigate it (window.open returns null with that flag) -- the opener is
-  // dropped below instead, while the tab is still about:blank and same-origin.
-  const tab = window.open('', '_blank')
-
-  if (tab) {
-    tab.opener = null
-  }
-
-  pendingFlowsIfIndex.value = row.ifIndex
-
-  try {
-    const url = await getFlowGraphUrl(nodeId.value, row.ifIndex)
-
-    if (!url) {
-      const hash = flowGraphsHash(nodeId.value, row.ifIndex)
-
-      // With no tab (the browser blocked it), the page opens in this one: it is a page of this
-      // UI, so the router can go there.
-      if (tab) {
-        tab.location.href = `${baseHref.value}ui/index.html${hash}`
-      } else {
-        router.push(hash.slice(1))
-      }
-
-      return
-    }
-
-    if (!tab) {
-      showSnackBar({
-        msg: 'The browser blocked the new tab. Allow pop-ups for this site to open flow graphs.',
-        error: true
-      })
-      return
-    }
-
-    // An absolute URL into a separate tool (Grafana, typically), not an OpenNMS page.
-    tab.location.href = url
-  } catch {
-    tab?.close()
-    showSnackBar({ msg: 'Could not look up the flow graph URL.', error: true })
-  } finally {
-    pendingFlowsIfIndex.value = undefined
   }
 }
 
@@ -287,7 +225,7 @@ watch(nodeId, () => {
 
 watch([() => props.active, nodeId], fetchInterfacesIfShown, { immediate: true })
 
-defineExpose({ onPage, openFlowGraphs })
+defineExpose({ onPage })
 </script>
 
 <style lang="scss" scoped>

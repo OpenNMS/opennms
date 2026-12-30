@@ -102,6 +102,11 @@ import {
   getNodeIpInterface,
   getNodeIpInterfaceCount
 } from './ipInterfaceDetailsService'
+import {
+  deleteSnmpInterface,
+  getNodeSnmpInterface,
+  getSnmpInterfaceIpInterfaces
+} from './snmpInterfaceDetailsService'
 import { getIpInterfaces, getNodeIpInterfaceQuery } from './ipInterfaceService'
 import { getSnmpInterfaces, getNodeSnmpInterfaceQuery } from './snmpInterfaceService'
 import { getFlowDscpValues, getFlowExporter, getFlowExporters, getFlowGraphUrl, getFlowSeries, getFlowSummary } from './flowService'
@@ -263,6 +268,9 @@ export default {
   getIpInterfacePollingPackages,
   deleteIpInterface,
   getNodeIpInterfaceCount,
+  getNodeSnmpInterface,
+  getSnmpInterfaceIpInterfaces,
+  deleteSnmpInterface,
   getNodeServicesByName,
   getIpInterfaces,
   getNodeIpInterfaceQuery,

@@ -26,11 +26,13 @@ import {
   SnmpIfStatus,
   SnmpInterface
 } from '@/types'
+import type { OnmsTagSeverity } from '@opennms/onms-ui'
 import { RouteLocationNamedRaw } from 'vue-router'
 import { encodeFiqlPattern } from '@/lib/fiql'
 import { ipInterfaceByIdRoute, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { isNumber } from '@/lib/utils'
 import { normalizeMacSearch } from '@/lib/macAddress'
+import { IF_INDEX_NOT_FOUND } from '@/lib/snmpInterfaceRoute'
 import type { InterfaceListMode } from './hooks/useInterfaceListing'
 
 /**
@@ -175,6 +177,31 @@ export const snmpInterfaceStatus = (snmpInterface: SnmpInterface): SnmpInterface
   return ifOperStatus === SnmpIfStatus.UP ? 'UP' : 'DOWN'
 }
 
+// DISABLED is a warning rather than a danger: the interface is down because somebody turned it
+// off, which is not a fault. TESTING is informational for the same reason -- mid-change.
+export const snmpInterfaceStatusSeverity: Record<SnmpInterfaceStatus, OnmsTagSeverity> = {
+  UP: 'success',
+  DOWN: 'danger',
+  DISABLED: 'warn',
+  TESTING: 'info',
+  UNKNOWN: 'info'
+}
+
+/**
+ * The snmpinterface.snmpPollFlag codes, as the legacy SNMP interface page words them. A code other
+ * than 'P' or 'I', or none, is an interface that SNMP polling does not cover.
+ */
+export const snmpPollingStatus = (pollFlag?: string | null): string => {
+  switch (pollFlag) {
+    case 'P':
+      return 'Polled'
+    case 'I':
+      return 'Not Polled'
+    default:
+      return 'Not Monitored'
+  }
+}
+
 /**
  * One IF-MIB status as '<value> (<label>)', e.g. '5 (Dormant)'.
  *
@@ -213,6 +240,9 @@ export const validIfIndex = (value: unknown): number | undefined => {
 
   return Number.isInteger(ifIndex) && ifIndex > 0 ? ifIndex : undefined
 }
+
+/** Whether an ifIndex, as the REST API gives it, is the code for "not in the agent's ifTable". */
+export const isIfIndexNotFound = (value: unknown): boolean => Number(value) === IF_INDEX_NOT_FOUND
 
 /**
  * The ifIndex to link a 0.0.0.0 interface by, or undefined for an interface with a real address or

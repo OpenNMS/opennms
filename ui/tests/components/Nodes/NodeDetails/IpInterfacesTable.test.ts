@@ -23,7 +23,7 @@
 import IpInterfacesTable from '@/components/Nodes/NodeDetails/IpInterfacesTable.vue'
 import { LOADING_DELAY_MS } from '@/components/Nodes/hooks/useDelayedLoading'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { useMenuStore } from '@/stores/menuStore'
+import { IF_INDEX_NOT_FOUND_TOOLTIP, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useNodeStore } from '@/stores/nodeStore'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
@@ -54,7 +54,6 @@ describe('IpInterfacesTable.vue', () => {
     const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
     nodeStore = useNodeStore(pinia)
     nodeStore.getNodeIpInterfaces = vi.fn().mockResolvedValue(undefined)
-    useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as any
 
     return mount(IpInterfacesTable, {
       global: {
@@ -199,8 +198,17 @@ describe('IpInterfacesTable.vue', () => {
       await mountRows([{ id: '1', ipAddress: '0.0.0.0', ifIndex: '9' }])
 
       expect(links()).toHaveLength(0)
-      expect(wrapper.get('[data-test="ip-address-snmp-link"]').attributes('href'))
-        .toBe('/opennms/element/snmpinterface.jsp?node=42&ifindex=9')
+      const link = wrapper.getComponent(RouterLinkStub)
+      expect(link.attributes('data-test')).toBe('ip-address-snmp-link')
+      expect(link.props('to')).toEqual(snmpInterfaceRoute('42', 9))
+    })
+
+    it('shows N/A with the reason for an address that was not in the ifTable', async () => {
+      await mountRows([{ id: '1', ipAddress: '10.0.0.1', ifIndex: '-100' }])
+
+      const cell = wrapper.get('[data-test="if-index-not-found"]')
+      expect(cell.text()).toBe('N/A')
+      expect((cell.element as never as Record<string, unknown>).$_ptooltipValue).toBe(IF_INDEX_NOT_FOUND_TOOLTIP)
     })
 
     it('shows a 0.0.0.0 interface without an ifIndex as text', async () => {
@@ -350,6 +358,14 @@ describe('IpInterfacesTable.vue', () => {
       expect(addresses()).toEqual(['10.0.0.2'])
     })
 
+    // The cell shows N/A, but -100 is what the database and the REST API have.
+    it('finds an address that was not in the ifTable by its -100', async () => {
+      nodeStore.ipInterfaces = [...nodeStore.ipInterfaces, { id: '4', ipAddress: '10.0.0.4', ifIndex: '-100' }] as any
+      await type('-100')
+
+      expect(addresses()).toEqual(['10.0.0.4'])
+    })
+
     // The point of spelling the code out: the raw column only ever answered to 'M'.
     it('matches on the spelled-out status', async () => {
       await type('unmanaged')
@@ -440,7 +456,6 @@ describe('IpInterfacesTable.vue', () => {
       const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
       nodeStore = useNodeStore(pinia)
       nodeStore.getNodeIpInterfaces = vi.fn().mockResolvedValue(undefined)
-      useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as any
 
       return mount(IpInterfacesTable, {
         props: { active: false },
@@ -521,7 +536,6 @@ describe('IpInterfacesTable.vue', () => {
       const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false })
       nodeStore = useNodeStore(pinia)
       nodeStore.getNodeIpInterfaces = vi.fn().mockReturnValue(pending)
-      useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as any
 
       const w = mount(IpInterfacesTable, {
         global: { plugins: [pinia, PrimeVue], stubs: { RouterLink: RouterLinkStub }}

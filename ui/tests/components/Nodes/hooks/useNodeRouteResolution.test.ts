@@ -189,6 +189,20 @@ describe('useNodeRouteResolution', () => {
     expect(pageState.value).toBe('notFound')
   })
 
+  // The page is gone, so its late answer must not bring the user back to it.
+  it('ignores a lookup answered after the page was left', async () => {
+    const lookup = deferred<ValidationResultWithPayload<string | null>>()
+    resolveNodeId.mockReturnValueOnce(lookup.promise)
+    mountHook('fs:a')
+    await flushPromises()
+
+    wrapper.unmount()
+    lookup.resolve(createResultWithPayload<string | null>(true, '', '1'))
+    await flushPromises()
+
+    expect(routerReplace).not.toHaveBeenCalled()
+  })
+
   it('reports the node store\'s load error for a numeric id', async () => {
     const { pageState } = mountHook('42')
     await flushPromises()

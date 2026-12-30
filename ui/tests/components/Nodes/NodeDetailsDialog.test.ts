@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import PrimeVue from 'primevue/config'
 import NodeDetailsDialog from '@/components/Nodes/NodeDetailsDialog.vue'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { useMenuStore } from '@/stores/menuStore'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useNodeStore } from '@/stores/nodeStore'
 
 vi.mock('vue-router', async importOriginal => ({
@@ -28,12 +28,10 @@ const node = {
   assetRecord: {}, ipInterfaces: []
 } as any
 
-// The dialog builds its own links off menuStore now, rather than taking computeNodeLink /
+// The dialog builds its own links, rather than taking computeNodeLink /
 // computeNodeIpInterfaceLink props from NodesTable.
 const mountIt = (visible: boolean, nodeProp = node) => {
   const pinia = createTestingPinia({ createSpy: vi.fn })
-  useMenuStore(pinia).mainMenu = { baseHref: '/opennms/', baseNodeUrl: 'element/node.jsp?node=' } as never
-
   return mount(NodeDetailsDialog, {
     props: { visible, node: nodeProp },
     global: {
@@ -77,7 +75,6 @@ describe('NodeDetailsDialog.vue', () => {
   describe('a 0.0.0.0 interface', () => {
     const mountWith = (ipInterface: Record<string, unknown>) => {
       const pinia = createTestingPinia({ createSpy: vi.fn })
-      useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as never
       useNodeStore(pinia).nodeToIpInterfaceMap = new Map([['7', [{ isManaged: 'M', snmpPrimary: 'P', ...ipInterface }]]]) as any
 
       return mount(NodeDetailsDialog, {
@@ -90,9 +87,9 @@ describe('NodeDetailsDialog.vue', () => {
     it('links it to its SNMP interface page by ifIndex', () => {
       const wrapper = mountWith({ ipAddress: '0.0.0.0', ifIndex: '4' })
 
-      expect(wrapper.findAllComponents(RouterLinkStub)).toHaveLength(2)
-      const link = wrapper.findAll('a').find(a => a.text() === '0.0.0.0')
-      expect(link?.attributes('href')).toBe('/opennms/element/snmpinterface.jsp?node=7&ifindex=4')
+      const link = wrapper.findAllComponents(RouterLinkStub)[2]
+      expect(link.text()).toBe('0.0.0.0')
+      expect(link.props('to')).toEqual(snmpInterfaceRoute(7, 4))
     })
 
     it('shows it as text without an ifIndex', () => {

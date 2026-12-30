@@ -345,6 +345,7 @@ export interface SnmpInterface {
   nodeId: number
   physAddr: any
   poll: boolean
+  pollFlag: string
 }
 
 export interface ServiceType {

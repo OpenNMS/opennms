@@ -47,6 +47,7 @@ describe('route titles', () => {
     ['/node/5', 'Node Details'],
     ['/node/5/interface/fe80::1%255', 'IP Interface'],
     ['/interface/349', 'IP Interface'],
+    ['/node/5/snmpinterface/11', 'SNMP Interface'],
     ['/zenith-connect/register', 'Zenith Connect Registration'],
     ['/resource-graphs/graphs', 'Resource Graphs'],
     ['/threshold-config/group/web/threshold/2/edit', 'Edit Threshold Definition'],

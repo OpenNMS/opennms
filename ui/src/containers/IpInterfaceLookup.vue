@@ -2,8 +2,9 @@
   <div class="onms-ip-interface-lookup">
     <PageHeader title="IP Interface" />
     <p v-if="state === 'loading'">Looking up IP interface {{ ipInterfaceId }}…</p>
-    <IpInterfaceLookupMessage
+    <InterfaceLookupMessage
       v-else
+      testId="ip-interface"
       :heading="message.heading"
       :detail="message.detail"
       :failed="state === 'error'"
@@ -15,29 +16,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { until } from '@vueuse/core'
 import PageHeader from '@/components/Layout/PageHeader.vue'
-import IpInterfaceLookupMessage from '@/components/Nodes/IpInterfaces/IpInterfaceLookupMessage.vue'
+import InterfaceLookupMessage from '@/components/Nodes/InterfaceLookupMessage.vue'
 import { noAddressIfIndex } from '@/components/Nodes/utils'
 import { parsePositiveIntegerId } from '@/lib/ids'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { snmpInterfaceLink } from '@/lib/linkUtils'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import API from '@/services'
-import { useMenuStore } from '@/stores/menuStore'
 
 // An IP interface by its database id, as the legacy page's ?ipinterfaceid= took it: replaced with
 // the node-and-address page once found, so that is the address bar's and the history's URL.
 //
 // A 0.0.0.0 interface is replaced with its SNMP interface page instead, by ifIndex: the address
-// route would show the node's first 0.0.0.0 interface, which may be another. That page is a legacy
-// one, so it waits for the menu's baseHref; without one, or without an ifIndex, the address route
-// is all there is.
+// route would show the node's first 0.0.0.0 interface, which may be another. Without an ifIndex the
+// address route is all there is.
 const props = defineProps<{
   ipInterfaceId: string
 }>()
 
 const router = useRouter()
-const menuStore = useMenuStore()
 
 const state = ref<'loading' | 'invalid' | 'notFound' | 'error'>('loading')
 
@@ -78,20 +75,9 @@ const lookUp = async () => {
     const { nodeId, ipAddress, ifIndex } = result.payload
     const snmpIfIndex = noAddressIfIndex(ipAddress, ifIndex)
 
-    if (snmpIfIndex !== undefined) {
-      await until(() => menuStore.mainMenuLoaded).toBe(true)
-      const baseHref = menuStore.mainMenu.baseHref
-
-      if (id !== requestId) {
-        return
-      }
-      if (baseHref) {
-        window.location.replace(snmpInterfaceLink(baseHref, nodeId, snmpIfIndex))
-        return
-      }
-    }
-
-    router.replace(ipInterfaceRoute(nodeId, ipAddress))
+    router.replace(snmpIfIndex !== undefined
+      ? snmpInterfaceRoute(nodeId, snmpIfIndex)
+      : ipInterfaceRoute(nodeId, ipAddress))
   }
 }
 

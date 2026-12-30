@@ -21,7 +21,7 @@
 ///
 
 import { describe, expect, it } from 'vitest'
-import { withNodeFilter } from '@/services/serviceHelpers'
+import { statusOf, withNodeFilter } from '@/services/serviceHelpers'
 
 describe('withNodeFilter', () => {
   it('filters to the node when the caller has no FIQL of its own', () => {
@@ -37,5 +37,13 @@ describe('withNodeFilter', () => {
   it('parenthesises the caller\'s FIQL so an OR in it stays within the node', () => {
     expect(withNodeFilter('42', { _s: 'severity==MAJOR,severity==CRITICAL' }))
       .toEqual({ _s: 'node.id==42;(severity==MAJOR,severity==CRITICAL)' })
+  })
+})
+
+describe('statusOf', () => {
+  it('gives the HTTP status of a failed request, or 0 without a response', () => {
+    expect(statusOf({ response: { status: 404 }})).toBe(404)
+    expect(statusOf(new Error('Network Error'))).toBe(0)
+    expect(statusOf(undefined)).toBe(0)
   })
 })

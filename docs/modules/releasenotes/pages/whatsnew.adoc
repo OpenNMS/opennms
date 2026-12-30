@@ -319,6 +319,15 @@ The new page has no Telnet or HTTP links.
 Links to an IP interface in API answers now point at the new page: the `link` of response-time resources and of SNMP interface resources with an IP address in the resources API, and the IP interface URLs in the v2 node links API.
 They have the form `ui/index.html#/node/<node>/interface/<address>` or `ui/index.html#/interface/<id>`.
 
+=== New SNMP interface page
+An SNMP interface now has its own page, `ui/index.html#/node/<node>/snmpinterface/<ifIndex>`, with its details, its IP addresses and its recent events.
+The page for `ifIndex` 0 does not show events.
+All links to an SNMP interface on the node pages open it.
+*Delete* on the new page needs `ROLE_ADMIN`.
+It removes the SNMP interface at once through the REST API and keeps the node's IP interfaces.
+It sends no event.
+The interface comes back at the next rescan if the device still reports it.
+
 === Legacy navigation bar removed
 The legacy navigation bar and the `?oldmenu=true` switch are removed.
 

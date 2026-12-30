@@ -15,10 +15,6 @@
             v-if="field.to"
             :to="field.to"
           >{{ field.text }}</RouterLink>
-          <a
-            v-else-if="field.href"
-            :href="field.href"
-          >{{ field.text }}</a>
           <template v-else>{{ field.text }}</template>
         </span>
       </div>

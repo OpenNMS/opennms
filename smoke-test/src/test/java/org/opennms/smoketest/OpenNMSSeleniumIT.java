@@ -21,12 +21,17 @@
  */
 package org.opennms.smoketest;
 
+import static org.awaitility.Awaitility.await;
+
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+
+import javax.ws.rs.core.Response;
 
 import org.junit.BeforeClass;
 import org.junit.ClassRule;
@@ -38,6 +43,7 @@ import org.junit.runner.Description;
 import org.opennms.smoketest.junit.ContainerRule;
 import org.opennms.smoketest.selenium.AbstractOpenNMSSeleniumHelper;
 import org.opennms.smoketest.stacks.OpenNMSStack;
+import org.opennms.smoketest.utils.RestClient;
 import org.opennms.smoketest.utils.TestContainerUtils;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.firefox.FirefoxOptions;
@@ -141,6 +147,18 @@ public class OpenNMSSeleniumIT extends AbstractOpenNMSSeleniumHelper {
     }
 
     public static Optional<Throwable> failed = Optional.empty();
+
+    /** A node delete answers 202 and runs later, so poll (up to 30 s) until the node answers 404. */
+    protected static void waitUntilNodeIsGone(final String nodeCriteria) {
+        final RestClient restClient = stack.opennms().getRestClient();
+        await().atMost(30, TimeUnit.SECONDS)
+                .pollInterval(500, TimeUnit.MILLISECONDS)
+                .until(() -> {
+                    try (Response response = restClient.getResponseForNode(nodeCriteria)) {
+                        return response.getStatus() == 404;
+                    }
+                });
+    }
 
     /**
      * {@code @ClassRule} does not seem to know if tests failed, but afterTest needs

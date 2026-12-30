@@ -45,11 +45,4 @@ describe('NodeDetailsFieldList.vue', () => {
     expect(link.props('to')).toEqual(to)
     expect(link.text()).toBe('web-01')
   })
-
-  it('links a legacy page with an href', () => {
-    const link = mountList([{ label: 'SNMP Interface', text: 'eth0', href: '/opennms/element/snmpinterface.jsp?node=5&ifindex=3' }]).get('a')
-
-    expect(link.attributes('href')).toBe('/opennms/element/snmpinterface.jsp?node=5&ifindex=3')
-    expect(link.text()).toBe('eth0')
-  })
 })

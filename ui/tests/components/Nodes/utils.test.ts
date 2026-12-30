@@ -39,7 +39,8 @@ import {
   snmpInterfaceFlows,
   snmpInterfaceFlowsTooltip,
   snmpInterfaceStatus,
-  snmpInterfaceStatusTooltip
+  snmpInterfaceStatusTooltip,
+  snmpPollingStatus
 } from '@/components/Nodes/utils'
 import { ipInterfaceByIdRoute, ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
 import { Node, NodeColumnSelectionItem, SnmpInterface } from '@/types'
@@ -213,6 +214,18 @@ describe('Nodes utils test', () => {
 
     test.each([undefined, null])('shows N/A for %s', (status) => {
       expect(snmpIfStatusText(status)).toBe('N/A')
+    })
+  })
+
+  describe('snmpPollingStatus', () => {
+    test.each([
+      ['P', 'Polled'],
+      ['I', 'Not Polled'],
+      ['N', 'Not Monitored'],
+      [null, 'Not Monitored'],
+      [undefined, 'Not Monitored']
+    ])('words %s as %s', (pollFlag, expected) => {
+      expect(snmpPollingStatus(pollFlag)).toBe(expected)
     })
   })
 

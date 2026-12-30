@@ -22,11 +22,9 @@
 
 import { RouteLocationRaw } from 'vue-router'
 
-// One label/value row of NodeDetailsFieldList. The value is a link when it has a route (a Vue
-// page) or an href (a legacy page).
+// One label/value row of NodeDetailsFieldList. The value is a link when it has a route.
 export interface NodeDetailsField {
   label: string
   text: string
   to?: RouteLocationRaw
-  href?: string
 }

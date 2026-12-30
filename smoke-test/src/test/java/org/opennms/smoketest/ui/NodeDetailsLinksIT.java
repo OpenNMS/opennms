@@ -21,7 +21,6 @@
  */
 package org.opennms.smoketest.ui;
 
-import static org.awaitility.Awaitility.await;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
@@ -78,18 +77,6 @@ public class NodeDetailsLinksIT extends OpenNMSSeleniumIT {
         sendDelete("rest/nodes/test:links1", 202);
         // Leave nothing behind for the next test or test class.
         waitUntilNodeIsGone("test:links1");
-    }
-
-    /** The delete answers 202 and runs later, so poll (up to 30 s) until the node answers 404. */
-    private void waitUntilNodeIsGone(final String nodeCriteria) {
-        final RestClient restClient = stack.opennms().getRestClient();
-        await().atMost(30, TimeUnit.SECONDS)
-                .pollInterval(500, TimeUnit.MILLISECONDS)
-                .until(() -> {
-                    try (Response response = restClient.getResponseForNode(nodeCriteria)) {
-                        return response.getStatus() == 404;
-                    }
-                });
     }
 
     private void waitForVueNodeDetails() {

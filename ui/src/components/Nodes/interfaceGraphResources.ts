@@ -22,7 +22,7 @@
 
 import { GraphResource, NodeGraphResources } from '@/types'
 
-// The IP Interface page's Graphs menu: which of the node's resources are this interface's. The
+// An interface page's Graphs menu: which of the node's resources are this interface's. The
 // node's resource tree (/rest/graphs/fornode) gives each child's type only in its id, after the
 // parent's: 'node[143].responseTime[10.0.0.1]', or with a foreign id 'node[FS:web-01].…'.
 
@@ -47,21 +47,24 @@ const typeOf = (resource: GraphResource): string | undefined => {
 
 /**
  * This interface's resources among the node's: its response time, named by the stored address, and
- * its SNMP interface data, by ifIndex (an external value, as a string), given only when the
- * interface has a valid one. Each is left out when the node has none.
+ * its SNMP interface data, by ifIndex (an external value, as a string). Without an address or an
+ * ifIndex, the matching resource is not looked for; a resource the node does not have is left out.
  */
 export const findInterfaceGraphResources = (
   resources: NodeGraphResources,
-  ipAddress: string,
+  ipAddress: string | undefined,
   ifIndex?: number
 ): InterfaceGraphResources => {
   // A resource with no graphs would open an empty view, so it gets no link.
   const children = (resources.resource.children?.resource ?? []).filter(child => child.graphNames?.length)
   const found: InterfaceGraphResources = {}
 
-  const responseTime = children.find(child => typeOf(child) === 'responseTime' && child.name === ipAddress)
-  if (responseTime) {
-    found.responseTimeResourceId = responseTime.id
+  if (ipAddress !== undefined) {
+    const responseTime = children.find(child => typeOf(child) === 'responseTime' && child.name === ipAddress)
+
+    if (responseTime) {
+      found.responseTimeResourceId = responseTime.id
+    }
   }
 
   if (ifIndex !== undefined) {

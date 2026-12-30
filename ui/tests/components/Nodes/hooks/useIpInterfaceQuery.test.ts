@@ -22,7 +22,7 @@
 
 import { beforeAll, describe, expect, test } from 'vitest'
 import { mock } from 'vitest-mock-extended'
-import { useIpInterfaceQuery } from '@/components/Nodes/hooks/useIpInterfaceQuery'
+import { getSnmpRoleLabel, useIpInterfaceQuery } from '@/components/Nodes/hooks/useIpInterfaceQuery'
 import { IpInterface } from '@/types'
 
 const { getBestIpInterfaceForNode } = useIpInterfaceQuery()
@@ -129,5 +129,17 @@ describe('Nodes useIpInterfaceQuery test', () => {
 
       expect(getBestIpInterfaceForNode('1', map).ifIndex).toBe(expected)
     })
+  })
+})
+
+describe('getSnmpRoleLabel', () => {
+  // 'N' (not eligible) is most interfaces, so it gets no word.
+  test.each([
+    ['P', 'Primary'],
+    ['S', 'Secondary'],
+    ['N', ''],
+    [undefined, '']
+  ])('words snmpPrimary %s as \'%s\'', (snmpPrimary, expected) => {
+    expect(getSnmpRoleLabel(snmpPrimary)).toBe(expected)
   })
 })

@@ -1,11 +1,11 @@
 <template>
-  <a
+  <router-link
     v-if="snmpIfIndex !== undefined"
     v-onms-tooltip.top="tooltipTitle"
-    :href="snmpInterfaceLink(baseHref, node.id, snmpIfIndex)"
+    :to="snmpInterfaceRoute(node.id, snmpIfIndex)"
     class="pointer"
     data-test="management-ip-snmp-link"
-  >{{ ipInfo.label }}</a>
+  >{{ ipInfo.label }}</router-link>
   <router-link
     v-else-if="ipInfo.label && ipInfo.label !== NO_ADDRESS"
     v-onms-tooltip.top="tooltipTitle"
@@ -25,8 +25,7 @@ import { IpInterfaceInfo } from '@/types/index'
 import { useIpInterfaceQuery } from '@/components/Nodes/hooks/useIpInterfaceQuery'
 import { NO_ADDRESS, noAddressIfIndex } from '@/components/Nodes/utils'
 import { ipInterfaceRoute } from '@/lib/ipInterfaceRoute'
-import { snmpInterfaceLink } from '@/lib/linkUtils'
-import { useMenuStore } from '@/stores/menuStore'
+import { snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 
 const { getBestIpInterfaceForNode } = useIpInterfaceQuery()
 const props = defineProps({
@@ -39,9 +38,6 @@ const props = defineProps({
     type: Object as PropType<Map<string, IpInterface[]>>
   }
 })
-
-const menuStore = useMenuStore()
-const baseHref = computed<string>(() => menuStore.mainMenu.baseHref)
 
 const ipInfo = computed<IpInterfaceInfo>(() => getBestIpInterfaceForNode(props.node.id, props.nodeToIpInterfaceMap))
 

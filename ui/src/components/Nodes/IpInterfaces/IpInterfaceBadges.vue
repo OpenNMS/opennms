@@ -27,7 +27,7 @@
 import { computed } from 'vue'
 import { OnmsTag } from '@opennms/onms-ui'
 import { ipInterfaceStatus } from '@/components/Nodes/utils'
-import { getSnmpPrimaryLabel } from '@/components/Nodes/hooks/useIpInterfaceQuery'
+import { getSnmpRoleLabel } from '@/components/Nodes/hooks/useIpInterfaceQuery'
 import { IpInterface } from '@/types'
 
 // The interface's header badges, beside its menus, as Node Details has the node's.
@@ -40,11 +40,11 @@ const pollingLabel = computed<string>(() => ipInterfaceStatus(props.ipInterface.
 // The API sends a number (typed as a string here); -1 or none is no ifIndex.
 const ifIndex = computed<number>(() => Number(props.ipInterface.ifIndex ?? -1))
 
-// Only a primary or secondary is worth a badge; 'N' (not eligible) is most interfaces.
-const snmpLabel = computed<string | undefined>(() =>
-  (props.ipInterface.snmpPrimary === 'P' || props.ipInterface.snmpPrimary === 'S'
-    ? `SNMP ${getSnmpPrimaryLabel(props.ipInterface.snmpPrimary)}`
-    : undefined))
+const snmpLabel = computed<string | undefined>(() => {
+  const role = getSnmpRoleLabel(props.ipInterface.snmpPrimary)
+
+  return role ? `SNMP ${role}` : undefined
+})
 </script>
 
 <style lang="scss" scoped>

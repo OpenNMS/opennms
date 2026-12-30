@@ -20,7 +20,7 @@
 /// License.
 ///
 
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { RouteLocationNamedRaw, useRoute, useRouter } from 'vue-router'
 import { parseNodeRouteId } from '@/lib/nodeDetailsRoute'
 import API from '@/services'
@@ -75,8 +75,12 @@ export const useNodeRouteResolution = (
     router.replace({ ...routeFor(nodeId), query: route.query })
   }
 
-  // Monotonic per call: a lookup answered after the route has moved on is dropped.
+  // Monotonic per call: a lookup answered after the route has moved on is dropped. So is one answered
+  // after the page is gone, whose replace would bring the user back to it.
   let resolveRequest = 0
+  onScopeDispose(() => {
+    resolveRequest++
+  })
 
   // Canonical numeric id: load. Anything else: replace the route with the canonical id and let the
   // watcher below run again for it. Also the retry after a failed load or lookup.

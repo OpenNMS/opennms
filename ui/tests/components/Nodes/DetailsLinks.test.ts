@@ -20,8 +20,8 @@
 /// License.
 ///
 
-import IpInterfaceLinks from '@/components/Nodes/IpInterfaces/IpInterfaceLinks.vue'
-import { IpInterfaceLinkContext } from '@/components/Nodes/IpInterfaces/ipInterfaceLinkGroups'
+import DetailsLinks from '@/components/Nodes/DetailsLinks.vue'
+import { DetailsLinkGroup } from '@/components/Nodes/detailsLinkGroups'
 import { graphsLocation } from '@/lib/resourceGraphLinks'
 import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
@@ -35,63 +35,77 @@ vi.mock('vue-router', () => ({
 
 const RT = 'node[5].responseTime[10.0.0.44]'
 
-const context: IpInterfaceLinkContext = {
-  nodeId: '5',
-  ipAddress: '10.0.0.44',
-  ifIndex: 3,
-  isAdmin: true,
-  responseTimeResourceId: RT
-}
+const groups: DetailsLinkGroup[] = [
+  { label: 'Inventory', items: [{ name: 'info', label: 'Info' }] },
+  { label: 'Graphs', items: [{ name: 'response-time', label: 'Response Time', to: graphsLocation([RT]) }] },
+  {
+    label: 'Admin',
+    items: [
+      { name: 'delete', label: 'Delete' },
+      { name: 'rescan', label: 'Rescan', link: 'element/rescan.jsp?node=5&ipaddr=10.0.0.44' }
+    ]
+  }
+]
 
 const mountLinks = () =>
-  mount(IpInterfaceLinks, {
-    props: { baseHref: '/opennms/', context },
+  mount(DetailsLinks, {
+    props: { baseHref: '/opennms/', groups, label: 'Interface links' },
+    attrs: { 'data-test': 'ip-interface-links' },
     global: { plugins: [PrimeVue] }
   })
 
 type Item = { label: string, items?: Item[], command?: () => void }
 
-const menuItem = (wrapper: ReturnType<typeof mountLinks>, label: string) =>
-  ((wrapper.vm as any).items as Item[]).flatMap(menu => menu.items ?? []).find(i => i.label === label)!
+const menus = (wrapper: ReturnType<typeof mountLinks>) => (wrapper.vm as any).items as Item[]
 
-describe('IpInterfaceLinks.vue', () => {
+const menuItem = (wrapper: ReturnType<typeof mountLinks>, label: string) =>
+  menus(wrapper).flatMap(menu => menu.items ?? []).find(i => i.label === label)!
+
+describe('DetailsLinks.vue', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.clearAllMocks()
   })
 
-  it('renders the menus in a nav for the smoke tests', () => {
+  it('renders the menus in a nav with the page\'s label and data-test, for the smoke tests', () => {
     const nav = mountLinks().get('nav[data-test="ip-interface-links"]')
 
     expect(nav.attributes('aria-label')).toBe('Interface links')
   })
 
-  it('asks the page to show the info from Info', () => {
+  it('shows a menu for each group, in order', () => {
+    expect(menus(mountLinks()).map(menu => [menu.label, menu.items!.map(i => i.label)])).toEqual([
+      ['Inventory', ['Info']],
+      ['Graphs', ['Response Time']],
+      ['Admin', ['Delete', 'Rescan']]
+    ])
+  })
+
+  it('leaves an item with no target to the page, by name', () => {
     const wrapper = mountLinks()
     menuItem(wrapper, 'Info').command!()
-
-    expect(wrapper.emitted('info')).toHaveLength(1)
-  })
-
-  it('asks the page to delete from Delete', () => {
-    const wrapper = mountLinks()
     menuItem(wrapper, 'Delete').command!()
 
-    expect(wrapper.emitted('delete')).toHaveLength(1)
+    expect(wrapper.emitted('action')).toEqual([['info'], ['delete']])
+    expect(push).not.toHaveBeenCalled()
   })
 
-  it('opens a graph on the Resource Graphs page', () => {
-    menuItem(mountLinks(), 'Response Time').command!()
+  it('opens a page of this UI with the router', () => {
+    const wrapper = mountLinks()
+    menuItem(wrapper, 'Response Time').command!()
 
     expect(push).toHaveBeenCalledWith(graphsLocation([RT]))
+    expect(wrapper.emitted('action')).toBeUndefined()
   })
 
   it('opens a legacy page under baseHref', () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign } as any)
 
-    menuItem(mountLinks(), 'Rescan').command!()
+    const wrapper = mountLinks()
+    menuItem(wrapper, 'Rescan').command!()
 
     expect(assign).toHaveBeenCalledWith('/opennms/element/rescan.jsp?node=5&ipaddr=10.0.0.44')
+    expect(wrapper.emitted('action')).toBeUndefined()
   })
 })

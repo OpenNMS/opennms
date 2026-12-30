@@ -22,10 +22,11 @@
 
 import SnmpInterfacesTable from '@/components/Nodes/NodeDetails/SnmpInterfacesTable.vue'
 import { LOADING_DELAY_MS } from '@/components/Nodes/hooks/useDelayedLoading'
+import { IF_INDEX_NOT_FOUND_TOOLTIP, snmpInterfaceRoute } from '@/lib/snmpInterfaceRoute'
 import { useMenuStore } from '@/stores/menuStore'
 import { useNodeStore } from '@/stores/nodeStore'
 import { createTestingPinia } from '@pinia/testing'
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, VueWrapper } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SEARCH_DEBOUNCE_MS } from '@/components/Nodes/NodeDetails/hooks/useDebouncedSearch'
@@ -34,17 +35,8 @@ import { useRoute } from 'vue-router'
 
 const mockNodeId = '42'
 
-// Hoisted: vi.mock is lifted above these declarations, and useSnackbar is pulled in at module
-// init by services/index, so a plain const would be read before it exists.
-const { showSnackBar, getFlowGraphUrl, routerPush } = vi.hoisted(() => ({
-  routerPush: vi.fn(),
-  showSnackBar: vi.fn(),
-  getFlowGraphUrl: vi.fn()
-}))
-
-vi.mock('@/composables/useSnackbar', () => ({
-  default: () => ({ showSnackBar, hideSnackbar: vi.fn() })
-}))
+// Hoisted: vi.mock is lifted above this declaration, so a plain const would be read before it exists.
+const { getFlowGraphUrl } = vi.hoisted(() => ({ getFlowGraphUrl: vi.fn() }))
 
 vi.mock('@/services/flowService', async importOriginal => ({
   ...await importOriginal<typeof import('@/services/flowService')>(),
@@ -57,7 +49,7 @@ vi.mock('vue-router', async () => {
   const { reactive } = await import('vue')
   const route = reactive({ params: { id: '42' }})
 
-  return { useRoute: () => route, useRouter: () => ({ push: routerPush }) }
+  return { useRoute: () => route, useRouter: () => ({ push: vi.fn(), currentRoute: { value: { fullPath: '/node/42' }}}) }
 })
 
 describe('SnmpInterfacesTable.vue', () => {
@@ -74,7 +66,8 @@ describe('SnmpInterfacesTable.vue', () => {
 
     return mount(SnmpInterfacesTable, {
       global: {
-        plugins: [pinia, PrimeVue]
+        plugins: [pinia, PrimeVue],
+        stubs: { RouterLink: RouterLinkStub }
       }
     })
   }
@@ -199,6 +192,8 @@ describe('SnmpInterfacesTable.vue', () => {
   })
 
   describe('ifIndex links', () => {
+    const indexLinks = () => wrapper.findAllComponents(RouterLinkStub).filter(l => l.attributes('data-test') === 'if-index-link')
+
     const mountRows = async (snmpInterfaces: Record<string, unknown>[]) => {
       nodeStore.snmpInterfaces = snmpInterfaces as any
       nodeStore.snmpInterfacesTotalCount = snmpInterfaces.length
@@ -208,20 +203,39 @@ describe('SnmpInterfacesTable.vue', () => {
     it('links the ifIndex to the SNMP interface page for this node', async () => {
       await mountRows([{ id: 1, ifIndex: 14 }])
 
-      const link = wrapper.find('[data-test="if-index-link"]')
+      const [link] = indexLinks()
       expect(link.text()).toBe('14')
-      expect(link.attributes('href'))
-        .toBe(`/opennms/element/snmpinterface.jsp?node=${mockNodeId}&ifindex=14`)
+      expect(link.props('to')).toEqual(snmpInterfaceRoute(mockNodeId, 14))
     })
 
     it('links each row to its own ifIndex', async () => {
       await mountRows([{ id: 1, ifIndex: 1 }, { id: 2, ifIndex: 14 }])
 
-      expect(wrapper.findAll('[data-test="if-index-link"]').map(l => l.attributes('href')))
-        .toEqual([
-          `/opennms/element/snmpinterface.jsp?node=${mockNodeId}&ifindex=1`,
-          `/opennms/element/snmpinterface.jsp?node=${mockNodeId}&ifindex=14`
-        ])
+      expect(indexLinks().map(l => l.props('to')))
+        .toEqual([snmpInterfaceRoute(mockNodeId, 1), snmpInterfaceRoute(mockNodeId, 14)])
+    })
+
+    it('shows N/A with the reason, and no link, for an interface that was not in the ifTable', async () => {
+      await mountRows([{ id: 1, ifIndex: -100, ifName: 'eth0' }])
+
+      const cell = wrapper.get('[data-test="if-index-not-found"]')
+      expect(cell.text()).toBe('N/A')
+      expect((cell.element as never as Record<string, unknown>).$_ptooltipValue).toBe(IF_INDEX_NOT_FOUND_TOOLTIP)
+      expect(indexLinks()).toHaveLength(0)
+    })
+
+    it('shows any other negative ifIndex as text', async () => {
+      await mountRows([{ id: 1, ifIndex: -1 }])
+
+      expect(wrapper.get('tbody td').text()).toBe('-1')
+      expect(indexLinks()).toHaveLength(0)
+      expect(wrapper.find('[data-test="if-index-not-found"]').exists()).toBe(false)
+    })
+
+    it('links ifIndex 0', async () => {
+      await mountRows([{ id: 1, ifIndex: 0 }])
+
+      expect(indexLinks()[0].props('to')).toEqual(snmpInterfaceRoute(mockNodeId, 0))
     })
 
     // Follows the node the user navigates to, the same way the fetch does.
@@ -230,8 +244,7 @@ describe('SnmpInterfacesTable.vue', () => {
       await flushPromises()
       await mountRows([{ id: 1, ifIndex: 14 }])
 
-      expect(wrapper.find('[data-test="if-index-link"]').attributes('href'))
-        .toBe('/opennms/element/snmpinterface.jsp?node=99&ifindex=14')
+      expect(indexLinks()[0].props('to')).toEqual(snmpInterfaceRoute('99', 14))
       ;(useRoute() as any).params.id = '42'
     })
   })
@@ -438,6 +451,14 @@ describe('SnmpInterfacesTable.vue', () => {
       expect(ifIndexes()).toEqual(['1'])
     })
 
+    // The cell shows N/A, but -100 is what the database and the REST API have.
+    it('finds an interface that was not in the ifTable by its -100', async () => {
+      nodeStore.snmpInterfaces = [...nodeStore.snmpInterfaces, { id: 4, ifIndex: -100, ifName: 'eth9' }] as any
+      await type('-100')
+
+      expect(wrapper.findAll('[data-test="if-name"]').map(n => n.text())).toEqual(['eth9'])
+    })
+
     it('matches on ifName', async () => {
       await type('lo0')
 
@@ -585,7 +606,7 @@ describe('SnmpInterfacesTable.vue', () => {
 
       return mount(SnmpInterfacesTable, {
         props: { active: false },
-        global: { plugins: [pinia, PrimeVue] }
+        global: { plugins: [pinia, PrimeVue], stubs: { RouterLink: RouterLinkStub }}
       })
     }
 
@@ -665,7 +686,7 @@ describe('SnmpInterfacesTable.vue', () => {
       useMenuStore(pinia).mainMenu = { baseHref: '/opennms/' } as any
 
       const w = mount(SnmpInterfacesTable, {
-        global: { plugins: [pinia, PrimeVue] }
+        global: { plugins: [pinia, PrimeVue], stubs: { RouterLink: RouterLinkStub }}
       })
 
       return { wrapper: w, release }
@@ -794,13 +815,12 @@ describe('SnmpInterfacesTable.vue', () => {
         .toBe('View Egress flow graphs.')
     })
 
+    // What the button does with the answer is useOpenFlowGraphs' own.
     describe('opening the graphs', () => {
-      let tab: { location: { href: string }, close: ReturnType<typeof vi.fn>, opener: unknown }
+      const flowsButton = () => wrapper.find('[data-test="flows-button"]')
 
       beforeEach(async () => {
-        tab = { location: { href: '' }, close: vi.fn(), opener: {}}
-        vi.stubGlobal('open', vi.fn().mockReturnValue(tab))
-        showSnackBar.mockClear()
+        vi.stubGlobal('open', vi.fn().mockReturnValue({ location: { href: '' }, close: vi.fn(), opener: {}}))
         getFlowGraphUrl.mockReset()
         await mountRow({ hasIngressFlows: true, hasEgressFlows: true })
       })
@@ -809,100 +829,30 @@ describe('SnmpInterfacesTable.vue', () => {
         vi.unstubAllGlobals()
       })
 
-      const click = async () => {
-        await wrapper.find('[data-test="flows-button"]').trigger('click')
-        await flushPromises()
-      }
-
       // Resolved for the row that was clicked, on the node currently being shown.
       it('asks for the URL of that interface only when clicked', async () => {
         getFlowGraphUrl.mockResolvedValue('https://grafana:3000/d/flows?node=42&interface=14')
 
         expect(getFlowGraphUrl).not.toHaveBeenCalled()
 
-        await click()
+        await flowsButton().trigger('click')
+        await flushPromises()
 
         expect(getFlowGraphUrl).toHaveBeenCalledWith(mockNodeId, 14)
       })
 
-      // The tab is opened inside the click, before the await -- a tab opened afterwards is
-      // blocked, the user gesture having expired.
-      it('opens the tab on the click and navigates it once the URL arrives', async () => {
-        const url = 'https://grafana:3000/d/flows?node=42&interface=14'
-        getFlowGraphUrl.mockResolvedValue(url)
-
-        await click()
-
-        expect(window.open).toHaveBeenCalledWith('', '_blank')
-        expect(tab.opener).toBeNull()
-        expect(tab.location.href).toBe(url)
-        expect(tab.close).not.toHaveBeenCalled()
-      })
-
-      // flowGraphUrl is unset by default, and the endpoint then answers 204 with no body.
-      it('opens the Flow Graphs page of this UI for that interface when no flowGraphUrl is configured', async () => {
-        getFlowGraphUrl.mockResolvedValue('')
-
-        await click()
-
-        expect(tab.location.href).toBe(`/opennms/ui/index.html#/flowgraphs/${mockNodeId}?ifIndex=14`)
-        expect(tab.close).not.toHaveBeenCalled()
-        expect(showSnackBar).not.toHaveBeenCalled()
-      })
-
-      // The page is a route of this UI, so a blocked tab is not a dead end.
-      it('opens the Flow Graphs page in this tab when the new tab was blocked', async () => {
-        vi.stubGlobal('open', vi.fn().mockReturnValue(null))
-        routerPush.mockClear()
-        getFlowGraphUrl.mockResolvedValue('')
-
-        await click()
-
-        expect(routerPush).toHaveBeenCalledWith(`/flowgraphs/${mockNodeId}?ifIndex=14`)
-        expect(showSnackBar).not.toHaveBeenCalled()
-      })
-
-      // Distinct from the unconfigured case: the flows feature may be absent altogether.
-      it('reports a failed lookup and closes the tab', async () => {
-        getFlowGraphUrl.mockRejectedValue(new Error('404'))
-
-        await click()
-
-        expect(tab.close).toHaveBeenCalled()
-        expect(showSnackBar).toHaveBeenCalledWith({
-          msg: 'Could not look up the flow graph URL.',
-          error: true
-        })
-      })
-
-      // Nothing at all happens otherwise: the blank tab never appeared to explain itself.
-      it('reports a blocked pop-up', async () => {
-        vi.stubGlobal('open', vi.fn().mockReturnValue(null))
-        getFlowGraphUrl.mockResolvedValue('https://grafana:3000/d/flows')
-
-        await click()
-
-        expect(showSnackBar).toHaveBeenCalledWith({
-          msg: 'The browser blocked the new tab. Allow pop-ups for this site to open flow graphs.',
-          error: true
-        })
-      })
-
-      // A second click while the first is in flight would open a second tab.
-      it('ignores a click while a lookup is already running', async () => {
+      it('disables the button while its lookup is running', async () => {
         let resolve: (url: string) => void = () => undefined
         getFlowGraphUrl.mockReturnValue(new Promise<string>((r) => {
           resolve = r
         }))
 
-        await wrapper.find('[data-test="flows-button"]').trigger('click')
-        await nextTick()
-        await wrapper.find('[data-test="flows-button"]').trigger('click')
-
-        expect(getFlowGraphUrl).toHaveBeenCalledTimes(1)
+        await flowsButton().trigger('click')
+        expect(flowsButton().attributes('disabled')).toBeDefined()
 
         resolve('https://grafana:3000/d/flows')
         await flushPromises()
+        expect(flowsButton().attributes('disabled')).toBeUndefined()
       })
     })
   })

@@ -54,6 +54,9 @@ const withNodeFilter = (nodeId: string | number, queryParameters?: QueryParamete
   return { ...queryParameters, _s }
 }
 
+/** The HTTP status of a failed request, or 0 when there was no response. */
+const statusOf = (err: unknown): number => Number((err as { response?: { status?: number }})?.response?.status ?? 0)
+
 /**
  * The server's message from a failed request, when it is fit to show a user: a 4xx whose body is a
  * short plain-text message. A 5xx carries an HTML page or a raw persistence exception, so it gets the
@@ -71,4 +74,4 @@ const serverErrorMessage = (err: any, fallback: string): string => {
   return fallback
 }
 
-export { nodePageOf, queryParametersHandler, serverErrorMessage, withNodeFilter }
+export { nodePageOf, queryParametersHandler, serverErrorMessage, statusOf, withNodeFilter }
