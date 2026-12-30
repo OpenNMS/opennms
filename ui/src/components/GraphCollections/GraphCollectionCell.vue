@@ -138,7 +138,8 @@ const props = defineProps<{
 }>()
 
 // The resource's label, linked to the page the server names: through the router when that page is
-// in this app (a node, an IP interface), as a plain link to a legacy page otherwise, or not at all.
+// in this app (a node, an IP or SNMP interface), as a plain link to a legacy page otherwise, or not
+// at all.
 const ResourceLink = (p: { resource: GraphCollectionResource }, { attrs }: { attrs: Record<string, unknown> }) => {
   const link = p.resource.link
   if (!link) {

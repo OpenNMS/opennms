@@ -58,8 +58,8 @@ export const legacyHref = (link: string): string => `/opennms/${link.replace(/^\
 const SPA_LINK_RE = /^\/?ui\/(?:index\.html)?#(\/.*)$/
 
 /**
- * The SPA route for a resource link that points into this app (a node, an IP interface), so it
- * opens without a page reload; null for a legacy page link. The route keeps the link's encoding,
+ * The SPA route for a resource link that points into this app (a node, an IP or SNMP interface), so
+ * it opens without a page reload; null for a legacy page link. The route keeps the link's encoding,
  * which the router decodes, so a scoped address's '%25' reaches the page as '%'.
  */
 export const spaRouteForLegacyLink = (link: string): string | null => {

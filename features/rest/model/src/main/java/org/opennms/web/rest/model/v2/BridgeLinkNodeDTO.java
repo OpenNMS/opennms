@@ -67,7 +67,7 @@ public class BridgeLinkNodeDTO {
 
     @XmlElement(name="bridgeLocalPortUrl")
     @JsonProperty("bridgeLocalPortUrl")
-    @Schema(description = "Relative URL of the local SNMP or IP interface page. Omitted when nothing resolved.", example = "element/snmpinterface.jsp?node=1&ifindex=2")
+    @Schema(description = "Relative URL of the local SNMP or IP interface page. Omitted when nothing resolved.", example = "ui/index.html#/node/1/snmpinterface/2")
     public String getBridgeLocalPortUrl() {
         return bridgeLocalPortUrl;
     }

@@ -36,7 +36,6 @@ import org.opennms.core.db.DataSourceFactory;
 import org.opennms.core.utils.DBUtils;
 import org.opennms.netmgt.dao.api.EventDao;
 import org.opennms.netmgt.model.OnmsSeverity;
-import org.opennms.web.event.filter.IfIndexFilter;
 import org.opennms.web.event.filter.InterfaceFilter;
 import org.opennms.web.event.filter.NodeFilter;
 import org.opennms.web.event.filter.ServiceFilter;
@@ -562,32 +561,6 @@ public class EventFactory {
         Filter[] filters = new Filter[] { new NodeFilter(nodeId, servletContext), new InterfaceFilter(ipAddress) };
         return getEvents(sortStyle, ackType, filters, throttle, offset);
     }
-
-    /**
-     * Return some maximum number of events or less (optionally only
-     * unacknowledged events) sorted by the given sort style for the given node
-     * and IP address.
-     *
-     * @param throttle
-     *            a value less than one means no throttling
-     * @param offset
-     *            which row to start on in the result list
-     * @param nodeId a int.
-     * @param ifIndex a int.
-     * @param sortStyle a {@link org.opennms.web.event.SortStyle} object.
-     * @param ackType a {@link org.opennms.web.event.AcknowledgeType} object.
-     * @return an array of {@link org.opennms.web.event.Event} objects.
-     * @throws java.sql.SQLException if any.
-     */
-    public static Event[] getEventsForInterface(int nodeId, int ifIndex, SortStyle sortStyle, AcknowledgeType ackType, int throttle, int offset, ServletContext servletContext) throws SQLException {
-        if (sortStyle == null || ackType == null) {
-            throw new IllegalArgumentException("Cannot take null parameters.");
-        }
-
-        Filter[] filters = new Filter[] { new NodeFilter(nodeId, servletContext), new  IfIndexFilter(ifIndex)};
-        return getEvents(sortStyle, ackType, filters, throttle, offset);
-    }
-
 
     /**
      * Return all unacknowledged events sorted by time for that have the given

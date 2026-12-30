@@ -126,7 +126,7 @@ curl -u admin:admin "http://127.0.0.1:8980/opennms/rest/resources/node%5B1%5D"
     <resource id="node[1].interfaceSnmp[lo]"
               label="lo (10 Mbps)"
               name="lo"
-              link="element/snmpinterface.jsp?node=1&amp;ifindex=1"
+              link="ui/index.html#/node/1/snmpinterface/1"
               typeLabel="SNMP Interface Data"
               parentId="node[1]">
       <children/>

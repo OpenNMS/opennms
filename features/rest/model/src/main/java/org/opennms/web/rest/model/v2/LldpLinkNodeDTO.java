@@ -72,7 +72,7 @@ public class LldpLinkNodeDTO {
 
     @XmlElement(name="lldpLocalPortUrl")
     @JsonProperty("lldpLocalPortUrl")
-    @Schema(description = "Relative URL of the local SNMP interface page in the JSP UI, resolved against /opennms/. Omitted when the ifIndex could not be resolved.", example = "element/snmpinterface.jsp?node=1011&ifindex=2")
+    @Schema(description = "Relative URL of the local SNMP interface page in the web UI, resolved against /opennms/. Omitted when the ifIndex could not be resolved.", example = "ui/index.html#/node/1011/snmpinterface/2")
     public String getLldpLocalPortUrl() {
         return lldpLocalPortUrl;
     }
@@ -152,7 +152,7 @@ public class LldpLinkNodeDTO {
 
     @XmlElement(name="lldpRemPortUrl")
     @JsonProperty("lldpRemPortUrl")
-    @Schema(description = "Relative URL of the neighbour's SNMP interface page. Omitted unless the remote ifIndex resolves to a stored SNMP interface, which no observed row did.", example = "element/snmpinterface.jsp?node=1001&ifindex=12")
+    @Schema(description = "Relative URL of the neighbour's SNMP interface page. Omitted unless the remote ifIndex resolves to a stored SNMP interface, which no observed row did.", example = "ui/index.html#/node/1001/snmpinterface/12")
     public String getLldpRemPortUrl() {
         return lldpRemPortUrl;
     }

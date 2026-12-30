@@ -172,6 +172,13 @@ public class SnmpInterfaceDetailsIT extends OpenNMSSeleniumIT {
     }
 
     @Test
+    public void legacyUrlRedirectsToThePage() {
+        getDriver().get(getBaseUrlInternal() + "opennms/element/snmpinterface.jsp?node=" + nodeId + "&ifindex=" + IF_INDEX);
+
+        waitForInterfacePage(IF_INDEX, "en4");
+    }
+
+    @Test
     public void unknownIfIndexShowsItsMessage() {
         getDriver().get(getBaseUrlInternal() + "opennms/ui/index.html#/node/" + nodeId + "/snmpinterface/99");
 

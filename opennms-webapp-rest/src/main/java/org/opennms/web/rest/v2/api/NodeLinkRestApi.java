@@ -63,8 +63,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
         Every operation is addressed by a node criteria and returns the link-discovery rows enlinkd has
         persisted for that node. The response fields are display strings, not raw table columns: a port
-        reads `GigabitEthernet0/1(ifindex:1)(interfaceName:Gi0/1)`, and the `*Url` fields are JSP paths
-        (`element/snmpinterface.jsp?node=2&ifindex=1`) relative to the OpenNMS web root.
+        reads `GigabitEthernet0/1(ifindex:1)(interfaceName:Gi0/1)`, and the `*Url` fields are web UI paths
+        relative to the OpenNMS web root: a link to an interface has the form
+        `ui/index.html#/node/2/snmpinterface/1`, a link to a node `element/linkednode.jsp?node=1`.
 
         The create and last-poll timestamps arrive pre-formatted as locale-dependent strings such as
         `8/17/26, 5:20:39 PM` rather than as epoch milliseconds or ISO-8601. On this instance the
@@ -104,7 +105,7 @@ public interface NodeLinkRestApi {
                       "lldpLinkNodes": [
                         {
                           "lldpLocalPort": "GigabitEthernet0/1(ifindex:1)(interfaceName:Gi0/1)",
-                          "lldpLocalPortUrl": "element/snmpinterface.jsp?node=2&ifindex=1",
+                          "lldpLocalPortUrl": "ui/index.html#/node/2/snmpinterface/1",
                           "lldpRemChassisId": "loopback-004(macAddress:ch-001)",
                           "lldpRemChassisIdUrl": "element/linkednode.jsp?node=1",
                           "lldpRemInfo": "loopback-004",
@@ -118,7 +119,7 @@ public interface NodeLinkRestApi {
                       "ospfLinkNodes": [
                         {
                           "ospfLocalPort": "lo()(ifindex:1)(10.10.1.2)",
-                          "ospfLocalPortUrl": "element/snmpinterface.jsp?node=2&ifindex=1",
+                          "ospfLocalPortUrl": "ui/index.html#/node/2/snmpinterface/1",
                           "ospfRemRouterId": "loopback-004(router id:10.255.0.1)",
                           "ospfRemRouterUrl": "element/linkednode.jsp?node=1",
                           "ospfRemPort": "(10.10.1.1)",
@@ -171,7 +172,7 @@ public interface NodeLinkRestApi {
                     [
                       {
                         "lldpLocalPort": "GigabitEthernet0/1001(ifindex:2)(interfaceName:Gi0/1001)",
-                        "lldpLocalPortUrl": "element/snmpinterface.jsp?node=1011&ifindex=2",
+                        "lldpLocalPortUrl": "ui/index.html#/node/1011/snmpinterface/2",
                         "lldpRemChassisId": "scale-core-001(macAddress:sc-001001)",
                         "lldpRemChassisIdUrl": "element/linkednode.jsp?node=1001",
                         "lldpRemInfo": "scale-core-001",
@@ -244,7 +245,7 @@ public interface NodeLinkRestApi {
                     [
                       {
                         "ospfLocalPort": "lo()(ifindex:1)(10.10.1.2)",
-                        "ospfLocalPortUrl": "element/snmpinterface.jsp?node=2&ifindex=1",
+                        "ospfLocalPortUrl": "ui/index.html#/node/2/snmpinterface/1",
                         "ospfRemRouterId": "loopback-004(router id:10.255.0.1)",
                         "ospfRemRouterUrl": "element/linkednode.jsp?node=1",
                         "ospfRemPort": "(10.10.1.1)",

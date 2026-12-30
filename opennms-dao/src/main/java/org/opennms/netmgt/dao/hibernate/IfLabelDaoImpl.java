@@ -194,31 +194,6 @@ public class IfLabelDaoImpl extends AbstractIfLabel implements IfLabel {
         }
     }
  
-    /**
-     * Return the ifLabel as a string for the given node and ifIndex. Intended for
-     * use with non-ip interfaces.
-     *
-     * @return String
-     * @param nodeId a int.
-     * @param ifIndex a int.
-     */
-    @Override
-    public String getIfLabelfromSnmpIfIndex(final int nodeId, final int ifIndex) {
-
-        OnmsSnmpInterface iface = m_snmpInterfaceDao.findByNodeIdAndIfIndex(nodeId, ifIndex);
-
-        String name = iface.getIfName();
-        String descr = iface.getIfDescr();
-        String physAddr = iface.getPhysAddr();
-
-        if (name != null || descr != null) {
-            return getIfLabel(name, descr, physAddr);
-        } else {
-            LOG.warn("Interface (nodeId/ifIndex={}/{}) has no ifName and no ifDescr...setting to label to '{}'.", nodeId, ifIndex, IfLabel.NO_IFLABEL);
-            return IfLabel.NO_IFLABEL;
-        }
-    }
-
     @Override
     public void setSnmpInterfaceDao(SnmpInterfaceDao snmpInterfaceDao) {
         m_snmpInterfaceDao = snmpInterfaceDao;

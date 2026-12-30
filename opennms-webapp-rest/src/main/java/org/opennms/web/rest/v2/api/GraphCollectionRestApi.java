@@ -147,10 +147,10 @@ public interface GraphCollectionRestApi {
                   "resourceId": "node[Routers:rtr-01].interfaceSnmp[ge-0_0_0-00112233aabb]",
                   "resource": {
                     "id": "node[Routers:rtr-01].interfaceSnmp[ge-0_0_0-00112233aabb]",
-                    "label": "ge-0/0/0 (10.0.0.1)",
+                    "label": "ge-0/0/0 (1 Gbps)",
                     "typeName": "interfaceSnmp",
                     "typeLabel": "SNMP Interface Data",
-                    "link": "element/snmpinterface.jsp?node=12&ifindex=1",
+                    "link": "ui/index.html#/node/12/snmpinterface/1",
                     "parent": {
                       "id": "node[Routers:rtr-01]",
                       "label": "rtr-01",

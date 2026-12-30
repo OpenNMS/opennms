@@ -26,7 +26,6 @@ import java.util.List;
 import org.opennms.core.utils.InetAddressUtils;
 import org.opennms.netmgt.model.OnmsIpInterface;
 import org.opennms.netmgt.model.OnmsSnmpInterface;
-import org.opennms.web.api.Util;
 
 /**
  * <p>Interface class.</p>
@@ -50,32 +49,12 @@ public class Interface {
 
     char m_isManaged;
 
-    String m_snmpPhysAddr;
-
-    String m_snmpIfDescr;
-
     String m_snmpIfName;
-
-    int m_snmpIfIndex;
-
-    int m_snmpIfType;
-
-    int m_snmpIfOperStatus;
-
-    long m_snmpIfSpeed;
-
-    int m_snmpIfAdminStatus;
-    
-    String m_snmpIfAlias;
 
     String m_isSnmpPrimary;
     
     char m_isSnmpPoll;
     
-    String m_snmpLastSnmpPoll;
-
-    String m_snmpLastCapsdPoll;
-    	
     List<String> ipaddresses=null;
 
     Interface () {
@@ -92,36 +71,11 @@ public class Interface {
             m_nodeId = snmpIface.getNode().getId();
         }
         
-        m_snmpIfIndex = snmpIface.getIfIndex();
-        m_snmpPhysAddr = snmpIface.getPhysAddr();
-        m_snmpIfDescr = snmpIface.getIfDescr();
         m_snmpIfName = snmpIface.getIfName();
-        
-        if(snmpIface.getIfType() != null) {
-            m_snmpIfType = snmpIface.getIfType();
-        }
-        if(snmpIface.getIfOperStatus() != null) {
-            m_snmpIfOperStatus = snmpIface.getIfOperStatus();
-        }
-        if(snmpIface.getIfSpeed() != null) {
-            m_snmpIfSpeed = snmpIface.getIfSpeed();
-        }
-        if(snmpIface.getIfAdminStatus() != null) {
-            m_snmpIfAdminStatus = snmpIface.getIfAdminStatus();
-        }
-            m_snmpIfAlias = snmpIface.getIfAlias();
         
         Object element = snmpIface.getPoll();
         if (element != null) {
             m_isSnmpPoll = ((String) element).charAt(0);
-        }
-
-        if (snmpIface.getLastCapsdPoll() != null) {
-            m_snmpLastCapsdPoll = Util.formatDateToUIString(snmpIface.getLastCapsdPoll());
-        }
-
-        if (snmpIface.getLastSnmpPoll() != null) {
-            m_snmpLastSnmpPoll = Util.formatDateToUIString(snmpIface.getLastSnmpPoll());
         }
     }
     
@@ -220,102 +174,12 @@ public class Interface {
     }
 
     /**
-     * <p>getSnmpIfIndex</p>
-     *
-     * @return a int.
-     */
-    public int getSnmpIfIndex() {
-        return m_snmpIfIndex;
-    }
-
-    /**
-     * <p>getPhysicalAddress</p>
-     *
-     * @return a {@link java.lang.String} object.
-     */
-    public String getPhysicalAddress() {
-        return m_snmpPhysAddr;
-    }
-
-    /**
-     * <p>getSnmpIfDescription</p>
-     *
-     * @return a {@link java.lang.String} object.
-     */
-    public String getSnmpIfDescription() {
-        return m_snmpIfDescr;
-    }
-
-    /**
      * <p>getSnmpIfName</p>
      *
      * @return a {@link java.lang.String} object.
      */
     public String getSnmpIfName() {
         return m_snmpIfName;
-    }
-
-    /**
-     * <p>getSnmpIfType</p>
-     *
-     * @return a int.
-     */
-    public int getSnmpIfType() {
-        return m_snmpIfType;
-    }
-
-    /**
-     * <p>getSnmpIfOperStatus</p>
-     *
-     * @return a int.
-     */
-    public int getSnmpIfOperStatus() {
-        return m_snmpIfOperStatus;
-    }
-
-    /**
-     * <p>getSnmpIfSpeed</p>
-     *
-     * @return a long.
-     */
-    public long getSnmpIfSpeed() {
-        return m_snmpIfSpeed;
-    }
-
-    /**
-     * <p>getSnmpIfAdminStatus</p>
-     *
-     * @return a int.
-     */
-    public int getSnmpIfAdminStatus() {
-        return m_snmpIfAdminStatus;
-    }
-
-    /**
-     * <p>isSnmpPollChar</p>
-     *
-     * @return a char.
-     */
-    public char isSnmpPollChar() {
-        return m_isSnmpPoll;
-    }
-    
-    /**
-     * <p>getSnmpLastSnmpPoll</p>
-     *
-     * @return a {@link java.lang.String} object.
-     */
-    public String getSnmpLastSnmpPoll() {
-        return m_snmpLastSnmpPoll;
-    }
-
-    /**
-     * <p>getSnmpLastCapsdPoll</p>
-     *
-     * @return a {@link java.lang.String} object.
-     */
-    public String getSnmpLastCapsdPoll() {
-        return m_snmpLastCapsdPoll;
     }
 
     /**
@@ -344,15 +208,6 @@ public class Interface {
      */
     public boolean isSnmpPoll() {
         return (m_isSnmpPoll == 'P');
-    }
-
-    /**
-     * <p>getSnmpIfAlias</p>
-     *
-     * @return a {@link java.lang.String} object.
-     */
-    public String getSnmpIfAlias() {
-        return m_snmpIfAlias;
     }
 
     /**

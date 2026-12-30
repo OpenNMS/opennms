@@ -265,6 +265,7 @@ describe('graphCollectionTime', () => {
     expect(spaRouteForLegacyLink('ui/index.html#/node/42')).toBe('/node/42')
     expect(spaRouteForLegacyLink('ui/index.html#/node/42/interface/fe80::1%255')).toBe('/node/42/interface/fe80::1%255')
     expect(spaRouteForLegacyLink('ui/index.html#/interface/7')).toBe('/interface/7')
+    expect(spaRouteForLegacyLink('ui/index.html#/node/1/snmpinterface/2')).toBe('/node/1/snmpinterface/2')
     expect(spaRouteForLegacyLink('/ui/index.html#/node/42')).toBe('/node/42')
     expect(spaRouteForLegacyLink('ui/#/nodes?snmpifalias=eth%200&snmpMatchType=contains')).toBe('/nodes?snmpifalias=eth%200&snmpMatchType=contains')
     expect(spaRouteForLegacyLink('element/snmpinterface.jsp?node=1&ifindex=2')).toBeNull()

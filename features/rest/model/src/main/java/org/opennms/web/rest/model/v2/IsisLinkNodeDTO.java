@@ -206,7 +206,7 @@ public class IsisLinkNodeDTO {
 
     @XmlElement(name="isisISAdjUrl")
     @JsonProperty("isisISAdjUrl")
-    @Schema(description = "Relative URL for the adjacency: the neighbour's linked-node page when the neighbour resolves to a node, otherwise the neighbour's SNMP interface page.", example = "element/linkednode.jsp?node=7")
+    @Schema(description = "Relative URL for the adjacency: the neighbour's SNMP interface page when the remote interface resolves, else the neighbour's linked-node page when the neighbour resolves to a node, else absent.", example = "ui/index.html#/node/7/snmpinterface/3")
     public String getIsisISAdjUrl() {
         return isisISAdjUrl;
     }

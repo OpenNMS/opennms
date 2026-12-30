@@ -977,8 +977,7 @@ public class EnLinkdElementFactory implements InitializingBean,
 
     private String getSnmpInterfaceUrl(Integer nodeid, Integer ifindex) {
         if (ifindex != null && nodeid != null)
-            return "element/snmpinterface.jsp?node=" + nodeid + "&ifindex="
-                    + ifindex;
+            return ElementConstants.snmpInterfaceUri(String.valueOf(nodeid), String.valueOf(ifindex));
         return null;
     }
 

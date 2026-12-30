@@ -91,7 +91,7 @@ public class BridgeLinkRemoteNodeDTO {
 
     @XmlElement(name="bridgeRemotePortUrl")
     @JsonProperty("bridgeRemotePortUrl")
-    @Schema(description = "Relative URL of the remote SNMP interface page. Omitted when the remote ifIndex could not be resolved.", example = "element/snmpinterface.jsp?node=12&ifindex=24")
+    @Schema(description = "Relative URL of the remote SNMP interface page. Omitted when the remote ifIndex could not be resolved.", example = "ui/index.html#/node/12/snmpinterface/24")
     public String getBridgeRemotePortUrl() {
         return bridgeRemotePortUrl;
     }

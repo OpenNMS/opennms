@@ -188,8 +188,8 @@ export const snmpInterfaceStatusSeverity: Record<SnmpInterfaceStatus, OnmsTagSev
 }
 
 /**
- * The snmpinterface.snmpPollFlag codes, as the legacy SNMP interface page words them. A code other
- * than 'P' or 'I', or none, is an interface that SNMP polling does not cover.
+ * The snmpinterface.snmpPollFlag codes in words. A code other than 'P' or 'I', or none, is an
+ * interface that SNMP polling does not cover.
  */
 export const snmpPollingStatus = (pollFlag?: string | null): string => {
   switch (pollFlag) {
