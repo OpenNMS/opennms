@@ -47,10 +47,9 @@ import com.google.common.cache.CacheBuilder;
  * Finds the node of a monitored router. The steps, in order:
  * <ol>
  *     <li>the source address of the BMP session, at the location it was received</li>
- *     <li>the BGP identifier of the router as an interface address, at the same location</li>
- *     <li>the BGP identifier as node meta-data, if a meta-data key is configured</li>
+ *     <li>the BGP identifier as meta-data of a node at the same location, if a meta-data key is configured</li>
  * </ol>
- * The later steps cover sessions that arrive through NAT or from an unmanaged address.
+ * The second step covers sessions that arrive through NAT or from an unmanaged address.
  */
 public class BmpRouterResolver {
     private static final Logger LOG = LoggerFactory.getLogger(BmpRouterResolver.class);
