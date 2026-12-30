@@ -161,7 +161,7 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
         }
 
         if (message.hasStatisticsReport()) {
-            collectionSets.add(new CollectionSetWithAgent(agent, this.statistics(agent, message.getStatisticsReport()).build()));
+            collectionSets.add(new CollectionSetWithAgent(agent, this.statistics(agent, message.getStatisticsReport(), messageLogEntry.getTimestamp()).build()));
         }
         return collectionSets.stream();
     }
@@ -177,7 +177,7 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
         }
     }
 
-    private CollectionSetBuilder statistics(final CollectionAgent agent, final Transport.StatisticsReportPacket stats) {
+    private CollectionSetBuilder statistics(final CollectionAgent agent, final Transport.StatisticsReportPacket stats, final long received) {
         final Transport.Peer peer = stats.getPeer();
 
         // Build resource for the peer
@@ -187,7 +187,8 @@ public class BmpTelemetryAdapter extends AbstractCollectionAdapter {
 
         // Build the collection set for the peer
         final CollectionSetBuilder builder = new CollectionSetBuilder(agent);
-        builder.withTimestamp(Date.from(timestamp(peer.getTimestamp())));
+        // A router that has no time for a statistics report sends zero (RFC 7854, section 4.2)
+        builder.withTimestamp(peer.getTimestamp().getSeconds() > 0 ? Date.from(timestamp(peer.getTimestamp())) : new Date(received));
         this.describe(builder, peerResource, peer);
 
         final Metrics metrics = new Metrics(builder, peerResource, instance);

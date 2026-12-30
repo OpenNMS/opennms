@@ -111,10 +111,7 @@ public class BmpTelemetryAdapterTest {
                 .setId(address(address));
     }
 
-    /**
-     * @return the numeric attributes of each resource, by instance
-     */
-    private Map<String, Map<String, Double>> receive(final long timestamp, final Transport.Message.Builder message) {
+    private List<CollectionSetWithAgent> collect(final long timestamp, final Transport.Message.Builder message) {
         final TelemetryMessageLogEntry entry = mock(TelemetryMessageLogEntry.class);
         when(entry.getByteArray()).thenReturn(message.build().toByteArray());
         when(entry.getTimestamp()).thenReturn(timestamp);
@@ -123,7 +120,14 @@ public class BmpTelemetryAdapterTest {
         when(log.getLocation()).thenReturn("Default");
         when(log.getSourceAddress()).thenReturn(SOURCE);
 
-        final List<CollectionSetWithAgent> collectionSets = this.adapter.handleCollectionMessage(entry, log).collect(Collectors.toList());
+        return this.adapter.handleCollectionMessage(entry, log).collect(Collectors.toList());
+    }
+
+    /**
+     * @return the numeric attributes of each resource, by instance
+     */
+    private Map<String, Map<String, Double>> receive(final long timestamp, final Transport.Message.Builder message) {
+        final List<CollectionSetWithAgent> collectionSets = this.collect(timestamp, message);
 
         final Map<String, Map<String, Double>> values = new HashMap<>();
         for (final CollectionSetWithAgent collectionSet : collectionSets) {
@@ -188,6 +192,24 @@ public class BmpTelemetryAdapterTest {
         assertThat(values.get("loc_r_2_1"), is(200_000.0));
         assertThat(values, not(hasKey("rejected")));
         assertThat(values, not(hasKey("adj_rib_out")));
+    }
+
+    @Test
+    public void statisticsAreStoredAtTheTimeTheRouterGives() {
+        final Transport.Message.Builder message = Transport.Message.newBuilder();
+        message.getStatisticsReportBuilder()
+                .setPeer(peer("192.0.2.2").setTimestamp(com.google.protobuf.Timestamp.newBuilder().setSeconds(1_700_000_000L)))
+                .getAdjRibInBuilder().setValue(5);
+
+        assertThat(collect(60_000, message).get(0).getCollectionSet().getCollectionTimestamp().getTime(), is(1_700_000_000_000L));
+    }
+
+    @Test
+    public void statisticsWithoutATimeAreStoredWhenReceived() {
+        final Transport.Message.Builder message = Transport.Message.newBuilder();
+        message.getStatisticsReportBuilder().setPeer(peer("192.0.2.2")).getAdjRibInBuilder().setValue(5);
+
+        assertThat(collect(60_000, message).get(0).getCollectionSet().getCollectionTimestamp().getTime(), is(60_000L));
     }
 
     @Test
