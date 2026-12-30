@@ -213,6 +213,12 @@ public abstract class CriteriaBehaviors {
     public static final Map<String,CriteriaBehavior<?>> SNMP_INTERFACE_BEHAVIORS = new HashMap<>();
     public static final Map<String,CriteriaBehavior<?>> NODE_SERVICE_TYPE_BEHAVIORS = new HashMap<>();
     /**
+     * The service types of an IP interface's services, for a query on IP interfaces. As an interface has
+     * many services, each term is a subquery and not a join: {@code ==} needs a service with the value, and
+     * {@code !=} excludes an interface that has one. Deleted services are ignored.
+     */
+    public static final Map<String,CriteriaBehavior<?>> IP_INTERFACE_SERVICE_TYPE_BEHAVIORS = new HashMap<>();
+    /**
      * The behaviors of a query on monitored services that joins the IP interface, service type, node,
      * SNMP interface, asset record and location under their {@link Aliases}.
      */
@@ -483,6 +489,16 @@ public abstract class CriteriaBehaviors {
         serviceTypeName.setSkipPropertyByDefault(true);
         NODE_SERVICE_TYPE_BEHAVIORS.put("name", serviceTypeName);
 
+        CriteriaBehavior<Integer> ipInterfaceServiceTypeId = new CriteriaBehavior<Integer>(Aliases.serviceType.prop("id"), INT_CONVERTER, (b, v, c, w) ->
+            b.sql(ipInterfaceHasService(c, "id", "service.serviceid = ?"), v, Type.INTEGER));
+        ipInterfaceServiceTypeId.setSkipPropertyByDefault(true);
+        IP_INTERFACE_SERVICE_TYPE_BEHAVIORS.put("id", ipInterfaceServiceTypeId);
+
+        CriteriaBehavior<String> ipInterfaceServiceTypeName = new StringCriteriaBehavior(Aliases.serviceType.prop("name"), (b, v, c, w) ->
+            b.sql(ipInterfaceHasService(c, "name", w ? "service.servicename ilike ?" : "service.servicename = ?"), v, Type.STRING));
+        ipInterfaceServiceTypeName.setSkipPropertyByDefault(true);
+        IP_INTERFACE_SERVICE_TYPE_BEHAVIORS.put("name", ipInterfaceServiceTypeName);
+
         // Last, as it copies the maps above
         final Map<String,CriteriaBehavior<?>> ifService = new HashMap<>();
         ifService.putAll(MONITORED_SERVICE_BEHAVIORS);
@@ -494,6 +510,19 @@ public abstract class CriteriaBehaviors {
         ifService.putAll(withAliasPrefix(Aliases.location, MONITORING_LOCATION_BEHAVIORS));
         // Unmodifiable, as the endpoints return it as it is
         IF_SERVICE_BEHAVIORS = Collections.unmodifiableMap(ifService);
+    }
+
+    private static String ipInterfaceHasService(ConditionType c, String property, String condition) {
+        if (c != ConditionType.EQUALS && c != ConditionType.NOT_EQUALS) {
+            throw new IllegalArgumentException("Illegal condition type when filtering serviceType." + property + ": " + c.toString());
+        }
+        // A service that was added without a status is not a deleted one
+        return (c == ConditionType.EQUALS ? "exists" : "not exists") +
+            " (select 1 from ifservices, service" +
+            " where ifservices.ipinterfaceid = {alias}.id" +
+            " and ifservices.serviceid = service.serviceid" +
+            " and " + condition +
+            " and ifservices.status is distinct from 'D')";
     }
 
     /**
